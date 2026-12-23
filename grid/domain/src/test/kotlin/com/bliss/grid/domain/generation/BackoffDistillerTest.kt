@@ -94,4 +94,38 @@ class BackoffDistillerTest {
         val result = BackoffDistiller.distill(start, minLen, structLex, never)
         assertThat(result.countBlack()).isEqualTo(start.countBlack())
     }
+
+    private fun isInteriorBlack(
+        cells: CellArray,
+        r: Int,
+        c: Int,
+    ): Boolean = r in 1 until h - 1 && c in 1 until w - 1 && cells.isBlack(r, c)
+
+    private fun inInteriorPair(
+        cells: CellArray,
+        r: Int,
+        c: Int,
+    ): Boolean =
+        isInteriorBlack(cells, r, c) &&
+            listOf(r - 1 to c, r + 1 to c, r to c - 1, r to c + 1).any { (nr, nc) -> isInteriorBlack(cells, nr, nc) }
+
+    @Test
+    fun `distill spends a scarce removal on a side-by-side interior black`() {
+        val start = denseStart()
+        val interior = (1 until h).flatMap { r -> (1 until w).map { c -> r to c } }.filter { (r, c) -> start.isBlack(r, c) }
+        val removable =
+            interior.filter { (r, c) ->
+                val probe = start.copy()
+                probe.set(r, c, CellArray.EMPTY)
+                SlotRegistry.build(probe, structLex, minLen) != null
+            }
+        check(removable.any { (r, c) -> inInteriorPair(start, r, c) }) { "start needs a removable interior pair" }
+        check(!removable.first().let { (r, c) -> inInteriorPair(start, r, c) }) { "scan order alone must not satisfy this test" }
+        val oneRemoval: (CellArray) -> Boolean = { it.countBlack() >= start.countBlack() - 1 }
+
+        val result = BackoffDistiller.distill(start, minLen, structLex, oneRemoval)
+
+        val removed = interior.single { (r, c) -> !result.isBlack(r, c) }
+        assertThat(inInteriorPair(start, removed.first, removed.second)).isEqualTo(true)
+    }
 }

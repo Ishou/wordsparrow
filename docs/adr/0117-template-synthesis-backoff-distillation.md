@@ -80,3 +80,34 @@ library for the on-demand path.
 - **Structural-only distillation** (ADR-0095 `LayoutDistiller`) — thinned without
   a fill check, produced unfillable boards. Backoff distillation differs by
   fill-checking *every* removal.
+
+## Amendment (2026-12-23): side-by-side blacks are removed first
+
+Backoff distillation tries black cells in order of how many side-by-side pairs
+they form, not in scan order. Pairs inside the grid weigh more than pairs
+touching the outer rows and columns, and the order is recomputed after every
+attempt.
+
+Four published grids average 0.1 interior pairs and 0.9 edge pairs per 100
+cells. In scan order, distilled grids matched them at the edges but left
+0.9–1.5 pairs per 100 cells inside. Those interior blacks were structurally
+removable, but the board no longer filled: earlier removals of isolated blacks
+had used up the fill slack.
+
+Measured on identical seeds and the production corpus, without cooldown:
+
+| Size (grids) | Order | Interior pairs /100 | Edge pairs /100 | Black | Mean length | 2-letter | Mean time |
+|---|---|---|---|---|---|---|---|
+| 15×12 (20) | scan | 1.14 | 1.03 | 18.3% | 5.44 | 14.2% | 37 s |
+| 15×12 (20) | pairs first | 0.11 | 1.11 | 18.2% | 5.33 | 17.0% | 49 s |
+| 12×15 (8) | scan | 1.46 | 0.83 | 17.7% | 5.47 | 12.3% | 36 s |
+| 12×15 (8) | pairs first | 0.28 | 0.62 | 17.5% | 5.33 | 15.8% | 36 s |
+| 22×15 (5) | scan | 1.45 | 0.73 | 18.7% | 5.23 | 15.2% | 110 s |
+| 22×15 (5) | pairs first | 0.42 | 0.67 | 18.5% | 5.10 | 16.6% | 107 s |
+
+The cost is about 0.1 letters of mean length and 1–4 points of two-letter
+share. The fill check, the structural gate and the local-optimum guarantee are
+unchanged. The on-demand generator does not distil and is unaffected.
+
+Moving one black of a surviving pair to a nearby cell removed every interior
+pair on 10 grids at 15×12, but took about 60% longer; rejected for now.
