@@ -5,7 +5,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from clue_admission import refusal_reason  # noqa: E402
+from clue_admission import obscure_unit, refusal_reason  # noqa: E402
 
 ADJ = frozenset({"militaire", "souterrain"})
 
@@ -46,6 +46,7 @@ def test_measured_safe_shapes_are_admitted(source, clue, pos):
     ("Ne pas être semblable", "N'seraient pas semblable", "verbe", "multi-change"),
     ("Abandonner", "N’abandonneront pas", "verbe", "reshaped"),
     ("Hébéter par excès", "Que je hébète par excès", "verbe", "elision"),
+    ("Arriver à maturité", "Que je arrive à maturité", "verbe", "elision"),
 ])
 def test_unproven_shapes_are_refused(source, clue, pos, reason):
     assert _reason(source, clue, pos) == reason
@@ -57,3 +58,37 @@ def test_any_status_other_than_inflected_is_refused():
 
 def test_empty_clue_is_refused():
     assert _reason("Proposer", "") == "reshaped"
+
+
+@pytest.mark.parametrize("surface, lemma, reason", [
+    ("menât", "mener", "tense"),
+    ("portasse", "porter", "tense"),
+    ("partissent", "partir", "tense"),
+    ("vînt", "venir", "tense"),
+    ("passassent", "passer", "tense"),
+    ("passes", "passer", None),
+    ("finisse", "finir", None),
+    ("paraisse", "paraître", None),
+    ("fassent", "faire", None),
+    ("parusse", "paraître", "tense"),
+    ("mène", "mener", None),
+])
+def test_imperfect_subjunctive_is_refused_under_a_present_clue(surface, lemma, reason):
+    clue = "Qu’il progresse"
+    assert refusal_reason("Progresser", clue, "verbe", "inflected", ADJ, surface, lemma) == reason
+
+
+@pytest.mark.parametrize("surface, clue, reason", [
+    ("attendrira", "Rendra plus tendre", "leak"),
+    ("agenouille", "Met à genoux", "leak"),
+    ("ralentirons", "Irons moins vite", None),
+    ("contrecarre", "Agit contre", None),
+])
+def test_clue_showing_the_answer_root_is_refused(surface, clue, reason):
+    source = "Faire " + clue.split(" ", 1)[1]
+    assert refusal_reason(source, clue, "verbe", "inflected", ADJ, surface, "") == reason
+
+
+def test_only_everyday_prefixed_units_are_admitted():
+    assert obscure_unit("yoctolumens") and obscure_unit("hectocurie")
+    assert not any(map(obscure_unit, ["kilowatts", "centilitre", "exagérer", "picorer", "lumen"]))

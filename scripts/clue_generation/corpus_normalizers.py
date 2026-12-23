@@ -151,7 +151,8 @@ def normalize_surface_clues(
             if refused is not None:
                 reason = refusal_reason(
                     r.get("source_clue", ""), r.get("clue", ""), (r.get("pos") or "").strip(),
-                    r.get("inflection_status", ""), adjectives)
+                    r.get("inflection_status", ""), adjectives,
+                    surface, (r.get("lemma") or "").strip())
                 if reason:
                     refused.append({**r, "reason": reason})
                     continue

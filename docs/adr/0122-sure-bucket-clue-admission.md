@@ -23,8 +23,9 @@ is refused with a reason.
   adding an agreement rule.
 - **A shape is admitted on evidence only:** a fresh random sample, read by someone
   who does not see the shape.
-- **A refused clue returns only when rewritten for its exact surface** and
-  checked in that form. Nothing inflects it afterwards.
+- **A refused clue returns only through a reading of its exact surface form**,
+  kept if already right and rewritten otherwise. It then lives in the curated
+  tier, where nothing inflects it.
 - **Opt-in until refilled.** `assemble_corpus.py --refused-out <path>` enables the
   gate and lists the refused rows, flagging words left without a clue. The gate
   becomes the default once those words are refilled.
@@ -35,19 +36,24 @@ Verdicts are a model's reading, pending a maintainer pass on the same samples.
 | Sample | Clues | Wrong |
 |---|---|---|
 | Stratified, 30 per shape: errors caught by the gate | 85 | 0 missed |
-| Admitted shapes, first holdout | 400 | 2, both now refused |
-| Gate output, second holdout | 300 | 3 (2 agreement, 1 factual) |
+| Admitted shapes, first holdout | 400 | 2, both refused |
+| Second holdout | 300 | 3 (2 agreement, 1 factual) |
+| Independent reader, counting root leaks | 1,500 | 41: 17 leaks, 15 sense, 9 grammar |
 
-The second holdout bounds the error rate below roughly 3 % (95 %). It does not
-establish the 1 % target.
+The last reader applied a stricter standard, and no sample was large enough to show
+rare shapes: `Que je arrive` and present clues on imperfect subjunctives surfaced
+from a direct search. The gate refuses both, root leaks (`attendrira` ← "Rendra
+plus tendre") and prefixed units nobody writes (`yoctolumen`).
 
 ## Consequences
 - An unforeseen shape costs vocabulary, not a wrong clue on a grid.
-- About 21 % of inflated clues are refused, most of them correct, leaving some 15 %
-  of clued words without a clue. Enabling the gate before the refill would starve
-  the generator.
-- Shape says nothing about sense: factual errors, dull clues and noun-gender
-  mismatches (`pêcheuses` ← "Hommes à la ligne") remain possible.
+- About 23 % of inflated clues are refused, most of them correct, so enabling the
+  gate depends on the refill.
+- Sense errors, dull clues and noun-gender mismatches (`pêcheuses` ← "Hommes à la
+  ligne") remain possible.
+- The gate covers the `llm` tier only. Curated rows inflected before they were
+  authored need the same reading: 1,118 of 6,563 were wrong (`séismes` ← "Faits
+  trembler le sol").
 
 ## Alternatives rejected
 - **More agreement rules.** The set of shapes is open-ended.
