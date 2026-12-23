@@ -1,8 +1,4 @@
-"""Fail-closed admission gate for inflated clues (ADR-0122).
-
-A shape ships only once a labelled sample showed it inflects cleanly; anything
-else is refused with a reason, never repaired here.
-"""
+"""Fail-closed admission gate for inflated clues (ADR-0122)."""
 from __future__ import annotations
 
 import re
