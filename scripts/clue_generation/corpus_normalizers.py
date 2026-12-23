@@ -25,6 +25,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts" / "eval"))
 sys.path.insert(0, str(REPO / "scripts" / "clue_generation"))
+from clue_admission import refusal_reason  # noqa: E402
 from morphology_index import MorphologyIndex, _classify  # noqa: E402
 from reconcile_lemmas import _norm, derive_lemma, reconcile, wrong_invariable_pos  # noqa: E402
 
@@ -129,12 +130,17 @@ def normalize_gold(path: Path, index: MorphologyIndex) -> list[dict]:
     return out
 
 
-def normalize_surface_clues(path: Path) -> list[dict]:
+def normalize_surface_clues(
+    path: Path,
+    adjectives: frozenset[str] = frozenset(),
+    refused: list[dict] | None = None,
+) -> list[dict]:
     """The forward-inflated `data/eval/production/surface_clues.csv`
     (`surface,lemma,pos,clue,source_clue,inflection_status,filter_score,
     validation_flag`). 1:1 passthrough onto the unified shape; keeps only
     `validation_flag == "ok"` rows, mirroring the shipped-row filter in
     `merge_clues_into_wordlist.py` / the `run_production.sh` shipping gate.
+    Passing `refused` turns on the ADR-0122 gate and collects what it rejects.
     """
     out: list[dict] = []
     with Path(path).open(encoding="utf-8", newline="") as f:
@@ -142,6 +148,13 @@ def normalize_surface_clues(path: Path) -> list[dict]:
             if r.get("validation_flag") != "ok":
                 continue
             surface = (r.get("surface") or "").strip()
+            if refused is not None:
+                reason = refusal_reason(
+                    r.get("source_clue", ""), r.get("clue", ""), (r.get("pos") or "").strip(),
+                    r.get("inflection_status", ""), adjectives)
+                if reason:
+                    refused.append({**r, "reason": reason})
+                    continue
             out.append({
                 "word": surface,
                 "language": "fr",

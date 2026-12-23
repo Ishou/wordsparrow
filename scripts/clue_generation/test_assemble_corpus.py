@@ -192,3 +192,17 @@ def test_gate_grammalecte_admits_anchored_uncovered_surface():
         covered_words=set(),
     )
     assert out == {"clignotais": ("clignoter", 1)}
+
+
+def test_write_refused_flags_orphans_and_skips_clues_shipped_elsewhere(tmp_path):
+    def refused(surface, clue):
+        return {"surface": surface, "lemma": surface, "pos": "nom", "source_clue": clue,
+                "clue": clue, "reason": "status", "inflection_status": "identity"}
+
+    merged = [_row("internet", "La Toile"), _row("eaux", "Flots"), _row("ocre", "")]
+    out = tmp_path / "refused.csv"
+    ac.write_refused(
+        [refused("internet", "La Toile"), refused("eaux", "Ce qui coules"),
+         refused("ocre", "Terre")], merged, out)
+    rows = [line.split(",") for line in out.read_text(encoding="utf-8").splitlines()[1:]]
+    assert [(r[0], r[-1]) for r in rows] == [("eaux", "0"), ("ocre", "1")]
