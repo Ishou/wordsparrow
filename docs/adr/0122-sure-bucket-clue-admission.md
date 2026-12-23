@@ -23,6 +23,10 @@ is refused with a reason.
   adding an agreement rule.
 - **A shape is admitted on evidence only:** a fresh random sample, read by someone
   who does not see the shape.
+- **A clue written for the surface itself (`verbatim`) skips the shape rules**, since
+  nothing was inflected; root leaks and obscure units still refuse it. The other
+  uninflected statuses stay refused: they hide missed agreements (`bannie` ← "Chassé
+  de son pays", `loyales` ← "Franc et honnête").
 - **A refused clue returns only through a reading of its exact surface form**,
   kept if already right and rewritten otherwise. It then lives in the curated
   tier, where nothing inflects it.

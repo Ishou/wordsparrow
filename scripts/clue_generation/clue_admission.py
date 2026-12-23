@@ -83,7 +83,7 @@ def refusal_reason(
     surface: str = "", lemma: str = "",
 ) -> str | None:
     """None when the clue belongs to the sure bucket, else why it is refused."""
-    if status != "inflected":
+    if status not in ("inflected", "verbatim"):
         return "status"
     source, tokens = _tokens(source_clue), _tokens(clue)
     if not source or not tokens:
@@ -92,6 +92,9 @@ def refusal_reason(
         return "obscure-unit"
     if _leaks_root(surface, tokens):
         return "leak"
+    # Written for this very surface: no agreement to get wrong.
+    if status == "verbatim":
+        return None
     is_verb = pos == "verbe"
     if _PERSON_BOUND.intersection(tokens):
         return "person-bound"

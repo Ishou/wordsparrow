@@ -52,8 +52,23 @@ def test_unproven_shapes_are_refused(source, clue, pos, reason):
     assert _reason(source, clue, pos) == reason
 
 
-def test_any_status_other_than_inflected_is_refused():
-    assert _reason("Glacial", "Glacial", "adj", "head-pos-mismatch") == "status"
+@pytest.mark.parametrize("source, clue, pos, status", [
+    ("Glacial", "Glacial", "adj", "head-pos-mismatch"),
+    ("Chassé de son pays", "Chassé de son pays", "nom", "identity"),
+    ("Franc et honnête", "Franc et honnête", "adj", "no-inflection"),
+])
+def test_statuses_that_hide_a_missed_agreement_are_refused(source, clue, pos, status):
+    assert _reason(source, clue, pos, status) == "status"
+
+
+@pytest.mark.parametrize("surface, clue, reason", [
+    ("célèbre", "De grande renommée", None),
+    ("recluse", "Qui fuit ses semblables", None),
+    ("attendrir", "Rendre plus tendre", "leak"),
+    ("yoctolumen", "Flux infime", "obscure-unit"),
+])
+def test_clue_authored_for_the_surface_itself_skips_the_shape_rules(surface, clue, reason):
+    assert refusal_reason(clue, clue, "nom", "verbatim", ADJ, surface, surface) == reason
 
 
 def test_empty_clue_is_refused():
