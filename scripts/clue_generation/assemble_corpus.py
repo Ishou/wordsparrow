@@ -160,6 +160,21 @@ def gate_cell_fit(rows: list[dict]) -> tuple[list[dict], int]:
     return kept, dropped
 
 
+def write_refused(refused: list[dict], merged: list[dict], path: Path) -> None:
+    """Refused clues no other tier ships; `orphan` marks words left without any clue."""
+    shipped = {(r["word"].lower(), r["clue"]) for r in merged}
+    clued = {r["word"].lower() for r in merged if r["clue"]}
+    fields = ["surface", "lemma", "pos", "source_clue", "clue", "reason", "orphan"]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore", lineterminator="\n")
+        w.writeheader()
+        for r in refused:
+            surface = r["surface"].strip().lower()
+            if (surface, r["clue"]) not in shipped:
+                w.writerow({**r, "orphan": int(surface not in clued)})
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--data-root", type=Path, default=REPO,
@@ -170,6 +185,8 @@ def main() -> None:
     p.add_argument("--lexique", type=Path, default=DEFAULT_LEXIQUE)
     p.add_argument("--overrides", type=Path, default=None,
                    help="clue overrides CSV (default: <data-root>/" + REL_OVERRIDES + ")")
+    p.add_argument("--refused-out", type=Path, default=None,
+                   help="ship only sure-bucket inflated clues (ADR-0122) and write the rest here")
     args = p.parse_args()
 
     if not args.lexique.exists():
@@ -237,8 +254,13 @@ def main() -> None:
     # self-clue; the loader drops the resulting blank-clue rows.
     grammalecte = normalize_grammalecte(grammalecte_surfaces, index, placeholder_clue="")
 
+    adjectives = frozenset(
+        r["word"].lower() for tier in [*higher_priority, grammalecte]
+        for r in tier if r.get("pos") == "adj"
+    )
+    refused: list[dict] | None = [] if args.refused_out else None
     llm = (
-        normalize_surface_clues(surface_clues_csv)
+        normalize_surface_clues(surface_clues_csv, adjectives, refused)
         if surface_clues_csv.exists() else []
     )
 
@@ -270,6 +292,9 @@ def main() -> None:
             w.writerow({k: row.get(k, "") for k in UNIFIED_FIELDS})
 
     print(f"wrote {len(merged)} rows -> {out_path}")
+
+    if args.refused_out:
+        write_refused(refused or [], merged, args.refused_out)
 
 
 if __name__ == "__main__":
