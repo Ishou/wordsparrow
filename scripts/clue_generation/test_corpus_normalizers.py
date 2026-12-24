@@ -268,3 +268,17 @@ def test_normalize_grammalecte_placeholder_clue_blank_ships_no_self_clue(index):
     out = cn.normalize_grammalecte(surfaces, index, placeholder_clue="")
     assert out[0]["clue"] == ""
     assert out[0]["word"] == "abats"
+
+
+def test_normalize_surface_clues_gate_splits_sure_from_refused(tmp_path):
+    path = tmp_path / "surface_clues.csv"
+    path.write_text(
+        "surface,lemma,pos,clue,source_clue,inflection_status,filter_score,validation_flag\n"
+        "lie,lier,verbe,Attache,Attacher,inflected,0.9,ok\n"
+        "enfuyez,enfuir,verbe,Se sauvez au loin,Se sauver au loin,inflected,0.9,ok\n",
+        encoding="utf-8",
+    )
+    refused = []
+    out = cn.normalize_surface_clues(path, refused=refused)
+    assert [r["word"] for r in out] == ["lie"]
+    assert [(r["surface"], r["reason"]) for r in refused] == [("enfuyez", "person-bound")]

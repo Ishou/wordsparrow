@@ -400,6 +400,8 @@ ADR-0121  scripts/demonette/build_leak_graph.py    Builds the ≤2-hop leak grap
 ADR-0121  scripts/eval/demonette_leak.py           Leak-graph loader + is_derivational_leak(): flags a clue token derivationally related (≤2 hops) to the answer; no-ops when the private graph is absent
 ADR-0121  scripts/clue_generation/audit_derivational_leaks.py  One-shot audit reporting existing derivational leaks in the committed words-fr.csv
 ADR-0121  scripts/clue_generation/strip_derivational_leaks.py  Idempotent remediation: blanks a corpus's derivational-leak clues to the "no clue" placeholder (clue = word)
+ADR-0122  scripts/clue_generation/clue_admission.py  Fail-closed sure/refused split for inflated clues: allowlisted shapes only, each backed by a labelled sample; a refused clue is rewritten for its exact surface, never repaired by a new grammar rule
+ADR-0122  scripts/eval/inflect_clue.py             Frozen: no new agreement rules. A bad inflated clue is handled by refusing its shape and authoring at surface level
 ```
 
 ## Adding entries
