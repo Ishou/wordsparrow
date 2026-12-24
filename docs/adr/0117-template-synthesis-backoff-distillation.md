@@ -207,3 +207,35 @@ then dropped.
 A failed fill moves on to another layout, up to four. At 28×20 distillation still
 runs out of slack before it clears the side-by-side blacks; doubling the mining
 budget did not change that.
+
+## Amendment (2026-12-25): mined layouts are refined by moving blacks
+
+Distillation only whitens blacks, and most side-by-side blacks cannot be whitened:
+the board stops filling. Moving one of them up to three cells away often keeps the
+board fillable.
+
+`grid-worker --refine-layouts` takes the mined layouts and searches from each one.
+It picks a black, preferring those that touch another, then drops or moves it when
+that lowers a flaw score and three quick fills succeed. The score weighs zigzags,
+interior pairs, edge pairs, blacks and two-letter runs, in that order. The lowest
+score that passes the miner's admission check replaces the layout; otherwise the
+layout stays. Row 0 and column 0 never change.
+
+Layouts that failed too many fills, or kept more than four interior pairs, were left
+out by hand.
+
+| Size | Library | Layouts | Interior pairs | Other pairs | Two-letter words | Black | Failed fills | Median fill |
+|---|---|---|---|---|---|---|---|---|
+| 11×11 | mined | 42 | 0.2 | 1.2 | 8.0% | 18.4% | 1.0% | 57 ms |
+| 11×11 | refined | 39 | 0.0 | 0.0 | 3.2% | 17.6% | 1.2% | 45 ms |
+| 15×12 | mined | 51 | 0.7 | 2.6 | 17.5% | 19.2% | 0.8% | 71 ms |
+| 15×12 | refined | 47 | 0.1 | 0.4 | 9.7% | 18.2% | 0.9% | 76 ms |
+| 28×20 | mined | 33 | 9.1 | 7.3 | 26.3% | 21.3% | 6.4% | 327 ms |
+| 28×20 | refined | 30 | 0.2 | 0.6 | 16.5% | 19.6% | 1.8% | 206 ms |
+
+Four printed grids hold 0, 0, 0 and 1 interior pairs and 10% to 15% two-letter words.
+
+The daily path distils a fresh layout for each date and does not use this step.
+
+Rejected: a larger mining budget, which did not clear the pairs, and a higher pair
+weight in the removal order, which only changes which blacks are tried first.
