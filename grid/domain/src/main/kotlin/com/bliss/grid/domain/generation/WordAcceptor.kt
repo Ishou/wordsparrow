@@ -44,7 +44,7 @@ internal class WordAcceptor(
 
     /**
      * Pick a usable clue for [word] (theme-fitting AND not on cooldown),
-     * preferring non-themed clues. Returns null if no usable clue exists
+     * preferring playful clues, then non-themed ones. Returns null if no usable clue exists
      * (caller skips the word).
      */
     fun pickClue(
@@ -56,9 +56,11 @@ internal class WordAcceptor(
                 themeAllowed(it.theme) && !cooldownPolicy.isOnCooldown(ClueId(word.text, it.text))
             }
         if (usable.isEmpty()) return null
-        val nonThemed = usable.filter { it.theme == null }
-        val pool = if (nonThemed.isNotEmpty()) nonThemed else usable
-        return pool.random(random)
+        val playful = usable.filter { it.theme == Themes.PLAYFUL }
+        if (playful.isNotEmpty()) return playful.random(random)
+        val pool = usable.filter { it.theme == null }.ifEmpty { usable }
+        // Shorter of two draws: paper clues are terse, and variety survives (ADR-0123).
+        return minOf(pool.random(random), pool.random(random), compareBy { it.text.length })
     }
 
     /**

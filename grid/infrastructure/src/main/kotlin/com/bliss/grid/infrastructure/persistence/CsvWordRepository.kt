@@ -157,6 +157,7 @@ class CsvWordRepository(
                 com.bliss.grid.domain.generation.Themes.INTERJECTION to "/words/themed/interjection.csv",
                 com.bliss.grid.domain.generation.Themes.GREEK to "/words/themed/greek.csv",
                 com.bliss.grid.domain.generation.Themes.SIGLE to "/words/themed/sigle.csv",
+                com.bliss.grid.domain.generation.Themes.PLAYFUL to "/words/themed/playful.csv",
             )
 
         private val REQUIRED_HEADERS =
@@ -287,13 +288,7 @@ class CsvWordRepository(
                                 when {
                                     // mainWords is freq-desc; first-seen highest-freq variant wins, else accent-folded homographs clobber it
                                     base != null -> base.copy(clues = base.clues + w.clues)
-                                    themed != null ->
-                                        Word(
-                                            text = w.text,
-                                            clues = w.clues + themed.clues,
-                                            lemma = w.lemma,
-                                            separators = w.separators,
-                                        )
+                                    themed != null -> w.copy(clues = w.clues + themed.clues)
                                     else -> w
                                 }
                         }
