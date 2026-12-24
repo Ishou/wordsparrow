@@ -162,3 +162,48 @@ reports it, and the remedy is to mine again.
 
 Rejected: a stock of finished grids. It needs a table, a refill job and a
 drained-stock path, and it cannot honour a session's clue cooldown.
+
+## Amendment (2026-12-24): zigzags are removed before pairs
+
+A zigzag is three blacks touching at the corners where the chain turns back, like
+`<` or `V`, ignoring row 0 and column 0. Four printed grids hold 0, 0, 0 and 2.
+Distilled grids held about four each: the removal order only saw side-by-side
+blacks, so corner chains stayed.
+
+- Distillation now tries blacks that belong to a zigzag first, then side-by-side
+  pairs, then the rest.
+- The miner refuses a layout with more than one zigzag per 200 cells, the rate of
+  the busiest printed grid.
+- The three on-demand libraries are mined again under these rules; the few earlier
+  layouts that satisfy them stay. Layouts with
+  more side-by-side touches than the bulk of their size (over 3 at 15×12, 16 at
+  28×20) were left out by hand.
+
+Daily path, identical seeds, production corpus, 12 grids per row:
+
+| 15×12 | Zigzags per grid | Interior pairs per grid | Black | Mean length | ≤3 letters | Mean time |
+|---|---|---|---|---|---|---|
+| pairs first | 3.83 | 0.00 | 17.9% | 5.49 | 26.6% | 16.6 s |
+| zigzags first | 0.25 | 0.25 | 17.4% | 5.42 | 28.8% | 16.1 s |
+
+At 22×15, three grids per side went from 2, 3 and 7 zigzags to 0, 1 and 3; mean length
+went from 5.42 to 5.27 and mean time from 23 s to 40 s. Three grids are too few to
+separate the last two from seed noise.
+
+On-demand libraries, 8 to 15 fills per layout, each capped at 1.5 s:
+
+| Size | Library | Layouts | Zigzags per grid | Side-by-side touches | Mean length | ≤3 letters | Failed fills | Median fill |
+|---|---|---|---|---|---|---|---|---|
+| 11×11 | previous | 37 | 3.30 | 0.0 | 5.40 | 21% | 1.3% | 25 ms |
+| 11×11 | new | 42 | 0.12 | 0.2 | 5.43 | 20% | 1.4% | 54 ms |
+| 15×12 | previous | 52 | 4.44 | 1.4 | 5.12 | 31% | 1.8% | 52 ms |
+| 15×12 | new | 51 | 0.22 | 1.3 | 5.02 | 35% | 1.0% | 63 ms |
+| 28×20 | previous | 53 | 7.32 | 11.1 | 4.49 | 43% | 8.3% | 316 ms |
+| 28×20 | new | 33 | 0.39 | 10.8 | 4.43 | 45% | 4.9% | 306 ms |
+
+Failure rates and times include two layouts that failed 3 and 4 fills of 15 and were
+then dropped.
+
+A failed fill moves on to another layout, up to four. At 28×20 distillation still
+runs out of slack before it clears the side-by-side blacks; doubling the mining
+budget did not change that.

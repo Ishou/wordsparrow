@@ -110,22 +110,63 @@ class BackoffDistillerTest {
             listOf(r - 1 to c, r + 1 to c, r to c - 1, r to c + 1).any { (nr, nc) -> isInteriorBlack(cells, nr, nc) }
 
     @Test
-    fun `distill spends a scarce removal on a side-by-side interior black`() {
+    fun `distill tries zigzags first, then side-by-side interior blacks, then the rest`() {
         val start = denseStart()
         val interior = (1 until h).flatMap { r -> (1 until w).map { c -> r to c } }.filter { (r, c) -> start.isBlack(r, c) }
-        val removable =
-            interior.filter { (r, c) ->
-                val probe = start.copy()
-                probe.set(r, c, CellArray.EMPTY)
-                SlotRegistry.build(probe, structLex, minLen) != null
+        val tried = mutableListOf<Pair<Int, Int>>()
+
+        BackoffDistiller.distill(start, minLen, structLex) { probe ->
+            tried += interior.single { (r, c) -> !probe.isBlack(r, c) }
+            false
+        }
+
+        val ranks =
+            tried.map { (r, c) ->
+                when {
+                    BackoffDistiller.zigzagsThrough(start, r, c) > 0 -> 0
+                    inInteriorPair(start, r, c) -> 1
+                    else -> 2
+                }
             }
-        check(removable.any { (r, c) -> inInteriorPair(start, r, c) }) { "start needs a removable interior pair" }
-        check(!removable.first().let { (r, c) -> inInteriorPair(start, r, c) }) { "scan order alone must not satisfy this test" }
-        val oneRemoval: (CellArray) -> Boolean = { it.countBlack() >= start.countBlack() - 1 }
+        check(ranks.toSet() == setOf(0, 1, 2)) { "start needs one removable black of each kind, was $ranks" }
+        assertThat(ranks).isEqualTo(ranks.sorted())
+    }
 
-        val result = BackoffDistiller.distill(start, minLen, structLex, oneRemoval)
+    private fun board(vararg rows: String): CellArray =
+        CellArray(rows.first().length, rows.size).also { cells ->
+            rows.forEachIndexed { r, row -> row.forEachIndexed { c, ch -> if (ch == '#') cells.set(r, c, CellArray.BLACK) } }
+        }
 
-        val removed = interior.single { (r, c) -> !result.isBlack(r, c) }
-        assertThat(inInteriorPair(start, removed.first, removed.second)).isEqualTo(true)
+    @Test
+    fun `zigzagsThrough counts the chains that turn back, from the turn and from both ends`() {
+        val vee = board(".....", ".#.#.", "..#..", ".....")
+        val chevron = board(".....", "..#..", "...#.", "..#..", ".....")
+
+        assertThat(listOf(1 to 1, 2 to 2, 1 to 3).map { (r, c) -> BackoffDistiller.zigzagsThrough(vee, r, c) }).isEqualTo(listOf(1, 1, 1))
+        assertThat(
+            listOf(1 to 2, 2 to 3, 3 to 2).map { (r, c) ->
+                BackoffDistiller.zigzagsThrough(chevron, r, c)
+            },
+        ).isEqualTo(listOf(1, 1, 1))
+    }
+
+    @Test
+    fun `zigzagsThrough ignores straight diagonals and the boundary skeleton`() {
+        val diagonal = board(".....", ".#...", "..#..", "...#.")
+        val skeleton = board("#.#..", ".#...", "#....")
+
+        assertThat(BackoffDistiller.zigzagsThrough(diagonal, 2, 2)).isEqualTo(0)
+        assertThat(BackoffDistiller.zigzagsThrough(skeleton, 1, 1)).isEqualTo(0)
+    }
+
+    @Test
+    fun `countZigzags counts each chain once and a layout above the printed rate is refused`() {
+        val vee = arrayOf(".....", ".#.#.", "..#..", ".....")
+        val twoVees = arrayOf(".....", ".#.#.", "..#..", ".#.#.", ".....")
+
+        assertThat(BackoffDistiller.countZigzags(board(*vee))).isEqualTo(1)
+        assertThat(LayoutMiner.fewZigzags(board(*vee))).isEqualTo(true)
+        assertThat(BackoffDistiller.countZigzags(board(*twoVees))).isEqualTo(4)
+        assertThat(LayoutMiner.fewZigzags(board(*twoVees))).isEqualTo(false)
     }
 }
