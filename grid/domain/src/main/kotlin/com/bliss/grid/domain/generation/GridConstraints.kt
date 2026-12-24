@@ -1,5 +1,8 @@
 package com.bliss.grid.domain.generation
 
+// About one clue in five, the share measured in Le Parisien grids (ADR-0123).
+private const val CELLS_PER_PLAYFUL_CLUE = 20
+
 data class GridConstraints(
     val width: Int,
     val height: Int,
@@ -45,6 +48,10 @@ data class GridConstraints(
     /** Target length of carved anchor runs. */
     val anchorLength: Int = 13,
 ) {
+    /** [themeLimits] plus the size-dependent playful cap, unless one was set explicitly. */
+    val effectiveThemeLimits: Map<String, Int>
+        get() = mapOf(Themes.PLAYFUL to width * height / CELLS_PER_PLAYFUL_CLUE) + themeLimits
+
     init {
         require(width > 0 && height > 0) { "Grid dimensions must be positive" }
         require(minWordLength >= 2) { "minWordLength must be at least 2" }

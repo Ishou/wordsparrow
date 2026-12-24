@@ -60,4 +60,7 @@ object Themes {
      * grid stacks more than a couple. Default cap = 2.
      */
     const val SIGLE: String = "sigle"
+
+    /** Wordplay and idiom clues; preferred over plain ones, up to a cap that grows with the grid (ADR-0123). */
+    const val PLAYFUL: String = "playful"
 }

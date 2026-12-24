@@ -403,6 +403,9 @@ ADR-0121  scripts/clue_generation/audit_derivational_leaks.py  One-shot audit re
 ADR-0121  scripts/clue_generation/strip_derivational_leaks.py  Idempotent remediation: blanks a corpus's derivational-leak clues to the "no clue" placeholder (clue = word)
 ADR-0122  scripts/clue_generation/clue_admission.py  Fail-closed sure/refused split for inflated clues: allowlisted shapes only, each backed by a labelled sample; a refused clue is rewritten for its exact surface, never repaired by a new grammar rule
 ADR-0122  scripts/eval/inflect_clue.py             Frozen: no new agreement rules. A bad inflated clue is handled by refusing its shape and authoring at surface level
+ADR-0123  grid/domain/src/main/kotlin/com/bliss/grid/domain/generation/WordAcceptor.kt  Clue pick order: playful overlay clue first up to width×height/20 per grid, then the shorter of two random plain clues
+ADR-0123  grid/infrastructure/src/main/kotlin/com/bliss/grid/infrastructure/persistence/CsvWordRepository.kt  Playful clues load from words/themed/playful.csv; overlay words keep their part of speech (without it the filler ranks them last)
+ADR-0123  docs/clue-style-guide-v2.md             Authored playful clues: pronoun subject allowed, no `?` needed, up to 35 characters, real idiom behind each
 ```
 
 ## Adding entries

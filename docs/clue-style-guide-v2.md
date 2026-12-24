@@ -88,6 +88,10 @@ calques syntaxiques sont proscrits.
 mots. 7 ou 8 mots restent tolérés en exception justifiée ; au-delà,
 c'est trop long.**
 
+Viser 15 caractères ou moins, et un seul mot quand un synonyme exact
+existe : REPU → « Rassasié », pas « Assouvi après le festin ». Une
+définition malicieuse (§4.5) peut aller jusqu'à 35 caractères.
+
 Les grilles imposent une économie typographique stricte : une
 définition longue brise le rythme de lecture du joueur et trahit
 souvent une définition encyclopédique mal condensée. Si une définition
@@ -109,6 +113,10 @@ La forme nominale, infinitive ou participiale est préférable.
 
 - ❌ COQ → « Il chante au matin »
 - ✅ COQ → « Chante au matin » `[curé]`
+
+**Exception malicieuse** : une définition du §4.5 peut commencer par
+« Il », « Elle », « On » ou « C'est » quand le pronom porte l'expression
+(LEST → « On le lâche pour monter »).
 
 ### 1.5 Accord grammatical transparent
 
@@ -151,6 +159,10 @@ apostrophe typographique.
 - ✅ COQ → « Mâle de la basse-cour » `[curé]`
 
 ### 1.7 Discrimination suffisante
+
+*Les définitions écrites à la main peuvent s'en remettre aux croisements :
+une définition courte et vague vaut mieux qu'une définition précise et
+délayée (ADR-0123). Ce qui suit règle la génération automatique.*
 
 **Une définition doit, soit isolément, soit avec l'aide des
 croisements en grille, ramener à un mot unique parmi les candidats de
@@ -344,7 +356,7 @@ explicite.
 | 2 | Reste en minuscule, sauf nom propre | ✅ « Mars grec » ; ✅ « Notre-Dame » |
 | 3 | Pas de point final | ✅ « Bonne action »  · ❌ « Bonne action. » |
 | 4 | Pas de guillemets autour de la définition | ❌ « "Carte forte" » |
-| 5 | `?` final uniquement pour calembour (§4.5, hors-IA) | Réservé hand-curated |
+| 5 | `?` final uniquement pour calembour ou vraie question (§4.5, hors-IA) | Réservé hand-curated |
 | 6 | Parenthèses autorisées pour précision courte | ✅ « Note (de musique) » |
 | 7 | Virgule autorisée, max 1 par définition | ✅ « Note avant ré » ; ❌ « Note, première de la gamme, avant ré » |
 | 8 | Tiret pour mots composés | ✅ « Sud-est abrégé » `[curé]` ; ✅ « Notre-Seigneur » `[curé]` |
@@ -1115,6 +1127,17 @@ spécificité de l'action.
 > final en sortie du modèle est rejetée au filtrage (cf. §1 note de
 > conformité, §2.4 règle 5). Cette sous-section reste documentée pour
 > cadrer l'enrichissement manuel.
+
+**Définitions malicieuses écrites à la main (ADR-0123)** — elles vivent
+dans `themed/playful.csv`, sont relues avant publication, et n'ont pas
+besoin du `?`. Trois conditions :
+
+- une vraie expression ou un vrai second sens derrière le jeu ;
+- ne pas nommer le lien (COCHON → « Nourri de petite monnaie » laisse
+  chercher ; citer la tirelire donne la réponse) ;
+- ne pas affirmer comme certain ce qui n'est vrai que parfois.
+
+Le reste de la section décrit le calembour balisé, exclu de la génération.
 
 **Définition** — jeu de mots reposant sur un double sens explicitement
 signalé par le marqueur `?` final. Le calembour exploite l'homonymie,

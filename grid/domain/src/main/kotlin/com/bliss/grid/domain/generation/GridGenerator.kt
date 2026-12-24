@@ -148,7 +148,7 @@ class GridGenerator(
                 perturbations++
                 continue
             }
-            val acceptor = WordAcceptor(constraints.themeLimits, cooldownPolicy, surfaceLemmas)
+            val acceptor = WordAcceptor(constraints.effectiveThemeLimits, cooldownPolicy, surfaceLemmas)
             val csp = BitmaskCsp(build.slots, lex, acceptor, clock, random)
             if (!csp.initialArcConsistency()) {
                 consecFails++
@@ -257,7 +257,7 @@ class GridGenerator(
                     Random(attemptRandom.nextLong()),
                     timeoutMs = timeoutMs,
                     bestOfN = bestOfN,
-                    themeLimits = constraints.themeLimits,
+                    themeLimits = constraints.effectiveThemeLimits,
                     cooldownPolicy = cooldownPolicy,
                 )
             }
@@ -298,7 +298,7 @@ class GridGenerator(
                         minLen,
                         Random(random.nextLong()),
                         timeoutMs = distillFillCheckMs,
-                        themeLimits = constraints.themeLimits,
+                        themeLimits = constraints.effectiveThemeLimits,
                         cooldownPolicy = ClueCooldownPolicy.Inert,
                     )
                 if (filled != null) lastFill = filled
@@ -312,7 +312,7 @@ class GridGenerator(
                     minLen,
                     Random(random.nextLong()),
                     timeoutMs = timeoutMs,
-                    themeLimits = constraints.themeLimits,
+                    themeLimits = constraints.effectiveThemeLimits,
                     cooldownPolicy = ClueCooldownPolicy.Inert,
                 )
         return fill?.let { template to it }
@@ -331,7 +331,7 @@ class GridGenerator(
                 constraints.minWordLength,
                 Random(random.nextLong()),
                 timeoutMs = LIBRARY_FILL_TIMEOUT_MS,
-                themeLimits = constraints.themeLimits,
+                themeLimits = constraints.effectiveThemeLimits,
                 cooldownPolicy = cooldownPolicy,
                 randomOpenings = LIBRARY_RANDOM_OPENINGS,
             )

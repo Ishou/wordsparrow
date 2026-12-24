@@ -3,7 +3,12 @@ package com.bliss.grid.infrastructure.persistence
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.containsExactlyInAnyOrder
+import assertk.assertions.isEqualTo
+import com.bliss.grid.domain.generation.Themes
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
+import java.nio.file.Path
 
 class CsvWordRepositoryThemeMergeTest {
     @Test
@@ -45,5 +50,21 @@ class CsvWordRepositoryThemeMergeTest {
         val word = repo.findByLength(9).single { it.text == "ARCENCIEL" }
         // Regression guard: theme-stamping used to reconstruct Word without separators.
         assertThat(word.separators).containsExactly(3, 5)
+    }
+
+    @Test
+    fun `a word also listed in an overlay keeps its part of speech`(
+        @TempDir dir: Path,
+    ) {
+        val words = Files.createDirectories(dir.resolve("words/themed")).parent
+        val header = "word,language,length,frequency,difficulty,clue,source,source_license,pos,lemma"
+        Files.writeString(words.resolve("words-fr.csv"), "$header\nsteak,fr,5,100000,,Viande,bliss,CC0-1.0,nom,steak\n")
+        Files.writeString(words.resolve("themed/playful.csv"), "$header\nsteak,fr,5,100000,,Saignant,bliss,CC0-1.0,nom,steak\n")
+
+        val steak = CsvWordRepository.frenchFromDir(dir).findByLength(5).single()
+
+        // The filler ranks a word without a part of speech last, so losing it hides the word.
+        assertThat(steak.pos).isEqualTo("nom")
+        assertThat(steak.clues.map { it.theme }).containsExactly(null, Themes.PLAYFUL)
     }
 }

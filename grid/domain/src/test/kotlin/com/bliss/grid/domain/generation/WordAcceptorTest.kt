@@ -1,6 +1,7 @@
 package com.bliss.grid.domain.generation
 
 import assertk.assertThat
+import assertk.assertions.isBetween
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isNull
@@ -164,5 +165,27 @@ class WordAcceptorTest {
         val acceptor = WordAcceptor(themeLimits = mapOf("compass" to 5), cooldownPolicy = ClueCooldownPolicy.Inert)
         acceptor.recordPlacement(word, acceptor.pickClue(word, Random(0))!!)
         assertThat(acceptor.themeUsedView["compass"]).isEqualTo(1)
+    }
+
+    @Test
+    fun `pickClue prefers a playful clue until the cap is met`() {
+        val playful = WordClue("Bleu, il saigne", theme = Themes.PLAYFUL)
+        val steak = Word(text = "STEAK", clues = listOf(WordClue("Viande"), playful))
+        val vie = Word(text = "VIE", clues = listOf(WordClue("Existence"), WordClue("Nul n'en sort vivant", theme = Themes.PLAYFUL)))
+        val acceptor = WordAcceptor(themeLimits = mapOf(Themes.PLAYFUL to 1), cooldownPolicy = ClueCooldownPolicy.Inert)
+        repeat(20) { assertThat(acceptor.pickClue(steak, Random(it))).isEqualTo(playful) }
+
+        acceptor.recordPlacement(steak, playful)
+
+        repeat(20) { assertThat(acceptor.pickClue(vie, Random(it))!!.text).isEqualTo("Existence") }
+    }
+
+    @Test
+    fun `pickClue leans towards the shorter clue without dropping the longer one`() {
+        val word = Word(text = "REPU", clues = listOf(WordClue("Assouvi après le festin"), WordClue("Rassasié")))
+        val acceptor = WordAcceptor(themeLimits = emptyMap(), cooldownPolicy = ClueCooldownPolicy.Inert)
+        val random = Random(1)
+        val short = (1..400).count { acceptor.pickClue(word, random)!!.text == "Rassasié" }
+        assertThat(short).isBetween(260, 340)
     }
 }
