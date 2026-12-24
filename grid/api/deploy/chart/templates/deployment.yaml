@@ -10,6 +10,11 @@ spec:
   template:
     metadata:
       labels: {{- include "wordsparrow-api.selectorLabels" . | nindent 8 }}
+      {{- if .Values.corpus.objectStore.enabled }}
+      annotations:
+        # The corpus is only fetched at pod start, so a redeploy of an unchanged image must still roll the pod (ADR-0097).
+        wordsparrow.io/corpus-fetched-at: {{ now | date "20060102150405" | quote }}
+      {{- end }}
     spec:
       serviceAccountName: {{ include "wordsparrow-api.serviceAccountName" . }}
       securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
