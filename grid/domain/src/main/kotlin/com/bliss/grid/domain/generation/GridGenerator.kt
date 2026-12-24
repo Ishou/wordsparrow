@@ -14,8 +14,8 @@ private const val DISTILL_FILL_CHECK_MS = 2_000L
 // Backoff is expensive, so retry the fill (cheap) not the template: a few fresh templates cover a cooled-out fill.
 private const val DEFAULT_DISTILL_TEMPLATE_ATTEMPTS = 3
 private const val LIBRARY_LAYOUT_ATTEMPTS = 4
-private const val LIBRARY_RANDOM_OPENINGS = 10
-private const val LIBRARY_FILL_TIMEOUT_MS = 1_500L
+internal const val LIBRARY_RANDOM_OPENINGS = 10
+internal const val LIBRARY_FILL_TIMEOUT_MS = 1_500L
 
 /**
  * Default per-attempt deadline. The outer retry loop in

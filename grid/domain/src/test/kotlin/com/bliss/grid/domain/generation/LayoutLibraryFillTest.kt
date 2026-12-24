@@ -2,9 +2,12 @@ package com.bliss.grid.domain.generation
 
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import assertk.assertions.isGreaterThan
+import assertk.assertions.isLessThanOrEqualTo
 import assertk.assertions.isNotNull
 import assertk.assertions.isNull
+import assertk.assertions.isTrue
 import com.bliss.grid.domain.model.Grid
 import org.junit.jupiter.api.Test
 import kotlin.random.Random
@@ -55,4 +58,54 @@ class LayoutLibraryFillTest {
                 .size
         assertThat(openings(1)).isGreaterThan(openings(0))
     }
+
+    @Test
+    fun `refuses a layout that refills with the same words`() {
+        assertThat(LayoutMiner.refillsVaried(4) { base }).isFalse()
+    }
+
+    @Test
+    fun `accepts fills that differ and refuses any that fails`() {
+        val fills = (1..2).map { gen.generate(constraints, Random(100 + it)) ?: error("dense generation failed") }
+        val distinct = fills.flatMap { g -> g.placements.map { it.word.text } }.toSet().size
+        check(distinct >= 0.7 * fills.sumOf { it.placements.size }) { "seeds no longer give two different grids" }
+        val varied = fills.iterator()
+        assertThat(LayoutMiner.refillsVaried(2) { varied.next() }).isTrue()
+        val broken = listOf(fills[0], null).iterator()
+        assertThat(LayoutMiner.refillsVaried(2) { broken.next() }).isFalse()
+    }
+
+    @Test
+    fun `admission refuses a layout that resists filling or repeats its words`() {
+        assertThat(LayoutMiner.admits { null }).isFalse()
+        assertThat(LayoutMiner.admits { base }).isFalse()
+    }
+
+    @Test
+    fun `fills look varied when they share few words on average and never most of them`() {
+        fun fill(vararg words: Int) = words.map { "W$it" }.toSet()
+        val distinct = (0 until 6).map { fill(it * 4, it * 4 + 1, it * 4 + 2, it * 4 + 3) }
+        assertThat(LayoutMiner.looksVaried(distinct)).isTrue()
+        assertThat(LayoutMiner.looksVaried(distinct + setOf(fill(0, 1, 90, 91)))).isTrue() // half shared with one fill
+        assertThat(LayoutMiner.looksVaried(distinct + setOf(fill(0, 1, 2, 91)))).isFalse() // one near-repeat, low mean
+        val halfAlike = (0 until 6).map { fill(0, 1, 10 + it, 20 + it) }
+        assertThat(LayoutMiner.looksVaried(halfAlike)).isFalse() // no pair above half, high mean
+    }
+
+    @Test
+    fun `walks back to the airiest layout that is admitted`() {
+        assertThat(LayoutMiner.airiestAdmitted(listOf(1, 2, 3, 4)) { it <= 2 }).isEqualTo(2)
+        assertThat(LayoutMiner.airiestAdmitted(listOf(1, 2)) { false }).isNull()
+    }
+
+    @Test
+    fun `mines a layout that is no blacker than its start and still fills`() {
+        val (seed, mined) =
+            (1..20).firstNotNullOf { seed -> LayoutMiner(repo).mine(constraints, Random(seed), budgetMs = 2_000L)?.let { seed to it } }
+        val start = GridLayout.of(gen.reconstructLayout(gen.generate(constraints, Random(seed))!!, 9, 9))
+        assertThat(blacks(mined)).isLessThanOrEqualTo(blacks(start))
+        assertThat(gen.fillFromLibrary(listOf(mined), constraints, Random(3))).isNotNull()
+    }
+
+    private fun blacks(layout: GridLayout): Int = layout.rows.sumOf { row -> row.count { it == GridLayout.BLACK } }
 }

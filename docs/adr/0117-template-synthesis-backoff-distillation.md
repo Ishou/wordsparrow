@@ -122,8 +122,8 @@ Clue cooldown applies unchanged.
 
 **A distilled layout does not fill in unlimited ways.** Distillation stops at the
 edge of what fills, where few solutions remain: 20 fills of one 9×9 layout used
-25 different words in total. Offline mining
-therefore:
+25 different words in total. The miner (`LayoutMiner`,
+`grid-worker --mine-layouts`) therefore:
 
 1. keeps a removal only if four fills succeed and at least 70% of their words
    differ;
