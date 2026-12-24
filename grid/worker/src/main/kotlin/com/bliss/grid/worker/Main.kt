@@ -5,6 +5,8 @@ import com.bliss.grid.application.correction.ProcessBlocklistUseCase
 import com.bliss.grid.application.correction.ProcessCorrectionsUseCase
 import com.bliss.grid.application.correction.SeedCorrectionsUseCase
 import com.bliss.grid.application.correction.asDailyRegenerationPort
+import com.bliss.grid.application.puzzle.DAILY_WEEKDAY_HEIGHT
+import com.bliss.grid.application.puzzle.DAILY_WEEKDAY_WIDTH
 import com.bliss.grid.application.puzzle.DailyPuzzleSelector
 import com.bliss.grid.application.puzzle.EnsureUpcomingDailiesUseCase
 import com.bliss.grid.application.puzzle.GeneratePuzzleUseCase
@@ -58,6 +60,7 @@ fun main(args: Array<String>) {
             args.contains("--ensure-dailies") -> runDailies(force = false)
             args.contains("--process-corrections") -> runProcessCorrections()
             args.contains("--export-corrections") -> runExportCorrections()
+            args.contains(MINE_LAYOUTS_FLAG) -> runMineLayouts(args)
             args.any { it == SEED_FLAG || it.startsWith("$SEED_FLAG=") } -> runSeedCorrections(stringArg(args, SEED_FLAG))
             args.any { it == EXPORT_GRID_CLUES_FLAG || it.startsWith("$EXPORT_GRID_CLUES_FLAG=") } ->
                 runExportGridClues(stringArg(args, EXPORT_GRID_CLUES_FLAG), stringArg(args, "--words"))
@@ -79,6 +82,8 @@ private const val DEFAULT_OVERRIDES_CSV: String = "data/curated/clue_overrides_f
 
 private const val SEED_FLAG: String = "--seed-corrections"
 
+private const val MINE_LAYOUTS_FLAG: String = "--mine-layouts"
+
 private const val EXPORT_GRID_CLUES_FLAG: String = "--export-grid-clues"
 
 // Service identity stamped on created_by for ops-run bulk seeds (ADR-0108 amendment); marks seeded rows apart from maintainer API corrections.
@@ -88,8 +93,32 @@ private fun printUsage() {
     log.info(
         "usage: grid-worker --ensure-dailies | --regenerate-dailies [--start-offset N] [--window-days N] " +
             "| --process-corrections | --export-corrections | --seed-corrections <source.csv> " +
-            "| --export-grid-clues <out.csv> [--words <words.txt>] | --help",
+            "| --export-grid-clues <out.csv> [--words <words.txt>] " +
+            "| --mine-layouts --out <file> --width N --height N [--count N] [--budget-seconds N] [--seed N] [--threads N] | --help",
     )
+}
+
+private fun runMineLayouts(args: Array<String>): Int {
+    val out = stringArg(args, "--out")
+    if (out.isNullOrBlank()) {
+        log.error("event=mine_layouts_missing_out")
+        printUsage()
+        return 1
+    }
+    mineLayouts(
+        repository = CsvWordRepository.frenchCorpus(),
+        constraints =
+            distilledDailyBaseConstraints().copy(
+                width = intArg(args, "--width", DAILY_WEEKDAY_WIDTH),
+                height = intArg(args, "--height", DAILY_WEEKDAY_HEIGHT),
+            ),
+        count = intArg(args, "--count", 1),
+        budgetMs = intArg(args, "--budget-seconds", 60) * 1_000L,
+        seed = intArg(args, "--seed", 0).toLong(),
+        threads = intArg(args, "--threads", 1),
+        out = Path.of(out),
+    )
+    return 0
 }
 
 // Read-only: enumerates the distinct (word, clue) pairs currently on stored grids into a CSV, the input to the seed-source builder (ADR-0108 amendment 2026-07-24).

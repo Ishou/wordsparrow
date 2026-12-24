@@ -1,0 +1,85 @@
+package com.bliss.grid.domain.generation
+
+import com.bliss.grid.domain.model.Grid
+import kotlin.random.Random
+
+/** Mines layouts that fill in several different ways: a fully distilled layout refills with nearly the same words (ADR-0117). */
+class LayoutMiner(
+    repository: WordRepository,
+    private val clock: Clock = SystemClock,
+) {
+    private val generator = GridGenerator(repository, clock)
+    private val lexicon = Lexicon(repository)
+
+    /** The airiest layout that passes [admits], or null when none does; past [budgetMs] every further removal is refused. */
+    fun mine(
+        constraints: GridConstraints,
+        random: Random,
+        budgetMs: Long,
+    ): GridLayout? {
+        val deadlineNs = clock.nanoTime() + budgetMs * 1_000_000L
+        val dense = generator.generate(constraints, random) ?: return null
+        val start = generator.reconstructLayout(dense, constraints.width, constraints.height)
+        val fill = { cells: CellArray, timeoutMs: Long ->
+            generator.fillLayout(
+                cells,
+                constraints.minWordLength,
+                Random(random.nextLong()),
+                timeoutMs,
+                randomOpenings = LIBRARY_RANDOM_OPENINGS,
+            )
+        }
+        val accepted = mutableListOf(start)
+        BackoffDistiller.distill(start, constraints.minWordLength, lexicon) { candidate ->
+            val kept = clock.nanoTime() < deadlineNs && refillsVaried(PROBE_FILLS) { fill(candidate, PROBE_TIMEOUT_MS) }
+            if (kept) accepted += candidate.copy()
+            kept
+        }
+        return airiestAdmitted(accepted) { cells -> admits { fill(cells, LIBRARY_FILL_TIMEOUT_MS) } }?.let(GridLayout::of)
+    }
+
+    companion object {
+        private const val PROBE_FILLS = 4
+        private const val PROBE_TIMEOUT_MS = 500L
+        private const val MIN_DISTINCT_SHARE = 0.7
+        private const val ADMISSION_FILLS = 20
+        private const val MAX_ADMISSION_FAILURES = 1
+        private const val MAX_MEAN_SHARED_WORDS = 0.25
+        private const val MAX_PAIR_SHARED_WORDS = 0.5
+
+        /** True when every one of [fills] succeeds and enough of their words differ. */
+        internal fun refillsVaried(
+            fills: Int,
+            fill: () -> Grid?,
+        ): Boolean {
+            val words = ArrayList<String>()
+            repeat(fills) { words += (fill() ?: return false).placements.map { it.word.text } }
+            return words.toSet().size >= MIN_DISTINCT_SHARE * words.size
+        }
+
+        /** Distilling stops at the edge of what fills, so walk back from the last removal to the first layout that holds. */
+        internal fun <T> airiestAdmitted(
+            accepted: List<T>,
+            admitted: (T) -> Boolean,
+        ): T? = accepted.lastOrNull(admitted)
+
+        /** Fresh fills: a layout is dropped when it resists filling, or when two games on it would look alike. */
+        internal fun admits(fill: () -> Grid?): Boolean {
+            val fills = (0 until ADMISSION_FILLS).mapNotNull { fill() }
+            return fills.size >= ADMISSION_FILLS - MAX_ADMISSION_FAILURES &&
+                looksVaried(fills.map { grid -> grid.placements.map { it.word.text }.toSet() })
+        }
+
+        /** Bounds the worst pair too: the mean hides a layout that is varied overall but now and then repeats a whole grid. */
+        internal fun looksVaried(fills: List<Set<String>>): Boolean {
+            val shares =
+                fills.flatMapIndexed {
+                    i,
+                    a,
+                    ->
+                    fills.drop(i + 1).map { b -> a.intersect(b).size.toDouble() / minOf(a.size, b.size) }
+                }
+            return shares.average() <= MAX_MEAN_SHARED_WORDS && shares.max() <= MAX_PAIR_SHARED_WORDS
+        }
+    }
+}
