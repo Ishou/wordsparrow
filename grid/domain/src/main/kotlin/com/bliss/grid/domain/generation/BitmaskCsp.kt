@@ -23,6 +23,8 @@ internal class BitmaskCsp(
     private val acceptor: WordAcceptor,
     private val clock: Clock,
     private val random: Random,
+    /** How many first assignments ignore LCV: its best-scored word is nearly always the same, which repeats whole grids on a fixed layout. */
+    private val randomOpenings: Int = 0,
 ) {
     /** Trail of inverse mutations. */
     private val trail: ArrayDeque<TrailEntry> = ArrayDeque()
@@ -196,6 +198,7 @@ internal class BitmaskCsp(
         candidates.shuffle(random)
         // Fill priority (nom > adj > other) as primary key; stable sort keeps the shuffle order within a rank.
         candidates.sortBy { fillRank(lexicon.wordAt(slot.length, it)) }
+        if (assignedCount < randomOpenings) return ArrayDeque(candidates)
         val sampleSize = minOf(GenerationKnobs.LCV_SAMPLE_SIZE, candidates.size)
         if (sampleSize <= 1) return ArrayDeque(candidates)
         val sample = candidates.subList(0, sampleSize)

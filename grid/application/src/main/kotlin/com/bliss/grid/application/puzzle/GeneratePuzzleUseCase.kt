@@ -5,6 +5,7 @@ import com.bliss.grid.domain.generation.ClueCooldownPolicy
 import com.bliss.grid.domain.generation.GenerationMetrics
 import com.bliss.grid.domain.generation.GridConstraints
 import com.bliss.grid.domain.generation.GridGenerator
+import com.bliss.grid.domain.generation.LayoutLibrary
 import com.bliss.grid.domain.generation.LongWordCoverage
 import com.bliss.grid.domain.generation.SystemClock
 import com.bliss.grid.domain.generation.WordRepository
@@ -50,6 +51,7 @@ class GeneratePuzzleUseCase(
     /** Number of candidate grids to generate per request; the highest-coverage one is served (ADR-0095 amendment). */
     private val bestOfN: Int = DEFAULT_BEST_OF_N,
     private val generationParallelism: Int = Runtime.getRuntime().availableProcessors(),
+    private val layoutLibrary: LayoutLibrary = LayoutLibrary.Empty,
 ) {
     private val log = LoggerFactory.getLogger(GeneratePuzzleUseCase::class.java)
     private val generator = GridGenerator(wordRepository, clock)
@@ -74,6 +76,7 @@ class GeneratePuzzleUseCase(
         height: Int? = null,
         cooldownPolicy: ClueCooldownPolicy = ClueCooldownPolicy.Inert,
     ): Grid? {
+        fromLibrary(width ?: defaults.width, height ?: defaults.height, cooldownPolicy)?.let { return it }
         val n = bestOfN.coerceAtLeast(1)
         if (n == 1) return executeWithOutcome(width, height, cooldownPolicy).grid
         // N candidates run on a pool sized to available cores; wall time is ceil(N/pool-size) x one generation, not N=1 (ADR-0095 amendment).
@@ -92,6 +95,31 @@ class GeneratePuzzleUseCase(
             }
         val grids = futures.mapNotNull { runCatching { it.get() }.getOrNull() }
         return LongWordCoverage.bestByCoverage(grids, defaults.minWordLength)
+    }
+
+    // ADR-0117 library path; null sends the request to the dense generator.
+    private fun fromLibrary(
+        width: Int,
+        height: Int,
+        cooldownPolicy: ClueCooldownPolicy,
+    ): Grid? {
+        val layouts = layoutLibrary.layouts(width, height)
+        if (layouts.isEmpty()) return null
+        val started = clock.currentTimeMillis()
+        val grid =
+            generator.fillFromLibrary(
+                layouts,
+                defaults.copy(width = width, height = height),
+                Random(clock.nanoTime()),
+                cooldownPolicy,
+            )
+        val elapsedMs = clock.currentTimeMillis() - started
+        if (grid == null) {
+            log.warn("event=layout_library_exhausted width={} height={} elapsed_ms={}", width, height, elapsedMs)
+        } else {
+            log.info("event=layout_library_filled width={} height={} elapsed_ms={}", width, height, elapsedMs)
+        }
+        return grid
     }
 
     /** Template-distillation path (ADR-0117): latency-tolerant daily pre-gen only. See ADR for rationale. */

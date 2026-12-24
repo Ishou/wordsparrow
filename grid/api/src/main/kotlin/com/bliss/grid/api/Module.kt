@@ -45,6 +45,7 @@ import com.bliss.grid.infrastructure.auth.HttpCookieVerifier
 import com.bliss.grid.infrastructure.events.MaxDeliveriesDlqRepublisher
 import com.bliss.grid.infrastructure.events.NatsConnectionFactory
 import com.bliss.grid.infrastructure.events.UserEventSubscribers
+import com.bliss.grid.infrastructure.layouts.ResourceLayoutLibrary
 import com.bliss.grid.infrastructure.persistence.CorrectionAwareWordRepository
 import com.bliss.grid.infrastructure.persistence.CsvWordRepository
 import com.bliss.grid.infrastructure.persistence.InMemoryBlocklistPreviewQuery
@@ -199,7 +200,8 @@ fun Application.module() {
     val wordRepository = CorrectionAwareWordRepository(corpusRepository) { correctionRepository.active() }
     // Env override lets the test suite drop to 1 (best-of-16 would run every route test 16x).
     val bestOfN = System.getenv("PUZZLE_BEST_OF_N")?.toIntOrNull() ?: PUZZLE_BEST_OF_N
-    val generatePuzzle = GeneratePuzzleUseCase(wordRepository, defaultPuzzleConstraints(), bestOfN = bestOfN)
+    val generatePuzzle =
+        GeneratePuzzleUseCase(wordRepository, defaultPuzzleConstraints(), bestOfN = bestOfN, layoutLibrary = ResourceLayoutLibrary())
     // Base corpus (not the overlay): the last-clue guard folds the in-txn active corrections itself (ADR-0108 §2).
     val recordCorrection = RecordCorrectionUseCase(correctionRepository, corpusRepository)
     val reverseCorrection = ReverseCorrectionUseCase(correctionRepository)

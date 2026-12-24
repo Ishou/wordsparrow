@@ -13,6 +13,9 @@ private const val DISTILL_FILL_CHECK_MS = 2_000L
 
 // Backoff is expensive, so retry the fill (cheap) not the template: a few fresh templates cover a cooled-out fill.
 private const val DEFAULT_DISTILL_TEMPLATE_ATTEMPTS = 3
+private const val LIBRARY_LAYOUT_ATTEMPTS = 4
+private const val LIBRARY_RANDOM_OPENINGS = 10
+private const val LIBRARY_FILL_TIMEOUT_MS = 1_500L
 
 /**
  * Default per-attempt deadline. The outer retry loop in
@@ -315,6 +318,25 @@ class GridGenerator(
         return fill?.let { template to it }
     }
 
+    /** On-demand library path (ADR-0117): fill a randomly picked mined layout, moving to another when one resists. */
+    fun fillFromLibrary(
+        layouts: List<GridLayout>,
+        constraints: GridConstraints,
+        random: Random = Random.Default,
+        cooldownPolicy: ClueCooldownPolicy = ClueCooldownPolicy.Inert,
+    ): Grid? =
+        layouts.shuffled(random).take(LIBRARY_LAYOUT_ATTEMPTS).firstNotNullOfOrNull { layout ->
+            fillLayout(
+                layout.toCells(),
+                constraints.minWordLength,
+                Random(random.nextLong()),
+                timeoutMs = LIBRARY_FILL_TIMEOUT_MS,
+                themeLimits = constraints.themeLimits,
+                cooldownPolicy = cooldownPolicy,
+                randomOpenings = LIBRARY_RANDOM_OPENINGS,
+            )
+        }
+
     /** Fill a fixed black-cell layout (no perturbation), keeping the highest-coverage of up to [bestOfN] fills. */
     internal fun fillLayout(
         cells: CellArray,
@@ -324,6 +346,7 @@ class GridGenerator(
         bestOfN: Int = 1,
         themeLimits: Map<String, Int> = DEFAULT_THEME_LIMITS,
         cooldownPolicy: ClueCooldownPolicy = ClueCooldownPolicy.Inert,
+        randomOpenings: Int = 0,
     ): Grid? {
         val lex = lexicon()
         val w = cells.width
@@ -337,7 +360,14 @@ class GridGenerator(
             attempt++
             val build = SlotRegistry.build(cells, lex, minLen) ?: return null
             val csp =
-                BitmaskCsp(build.slots, lex, WordAcceptor(themeLimits, cooldownPolicy, surfaceLemmas), clock, Random(random.nextLong()))
+                BitmaskCsp(
+                    build.slots,
+                    lex,
+                    WordAcceptor(themeLimits, cooldownPolicy, surfaceLemmas),
+                    clock,
+                    Random(random.nextLong()),
+                    randomOpenings,
+                )
             if (!csp.initialArcConsistency()) continue
             val budget = GenerationKnobs.BASE_BUDGET_BACKTRACKS * luby(attempt)
             val attemptDeadline = min(deadlineNs, clock.nanoTime() + (perAttemptSeconds(w * h) * 1e9).toLong())

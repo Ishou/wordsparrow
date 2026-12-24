@@ -111,3 +111,54 @@ unchanged. The on-demand generator does not distil and is unaffected.
 
 Moving one black of a surviving pair to a nearby cell removed every interior
 pair on 10 grids at 15×12, but took about 60% longer; rejected for now.
+
+## Amendment (2026-12-24): the on-demand library ships with the code
+
+The on-demand path fills a mined layout at request time. Layouts live in
+`grid/infrastructure/src/main/resources/layouts/<W>x<H>.txt`; they hold no
+words, so ADR-0097 does not apply. A request picks a random layout, tries up to
+three others when it does not fill, then falls back to the dense generator.
+Clue cooldown applies unchanged.
+
+**A distilled layout does not fill in unlimited ways.** Distillation stops at the
+edge of what fills, where few solutions remain: 20 fills of one 9×9 layout used
+25 different words in total. Offline mining
+therefore:
+
+1. keeps a removal only if four fills succeed and at least 70% of their words
+   differ;
+2. then walks back from the last removal to the first layout where at least 19
+   of 20 fresh fills succeed and two fills share at most 25% of their words on
+   average and never more than half.
+
+**The fill opens on random words.** The solver scores candidate words and takes
+the best, so on a fixed layout it nearly always opens on the same word and the
+rest follows. The library path takes its first 10 words at random instead
+(`randomOpenings`). On the same layouts, pairs of fills sharing over half their
+words went from 20.5% to 1.1% (11×11), 32.9% to 0.6% (15×12) and 13.5% to 0.2%
+(28×20). Daily generation keeps scored openings.
+
+**Sizes.** 11×11, 15×12 and 28×20 only. 5×5 has a single valid layout, 7×7
+distils to one shape, and at 9×9 the dense best-of-16 generator is airier and
+longer-worded than the library.
+
+Measured on the production corpus, 12 to 150 grids per row:
+
+| Size | Path | Black | Mean length | ≤3 letters | Median time |
+|---|---|---|---|---|---|
+| 11×11 | dense best-of-16 | 20.2% | 4.97 | 35% | 249 ms |
+| 11×11 | library (37 layouts) | 18.7% | 5.34 | 21% | 15 ms |
+| 15×12 | dense best-of-16 | 20.8% | 4.95 | 34% | 432 ms |
+| 15×12 | library (52 layouts) | 19.7% | 5.09 | 31% | 43 ms |
+| 28×20 | dense best-of-16 | 23.5% | 4.30 | 46% | 2,972 ms |
+| 28×20 | library (53 layouts) | 21.3% | 4.47 | 44% | 238 ms |
+
+Two games on random library layouts share 1–14% of their words, the same range
+as the dense path; at most 0.01% of pairs share more than half.
+
+Layouts are mined against one corpus version. If later corpus changes make a
+layout unfillable, the fallback covers it; `event=layout_library_exhausted`
+reports it, and the remedy is to mine again.
+
+Rejected: a stock of finished grids. It needs a table, a refill job and a
+drained-stock path, and it cannot honour a session's clue cooldown.
