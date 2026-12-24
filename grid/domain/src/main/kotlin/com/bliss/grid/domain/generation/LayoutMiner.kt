@@ -1,6 +1,7 @@
 package com.bliss.grid.domain.generation
 
 import com.bliss.grid.domain.model.Grid
+import kotlin.math.ceil
 import kotlin.random.Random
 
 /** Mines layouts that fill in several different ways: a fully distilled layout refills with nearly the same words (ADR-0117). */
@@ -35,10 +36,13 @@ class LayoutMiner(
             if (kept) accepted += candidate.copy()
             kept
         }
-        return airiestAdmitted(accepted) { cells -> admits { fill(cells, LIBRARY_FILL_TIMEOUT_MS) } }?.let(GridLayout::of)
+        return airiestAdmitted(
+            accepted,
+        ) { cells -> fewZigzags(cells) && admits { fill(cells, LIBRARY_FILL_TIMEOUT_MS) } }?.let(GridLayout::of)
     }
 
     companion object {
+        private const val CELLS_PER_ZIGZAG = 200.0
         private const val PROBE_FILLS = 4
         private const val PROBE_TIMEOUT_MS = 500L
         private const val MIN_DISTINCT_SHARE = 0.7
@@ -62,6 +66,10 @@ class LayoutMiner(
             accepted: List<T>,
             admitted: (T) -> Boolean,
         ): T? = accepted.lastOrNull(admitted)
+
+        /** At most the printed rate (ADR-0117), rounded up. */
+        internal fun fewZigzags(cells: CellArray): Boolean =
+            BackoffDistiller.countZigzags(cells) <= ceil(cells.width * cells.height / CELLS_PER_ZIGZAG).toInt()
 
         /** Fresh fills: a layout is dropped when it resists filling, or when two games on it would look alike. */
         internal fun admits(fill: () -> Grid?): Boolean {
