@@ -49,6 +49,10 @@ subprojects {
                     useVersion("4.0.3")
                     because("Shadow plugin 9.4.1 ships 4.0.2 — path traversal in extractFile")
                 }
+                "org.bouncycastle:bcprov-lts8on" -> {
+                    useVersion("2.73.12")
+                    because("jnats 2.25.3 ships 2.73.10 — CVE-2026-8763")
+                }
                 "com.squareup.okio:okio" -> {
                     useVersion("3.4.0")
                     because("moshi 1.13.0 (via lingua 1.2.2 → survey:infrastructure) pulls okio 2.10.0 — GHSA-jq43-q8mx-r7mq")
