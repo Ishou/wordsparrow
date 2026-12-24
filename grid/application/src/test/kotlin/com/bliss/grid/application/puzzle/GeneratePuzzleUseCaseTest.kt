@@ -10,7 +10,12 @@ import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import com.bliss.grid.domain.generation.ClueCooldownPolicy
 import com.bliss.grid.domain.generation.GridConstraints
+import com.bliss.grid.domain.generation.GridLayout
 import com.bliss.grid.domain.generation.WordRepository
+import com.bliss.grid.domain.model.Column
+import com.bliss.grid.domain.model.LetterCell
+import com.bliss.grid.domain.model.Position
+import com.bliss.grid.domain.model.Row
 import com.bliss.grid.domain.model.Word
 import org.junit.jupiter.api.Test
 import kotlin.random.Random
@@ -38,6 +43,35 @@ class GeneratePuzzleUseCaseTest {
             )
         assertThat(useCase.execute()).isNotNull()
     }
+
+    @Test
+    fun `serves a library layout when the size has one`() {
+        val layout = GridLayout(listOf("#.#.#", ".....", "#....", ".....", "#...."))
+        val useCase = libraryUseCase(layout)
+        repeat(5) {
+            val grid = useCase.execute(width = 5, height = 5) ?: error("no grid")
+            val rows =
+                (0 until 5).map { r ->
+                    (0 until 5).joinToString("") { c -> if (grid.cells[Position(Row(r), Column(c))] is LetterCell) "." else "#" }
+                }
+            assertThat(rows).isEqualTo(layout.rows)
+        }
+    }
+
+    @Test
+    fun `falls back to the dense generator when the size has no layout or none fills`() {
+        // One lone white cell in the corner: structurally invalid, so no fill exists.
+        val broken = GridLayout(listOf("#####", "#####", "#####", "#####", "####."))
+        assertThat(libraryUseCase(broken).execute(width = 5, height = 5)).isNotNull()
+        assertThat(libraryUseCase(broken).execute(width = 7, height = 7)).isNotNull()
+    }
+
+    private fun libraryUseCase(layout: GridLayout) =
+        GeneratePuzzleUseCase(
+            wordRepository = AlwaysMatchingRepository,
+            defaults = GridConstraints(width = 5, height = 5),
+            layoutLibrary = { w, h -> listOf(layout).filter { it.width == w && it.height == h } },
+        )
 
     @Test
     fun `parallel best-of-N returns a valid grid`() {
