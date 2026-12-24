@@ -356,7 +356,7 @@ explicite.
 | 2 | Reste en minuscule, sauf nom propre | ✅ « Mars grec » ; ✅ « Notre-Dame » |
 | 3 | Pas de point final | ✅ « Bonne action »  · ❌ « Bonne action. » |
 | 4 | Pas de guillemets autour de la définition | ❌ « "Carte forte" » |
-| 5 | `?` final uniquement pour calembour ou vraie question (§4.5, hors-IA) | Réservé hand-curated |
+| 5 | `?` final uniquement pour calembour (§4.5, hors-IA) | Réservé hand-curated |
 | 6 | Parenthèses autorisées pour précision courte | ✅ « Note (de musique) » |
 | 7 | Virgule autorisée, max 1 par définition | ✅ « Note avant ré » ; ❌ « Note, première de la gamme, avant ré » |
 | 8 | Tiret pour mots composés | ✅ « Sud-est abrégé » `[curé]` ; ✅ « Notre-Seigneur » `[curé]` |
