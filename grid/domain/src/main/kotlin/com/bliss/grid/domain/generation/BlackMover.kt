@@ -7,6 +7,11 @@ private const val INTERIOR_PAIR_FLAW = 6.0
 private const val EDGE_PAIR_FLAW = 1.5
 private const val BLACK_FLAW = 0.5
 private const val TWO_LETTER_FLAW = 0.35
+private const val THREE_LETTER_FLAW = 0.15
+
+// Without this credit the search buys fewer touches by cutting long words short.
+private const val LONG_WORD_CREDIT = 0.6
+private const val LONG_WORD_LENGTH = 6
 
 private const val REACH = 3
 private const val FILLS_TRIED_PER_BLACK = 3
@@ -63,8 +68,16 @@ internal object BlackMover {
             INTERIOR_PAIR_FLAW * interior +
             EDGE_PAIR_FLAW * (pairs.size - interior) +
             BLACK_FLAW * cells.countBlack() +
-            TWO_LETTER_FLAW * twoLetterRuns(cells)
+            wordLengths(cells).sumOf(::lengthFlaw)
     }
+
+    private fun lengthFlaw(length: Int): Double =
+        when {
+            length == 2 -> TWO_LETTER_FLAW
+            length == 3 -> THREE_LETTER_FLAW
+            length >= LONG_WORD_LENGTH -> -LONG_WORD_CREDIT
+            else -> 0.0
+        }
 
     /** One entry per pair, true when both blacks are off the edges; pairs with the skeleton are seen from the loose side only. */
     private fun pairsFrom(
@@ -117,11 +130,11 @@ internal object BlackMover {
         c: Int,
     ): Boolean = listOf(r - 1 to c, r + 1 to c, r to c - 1, r to c + 1).any { (nr, nc) -> isBlack(cells, nr, nc) }
 
-    private fun twoLetterRuns(cells: CellArray): Int {
+    private fun wordLengths(cells: CellArray): List<Int> {
         val rows = (0 until cells.height).map { r -> (0 until cells.width).map { c -> cells.isBlack(r, c) } }
         val columns = (0 until cells.width).map { c -> (0 until cells.height).map { r -> cells.isBlack(r, c) } }
-        return (rows + columns).sumOf { line ->
-            line.joinToString("") { if (it) "#" else "." }.split('#').count { it.length == 2 }
+        return (rows + columns).flatMap { line ->
+            line.joinToString("") { if (it) "#" else "." }.split('#').map(String::length)
         }
     }
 
