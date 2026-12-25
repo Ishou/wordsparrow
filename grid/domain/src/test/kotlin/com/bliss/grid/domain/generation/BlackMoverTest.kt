@@ -50,6 +50,13 @@ class BlackMoverTest {
     }
 
     @Test
+    fun `flaws prefer one long word over two middling ones for the same blacks`() {
+        val even = BlackMover.flaws(board("...........", ".....#.....", "..........."))
+        val oneLong = BlackMover.flaws(board("...........", "....#......", "..........."))
+        assertThat(oneLong).isLessThan(even)
+    }
+
+    @Test
     fun `improve lowers the flaws and every step stays valid and fillable`() {
         val start = start()
         val before = shape(start)
