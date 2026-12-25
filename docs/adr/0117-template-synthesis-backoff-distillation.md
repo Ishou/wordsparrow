@@ -239,3 +239,22 @@ The daily path distils a fresh layout for each date and does not use this step.
 
 Rejected: a larger mining budget, which did not clear the pairs, and a higher pair
 weight in the removal order, which only changes which blacks are tried first.
+
+### Word length in the flaw score (2026-12-25)
+
+A score that only counts touching blacks and two-letter words buys them back by
+cutting long words short. On twelve 15×12 daily layouts it took words of six letters
+or more from 46% to 41%. The score now also charges a little for three-letter words
+and credits each word of six letters or more. The same libraries, refined again:
+
+| Size | Score | Interior pairs | Other pairs | 2 letters | 3 letters | 6+ letters | Mean length | Failed fills | Median fill |
+|---|---|---|---|---|---|---|---|---|---|
+| 11×11 | touches only | 0.0 | 0.0 | 3.2% | 19.4% | 29.6% | 5.46 | 1.2% | 45 ms |
+| 11×11 | with length | 0.0 | 0.0 | 4.6% | 19.5% | 35.3% | 5.48 | 1.9% | 65 ms |
+| 15×12 | touches only | 0.1 | 0.4 | 9.7% | 20.3% | 37.5% | 5.22 | 0.9% | 76 ms |
+| 15×12 | with length | 0.1 | 0.1 | 9.1% | 17.4% | 44.3% | 5.37 | 1.2% | 86 ms |
+| 28×20 | touches only | 0.2 | 0.6 | 16.6% | 21.8% | 29.6% | 4.67 | 1.8% | 206 ms |
+| 28×20 | with length | 0.0 | 0.4 | 16.0% | 21.1% | 31.9% | 4.74 | 3.3% | 249 ms |
+
+The fill columns were measured before the three least reliable layouts, two at 11×11
+and one at 28×20, went back to their touches-only version.
