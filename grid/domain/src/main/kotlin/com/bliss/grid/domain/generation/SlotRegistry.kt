@@ -209,6 +209,8 @@ internal object SlotRegistry {
                 val hPos = cellToSlots[base + 1]
                 val vSid = cellToSlots[base + 2]
                 val vPos = cellToSlots[base + 3]
+                // Invariant: a letter in no word has no clue, and the player sees a hole in the grid.
+                if (hSid < 0 && vSid < 0) return null
                 if (hSid >= 0 && vSid >= 0) {
                     slots[hSid].crossings[hPos] += (vSid to vPos)
                     slots[vSid].crossings[vPos] += (hSid to hPos)

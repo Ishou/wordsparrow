@@ -29,6 +29,29 @@ class ResourceLayoutLibraryTest {
         }
     }
 
+    @ParameterizedTest
+    @CsvSource("11,11", "15,12", "22,15", "28,20")
+    fun `every letter cell touches another one, so it belongs to a word`(
+        width: Int,
+        height: Int,
+    ) {
+        val sealed =
+            library.layouts(width, height).flatMap { layout ->
+                val isLetter = { r: Int, c: Int ->
+                    layout.rows
+                        .getOrNull(r)
+                        ?.getOrNull(c)
+                        ?.let { it != GridLayout.BLACK } ?: false
+                }
+                (0 until height)
+                    .flatMap { r -> (0 until width).map { c -> r to c } }
+                    .filter { (r, c) ->
+                        isLetter(r, c) && !isLetter(r - 1, c) && !isLetter(r + 1, c) && !isLetter(r, c - 1) && !isLetter(r, c + 1)
+                    }
+            }
+        assertThat(sealed).isEmpty()
+    }
+
     @Test
     fun `has no layout for a size it does not ship`() {
         assertThat(library.layouts(5, 5)).isEmpty()

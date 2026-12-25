@@ -207,6 +207,15 @@ class SlotRegistryTest {
     }
 
     @Test
+    fun `build returns null when a letter cell belongs to no word`() {
+        val sealed = GridLayout(listOf("#.#.#.", "...#..", "#.....", "......")).toCells()
+        val open = GridLayout(listOf("#.#.#.", "......", "#.....", "......")).toCells()
+
+        assertThat(SlotRegistry.build(sealed, structuralLexicon(maxLen = 6), minLen = 2)).isNull()
+        assertThat(SlotRegistry.build(open, structuralLexicon(maxLen = 6), minLen = 2)).isNotNull()
+    }
+
+    @Test
     fun `build returns null when a BLACK cell is not any slot's clue position`() {
         // standard5x5 + extra BLACK at (3,3). The run to the right is length 1
         // and the run below is length 1 — both < minLen=2, so no slot ever
