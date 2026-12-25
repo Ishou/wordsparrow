@@ -361,3 +361,18 @@ had a hole and none went unfilled.
 
 `TemplateSynthesizer`, used by tests only, relied on the same defect at widths of 18 and up.
 It now varies where it cuts a long run.
+
+### 28×20 is refined a second time (2026-12-25)
+
+A second refinement of two minutes per layout separates most of the touching blacks left at
+28×20, but half of its results fail too many fills. The library keeps a result that fails at
+most a quarter of 20 fills, and otherwise the layout it started from.
+
+| 28×20 | Layouts | Interior pairs | Other pairs | 2 letters | 3 letters | 6+ letters | Mean length | Failed fills |
+|---|---|---|---|---|---|---|---|---|
+| refined once | 30 | 2.8 | 4.8 | 24.8% | 18.8% | 29.6% | 4.52 | 4.7% |
+| refined twice | 30 | 1.2 | 3.8 | 22.4% | 18.5% | 32.7% | 4.66 | 11.2% |
+
+A failed fill moves on to another layout, so 150 grids out of 150 filled through the library
+path, in 223 ms at the median and 2.1 s at most. Taking every second refinement would bring
+interior pairs to 0.2, but 27% of fills would fail.
