@@ -51,3 +51,36 @@ internal fun mineLayouts(
     )
     return added
 }
+
+/** Offline tool (ADR-0117): rewrites [file] with each layout replaced by a version with fewer touching blacks, when one is found. */
+internal fun refineLayouts(
+    repository: WordRepository,
+    constraints: GridConstraints,
+    budgetMs: Long,
+    seed: Long,
+    threads: Int,
+    file: Path,
+): Int {
+    val layouts = Files.readAllLines(file).filter(String::isNotBlank)
+    val miner = LayoutMiner(repository)
+    val pool = Executors.newFixedThreadPool(threads)
+    val refined =
+        try {
+            layouts
+                .mapIndexed { i, line ->
+                    pool.submit(
+                        Callable {
+                            miner
+                                .refine(ResourceLayoutLibrary.decode(line), constraints, Random(seed + i), budgetMs)
+                                ?.let(ResourceLayoutLibrary::encode) ?: line
+                        },
+                    )
+                }.map { it.get() }
+        } finally {
+            pool.shutdownNow()
+        }
+    Files.write(file, refined.distinct())
+    val changed = layouts.zip(refined).count { (before, after) -> before != after }
+    log.info("event=layouts_refined total={} changed={}", layouts.size, changed)
+    return changed
+}

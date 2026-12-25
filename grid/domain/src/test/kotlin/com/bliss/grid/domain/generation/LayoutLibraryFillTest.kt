@@ -4,6 +4,7 @@ import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isGreaterThan
+import assertk.assertions.isLessThan
 import assertk.assertions.isLessThanOrEqualTo
 import assertk.assertions.isNotNull
 import assertk.assertions.isNull
@@ -105,6 +106,25 @@ class LayoutLibraryFillTest {
         val start = GridLayout.of(gen.reconstructLayout(gen.generate(constraints, Random(seed))!!, 9, 9))
         assertThat(blacks(mined)).isLessThanOrEqualTo(blacks(start))
         assertThat(gen.fillFromLibrary(listOf(mined), constraints, Random(3))).isNotNull()
+    }
+
+    @Test
+    fun `admission stops asking for fills once two have failed`() {
+        var asked = 0
+        LayoutMiner.admits {
+            asked++
+            null
+        }
+        assertThat(asked).isEqualTo(2)
+    }
+
+    @Test
+    fun `refining returns a less flawed layout that still fills, or nothing`() {
+        val flaws = BlackMover.flaws(fillable.toCells())
+        val refined = (1..10).firstNotNullOf { LayoutMiner(repo).refine(fillable, constraints, Random(it), budgetMs = 1_000L) }
+        assertThat(BlackMover.flaws(refined.toCells())).isLessThan(flaws)
+        assertThat(gen.fillFromLibrary(listOf(refined), constraints, Random(3))).isNotNull()
+        assertThat(LayoutMiner(repo).refine(fillable, constraints, Random(1), budgetMs = 0L)).isNull()
     }
 
     private fun blacks(layout: GridLayout): Int = layout.rows.sumOf { row -> row.count { it == GridLayout.BLACK } }

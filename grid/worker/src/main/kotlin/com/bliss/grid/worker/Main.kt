@@ -60,7 +60,8 @@ fun main(args: Array<String>) {
             args.contains("--ensure-dailies") -> runDailies(force = false)
             args.contains("--process-corrections") -> runProcessCorrections()
             args.contains("--export-corrections") -> runExportCorrections()
-            args.contains(MINE_LAYOUTS_FLAG) -> runMineLayouts(args)
+            args.contains(MINE_LAYOUTS_FLAG) -> runLayoutTool(args, refine = false)
+            args.contains(REFINE_LAYOUTS_FLAG) -> runLayoutTool(args, refine = true)
             args.any { it == SEED_FLAG || it.startsWith("$SEED_FLAG=") } -> runSeedCorrections(stringArg(args, SEED_FLAG))
             args.any { it == EXPORT_GRID_CLUES_FLAG || it.startsWith("$EXPORT_GRID_CLUES_FLAG=") } ->
                 runExportGridClues(stringArg(args, EXPORT_GRID_CLUES_FLAG), stringArg(args, "--words"))
@@ -84,6 +85,8 @@ private const val SEED_FLAG: String = "--seed-corrections"
 
 private const val MINE_LAYOUTS_FLAG: String = "--mine-layouts"
 
+private const val REFINE_LAYOUTS_FLAG: String = "--refine-layouts"
+
 private const val EXPORT_GRID_CLUES_FLAG: String = "--export-grid-clues"
 
 // Service identity stamped on created_by for ops-run bulk seeds (ADR-0108 amendment); marks seeded rows apart from maintainer API corrections.
@@ -94,30 +97,35 @@ private fun printUsage() {
         "usage: grid-worker --ensure-dailies | --regenerate-dailies [--start-offset N] [--window-days N] " +
             "| --process-corrections | --export-corrections | --seed-corrections <source.csv> " +
             "| --export-grid-clues <out.csv> [--words <words.txt>] " +
-            "| --mine-layouts --out <file> --width N --height N [--count N] [--budget-seconds N] [--seed N] [--threads N] | --help",
+            "| --mine-layouts --out <file> --width N --height N [--count N] [--budget-seconds N] [--seed N] [--threads N] " +
+            "| --refine-layouts --out <file> --width N --height N [--budget-seconds N] [--seed N] [--threads N] | --help",
     )
 }
 
-private fun runMineLayouts(args: Array<String>): Int {
+private fun runLayoutTool(
+    args: Array<String>,
+    refine: Boolean,
+): Int {
     val out = stringArg(args, "--out")
     if (out.isNullOrBlank()) {
-        log.error("event=mine_layouts_missing_out")
+        log.error("event=layout_tool_missing_out")
         printUsage()
         return 1
     }
-    mineLayouts(
-        repository = CsvWordRepository.frenchCorpus(),
-        constraints =
-            distilledDailyBaseConstraints().copy(
-                width = intArg(args, "--width", DAILY_WEEKDAY_WIDTH),
-                height = intArg(args, "--height", DAILY_WEEKDAY_HEIGHT),
-            ),
-        count = intArg(args, "--count", 1),
-        budgetMs = intArg(args, "--budget-seconds", 60) * 1_000L,
-        seed = intArg(args, "--seed", 0).toLong(),
-        threads = intArg(args, "--threads", 1),
-        out = Path.of(out),
-    )
+    val repository = CsvWordRepository.frenchCorpus()
+    val constraints =
+        distilledDailyBaseConstraints().copy(
+            width = intArg(args, "--width", DAILY_WEEKDAY_WIDTH),
+            height = intArg(args, "--height", DAILY_WEEKDAY_HEIGHT),
+        )
+    val budgetMs = intArg(args, "--budget-seconds", 60) * 1_000L
+    val seed = intArg(args, "--seed", 0).toLong()
+    val threads = intArg(args, "--threads", 1)
+    if (refine) {
+        refineLayouts(repository, constraints, budgetMs, seed, threads, Path.of(out))
+    } else {
+        mineLayouts(repository, constraints, intArg(args, "--count", 1), budgetMs, seed, threads, Path.of(out))
+    }
     return 0
 }
 

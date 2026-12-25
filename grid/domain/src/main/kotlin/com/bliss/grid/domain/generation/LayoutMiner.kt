@@ -21,15 +21,7 @@ class LayoutMiner(
         val deadlineNs = clock.nanoTime() + budgetMs * 1_000_000L
         val dense = generator.generate(constraints, random) ?: return null
         val start = generator.reconstructLayout(dense, constraints.width, constraints.height)
-        val fill = { cells: CellArray, timeoutMs: Long ->
-            generator.fillLayout(
-                cells,
-                constraints.minWordLength,
-                Random(random.nextLong()),
-                timeoutMs,
-                randomOpenings = LIBRARY_RANDOM_OPENINGS,
-            )
-        }
+        val fill = filler(constraints, random)
         val accepted = mutableListOf(start)
         BackoffDistiller.distill(start, constraints.minWordLength, lexicon) { candidate ->
             val kept = clock.nanoTime() < deadlineNs && refillsVaried(PROBE_FILLS) { fill(candidate, PROBE_TIMEOUT_MS) }
@@ -41,7 +33,50 @@ class LayoutMiner(
         ) { cells -> fewZigzags(cells) && admits { fill(cells, LIBRARY_FILL_TIMEOUT_MS) } }?.let(GridLayout::of)
     }
 
+    /** [layout] with fewer touching blacks, or null when no better layout passes [admits]; both halves get [budgetMs]. */
+    fun refine(
+        layout: GridLayout,
+        constraints: GridConstraints,
+        random: Random,
+        budgetMs: Long,
+    ): GridLayout? {
+        val fill = filler(constraints, random)
+        val searchEndNs = clock.nanoTime() + budgetMs * 1_000_000L
+        val start = layout.toCells()
+        val found =
+            BlackMover.improve(
+                start,
+                constraints.minWordLength,
+                lexicon,
+                random,
+                running = { clock.nanoTime() < searchEndNs },
+            ) { cells -> (0 until REFINE_FILLS).all { fill(cells, REFINE_TIMEOUT_MS) != null } }
+        val admissionEndNs = clock.nanoTime() + budgetMs * 1_000_000L
+        return found
+            .map { it to BlackMover.flaws(it) }
+            .filter { (_, flaws) -> flaws < BlackMover.flaws(start) }
+            .sortedBy { (_, flaws) -> flaws }
+            .firstOrNull { (cells, _) -> clock.nanoTime() < admissionEndNs && admits { fill(cells, LIBRARY_FILL_TIMEOUT_MS) } }
+            ?.let { (cells, _) -> GridLayout.of(cells) }
+    }
+
+    private fun filler(
+        constraints: GridConstraints,
+        random: Random,
+    ): (CellArray, Long) -> Grid? =
+        { cells, timeoutMs ->
+            generator.fillLayout(
+                cells,
+                constraints.minWordLength,
+                Random(random.nextLong()),
+                timeoutMs,
+                randomOpenings = LIBRARY_RANDOM_OPENINGS,
+            )
+        }
+
     companion object {
+        private const val REFINE_FILLS = 3
+        private const val REFINE_TIMEOUT_MS = 300L
         private const val CELLS_PER_ZIGZAG = 200.0
         private const val PROBE_FILLS = 4
         private const val PROBE_TIMEOUT_MS = 500L
@@ -73,9 +108,12 @@ class LayoutMiner(
 
         /** Fresh fills: a layout is dropped when it resists filling, or when two games on it would look alike. */
         internal fun admits(fill: () -> Grid?): Boolean {
-            val fills = (0 until ADMISSION_FILLS).mapNotNull { fill() }
-            return fills.size >= ADMISSION_FILLS - MAX_ADMISSION_FAILURES &&
-                looksVaried(fills.map { grid -> grid.placements.map { it.word.text }.toSet() })
+            val fills = mutableListOf<Grid>()
+            repeat(ADMISSION_FILLS) { tried ->
+                fill()?.let(fills::add)
+                if (tried + 1 - fills.size > MAX_ADMISSION_FAILURES) return false
+            }
+            return looksVaried(fills.map { grid -> grid.placements.map { it.word.text }.toSet() })
         }
 
         /** Bounds the worst pair too: the mean hides a layout that is varied overall but now and then repeats a whole grid. */
