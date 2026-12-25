@@ -4,6 +4,7 @@ import com.bliss.grid.domain.model.Word
 import com.bliss.grid.domain.model.WordClue
 import kotlin.random.Random
 
+private const val CUT_JITTER = 2
 private const val STRUCT_WORDS_PER_LEN = 25 // >= L_USEFUL_FLOOR so every padded length counts as usable
 
 /** A corpus-free lexicon with dummy words at every length, so build-checks reflect pure structural validity (ADR-0117). */
@@ -61,7 +62,7 @@ internal object TemplateSynthesizer {
             r += 2
         }
         // Break the skeleton's full-length runs down to maxRun, build-checked.
-        breakRunsTo(cells, width, height, minLen, maxRun, structLex)
+        breakRunsTo(cells, width, height, minLen, maxRun, structLex, random)
         // Thin toward the target density with spread (0-neighbour) placements.
         val target = (blackFraction * width * height).toInt()
         var tries = 0
@@ -89,24 +90,6 @@ internal object TemplateSynthesizer {
     ) = (if (r > 0 && cells.isBlack(r - 1, c)) 1 else 0) + (if (r < h - 1 && cells.isBlack(r + 1, c)) 1 else 0) +
         (if (c > 0 && cells.isBlack(r, c - 1)) 1 else 0) + (if (c < w - 1 && cells.isBlack(r, c + 1)) 1 else 0)
 
-    /** Would blacking (r,c) leave an orthogonal white neighbour with a length-1 run on BOTH axes? */
-    private fun isolatesNeighbour(
-        cells: CellArray,
-        w: Int,
-        h: Int,
-        r: Int,
-        c: Int,
-    ): Boolean {
-        for ((nr, nc) in listOf(r - 1 to c, r + 1 to c, r to c - 1, r to c + 1)) {
-            if (nr in 0 until h && nc in 0 until w && !cells.isBlack(nr, nc)) {
-                val hAlone = (nc == 0 || cells.isBlack(nr, nc - 1)) && (nc == w - 1 || cells.isBlack(nr, nc + 1))
-                val vAlone = (nr == 0 || cells.isBlack(nr - 1, nc)) && (nr == h - 1 || cells.isBlack(nr + 1, nc))
-                if (hAlone && vAlone) return true
-            }
-        }
-        return false
-    }
-
     private fun place(
         cells: CellArray,
         w: Int,
@@ -120,8 +103,7 @@ internal object TemplateSynthesizer {
         if (r < 1 ||
             c < 1 ||
             cells.isBlack(r, c) ||
-            blackNeighbours(cells, w, h, r, c) > maxNeighbours ||
-            isolatesNeighbour(cells, w, h, r, c)
+            blackNeighbours(cells, w, h, r, c) > maxNeighbours
         ) {
             return false
         }
@@ -140,17 +122,19 @@ internal object TemplateSynthesizer {
         minLen: Int,
         cap: Int,
         structLex: Lexicon,
+        random: Random,
     ) {
         repeat(8 * w * h) {
             val run = longestWhiteRun(cells, w, h) ?: return@repeat
             if (run.first <= cap) return@repeat
             val inRun = run.second
-            val mid = inRun.size / 2
+            // Cutting every run in the middle builds a checkerboard that leaves later runs unbreakable.
+            val mid = (inRun.size / 2 + random.nextInt(-CUT_JITTER, CUT_JITTER + 1)).coerceIn(inRun.indices)
             var placed = false
             // Prefer spread (0-1 neighbours); escalate to 2 only to guarantee this run can be split at all.
             for (maxNb in 1..2) {
                 var off = 0
-                while (off <= mid && !placed) {
+                while (off < inRun.size && !placed) {
                     for (s in intArrayOf(mid - off, mid + off)) {
                         if (s in inRun.indices) {
                             val (pr, pc) = inRun[s]
