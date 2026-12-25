@@ -37,7 +37,12 @@ class ResourceLayoutLibraryTest {
     ) {
         val sealed =
             library.layouts(width, height).flatMap { layout ->
-                val isLetter = { r: Int, c: Int -> layout.rows.getOrNull(r)?.getOrNull(c)?.let { it != GridLayout.BLACK } ?: false }
+                val isLetter = { r: Int, c: Int ->
+                    layout.rows
+                        .getOrNull(r)
+                        ?.getOrNull(c)
+                        ?.let { it != GridLayout.BLACK } ?: false
+                }
                 (0 until height)
                     .flatMap { r -> (0 until width).map { c -> r to c } }
                     .filter { (r, c) ->

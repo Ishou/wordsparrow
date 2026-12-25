@@ -334,3 +334,30 @@ not only the library path.
 Repetition of answers between grids and the share of nouns do not move. A bonus of 1.0 put
 22×15 above print (1.57%); 0.3 left 11×11 unchanged. Times come from a shared four-core
 machine running three of these measurements at once.
+
+### Every letter cell belongs to a word (2026-12-25)
+
+A black moved next to the skeleton can seal off the letter between two edge blacks. That
+letter sits in no word, so it has no clue and the player sees a hole. The structural check
+did not look for it: 134 of the 159 refined layouts had at least one, and so did 53 of 60
+grids filled at 15×12.
+
+`SlotRegistry.build` now rejects such a layout, which covers mining, refinement, the dense
+generator and fills. A test reads the shipped layouts for the same defect. The libraries were
+rebuilt from the mined layouts under this rule. Layouts that failed more than a quarter of
+their fills or kept many touching blacks were left out. Shapes, per grid; fills are the
+layout's own, without the move to another layout:
+
+| Size | Layouts | Interior pairs | Other pairs | 2 letters | 3 letters | 6+ letters | Mean length | Failed fills | Median fill |
+|---|---|---|---|---|---|---|---|---|---|
+| 11×11 | 40 | 0.0 | 0.1 | 7.6% | 16.5% | 43.9% | 5.57 | 3.0% | 94 ms |
+| 15×12 | 49 | 0.1 | 0.4 | 13.6% | 15.3% | 46.0% | 5.34 | 1.5% | 90 ms |
+| 22×15 | 30 | 0.6 | 2.2 | 16.4% | 17.9% | 38.3% | 4.98 | 1.5% | 98 ms |
+| 28×20 | 30 | 2.8 | 4.8 | 24.8% | 18.8% | 29.6% | 4.52 | 4.7% | 222 ms |
+
+Two-letter words and touching blacks come back a little, mostly at 28×20: some of the
+earlier gains relied on the sealed cells. On 520 grids filled through the library path, none
+had a hole and none went unfilled.
+
+`TemplateSynthesizer`, used by tests only, relied on the same defect at widths of 18 and up.
+It now varies where it cuts a long run.
