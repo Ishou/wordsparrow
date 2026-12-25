@@ -233,7 +233,7 @@ class GridGenerator(
         return null
     }
 
-    /** Daily template path (ADR-0117): dense grid, backoff-distilled, then best-of-N fill. See ADR for rationale. */
+    /** Daily fallback when no library layout fills (ADR-0117): dense grid, backoff-distilled, then best-of-N fill. See ADR for rationale. */
     fun generateDistilled(
         constraints: GridConstraints,
         random: Random = Random.Default,
@@ -318,7 +318,7 @@ class GridGenerator(
         return fill?.let { template to it }
     }
 
-    /** On-demand library path (ADR-0117): fill a randomly picked mined layout, moving to another when one resists. */
+    /** Library path (ADR-0117), on demand and for dailies: fill a randomly picked mined layout, moving to another when one resists. */
     fun fillFromLibrary(
         layouts: List<GridLayout>,
         constraints: GridConstraints,

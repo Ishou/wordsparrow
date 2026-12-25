@@ -258,3 +258,32 @@ and credits each word of six letters or more. The same libraries, refined again:
 
 The fill columns were measured before the three least reliable layouts, two at 11×11
 and one at 28×20, went back to their touches-only version.
+
+### Dailies fill from the library (2026-12-25)
+
+Refined layouts match distilled ones on word length and have far fewer touching
+blacks, so the daily pre-generation now fills a library layout, picked by the date's
+seed. It distils a layout only when four library layouts in a row do not fill. A
+22×15 library joins the other three for Sundays (ADR-0118).
+
+Layout shapes, per grid:
+
+| Size | Source | Layouts | Interior pairs | Other pairs | Zigzags | 2–3 letters | 6+ letters | Mean length |
+|---|---|---|---|---|---|---|---|---|
+| 15×12 | distilled | 12 | 0.6 | 2.2 | 0.5 | 27.4% | 46.4% | 5.48 |
+| 15×12 | library | 47 | 0.1 | 0.1 | 0.0 | 26.5% | 44.3% | 5.37 |
+| 22×15 | distilled | 9 | 5.0 | 4.0 | 2.0 | 25.7% | 40.2% | 5.34 |
+| 22×15 | library | 43 | 0.2 | 0.4 | 0.2 | 31.9% | 41.7% | 5.05 |
+
+Consecutive days under the clue recurrence window (ADR-0031), production corpus:
+
+| Size | Source | Days | Unfilled | Cooldown fallbacks | Answers used 3+ times | Median time |
+|---|---|---|---|---|---|---|
+| 15×12 | distilled | 20 | 0 | 0 | 32 | 16 s |
+| 15×12 | library | 20 | 0 | 0 | 16 | 0.2 s |
+| 15×12 | library | 60 | 0 | 0 | 133 | 0.1 s |
+| 22×15 | library | 40 | 0 | 0 | 218 | 0.2 s |
+
+A layout can come back within a few weeks, with other words and clues. Sunday grids
+carry more two- and three-letter words than before, the price of separating their
+blacks. `GRID_DAILY_DISTILL` still selects this path; off, dailies stay dense.

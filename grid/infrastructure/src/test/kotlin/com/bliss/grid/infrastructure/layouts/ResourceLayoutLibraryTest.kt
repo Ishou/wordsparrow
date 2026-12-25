@@ -14,7 +14,7 @@ class ResourceLayoutLibraryTest {
     private val library = ResourceLayoutLibrary()
 
     @ParameterizedTest
-    @CsvSource("11,11", "15,12", "28,20")
+    @CsvSource("11,11", "15,12", "22,15", "28,20")
     fun `ships enough distinct airy layouts for each library size`(
         width: Int,
         height: Int,
