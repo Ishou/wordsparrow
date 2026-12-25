@@ -17,6 +17,7 @@ import com.bliss.grid.application.puzzle.asGridGenerationPort
 import com.bliss.grid.application.puzzle.dailyGridSize
 import com.bliss.grid.application.puzzle.dailyPuzzleConstraints
 import com.bliss.grid.application.puzzle.distilledDailyBaseConstraints
+import com.bliss.grid.infrastructure.layouts.ResourceLayoutLibrary
 import com.bliss.grid.infrastructure.persistence.BlissDatabase
 import com.bliss.grid.infrastructure.persistence.CsvClueOverrideAppender
 import com.bliss.grid.infrastructure.persistence.CsvCorrectionSeedSource
@@ -324,6 +325,7 @@ private fun productionGridGenerationPort(distill: Boolean): GridGenerationPort {
         GeneratePuzzleUseCase(
             wordRepository = wordRepository,
             defaults = if (distill) distilledDailyBaseConstraints() else dailyPuzzleConstraints(),
+            layoutLibrary = ResourceLayoutLibrary(),
         )
     return if (distill) {
         generatePuzzle.asDistilledGridGenerationPort()

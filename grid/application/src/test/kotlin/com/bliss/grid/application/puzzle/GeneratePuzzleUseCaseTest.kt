@@ -13,6 +13,7 @@ import com.bliss.grid.domain.generation.GridConstraints
 import com.bliss.grid.domain.generation.GridLayout
 import com.bliss.grid.domain.generation.WordRepository
 import com.bliss.grid.domain.model.Column
+import com.bliss.grid.domain.model.Grid
 import com.bliss.grid.domain.model.LetterCell
 import com.bliss.grid.domain.model.Position
 import com.bliss.grid.domain.model.Row
@@ -50,11 +51,7 @@ class GeneratePuzzleUseCaseTest {
         val useCase = libraryUseCase(layout)
         repeat(5) {
             val grid = useCase.execute(width = 5, height = 5) ?: error("no grid")
-            val rows =
-                (0 until 5).map { r ->
-                    (0 until 5).joinToString("") { c -> if (grid.cells[Position(Row(r), Column(c))] is LetterCell) "." else "#" }
-                }
-            assertThat(rows).isEqualTo(layout.rows)
+            assertThat(layoutRows(grid)).isEqualTo(layout.rows)
         }
     }
 
@@ -65,6 +62,11 @@ class GeneratePuzzleUseCaseTest {
         assertThat(libraryUseCase(broken).execute(width = 5, height = 5)).isNotNull()
         assertThat(libraryUseCase(broken).execute(width = 7, height = 7)).isNotNull()
     }
+
+    private fun layoutRows(grid: Grid): List<String> =
+        (0 until grid.height).map { r ->
+            (0 until grid.width).joinToString("") { c -> if (grid.cells[Position(Row(r), Column(c))] is LetterCell) "." else "#" }
+        }
 
     private fun libraryUseCase(layout: GridLayout) =
         GeneratePuzzleUseCase(
@@ -246,6 +248,20 @@ class GeneratePuzzleUseCaseTest {
         val grid = useCase.executeDistilled(random = Random(1))
         assertThat(grid).isNotNull()
         assertThat(grid!!.width).isEqualTo(9)
+    }
+
+    @Test
+    fun `executeDistilled fills a library layout when the size has one`() {
+        // The black at the centre is one distillation always whitens.
+        val layout = GridLayout(listOf("#.#.#", ".....", "#.#..", ".....", "#...."))
+        val grid = libraryUseCase(layout).executeDistilled(random = Random(1))!!
+        assertThat(layoutRows(grid)).isEqualTo(layout.rows)
+    }
+
+    @Test
+    fun `executeDistilled distils when no library layout fills`() {
+        val broken = GridLayout(listOf("#####", "#####", "#####", "#####", "####."))
+        assertThat(libraryUseCase(broken).executeDistilled(random = Random(1))).isNotNull()
     }
 
     @Test
