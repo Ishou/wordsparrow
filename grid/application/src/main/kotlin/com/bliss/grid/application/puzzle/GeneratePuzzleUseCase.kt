@@ -102,6 +102,7 @@ class GeneratePuzzleUseCase(
         width: Int,
         height: Int,
         cooldownPolicy: ClueCooldownPolicy,
+        random: Random = Random(clock.nanoTime()),
     ): Grid? {
         val layouts = layoutLibrary.layouts(width, height)
         if (layouts.isEmpty()) return null
@@ -110,7 +111,7 @@ class GeneratePuzzleUseCase(
             generator.fillFromLibrary(
                 layouts,
                 defaults.copy(width = width, height = height),
-                Random(clock.nanoTime()),
+                random,
                 cooldownPolicy,
             )
         val elapsedMs = clock.currentTimeMillis() - started
@@ -122,7 +123,7 @@ class GeneratePuzzleUseCase(
         return grid
     }
 
-    /** Template-distillation path (ADR-0117): latency-tolerant daily pre-gen only. See ADR for rationale. */
+    /** Daily pre-gen path (ADR-0117): a refined library layout, else a layout distilled on the spot. */
     fun executeDistilled(
         width: Int? = null,
         height: Int? = null,
@@ -134,6 +135,7 @@ class GeneratePuzzleUseCase(
                 width = width ?: defaults.width,
                 height = height ?: defaults.height,
             )
+        fromLibrary(constraints.width, constraints.height, cooldownPolicy, random)?.let { return it }
         val result = generator.generateDistilled(constraints, random, bestOfN = bestOfN.coerceAtLeast(1), cooldownPolicy = cooldownPolicy)
         if (result?.usedCooldownFallback == true) {
             log.warn(
