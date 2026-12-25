@@ -290,7 +290,7 @@ blacks. `GRID_DAILY_DISTILL` still selects this path; off, dailies stay dense.
 
 ### Long conjugated verbs are held back (2026-12-25)
 
-Three printed grids hold 2 conjugated verbs among 75 answers of six letters or more.
+Three printed grids hold one such verb among 75 answers of six letters or more.
 Library fills held 15% to 19%, mostly futures, conditionals and imperfects. The solver
 already tries nouns first, but it fills the slot with the fewest candidates next, and
 those candidates are often all verbs.
