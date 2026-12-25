@@ -93,7 +93,7 @@ class PuzzleRouteVerifyTest {
             val hintUsageRepo = InMemoryHintUsageRepository()
             // Shared so a verify POST's cooldown is visible to the puzzle GET, mirroring the single per-user row in prod.
             val verifyUsageRepo = InMemoryVerifyUsageRepository()
-            val gen = GeneratePuzzleUseCase(TestCorpus.load(), defaultPuzzleConstraints())
+            val gen = GeneratePuzzleUseCase(TestCorpus.load(), defaultPuzzleConstraints().copy(width = 12, height = 10))
             routing {
                 puzzles(
                     loadOrGenerate = LoadOrGeneratePuzzleUseCase(puzzleRepo, gen),

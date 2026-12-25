@@ -63,7 +63,7 @@ class HintsRouteTest {
             }
             val puzzleRepo = InMemoryPuzzleRepository()
             val hintUsageRepo = InMemoryHintUsageRepository()
-            val gen = GeneratePuzzleUseCase(TestCorpus.load(), defaultPuzzleConstraints())
+            val gen = GeneratePuzzleUseCase(TestCorpus.load(), defaultPuzzleConstraints().copy(width = 12, height = 10))
             routing {
                 puzzles(
                     loadOrGenerate = LoadOrGeneratePuzzleUseCase(puzzleRepo, gen),
