@@ -41,6 +41,9 @@ internal class Lexicon(
     /** `allMask[L]` = a `LongArray` with every bit `0..count(L)-1` set. */
     private val allMask: Array<LongArray>
 
+    /** [allMask] without the words [isLongConjugation] matches. */
+    private val plainMask: Array<LongArray>
+
     /** Per-length word count. */
     private val countByLen: IntArray
 
@@ -91,6 +94,15 @@ internal class Lexicon(
                 if (l < 2) LongArray(0) else fullMaskFor(countByLen[l])
             }
 
+        plainMask =
+            Array(maxLen + 1) { l ->
+                allMask[l].copyOf().also { mask ->
+                    words[l].forEachIndexed { i, w ->
+                        if (w.isLongConjugation()) mask[i ushr 6] = mask[i ushr 6] and (1L shl (i and 63)).inv()
+                    }
+                }
+            }
+
         usefulLength =
             (maxLen downTo 2)
                 .firstOrNull { countByLen[it] >= GenerationKnobs.L_USEFUL_FLOOR }
@@ -106,6 +118,9 @@ internal class Lexicon(
         require(l in 2..maxLength) { "length $l out of range [2, $maxLength]" }
         return allMask[l].copyOf()
     }
+
+    /** Fresh copy of the mask for length [l] with long conjugations left out. */
+    fun maskWithoutLongConjugations(l: Int): LongArray = plainMask[l].copyOf()
 
     /**
      * Intersect `mask` (live domain for some slot of length [l]) with

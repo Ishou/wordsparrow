@@ -287,3 +287,29 @@ Consecutive days under the clue recurrence window (ADR-0031), production corpus:
 A layout can come back within a few weeks, with other words and clues. Sunday grids
 carry more two- and three-letter words than before, the price of separating their
 blacks. `GRID_DAILY_DISTILL` still selects this path; off, dailies stay dense.
+
+### Long conjugated verbs are held back (2026-12-25)
+
+Three printed grids hold one such verb among 75 answers of six letters or more.
+Library fills held 15% to 19%, mostly futures, conditionals and imperfects. The solver
+already tries nouns first, but it fills the slot with the fewest candidates next, and
+those candidates are often all verbs.
+
+The library path now removes long conjugations (`isLongConjugation`) from the candidate
+words. Base forms, participles and present singulars in -e stay. The last of the four
+layout attempts uses every word, so a corpus or cooldown that needs them still fills.
+Layout mining, refinement and the dense generator are unchanged.
+
+Production corpus; the last two rows walk consecutive days, barring the clues of the
+previous seven:
+
+| Size | Grids before / after | Long answers conjugated | Mean length | Unfilled | Median fill | p95 |
+|---|---|---|---|---|---|---|
+| 11×11 | 150 / 150 | 19.0% → 0.2% | 5.48 → 5.47 | 0 → 0 | 52 → 166 ms | 0.3 → 0.8 s |
+| 15×12 | 150 / 150 | 17.5% → 0.1% | 5.37 → 5.37 | 0 → 0 | 86 → 175 ms | 0.5 → 1.1 s |
+| 28×20 | 40 / 30 | 15.4% → 0.0% | 4.76 → 4.75 | 0 → 0 | 198 → 470 ms | 1.1 → 2.3 s |
+| 15×12, days | 60 / 60 | 19.2% → 0.0% | 5.43 → 5.42 | 0 → 0 | 83 → 180 ms | 0.6 → 1.3 s |
+| 22×15, days | 40 / 30 | 15.4% → 0.0% | 5.06 → 5.04 | 0 → 0 | 159 → 311 ms | 1.1 → 1.4 s |
+
+The share of distinct answers does not move. Times come from a shared four-core machine
+running two or three of these measurements at once.

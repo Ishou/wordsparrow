@@ -324,8 +324,11 @@ class GridGenerator(
         constraints: GridConstraints,
         random: Random = Random.Default,
         cooldownPolicy: ClueCooldownPolicy = ClueCooldownPolicy.Inert,
-    ): Grid? =
-        layouts.shuffled(random).take(LIBRARY_LAYOUT_ATTEMPTS).firstNotNullOfOrNull { layout ->
+    ): Grid? {
+        val picked = layouts.shuffled(random).take(LIBRARY_LAYOUT_ATTEMPTS)
+        // The last attempt may use every word, so a corpus or cooldown that cannot do without long conjugations still fills.
+        val attempts = picked.take(LIBRARY_LAYOUT_ATTEMPTS - 1).map { it to false } + picked.takeLast(1).map { it to true }
+        return attempts.firstNotNullOfOrNull { (layout, longConjugations) ->
             fillLayout(
                 layout.toCells(),
                 constraints.minWordLength,
@@ -334,8 +337,10 @@ class GridGenerator(
                 themeLimits = constraints.effectiveThemeLimits,
                 cooldownPolicy = cooldownPolicy,
                 randomOpenings = LIBRARY_RANDOM_OPENINGS,
+                longConjugations = longConjugations,
             )
         }
+    }
 
     /** Fill a fixed black-cell layout (no perturbation), keeping the highest-coverage of up to [bestOfN] fills. */
     internal fun fillLayout(
@@ -347,6 +352,7 @@ class GridGenerator(
         themeLimits: Map<String, Int> = DEFAULT_THEME_LIMITS,
         cooldownPolicy: ClueCooldownPolicy = ClueCooldownPolicy.Inert,
         randomOpenings: Int = 0,
+        longConjugations: Boolean = true,
     ): Grid? {
         val lex = lexicon()
         val w = cells.width
@@ -359,6 +365,7 @@ class GridGenerator(
         while (successes < bestOfN && attempt < FILL_LAYOUT_MAX_ATTEMPTS && clock.nanoTime() < deadlineNs) {
             attempt++
             val build = SlotRegistry.build(cells, lex, minLen) ?: return null
+            if (!longConjugations) build.slots.forEach { it.domain = lex.maskWithoutLongConjugations(it.length) }
             val csp =
                 BitmaskCsp(
                     build.slots,
