@@ -71,6 +71,11 @@ internal object GenerationKnobs {
      */
     const val LCV_SAMPLE_SIZE: Int = 32
 
+    const val RARE_LETTERS: String = "JKQWXYZ"
+
+    /** LCV score bonus per rare letter, tuned to the share of crossed rare letters in print (ADR-0117). */
+    const val RARE_LETTER_BONUS: Double = 0.6
+
     /** Number of "hot" (smallest-domain) slots fed to targeted perturbation. */
     const val HOT_SLOTS_FOR_PERTURB: Int = 5
 
