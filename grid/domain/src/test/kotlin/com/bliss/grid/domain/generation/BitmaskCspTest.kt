@@ -74,6 +74,49 @@ class BitmaskCspTest {
         assertThat(posInOrder.indexOf("adj") < posInOrder.indexOf("verbe")).isTrue()
     }
 
+    private fun orderedOnCorner(words: List<String>): List<String> {
+        val cells =
+            cellsFrom(
+                """
+                #.
+                ..
+                """,
+            )
+        val lex = mkLexicon(words)
+        val build = SlotRegistry.build(cells, lex, minLen = 2)
+        require(build != null) { "layout should build" }
+        val csp =
+            BitmaskCsp(
+                slots = build.slots,
+                lexicon = lex,
+                acceptor = WordAcceptor(themeLimits = emptyMap(), cooldownPolicy = ClueCooldownPolicy.Inert),
+                clock = SystemClock,
+                random = Random(0),
+            )
+        assertThat(csp.initialArcConsistency()).isTrue()
+        return csp.orderValues(0).map { lex.wordAt(build.slots[0].length, it).text }
+    }
+
+    @Test
+    fun `orderValues tries words with rare letters first when they cross equally well`() {
+        val pairs = ('A'..'Z').flatMap { a -> ('A'..'Z').map { b -> "$a$b" } }
+
+        val rareInOrder =
+            orderedOnCorner(pairs)
+                .take(GenerationKnobs.LCV_SAMPLE_SIZE)
+                .map { word -> word.count { it in GenerationKnobs.RARE_LETTERS } }
+
+        assertThat(rareInOrder).isEqualTo(rareInOrder.sortedDescending())
+        assertThat(rareInOrder.first() > rareInOrder.last()).isTrue()
+    }
+
+    @Test
+    fun `orderValues keeps an easy crossing ahead of a rare letter`() {
+        val easy = ('A'..'I').map { "${it}E" }
+
+        assertThat(orderedOnCorner(easy + "AZ").last()).isEqualTo("AZ")
+    }
+
     @Test
     fun `search finds a solution on a tiny grid with adequate corpus`() {
         // 2x2 layout with corner BLACK only:

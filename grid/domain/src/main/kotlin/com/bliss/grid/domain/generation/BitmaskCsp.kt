@@ -185,6 +185,9 @@ internal class BitmaskCsp(
             else -> 2
         }
 
+    private fun rareLetterFactor(word: Word): Double =
+        1.0 + GenerationKnobs.RARE_LETTER_BONUS * word.text.count { it in GenerationKnobs.RARE_LETTERS }
+
     /**
      * Sampled-window LCV (least-constraining-value): score up to
      * [GenerationKnobs.LCV_SAMPLE_SIZE] random candidates by sum of
@@ -208,7 +211,7 @@ internal class BitmaskCsp(
         data class Scored(
             val wi: Int,
             val rank: Int,
-            val score: Long,
+            val score: Double,
         )
         val scored = ArrayList<Scored>(sample.size)
         for (wi in sample) {
@@ -237,7 +240,7 @@ internal class BitmaskCsp(
                 }
                 if (!ok) break
             }
-            if (ok) scored += Scored(wi, fillRank(word), total)
+            if (ok) scored += Scored(wi, fillRank(word), total * rareLetterFactor(word))
         }
         scored.sortWith(compareBy({ it.rank }, { -it.score }))
         val result = ArrayDeque<Int>(candidates.size)

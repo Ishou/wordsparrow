@@ -313,3 +313,24 @@ previous seven:
 
 The share of distinct answers does not move. Times come from a shared four-core machine
 running two or three of these measurements at once.
+
+### Rare letters get a small bonus (2026-12-25)
+
+Printed grids hold a rare letter (J, K, Q, W, X, Y, Z) in 1.3% of crossed cells, measured
+on a handful of grids. Library fills held 0.6% to 0.9%, because value ordering favours the
+word that leaves its neighbours the most candidates.
+
+`BitmaskCsp.orderValues` now multiplies that score by 1 + 0.6 per rare letter. Word class
+still comes first, and a much easier crossing still wins. The bonus applies to every fill,
+not only the library path.
+
+| Size | Grids | Rare in crossed cells | Rare in all cells | Unfilled | Median fill | p95 |
+|---|---|---|---|---|---|---|
+| 11×11 | 200 | 0.69% → 0.76% | 1.11% → 1.23% | 0 → 0 | 53 → 57 ms | 0.4 → 0.5 s |
+| 15×12 | 150 | 0.61% → 0.91% | 1.02% → 1.46% | 0 → 0 | 63 → 68 ms | 0.4 → 0.4 s |
+| 22×15 | 50 | 0.83% → 1.27% | 1.29% → 1.70% | 0 → 0 | 86 → 164 ms | 1.1 → 0.8 s |
+| 28×20 | 25 | 0.88% → 1.78% | 1.35% → 2.24% | 0 → 0 | 165 → 245 ms | 1.2 → 1.0 s |
+
+Repetition of answers between grids and the share of nouns do not move. A bonus of 1.0 put
+22×15 above print (1.57%); 0.3 left 11×11 unchanged. Times come from a shared four-core
+machine running three of these measurements at once.
