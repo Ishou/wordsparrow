@@ -54,14 +54,19 @@ function migrateLegacyOnce(sessionId: string): void {
   }
 }
 
-function readStore(sessionId: string): SoloStore {
+// The calendar reads every daily in one pass; comparing the raw text skips the re-parse and still sees writes from other tabs.
+let lastParsed: { readonly raw: string; readonly store: Readonly<SoloStore> } | null = null;
+
+function readStore(sessionId: string): Readonly<SoloStore> {
   migrateLegacyOnce(sessionId);
   try {
     const raw = globalThis.localStorage?.getItem(keyFor(sessionId));
     if (!raw) return {};
+    if (lastParsed?.raw === raw) return lastParsed.store;
     const parsed = JSON.parse(raw) as unknown;
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return parsed as SoloStore;
+      lastParsed = { raw, store: parsed as SoloStore };
+      return lastParsed.store;
     }
   } catch {
     // localStorage threw or JSON was malformed — treat as empty store.
@@ -71,13 +76,15 @@ function readStore(sessionId: string): SoloStore {
 
 function writeStore(sessionId: string, store: SoloStore): void {
   try {
-    globalThis.localStorage?.setItem(keyFor(sessionId), JSON.stringify(store));
+    const raw = JSON.stringify(store);
+    globalThis.localStorage?.setItem(keyFor(sessionId), raw);
+    lastParsed = { raw, store };
   } catch {
     // Private mode / quota exhausted / sandboxed: drop silently.
   }
 }
 
-function readBucket(store: SoloStore, puzzleId: string): StoredPuzzle {
+function readBucket(store: Readonly<SoloStore>, puzzleId: string): StoredPuzzle {
   const raw = store[puzzleId];
   if (!raw) return { entries: [], lockedCells: [], hintsUsed: 0, elapsedSeconds: 0 };
   if (Array.isArray(raw)) return { entries: raw, lockedCells: [], hintsUsed: 0, elapsedSeconds: 0 };
@@ -129,7 +136,7 @@ export function saveSoloLetter(
   column: number,
   letter: string | null,
 ): void {
-  const store = readStore(sessionId);
+  const store = { ...readStore(sessionId) };
   const bucket = readBucket(store, puzzleId);
   const next = bucket.entries.filter((e) => !(e.r === row && e.c === column));
   if (letter && letter.length > 0) {
@@ -165,7 +172,7 @@ export function saveSoloLockedCell(
   row: number,
   column: number,
 ): void {
-  const store = readStore(sessionId);
+  const store = { ...readStore(sessionId) };
   const bucket = readBucket(store, puzzleId);
   const existing = bucket.lockedCells ?? [];
   if (existing.some((e) => e.r === row && e.c === column)) return;
@@ -189,7 +196,7 @@ export function loadSoloHintsUsed(sessionId: string, puzzleId: string): number {
 }
 
 export function recordSoloHintUsed(sessionId: string, puzzleId: string): void {
-  const store = readStore(sessionId);
+  const store = { ...readStore(sessionId) };
   const bucket = readBucket(store, puzzleId);
   persistBucket(store, puzzleId, {
     entries: bucket.entries,
@@ -216,7 +223,7 @@ export function saveSoloElapsed(
   const safe = typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= 0
     ? Math.floor(seconds)
     : 0;
-  const store = readStore(sessionId);
+  const store = { ...readStore(sessionId) };
   const bucket = readBucket(store, puzzleId);
   persistBucket(store, puzzleId, {
     entries: bucket.entries,
@@ -233,7 +240,7 @@ export function clearSoloEntriesForPuzzle(
   sessionId: string,
   puzzleId: string,
 ): void {
-  const store = readStore(sessionId);
+  const store = { ...readStore(sessionId) };
   if (!(puzzleId in store)) return;
   delete store[puzzleId];
   writeStore(sessionId, store);
@@ -272,7 +279,7 @@ export function replaceSoloPayload(
   puzzleId: string,
   payload: SoloStorePayload,
 ): void {
-  const store = readStore(sessionId);
+  const store = { ...readStore(sessionId) };
   const existing = readBucket(store, puzzleId);
   persistBucket(store, puzzleId, {
     entries: payload.entries.map((e) => ({ r: e.r, c: e.c, l: e.l })),
@@ -310,6 +317,7 @@ export function clearAllSoloEntriesForEverySession(): void {
       if (key != null && key.startsWith(KEY_PREFIX)) toDelete.push(key);
     }
     toDelete.forEach((k) => ls.removeItem(k));
+    lastParsed = null;
     ls.removeItem(LEGACY_KEY);
     ls.removeItem(RECONCILED_USER_KEY);
   } catch {
