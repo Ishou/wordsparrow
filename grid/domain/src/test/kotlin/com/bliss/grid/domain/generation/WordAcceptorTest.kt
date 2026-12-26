@@ -39,6 +39,28 @@ class WordAcceptorTest {
     }
 
     @Test
+    fun `accepts returns false when the only clue is already in the grid`() {
+        val acceptor = WordAcceptor(themeLimits = emptyMap(), cooldownPolicy = ClueCooldownPolicy.Inert)
+        val mu = Word(text = "MU", clues = listOf(WordClue("Lettre grecque")))
+        val nu = Word(text = "NU", clues = listOf(WordClue("Lettre grecque")))
+        val clue = acceptor.pickClue(mu, Random(0))!!
+        acceptor.recordPlacement(mu, clue)
+        assertThat(acceptor.accepts(nu)).isFalse()
+        acceptor.removePlacement(mu, clue)
+        assertThat(acceptor.accepts(nu)).isTrue()
+    }
+
+    @Test
+    fun `pickClue skips a clue that differs from a placed one only by case, accent or plural`() {
+        val acceptor = WordAcceptor(themeLimits = emptyMap(), cooldownPolicy = ClueCooldownPolicy.Inert)
+        acceptor.recordPlacement(Word(text = "MU", definition = "Lettre grecque"), WordClue("Lettre grecque"))
+        val omegas = Word(text = "OMEGAS", clues = listOf(WordClue("LETTRES grecques"), WordClue("Finales chez Homère")))
+        repeat(20) {
+            assertThat(acceptor.pickClue(omegas, Random(it.toLong()))!!.text).isEqualTo("Finales chez Homère")
+        }
+    }
+
+    @Test
     fun `theme cap blocks further placements once met`() {
         val themedClue = WordClue("Direction", theme = "compass")
         val w1 = Word(text = "EST", clues = listOf(themedClue))

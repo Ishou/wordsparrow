@@ -26,6 +26,7 @@ internal class WordAcceptor(
     // Multiset: a shared lemma from another surface must not unblock on the first removal.
     private val usedLemmas: HashMap<String, Int> = HashMap()
     private val themeUsed: HashMap<String, Int> = HashMap()
+    private val usedClues: HashSet<String> = HashSet()
 
     val themeUsedView: Map<String, Int> get() = themeUsed
 
@@ -33,8 +34,8 @@ internal class WordAcceptor(
      * True iff this [word] is structurally available for placement:
      *  - its surface form is not already placed;
      *  - its lemma is not already placed;
-     *  - at least one of its clues has theme within the live cap AND
-     *    is not on cooldown.
+     *  - at least one of its clues has theme within the live cap, is
+     *    not on cooldown and is not already in the grid.
      */
     fun accepts(word: Word): Boolean {
         if (word.text in usedWords) return false
@@ -43,7 +44,7 @@ internal class WordAcceptor(
     }
 
     /**
-     * Pick a usable clue for [word] (theme-fitting AND not on cooldown),
+     * Pick a usable clue for [word] (theme-fitting, not on cooldown, not in the grid),
      * preferring playful clues, then non-themed ones. Returns null if no usable clue exists
      * (caller skips the word).
      */
@@ -51,10 +52,7 @@ internal class WordAcceptor(
         word: Word,
         random: Random,
     ): WordClue? {
-        val usable =
-            word.clues.filter {
-                themeAllowed(it.theme) && !cooldownPolicy.isOnCooldown(ClueId(word.text, it.text))
-            }
+        val usable = word.clues.filter { isUsable(word, it) }
         if (usable.isEmpty()) return null
         val playful = usable.filter { it.theme == Themes.PLAYFUL }
         if (playful.isNotEmpty()) return playful.random(random)
@@ -72,6 +70,7 @@ internal class WordAcceptor(
         chosenClue: WordClue,
     ) {
         usedWords += word.text
+        if (chosenClue.readingKey.isNotEmpty()) usedClues += chosenClue.readingKey
         for (lemma in lemmasOf(word)) {
             usedLemmas[lemma] = (usedLemmas[lemma] ?: 0) + 1
         }
@@ -87,6 +86,7 @@ internal class WordAcceptor(
         chosenClue: WordClue,
     ) {
         usedWords -= word.text
+        usedClues -= chosenClue.readingKey
         for (lemma in lemmasOf(word)) {
             val prev = usedLemmas.getValue(lemma)
             if (prev <= 1) usedLemmas.remove(lemma) else usedLemmas[lemma] = prev - 1
@@ -101,10 +101,15 @@ internal class WordAcceptor(
     // The surface's own lemma plus every other lemma the corpus records for it (dropped by the loader merge).
     private fun lemmasOf(word: Word): Set<String> = surfaceLemmas.lemmasOf(word.text) + word.lemma
 
-    private fun hasUsableClue(word: Word): Boolean =
-        word.clues.any {
-            themeAllowed(it.theme) && !cooldownPolicy.isOnCooldown(ClueId(word.text, it.text))
-        }
+    private fun hasUsableClue(word: Word): Boolean = word.clues.any { isUsable(word, it) }
+
+    private fun isUsable(
+        word: Word,
+        clue: WordClue,
+    ): Boolean =
+        themeAllowed(clue.theme) &&
+            !cooldownPolicy.isOnCooldown(ClueId(word.text, clue.text)) &&
+            clue.readingKey !in usedClues
 
     private fun themeAllowed(theme: String?): Boolean {
         if (theme == null) return true

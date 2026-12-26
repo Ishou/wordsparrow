@@ -338,3 +338,26 @@ model holds there.
   The committed mock corpus (~1 clue/word, ADR-0097) is not a valid proxy
   here; the test asserts only against a `WORDSPARROW_REAL_CORPUS_DIR`.
 - `GRID_CLUE_COOLDOWN_MAX` no longer affects the daily grid.
+
+## Amendment (2026-12-26): a clue appears once per grid
+
+### Context
+
+The cooldown works between grids. Nothing stopped one grid from showing the
+same clue for two different answers, such as two Greek letters.
+
+### Decision
+
+A clue appears at most once per grid, on every generation path and with no
+fallback. `WordAcceptor` compares clues by `WordClue.readingKey`: case,
+accents, punctuation and final `s`/`x` are dropped, so "Lettre grecque" and
+"Lettres grecques" count as the same clue.
+
+### Consequences
+
+- No measurable cost on the production corpus: 0 failures over 120 consecutive
+  dailies and 150 on-demand 15×12 grids, with unchanged median generation time.
+- Dropping the final letter also shortens invariable words (`souris`). Two clues
+  only collide if everything else in them is identical, and the cost is then one
+  skipped candidate.
+- Test corpora need distinct placeholder clues.
