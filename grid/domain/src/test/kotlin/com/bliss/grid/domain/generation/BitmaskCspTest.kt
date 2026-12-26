@@ -74,7 +74,10 @@ class BitmaskCspTest {
         assertThat(posInOrder.indexOf("adj") < posInOrder.indexOf("verbe")).isTrue()
     }
 
-    private fun orderedOnCorner(words: List<String>): List<String> {
+    private fun orderedOnCorner(
+        words: List<String>,
+        policy: ClueCooldownPolicy = ClueCooldownPolicy.Inert,
+    ): List<String> {
         val cells =
             cellsFrom(
                 """
@@ -89,12 +92,22 @@ class BitmaskCspTest {
             BitmaskCsp(
                 slots = build.slots,
                 lexicon = lex,
-                acceptor = WordAcceptor(themeLimits = emptyMap(), cooldownPolicy = ClueCooldownPolicy.Inert),
+                acceptor = WordAcceptor(themeLimits = emptyMap(), cooldownPolicy = policy),
                 clock = SystemClock,
                 random = Random(0),
             )
         assertThat(csp.initialArcConsistency()).isTrue()
         return csp.orderValues(0).map { lex.wordAt(build.slots[0].length, it).text }
+    }
+
+    @Test
+    fun `orderValues keeps a recently seen answer for last without dropping it`() {
+        val policy = ClueCooldownPolicy.fromSet(setOf(ClueId("AB", "vu hier")))
+
+        val order = orderedOnCorner(listOf("AB", "AC", "AD", "BA", "CA", "DA"), policy)
+
+        assertThat(order.last()).isEqualTo("AB")
+        assertThat(order.size).isEqualTo(6)
     }
 
     @Test
