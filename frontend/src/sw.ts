@@ -33,7 +33,7 @@ registerRoute(
   new NetworkFirst({
     cacheName: 'grid-api-puzzles',
     networkTimeoutSeconds: 5,
-    plugins: [dailyFreshness, new ExpirationPlugin({ maxEntries: 32, maxAgeSeconds: 7 * 24 * 60 * 60 })],
+    plugins: [dailyFreshness, new ExpirationPlugin({ maxEntries: 64, maxAgeSeconds: 7 * 24 * 60 * 60 })],
   }),
 );
 

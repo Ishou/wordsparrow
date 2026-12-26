@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DailySummary } from '@/application';
 import {
   deriveDayInfos,
+  derivePrefetchDates,
   monthGrid,
   monthLabelFr,
   monthOf,
@@ -79,5 +80,40 @@ describe('deriveDayInfos', () => {
   it('never paywalls a started grid, even entries-only (no locked cells)', () => {
     const infos = deriveDayInfos([summary('2026-01-01')], () => ({ locked: 0, filled: 2 }), TODAY, true);
     expect(infos.get('2026-01-01')?.status).toBe('progress');
+  });
+});
+
+describe('derivePrefetchDates', () => {
+  const TODAY = '2026-07-03';
+
+  it('excludes an in-progress grid from a different month', () => {
+    const infos = deriveDayInfos(
+      [summary('2026-06-15', 'otherMonthProgress'), summary('2026-07-01', 'sameMonthNew')],
+      (id) => (id === 'otherMonthProgress' ? { locked: 0, filled: 4 } : { locked: 0, filled: 0 }),
+      TODAY,
+      false,
+    );
+    expect(derivePrefetchDates(infos, '2026-07')).toEqual(['2026-07-01']);
+  });
+
+  it('orders the visible month in-progress first, then unplayed, then finished, newest first', () => {
+    const infos = deriveDayInfos(
+      [
+        summary('2026-07-01', 'done'),
+        summary('2026-07-02', 'new'),
+        summary('2026-07-04', 'progressOlder'),
+        summary('2026-07-05', 'progressNewer'),
+        summary(TODAY, 'today'),
+      ],
+      (id) =>
+        id === 'done'
+          ? { locked: 10, filled: 10 }
+          : id === 'progressOlder' || id === 'progressNewer'
+            ? { locked: 0, filled: 4 }
+            : { locked: 0, filled: 0 },
+      TODAY,
+      false,
+    );
+    expect(derivePrefetchDates(infos, '2026-07')).toEqual(['2026-07-05', '2026-07-04', '2026-07-02', '2026-07-01']);
   });
 });

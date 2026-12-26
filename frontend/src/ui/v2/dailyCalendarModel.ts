@@ -93,6 +93,17 @@ export function pickNextDaily(days: Iterable<DayInfo>, currentPuzzleId: string):
   return next;
 }
 
+// Visible month only, in-progress first, then unplayed, then finished, newest first — least likely to be reopened loads last.
+export function derivePrefetchDates(infos: ReadonlyMap<string, DayInfo>, month: string): ReadonlyArray<string> {
+  const inMonth = [...infos.values()].filter((i) => monthOf(i.summary.date) === month);
+  const newestFirst = (status: DayStatus) =>
+    inMonth.filter((i) => i.status === status).sort((a, b) => b.summary.date.localeCompare(a.summary.date));
+  const ordered = [...newestFirst('progress'), ...newestFirst('new'), ...newestFirst('done')].filter(
+    (i) => !i.today,
+  );
+  return [...new Set(ordered.map((i) => i.summary.date))];
+}
+
 export function deriveDayInfos(
   summaries: ReadonlyArray<DailySummary>,
   progressOf: (summaryId: string) => { locked: number; filled: number },

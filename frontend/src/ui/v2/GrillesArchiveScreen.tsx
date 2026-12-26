@@ -19,8 +19,17 @@ import { useToast } from '@/ui/components/primitives';
 import { OwnedGameModal } from './multiplayer/OwnedGameModal';
 import { DailyCalendar } from './DailyCalendar';
 import { bar, barFill, card, chevron, list, mid, rowMeta, rowTitle } from './listRowStyles';
-import { deriveDayInfos, longDateFr, monthOf, nextMonth, prevMonth, type DayInfo } from './dailyCalendarModel';
+import {
+  deriveDayInfos,
+  derivePrefetchDates,
+  longDateFr,
+  monthOf,
+  nextMonth,
+  prevMonth,
+  type DayInfo,
+} from './dailyCalendarModel';
 import { useDailyArchive } from './useDailyArchive';
+import { usePrefetchDailies } from './usePrefetchDailies';
 import { useTodayIso } from './useTodayIso';
 import { GrillesLobbiesSection } from './GrillesLobbiesSection';
 import { AppShell } from './AppShell';
@@ -239,6 +248,9 @@ export function GrillesArchiveScreen({
     () => summaries.map((s) => infos.get(s.date)).filter((i): i is DayInfo => i?.status === 'progress'),
     [summaries, infos],
   );
+
+  const prefetchDates = useMemo(() => derivePrefetchDates(infos, month), [infos, month]);
+  usePrefetchDailies(puzzleRepository, prefetchDates);
 
   const createParty = () => {
     if (lobbyClient == null || getSession == null || coopPending) return;
