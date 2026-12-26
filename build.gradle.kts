@@ -2,6 +2,7 @@ import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 import com.github.jengelman.gradle.plugins.shadow.transformers.ApacheLicenseResourceTransformer
 import com.github.jengelman.gradle.plugins.shadow.transformers.ApacheNoticeResourceTransformer
 
+// plugins{} DSL deps resolve through this root buildscript classpath too; Shadow 9.4.2 pulls log4j-core 2.25.3 on it (verified via `./gradlew buildEnvironment`).
 buildscript {
     configurations.configureEach {
         resolutionStrategy.eachDependency {
