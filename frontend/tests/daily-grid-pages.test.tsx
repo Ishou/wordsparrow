@@ -21,11 +21,7 @@ const puzzle: Puzzle = {
       position: { row: 0, col: 0 },
       clues: [{ text: 'Précieux métal', arrow: 'right' }, { text: 'Avant midi', arrow: 'down-right' }],
     },
-    { kind: 'letter', position: { row: 0, col: 1 }, entry: '' },
-    { kind: 'letter', position: { row: 0, col: 2 }, entry: '' },
-    { kind: 'letter', position: { row: 1, col: 0 }, entry: '' },
-    { kind: 'letter', position: { row: 1, col: 1 }, entry: '' },
-    { kind: 'letter', position: { row: 1, col: 2 }, entry: '' },
+    ...[[0, 1], [0, 2], [1, 0], [1, 1], [1, 2]].map(([row, col]) => ({ kind: 'letter' as const, position: { row: row!, col: col! }, entry: '' })),
   ],
 };
 
@@ -109,7 +105,7 @@ describe('publishedDays', () => {
 
   it('fails the build when the API stays down', async () => {
     const fetchFn = vi.fn().mockImplementation(async () => new Response('', { status: 503 }));
-    await expect(publishedDays({ apiUrl: 'https://api.test', today: FIRST, fetchFn, retryDelayMs: 0 })).rejects.toThrow('HTTP 503');
+    await expect(publishedDays({ apiUrl: 'https://api.test', today: FIRST, fetchFn, retryDelayMs: 0 })).rejects.toThrow(/api\.test.*HTTP 503/);
     expect(fetchFn).toHaveBeenCalledTimes(3);
   });
 });

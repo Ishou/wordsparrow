@@ -4,8 +4,7 @@ import type {
   PuzzleRepository,
 } from '@/application';
 import type { Puzzle } from '@/domain';
-// Extension-ful: this module is also loaded by raw Node (`--experimental-strip-types`)
-// from the daily-pages build script, which needs a resolvable specifier, not a bundler-only one.
+// The `.ts` extensions let plain Node load this module from the daily pages build script.
 import { createGridApiClient, type GridApiClient } from './client.ts';
 import { apiPuzzleSummaryToDomain, apiPuzzleToDomain } from './mapper.ts';
 
