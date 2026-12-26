@@ -3,6 +3,7 @@ export {
   EMPTY_PAYLOAD,
   payloadsEqual,
   type SoloStoreEntry,
+  type SoloStoreErasure,
   type SoloStoreLock,
   type SoloStorePayload,
 } from './SoloStorePayload';

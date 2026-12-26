@@ -348,8 +348,8 @@ describe('ProgressSyncService — 409 conflict re-pull/re-merge/re-push', () => 
     expect(client.pushes).toHaveLength(2);
     // After merge, local holds the union of both letters.
     const merged = blobStore.loadPayload(SESSION, PUZZLE);
-    expect(merged.entries).toContainEqual({ r: 0, c: 0, l: 'A' });
-    expect(merged.entries).toContainEqual({ r: 1, c: 1, l: 'B' });
+    expect(merged.entries).toContainEqual(expect.objectContaining({ r: 0, c: 0, l: 'A' }));
+    expect(merged.entries).toContainEqual(expect.objectContaining({ r: 1, c: 1, l: 'B' }));
     // Second push carries the re-pulled base timestamp.
     expect(client.pushes[1].baseUpdatedAt).toBe(T2);
   });
@@ -379,7 +379,7 @@ describe('ProgressSyncService — pullAndMergeAll', () => {
     try {
       await service.pullAndMergeAll();
       expect(setItem).toHaveBeenCalledTimes(40);
-      expect(loadSoloPayload(SESSION, 'puzzle-39').entries).toEqual([{ r: 0, c: 39, l: 'A' }]);
+      expect(loadSoloPayload(SESSION, 'puzzle-39').entries).toEqual([expect.objectContaining({ r: 0, c: 39, l: 'A' })]);
       await service.pullAndMergeAll();
       expect(setItem).toHaveBeenCalledTimes(40);
     } finally {
@@ -410,8 +410,8 @@ describe('ProgressSyncService — pullAndMergeAll', () => {
     await service.pullAndMergeAll();
 
     const merged = blobStore.loadPayload(SESSION, PUZZLE);
-    expect(merged.entries).toContainEqual({ r: 0, c: 0, l: 'A' });
-    expect(merged.entries).toContainEqual({ r: 1, c: 1, l: 'B' });
+    expect(merged.entries).toContainEqual(expect.objectContaining({ r: 0, c: 0, l: 'A' }));
+    expect(merged.entries).toContainEqual(expect.objectContaining({ r: 1, c: 1, l: 'B' }));
     expect(merged.hintsUsed).toBe(2);
     // The merged blob is pushed back so the server reflects the union.
     expect(client.pushes).toHaveLength(1);
@@ -593,7 +593,7 @@ describe('ProgressSyncService — pullAndMergeOne (per-grid open)', () => {
     clock = 59_999;
     await service.pullAndMergeOne(PUZZLE);
     expect(client.pulls).toHaveLength(0);
-    expect(blobStore.loadPayload(SESSION, PUZZLE).entries).toEqual([{ r: 1, c: 1, l: 'B' }]);
+    expect(blobStore.loadPayload(SESSION, PUZZLE).entries).toEqual([expect.objectContaining({ r: 1, c: 1, l: 'B' })]);
 
     clock = 60_000;
     await service.pullAndMergeOne(PUZZLE);
@@ -639,8 +639,8 @@ describe('ProgressSyncService — pullAndMergeOne (per-grid open)', () => {
 
     expect(client.pulls).toEqual([PUZZLE]);
     const merged = blobStore.loadPayload(SESSION, PUZZLE);
-    expect(merged.entries).toContainEqual({ r: 0, c: 0, l: 'A' });
-    expect(merged.entries).toContainEqual({ r: 1, c: 1, l: 'B' });
+    expect(merged.entries).toContainEqual(expect.objectContaining({ r: 0, c: 0, l: 'A' }));
+    expect(merged.entries).toContainEqual(expect.objectContaining({ r: 1, c: 1, l: 'B' }));
     // Local added 'A', which the server lacked → push the union back.
     await vi.waitFor(() => expect(client.pushes).toHaveLength(1));
     expect(client.pushes[0].baseUpdatedAt).toBe(T2);
@@ -694,8 +694,8 @@ describe('ProgressSyncService — pullAndMergeOne (per-grid open)', () => {
     await service.pullAndMergeOne(PUZZLE);
 
     const merged = blobStore.loadPayload(SESSION, PUZZLE);
-    expect(merged.entries).toContainEqual({ r: 0, c: 0, l: 'P' });
-    expect(merged.entries).not.toContainEqual({ r: 0, c: 0, l: 'O' });
+    expect(merged.entries).toContainEqual(expect.objectContaining({ r: 0, c: 0, l: 'P' }));
+    expect(merged.entries).not.toContainEqual(expect.objectContaining({ r: 0, c: 0, l: 'O' }));
     // The fresh edit differs from the server → it is pushed back up.
     await vi.waitFor(() => expect(client.pushes).toHaveLength(1));
   });
@@ -738,8 +738,8 @@ describe('ProgressSyncService — pullAndMergeOne (per-grid open)', () => {
 
     const merged = loadSoloPayload(SESSION, PUZZLE);
     // Remote's T1.5 letter beats local's true T1 edit clock — the T2 lock write must not have masqueraded as the letter's freshness.
-    expect(merged.entries).toContainEqual({ r: 0, c: 0, l: 'Y' });
-    expect(merged.entries).not.toContainEqual({ r: 0, c: 0, l: 'X' });
+    expect(merged.entries).toContainEqual(expect.objectContaining({ r: 0, c: 0, l: 'Y' }));
+    expect(merged.entries).not.toContainEqual(expect.objectContaining({ r: 0, c: 0, l: 'X' }));
     // The locked cell is untouched by the remote pull and stays locked regardless of timestamps.
     expect(merged.lockedCells).toContainEqual({ r: 3, c: 3 });
     window.localStorage.clear();
@@ -766,7 +766,7 @@ describe('ProgressSyncService — pullAndMergeOne (per-grid open)', () => {
     await service.pullAndMergeOne(PUZZLE);
 
     const kept = blobStore.loadPayload(SESSION, PUZZLE);
-    expect(kept.entries).toContainEqual({ r: 0, c: 0, l: 'A' });
+    expect(kept.entries).toContainEqual(expect.objectContaining({ r: 0, c: 0, l: 'A' }));
     expect(kept.lockedCells).toContainEqual({ r: 0, c: 0 });
   });
 

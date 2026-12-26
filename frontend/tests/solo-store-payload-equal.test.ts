@@ -46,6 +46,17 @@ describe('payloadsEqual', () => {
     expect(payloadsEqual(a, b)).toBe(false);
   });
 
+  it('compares times only when both sides have one', () => {
+    const typedAt = (t?: number) => payload({ entries: [{ r: 0, c: 0, l: 'A', t }] });
+    expect(payloadsEqual(typedAt(1), typedAt(2))).toBe(false);
+    expect(payloadsEqual(typedAt(1), typedAt())).toBe(true);
+  });
+
+  it('detects an erasure or a restart', () => {
+    expect(payloadsEqual(payload({ erased: [{ r: 0, c: 0, t: 1 }] }), payload({}))).toBe(false);
+    expect(payloadsEqual(payload({ restartedAt: 1 }), payload({}))).toBe(false);
+  });
+
   it('detects differing scalars (hintsUsed / elapsedSeconds)', () => {
     expect(payloadsEqual(payload({ hintsUsed: 1 }), payload({ hintsUsed: 2 }))).toBe(false);
     expect(payloadsEqual(payload({ elapsedSeconds: 10 }), payload({ elapsedSeconds: 11 }))).toBe(false);
