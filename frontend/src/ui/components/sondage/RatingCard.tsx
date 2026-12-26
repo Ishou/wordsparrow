@@ -294,10 +294,13 @@ export function RatingCard({
     };
   }
 
-  useEffect(() => {
+  // Reset during render: a mount effect would also close an editor opened right after the first paint.
+  const [shown, setShown] = useState({ itemId: item.itemId, pos: item.pos });
+  if (shown.itemId !== item.itemId || shown.pos !== item.pos) {
+    setShown({ itemId: item.itemId, pos: item.pos });
     setCorrectifText(null);
     setCorrectifPos(item.pos);
-  }, [item.itemId, item.pos]);
+  }
 
   // Lock arriving mid-correction collapses any open panel so the disabled state stays consistent.
   useEffect(() => {
