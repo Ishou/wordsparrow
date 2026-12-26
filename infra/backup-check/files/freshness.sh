@@ -1,9 +1,17 @@
 set -eu
 now=$(date -u +%s)
 failed=0
-kubectl get backups.postgresql.cnpg.io -o json > /tmp/backups.json
+# Read in raw pages: one full list outgrows the memory limit as backup records accumulate.
+next=""
+: > /tmp/backups
+while :; do
+  kubectl get --raw "/apis/postgresql.cnpg.io/v1/namespaces/$NAMESPACE/backups?limit=100&continue=$next" > /tmp/page.json
+  jq -r '.items[] | select(.status.phase == "completed") | "\(.spec.cluster.name) \(.status.stoppedAt | fromdateiso8601)"' /tmp/page.json >> /tmp/backups
+  next=$(jq -r '.metadata.continue // ""' /tmp/page.json)
+  [ -n "$next" ] || break
+done
 for cluster in $CLUSTERS; do
-  last=$(jq -r --arg c "$cluster" '[.items[] | select(.spec.cluster.name == $c and .status.phase == "completed") | .status.stoppedAt | fromdateiso8601] | max // 0' /tmp/backups.json)
+  last=$(awk -v c="$cluster" '$1 == c && $2 > max { max = $2 } END { print max + 0 }' /tmp/backups)
   age=$(( (now - last) / 3600 ))
   archiving=$(kubectl get clusters.postgresql.cnpg.io "$cluster" -o json | jq -r '[.status.conditions[]? | select(.type == "ContinuousArchiving") | .status] | first // "Unknown"')
   if [ "$last" -eq 0 ]; then
