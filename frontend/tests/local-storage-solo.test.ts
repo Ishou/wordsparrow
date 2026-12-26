@@ -78,13 +78,16 @@ describe('localStorageSolo', () => {
     };
 
     it('splits every grid and drops the old value', async () => {
-      const { loadSoloPayload, loadSoloLocalUpdatedAt, listSoloPuzzleIds } = await loadFresh();
+      const { loadSoloPayload, listSoloPuzzleIds } = await loadFresh();
       window.localStorage.setItem(KEY, JSON.stringify(old));
       expect(listSoloPuzzleIds(SESSION).sort()).toEqual([PUZZLE_A, PUZZLE_B].sort());
-      const { localUpdatedAt, ...payload } = old[PUZZLE_A] as { localUpdatedAt: string };
-      expect(loadSoloPayload(SESSION, PUZZLE_A)).toEqual(payload);
-      expect(loadSoloLocalUpdatedAt(SESSION, PUZZLE_A)).toBe(localUpdatedAt);
-      expect(loadSoloPayload(SESSION, PUZZLE_B).entries).toEqual([{ r: 1, c: 1, l: 'B' }]);
+      expect(loadSoloPayload(SESSION, PUZZLE_A)).toEqual({
+        entries: [{ r: 0, c: 0, l: 'A' }],
+        lockedCells: [{ r: 0, c: 0 }],
+        hintsUsed: 2,
+        elapsedSeconds: 30,
+      });
+      expect(loadSoloPayload(SESSION, PUZZLE_B).entries).toEqual([{ r: 1, c: 1, l: 'B', t: 0 }]);
       expect(window.localStorage.getItem(KEY)).toBeNull();
     });
 
@@ -220,12 +223,15 @@ describe('localStorageSolo', () => {
       expect(loadSoloEntries(SESSION, PUZZLE_A)).toEqual([]);
     });
 
-    it('drops the puzzle key entirely once its last entry is removed', async () => {
-      const { saveSoloLetter } = await loadFresh();
+    it('remembers an emptied cell, but not a cell that was never filled', async () => {
+      const { saveSoloLetter, loadSoloPayload } = await loadFresh();
+      saveSoloLetter(SESSION, PUZZLE_A, 0, 1, null);
+      expect(window.localStorage.getItem(gridKey(PUZZLE_A))).toBeNull();
       saveSoloLetter(SESSION, PUZZLE_A, 0, 0, 'A');
       saveSoloLetter(SESSION, PUZZLE_A, 0, 0, null);
-
-      expect(window.localStorage.getItem(gridKey(PUZZLE_A))).toBeNull();
+      expect(loadSoloPayload(SESSION, PUZZLE_A).erased).toEqual([{ r: 0, c: 0, t: expect.any(Number) }]);
+      saveSoloLetter(SESSION, PUZZLE_A, 0, 0, 'B');
+      expect(loadSoloPayload(SESSION, PUZZLE_A).erased).toBeUndefined();
     });
   });
 

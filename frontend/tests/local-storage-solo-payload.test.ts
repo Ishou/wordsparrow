@@ -97,85 +97,85 @@ describe('localStorageSolo blob accessors (ADR-0075 sync)', () => {
   });
 });
 
-describe('localStorageSolo local-edit clock (ADR-0075 §4 collision resolution)', () => {
-  const T_LETTER = '2026-06-28T10:00:00.000Z';
-  const T_LATER = '2026-06-28T12:00:00.000Z';
+describe('localStorageSolo cell times (ADR-0126)', () => {
+  const NOON = Date.parse('2026-06-28T12:00:00.000Z');
 
   beforeEach(() => {
     window.localStorage.clear();
-    vi.useFakeTimers();
+    vi.useFakeTimers({ now: NOON });
   });
   afterEach(() => {
     vi.useRealTimers();
     window.localStorage.clear();
   });
 
-  it('is undefined when the puzzle has never been mutated locally', async () => {
-    const { loadSoloLocalUpdatedAt } = await loadFresh();
-    expect(loadSoloLocalUpdatedAt(SESSION, PUZZLE_A)).toBeUndefined();
-  });
-
-  it('is undefined for a legacy bucket that predates the field', async () => {
-    const { loadSoloLocalUpdatedAt } = await loadFresh();
-    window.localStorage.setItem(
-      `bliss.solo.entries.${SESSION}`,
-      JSON.stringify({ [PUZZLE_A]: { entries: [{ r: 0, c: 0, l: 'A' }] } }),
-    );
-    expect(loadSoloLocalUpdatedAt(SESSION, PUZZLE_A)).toBeUndefined();
-  });
-
-  it('a letter write stamps the clock', async () => {
-    const { saveSoloLetter, loadSoloLocalUpdatedAt } = await loadFresh();
-    vi.setSystemTime(new Date(T_LETTER));
+  it('stamps a letter, and leaves the others as they were', async () => {
+    const { saveSoloLetter, saveSoloElapsed, recordSoloHintUsed, loadSoloPayload } = await loadFresh();
     saveSoloLetter(SESSION, PUZZLE_A, 0, 0, 'P');
-    expect(loadSoloLocalUpdatedAt(SESSION, PUZZLE_A)).toBe(T_LETTER);
-  });
-
-  it('an elapsed-time write does not advance the clock (elapsed is monotonic, not collision-resolved)', async () => {
-    const { saveSoloLetter, saveSoloElapsed, loadSoloLocalUpdatedAt } = await loadFresh();
-    vi.setSystemTime(new Date(T_LETTER));
-    saveSoloLetter(SESSION, PUZZLE_A, 0, 0, 'P');
-    vi.setSystemTime(new Date(T_LATER));
+    vi.setSystemTime(NOON + 1_000);
+    saveSoloLetter(SESSION, PUZZLE_A, 0, 1, 'Q');
     saveSoloElapsed(SESSION, PUZZLE_A, 42);
-    expect(loadSoloLocalUpdatedAt(SESSION, PUZZLE_A)).toBe(T_LETTER);
-  });
-
-  it('a hint write does not advance the clock (hintsUsed is max-merged)', async () => {
-    const { saveSoloLetter, recordSoloHintUsed, loadSoloLocalUpdatedAt } = await loadFresh();
-    vi.setSystemTime(new Date(T_LETTER));
-    saveSoloLetter(SESSION, PUZZLE_A, 0, 0, 'P');
-    vi.setSystemTime(new Date(T_LATER));
     recordSoloHintUsed(SESSION, PUZZLE_A);
-    expect(loadSoloLocalUpdatedAt(SESSION, PUZZLE_A)).toBe(T_LETTER);
+    expect(loadSoloPayload(SESSION, PUZZLE_A).entries).toEqual([
+      { r: 0, c: 0, l: 'P', t: NOON },
+      { r: 0, c: 1, l: 'Q', t: NOON + 1_000 },
+    ]);
   });
 
-  it('a lock write does not advance the clock (a lock always wins its own collision)', async () => {
-    const { saveSoloLetter, saveSoloLockedCell, loadSoloLocalUpdatedAt } = await loadFresh();
-    vi.setSystemTime(new Date(T_LETTER));
-    saveSoloLetter(SESSION, PUZZLE_A, 0, 0, 'P');
-    vi.setSystemTime(new Date(T_LATER));
-    saveSoloLockedCell(SESSION, PUZZLE_A, 3, 3);
-    expect(loadSoloLocalUpdatedAt(SESSION, PUZZLE_A)).toBe(T_LETTER);
+  it('survives a reload', async () => {
+    const first = await loadFresh();
+    first.saveSoloLetter(SESSION, PUZZLE_A, 0, 0, 'P');
+    first.saveSoloLetter(SESSION, PUZZLE_A, 0, 1, 'Q');
+    first.saveSoloLetter(SESSION, PUZZLE_A, 0, 1, null);
+    const saved = first.loadSoloPayload(SESSION, PUZZLE_A);
+    expect(saved.erased).toEqual([{ r: 0, c: 1, t: NOON + 2 }]);
+    expect((await loadFresh()).loadSoloPayload(SESSION, PUZZLE_A)).toEqual(saved);
   });
 
-  it('replaceSoloPayload preserves the local-edit clock across a merge', async () => {
-    const { saveSoloLetter, replaceSoloPayload, loadSoloLocalUpdatedAt } = await loadFresh();
-    vi.setSystemTime(new Date(T_LETTER));
-    saveSoloLetter(SESSION, PUZZLE_A, 0, 0, 'P');
-    vi.setSystemTime(new Date(T_LATER));
+  it('replaces a letter received from a device whose clock is ahead', async () => {
+    const { replaceSoloPayload, saveSoloLetter, loadSoloPayload } = await loadFresh();
     replaceSoloPayload(SESSION, PUZZLE_A, {
-      entries: [{ r: 0, c: 0, l: 'P' }],
+      entries: [{ r: 0, c: 0, l: 'A', t: NOON + 60_000 }],
       lockedCells: [],
       hintsUsed: 0,
       elapsedSeconds: 0,
     });
-    expect(loadSoloLocalUpdatedAt(SESSION, PUZZLE_A)).toBe(T_LETTER);
+    saveSoloLetter(SESSION, PUZZLE_A, 0, 0, 'B');
+    expect(loadSoloPayload(SESSION, PUZZLE_A).entries).toEqual([{ r: 0, c: 0, l: 'B', t: NOON + 60_001 }]);
   });
 
-  it('keeps the clock out of the wire payload', async () => {
-    const { saveSoloLetter, loadSoloPayload } = await loadFresh();
-    vi.setSystemTime(new Date(T_LETTER));
-    saveSoloLetter(SESSION, PUZZLE_A, 0, 0, 'P');
-    expect(loadSoloPayload(SESSION, PUZZLE_A)).not.toHaveProperty('localUpdatedAt');
+  it('gives letters from the older formats the time of their grid', async () => {
+    const { loadSoloPayload } = await loadFresh();
+    const localUpdatedAt = '2026-06-28T10:00:00.000Z';
+    const entries = [{ r: 0, c: 0, l: 'A' }];
+    window.localStorage.setItem(
+      `bliss.solo.entries.${SESSION}`,
+      JSON.stringify({ [PUZZLE_A]: { entries, localUpdatedAt }, [PUZZLE_B]: { entries } }),
+    );
+    expect(loadSoloPayload(SESSION, PUZZLE_A).entries).toEqual([{ r: 0, c: 0, l: 'A', t: Date.parse(localUpdatedAt) }]);
+    expect(loadSoloPayload(SESSION, PUZZLE_B).entries).toEqual([{ r: 0, c: 0, l: 'A', t: 0 }]);
+    const c = 'one-value-per-grid';
+    window.localStorage.setItem(`bliss.solo.grid.${SESSION}.${c}`, JSON.stringify({ e: [0, 0, 'A'], k: [], u: localUpdatedAt }));
+    expect(loadSoloPayload(SESSION, c).entries).toEqual([{ r: 0, c: 0, l: 'A', t: Date.parse(localUpdatedAt) }]);
+  });
+
+  it('a locked letter keeps no time', async () => {
+    const { saveSoloLetter, saveSoloLockedCell, loadSoloPayload } = await loadFresh();
+    saveSoloLetter(SESSION, PUZZLE_A, 0, 0, 'A');
+    saveSoloLockedCell(SESSION, PUZZLE_A, 0, 0);
+    expect(loadSoloPayload(SESSION, PUZZLE_A).entries).toEqual([{ r: 0, c: 0, l: 'A' }]);
+  });
+
+  it('starting over keeps only the time it happened', async () => {
+    const { saveSoloLetter, clearSoloEntriesForPuzzle, loadSoloPayload } = await loadFresh();
+    saveSoloLetter(SESSION, PUZZLE_A, 0, 0, 'A');
+    clearSoloEntriesForPuzzle(SESSION, PUZZLE_A);
+    expect(loadSoloPayload(SESSION, PUZZLE_A)).toEqual({
+      entries: [],
+      lockedCells: [],
+      hintsUsed: 0,
+      elapsedSeconds: 0,
+      restartedAt: NOON + 1,
+    });
   });
 });

@@ -14,51 +14,61 @@ const GRID_PREFIX = 'bliss.solo.grid.';
 const OLD_PREFIX = 'bliss.solo.entries.';
 const LEGACY_KEY = 'bliss.solo.entries';
 
-interface Grid extends SoloStorePayload {
-  // Wall-clock of the last local letter; the sync merge treats a blob newer than the server's as the collision winner (ADR-0075 §4).
-  readonly localUpdatedAt?: string;
-}
-
-const NO_GRID: Grid = EMPTY_PAYLOAD;
-
-const nowIso = (): string => new Date().toISOString();
 const gridKey = (sessionId: string, puzzleId: string): string => `${GRID_PREFIX}${sessionId}.${puzzleId}`;
 
-// Flat lists: thousands of finished grids must fit in the browser's 5 MB.
-function encodeGrid(grid: Grid): string {
+// Flat lists: thousands of finished grids must fit in the browser's 5 MB, so locked letters carry no time.
+function encodeGrid(grid: SoloStorePayload): string {
+  const times = grid.entries.map((e) => e.t ?? 0);
   return JSON.stringify({
     e: grid.entries.flatMap(({ r, c, l }) => [r, c, l]),
+    t: times.some((t) => t > 0) ? times : undefined,
     k: grid.lockedCells.flatMap(({ r, c }) => [r, c]),
+    x: grid.erased?.flatMap(({ r, c, t }) => [r, c, t]),
     h: grid.hintsUsed || undefined,
     s: grid.elapsedSeconds || undefined,
-    u: grid.localUpdatedAt,
+    b: grid.restartedAt,
   });
 }
 
-function decodeGrid(raw: string): Grid {
-  const stored = JSON.parse(raw) as { e?: unknown; k?: unknown; h?: unknown; s?: unknown; u?: unknown } | null;
-  const e = Array.isArray(stored?.e) ? stored.e : [];
-  const k = Array.isArray(stored?.k) ? stored.k : [];
-  return {
-    ...coerceSoloStorePayload({
-      entries: Array.from({ length: Math.floor(e.length / 3) }, (_, i) => ({ r: e[i * 3], c: e[i * 3 + 1], l: e[i * 3 + 2] })),
-      lockedCells: Array.from({ length: Math.floor(k.length / 2) }, (_, i) => ({ r: k[i * 2], c: k[i * 2 + 1] })),
-      hintsUsed: stored?.h,
-      elapsedSeconds: stored?.s,
-    }),
-    localUpdatedAt: typeof stored?.u === 'string' ? stored.u : undefined,
-  };
+function rows(flat: unknown, width: number): unknown[][] {
+  if (!Array.isArray(flat)) return [];
+  return Array.from({ length: Math.floor(flat.length / width) }, (_, i) => flat.slice(i * width, (i + 1) * width));
+}
+
+function decodeGrid(raw: string): SoloStorePayload {
+  const stored = JSON.parse(raw) as Record<string, unknown> | null;
+  const times = Array.isArray(stored?.t) ? stored.t : [];
+  const blob = coerceSoloStorePayload({
+    entries: rows(stored?.e, 3).map(([r, c, l], i) => ({ r, c, l, t: times[i] || undefined })),
+    lockedCells: rows(stored?.k, 2).map(([r, c]) => ({ r, c })),
+    erased: rows(stored?.x, 3).map(([r, c, t]) => ({ r, c, t })),
+    hintsUsed: stored?.h,
+    elapsedSeconds: stored?.s,
+    restartedAt: stored?.b,
+  });
+  return withTimes(blob, typeof stored?.u === 'string' ? stored.u : undefined);
+}
+
+// Unlocked letters without a time get the one of their whole grid, which older versions stored instead; locked ones lose theirs.
+function withTimes(blob: SoloStorePayload, updatedAt?: string): SoloStorePayload {
+  return mergeProgress({ payload: blob, updatedAt }, { payload: EMPTY_PAYLOAD });
+}
+
+// Later than anything already in the grid, so a slow clock can still replace a letter it has just received.
+function nextTime(grid: SoloStorePayload): number {
+  const latest = [...grid.entries, ...(grid.erased ?? [])].reduce((max, e) => Math.max(max, e.t ?? 0), grid.restartedAt ?? 0);
+  return Math.max(Date.now(), latest + 1);
 }
 
 // The calendar reads every daily in one pass; comparing the raw text skips the re-parse and still sees writes from other tabs.
-const parsed = new Map<string, { readonly raw: string; readonly grid: Grid }>();
+const parsed = new Map<string, { readonly raw: string; readonly grid: SoloStorePayload }>();
 
-function readGrid(sessionId: string, puzzleId: string): Grid {
+function readGrid(sessionId: string, puzzleId: string): SoloStorePayload {
   splitOldStore(sessionId);
   const key = gridKey(sessionId, puzzleId);
   try {
     const raw = globalThis.localStorage?.getItem(key);
-    if (!raw) return NO_GRID;
+    if (!raw) return EMPTY_PAYLOAD;
     const known = parsed.get(key);
     if (known?.raw === raw) return known.grid;
     const grid = decodeGrid(raw);
@@ -66,12 +76,12 @@ function readGrid(sessionId: string, puzzleId: string): Grid {
     return grid;
   } catch {
     // localStorage threw or JSON was malformed — treat as an untouched grid.
-    return NO_GRID;
+    return EMPTY_PAYLOAD;
   }
 }
 
 // Returns false when the browser refused to store: private mode, quota exhausted, sandboxed.
-function writeGrid(sessionId: string, puzzleId: string, grid: Grid): boolean {
+function writeGrid(sessionId: string, puzzleId: string, grid: SoloStorePayload): boolean {
   const key = gridKey(sessionId, puzzleId);
   try {
     if (!hasProgress(grid)) {
@@ -89,8 +99,8 @@ function writeGrid(sessionId: string, puzzleId: string, grid: Grid): boolean {
   }
 }
 
-function decodeOldStore(raw: string): Map<string, Grid> {
-  const grids = new Map<string, Grid>();
+function decodeOldStore(raw: string): Map<string, SoloStorePayload> {
+  const grids = new Map<string, SoloStorePayload>();
   let store: unknown;
   try {
     store = JSON.parse(raw);
@@ -101,8 +111,8 @@ function decodeOldStore(raw: string): Map<string, Grid> {
   for (const [puzzleId, bucket] of Object.entries(store)) {
     // The oldest buckets were a bare list of letters.
     const fields = (Array.isArray(bucket) ? { entries: bucket } : bucket) as { localUpdatedAt?: unknown } | null;
-    const localUpdatedAt = typeof fields?.localUpdatedAt === 'string' ? fields.localUpdatedAt : undefined;
-    grids.set(puzzleId, { ...coerceSoloStorePayload(fields), localUpdatedAt });
+    const updatedAt = typeof fields?.localUpdatedAt === 'string' ? fields.localUpdatedAt : undefined;
+    grids.set(puzzleId, withTimes(coerceSoloStorePayload(fields), updatedAt));
   }
   return grids;
 }
@@ -141,17 +151,10 @@ function splitOldStore(sessionId: string): void {
   }
 }
 
-function mergeWithStored(sessionId: string, puzzleId: string, old: Grid): Grid {
+function mergeWithStored(sessionId: string, puzzleId: string, old: SoloStorePayload): SoloStorePayload {
   try {
     const raw = globalThis.localStorage?.getItem(gridKey(sessionId, puzzleId)) ?? null;
-    if (raw === null) return old;
-    const stored = decodeGrid(raw);
-    const merged = mergeProgress(
-      { payload: stored, updatedAt: stored.localUpdatedAt },
-      { payload: old, updatedAt: old.localUpdatedAt },
-    );
-    const [latest] = [stored.localUpdatedAt, old.localUpdatedAt].filter((at) => at !== undefined).sort().reverse();
-    return { ...merged, localUpdatedAt: latest };
+    return raw === null ? old : mergeProgress({ payload: decodeGrid(raw) }, { payload: old });
   } catch {
     return old;
   }
@@ -171,9 +174,14 @@ export function saveSoloLetter(
   letter: string | null,
 ): void {
   const grid = readGrid(sessionId, puzzleId);
-  const entries = grid.entries.filter((e) => !(e.r === row && e.c === column));
-  if (letter) entries.push({ r: row, c: column, l: letter });
-  writeGrid(sessionId, puzzleId, { ...grid, entries, localUpdatedAt: nowIso() });
+  const t = nextTime(grid);
+  const elsewhere = (e: { r: number; c: number }) => !(e.r === row && e.c === column);
+  const entries = grid.entries.filter(elsewhere);
+  const erased = (grid.erased ?? []).filter(elsewhere);
+  if (letter) entries.push({ r: row, c: column, l: letter, t });
+  else if (entries.length < grid.entries.length) erased.push({ r: row, c: column, t });
+  else return;
+  writeGrid(sessionId, puzzleId, { ...grid, entries, erased: erased.length > 0 ? erased : undefined });
 }
 
 /** Load the locked-cell coordinates for a puzzle, or `[]` if none. */
@@ -181,11 +189,10 @@ export function loadSoloLockedCells(sessionId: string, puzzleId: string): SoloLo
   return readGrid(sessionId, puzzleId).lockedCells.map((e) => ({ row: e.r, column: e.c }));
 }
 
-// Locks, hints and time never advance localUpdatedAt: they merge on their own terms, and a later clock would let old letters win.
 export function saveSoloLockedCell(sessionId: string, puzzleId: string, row: number, column: number): void {
   const grid = readGrid(sessionId, puzzleId);
   if (grid.lockedCells.some((e) => e.r === row && e.c === column)) return;
-  writeGrid(sessionId, puzzleId, { ...grid, lockedCells: [...grid.lockedCells, { r: row, c: column }] });
+  writeGrid(sessionId, puzzleId, withTimes({ ...grid, lockedCells: [...grid.lockedCells, { r: row, c: column }] }));
 }
 
 export function loadSoloHintsUsed(sessionId: string, puzzleId: string): number {
@@ -206,27 +213,20 @@ export function saveSoloElapsed(sessionId: string, puzzleId: string, seconds: nu
   writeGrid(sessionId, puzzleId, { ...readGrid(sessionId, puzzleId), elapsedSeconds });
 }
 
+/** Starts a grid over; the time kept here voids the copy on other devices (ADR-0126). */
 export function clearSoloEntriesForPuzzle(sessionId: string, puzzleId: string): void {
-  splitOldStore(sessionId);
-  writeGrid(sessionId, puzzleId, NO_GRID);
+  const grid = readGrid(sessionId, puzzleId);
+  if (hasProgress(grid)) writeGrid(sessionId, puzzleId, { ...EMPTY_PAYLOAD, restartedAt: nextTime(grid) });
 }
 
 /** The full blob for one puzzle — backs the sync layer's merge (ADR-0075). */
 export function loadSoloPayload(sessionId: string, puzzleId: string): SoloStorePayload {
-  const { entries, lockedCells, hintsUsed, elapsedSeconds } = readGrid(sessionId, puzzleId);
-  return { entries, lockedCells, hintsUsed, elapsedSeconds };
+  return readGrid(sessionId, puzzleId);
 }
 
 /** Replaces one puzzle's blob wholesale after a sync merge (ADR-0075). */
 export function replaceSoloPayload(sessionId: string, puzzleId: string, payload: SoloStorePayload): void {
-  // Keeps the local edit clock, so an unpushed edit still outranks a stale remote on the next sync.
-  const { localUpdatedAt } = readGrid(sessionId, puzzleId);
-  writeGrid(sessionId, puzzleId, { ...payload, localUpdatedAt });
-}
-
-/** Wall-clock of the puzzle blob's last local content mutation, or `undefined` if never mutated on this device. */
-export function loadSoloLocalUpdatedAt(sessionId: string, puzzleId: string): string | undefined {
-  return readGrid(sessionId, puzzleId).localUpdatedAt;
+  writeGrid(sessionId, puzzleId, payload);
 }
 
 /** Puzzle ids the device currently holds local progress for. */
