@@ -89,6 +89,7 @@ class TwoDeviceAccountIdentityTest {
                     override suspend fun fetch(
                         width: Int,
                         height: Int,
+                        ownerSessionId: SessionId,
                     ): GamePuzzle = twoWordPuzzle()
                 }
             val validator =

@@ -668,6 +668,7 @@ class LobbyUseCasesTest {
             assertThat(started.value.game).isNotNull()
             assertThat(started.events).hasSize(1)
             assertThat(started.events[0]).isInstanceOf(LobbyEvent.GameStarted::class)
+            assertThat(h.provider.requestedFor).isEqualTo(listOf(sessionA))
         }
 
     @Test

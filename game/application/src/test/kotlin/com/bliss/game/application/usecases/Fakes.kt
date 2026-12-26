@@ -308,10 +308,16 @@ class FakePuzzleProvider(
 ) : PuzzleProvider {
     constructor(puzzle: GamePuzzle) : this({ _, _ -> puzzle })
 
+    val requestedFor = mutableListOf<SessionId>()
+
     override suspend fun fetch(
         width: Int,
         height: Int,
-    ): GamePuzzle = supplier(width, height)
+        ownerSessionId: SessionId,
+    ): GamePuzzle {
+        requestedFor += ownerSessionId
+        return supplier(width, height)
+    }
 }
 
 /**

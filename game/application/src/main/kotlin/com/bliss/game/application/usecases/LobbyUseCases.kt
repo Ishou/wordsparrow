@@ -281,7 +281,7 @@ class StartGameUseCase(
         if (!current.isCurrentOwner(sessionId)) return failure(UseCaseError.NotOwner)
         if (current.state != LobbyLifecycleState.WAITING) return failure(UseCaseError.InvalidState)
         // Fetch outside the lock — IO must not stall other lobbies' mutators.
-        val puzzle = puzzleProvider.fetch(current.gridConfig.width, current.gridConfig.height)
+        val puzzle = puzzleProvider.fetch(current.gridConfig.width, current.gridConfig.height, sessionId)
         // Session is created inside the mutator so startedAt is stamped under the lock and a
         // concurrent double-tap cannot overwrite a live session with a second one.
         var session: GameSession? = null
@@ -318,7 +318,7 @@ class RematchUseCase(
         if (!current.isCurrentOwner(sessionId)) return failure(UseCaseError.NotOwner)
         if (current.state != LobbyLifecycleState.COMPLETED) return failure(UseCaseError.InvalidState)
         // Fetch outside the lock — IO must not stall other lobbies' mutators.
-        val puzzle = puzzleProvider.fetch(current.gridConfig.width, current.gridConfig.height)
+        val puzzle = puzzleProvider.fetch(current.gridConfig.width, current.gridConfig.height, sessionId)
         var session: GameSession? = null
         val updated =
             repo.mutate(lobbyId) { lobby ->

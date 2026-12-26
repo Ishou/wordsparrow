@@ -51,6 +51,7 @@ class RematchUseCaseTest {
             assertThat(out.value.gridConfig).isEqualTo(completed.gridConfig)
             assertThat(out.events).hasSize(1)
             assertThat(out.events[0]).isInstanceOf(LobbyEvent.GameStarted::class)
+            assertThat(h.provider.requestedFor).isEqualTo(listOf(sessionA, sessionA))
         }
 
     @Test

@@ -300,12 +300,14 @@ sealed interface ClaimOutcome {
 /**
  * Fetches a fresh [GamePuzzle] for the lobby owner's chosen dimensions. The
  * HTTP adapter (Wave D) calls grid/'s `GET /v1/puzzles/{id}?width&height`;
- * this layer is unaware of transport.
+ * this layer is unaware of transport. [PuzzleProvider.fetch]'s owner session keeps
+ * clues that player saw recently out of the new grid (ADR-0031).
  */
 interface PuzzleProvider {
     suspend fun fetch(
         width: Int,
         height: Int,
+        ownerSessionId: SessionId,
     ): GamePuzzle
 }
 
