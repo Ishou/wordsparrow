@@ -13,6 +13,17 @@ interface Fit {
 // Box each clue was last fitted to: a resize report for the same box needs no new search.
 const fittedTo = new WeakMap<HTMLElement, { readonly width: number; readonly height: number }>();
 
+// Sizes already found, so reopening a grid measures nothing.
+const knownSizes = new Map<string, number>();
+const MAX_KNOWN_SIZES = 2_000;
+
+const sizeKey = ({ span, width, height }: Fit): string => `${width}|${height}|${span.textContent}`;
+
+function apply({ span, width, height }: Fit, size: number): void {
+  span.style.fontSize = `${size}px`;
+  fittedTo.set(span, { width, height });
+}
+
 function measure(span: HTMLElement): Fit | null {
   const box = span.parentElement;
   if (!box) return null;
@@ -37,8 +48,14 @@ function prepare({ span, width }: Fit): void {
 
 /** Binary-searches the largest font size that keeps each clue inside its cell. */
 export function fitClues(spans: readonly HTMLElement[]): void {
-  const fits = spans.map(measure).filter((fit): fit is Fit => fit !== null);
-  fits.forEach(prepare);
+  const measured = spans.map(measure).filter((fit): fit is Fit => fit !== null);
+  measured.forEach(prepare);
+  const fits = measured.filter((fit) => {
+    const known = knownSizes.get(sizeKey(fit));
+    if (known !== undefined) apply(fit, known);
+    return known === undefined;
+  });
+  if (fits.length === 0) return;
   // All writes then all reads: one layout per step for the whole grid instead of one per clue.
   for (let step = 0; step < STEPS; step += 1) {
     for (const { span, lo, hi } of fits) span.style.fontSize = `${(lo + hi) / 2}px`;
@@ -51,9 +68,11 @@ export function fitClues(spans: readonly HTMLElement[]): void {
       else fit.hi = mid;
     });
   }
-  for (const { span, width, height, lo } of fits) {
-    span.style.fontSize = `${Math.floor(lo * 10) / 10}px`;
-    fittedTo.set(span, { width, height });
+  if (knownSizes.size > MAX_KNOWN_SIZES) knownSizes.clear();
+  for (const fit of fits) {
+    const size = Math.floor(fit.lo * 10) / 10;
+    apply(fit, size);
+    knownSizes.set(sizeKey(fit), size);
   }
 }
 
@@ -96,7 +115,14 @@ function refitOnceFontLoads(span: HTMLElement): void {
   const { fontWeight, fontFamily } = getComputedStyle(span);
   const font = `${fontWeight} 14px ${fontFamily}`;
   if (fonts.check(font)) return;
-  fonts.load(font).then(() => schedule(span)).catch(() => {});
+  fonts
+    .load(font)
+    .then(() => {
+      // Sizes found with the fallback font are wrong for the real one.
+      if (pending.size === 0) knownSizes.clear();
+      schedule(span);
+    })
+    .catch(() => {});
 }
 
 /** Keeps one clue fitted to its cell until the returned function is called. */

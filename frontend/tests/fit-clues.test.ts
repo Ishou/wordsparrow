@@ -2,9 +2,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { fitClues, keepClueFitted } from '@/design-system/components/DefCell/fitClues';
 
 // jsdom has no layout: text is modelled as `ratio` px of height per px of font size.
-function clue(ratio: number, log: string[] = []): HTMLSpanElement {
+let serial = 0;
+
+function clue(ratio: number, log: string[] = [], text = `clue ${(serial += 1)}`): HTMLSpanElement {
   const box = document.createElement('div');
   const span = document.createElement('span');
+  span.textContent = text;
   box.append(span);
   document.body.append(box);
   Object.defineProperties(box, { clientWidth: { value: 60 }, clientHeight: { value: 40 } });
@@ -44,6 +47,15 @@ describe('fitClues', () => {
     expect(parseFloat(long.style.fontSize)).toBeCloseTo(10.1, 1);
     expect(parseFloat(short.style.fontSize)).toBeCloseTo(20.2, 1);
     expect(parseFloat(tiny.style.fontSize)).toBeCloseTo(23.9, 1);
+  });
+
+  it('measures nothing for a clue it already fitted to the same cell', () => {
+    fitClues([clue(4, [], 'Petit bois')]);
+    const log: string[] = [];
+    const again = clue(4, log, 'Petit bois');
+    fitClues([again]);
+    expect(parseFloat(again.style.fontSize)).toBeCloseTo(10.1, 1);
+    expect(log).toEqual(['write']);
   });
 
   it('needs the same number of layouts for one clue as for a whole grid', () => {
