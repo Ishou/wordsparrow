@@ -562,8 +562,33 @@ describe('ProgressSyncService — pullAndMergeOne (per-grid open)', () => {
     expect(merged.entries).toContainEqual({ r: 0, c: 0, l: 'A' });
     expect(merged.entries).toContainEqual({ r: 1, c: 1, l: 'B' });
     // Local added 'A', which the server lacked → push the union back.
-    expect(client.pushes).toHaveLength(1);
+    await vi.waitFor(() => expect(client.pushes).toHaveLength(1));
     expect(client.pushes[0].baseUpdatedAt).toBe(T2);
+  });
+
+  it('resolves once merged, without waiting for the push back to the server', async () => {
+    const base = fakeClient({ pull: () => null });
+    let pushStarted = false;
+    const client: ProgressSyncClient = {
+      pullAll: () => base.pullAll(),
+      pull: (puzzleId) => base.pull(puzzleId),
+      push: () => {
+        pushStarted = true;
+        return new Promise<PushResult>(() => {});
+      },
+    };
+    const service = createProgressSyncService({
+      client,
+      blobStore: memBlobStore({
+        [seedKey(SESSION, PUZZLE)]: payload({ entries: [{ r: 0, c: 0, l: 'A' }] }),
+      }),
+      getSessionId: () => SESSION,
+    });
+    service.setEnabled(true);
+
+    await service.pullAndMergeOne(PUZZLE);
+
+    await vi.waitFor(() => expect(pushStarted).toBe(true));
   });
 
   it('keeps a fresh local edit over a stale remote value on grid-open (P→O regression)', async () => {
@@ -592,7 +617,7 @@ describe('ProgressSyncService — pullAndMergeOne (per-grid open)', () => {
     expect(merged.entries).toContainEqual({ r: 0, c: 0, l: 'P' });
     expect(merged.entries).not.toContainEqual({ r: 0, c: 0, l: 'O' });
     // The fresh edit differs from the server → it is pushed back up.
-    expect(client.pushes).toHaveLength(1);
+    await vi.waitFor(() => expect(client.pushes).toHaveLength(1));
   });
 
   it('a same-device lock write does not poison an unrelated cell collision (cross-device regression)', async () => {
@@ -713,7 +738,7 @@ describe('ProgressSyncService — pullAndMergeOne (per-grid open)', () => {
     });
     service.setEnabled(true);
     await service.pullAndMergeOne(PUZZLE);
-    expect(client.pushes).toHaveLength(1);
+    await vi.waitFor(() => expect(client.pushes).toHaveLength(1));
     expect(client.pushes[0].baseUpdatedAt).toBeUndefined();
   });
 });
