@@ -43,11 +43,6 @@ is reported too.
 - **Write access.** The service account can read backups, clusters and CronJobs, and create
   clusters in the namespace. It cannot delete or change an existing cluster, read
   secrets, or run commands in pods.
-- **Deleting backup records.** CNPG creates no scheduled backup while an earlier
-  one is stuck in `walArchivingFailing`. A Job started by hand, under its own
-  account, deletes that record. RBAC cannot restrict it by phase, so the script
-  does: exactly one such record, over a day old, with WAL archiving working. The
-  account cannot reach the bucket, so stored backups are safe from it.
 - **Backups.** The temporary cluster has no `backup` section, so it never writes
   to the bucket.
 
