@@ -3,8 +3,8 @@
 // Auto-instruments `fetch` and the initial document load, batches the
 // resulting spans, and exports OTLP/HTTP to the public ingest endpoint
 // (`otlp.wordsparrow.io`, see ADR-0033) which forwards in-cluster to
-// the SigNoz collector. Spans carry a `traceparent` header on outbound
-// fetches so they join the backend traces emitted by the Java agent
+// the SigNoz collector. Sampled spans carry a `traceparent` header on
+// outbound fetches so they join the backend traces emitted by the Java agent
 // on grid-api + game-api (ADR-0027 §6, PR-E).
 //
 // PR-F.3 adds capture for uncaught JS exceptions and unhandled promise
