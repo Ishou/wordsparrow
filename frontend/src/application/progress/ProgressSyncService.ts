@@ -129,7 +129,8 @@ export function createProgressSyncService(
         { payload: currentLocal, updatedAt: blobStore.loadLocalUpdatedAt(sessionId, puzzleId) },
         { payload: remotePayload, updatedAt: remote?.updatedAt },
       );
-      blobStore.replacePayload(sessionId, puzzleId, merged);
+      saveMerged(sessionId, puzzleId, currentLocal, merged);
+      notify();
       local = merged;
     }
   }
