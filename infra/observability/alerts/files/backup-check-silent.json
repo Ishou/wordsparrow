@@ -40,7 +40,7 @@
           "name": "critical",
           "op": "below",
           "matchType": "in_total",
-          "target": 0,
+          "target": 1,
           "channels": [
             "alerts@wordsparrow.io"
           ]
