@@ -55,6 +55,7 @@ ADR-0030  infra/observability/templates/oauth2-proxy.yaml   oauth2-proxy htpassw
 ADR-0030  infra/observability/values.yaml                   oauth2Proxy.image.tag pin (v7.15.3); Renovate keeps current
 ADR-0031  grid/domain/src/**/generation/ClueCooldown*       Clue cooldown ports/policy: per-session seq TTL; the daily bucket is retired for a calendar window (2026-07-19 amendment)
 ADR-0031  grid/domain/src/**/generation/WordAcceptor.kt     One clue per grid, no fallback, compared by WordClue.readingKey (2026-12-26 amendment)
+ADR-0031  grid/domain/src/**/generation/BitmaskCsp.kt       Recently seen answers are tried last, never refused (2026-12-26 amendment)
 ADR-0031  grid/application/src/**/puzzle/DailyClueRecurrence.kt  Daily clue recurrence: forbid stored-neighbor pairs within a random 5..10-day window (2026-07-19 amendment, replaces the daily seq TTL)
 ADR-0031  grid/application/src/**/puzzle/EnsureUpcomingDailiesUseCase.kt  Daily pre-gen sources the recurrence window from stored neighbor grids, not the DAILY_SCOPE_ID counter (2026-07-19 amendment)
 ADR-0031  grid/application/src/**/puzzle/LoadOrGeneratePuzzleUseCase.kt   Per-session clue cooldown on GET puzzle: seq TTL bucket keyed by X-Session-Id (unchanged by the 2026-07-19 amendment)

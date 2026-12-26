@@ -361,3 +361,27 @@ accents, punctuation and final `s`/`x` are dropped, so "Lettre grecque" and
   only collide if everything else in them is identical, and the cost is then one
   skipped candidate.
 - Test corpora need distinct placeholder clues.
+
+## Amendment (2026-12-26): recently seen answers come last
+
+### Context
+
+The cooldown tracks the `(word, clue)` pair, so an answer could return the next
+day under another clue. Simulated on the production corpus, a daily held about
+6 answers from the previous 7 days, half of them 2-letter fillers. Blocking
+recent answers is not viable as a rule: grids depend on a small stock of short
+fillers, and printed grids repeat them too.
+
+### Decision
+
+A recently seen answer is a last resort, not a refusal. Any answer in the
+cooldown set ranks after every other candidate for its slot, so it is used only
+when the crossing letters leave nothing better. The cooldown on the
+`(word, clue)` pair stays a refusal.
+
+### Consequences
+
+- Over 100 simulated dailies, answers seen in the previous 7 days drop from 6.0
+  to 3.0 per grid, and from the previous day from 1.0 to 0.4, with no failed
+  grid and no added generation time.
+- Repeats still happen, mostly 2-letter fillers.

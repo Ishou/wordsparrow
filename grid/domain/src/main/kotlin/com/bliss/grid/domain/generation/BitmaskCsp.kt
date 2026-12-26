@@ -177,11 +177,12 @@ internal class BitmaskCsp(
         return bestSid
     }
 
-    // Fill priority: nouns first, then adjectives, then everything else (verbs, conjugated forms, abbreviations...). Refined later.
+    // Fill priority: nouns first, then adjectives, then everything else (verbs, conjugated forms, abbreviations...), then answers seen recently.
     private fun fillRank(word: Word): Int =
-        when (word.pos) {
-            "nom" -> 0
-            "adj" -> 1
+        when {
+            acceptor.isRecentAnswer(word) -> 3
+            word.pos == "nom" -> 0
+            word.pos == "adj" -> 1
             else -> 2
         }
 
@@ -199,7 +200,7 @@ internal class BitmaskCsp(
         val slot = slots[sid]
         val candidates = lexicon.iterIndices(slot.domain).toMutableList()
         candidates.shuffle(random)
-        // Fill priority (nom > adj > other) as primary key; stable sort keeps the shuffle order within a rank.
+        // Fill priority (nom > adj > other > recent) as primary key; stable sort keeps the shuffle order within a rank.
         candidates.sortBy { fillRank(lexicon.wordAt(slot.length, it)) }
         if (assignedCount < randomOpenings) return ArrayDeque(candidates)
         val sampleSize = minOf(GenerationKnobs.LCV_SAMPLE_SIZE, candidates.size)

@@ -43,6 +43,8 @@ internal class WordAcceptor(
         return hasUsableClue(word)
     }
 
+    fun isRecentAnswer(word: Word): Boolean = cooldownPolicy.isRecentAnswer(word.text)
+
     /**
      * Pick a usable clue for [word] (theme-fitting, not on cooldown, not in the grid),
      * preferring playful clues, then non-themed ones. Returns null if no usable clue exists
