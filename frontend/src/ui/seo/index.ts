@@ -17,6 +17,15 @@ export {
   type BuildHeadInput,
 } from './buildHead';
 export {
+  DAILY_PAGES_FROM,
+  dailyPageHead,
+  dailyPagePath,
+  dailyPageTitle,
+  fullDateFr,
+  isPublishedDay,
+  shiftIsoDate,
+} from './dailyPages';
+export {
   faqPageJsonLd,
   breadcrumbJsonLd,
   gameJsonLd,

@@ -19,6 +19,9 @@ const CLIENT_REDIRECT_PATHS = new Set(['/accueil', '/grille', '/menu', '/privacy
 // Registered only under import.meta.env.DEV (router.ts) — never served in prod.
 const DEV_ONLY_PATHS = new Set(['/design-system', '/lockup']);
 
+// One prerendered file per published day (ADR-0124); a rewrite to a shared shell would shadow those files.
+const PER_VALUE_FILE_PATHS = new Set(['/mots-fleches/$date']);
+
 function registeredPaths(): ReadonlyArray<string> {
   // emailAuth stays off: /connexion ships dark (ADR-0091), its cold-load shell lands with the bright release.
   const router = createAppRouter({ context: {} as AppRouterContext, multiplayer: true, emailAuth: false });
@@ -36,13 +39,14 @@ describe('cold-load shell coverage registry', () => {
       NOINDEX_PRERENDER_ROUTES.some((r) => r.path === p) ||
       PARAM_SHELL_ROUTES.some((r) => r.routePath === p) ||
       CLIENT_REDIRECT_PATHS.has(p) ||
+      PER_VALUE_FILE_PATHS.has(p) ||
       DEV_ONLY_PATHS.has(p);
     const uncovered = registeredPaths().filter((p) => !covered(p));
     expect(uncovered, `routes without cold-load shell coverage: ${uncovered.join(', ')}`).toEqual([]);
   });
 
   it('prerenders a shell for every param route and no stale ones', () => {
-    const paramPaths = registeredPaths().filter((p) => p.includes('$'));
+    const paramPaths = registeredPaths().filter((p) => p.includes('$') && !PER_VALUE_FILE_PATHS.has(p));
     expect(PARAM_SHELL_ROUTES.map((r) => r.routePath).sort()).toEqual(paramPaths.sort());
   });
 });

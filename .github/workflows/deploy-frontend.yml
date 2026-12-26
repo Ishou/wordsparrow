@@ -22,6 +22,9 @@ on:
       - 'frontend/**'
       - 'terraform/**'
       - '.github/workflows/deploy-frontend.yml'
+  schedule:
+    # After the 03:00 UTC daily job, so the new grid gets its page (ADR-0124).
+    - cron: '41 4 * * *'
   workflow_dispatch:
     inputs:
       legacy_redirect:
@@ -93,7 +96,7 @@ jobs:
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             pnpm build:preview
           else
-            pnpm build
+            DAILY_PAGES_API_URL=https://api.wordsparrow.io pnpm build
           fi
 
       - name: Post-build SEO assertions
