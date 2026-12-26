@@ -20,6 +20,7 @@ The external workflow (`apply-signoz-alerts.yml`) and `apply.sh` have been remov
 | [`files/frontend-error-burst.json`](./files/frontend-error-burst.json)             | traces builder: `count()` of `window.error` + `window.unhandledrejection` spans on `service.name=frontend` | `> 5` (in_total) | 5m | warning |
 | [`files/backup-check-failed.json`](./files/backup-check-failed.json)               | logs: `count()` of `backup-check failed`                                  | `> 0` (in_total) | 1h | critical |
 | [`files/backup-check-silent.json`](./files/backup-check-silent.json)               | logs: `count()` of `backup-check ok kind=freshness`                            | `< 1` (in_total) or absent | 26h    | critical |
+| [`files/daily-puzzles-stale.json`](./files/daily-puzzles-stale.json)               | logs: `count()` of clean `ensure_upcoming_dailies_summary`                | `< 1` (in_total) or absent | 26h | warning |
 
 The NATS three are `promql_rule` with `compositeQuery.queryType=promql`;
 `frontend-error-burst` is a `threshold_rule` over the traces signal
@@ -30,9 +31,9 @@ its email means "users' browsers are crashing", not "the API had a bad
 minute". Notification channel binding is out-of-band in the SigNoz UI
 (see the sibling `api-5xx-error-rate.md` for the `gmail-relay` channel).
 
-`backup-check-silent` fires on a zero count (`below 1`) and on an empty
-result (`alertOnAbsent`, with `absentFor` in minutes), so it does not
-depend on which one SigNoz returns when no log matches. PromQL on
+`backup-check-silent` and `daily-puzzles-stale` fire on a zero count
+(`below 1`) and on an empty result (`alertOnAbsent`, with `absentFor` in
+minutes), so they do not depend on which one SigNoz returns when no log matches. PromQL on
 `kube_cronjob_status_last_successful_time` would always fire here:
 `kube-state-metrics` is not deployed.
 
@@ -92,7 +93,7 @@ between deletion and manual cleanup.
 
 ## Schema version
 
-JSON bodies target SigNoz **v0.122** (pinned in
+JSON bodies target SigNoz **v0.128.0** (pinned in
 `infra/observability/Chart.lock`). Re-verify on upgrade.
 
 ## Viewing + silencing
