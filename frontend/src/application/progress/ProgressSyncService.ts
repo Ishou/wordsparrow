@@ -136,6 +136,7 @@ export function createProgressSyncService(
 
   // Overlapping sync runs would each read the same cached base and the later push would carry one the server has already superseded, which it rejects with 409. Chaining per puzzle makes the second read the base the first stamped.
   const inFlightPush = new Map<string, Promise<void>>();
+  const inFlightPull = new Map<string, Promise<void>>();
 
   function pushPuzzleSerialised(
     sessionId: string,
@@ -143,7 +144,9 @@ export function createProgressSyncService(
     opts?: { readonly keepalive?: boolean },
   ): Promise<void> {
     const prior = inFlightPush.get(puzzleId) ?? Promise.resolve();
-    const next = prior.catch(() => {}).then(() => pushPuzzle(sessionId, puzzleId, opts));
+    // A push overtaking the grid-open pull would conflict and merge the account's progress unseen by the open grid; an unload cannot wait.
+    const pull = opts?.keepalive ? undefined : inFlightPull.get(puzzleId);
+    const next = Promise.allSettled([prior, pull]).then(() => pushPuzzle(sessionId, puzzleId, opts));
     inFlightPush.set(puzzleId, next);
     void next.catch(() => {}).then(() => {
       // Only the tail clears the slot, so a push queued behind this one stays chained.
@@ -197,6 +200,26 @@ export function createProgressSyncService(
     await pushPaced(sessionId, toPush);
   }
 
+  async function pullPuzzle(sessionId: string, puzzleId: string): Promise<void> {
+    const remote = await client.pull(puzzleId);
+    const remotePayload = remote ? coerceSoloStorePayload(remote.payload) : EMPTY_PAYLOAD;
+    if (remote) baseUpdatedAt.set(puzzleId, remote.updatedAt);
+    const local = blobStore.loadPayload(sessionId, puzzleId);
+    const merged = mergeProgress(
+      {
+        payload: local,
+        updatedAt: blobStore.loadLocalUpdatedAt(sessionId, puzzleId),
+      },
+      { payload: remotePayload, updatedAt: remote?.updatedAt },
+    );
+    saveMerged(sessionId, puzzleId, local, merged);
+    notify();
+    if (!payloadsEqual(merged, remotePayload)) {
+      // Not awaited: the grid opens on the merge, and an upload must not hold up its first paint.
+      void pushPuzzleSerialised(sessionId, puzzleId).catch(() => {});
+    }
+  }
+
   return {
     setEnabled(next: boolean): void {
       enabled = next;
@@ -209,22 +232,12 @@ export function createProgressSyncService(
       const sessionId = getSessionId();
       if (!enabled) return;
       if (lastFullPullAt !== null && now() - lastFullPullAt < fullPullFreshMs) return;
-      const remote = await client.pull(puzzleId);
-      const remotePayload = remote ? coerceSoloStorePayload(remote.payload) : EMPTY_PAYLOAD;
-      if (remote) baseUpdatedAt.set(puzzleId, remote.updatedAt);
-      const local = blobStore.loadPayload(sessionId, puzzleId);
-      const merged = mergeProgress(
-        {
-          payload: local,
-          updatedAt: blobStore.loadLocalUpdatedAt(sessionId, puzzleId),
-        },
-        { payload: remotePayload, updatedAt: remote?.updatedAt },
-      );
-      saveMerged(sessionId, puzzleId, local, merged);
-      notify();
-      if (!payloadsEqual(merged, remotePayload)) {
-        // Not awaited: the grid opens on the merge, and an upload must not hold up its first paint.
-        void pushPuzzleSerialised(sessionId, puzzleId).catch(() => {});
+      const pull = pullPuzzle(sessionId, puzzleId);
+      inFlightPull.set(puzzleId, pull);
+      try {
+        await pull;
+      } finally {
+        if (inFlightPull.get(puzzleId) === pull) inFlightPull.delete(puzzleId);
       }
     },
 

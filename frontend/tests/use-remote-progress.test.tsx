@@ -29,11 +29,20 @@ const entry = (letter: string): RemoteProgressEntry => ({
   updatedAt: '2026-12-01T00:00:00.000Z',
 });
 
+let pulls = 0;
+let pushes: Array<string | undefined> = [];
+
 function setup(remote: { one: Promise<RemoteProgressEntry | null>; all?: Promise<RemoteProgressEntry[]> }) {
   const client: ProgressSyncClient = {
-    pull: () => remote.one,
+    pull: () => {
+      pulls += 1;
+      return remote.one;
+    },
     pullAll: () => remote.all ?? Promise.resolve([]),
-    push: () => Promise.resolve({ kind: 'ok', updatedAt: '2026-12-02T00:00:00.000Z' }),
+    push: (_puzzleId, _payload, baseUpdatedAt) => {
+      pushes.push(baseUpdatedAt);
+      return Promise.resolve({ kind: 'ok', updatedAt: '2026-12-02T00:00:00.000Z' });
+    },
   };
   const service = createProgressSyncService({
     client,
@@ -46,6 +55,7 @@ function setup(remote: { one: Promise<RemoteProgressEntry | null>; all?: Promise
     },
     getSessionId: () => SESSION,
     pushPaceMs: 0,
+    debounceMs: 0,
     reconciledStore: { load: () => 'u-1', save: () => {}, clear: () => {} },
   });
   return service;
@@ -67,6 +77,8 @@ function open(service: ProgressSyncService) {
 describe('useRemoteProgress', () => {
   beforeEach(() => {
     localStorage.clear();
+    pulls = 0;
+    pushes = [];
   });
 
   it('signals a reload once progress from another device arrives', async () => {
@@ -82,6 +94,21 @@ describe('useRemoteProgress', () => {
     const { result } = open(service);
     await waitFor(() => expect(service.getRevision()).toBe(1));
     expect(result.current).toBe(0);
+  });
+
+  it('still signals the change when the player types before the account answers', async () => {
+    let answer: (entry: RemoteProgressEntry) => void = () => {};
+    const service = setup({ one: new Promise((resolve) => (answer = resolve)) });
+    const { result } = open(service);
+    await waitFor(() => expect(pulls).toBe(1));
+    saveSoloLetter(SESSION, PUZZLE, 0, 1, 'B');
+    service.schedulePush(PUZZLE);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(pushes).toEqual([]);
+    await act(async () => answer(entry('A')));
+    expect(result.current).toBe(1);
+    await waitFor(() => expect(pushes.length).toBeGreaterThan(0));
+    expect(pushes[0]).toBe(entry('A').updatedAt);
   });
 
   it('signals a reload when the full sync delivers the change first', async () => {
