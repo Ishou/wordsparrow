@@ -99,6 +99,10 @@ for (const href of [fredokaLatinUrl, nunitoLatinUrl]) {
   link.crossOrigin = 'anonymous';
   document.head.appendChild(link);
 }
+// Fetched ahead of the first grid, whose clues would otherwise be fitted twice: with the fallback font, then the real one.
+window.addEventListener('load', () => {
+  for (const font of ['700 14px "Hanken Grotesk Variable"', '400 14px "Spline Sans Mono"']) void document.fonts?.load(font).catch(() => {});
+});
 
 // MSW bootstrap (ADR-0007 §5). Two independent flags pick which API
 // surfaces are intercepted:

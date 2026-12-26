@@ -44,9 +44,9 @@ describe('fitClues', () => {
     const short = clue(2);
     const tiny = clue(1);
     fitClues([long, short, tiny]);
-    expect(parseFloat(long.style.fontSize)).toBeCloseTo(10.1, 1);
-    expect(parseFloat(short.style.fontSize)).toBeCloseTo(20.2, 1);
-    expect(parseFloat(tiny.style.fontSize)).toBeCloseTo(23.9, 1);
+    expect(parseFloat(long.style.fontSize)).toBe(10);
+    expect(parseFloat(short.style.fontSize)).toBe(20.25);
+    expect(parseFloat(tiny.style.fontSize)).toBe(24);
   });
 
   it('measures nothing for a clue it already fitted to the same cell', () => {
@@ -54,7 +54,7 @@ describe('fitClues', () => {
     const log: string[] = [];
     const again = clue(4, log, 'Petit bois');
     fitClues([again]);
-    expect(parseFloat(again.style.fontSize)).toBeCloseTo(10.1, 1);
+    expect(parseFloat(again.style.fontSize)).toBe(10);
     expect(log).toEqual(['write']);
   });
 
@@ -67,13 +67,19 @@ describe('fitClues', () => {
     expect(layoutPasses(70)).toBe(layoutPasses(1));
   });
 
+  it('uses few distinct sizes across a grid, since each new one is slow to draw', () => {
+    const clues = Array.from({ length: 200 }, (_, i) => clue(1.7 + i / 40));
+    fitClues(clues);
+    expect(clues.every((span) => (parseFloat(span.style.fontSize) * 4) % 1 === 0)).toBe(true);
+  });
+
   it('fits a mounted clue before the next paint and leaves an unmounted one alone', async () => {
     const kept = clue(2);
     const dropped = clue(2);
     keepClueFitted(kept);
     keepClueFitted(dropped)();
     await Promise.resolve();
-    expect(parseFloat(kept.style.fontSize)).toBeCloseTo(20.2, 1);
+    expect(parseFloat(kept.style.fontSize)).toBe(20.25);
     expect(dropped.style.fontSize).toBe('');
   });
 });
