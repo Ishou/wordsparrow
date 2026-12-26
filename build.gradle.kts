@@ -7,6 +7,7 @@ buildscript {
     configurations.configureEach {
         resolutionStrategy.eachDependency {
             if (requested.group == "org.apache.logging.log4j") useVersion("2.25.5")
+            if ("${requested.group}:${requested.name}" == "org.codehaus.plexus:plexus-utils") useVersion("4.0.3")
         }
     }
 }
