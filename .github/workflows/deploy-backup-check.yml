@@ -78,4 +78,4 @@ jobs:
         run: |
           kubectl -n wordsparrow get jobs,pods -l app.kubernetes.io/name=backup-check -o wide
           kubectl -n wordsparrow describe pods -l app.kubernetes.io/name=backup-check
-          kubectl -n wordsparrow get events --sort-by=.lastTimestamp | grep -E 'backup-freshness|restore-check' | tail -50
+          kubectl -n wordsparrow get events --sort-by=.lastTimestamp | grep -E 'backup-freshness|restore-check' | tail -50 || true
