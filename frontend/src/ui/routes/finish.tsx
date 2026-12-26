@@ -2,7 +2,7 @@ import { createRoute, useNavigate } from '@tanstack/react-router';
 import { css } from 'styled-system/css';
 // Sanctioned app→module bridge (ADR-0072).
 import { WinScreen } from '@/ui/play/WinScreen';
-import { noindexHead } from '@/ui/seo';
+import { SITE_BASE_URL, noindexHead } from '@/ui/seo';
 import { t } from '@/ui/i18n';
 import { Route as AppLayoutRoute } from './app-layout';
 
@@ -13,7 +13,7 @@ function FinishScreen() {
   const navigate = useNavigate();
   return (
     <div className={shell} lang="fr">
-      <WinScreen time="04:12" onReplay={() => void navigate({ to: '/play' })} onDismiss={() => void navigate({ to: '/play' })} />
+      <WinScreen time="04:12" nextLabel={t('play.win.browse')} onNext={() => void navigate({ to: '/grilles' })} share={{ url: SITE_BASE_URL, text: t('seo.noindex.finish.title') }} onReplay={() => void navigate({ to: '/play' })} onDismiss={() => void navigate({ to: '/play' })} />
     </div>
   );
 }

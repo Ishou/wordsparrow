@@ -31,6 +31,14 @@ export function longDateFr(iso: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+// "26 juin" from a UTC ISO date.
+export function dayMonthFr(iso: string): string {
+  const s = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(
+    new Date(`${iso}T00:00:00Z`),
+  );
+  return s.replace(/^1 /, '1er ');
+}
+
 // "Juin 2026" from a YYYY-MM month key.
 export function monthLabelFr(month: string): string {
   const s = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
@@ -77,6 +85,16 @@ function daysSince(iso: string, todayIso: string): number {
   return Math.round(
     (new Date(`${todayIso}T00:00:00Z`).getTime() - new Date(`${iso}T00:00:00Z`).getTime()) / 86_400_000,
   );
+}
+
+// Newest grid the player can open and has not finished; the calendar's own statuses decide what is open.
+export function pickNextDaily(days: Iterable<DayInfo>, currentPuzzleId: string): DailySummary | null {
+  let next: DailySummary | null = null;
+  for (const { summary, status } of days) {
+    if (summary.id === currentPuzzleId || status === 'done' || status === 'paywalled') continue;
+    if (next === null || summary.date > next.date) next = summary;
+  }
+  return next;
 }
 
 export function deriveDayInfos(
