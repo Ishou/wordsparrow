@@ -537,6 +537,53 @@ describe('ProgressSyncService — pullAndMergeOne (per-grid open)', () => {
     expect(client.pushes).toHaveLength(0);
   });
 
+  it('skips the pull when a full pull just brought the same blobs', async () => {
+    const remote: RemoteProgressEntry = {
+      puzzleId: PUZZLE,
+      payload: payload({ entries: [{ r: 1, c: 1, l: 'B' }] }) as unknown as Record<string, unknown>,
+      updatedAt: T2,
+    };
+    const client = fakeClient({ pullAll: [remote], pull: () => remote });
+    const blobStore = memBlobStore();
+    let clock = 0;
+    const service = createProgressSyncService({
+      client,
+      blobStore,
+      getSessionId: () => SESSION,
+      pushPaceMs: 0,
+      fullPullFreshMs: 60_000,
+      now: () => clock,
+    });
+    service.setEnabled(true);
+    await service.pullAndMergeAll();
+
+    clock = 59_999;
+    await service.pullAndMergeOne(PUZZLE);
+    expect(client.pulls).toHaveLength(0);
+    expect(blobStore.loadPayload(SESSION, PUZZLE).entries).toEqual([{ r: 1, c: 1, l: 'B' }]);
+
+    clock = 60_000;
+    await service.pullAndMergeOne(PUZZLE);
+    expect(client.pulls).toEqual([PUZZLE]);
+  });
+
+  it('pulls again after a sign-out, whatever the last full pull', async () => {
+    const client = fakeClient({ pull: () => null });
+    const service = createProgressSyncService({
+      client,
+      blobStore: memBlobStore(),
+      getSessionId: () => SESSION,
+      pushPaceMs: 0,
+      now: () => 0,
+    });
+    service.setEnabled(true);
+    await service.pullAndMergeAll();
+    service.setEnabled(false);
+    service.setEnabled(true);
+    await service.pullAndMergeOne(PUZZLE);
+    expect(client.pulls).toEqual([PUZZLE]);
+  });
+
   it('merges the remote blob into local for one puzzle', async () => {
     const remote: RemoteProgressEntry = {
       puzzleId: PUZZLE,

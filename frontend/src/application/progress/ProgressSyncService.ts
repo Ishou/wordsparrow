@@ -27,6 +27,9 @@ export interface ProgressSyncServiceDeps {
   readonly reconciledStore?: ReconciledUserStore;
   // Gap between successive batch pushes; keeps a many-puzzle sync under the ingress rps cap.
   readonly pushPaceMs?: number;
+  // How long a full pull spares the grid-open pull; the calendar has just fetched the same blobs.
+  readonly fullPullFreshMs?: number;
+  readonly now?: () => number;
   // Injectable timers so tests drive the debounce/pacing deterministically.
   readonly setTimeout?: (fn: () => void, ms: number) => ReturnType<typeof setTimeout>;
   readonly clearTimeout?: (handle: ReturnType<typeof setTimeout>) => void;
@@ -38,7 +41,7 @@ export interface ProgressSyncService {
   setEnabled(enabled: boolean): void;
   // Batch-pull, merge each into local, push only the blobs the server is missing or behind on.
   pullAndMergeAll(): Promise<void>;
-  // Pull+merge one puzzle on grid-open; push back only if local adds something. No-op when disabled.
+  // Pull+merge one puzzle on grid-open; push back only if local adds something. No-op when disabled or right after a full pull.
   pullAndMergeOne(puzzleId: string): Promise<void>;
   // Runs pullAndMergeAll once per account per device; no-op once this userId is reconciled.
   reconcileOnAuth(userId: string): Promise<void>;
@@ -59,6 +62,7 @@ export interface ProgressSyncService {
 const DEFAULT_DEBOUNCE_MS = 1500;
 const DEFAULT_MAX_CONFLICT_RETRIES = 3;
 const DEFAULT_PUSH_PACE_MS = 250;
+const DEFAULT_FULL_PULL_FRESH_MS = 60_000;
 
 export function createProgressSyncService(
   deps: ProgressSyncServiceDeps,
@@ -75,6 +79,9 @@ export function createProgressSyncService(
   // Last server-stamped updatedAt seen per puzzle, used as `baseUpdatedAt`.
   const baseUpdatedAt = new Map<string, string>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
+  const fullPullFreshMs = deps.fullPullFreshMs ?? DEFAULT_FULL_PULL_FRESH_MS;
+  const now = deps.now ?? (() => Date.now());
+  let lastFullPullAt: number | null = null;
   let enabled = false;
   const listeners = new Set<() => void>();
   let revision = 0;
@@ -147,6 +154,7 @@ export function createProgressSyncService(
 
   async function pullAndMergeAll(): Promise<void> {
     const sessionId = getSessionId();
+    const startedAt = now();
     const remoteEntries = await client.pullAll();
     const seen = new Set<string>();
     const toPush: string[] = [];
@@ -166,6 +174,7 @@ export function createProgressSyncService(
       // Skip the push when local added nothing the server lacks — the no-op storm.
       if (!payloadsEqual(merged, remotePayload)) toPush.push(remote.puzzleId);
     }
+    lastFullPullAt = startedAt;
     notify();
     // Local-only puzzles the account never saw: push them up so the union holds. Skip empty buckets — they carry no progress.
     for (const puzzleId of blobStore.listPuzzleIds(sessionId)) {
@@ -179,6 +188,7 @@ export function createProgressSyncService(
   return {
     setEnabled(next: boolean): void {
       enabled = next;
+      if (!next) lastFullPullAt = null;
     },
 
     pullAndMergeAll,
@@ -186,6 +196,7 @@ export function createProgressSyncService(
     async pullAndMergeOne(puzzleId: string): Promise<void> {
       const sessionId = getSessionId();
       if (!enabled) return;
+      if (lastFullPullAt !== null && now() - lastFullPullAt < fullPullFreshMs) return;
       const remote = await client.pull(puzzleId);
       const remotePayload = remote ? coerceSoloStorePayload(remote.payload) : EMPTY_PAYLOAD;
       if (remote) baseUpdatedAt.set(puzzleId, remote.updatedAt);

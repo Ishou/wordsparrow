@@ -212,6 +212,7 @@ export function DailyCalendar({ month, infos, canPrev, canNext, onPrev, onNext, 
               <Link
                 key={ci}
                 to="/play"
+                preload="intent"
                 search={info.today ? undefined : { date: cell.iso }}
                 // the today ring only marks an untouched day — a progress arc would be unreadable under it
                 className={cx(cellBase, byStatus[info.status], info.today && info.status === 'new' && cellToday)}

@@ -317,6 +317,7 @@ export function GrillesArchiveScreen({
           <li key={info.summary.id}>
             <Link
               to="/play"
+              preload="intent"
               search={info.today ? undefined : { date: info.summary.date }}
               className={card}
               aria-label={t('v2.grilles.aFinir.reprendreAria', { date: longDateFr(info.summary.date) })}
