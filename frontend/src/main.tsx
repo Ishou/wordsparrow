@@ -243,7 +243,6 @@ enableMocks()
       loadElapsed: loadSoloElapsed,
       saveElapsed: saveSoloElapsed,
       clearForPuzzle: clearSoloEntriesForPuzzle,
-      batch: (_sessionId, work) => work(),
     };
     const localSoloEntriesStore: SoloEntriesStore = createSoloEntriesStore({
       getSessionId: getOrCreateSessionId,

@@ -67,7 +67,6 @@ const stubPuzzleSolver: PuzzleSolver = {
 const emptyStore: SoloEntriesStore = {
   load: () => [],
   save: () => {},
-  readTogether: (read) => read(),
   loadLockedCells: () => [],
   lockCell: () => {},
   loadHintsUsed: () => 0,

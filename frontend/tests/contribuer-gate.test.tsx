@@ -98,7 +98,6 @@ function renderGate(authClient: AuthClient): ReactNode {
       soloEntriesStore: {
         load: () => [],
         save: () => {},
-        readTogether: (read) => read(),
         loadLockedCells: () => [],
         lockCell: () => {},
         loadHintsUsed: () => 0,
@@ -181,7 +180,6 @@ describe('Contribuer pairs capability gate', () => {
         soloEntriesStore: {
           load: () => [],
           save: () => {},
-          readTogether: (read) => read(),
           loadLockedCells: () => [],
           lockCell: () => {},
           loadHintsUsed: () => 0,

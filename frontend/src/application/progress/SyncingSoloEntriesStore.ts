@@ -8,7 +8,6 @@ export function createSyncingSoloEntriesStore(
 ): SoloEntriesStore {
   return {
     load: (puzzleId) => inner.load(puzzleId),
-    readTogether: (read) => inner.readTogether(read),
     loadLockedCells: (puzzleId) => inner.loadLockedCells(puzzleId),
     loadHintsUsed: (puzzleId) => inner.loadHintsUsed(puzzleId),
     loadElapsed: (puzzleId) => inner.loadElapsed(puzzleId),

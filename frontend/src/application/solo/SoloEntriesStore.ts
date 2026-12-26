@@ -26,8 +26,6 @@ export interface SoloEntriesStore {
   loadElapsed(puzzleId: string): number;
   saveElapsed(puzzleId: string, seconds: number): void;
   clearForPuzzle(puzzleId: string): void;
-  // Runs many reads against one snapshot; anything looping over puzzles needs it, since each lone read loads the whole history.
-  readTogether<T>(read: () => T): T;
 }
 
 // Distinct cells the player has content in — typed entries ∪ locked cells; solo grids only lock on full validation or hints, so progress UIs must count entries too.
@@ -60,7 +58,6 @@ export interface SoloEntriesStorage {
   loadElapsed(sessionId: string, puzzleId: string): number;
   saveElapsed(sessionId: string, puzzleId: string, seconds: number): void;
   clearForPuzzle(sessionId: string, puzzleId: string): void;
-  batch<T>(sessionId: string, work: () => T): T;
 }
 
 // getSessionId() is called on every op so session rotation (RGPD erase → reseed) is transparent.
@@ -70,7 +67,6 @@ export function createSoloEntriesStore(deps: SoloEntriesStoreDeps): SoloEntriesS
     load: (puzzleId) => storage.loadEntries(getSessionId(), puzzleId),
     save: (puzzleId, row, column, letter) =>
       storage.saveLetter(getSessionId(), puzzleId, row, column, letter),
-    readTogether: (read) => storage.batch(getSessionId(), read),
     loadLockedCells: (puzzleId) => storage.loadLocked(getSessionId(), puzzleId),
     lockCell: (puzzleId, row, column) =>
       storage.lockCell(getSessionId(), puzzleId, row, column),

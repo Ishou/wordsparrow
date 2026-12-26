@@ -222,16 +222,14 @@ export function GrillesArchiveScreen({
 
   const infos = useMemo(
     () =>
-      soloEntriesStore.readTogether(() =>
-        deriveDayInfos(
-          summaries,
-          (id) => ({
-            locked: soloEntriesStore.loadLockedCells(id).length,
-            filled: countFilledCells(soloEntriesStore, id),
-          }),
-          todayIso,
-          canSubscribe,
-        ),
+      deriveDayInfos(
+        summaries,
+        (id) => ({
+          locked: soloEntriesStore.loadLockedCells(id).length,
+          filled: countFilledCells(soloEntriesStore, id),
+        }),
+        todayIso,
+        canSubscribe,
       ),
     [summaries, soloEntriesStore, todayIso, canSubscribe, progressRevision],
   );

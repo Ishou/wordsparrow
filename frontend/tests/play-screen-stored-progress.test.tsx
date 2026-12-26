@@ -44,7 +44,6 @@ const store = createSoloEntriesStore({
     loadElapsed: loadSoloElapsed,
     saveElapsed: saveSoloElapsed,
     clearForPuzzle: clearSoloEntriesForPuzzle,
-    batch: (_session, work) => work(),
   },
 });
 const repository = {
