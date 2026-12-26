@@ -30,7 +30,7 @@ import kotlinx.serialization.json.Json
 import org.slf4j.event.Level
 import java.util.UUID
 
-// Install order mirrors survey/identity: CallId -> CallLogging -> DefaultHeaders -> ContentNegotiation -> CORS -> StatusPages -> SessionMiddleware.
+// Install order mirrors identity/api: CallId -> CallLogging -> DefaultHeaders -> ContentNegotiation -> CORS -> StatusPages -> SessionMiddleware.
 fun Application.billingApiModule(
     wiring: Wiring,
     config: BillingApiConfig,
