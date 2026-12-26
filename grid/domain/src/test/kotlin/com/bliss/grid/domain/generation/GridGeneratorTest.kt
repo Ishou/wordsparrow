@@ -63,6 +63,38 @@ class GridGeneratorTest {
     }
 
     @Test
+    fun `a grid uses the clues of the corpus revision in force when it is generated`() {
+        var version = 1
+        val repository =
+            object : WordRepository {
+                private fun words() = ListWordRepository(DENSE_SYNTHETIC_WORDS.map { Word(it.text, "v$version ${it.text}", it.lemma) })
+
+                override fun revision(): Int = version
+
+                override fun findByLength(length: Int) = words().findByLength(length)
+
+                override fun findByLengthAndPattern(
+                    length: Int,
+                    pattern: Map<Int, Char>,
+                ) = words().findByLengthAndPattern(length, pattern)
+
+                override fun containsLemma(text: String) = words().containsLemma(text)
+            }
+        val generator = GridGenerator(repository)
+
+        fun clues() =
+            (1L..40L)
+                .firstNotNullOf {
+                    generator.generate(GridConstraints(width = 9, height = 9, minWordLength = 2), Random(it))
+                }.placements
+                .map { it.chosenClue.text }
+
+        assertThat(clues().filterNot { it.startsWith("v1 ") }).isEmpty()
+        version = 2
+        assertThat(clues().filterNot { it.startsWith("v2 ") }).isEmpty()
+    }
+
+    @Test
     fun `different random seeds produce different grids`() {
         val generator = GridGenerator(ListWordRepository(SMALL_FRENCH_WORDS))
         val constraints = GridConstraints(width = 5, height = 5)

@@ -4,11 +4,14 @@ import assertk.assertThat
 import assertk.assertions.containsExactlyInAnyOrder
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
+import assertk.assertions.isNotEqualTo
+import assertk.assertions.isSameInstanceAs
 import assertk.assertions.isTrue
 import com.bliss.grid.domain.correction.ClueCorrection
 import com.bliss.grid.domain.model.Word
 import com.bliss.grid.domain.model.WordClue
 import org.junit.jupiter.api.Test
+import kotlin.time.TestTimeSource
 
 class CorrectionAwareWordRepositoryTest {
     private val paris = Word("PARIS", listOf(WordClue("Capitale de la Fance")))
@@ -123,5 +126,37 @@ class CorrectionAwareWordRepositoryTest {
             }
 
         assertThat(overlay.containsLemma("EST")).isTrue()
+    }
+
+    @Test
+    fun `findByText returns the corrected word`() {
+        val overlay =
+            CorrectionAwareWordRepository(delegate) {
+                listOf(ClueCorrection(ClueCorrection.Kind.REPLACE, oldClueText = "Capitale de la Fance", newClueText = "Corrigee"))
+            }
+
+        assertThat(overlay.findByText("PARIS")!!.definition).isEqualTo("Corrigee")
+    }
+
+    @Test
+    fun `the related-word data of the corpus passes through`() {
+        val corpus = CsvWordRepository(listOf(paris), lemmasBySurface = mapOf("PARIS" to setOf("PARI", "PARIS")))
+
+        assertThat(CorrectionAwareWordRepository(corpus) { emptyList() }.surfaceLemmas()).isSameInstanceAs(corpus.surfaceLemmas())
+    }
+
+    @Test
+    fun `the revision moves once a changed correction list is re-read`() {
+        var corrections = emptyList<ClueCorrection>()
+        val time = TestTimeSource()
+        val overlay = CorrectionAwareWordRepository(delegate, time) { corrections }
+        val before = overlay.revision()
+        time += CorrectionAwareWordRepository.REFRESH_AFTER * 2
+
+        assertThat(overlay.revision()).isEqualTo(before)
+        corrections = listOf(ClueCorrection(ClueCorrection.Kind.BLOCKLIST_WORD, wordText = "PARIS"))
+        assertThat(overlay.revision()).isEqualTo(before)
+        time += CorrectionAwareWordRepository.REFRESH_AFTER * 2
+        assertThat(overlay.revision()).isNotEqualTo(before)
     }
 }
