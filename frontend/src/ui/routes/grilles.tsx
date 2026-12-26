@@ -1,4 +1,4 @@
-import { createRoute, redirect, useNavigate } from '@tanstack/react-router';
+import { createRoute, redirect, useLocation, useNavigate } from '@tanstack/react-router';
 // Sanctioned app→module bridge (ADR-0072).
 import { GrillesArchiveScreen, type GrillesOnglet } from '@/ui/v2/GrillesArchiveScreen';
 import { indexableHeadWithBreadcrumb, noindexHead } from '@/ui/seo';
@@ -12,7 +12,14 @@ const ONGLET_PATHS: Record<GrillesOnglet, string> = {
   plusieurs: '/grilles/multijoueur',
 };
 
-function GrillesScreen({ onglet }: { readonly onglet: GrillesOnglet }) {
+function ongletOf(pathname: string): GrillesOnglet {
+  if (pathname.startsWith(ONGLET_PATHS['a-finir'])) return 'a-finir';
+  if (pathname.startsWith(ONGLET_PATHS.plusieurs)) return 'plusieurs';
+  return 'quotidiennes';
+}
+
+function GrillesScreen() {
+  const onglet = useLocation({ select: (location) => ongletOf(location.pathname) });
   const context = AppLayoutRoute.useRouteContext();
   const navigate = useNavigate();
   return (
@@ -30,8 +37,15 @@ function GrillesScreen({ onglet }: { readonly onglet: GrillesOnglet }) {
   );
 }
 
-export const Route = createRoute({
+// Pathless parent owning the screen: switching tabs changes only the child match, so nothing remounts or refetches.
+export const TabsRoute = createRoute({
   getParentRoute: () => AppLayoutRoute,
+  id: 'grilles-tabs',
+  component: GrillesScreen,
+});
+
+export const Route = createRoute({
+  getParentRoute: () => TabsRoute,
   path: 'grilles',
   // Legacy `?onglet=a-finir|plusieurs` deep links (pre-per-tab-routes) parse then redirect to the path form.
   validateSearch: (search: Record<string, unknown>): { onglet?: 'a-finir' | 'plusieurs' } =>
@@ -40,21 +54,18 @@ export const Route = createRoute({
     if (search.onglet === 'a-finir') throw redirect({ to: '/grilles/a-finir', replace: true });
     if (search.onglet === 'plusieurs') throw redirect({ to: '/grilles/multijoueur', replace: true });
   },
-  component: () => <GrillesScreen onglet="quotidiennes" />,
   head: () => indexableHeadWithBreadcrumb('/grilles'),
 });
 
 // À finir / À plusieurs are personalized (your in-progress grids / your parties) — noindex, but still prerendered so each bakes its own loading skeleton.
 export const AFinirRoute = createRoute({
-  getParentRoute: () => AppLayoutRoute,
+  getParentRoute: () => TabsRoute,
   path: 'grilles/a-finir',
-  component: () => <GrillesScreen onglet="a-finir" />,
   head: () => noindexHead(t('seo.noindex.grillesAFinir.title'), t('seo.noindex.grillesAFinir.description')),
 });
 
 export const MultijoueurRoute = createRoute({
-  getParentRoute: () => AppLayoutRoute,
+  getParentRoute: () => TabsRoute,
   path: 'grilles/multijoueur',
-  component: () => <GrillesScreen onglet="plusieurs" />,
   head: () => noindexHead(t('seo.noindex.grillesMultijoueur.title'), t('seo.noindex.grillesMultijoueur.description')),
 });

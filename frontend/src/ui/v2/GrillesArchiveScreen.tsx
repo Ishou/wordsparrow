@@ -3,7 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { CaretRight } from '@phosphor-icons/react';
 import { css } from 'styled-system/css';
 import { t } from '@/ui/i18n';
-import { fetchAllDailySummaries, type DailySummary, type PuzzleRepository } from '@/application';
+import type { PuzzleRepository } from '@/application';
 import type { AuthClient } from '@/application/auth';
 import { LobbyClientError, type LobbyClient, type LobbySummary } from '@/application/game';
 import type { ProgressSyncService } from '@/application/progress';
@@ -20,6 +20,7 @@ import { OwnedGameModal } from './multiplayer/OwnedGameModal';
 import { DailyCalendar } from './DailyCalendar';
 import { bar, barFill, card, chevron, list, mid, rowMeta, rowTitle } from './listRowStyles';
 import { deriveDayInfos, isoUtcDate, longDateFr, monthOf, nextMonth, prevMonth, type DayInfo } from './dailyCalendarModel';
+import { useDailyArchive } from './useDailyArchive';
 import { GrillesLobbiesSection } from './GrillesLobbiesSection';
 import { AppShell } from './AppShell';
 import { MobileTopBar } from './MobileTopBar';
@@ -106,8 +107,8 @@ export function GrillesArchiveScreen({
   const [menuOpen, setMenuOpen] = useState(false);
   // Kept mounted (Ark animates its own close) and the context persists through the close transition.
   const [sheet, setSheet] = useState<{ open: boolean; context: SheetContext }>({ open: false, context: 'grid' });
-  const [summaries, setSummaries] = useState<ReadonlyArray<DailySummary>>([]);
-  const [loading, setLoading] = useState(true);
+  const todayIso = useMemo(() => isoUtcDate(new Date()), []);
+  const { summaries, loading } = useDailyArchive(puzzleRepository, todayIso);
   // Gate the skeleton behind a short delay so sub-200ms loads never flash it.
   const [showSkeleton, setShowSkeleton] = useState(false);
   const [lobbies, setLobbies] = useState<readonly LobbySummary[]>([]);
@@ -153,7 +154,6 @@ export function GrillesArchiveScreen({
   );
   const coopPending = coop.pending || coop.startingNew;
 
-  const todayIso = useMemo(() => isoUtcDate(new Date()), []);
   const currentMonth = monthOf(todayIso);
   const [month, setMonth] = useState(currentMonth);
 
@@ -179,24 +179,6 @@ export function GrillesArchiveScreen({
     return () => clearTimeout(timer);
   }, [lobbiesLoading]);
 
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    fetchAllDailySummaries(puzzleRepository, todayIso)
-      .then((items) => {
-        if (!cancelled) setSummaries(items);
-      })
-      .catch(() => {
-        if (!cancelled) setSummaries([]);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [puzzleRepository, todayIso]);
-
   // Pull cross-device progress on entry so the calendar is fresh; authed-only keeps anon/prerender network-free (ADR-0075).
   useEffect(() => {
     if (authStatus !== 'authed') return;
@@ -207,7 +189,6 @@ export function GrillesArchiveScreen({
     if (lobbyClient == null || getSession == null) return;
     if (authStatus === 'loading') return;
     let cancelled = false;
-    setLobbiesLoading(true);
     // ADR-0066: authed players get the cross-device user-scoped union; anon stays session-scoped.
     const fetching =
       authStatus === 'authed' ? lobbyClient.listMyLobbiesForUser() : lobbyClient.listMyLobbies(getSession().sessionId);
@@ -280,10 +261,12 @@ export function GrillesArchiveScreen({
     </ul>
   );
 
-  const quotidiennes = showSkeleton ? (
-    calendarSkeleton
-  ) : loading ? null : summaries.length === 0 ? (
-    <GrillesEmptyState filter="new" onPlay={() => navigate({ to: '/play' })} />
+  const quotidiennes = summaries.length === 0 ? (
+    showSkeleton ? (
+      calendarSkeleton
+    ) : loading ? null : (
+      <GrillesEmptyState filter="new" onPlay={() => navigate({ to: '/play' })} />
+    )
   ) : (
     <div className={calWrap}>
       <DailyCalendar
@@ -304,10 +287,12 @@ export function GrillesArchiveScreen({
     </div>
   );
 
-  const aFinir = showSkeleton ? (
-    cardListSkeleton(t('v2.grilles.loading'))
-  ) : loading ? null : enCours.length === 0 ? (
-    <GrillesEmptyState filter="progress" onPlay={() => navigate({ to: '/play' })} />
+  const aFinir = enCours.length === 0 ? (
+    showSkeleton ? (
+      cardListSkeleton(t('v2.grilles.loading'))
+    ) : loading ? null : (
+      <GrillesEmptyState filter="progress" onPlay={() => navigate({ to: '/play' })} />
+    )
   ) : (
     <ul className={list}>
       {enCours.map((info) => {
@@ -371,7 +356,11 @@ export function GrillesArchiveScreen({
             ariaLabel={t('v2.grilles.tabsAria')}
             options={onglets}
             value={effectiveOnglet}
-            onChange={onOngletChange}
+            onChange={(next) => {
+              // The screen stays mounted across tabs, so opening this one is what refreshes the parties list.
+              if (next === 'plusieurs') setLobbiesRefreshTick((tick) => tick + 1);
+              onOngletChange(next);
+            }}
           />
         </div>
 
