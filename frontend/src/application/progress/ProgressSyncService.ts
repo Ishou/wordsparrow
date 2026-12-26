@@ -199,7 +199,8 @@ export function createProgressSyncService(
       blobStore.replacePayload(sessionId, puzzleId, merged);
       notify();
       if (!payloadsEqual(merged, remotePayload)) {
-        await pushPuzzleSerialised(sessionId, puzzleId);
+        // Not awaited: the grid opens on the merge, and an upload must not hold up its first paint.
+        void pushPuzzleSerialised(sessionId, puzzleId).catch(() => {});
       }
     },
 
