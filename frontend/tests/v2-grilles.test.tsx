@@ -317,6 +317,37 @@ describe('v2 grilles — loading cost', () => {
   });
 });
 
+describe('v2 grilles — long-lived screen', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('refreshes the parties when their tab is reached by an old link', async () => {
+    const listMyLobbies = vi.fn().mockResolvedValueOnce([]).mockResolvedValue([LOBBY]);
+    const { router } = renderGrilles({ lobbyClient: { listMyLobbies } as unknown as LobbyClient });
+    await findTodayCell();
+    await waitFor(() => expect(listMyLobbies).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await router.navigate({ to: '/grilles', search: { onglet: 'plusieurs' } } as never);
+    });
+    expect(await screen.findByRole('link', { name: 'Reprendre — Partie du 28 juin' })).toBeTruthy();
+    expect(listMyLobbies).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks for the new day when the player returns after midnight', async () => {
+    const repo = repoOf({ items: SUMMARIES, hasMore: false });
+    const list = vi.spyOn(repo, 'listDailySummaries');
+    renderGrilles({ repo });
+    await findTodayCell();
+    // A month and a day ahead, so the displayed month has to follow too.
+    const later = new Date(Date.now() + 32 * 86_400_000);
+    vi.useFakeTimers({ toFake: ['Date'], now: later });
+    fireEvent(document, new Event('visibilitychange'));
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+    expect(JSON.stringify(list.mock.calls[1])).toContain(later.toISOString().slice(0, 10));
+    const monthName = new Intl.DateTimeFormat('fr-FR', { month: 'long', timeZone: 'UTC' }).format(later);
+    expect(await screen.findByText(new RegExp(monthName, 'i'))).toBeTruthy();
+  });
+});
+
 describe('v2 grilles — onglets', () => {
   it('deep-links /grilles/a-finir to the in-progress list and tabs back to the calendar', async () => {
     const { router } = renderGrilles({ initialEntry: '/grilles/a-finir' });
