@@ -342,7 +342,7 @@ ADR-0114  frontend/src/application/progress/**       Solo progress is keyed by p
 ADR-0114  frontend/src/infrastructure/session/localStorageSolo.ts  SoloStore bucket keyed by puzzleId; no fingerprint field or reconcile. Regen orphans progress via new puzzleId (ADR-0081); an in-place clue correction (ADR-0108) preserves it via the unchanged puzzleId
 ADR-0114  frontend/src/ui/routes/play.tsx            /play loader calls pullAndMergeOne(puzzle.id) with no fingerprint; calendar (progressOf(summary.id)) and loader both key on puzzleId, so done-state and the opened grid cannot disagree
 ADR-0126  frontend/src/application/progress/**       Local-first: the device answers first, the sync only adds. Merge per cell (latest time wins, locked beats unlocked, erasures and restarts carry a time); must stay commutative, associative, idempotent
-ADR-0126  frontend/src/infrastructure/session/localStorageSolo.ts  One stored value per grid; saving a letter never rewrites the history
+ADR-0126  frontend/src/infrastructure/session/localStorageSolo.ts  One stored value per grid; saving a letter never rewrites the history; finished grids are never dropped to make room
 ADR-0126  frontend/src/ui/routes/play.tsx            The loader waits for the puzzle only, never for the progress sync; account changes land in the open grid in place
 ADR-0126  identity/api/openapi.yaml                  Progress list takes cursor/limit and returns nextCursor/hasMore; no parameters = full set for old clients; 409 on PUT carries the stored entry
 ADR-0126  identity/infrastructure/**                 Progress caps: 32 MiB and 10,000 grids per account, size checked on every write; payload stays opaque
