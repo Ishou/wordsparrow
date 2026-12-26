@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted (amended by ADR-0126: per-cell merge, change list, caps, no wait on grid-open)
 
 ## Context
 
