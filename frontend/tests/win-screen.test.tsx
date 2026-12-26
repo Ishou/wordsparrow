@@ -30,7 +30,6 @@ function storeWith(solved: ReadonlyArray<string>): SoloEntriesStore {
   const cells = [{ row: 0, column: 1 }, { row: 1, column: 0 }];
   return {
     load: () => [],
-    readTogether: (read: () => unknown) => read(),
     loadLockedCells: (id: string) => (solved.includes(id) ? cells : []),
   } as unknown as SoloEntriesStore;
 }

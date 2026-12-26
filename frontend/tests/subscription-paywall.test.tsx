@@ -66,7 +66,6 @@ const ENTRIES: Record<string, ReadonlyArray<SoloEntry>> = {
 const store: SoloEntriesStore = {
   load: (id: string) => ENTRIES[id] ?? [],
   save: () => {},
-  readTogether: (read: () => unknown) => read(),
   loadLockedCells: () => [],
   lockCell: () => {},
   loadHintsUsed: () => 0,

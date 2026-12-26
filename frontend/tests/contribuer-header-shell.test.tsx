@@ -99,7 +99,6 @@ function renderContribuer() {
       soloEntriesStore: {
         load: () => [],
         save: () => {},
-        readTogether: (read) => read(),
         loadLockedCells: () => [],
         lockCell: () => {},
         loadHintsUsed: () => 0,

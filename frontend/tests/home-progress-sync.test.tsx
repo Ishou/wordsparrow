@@ -37,7 +37,6 @@ function mutableStore(): SoloEntriesStore & { locked: number } {
     locked: 0,
     load: () => [],
     save: () => {},
-    readTogether: <T,>(read: () => T) => read(),
     loadLockedCells: (): ReadonlyArray<SoloLockedCell> =>
       Array.from({ length: store.locked }, (_, i) => ({ row: 0, column: i })),
     lockCell: () => {},

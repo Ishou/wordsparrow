@@ -62,7 +62,6 @@ function renderCompte(progressSyncService: ProgressSyncService | undefined) {
       soloEntriesStore: {
         load: () => [],
         save: () => {},
-        readTogether: (read) => read(),
         loadLockedCells: () => [],
         lockCell: () => {},
         loadHintsUsed: () => 0,

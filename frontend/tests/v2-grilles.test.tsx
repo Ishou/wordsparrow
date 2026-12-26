@@ -43,7 +43,6 @@ function lockedCells(n: number): ReadonlyArray<SoloLockedCell> {
 const soloStore = {
   load: () => [],
   save: () => {},
-  readTogether: (read: () => unknown) => read(),
   loadLockedCells: (id: string) => lockedCells(LOCKED[id] ?? 0),
   lockCell: () => {},
   loadHintsUsed: () => 0,

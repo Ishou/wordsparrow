@@ -70,7 +70,6 @@ function renderCompte(capabilities: readonly string[], billingClient: BillingCli
       soloEntriesStore: {
         load: () => [],
         save: () => {},
-        readTogether: (read) => read(),
         loadLockedCells: () => [],
         lockCell: () => {},
         loadHintsUsed: () => 0,

@@ -5,7 +5,6 @@ function stubStore(overrides: Partial<SoloEntriesStore>): SoloEntriesStore {
   return {
     load: () => [],
     save: () => {},
-    readTogether: (read) => read(),
     loadLockedCells: () => [],
     lockCell: () => {},
     loadHintsUsed: () => 0,

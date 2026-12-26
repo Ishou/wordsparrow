@@ -43,13 +43,11 @@ export function useNextDaily({
 
   return useMemo(() => {
     if (summaries === null) return UNKNOWN;
-    const days = soloEntriesStore.readTogether(() =>
-      deriveDayInfos(
-        summaries,
-        (id) => ({ locked: soloEntriesStore.loadLockedCells(id).length, filled: countFilledCells(soloEntriesStore, id) }),
-        isoUtcDate(new Date()),
-        !isSubscriber,
-      ),
+    const days = deriveDayInfos(
+      summaries,
+      (id) => ({ locked: soloEntriesStore.loadLockedCells(id).length, filled: countFilledCells(soloEntriesStore, id) }),
+      isoUtcDate(new Date()),
+      !isSubscriber,
     );
     return {
       date: summaries.find((s) => s.id === puzzleId)?.date ?? null,
