@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { DailySummary, PuzzleRepository } from '@/application';
+import { fetchAllDailySummaries, type DailySummary, type PuzzleRepository } from '@/application';
 import { countFilledCells, type SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
 import { deriveDayInfos, isoUtcDate, pickNextDaily } from '@/ui/v2/dailyCalendarModel';
 
@@ -30,10 +30,9 @@ export function useNextDaily({
   useEffect(() => {
     if (!finished) return;
     let cancelled = false;
-    puzzleRepository
-      .listDailySummaries()
-      .then((page) => {
-        if (!cancelled) setSummaries(page.items);
+    fetchAllDailySummaries(puzzleRepository, isoUtcDate(new Date()))
+      .then((items) => {
+        if (!cancelled) setSummaries(items);
       })
       // The win screen still offers the calendar when the list is unavailable.
       .catch(() => {});

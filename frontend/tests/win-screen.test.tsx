@@ -58,6 +58,18 @@ describe('useNextDaily', () => {
     const subscriber = next(items, ['today'], true);
     await waitFor(() => expect(subscriber.result.current.next?.id).toBe('archive'));
   });
+
+  it('knows the date of a grid older than the first page of the list', async () => {
+    const listDailySummaries = vi.fn()
+      .mockResolvedValueOnce({ items: [daily('recent', 0)], hasMore: true })
+      .mockResolvedValueOnce({ items: [daily('today', 60)], hasMore: false });
+    const puzzleRepository = { ...repositoryOf([]), listDailySummaries };
+    const soloEntriesStore = storeWith([]);
+    const { result } = renderHook(() =>
+      useNextDaily({ puzzleId: 'today', finished: true, isSubscriber: true, puzzleRepository, soloEntriesStore }),
+    );
+    await waitFor(() => expect(result.current.date).toBe(daysAgo(60)));
+  });
 });
 
 function renderWin(overrides: Partial<WinScreenProps> = {}) {
