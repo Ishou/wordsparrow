@@ -1,6 +1,6 @@
 // Inline-editable metadata band: one compact grid; each field edits in place (ADR-0061, auth-only).
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { css, cx } from 'styled-system/css';
 import type { SurveyCategorie, SurveyItem, SurveyPos } from '@/application/survey';
 import { CATEGORIE_OPTIONS, POS_OPTIONS, categorieLabel, posLabel } from './labels';
@@ -332,8 +332,13 @@ export function MetadataBand({
     subTags: ReadonlyArray<string>;
   } | null>(null);
 
-  // A stale editor from the previous card must not linger after re-seed.
-  useEffect(() => { setOpenField(null); setPickerOpen(false); }, [item.itemId]);
+  // Reset during render: a mount effect would also close an editor opened right after the first paint.
+  const [shownItemId, setShownItemId] = useState(item.itemId);
+  if (shownItemId !== item.itemId) {
+    setShownItemId(item.itemId);
+    setOpenField(null);
+    setPickerOpen(false);
+  }
 
   const selected = band.values.targetCategories;
   const selectedSet = new Set(selected);
