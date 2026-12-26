@@ -214,8 +214,9 @@ async function loadRoute(
     if (puzzleStub === 'fixture') {
       await page.waitForSelector('link[rel="canonical"]', { state: 'attached', timeout: 5_000 });
     }
+    // One title only: the loading screen's own can still be mounted for a moment after the route's appears.
     await page.waitForFunction(
-      (expected) => document.title === expected,
+      (expected) => document.title === expected && document.querySelectorAll('head > title').length === 1,
       route.title,
       { timeout: 5_000 },
     );
