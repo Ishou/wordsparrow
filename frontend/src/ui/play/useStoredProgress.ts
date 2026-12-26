@@ -9,15 +9,16 @@ export function useStoredProgress(
 ): void {
   const latest = useRef(onChanged);
   latest.current = onChanged;
-  const [revisionShown] = useState(() => service?.getRevision() ?? 0);
+  const [changeAtMount] = useState(() => service?.getLastChange(puzzleId));
 
   useEffect(() => {
     if (service === undefined) return;
-    // A sync may have ended between the first render and this subscription.
-    if (service.getRevision() !== revisionShown) latest.current({ puzzleId, restarted: false });
+    // A sync may have ended between the first render and this subscription; replay the real change, not a guess.
+    const missed = service.getLastChange(puzzleId);
+    if (missed !== undefined && missed !== changeAtMount) latest.current(missed);
     return service.subscribe((changes) => {
       const change = changes.find((c) => c.puzzleId === puzzleId);
       if (change !== undefined) latest.current(change);
     });
-  }, [service, puzzleId, revisionShown]);
+  }, [service, puzzleId, changeAtMount]);
 }

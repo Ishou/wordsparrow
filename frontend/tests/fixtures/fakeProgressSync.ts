@@ -4,6 +4,7 @@ import type { GridChange, ProgressSyncService } from '@/application/progress';
 /** Records what the screens ask of the sync, and lets a test announce changed grids. */
 export function fakeProgressSync(sync: ProgressSyncService['sync'] = async () => {}) {
   const listeners = new Set<(changes: ReadonlyArray<GridChange>) => void>();
+  const lastChangeByPuzzle = new Map<string, GridChange>();
   let revision = 0;
   return {
     setAccount: vi.fn<ProgressSyncService['setAccount']>(),
@@ -15,8 +16,10 @@ export function fakeProgressSync(sync: ProgressSyncService['sync'] = async () =>
       return () => listeners.delete(listener);
     },
     getRevision: () => revision,
+    getLastChange: (puzzleId: string) => lastChangeByPuzzle.get(puzzleId),
     announce: (changes: ReadonlyArray<GridChange> = []) => {
       revision += 1;
+      for (const change of changes) lastChangeByPuzzle.set(change.puzzleId, change);
       for (const listener of listeners) listener(changes);
     },
   };

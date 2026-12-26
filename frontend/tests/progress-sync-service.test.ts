@@ -359,6 +359,16 @@ describe('two devices', () => {
     expect([phone.letters(), laptop.letters()]).toEqual(['2Z', '2Z']);
     expect(laptop.changes).toEqual([{ puzzleId: GRID, restarted: true }]);
   });
+
+  it('remembers the restart for a caller that subscribes after the notification already fired', async () => {
+    const { phone, laptop } = await pair();
+    phone.restart();
+    phone.type(2, 'Z');
+    await phone.service.sync();
+    await laptop.service.sync();
+    expect(laptop.service.getLastChange(GRID)).toEqual({ puzzleId: GRID, restarted: true });
+    expect(laptop.service.getLastChange('unseen')).toBeUndefined();
+  });
 });
 
 describe('other tabs', () => {

@@ -38,6 +38,8 @@ export interface ProgressSyncService {
   subscribe(listener: GridChangeListener): () => void;
   // Counts those changes — the useSyncExternalStore snapshot.
   getRevision(): number;
+  // The most recent change notified for one grid, so a caller that missed the notification (mounted after it fired) can still read what happened — in particular whether it was a restart.
+  getLastChange(puzzleId: string): GridChange | undefined;
 }
 
 const DEFAULT_DEBOUNCE_MS = 1500;
@@ -78,10 +80,12 @@ export function createProgressSyncService(deps: ProgressSyncServiceDeps): Progre
   let uploading: Promise<void> = Promise.resolve();
   const listeners = new Set<GridChangeListener>();
   let revision = 0;
+  const lastChangeByPuzzle = new Map<string, GridChange>();
 
   function notify(changes: ReadonlyArray<GridChange>): void {
     if (changes.length === 0) return;
     revision += 1;
+    for (const change of changes) lastChangeByPuzzle.set(change.puzzleId, change);
     for (const listener of listeners) listener(changes);
   }
   deps.watchOtherTabs?.((change) => notify([change]));
@@ -266,5 +270,7 @@ export function createProgressSyncService(deps: ProgressSyncServiceDeps): Progre
     },
 
     getRevision: () => revision,
+
+    getLastChange: (puzzleId) => lastChangeByPuzzle.get(puzzleId),
   };
 }
