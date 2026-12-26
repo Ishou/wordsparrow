@@ -6,9 +6,11 @@ package com.bliss.game.infrastructure
 
 import com.bliss.game.application.ports.PuzzleProvider
 import com.bliss.game.domain.GamePuzzle
+import com.bliss.game.domain.SessionId
 import com.fasterxml.uuid.Generators
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
@@ -38,8 +40,9 @@ class HttpPuzzleProvider(
     override suspend fun fetch(
         width: Int,
         height: Int,
+        ownerSessionId: SessionId,
     ): GamePuzzle {
-        val response = call(uuidGenerator.generate(), width, height)
+        val response = call(uuidGenerator.generate(), width, height, ownerSessionId)
         if (!response.status.isSuccess()) {
             throw PuzzleProviderException.UpstreamError(response.status.value, response.bodyAsText())
         }
@@ -62,11 +65,13 @@ class HttpPuzzleProvider(
         puzzleId: UUID,
         width: Int,
         height: Int,
+        ownerSessionId: SessionId,
     ): HttpResponse =
         try {
             httpClient.get("$gridBaseUrl/v1/puzzles/$puzzleId") {
                 parameter("width", width)
                 parameter("height", height)
+                header("X-Session-Id", ownerSessionId.value)
             }
         } catch (cause: IOException) {
             throw PuzzleProviderException.UpstreamUnavailable(cause)

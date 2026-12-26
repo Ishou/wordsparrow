@@ -1275,6 +1275,7 @@ class LobbyWebSocketRouteTest {
                 override suspend fun fetch(
                     width: Int,
                     height: Int,
+                    ownerSessionId: SessionId,
                 ): GamePuzzle = puzzle
             }
         val createLobby = CreateLobbyUseCase(repo, clock)
@@ -1332,6 +1333,7 @@ class LobbyWebSocketRouteTest {
                     override suspend fun fetch(
                         width: Int,
                         height: Int,
+                        ownerSessionId: SessionId,
                     ): GamePuzzle = puzzle
                 }
             val createLobby = CreateLobbyUseCase(repo, clock)
@@ -1409,6 +1411,7 @@ class LobbyWebSocketRouteTest {
         override suspend fun fetch(
             width: Int,
             height: Int,
+            ownerSessionId: SessionId,
         ): GamePuzzle = SamplePuzzles.tiny()
     }
 

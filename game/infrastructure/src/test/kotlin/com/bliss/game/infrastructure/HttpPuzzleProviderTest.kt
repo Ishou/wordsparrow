@@ -12,6 +12,7 @@ import com.bliss.game.domain.DefinitionCell
 import com.bliss.game.domain.GameArrow
 import com.bliss.game.domain.Letter
 import com.bliss.game.domain.LetterCell
+import com.bliss.game.domain.SessionId
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandler
@@ -25,6 +26,7 @@ import java.io.IOException
 
 class HttpPuzzleProviderTest {
     private val baseUrl = "http://grid.test"
+    private val owner = SessionId("019186c5-d702-7b3a-a3d4-b40dc2d6d871")
     private val jsonHeaders = headersOf("Content-Type", "application/json")
 
     private fun jsonClient(handler: MockRequestHandler): HttpClient = HttpClient(MockEngine(handler))
@@ -34,7 +36,7 @@ class HttpPuzzleProviderTest {
     @Test
     fun `fetch happy path maps the wire response to a GamePuzzle`() =
         runTest {
-            val puzzle = providerOf { respond(canonical5x5Json, HttpStatusCode.OK, jsonHeaders) }.fetch(5, 5)
+            val puzzle = providerOf { respond(canonical5x5Json, HttpStatusCode.OK, jsonHeaders) }.fetch(5, 5, owner)
 
             assertThat(puzzle.title).isEqualTo("Petite grille")
             assertThat(puzzle.width).isEqualTo(5)
@@ -53,7 +55,7 @@ class HttpPuzzleProviderTest {
     fun `fetch preserves stacked DefinitionCells (mots-fleches corner) into one cell with both clues`() =
         runTest {
             val puzzle =
-                providerOf { respond(stacked5x5Json, HttpStatusCode.OK, jsonHeaders) }.fetch(5, 5)
+                providerOf { respond(stacked5x5Json, HttpStatusCode.OK, jsonHeaders) }.fetch(5, 5, owner)
 
             val defCells = puzzle.cells.filterIsInstance<DefinitionCell>()
             assertThat(defCells).hasSize(1)
@@ -63,13 +65,25 @@ class HttpPuzzleProviderTest {
         }
 
     @Test
+    fun `fetch names the owner's session so grid can keep recent clues out`() =
+        runTest {
+            var sent: String? = null
+            providerOf { request ->
+                sent = request.headers["X-Session-Id"]
+                respond(canonical5x5Json, HttpStatusCode.OK, jsonHeaders)
+            }.fetch(5, 5, owner)
+
+            assertThat(sent).isEqualTo(owner.value)
+        }
+
+    @Test
     fun `fetch sends width and height as query params`() =
         runTest {
             var capturedUrl: String? = null
             providerOf { request ->
                 capturedUrl = request.url.toString()
                 respond(canonical5x5Json, HttpStatusCode.OK, jsonHeaders)
-            }.fetch(width = 7, height = 7)
+            }.fetch(width = 7, height = 7, ownerSessionId = owner)
 
             val url = checkNotNull(capturedUrl)
             assertThat(url).contains("width=7")
@@ -83,7 +97,7 @@ class HttpPuzzleProviderTest {
             val problem = """{"type":"https://bliss.example/errors/puzzle-generation-failed","status":422}"""
             val ex =
                 assertThrows<PuzzleProviderException.UpstreamError> {
-                    providerOf { respond(problem, HttpStatusCode.UnprocessableEntity, jsonHeaders) }.fetch(5, 5)
+                    providerOf { respond(problem, HttpStatusCode.UnprocessableEntity, jsonHeaders) }.fetch(5, 5, owner)
                 }
             assertThat(ex.status).isEqualTo(422)
             assertThat(ex.body).contains("puzzle-generation-failed")
@@ -94,7 +108,7 @@ class HttpPuzzleProviderTest {
         runTest {
             val ex =
                 assertThrows<PuzzleProviderException.UpstreamUnavailable> {
-                    providerOf { throw IOException("connection refused") }.fetch(5, 5)
+                    providerOf { throw IOException("connection refused") }.fetch(5, 5, owner)
                 }
             assertThat(ex.cause).isNotNull().isInstanceOf(IOException::class)
         }
@@ -103,7 +117,7 @@ class HttpPuzzleProviderTest {
     fun `malformed JSON raises UpstreamMalformed`() =
         runTest {
             assertThrows<PuzzleProviderException.UpstreamMalformed> {
-                providerOf { respond("not-json-at-all", HttpStatusCode.OK, jsonHeaders) }.fetch(5, 5)
+                providerOf { respond("not-json-at-all", HttpStatusCode.OK, jsonHeaders) }.fetch(5, 5, owner)
             }
         }
 
@@ -113,7 +127,7 @@ class HttpPuzzleProviderTest {
         runTest {
             val brokenJson = canonical5x5Json.replaceFirst("\"Petite grille\"", "\"\"")
             assertThrows<PuzzleProviderException.UpstreamMalformed> {
-                providerOf { respond(brokenJson, HttpStatusCode.OK, jsonHeaders) }.fetch(5, 5)
+                providerOf { respond(brokenJson, HttpStatusCode.OK, jsonHeaders) }.fetch(5, 5, owner)
             }
         }
 
