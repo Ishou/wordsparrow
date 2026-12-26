@@ -31,6 +31,7 @@ const puzzleRepository: PuzzleRepository = {
 const emptyStore: SoloEntriesStore = {
   load: () => [],
   save: () => {},
+  readTogether: (read) => read(),
   loadLockedCells: () => [],
   lockCell: () => {},
   loadHintsUsed: () => 0,

@@ -9,6 +9,7 @@ import {
   type SoloStorePayload,
 } from '@/application/progress';
 import {
+  batchSoloStore,
   loadSoloLocalUpdatedAt,
   loadSoloPayload,
   listSoloPuzzleIds,
@@ -55,6 +56,7 @@ function memBlobStore(
     replacePayload: (s, p, v) => {
       map.set(seedKey(s, p), v);
     },
+    batch: (_session, work) => work(),
     listPuzzleIds: (s) =>
       [...map.keys()]
         .filter((key) => key.startsWith(`${s}${SEP}`))
@@ -355,6 +357,38 @@ describe('ProgressSyncService — 409 conflict re-pull/re-merge/re-push', () => 
 });
 
 describe('ProgressSyncService — pullAndMergeAll', () => {
+  it('saves the device history once however many puzzles the account holds', async () => {
+    localStorage.clear();
+    const remotes: RemoteProgressEntry[] = Array.from({ length: 40 }, (_, i) => ({
+      puzzleId: `puzzle-${i}`,
+      payload: payload({ entries: [{ r: 0, c: i, l: 'A' }] }) as unknown as Record<string, unknown>,
+      updatedAt: T1,
+    }));
+    const service = createProgressSyncService({
+      client: fakeClient({ pullAll: remotes }),
+      blobStore: {
+        loadPayload: loadSoloPayload,
+        loadLocalUpdatedAt: loadSoloLocalUpdatedAt,
+        replacePayload: replaceSoloPayload,
+        listPuzzleIds: listSoloPuzzleIds,
+        batch: batchSoloStore,
+      },
+      getSessionId: () => SESSION,
+      pushPaceMs: 0,
+    });
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    try {
+      await service.pullAndMergeAll();
+      expect(setItem).toHaveBeenCalledTimes(1);
+      expect(loadSoloPayload(SESSION, 'puzzle-39').entries).toEqual([{ r: 0, c: 39, l: 'A' }]);
+      await service.pullAndMergeAll();
+      expect(setItem).toHaveBeenCalledTimes(1);
+    } finally {
+      setItem.mockRestore();
+      localStorage.clear();
+    }
+  });
+
   it('merges remote entries into local and pushes the union back', async () => {
     const remoteEntry: RemoteProgressEntry = {
       puzzleId: PUZZLE,
@@ -683,6 +717,7 @@ describe('ProgressSyncService — pullAndMergeOne (per-grid open)', () => {
       loadPayload: loadSoloPayload,
       loadLocalUpdatedAt: loadSoloLocalUpdatedAt,
       replacePayload: replaceSoloPayload,
+      batch: batchSoloStore,
       listPuzzleIds: listSoloPuzzleIds,
     };
     const T1_5 = '2026-06-28T10:30:00.000Z';

@@ -45,6 +45,7 @@ const emptyPage: DailySummariesPage = { items: [], hasMore: false };
 const soloStore: SoloEntriesStore = {
   load: () => [],
   save: () => {},
+  readTogether: (read: () => unknown) => read(),
   loadLockedCells: () => [],
   lockCell: () => {},
   loadHintsUsed: () => 0,

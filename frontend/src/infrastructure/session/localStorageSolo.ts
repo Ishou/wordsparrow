@@ -57,7 +57,29 @@ function migrateLegacyOnce(sessionId: string): void {
 // The calendar reads every daily in one pass; comparing the raw text skips the re-parse and still sees writes from other tabs.
 let lastParsed: { readonly raw: string; readonly store: Readonly<SoloStore> } | null = null;
 
+interface Batch {
+  readonly sessionId: string;
+  store: Readonly<SoloStore>;
+  changed: boolean;
+}
+
+let batch: Batch | null = null;
+
+/** Runs `work` against one read of the store and saves its changes in one write; `work` must be synchronous. */
+export function batchSoloStore<T>(sessionId: string, work: () => T): T {
+  if (batch !== null) return work();
+  const current: Batch = { sessionId, store: readStore(sessionId), changed: false };
+  batch = current;
+  try {
+    return work();
+  } finally {
+    batch = null;
+    if (current.changed) writeStore(sessionId, current.store);
+  }
+}
+
 function readStore(sessionId: string): Readonly<SoloStore> {
+  if (batch?.sessionId === sessionId) return batch.store;
   migrateLegacyOnce(sessionId);
   try {
     const raw = globalThis.localStorage?.getItem(keyFor(sessionId));
@@ -74,9 +96,15 @@ function readStore(sessionId: string): Readonly<SoloStore> {
   return {};
 }
 
-function writeStore(sessionId: string, store: SoloStore): void {
+function writeStore(sessionId: string, store: Readonly<SoloStore>): void {
+  if (batch?.sessionId === sessionId) {
+    batch.store = store;
+    batch.changed = true;
+    return;
+  }
   try {
     const raw = JSON.stringify(store);
+    if (raw === lastParsed?.raw && globalThis.localStorage?.getItem(keyFor(sessionId)) === raw) return;
     globalThis.localStorage?.setItem(keyFor(sessionId), raw);
     lastParsed = { raw, store };
   } catch {
