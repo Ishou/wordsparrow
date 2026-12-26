@@ -99,6 +99,17 @@ class LoadOrGeneratePuzzleUseCaseCooldownTest {
         assertThat(tracker.snapshotCalls.size >= 2).isTrue()
     }
 
+    @Test
+    fun `a session whose every clue is on cooldown still gets a grid`() {
+        val everyClue = (2..5).flatMap { SmallTestRepository.findByLength(it) }.flatMap { w -> w.clues.map { ClueId(w.text, it.text) } }
+        val exhausted =
+            object : ClueCooldownRepository by TrackingCooldownRepo() {
+                override fun snapshot(bucketId: UUID) = ClueCooldownRepository.Snapshot(1L, everyClue.toSet())
+            }
+        val (useCase, _) = newUseCase(cooldownRepository = exhausted)
+        assertThat(useCase.execute(puzzleId, sessionId = sessionId)).isNotNull()
+    }
+
     /** In-memory [ClueCooldownRepository] fake that records call order for assertion. */
     private class TrackingCooldownRepo : ClueCooldownRepository {
         val snapshotCalls = mutableListOf<UUID>()

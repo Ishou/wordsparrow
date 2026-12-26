@@ -72,6 +72,14 @@ class InMemoryClueCooldownRepositoryTest {
     }
 
     @Test
+    fun `recordGeneration drops the rows whose cooldown has ended`() {
+        val r = InMemoryClueCooldownRepository(randomCooldown = { 1 })
+        val sid = UUID.randomUUID()
+        repeat(3) { r.recordGeneration(sid, listOf(ClueId("MOT$it", "x")), rollMaxInclusive = 1) }
+        assertThat(r.deleteBySession(sid)).isEqualTo(1)
+    }
+
+    @Test
     fun `delete by session removes counter and rows`() {
         val repo = InMemoryClueCooldownRepository(randomCooldown = { 5 })
         repo.recordGeneration(sessionId, listOf(ClueId("EST", "x"), ClueId("FE", "y")), rollMaxInclusive = 8)

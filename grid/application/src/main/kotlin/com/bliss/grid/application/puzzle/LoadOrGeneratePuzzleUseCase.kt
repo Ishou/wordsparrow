@@ -49,11 +49,10 @@ class LoadOrGeneratePuzzleUseCase(
             val policy =
                 if (cooldownActive) ClueCooldownPolicy.fromSet(onCooldownBefore) else ClueCooldownPolicy.Inert
             val grid =
-                generatePuzzle.execute(
-                    width = width,
-                    height = height,
-                    cooldownPolicy = policy,
-                ) ?: return@getOrCompute null
+                generatePuzzle.execute(width = width, height = height, cooldownPolicy = policy)
+                    // A repeated clue beats no grid at all.
+                    ?: onCooldownBefore.takeIf { it.isNotEmpty() }?.let { generatePuzzle.execute(width = width, height = height) }
+                    ?: return@getOrCompute null
 
             if (cooldownActive) {
                 val usedClues = grid.placements.map { ClueId(it.word.text, it.chosenClue.text) }
@@ -64,9 +63,8 @@ class LoadOrGeneratePuzzleUseCase(
                         rollMaxInclusive = cooldownMax,
                     )
                 // event=clue_cooldown_recorded — observable via SigNoz log queries.
-                // fallback_count counts placements whose chosen clue was on
-                // cooldown coming in — i.e. the picker had no fresh alternate
-                // and fell back to the existing uniform-random branch.
+                // fallback_count is non-zero only when no grid could be filled
+                // without clues on cooldown.
                 val fallbackCount = usedClues.count { it in onCooldownBefore }
                 log.info(
                     "event=clue_cooldown_recorded bucket_id={} clue_count={} fallback_count={} new_seq={} roll_max={}",

@@ -42,6 +42,7 @@ class InMemoryClueCooldownRepository(
             "rollMaxInclusive must be >= 1, was $rollMaxInclusive"
         }
         val newSeq = counters.computeIfAbsent(bucketId) { AtomicLong(0L) }.incrementAndGet()
+        rows[bucketId]?.values?.removeIf { it.cooldownUntilSeq <= newSeq }
         if (usedClues.isNotEmpty()) {
             val sessionRows = rows.computeIfAbsent(bucketId) { ConcurrentHashMap() }
             for (clue in usedClues) {

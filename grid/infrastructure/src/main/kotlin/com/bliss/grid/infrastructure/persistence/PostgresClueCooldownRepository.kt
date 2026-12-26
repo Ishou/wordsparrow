@@ -39,6 +39,7 @@ class PostgresClueCooldownRepository(
             conn.autoCommit = false
             try {
                 val newSeq = bumpCounter(conn, bucketId)
+                deleteExpired(conn, bucketId, newSeq)
                 if (usedClues.isNotEmpty()) {
                     upsertCooldownRows(conn, bucketId, usedClues, newSeq, rollMaxInclusive)
                 }
@@ -130,6 +131,18 @@ class PostgresClueCooldownRepository(
                     rs.getLong("generation_seq")
                 }
             }
+
+    private fun deleteExpired(
+        conn: Connection,
+        bucketId: UUID,
+        currentSeq: Long,
+    ) {
+        conn.prepareStatement("DELETE FROM clue_cooldown WHERE session_id = ? AND cooldown_until_seq <= ?").use { stmt ->
+            stmt.setObject(1, bucketId)
+            stmt.setLong(2, currentSeq)
+            stmt.executeUpdate()
+        }
+    }
 
     private fun upsertCooldownRows(
         conn: Connection,

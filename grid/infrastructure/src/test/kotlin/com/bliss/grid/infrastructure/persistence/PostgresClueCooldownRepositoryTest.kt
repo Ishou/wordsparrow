@@ -117,6 +117,14 @@ class PostgresClueCooldownRepositoryTest {
     }
 
     @Test
+    fun `recordGeneration drops the rows whose cooldown has ended`() {
+        val r = repo(rolledN = 1)
+        val sid = UUID.randomUUID()
+        repeat(3) { r.recordGeneration(sid, listOf(ClueId("MOT$it", "x")), rollMaxInclusive = 1) }
+        assertThat(r.deleteBySession(sid)).isEqualTo(1)
+    }
+
+    @Test
     fun `deleteBySession removes counter and rows and returns count`() {
         val r = repo(rolledN = 5)
         val sid = UUID.randomUUID()
