@@ -21,6 +21,46 @@ describe('localStorageSolo', () => {
     window.localStorage.clear();
   });
 
+  describe('parsed store reuse', () => {
+    it('parses the stored text once across many reads', async () => {
+      const { loadSoloEntries, loadSoloLockedCells } = await loadFresh();
+      window.localStorage.setItem(KEY, JSON.stringify({ [PUZZLE_A]: { entries: [{ r: 0, c: 0, l: 'A' }] } }));
+      const parse = vi.spyOn(JSON, 'parse');
+      try {
+        for (let i = 0; i < 50; i += 1) {
+          expect(loadSoloEntries(SESSION, PUZZLE_A)).toHaveLength(1);
+          expect(loadSoloLockedCells(SESSION, PUZZLE_B)).toEqual([]);
+        }
+        expect(parse).toHaveBeenCalledTimes(1);
+      } finally {
+        parse.mockRestore();
+      }
+    });
+
+    it('sees progress another tab wrote', async () => {
+      const { loadSoloEntries, saveSoloLetter } = await loadFresh();
+      saveSoloLetter(SESSION, PUZZLE_A, 0, 0, 'A');
+      window.localStorage.setItem(KEY, JSON.stringify({ [PUZZLE_A]: { entries: [{ r: 0, c: 0, l: 'Z' }] } }));
+      expect(loadSoloEntries(SESSION, PUZZLE_A)).toEqual([{ row: 0, column: 0, letter: 'Z' }]);
+    });
+
+    it('does not report a letter the browser refused to store', async () => {
+      const { loadSoloEntries, saveSoloLetter } = await loadFresh();
+      saveSoloLetter(SESSION, PUZZLE_A, 0, 0, 'A');
+      const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('quota');
+      });
+      try {
+        saveSoloLetter(SESSION, PUZZLE_A, 0, 1, 'B');
+        saveSoloLetter(SESSION, PUZZLE_B, 0, 0, 'C');
+      } finally {
+        setItem.mockRestore();
+      }
+      expect(loadSoloEntries(SESSION, PUZZLE_A)).toEqual([{ row: 0, column: 0, letter: 'A' }]);
+      expect(loadSoloEntries(SESSION, PUZZLE_B)).toEqual([]);
+    });
+  });
+
   describe('loadSoloEntries', () => {
     it('returns an empty array when nothing has been stored', async () => {
       const { loadSoloEntries } = await loadFresh();
