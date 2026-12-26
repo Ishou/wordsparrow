@@ -71,3 +71,11 @@ jobs:
           done
           kubectl -n wordsparrow logs "job/$JOB" --all-containers || true
           [ "$state" = "1/" ]
+
+      # A job that hits its deadline loses its pod and its log, so the events are what is left.
+      - name: Show why it failed
+        if: failure()
+        run: |
+          kubectl -n wordsparrow get jobs,pods -l app.kubernetes.io/name=backup-check -o wide
+          kubectl -n wordsparrow describe pods -l app.kubernetes.io/name=backup-check
+          kubectl -n wordsparrow get events --sort-by=.lastTimestamp | grep -E 'backup-freshness|restore-check' | tail -50
