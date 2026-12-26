@@ -56,7 +56,7 @@ ADR-0030  infra/observability/values.yaml                   oauth2Proxy.image.ta
 ADR-0031  grid/domain/src/**/generation/ClueCooldown*       Clue cooldown ports/policy: per-session seq TTL; the daily bucket is retired for a calendar window (2026-07-19 amendment)
 ADR-0031  grid/application/src/**/puzzle/DailyClueRecurrence.kt  Daily clue recurrence: forbid stored-neighbor pairs within a random 5..10-day window (2026-07-19 amendment, replaces the daily seq TTL)
 ADR-0031  grid/application/src/**/puzzle/EnsureUpcomingDailiesUseCase.kt  Daily pre-gen sources the recurrence window from stored neighbor grids, not the DAILY_SCOPE_ID counter (2026-07-19 amendment)
-ADR-0031  grid/application/src/**/puzzle/LoadOrGeneratePuzzleUseCase.kt   Per-session clue cooldown on GET puzzle: seq TTL bucket keyed by X-Session-Id (unchanged by the 2026-07-19 amendment)
+ADR-0031  grid/application/src/**/puzzle/LoadOrGeneratePuzzleUseCase.kt   Per-session clue cooldown on GET puzzle: seq TTL bucket keyed by X-Session-Id; regenerates without the cooldown when it blocks every fill
 ADR-0033  frontend/src/**/otel/**                  Frontend OTel public ingest; emits traceparent/tracestate
 ADR-0033  frontend/src/infrastructure/api/**       Browser SDK adds traceparent to every cross-origin fetch
 ADR-0034  */api/src/**/Module.kt                   CORS: allowHeaders { true } (wildcard predicate)

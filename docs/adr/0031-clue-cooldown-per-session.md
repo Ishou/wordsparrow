@@ -76,8 +76,10 @@ the picker writes a row keyed by `(bucket_id, word_text, clue_text)`
 with `cooldown_until_seq = current_seq + rand(1..X)`. On the next
 generation for the same bucket, the picker reads the bucket's snapshot
 (rows with `cooldown_until_seq > current_seq`) and filters those clues
-out. If every fitting clue for a word is on cooldown, the picker falls
-back to the existing uniform-random behavior so generation never fails.
+out. If every fitting clue for a word is on cooldown, the word is refused for
+that grid. If no grid can be filled that way, `LoadOrGeneratePuzzleUseCase`
+generates again with `ClueCooldownPolicy.Inert`: a repeated clue beats no
+grid. Each generation also deletes the bucket's expired rows.
 
 ### Default for X (max cooldown)
 

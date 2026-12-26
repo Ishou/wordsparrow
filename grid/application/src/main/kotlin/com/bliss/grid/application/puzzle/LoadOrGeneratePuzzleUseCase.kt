@@ -62,9 +62,7 @@ class LoadOrGeneratePuzzleUseCase(
                         usedClues = usedClues,
                         rollMaxInclusive = cooldownMax,
                     )
-                // event=clue_cooldown_recorded — observable via SigNoz log queries.
-                // fallback_count is non-zero only when no grid could be filled
-                // without clues on cooldown.
+                // fallback_count is non-zero only when no grid could be filled without clues on cooldown.
                 val fallbackCount = usedClues.count { it in onCooldownBefore }
                 log.info(
                     "event=clue_cooldown_recorded bucket_id={} clue_count={} fallback_count={} new_seq={} roll_max={}",
