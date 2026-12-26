@@ -124,6 +124,10 @@ Planned shape (will be re-validated when PR-F.2 lands):
   `@opentelemetry/instrumentation-user-interaction`.
 - `W3CTraceContextPropagator` so the `traceparent` header propagates
   to grid/game APIs and joins with backend spans.
+  *Amended 2026-12-26:* only sampled spans propagate. A custom header
+  forces a CORS preflight on every cross-origin read, a full round trip
+  spent on traces the browser never exports. Unsampled reads carry no
+  `traceparent`, so the backend samples them as its own root traces.
 - Service name: `frontend`. `bounded_context: ui` resource attribute
   to mirror the backend's MDC tagging.
 - No-op when `VITE_OTEL_OTLP_ENDPOINT` is empty (dev / preview /
