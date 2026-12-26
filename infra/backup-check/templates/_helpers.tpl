@@ -22,6 +22,7 @@ spec:
       resources: {{- toYaml .Values.resources | nindent 8 }}
       env:
         - {name: HOME, value: /tmp}
+        - {name: NAMESPACE, value: {{ .Release.Namespace | quote }}}
         - {name: MAX_AGE_HOURS, value: {{ .Values.freshness.maxAgeHours | quote }}}
         - name: CLUSTERS
           value: {{ range $i, $db := .Values.restore.databases }}{{ if $i }} {{ end }}{{ $db.cluster }}{{ end }}
