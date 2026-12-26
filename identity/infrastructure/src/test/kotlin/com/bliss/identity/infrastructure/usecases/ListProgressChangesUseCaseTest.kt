@@ -90,4 +90,15 @@ class ListProgressChangesUseCaseTest {
             clock.set(now.plusSeconds(60))
             assertThat(list(list(next).next).items).isEmpty()
         }
+
+    @Test
+    fun `settle cap still applies when the page has more data`() =
+        runTest {
+            write(now.minusSeconds(4))
+            write(now.minusSeconds(3))
+
+            val next = list(limit = 1).next
+            val late = write(now.minusSeconds(4).minusMillis(500))
+            assertThat(late in list(next, limit = 10).items.map { it.puzzleId }).isTrue()
+        }
 }

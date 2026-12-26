@@ -36,7 +36,7 @@ class ListProgressChangesUseCase(
         val items = found.take(limit)
         val last = items.lastOrNull()?.let { ProgressPosition(it.updatedAt, it.puzzleId) } ?: after
         val hasMore = found.size > limit
-        val next = if (hasMore || last.updatedAt <= settled) last else ProgressPosition(settled, ProgressPosition.START.puzzleId)
+        val next = if (last.updatedAt <= settled) last else ProgressPosition(settled, ProgressPosition.START.puzzleId)
         return ProgressChanges(items, next, hasMore)
     }
 }
