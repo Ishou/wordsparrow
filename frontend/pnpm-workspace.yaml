@@ -42,12 +42,8 @@ minimumReleaseAgeExclude:
   [
     # Renovate security update: tmp@0.2.7
     tmp@0.2.7,
-    # Renovate security update: fast-uri@3.1.8
-    fast-uri@3.1.8,
     # Renovate security update: postcss@8.5.25
     postcss@8.5.25,
     # Renovate security update: vitest@4.1.11
-    vitest@4.1.11,
-    # Renovate security update: undici@7.29.0 || 7.29.1
-    undici@7.29.0 || 7.29.1
+    vitest@4.1.11
   ]
