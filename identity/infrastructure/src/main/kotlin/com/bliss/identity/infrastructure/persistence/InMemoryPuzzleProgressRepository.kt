@@ -1,5 +1,6 @@
 package com.bliss.identity.infrastructure.persistence
 
+import com.bliss.identity.application.ports.ProgressPosition
 import com.bliss.identity.application.ports.ProgressRepository
 import com.bliss.identity.application.ports.UpsertOutcome
 import com.bliss.identity.domain.progress.PuzzleId
@@ -18,6 +19,16 @@ class InMemoryPuzzleProgressRepository : ProgressRepository {
         userId: UserId,
         puzzleId: PuzzleId,
     ): PuzzleProgress? = rows[userId to puzzleId]
+
+    override suspend fun findChangedAfter(
+        userId: UserId,
+        after: ProgressPosition,
+        limit: Int,
+    ): List<PuzzleProgress> =
+        findByUser(userId)
+            .sortedWith(compareBy({ it.updatedAt }, { it.puzzleId.toString() }))
+            .filter { it.updatedAt > after.updatedAt || (it.updatedAt == after.updatedAt && "${it.puzzleId}" > "${after.puzzleId}") }
+            .take(limit)
 
     override suspend fun countByUser(userId: UserId): Int = rows.keys.count { it.first == userId }
 

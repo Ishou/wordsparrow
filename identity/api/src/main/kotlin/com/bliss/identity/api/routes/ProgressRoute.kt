@@ -7,8 +7,11 @@ import com.bliss.identity.api.dto.ProgressUpdateRequest
 import com.bliss.identity.api.dto.ProgressWriteResultDto
 import com.bliss.identity.application.usecases.GetProgressQuery
 import com.bliss.identity.application.usecases.GetProgressUseCase
+import com.bliss.identity.application.usecases.ListProgressChangesQuery
+import com.bliss.identity.application.usecases.ListProgressChangesUseCase
 import com.bliss.identity.application.usecases.ListProgressQuery
 import com.bliss.identity.application.usecases.ListProgressUseCase
+import com.bliss.identity.application.usecases.MAX_PROGRESS_PAGE
 import com.bliss.identity.application.usecases.PutProgressCommand
 import com.bliss.identity.application.usecases.PutProgressError
 import com.bliss.identity.application.usecases.PutProgressUseCase
@@ -30,11 +33,29 @@ import java.time.format.DateTimeParseException
 
 fun Route.listProgress(
     listProgress: ListProgressUseCase,
+    listChanges: ListProgressChangesUseCase,
     whoAmI: WhoAmIUseCase,
     json: Json = PROGRESS_JSON,
 ) {
     get("/v1/users/me/progress") {
         val auth = call.authenticated(whoAmI) ?: return@get
+        val cursor = call.request.queryParameters["cursor"]
+        val limit = call.request.queryParameters["limit"]
+        if (cursor != null || limit != null) {
+            val after = cursor?.let { ProgressCursor.decodeOrNull(it) }
+            if (cursor != null && after == null) {
+                return@get call.problem(json, HttpStatusCode.BadRequest, "invalid_cursor", "cursor is not one this API returned.")
+            }
+            val size = if (limit == null) MAX_PROGRESS_PAGE else limit.toIntOrNull()
+            if (size == null || size !in 1..MAX_PROGRESS_PAGE) {
+                return@get call.problem(json, HttpStatusCode.BadRequest, "invalid_limit", "limit must be 1 to $MAX_PROGRESS_PAGE.")
+            }
+            val page = listChanges.execute(ListProgressChangesQuery(auth.userId, after, size))
+            return@get call.respond(
+                HttpStatusCode.OK,
+                ProgressListDto(page.items.map { it.toEntryDto(json) }, ProgressCursor.encode(page.next), page.hasMore),
+            )
+        }
         val items =
             listProgress
                 .execute(ListProgressQuery(userId = auth.userId))

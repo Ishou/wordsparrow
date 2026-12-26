@@ -13,6 +13,7 @@ import com.bliss.identity.application.usecases.CompleteProviderLinkUseCase
 import com.bliss.identity.application.usecases.DeleteUserUseCase
 import com.bliss.identity.application.usecases.GetMeUseCase
 import com.bliss.identity.application.usecases.GetProgressUseCase
+import com.bliss.identity.application.usecases.ListProgressChangesUseCase
 import com.bliss.identity.application.usecases.ListProgressUseCase
 import com.bliss.identity.application.usecases.LogoutAllUseCase
 import com.bliss.identity.application.usecases.LogoutUseCase
@@ -59,6 +60,7 @@ class Wiring private constructor(
     private val _updateMe: UpdateMeUseCase?,
     private val _deleteUser: DeleteUserUseCase?,
     private val _listProgress: ListProgressUseCase?,
+    private val _listProgressChanges: ListProgressChangesUseCase?,
     private val _getProgress: GetProgressUseCase?,
     private val _putProgress: PutProgressUseCase?,
     private val _callbackDispatcher: CallbackDispatcher?,
@@ -94,6 +96,7 @@ class Wiring private constructor(
     internal val updateMeOrNull: UpdateMeUseCase? get() = _updateMe
     internal val deleteUserOrNull: DeleteUserUseCase? get() = _deleteUser
     internal val listProgressOrNull: ListProgressUseCase? get() = _listProgress
+    internal val listProgressChangesOrNull: ListProgressChangesUseCase? get() = _listProgressChanges
     internal val getProgressOrNull: GetProgressUseCase? get() = _getProgress
     internal val putProgressOrNull: PutProgressUseCase? get() = _putProgress
     internal val callbackDispatcherOrNull: CallbackDispatcher? get() = _callbackDispatcher
@@ -249,6 +252,7 @@ class Wiring private constructor(
                 _updateMe = UpdateMeUseCase(users, renamedBroadcaster, clock),
                 _deleteUser = DeleteUserUseCase(users, deletedBroadcaster, clock),
                 _listProgress = ListProgressUseCase(progress),
+                _listProgressChanges = ListProgressChangesUseCase(progress, clock),
                 _getProgress = GetProgressUseCase(progress),
                 _putProgress = PutProgressUseCase(progress, clock),
                 _callbackDispatcher = callbackDispatcher,
@@ -269,6 +273,7 @@ class Wiring private constructor(
             updateMe: UpdateMeUseCase? = null,
             deleteUser: DeleteUserUseCase? = null,
             listProgress: ListProgressUseCase? = null,
+            listProgressChanges: ListProgressChangesUseCase? = null,
             getProgress: GetProgressUseCase? = null,
             putProgress: PutProgressUseCase? = null,
             callbackDispatcher: CallbackDispatcher? = null,
@@ -287,6 +292,7 @@ class Wiring private constructor(
                 _updateMe = updateMe,
                 _deleteUser = deleteUser,
                 _listProgress = listProgress,
+                _listProgressChanges = listProgressChanges,
                 _getProgress = getProgress,
                 _putProgress = putProgress,
                 _callbackDispatcher = callbackDispatcher,

@@ -1,5 +1,6 @@
 package com.bliss.identity.infrastructure.persistence
 
+import com.bliss.identity.application.ports.ProgressPosition
 import com.bliss.identity.application.ports.ProgressRepository
 import com.bliss.identity.application.ports.UpsertOutcome
 import com.bliss.identity.domain.progress.PuzzleId
@@ -42,6 +43,25 @@ class PostgresPuzzleProgressRepository(
                     stmt.setObject(1, userId.value)
                     stmt.setObject(2, puzzleId.value)
                     stmt.executeQuery().use { rs -> if (rs.next()) rs.toProgress(userId) else null }
+                }
+            }
+        }
+
+    override suspend fun findChangedAfter(
+        userId: UserId,
+        after: ProgressPosition,
+        limit: Int,
+    ): List<PuzzleProgress> =
+        withContext(Dispatchers.IO) {
+            dataSource.connection.use { conn ->
+                conn.prepareStatement(SELECT_CHANGED_SQL).use { stmt ->
+                    stmt.setObject(1, userId.value)
+                    stmt.setObject(2, after.updatedAt.atOffset(ZoneOffset.UTC))
+                    stmt.setObject(3, after.puzzleId.value)
+                    stmt.setInt(4, limit)
+                    stmt.executeQuery().use { rs ->
+                        buildList { while (rs.next()) add(rs.toProgress(userId)) }
+                    }
                 }
             }
         }
@@ -103,6 +123,9 @@ class PostgresPuzzleProgressRepository(
             "SELECT puzzle_id, payload, updated_at FROM puzzle_progress WHERE user_id = ?"
         private const val SELECT_ONE_SQL =
             "SELECT puzzle_id, payload, updated_at FROM puzzle_progress WHERE user_id = ? AND puzzle_id = ?"
+        private const val SELECT_CHANGED_SQL =
+            "SELECT puzzle_id, payload, updated_at FROM puzzle_progress " +
+                "WHERE user_id = ? AND (updated_at, puzzle_id) > (?, ?) ORDER BY updated_at, puzzle_id LIMIT ?"
         private const val COUNT_BY_USER_SQL =
             "SELECT COUNT(*) FROM puzzle_progress WHERE user_id = ?"
         private const val UPSERT_SQL =

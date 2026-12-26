@@ -4,6 +4,7 @@ import com.bliss.identity.domain.progress.PuzzleId
 import com.bliss.identity.domain.progress.PuzzleProgress
 import com.bliss.identity.domain.user.UserId
 import java.time.Instant
+import java.util.UUID
 
 // Outcome of a conditional upsert: the adapter enforces optimistic concurrency atomically in SQL (ADR-0075).
 sealed interface UpsertOutcome {
@@ -12,6 +13,16 @@ sealed interface UpsertOutcome {
     ) : UpsertOutcome
 
     data object Conflict : UpsertOutcome
+}
+
+// Place in a user's change list, ordered by write time then puzzle (ADR-0126).
+data class ProgressPosition(
+    val updatedAt: Instant,
+    val puzzleId: PuzzleId,
+) {
+    companion object {
+        val START = ProgressPosition(Instant.EPOCH, PuzzleId(UUID(0, 0)))
+    }
 }
 
 interface ProgressRepository {
@@ -27,6 +38,13 @@ interface ProgressRepository {
         progress: PuzzleProgress,
         expectedUpdatedAt: Instant?,
     ): UpsertOutcome
+
+    // Oldest change first, strictly after the position.
+    suspend fun findChangedAfter(
+        userId: UserId,
+        after: ProgressPosition,
+        limit: Int,
+    ): List<PuzzleProgress>
 
     suspend fun countByUser(userId: UserId): Int
 }
