@@ -47,8 +47,9 @@ all grids once and keeps their counts in memory. The `storage` event refreshes
 other tabs.
 
 The old single value is split on first run and removed only after every grid has
-been written. If storage is full, finished grids that the account already holds
-are dropped first, oldest first.
+been written. If storage is full, the rest stays in the old value for a later
+visit. Finished grids are never dropped to make room: they would show as not
+played. The limit is far away, at about 3,700 finished grids.
 
 ### 3. Each cell carries its own time
 
@@ -82,7 +83,8 @@ fields when they write, so an erasure can still come back while one is in use.
 `409` on `PUT` includes the stored entry, so a conflict takes one more request
 instead of two.
 
-The client keeps its cursor and the base time of each grid on the device. One
+The client keeps its cursor and the base times of the last 100 grids exchanged
+on the device; an older grid costs one extra request through the `409`. One
 engine replaces the per-screen pulls. It asks for changes at sign-in, at app
 start, when a grid opens, when the app becomes visible and when the network
 returns. It uploads a grid after a letter, lock, hint or restart, and when the
