@@ -252,11 +252,17 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Batch-pull all of the current user's solo puzzle progress.
-         * @description Returns every stored puzzle-progress entry for the authenticated
-         *     player in one call — the grilles archive needs the full set on load,
-         *     not one round-trip per puzzle. Returns an empty `items` array when the
-         *     player has stored nothing; never 404.
+         * List the current user's solo puzzle progress, in full or since a cursor.
+         * @description Without parameters, returns every stored puzzle-progress entry for the
+         *     authenticated player in one call.
+         *
+         *     With `cursor` or `limit`, returns one page of the entries changed since
+         *     the cursor, oldest change first, with `nextCursor` and `hasMore`
+         *     (ADR-0126). Start with `limit` alone, then pass the last `nextCursor`
+         *     received, including across visits. An entry can be returned more than
+         *     once, so clients must merge idempotently.
+         *
+         *     Returns an empty `items` array when there is nothing to send; never 404.
          */
         get: operations["listProgress"];
         put?: never;
@@ -285,9 +291,10 @@ export interface paths {
          * @description Upserts the player's progress for one puzzle and returns the
          *     server-stamped `updatedAt`. The server stores `payload` verbatim and
          *     never parses it (ADR-0075). When `baseUpdatedAt` is present and does
-         *     not match the row's current `updatedAt`, the push is rejected with 409
-         *     so the client can re-pull, re-merge, and re-push (optimistic
-         *     concurrency).
+         *     not match the row's current `updatedAt`, the push is rejected with 409,
+         *     which carries the stored entry so the client can re-merge and re-push
+         *     without another read (optimistic concurrency, ADR-0126). A write that
+         *     would exceed the account's progress quota is rejected with 403.
          */
         put: operations["putProgress"];
         post?: never;
@@ -346,6 +353,14 @@ export interface components {
         };
         ProgressList: {
             items: components["schemas"]["ProgressEntry"][];
+            /** @description Pass as `cursor` to get later changes. Present on every page, absent from the full set. */
+            nextCursor?: string;
+            /** @description True when another page is ready now. Present on every page, absent from the full set. */
+            hasMore?: boolean;
+        };
+        ProgressConflict: components["schemas"]["ProblemDetails"] & {
+            /** @description The stored entry; absent when the row no longer exists. */
+            current?: components["schemas"]["ProgressEntry"];
         };
         ProgressUpdate: {
             payload: {
@@ -711,14 +726,19 @@ export interface operations {
     };
     listProgress: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Opaque `nextCursor` from an earlier response. A malformed one is rejected with 400. */
+                cursor?: string;
+                /** @description Largest number of entries to return. Defaults to 200 when only `cursor` is given. */
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The authenticated user's full set of progress entries. */
+            /** @description The full set, or one page of changes when `cursor` or `limit` is given. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -727,6 +747,7 @@ export interface operations {
                     "application/json": components["schemas"]["ProgressList"];
                 };
             };
+            400: components["responses"]["ProblemDetails"];
             401: components["responses"]["ProblemDetails"];
         };
     };
@@ -782,8 +803,18 @@ export interface operations {
             };
             400: components["responses"]["ProblemDetails"];
             401: components["responses"]["ProblemDetails"];
-            409: components["responses"]["ProblemDetails"];
+            403: components["responses"]["ProblemDetails"];
+            /** @description The stored entry changed since `baseUpdatedAt`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProgressConflict"];
+                };
+            };
             413: components["responses"]["ProblemDetails"];
+            429: components["responses"]["ProblemDetails"];
         };
     };
 }

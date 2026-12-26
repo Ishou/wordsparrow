@@ -334,21 +334,37 @@ paths:
   /v1/users/me/progress:
     get:
       operationId: listProgress
-      summary: Batch-pull all of the current user's solo puzzle progress.
+      summary: List the current user's solo puzzle progress, in full or since a cursor.
       description: |
-        Returns every stored puzzle-progress entry for the authenticated
-        player in one call — the grilles archive needs the full set on load,
-        not one round-trip per puzzle. Returns an empty `items` array when the
-        player has stored nothing; never 404.
+        Without parameters, returns every stored puzzle-progress entry for the
+        authenticated player in one call.
+
+        With `cursor` or `limit`, returns one page of the entries changed since
+        the cursor, oldest change first, with `nextCursor` and `hasMore`
+        (ADR-0126). Start with `limit` alone, then pass the last `nextCursor`
+        received, including across visits. An entry can be returned more than
+        once, so clients must merge idempotently.
+
+        Returns an empty `items` array when there is nothing to send; never 404.
       tags: [progress]
       security:
         - sessionCookie: []
+      parameters:
+        - in: query
+          name: cursor
+          description: Opaque `nextCursor` from an earlier response. A malformed one is rejected with 400.
+          schema: { type: string, minLength: 1, maxLength: 200 }
+        - in: query
+          name: limit
+          description: Largest number of entries to return. Defaults to 200 when only `cursor` is given.
+          schema: { type: integer, minimum: 1, maximum: 200 }
       responses:
         '200':
-          description: The authenticated user's full set of progress entries.
+          description: The full set, or one page of changes when `cursor` or `limit` is given.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ProgressList' }
+        '400': { $ref: '#/components/responses/ProblemDetails' }
         '401': { $ref: '#/components/responses/ProblemDetails' }
 
   /v1/users/me/progress/{puzzleId}:
@@ -378,9 +394,10 @@ paths:
         Upserts the player's progress for one puzzle and returns the
         server-stamped `updatedAt`. The server stores `payload` verbatim and
         never parses it (ADR-0075). When `baseUpdatedAt` is present and does
-        not match the row's current `updatedAt`, the push is rejected with 409
-        so the client can re-pull, re-merge, and re-push (optimistic
-        concurrency).
+        not match the row's current `updatedAt`, the push is rejected with 409,
+        which carries the stored entry so the client can re-merge and re-push
+        without another read (optimistic concurrency, ADR-0126). A write that
+        would exceed the account's progress quota is rejected with 403.
       tags: [progress]
       security:
         - sessionCookie: []
@@ -399,8 +416,14 @@ paths:
               schema: { $ref: '#/components/schemas/ProgressWriteResult' }
         '400': { $ref: '#/components/responses/ProblemDetails' }
         '401': { $ref: '#/components/responses/ProblemDetails' }
-        '409': { $ref: '#/components/responses/ProblemDetails' }
+        '403': { $ref: '#/components/responses/ProblemDetails' }
+        '409':
+          description: The stored entry changed since `baseUpdatedAt`.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProgressConflict' }
         '413': { $ref: '#/components/responses/ProblemDetails' }
+        '429': { $ref: '#/components/responses/ProblemDetails' }
 
 components:
   securitySchemes:
@@ -507,6 +530,22 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/ProgressEntry' }
+        nextCursor:
+          type: string
+          description: Pass as `cursor` to get later changes. Present on every page, absent from the full set.
+        hasMore:
+          type: boolean
+          description: True when another page is ready now. Present on every page, absent from the full set.
+
+    ProgressConflict:
+      allOf:
+        - $ref: '#/components/schemas/ProblemDetails'
+        - type: object
+          properties:
+            current:
+              description: The stored entry; absent when the row no longer exists.
+              allOf:
+                - $ref: '#/components/schemas/ProgressEntry'
 
     ProgressUpdate:
       type: object
