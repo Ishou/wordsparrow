@@ -54,9 +54,9 @@ describe('usePrefetchDailies', () => {
     expect(asked).toEqual(['2026-07-03', '2026-07-01']);
   });
 
-  it('carries on after one failure and gives up after two in a row', async () => {
+  it('carries on through several consecutive failures', async () => {
     const asked: Array<string | undefined> = [];
-    const failing = new Set(['2026-07-05', '2026-07-03', '2026-07-02']);
+    const failing = new Set(['2026-07-05', '2026-07-04', '2026-07-03']);
     const repository: PuzzleRepository = {
       ...recordingRepository().repository,
       fetchDaily: (date) => {
@@ -67,7 +67,7 @@ describe('usePrefetchDailies', () => {
     const dates = ['2026-07-05', '2026-07-04', '2026-07-03', '2026-07-02', '2026-07-01'];
     renderHook(() => usePrefetchDailies(repository, dates));
     await vi.advanceTimersByTimeAsync(1_000);
-    expect(asked).toEqual(dates.slice(0, 4));
+    expect(asked).toEqual(dates);
   });
 
   it('stops when the player leaves', async () => {
