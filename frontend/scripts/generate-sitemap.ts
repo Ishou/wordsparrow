@@ -11,9 +11,11 @@ import {
   SITE_BASE_URL,
   type IndexableRoute,
 } from '../src/ui/seo/routeManifest.ts';
+import { DAILY_PAGES_OG_IMAGE, dailyPagePath } from '../src/ui/seo/dailyPages.ts';
+import { publishedDays } from './dailyPageData.ts';
 
 export function renderSitemap(
-  routes: ReadonlyArray<IndexableRoute>,
+  routes: ReadonlyArray<Pick<IndexableRoute, 'path' | 'ogImagePath'>>,
   fallbackLastmod: string,
   lastmodForPath?: (path: string) => string,
 ): string {
@@ -55,9 +57,16 @@ function todayISODate(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const fallback = todayISODate();
-  const xml = renderSitemap(INDEXABLE_ROUTES, fallback, (path) => {
+  const days = await publishedDays({ apiUrl: process.env.DAILY_PAGES_API_URL });
+  const routes = [
+    ...INDEXABLE_ROUTES,
+    ...days.map((day) => ({ path: dailyPagePath(day), ogImagePath: DAILY_PAGES_OG_IMAGE })),
+  ];
+  const xml = renderSitemap(routes, fallback, (path) => {
+    const day = days.find((d) => dailyPagePath(d) === path);
+    if (day) return day;
     const file = ROUTE_TO_FILE[path];
     if (!file) return fallback;
     const fromGit = gitLastmod(file);
@@ -71,9 +80,12 @@ function main(): void {
   });
   const outPath = resolve(import.meta.dirname, '../dist/sitemap.xml');
   writeFileSync(outPath, xml, 'utf8');
-  console.warn(`[sitemap] wrote ${outPath} (${INDEXABLE_ROUTES.length} routes)`);
+  console.warn(`[sitemap] wrote ${outPath} (${routes.length} routes)`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  main();
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
 }

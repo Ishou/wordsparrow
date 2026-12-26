@@ -4,8 +4,9 @@ import type {
   PuzzleRepository,
 } from '@/application';
 import type { Puzzle } from '@/domain';
-import { createGridApiClient, type GridApiClient } from './client';
-import { apiPuzzleSummaryToDomain, apiPuzzleToDomain } from './mapper';
+// The `.ts` extensions let plain Node load this module from the daily pages build script.
+import { createGridApiClient, type GridApiClient } from './client.ts';
+import { apiPuzzleSummaryToDomain, apiPuzzleToDomain } from './mapper.ts';
 
 // HTTP adapter for the application-layer `PuzzleRepository` port. Wraps
 // `createGridApiClient` and the wire→domain mapper, lifting RFC 7807

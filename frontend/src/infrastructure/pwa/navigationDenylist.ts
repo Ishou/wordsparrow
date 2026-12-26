@@ -30,6 +30,7 @@ export const navigateFallbackDenylist: RegExp[] = [
   /^\/sitemap\.xml$/,
   /^\/third-party-licenses\.txt$/,
   ...PRERENDERED_ROUTE_PATHS.map((p) => new RegExp(`^${escapeRegExp(p)}/?(\\?.*)?$`)),
+  /^\/mots-fleches\//,
   /^\/lobby\//,
   /^\/join\//,
 ];

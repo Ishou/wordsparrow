@@ -30,6 +30,8 @@ import {
   NOINDEX_PRERENDER_ROUTES,
   PARAM_SHELL_ROUTES,
 } from '../src/ui/seo/routeManifest.ts';
+import { dailyPagePath, dailyPageTitle } from '../src/ui/seo/dailyPages.ts';
+import { fetchDailyPuzzle, publishedDays } from './dailyPageData.ts';
 import { noindexHead, type RouteHead } from '../src/ui/seo/buildHead.ts';
 
 const DIST = resolve(import.meta.dirname, '../dist');
@@ -155,7 +157,7 @@ type PuzzleStub = 'fixture' | 'hang';
 async function loadRoute(
   context: BrowserContext,
   baseUrl: string,
-  route: { path: string; title: string },
+  route: { path: string; title: string; puzzleBody?: string },
   puzzleStub: PuzzleStub,
 ): Promise<string> {
   const page = await context.newPage();
@@ -183,7 +185,7 @@ async function loadRoute(
         // /daily/list expects a `{items, hasMore}` envelope; puzzle-shaped body crashes the /grilles loader.
         const body = route_.request().url().includes('/v1/puzzles/daily/list')
           ? '{"items":[],"hasMore":false}'
-          : PUZZLE_FIXTURE_BODY;
+          : (route.puzzleBody ?? PUZZLE_FIXTURE_BODY);
         return route_.fulfill({ status: 200, contentType: 'application/json', body });
       });
     } else {
@@ -280,7 +282,7 @@ function injectShellHead(html: string, meta: { title: string; description: strin
 async function prerenderRoute(
   context: BrowserContext,
   baseUrl: string,
-  route: { path: string; title: string; outSlug?: string; description?: string },
+  route: { path: string; title: string; outSlug?: string; description?: string; puzzleBody?: string },
 ): Promise<PrerenderError | null> {
   try {
     let fullHtml = await loadRoute(context, baseUrl, route, 'fixture');
@@ -370,10 +372,18 @@ async function main(): Promise<void> {
     })),
   ];
   const errors: PrerenderError[] = [];
+  const dailyApiUrl = process.env.DAILY_PAGES_API_URL;
+  let dailyPages = 0;
   try {
     for (const route of allRoutes) {
       const err = await prerenderRoute(context, baseUrl, route);
       if (err) errors.push(err);
+    }
+    for (const day of await publishedDays({ apiUrl: dailyApiUrl })) {
+      const puzzleBody = await fetchDailyPuzzle(dailyApiUrl!, day);
+      const err = await prerenderRoute(context, baseUrl, { path: dailyPagePath(day), title: dailyPageTitle(day), puzzleBody });
+      if (err) errors.push(err);
+      dailyPages += 1;
     }
   } finally {
     await context.close();
@@ -386,7 +396,7 @@ async function main(): Promise<void> {
     for (const e of errors) console.error(`  - ${e.path}: ${e.reason}`);
     process.exit(1);
   }
-  console.warn(`[prerender] OK — ${allRoutes.length} routes`);
+  console.warn(`[prerender] OK — ${allRoutes.length} routes, ${dailyPages} daily pages`);
 }
 
 main().catch((err) => {
