@@ -63,10 +63,10 @@ function PlayLoadError() {
 
 function PlayRouteComponent() {
   const puzzle = Route.useLoaderData() as Puzzle | null;
-  const { puzzleRepository, puzzleSolver, soloEntriesStore, soundPlayer, soundStore, skipFilledStore, surveyClient } = Route.useRouteContext();
+  const { puzzleRepository, puzzleSolver, soloEntriesStore, soundPlayer, soundStore, skipFilledStore, surveyClient, analytics } = Route.useRouteContext();
   if (!puzzle) return <PlayUnavailable />;
   // Keyed: moving straight to another grid must not carry over the timer, entries or win state.
-  return <PlayScreen key={puzzle.id} puzzle={puzzle} puzzleRepository={puzzleRepository} puzzleSolver={puzzleSolver} soloEntriesStore={soloEntriesStore} soundPlayer={soundPlayer} soundStore={soundStore} skipFilledStore={skipFilledStore} surveyClient={surveyClient} reportSurface="daily" />;
+  return <PlayScreen key={puzzle.id} puzzle={puzzle} puzzleRepository={puzzleRepository} puzzleSolver={puzzleSolver} soloEntriesStore={soloEntriesStore} soundPlayer={soundPlayer} soundStore={soundStore} skipFilledStore={skipFilledStore} surveyClient={surveyClient} reportSurface="daily" analytics={analytics} />;
 }
 
 const pendingCss = css({

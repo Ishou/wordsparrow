@@ -18,13 +18,13 @@ interface CorrectionRepository {
         wouldEmptyWord: (active: List<ClueCorrection>) -> Boolean,
     ): GuardedRecord
 
-    /** Corrections the generation overlay must apply — recorded but not yet exported to the offline corpus. */
+    /** Corrections the generation overlay must apply — every one not reverted, exported or not, since a later corpus can bring the clue back. */
     fun active(): List<ClueCorrection>
 
     /** Backfill progress for [correctionId], or null when no such correction exists. */
     fun progress(correctionId: UUID): CorrectionProgress?
 
-    /** Active (not exported, not reverted) corrections to reverse: replace/forbid by [oldClueText], blocklist by folded [wordText] (ADR-0116). */
+    /** Active (not reverted) corrections to reverse: replace/forbid by [oldClueText], blocklist by folded [wordText] (ADR-0116). */
     fun findReversible(
         oldClueText: String,
         wordText: String?,

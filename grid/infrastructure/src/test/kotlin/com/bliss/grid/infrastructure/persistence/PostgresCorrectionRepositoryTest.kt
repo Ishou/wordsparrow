@@ -93,7 +93,7 @@ class PostgresCorrectionRepositoryTest {
     }
 
     @Test
-    fun `active returns non-exported corrections and omits exported ones`() {
+    fun `active keeps exported corrections so a regressed corpus stays corrected`() {
         val kept =
             repository.record(
                 ClueCorrection(ClueCorrection.Kind.REPLACE, oldClueText = "A", newClueText = "B"),
@@ -107,7 +107,7 @@ class PostgresCorrectionRepositoryTest {
         markExported(exported)
 
         val active = repository.active()
-        assertThat(active.map { it.oldClueText }).containsExactlyInAnyOrder("A")
+        assertThat(active.map { it.oldClueText }).containsExactlyInAnyOrder("A", "C")
         assertThat(repository.progress(kept)!!.kind).isEqualTo(ClueCorrection.Kind.REPLACE)
     }
 

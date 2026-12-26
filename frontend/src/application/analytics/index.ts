@@ -9,3 +9,5 @@ export const NOOP_ANALYTICS: AnalyticsPort = {
     /* noop */
   },
 };
+
+export * from './productEvents';

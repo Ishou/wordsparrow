@@ -4,8 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthClient, WhoAmIResult } from '@/application/auth';
 import type { BillingClient } from '@/application/billing';
 import { AuthProvider } from '@/ui/components/auth';
+import { CGV_VERSION } from '@/ui/v2/cgv';
 
 // AppShell pulls router primitives; stub them so the offer renders without a full router.
+const trackEvent = vi.fn();
 vi.mock('@tanstack/react-router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@tanstack/react-router')>();
   return {
@@ -17,6 +19,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
     ),
     useNavigate: () => vi.fn(),
     useRouteContext: () => ({
+      analytics: { trackEvent },
       authClient: { signInUrl: (provider: string, returnTo: string) => `https://auth.test/${provider}?return_to=${returnTo}` },
     }),
   };
@@ -77,6 +80,7 @@ const subscribeButton = () => screen.getByRole('button', { name: 'S’abonner' }
 const originalLocation = window.location;
 
 beforeEach(() => {
+  trackEvent.mockClear();
   Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
 });
 
@@ -103,6 +107,7 @@ describe('AbonnementOffer consent gate (ADR-0094)', () => {
       fireEvent.click(cta);
     });
     expect(assign).toHaveBeenCalledWith('https://auth.test/google?return_to=/abonnement');
+    expect(trackEvent.mock.calls).toEqual([['frontend', 'offer_viewed:v1', 'visitor=guest', undefined]]);
   });
 
   it('shows the récapitulatif before payment with price, first-charge date and renewal terms', () => {
@@ -162,11 +167,15 @@ describe('AbonnementOffer consent gate (ADR-0094)', () => {
     await waitFor(() =>
       expect(client.createCheckoutSession).toHaveBeenCalledWith('subscriber', 'monthly', {
         cgvAccepted: true,
-        cgvVersion: '1.0',
+        cgvVersion: CGV_VERSION,
         withdrawalWaiver: true,
       }),
     );
     expect(assign).toHaveBeenCalledWith('https://checkout.test/session/abc');
+    expect(trackEvent.mock.calls).toEqual([
+      ['frontend', 'offer_viewed:v1', 'visitor=signed_in', undefined],
+      ['frontend', 'checkout_started:v1', 'cadence=monthly', undefined],
+    ]);
   });
 
   it('announces the confirmation step to screen readers via a status region', async () => {

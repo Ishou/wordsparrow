@@ -92,8 +92,8 @@ describe('HttpPuzzleRepository', () => {
     expect(puzzle.cells[0]).toEqual({
       kind: 'definition', position: { row: 0, col: 0 },
       clues: [
-        { text: 'Capitale de la France', arrow: 'right' },
-        { text: 'Couleur du ciel', arrow: 'down' },
+        { text: 'Capitale de la France', arrow: 'right', separators: [] },
+        { text: 'Couleur du ciel', arrow: 'down', separators: [] },
       ],
     });
     // first letter cell following the stacked def

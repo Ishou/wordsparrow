@@ -62,8 +62,17 @@ events go through the same naming and review process.
 
 | Event | When | Properties |
 |---|---|---|
-| `frontend:grid_started:v1` | Player enters the grid view, focuses a cell | `gridSize`, `mode` (`"solo"` \| `"multi"`) |
-| `frontend:grid_abandoned:v1` | Player navigates away from a grid before solving | `gridSize`, `mode`, `cellsFilled` |
+| `frontend:grid_started:v1` | First letter or hint in a solo grid that was empty; a resumed grid does not count again | `gridSize`, `mode` (`"solo"`) |
+| `frontend:grid_finished:v1` | A solo grid is solved during the visit; reopening a solved grid does not count | `gridSize`, `mode` (`"solo"`); event value = seconds played |
+| `frontend:offer_viewed:v1` | The subscription offer is shown to a non-subscriber | `visitor` (`"guest"` \| `"signed_in"`) |
+| `frontend:checkout_started:v1` | The payment session is created, just before the redirect | `cadence` (`"monthly"` \| `"yearly"`) |
+| `frontend:subscribed:v1` | The payment return page sees the paid access | `tier` (`"subscriber"`) |
+| `frontend:grid_abandoned:v1` | Player navigates away from a grid before solving. **Not wired yet** | `gridSize`, `mode`, `cellsFilled` |
+
+Properties are sent as the Matomo event name, `key=value` pairs joined by
+`;`. Multiplayer starts and finishes are the server's `game:` events.
+Reloading the payment return page repeats `subscribed`, so read it as unique
+visits; the billing database stays the reference for subscriber counts.
 
 ## Page views
 

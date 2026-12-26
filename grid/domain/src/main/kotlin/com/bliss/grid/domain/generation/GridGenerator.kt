@@ -53,18 +53,20 @@ class GridGenerator(
     private val repository: WordRepository,
     private val clock: Clock = SystemClock,
 ) {
-    // Lexicon construction can be expensive on a large French corpus; build
-    // it lazily on the first `generate` call and reuse for subsequent calls.
-    @Volatile private var cachedLexicon: Lexicon? = null
+    // Lexicon construction can be expensive on a large French corpus: built lazily, rebuilt only when the corpus revision moves.
+    @Volatile private var cachedLexicon: Pair<Int, Lexicon>? = null
 
     // Corpus-backed multi-lemma dedup seam (ADR-0100); Inert for repositories that don't carry it.
     private val surfaceLemmas: SurfaceLemmas by lazy { repository.surfaceLemmas() }
 
-    private fun lexicon(): Lexicon =
-        cachedLexicon
-            ?: synchronized(this) {
-                cachedLexicon ?: Lexicon(repository).also { cachedLexicon = it }
-            }
+    private fun lexicon(): Lexicon {
+        val revision = repository.revision()
+        cachedLexicon?.let { (built, lexicon) -> if (built == revision) return lexicon }
+        return synchronized(this) {
+            cachedLexicon?.takeIf { it.first == revision }?.second
+                ?: Lexicon(repository).also { cachedLexicon = revision to it }
+        }
+    }
 
     fun generate(
         constraints: GridConstraints,

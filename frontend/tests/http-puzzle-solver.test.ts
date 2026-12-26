@@ -138,7 +138,7 @@ describe('HttpPuzzleSolver — requestHint', () => {
     }
   });
 
-  it('does not send credentials (grid CORS omits ACA-Credentials, which would browser-block the public endpoints)', async () => {
+  it('sends the session cookie with a hint request (hints are account-bound)', async () => {
     const fetchSpy = vi.fn().mockResolvedValue(
       json({ cells: [{ row: 0, column: 0, letter: 'A' }], hintsRemaining: 1 }),
     );
@@ -151,7 +151,7 @@ describe('HttpPuzzleSolver — requestHint', () => {
 
     const call = fetchSpy.mock.calls[0][0];
     const init = call instanceof Request ? call : fetchSpy.mock.calls[0][1];
-    expect((init as Request).credentials).not.toBe('include');
+    expect((init as Request).credentials).toBe('include');
   });
 
   it('throws HintRequestError(auth-required) on 401', async () => {
