@@ -9,6 +9,7 @@ import {
 } from '@tanstack/react-router';
 import { describe, expect, it, vi } from 'vitest';
 import type { DailySummary } from '@/application';
+import { Route as PlayRoute } from '@/ui/routes/play';
 import { DailyCalendar, type DailyCalendarProps } from '@/ui/v2/DailyCalendar';
 import { deriveDayInfos } from '@/ui/v2/dailyCalendarModel';
 import { expectAxeClean } from '@/test/a11y';
@@ -30,7 +31,7 @@ const INFOS = deriveDayInfos(
   true,
 );
 
-function renderCalendar(over: Partial<DailyCalendarProps> = {}) {
+function renderCalendar(over: Partial<DailyCalendarProps> = {}, loader: () => Promise<string> = () => Promise.resolve('grid')) {
   const props: DailyCalendarProps = {
     month: '2026-06',
     infos: INFOS,
@@ -49,6 +50,9 @@ function renderCalendar(over: Partial<DailyCalendarProps> = {}) {
     path: '/play',
     component: () => <div>play</div>,
     validateSearch: (s: Record<string, unknown>): { date?: string } => (typeof s.date === 'string' ? { date: s.date } : {}),
+    loaderDeps: ({ search }) => ({ date: search.date }),
+    loader,
+    staleTime: PlayRoute.options.staleTime,
   });
   const router = createRouter({
     routeTree: root.addChildren([index, play]),
@@ -65,6 +69,19 @@ describe('DailyCalendar', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Reprendre — Dimanche 28 juin — 30 %' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/play'));
     expect(router.state.location.search).toEqual({ date: '2026-06-28' });
+  });
+
+  it('starts loading a grid when its day is touched and does not load it again on the tap', async () => {
+    const loader = vi.fn(() => Promise.resolve('grid'));
+    const { router } = renderCalendar({}, loader);
+    const day = await screen.findByRole('link', { name: 'Reprendre — Dimanche 28 juin — 30 %' });
+    expect(loader).not.toHaveBeenCalled();
+    fireEvent.touchStart(day);
+    await waitFor(() => expect(loader).toHaveBeenCalledTimes(1));
+    expect(router.state.location.pathname).toBe('/');
+    fireEvent.click(day);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/play'));
+    expect(loader).toHaveBeenCalledTimes(1);
   });
 
   it('sends today to /play without a date param', async () => {

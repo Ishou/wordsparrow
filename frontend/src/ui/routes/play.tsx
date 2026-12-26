@@ -115,6 +115,8 @@ export const Route = createRoute({
     }
     return puzzle;
   },
+  // Long enough for a touch-triggered preload to serve the tap that follows it.
+  staleTime: 10_000,
   component: PlayRouteComponent,
   pendingComponent: PlayPending,
   // Show the placeholder immediately so first client render matches the prerendered body (no blank frame, no grid flash).
