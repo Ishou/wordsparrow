@@ -106,6 +106,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: Date.UTC(2026, 5, 29) });
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
   localStorage.clear();
 });
@@ -187,17 +188,50 @@ describe('sync — afterwards', () => {
     expect(server.calls).toHaveLength(1);
   });
 
+  // The small sync state still fits when a whole grid does not.
+  function refuseGrids() {
+    const write = Storage.prototype.setItem;
+    return vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key.startsWith('bliss.solo.grid.')) throw new DOMException('full', 'QuotaExceededError');
+      write.call(this, key, value);
+    });
+  }
+
   it('keeps its position when the browser has no room, so the grid is offered again', async () => {
     const { server, phone } = await synced();
     server.store('next', letter('N'));
-    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new DOMException('full', 'QuotaExceededError');
-    });
+    const full = refuseGrids();
     await phone.service.sync();
     expect(phone.changes).toEqual([]);
     full.mockRestore();
     await phone.service.sync();
     expect(phone.changes).toEqual([{ puzzleId: 'next', restarted: false }]);
+  });
+
+  it('never replaces the account copy of a grid the browser had no room for', async () => {
+    const { server, phone } = await synced();
+    server.store('next', letter('N'));
+    const full = refuseGrids();
+    await phone.service.sync();
+    full.mockRestore();
+    phone.type(1, 'A', 'next');
+    await phone.service.sync();
+    expect(server.rows.get('next')?.payload).toMatchObject({
+      entries: expect.arrayContaining([expect.objectContaining({ c: 0, l: 'N' }), expect.objectContaining({ c: 1, l: 'A' })]),
+    });
+  });
+
+  it('keeps the account copy when a conflict brings a grid the browser has no room for', async () => {
+    const { server, phone } = await synced();
+    phone.type(1, 'A', 'next');
+    server.store('next', letter('N'));
+    const full = refuseGrids();
+    await phone.service.sync();
+    full.mockRestore();
+    await phone.service.sync();
+    expect(server.rows.get('next')?.payload).toMatchObject({
+      entries: expect.arrayContaining([expect.objectContaining({ c: 0, l: 'N' }), expect.objectContaining({ c: 1, l: 'A' })]),
+    });
   });
 
   it('stops when the player signs out midway', async () => {
