@@ -3,6 +3,8 @@ import type { PuzzleRepository } from '@/application';
 
 const START_DELAY_MS = 800;
 const MAX_PREFETCHED = 40;
+// One failure is a hiccup; two in a row mean the API or the network is down.
+const MAX_FAILURES_IN_A_ROW = 2;
 
 /** Loads the given days' grids in the background, in order, so opening one needs no network. */
 export function usePrefetchDailies(repository: PuzzleRepository, dates: ReadonlyArray<string>): void {
@@ -13,12 +15,18 @@ export function usePrefetchDailies(repository: PuzzleRepository, dates: Readonly
     let cancelled = false;
     const run = async () => {
       // One at a time: a tapped grid must not queue behind the whole month, nor trip the API rate limit.
+      let failures = 0;
       for (const date of key.split(',')) {
-        if (cancelled) return;
-        await repository.fetchDaily(date);
+        if (cancelled || failures === MAX_FAILURES_IN_A_ROW) return;
+        try {
+          await repository.fetchDaily(date);
+          failures = 0;
+        } catch {
+          failures += 1;
+        }
       }
     };
-    const timer = setTimeout(() => void run().catch(() => {}), START_DELAY_MS);
+    const timer = setTimeout(() => void run(), START_DELAY_MS);
     return () => {
       cancelled = true;
       clearTimeout(timer);

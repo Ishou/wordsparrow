@@ -41,6 +41,22 @@ describe('usePrefetchDailies', () => {
     expect(asked).toEqual(['2026-07-03', '2026-07-01']);
   });
 
+  it('carries on after one failure and gives up after two in a row', async () => {
+    const asked: Array<string | undefined> = [];
+    const failing = new Set(['2026-07-05', '2026-07-03', '2026-07-02']);
+    const repository: PuzzleRepository = {
+      ...recordingRepository().repository,
+      fetchDaily: (date) => {
+        asked.push(date);
+        return failing.has(date ?? '') ? Promise.reject(new Error('offline')) : Promise.resolve(null);
+      },
+    };
+    const dates = ['2026-07-05', '2026-07-04', '2026-07-03', '2026-07-02', '2026-07-01'];
+    renderHook(() => usePrefetchDailies(repository, dates));
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(asked).toEqual(dates.slice(0, 4));
+  });
+
   it('stops when the player leaves', async () => {
     const { repository, asked, answer } = recordingRepository();
     const { unmount } = renderHook(() => usePrefetchDailies(repository, ['2026-07-03', '2026-07-01']));
