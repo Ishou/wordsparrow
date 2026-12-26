@@ -1,22 +1,22 @@
 overrides:
   # `handlebars` is dragged in transitively by an old plugin; pin to the
   # patched line that closed the regex-DoS / prototype pollution chain.
-  handlebars: ^4.7.9
+  handlebars: ^4.7.10
   # esbuild floor: Vite 8 needs a recent esbuild for the new oxc / rolldown
   # transformer chain to work cleanly.
   esbuild: ^0.28.1
   # Pull every postcss path onto the same major to avoid double-installs.
   postcss: ^8.5.25
   # `fast-uri` parser confusion in older versions; pin to the patched line.
-  fast-uri: ^3.1.8
+  fast-uri: ^3.1.9
   # Vitest 3 bundles its own internal Vite; force it to share Vite 8 with
   # the direct dep + plugin-react@6 so plugin shapes match across the
   # rolldown vs rollup type defs.
-  vite: ^8.0.16
+  vite: ^8.1.7
   # qs pinned to the patched line; lives here (not package.json) because pnpm 11.7 stops reading the package.json pnpm field.
-  qs: 6.15.2
+  qs: 6.16.1
   # undici/tmp are dev-only (jsdom/vitest/panda + lhci toolchain); patched lines close Set-Cookie/SOCKS5 (undici) and path-traversal (tmp) CVEs.
-  undici: 7.29.1
+  undici: 7.30.1
   tmp: 0.2.7
 
 # pnpm 11 fails install when a dependency in the graph runs an install
