@@ -183,7 +183,7 @@ class PuzzleRouteCooldownTest {
                         unconstrained.forEachIndexed { idx, pos ->
                             chars[pos] = 'A' + (n + idx * shift) % 26
                         }
-                        Word(String(chars), "test definition")
+                        Word(String(chars), "test definition ${String(chars)}")
                     }
                 }.distinctBy { it.text }
         }

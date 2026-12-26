@@ -333,7 +333,7 @@ private object AlwaysMatchingRepository : WordRepository {
                     unconstrained.forEachIndexed { idx, pos ->
                         chars[pos] = 'A' + (n + idx * shift) % 26
                     }
-                    Word(String(chars), "test")
+                    Word(String(chars), "test ${String(chars)}")
                 }
             }.distinctBy { it.text }
     }

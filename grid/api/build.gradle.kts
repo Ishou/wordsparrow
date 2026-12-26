@@ -170,6 +170,17 @@ val mockCorpusDir =
         .get()
         .asFile.absolutePath
 
+tasks.processTestResources {
+    filteringCharset = "UTF-8"
+    inputs.property("mockPlaceholders", "numbered per row")
+    // A grid never shows one clue twice, so each mock row needs its own placeholder text.
+    filesMatching("mock-corpus/**/*.csv") {
+        val file = name.removeSuffix(".csv")
+        var row = 0
+        filter { line -> line.replace(Regex("Définition|Thème")) { "${it.value} $file ${row++}" } }
+    }
+}
+
 tasks.withType<Test>().configureEach {
     // Unconditional: only `benchTest` below may override CORPUS_DIR from the caller's shell.
     environment("CORPUS_DIR", mockCorpusDir)
