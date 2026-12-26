@@ -1,5 +1,6 @@
 import { ROOT_CONTEXT, TraceFlags, trace } from '@opentelemetry/api';
 import { describe, expect, it, vi } from 'vitest';
+import { createHttpBillingClient } from '@/infrastructure/api/billing/client';
 import { createGridApiClient } from '@/infrastructure/api/grid/client';
 import { sampledTraceparentPropagator } from '@/infrastructure/observability/otelTracer';
 
@@ -18,6 +19,17 @@ describe('cross-origin reads stay CORS-simple', () => {
 
     const request = fetch.mock.calls[0][0];
     expect([...request.headers.keys()]).toEqual([]);
+  });
+
+  it('reads the subscription without a custom header, and cancels it with a correlation id', async () => {
+    const fetch = recordingFetch();
+    const billing = createHttpBillingClient({ baseUrl: 'https://billing.test', fetch });
+    await billing.getSubscription();
+    await billing.cancelSubscription();
+
+    const [read, write] = fetch.mock.calls.map(([request]) => request);
+    expect([...read.headers.keys()]).toEqual([]);
+    expect(write.headers.get('X-Request-Id')).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it('still sends a correlation id on a POST', async () => {
