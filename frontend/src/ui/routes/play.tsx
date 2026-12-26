@@ -116,6 +116,8 @@ export const Route = createRoute({
   pendingComponent: PlayPending,
   // Show the placeholder immediately so first client render matches the prerendered body (no blank frame, no grid flash).
   pendingMs: 0,
+  // The router otherwise holds the placeholder for 500 ms even when the grid is already loaded.
+  pendingMinMs: 0,
   errorComponent: PlayLoadError,
   head: () => {
     const r = INDEXABLE_ROUTES.find((x) => x.path === '/play')!;
