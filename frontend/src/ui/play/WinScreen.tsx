@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { Dialog } from '@ark-ui/react/dialog';
 import { X } from '@phosphor-icons/react';
 import { css } from 'styled-system/css';
 import { Button } from '@/design-system';
+import { shareOrCopyInviteUrl } from '@/ui/lib/shareInvite';
 import { t } from '@/ui/i18n';
 
 const screen = css({
@@ -76,7 +78,7 @@ const bloomCenter = css({ position: 'absolute', left: '50%', top: '50%', width: 
 
 const headline = css({ fontFamily: 'wsDisplay', fontWeight: 'semibold', fontSize: '37px', lineHeight: '1.04', margin: 0, color: 'ws.jadeInk', letterSpacing: '-0.015em', whiteSpace: 'nowrap' });
 
-const gridCard = css({ bg: 'rgba(255,255,255,0.42)', border: '0.5px solid rgba(255,255,255,0.6)', _dark: { bg: 'rgba(23,41,33,0.5)', borderColor: 'rgba(233,242,236,0.12)' }, borderRadius: '16px', padding: '12px', boxShadow: '0 8px 22px rgba(33,75,64,0.10)' });
+const gridCard = css({ '@media (max-height: 680px)': { display: 'none' }, bg: 'rgba(255,255,255,0.42)', border: '0.5px solid rgba(255,255,255,0.6)', _dark: { bg: 'rgba(23,41,33,0.5)', borderColor: 'rgba(233,242,236,0.12)' }, borderRadius: '16px', padding: '12px', boxShadow: '0 8px 22px rgba(33,75,64,0.10)' });
 const miniGrid = css({ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '3px', width: '154px' });
 const miniCell = css({ aspectRatio: '1', borderRadius: '3px' });
 
@@ -99,6 +101,23 @@ const statValue = css({ fontFamily: 'wsDisplay', fontWeight: 'semibold', fontSiz
 
 const actions = css({ width: '100%', maxWidth: '296px', display: 'flex', flexDirection: 'column', gap: '11px', marginTop: '2px' });
 const fullBtn = css({ width: '100%', height: '52px' });
+
+const shareStatus = css({ fontFamily: 'wsUi', fontSize: '13px', fontWeight: 'semibold', color: 'ws.jadeInk', _empty: { display: 'none' } });
+const replayLink = css({
+  alignSelf: 'center',
+  minHeight: '32px',
+  padding: '4px 10px',
+  border: 'none',
+  borderRadius: '8px',
+  bg: 'transparent',
+  fontFamily: 'wsUi',
+  fontSize: '14px',
+  fontWeight: 'semibold',
+  color: 'ws.jadeInk',
+  textDecoration: 'underline',
+  cursor: 'pointer',
+  _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' },
+});
 
 const quiet = css({ fontFamily: 'wsUi', fontSize: '13px', fontWeight: 'semibold', color: 'ws.khaki', opacity: 0.6, marginTop: '2px' });
 
@@ -132,12 +151,24 @@ const GRID = [
 
 export interface WinScreenProps {
   readonly time: string;
+  // Label and action of the main button: another grid when one is open, the calendar otherwise.
+  readonly nextLabel: string;
+  readonly onNext: () => void;
+  readonly share?: { readonly url: string; readonly text: string };
   readonly onReplay: () => void;
   // Dismiss the celebration to reveal the completed grid (without replaying).
   readonly onDismiss: () => void;
 }
 
-export function WinScreen({ time, onReplay, onDismiss }: WinScreenProps) {
+export function WinScreen({ time, nextLabel, onNext, share, onReplay, onDismiss }: WinScreenProps) {
+  const [copied, setCopied] = useState(false);
+  const handleShare = () => {
+    if (!share) return;
+    shareOrCopyInviteUrl(share.url, share.text)
+      .then((result) => setCopied(result === 'copied'))
+      .catch(() => setCopied(false));
+  };
+
   return (
     <Dialog.Root open modal>
       <Dialog.Content className={screen} aria-label={t('play.win.aria.dialog')}>
@@ -181,7 +212,12 @@ export function WinScreen({ time, onReplay, onDismiss }: WinScreenProps) {
         </div>
 
         <div className={actions}>
-          <Button variant="primary" className={fullBtn} onClick={onReplay}>{t('play.win.replay')}</Button>
+          <Button variant="primary" className={fullBtn} onClick={onNext}>{nextLabel}</Button>
+          {share ? (
+            <Button variant="secondary" className={fullBtn} onClick={handleShare}>{t('play.win.share')}</Button>
+          ) : null}
+          <span role="status" className={shareStatus}>{copied ? t('play.win.share.copied') : ''}</span>
+          <button type="button" className={replayLink} onClick={onReplay}>{t('play.win.replay')}</button>
         </div>
 
         <div className={quiet}>{t('play.win.tomorrow')}</div>
