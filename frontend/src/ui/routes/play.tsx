@@ -63,10 +63,10 @@ function PlayLoadError() {
 
 function PlayRouteComponent() {
   const puzzle = Route.useLoaderData() as Puzzle | null;
-  const { puzzleRepository, puzzleSolver, soloEntriesStore, soundPlayer, soundStore, skipFilledStore, surveyClient, analytics } = Route.useRouteContext();
+  const { puzzleRepository, puzzleSolver, soloEntriesStore, soundPlayer, soundStore, skipFilledStore, surveyClient, analytics, progressSyncService } = Route.useRouteContext();
   if (!puzzle) return <PlayUnavailable />;
   // Keyed: moving straight to another grid must not carry over the timer, entries or win state.
-  return <PlayScreen key={puzzle.id} puzzle={puzzle} puzzleRepository={puzzleRepository} puzzleSolver={puzzleSolver} soloEntriesStore={soloEntriesStore} soundPlayer={soundPlayer} soundStore={soundStore} skipFilledStore={skipFilledStore} surveyClient={surveyClient} reportSurface="daily" analytics={analytics} />;
+  return <PlayScreen key={puzzle.id} puzzle={puzzle} puzzleRepository={puzzleRepository} puzzleSolver={puzzleSolver} soloEntriesStore={soloEntriesStore} soundPlayer={soundPlayer} soundStore={soundStore} skipFilledStore={skipFilledStore} surveyClient={surveyClient} reportSurface="daily" analytics={analytics} progressSyncService={progressSyncService} />;
 }
 
 const pendingCss = css({
@@ -109,10 +109,8 @@ export const Route = createRoute({
   }),
   loader: async ({ context, deps }): Promise<Puzzle | null> => {
     const puzzle = await context.puzzleRepository.fetchDaily(deps.date);
-    // Bring in this grid's cross-device progress before render so the uncontrolled grid reads the merge (ADR-0075).
-    if (puzzle) {
-      await context.progressSyncService?.sync().catch(() => {});
-    }
+    // Not awaited: the grid opens on what the device holds, and the account's changes land in it (ADR-0126 §1).
+    void context.progressSyncService?.sync().catch(() => {});
     return puzzle;
   },
   // Long enough for a touch-triggered preload to serve the tap that follows it.
@@ -121,6 +119,8 @@ export const Route = createRoute({
   pendingComponent: PlayPending,
   // Show the placeholder immediately so first client render matches the prerendered body (no blank frame, no grid flash).
   pendingMs: 0,
+  // Without this the router holds the placeholder for half a second even when the grid is ready.
+  pendingMinMs: 0,
   errorComponent: PlayLoadError,
   head: () => {
     const r = INDEXABLE_ROUTES.find((x) => x.path === '/play')!;

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent }
 import { CaretLeft, DotsThreeVertical, Lightbulb, MagnifyingGlass, Timer, Trophy } from '@phosphor-icons/react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { css } from 'styled-system/css';
+import type { ProgressSyncService } from '@/application/progress';
 import type { Position, Puzzle } from '@/domain';
 import type { PuzzleRepository, PuzzleSolver, RevealedWordCell } from '@/application';
 import type { AnalyticsPort } from '@/application/analytics';
@@ -33,6 +34,7 @@ import { InfoPopover } from '@/ui/components/primitives/InfoPopover';
 import { useSubscriber } from '@/ui/components/billing';
 import { dayMonthFr } from '@/ui/v2/dailyCalendarModel';
 import { WinScreen } from './WinScreen';
+import { useStoredProgress } from './useStoredProgress';
 import { useNextDaily } from './useNextDaily';
 import { useSoloGridAnalytics } from './useSoloGridAnalytics';
 import { useGridSounds } from './useGridSounds';
@@ -147,9 +149,10 @@ export interface PlayScreenProps {
   readonly surveyClient?: SurveyClient;
   readonly reportSurface?: ReportSurface;
   readonly analytics?: AnalyticsPort;
+  readonly progressSyncService?: ProgressSyncService;
 }
 
-export function PlayScreen({ puzzle, puzzleSolver, soloEntriesStore, puzzleRepository, soundPlayer, soundStore, skipFilledStore, surveyClient, reportSurface = 'daily', analytics }: PlayScreenProps) {
+export function PlayScreen({ puzzle, puzzleSolver, soloEntriesStore, puzzleRepository, soundPlayer, soundStore, skipFilledStore, surveyClient, reportSurface = 'daily', analytics, progressSyncService }: PlayScreenProps) {
   // Resume from the persisted elapsed time (synced across devices via the progress blob) instead of restarting at 0.
   const [seconds, setSeconds] = useState(() => soloEntriesStore.loadElapsed(puzzle.id));
   const [winDismissed, setWinDismissed] = useState(false);
@@ -453,11 +456,6 @@ export function PlayScreen({ puzzle, puzzleSolver, soloEntriesStore, puzzleRepos
     if (!cl.across) nav.toggleDirection();
   }, [orderedClues, validatedPositions, won, lockedLoaded, nav, touchPrimary]);
 
-  const handleReplay = useCallback(() => {
-    soloEntriesStore.clearForPuzzle(puzzle.id);
-    window.location.reload();
-  }, [soloEntriesStore, puzzle.id]);
-
   const timeLabel = formatClock(seconds);
 
   useEffect(() => {
@@ -469,6 +467,34 @@ export function PlayScreen({ puzzle, puzzleSolver, soloEntriesStore, puzzleRepos
   // Latest tick, so the coalesced writers read it without re-subscribing every second.
   const secondsRef = useRef(seconds);
   secondsRef.current = seconds;
+  const reloadGrid = useCallback(() => {
+    // Leaving the page saves the time once more, which must not be the time from before the restart.
+    secondsRef.current = soloEntriesStore.loadElapsed(puzzle.id);
+    window.location.reload();
+  }, [soloEntriesStore, puzzle.id]);
+  const handleReplay = useCallback(() => {
+    soloEntriesStore.clearForPuzzle(puzzle.id);
+    reloadGrid();
+  }, [soloEntriesStore, puzzle.id, reloadGrid]);
+
+  useStoredProgress(progressSyncService, puzzle.id, ({ restarted }) => {
+    if (restarted) {
+      reloadGrid();
+      return;
+    }
+    const stored = new Map(soloEntriesStore.load(puzzle.id).map((e) => [posKey(e.row, e.column), e.letter]));
+    let changed = false;
+    for (const { kind, position } of puzzle.cells) {
+      const letter = stored.get(posKey(position.row, position.col)) ?? '';
+      if (kind !== 'letter' || inputAt(position.row, position.col)?.value === letter) continue;
+      applyRemoteCellUpdate(position.row, position.col, letter || null);
+      changed = true;
+    }
+    setLockedAssistCells(loadLocked(puzzle.id));
+    setSeconds((s) => Math.max(s, soloEntriesStore.loadElapsed(puzzle.id)));
+    if (changed) checkGrid();
+  });
+
   // Coalesce localStorage writes: every 5s while running, plus on hide/unmount so a reload resumes the time.
   useEffect(() => {
     const persist = () => soloEntriesStore.saveElapsed(puzzle.id, secondsRef.current);
