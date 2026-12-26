@@ -9,7 +9,7 @@ import com.bliss.grid.domain.model.Word
 import com.bliss.grid.domain.model.WordClue
 import org.junit.jupiter.api.Test
 
-class ClueCorrectionTest {
+class ClueCorrectionsTest {
     private fun word(
         text: String,
         vararg clues: WordClue,
@@ -25,7 +25,7 @@ class ClueCorrectionTest {
                 newClueText = "Capitale de la France",
             )
 
-        val result = correction.applyTo(subject)!!
+        val result = ClueCorrections(listOf(correction)).applyTo(subject)!!
 
         assertThat(result.clues).hasSize(2)
         assertThat(result.clues[0].text).isEqualTo("Capitale de la France")
@@ -42,7 +42,7 @@ class ClueCorrectionTest {
                 newClueText = "Direction du soleil levant",
             )
 
-        val result = correction.applyTo(subject)!!
+        val result = ClueCorrections(listOf(correction)).applyTo(subject)!!
 
         assertThat(result.clues[0].theme).isEqualTo("compass")
     }
@@ -53,7 +53,7 @@ class ClueCorrectionTest {
         val correction =
             ClueCorrection(kind = ClueCorrection.Kind.FORBID_CLUE, oldClueText = "Verbe etre")
 
-        val result = correction.applyTo(subject)!!
+        val result = ClueCorrections(listOf(correction)).applyTo(subject)!!
 
         assertThat(result.clues).hasSize(1)
         assertThat(result.clues[0].text).isEqualTo("Point cardinal")
@@ -65,7 +65,7 @@ class ClueCorrectionTest {
         val correction =
             ClueCorrection(kind = ClueCorrection.Kind.FORBID_CLUE, oldClueText = "Capitale")
 
-        assertThat(correction.applyTo(subject)).isNull()
+        assertThat(ClueCorrections(listOf(correction)).applyTo(subject)).isNull()
     }
 
     @Test
@@ -78,7 +78,7 @@ class ClueCorrectionTest {
                 newClueText = "Nouvelle",
             )
 
-        assertThat(correction.applyTo(subject)).isSameInstanceAs(subject)
+        assertThat(ClueCorrections(listOf(correction)).applyTo(subject)).isSameInstanceAs(subject)
     }
 
     @Test
@@ -92,7 +92,7 @@ class ClueCorrectionTest {
                 newClueText = "Nouvelle",
             )
 
-        assertThat(correction.applyTo(subject)).isSameInstanceAs(subject)
+        assertThat(ClueCorrections(listOf(correction)).applyTo(subject)).isSameInstanceAs(subject)
     }
 
     @Test
@@ -100,7 +100,7 @@ class ClueCorrectionTest {
         val subject = word("GROSMOT", WordClue("Une definition"), WordClue("Une autre", theme = "x"))
         val correction = ClueCorrection(kind = ClueCorrection.Kind.BLOCKLIST_WORD, wordText = "GROSMOT")
 
-        assertThat(correction.applyTo(subject)).isNull()
+        assertThat(ClueCorrections(listOf(correction)).applyTo(subject)).isNull()
     }
 
     @Test
@@ -108,7 +108,7 @@ class ClueCorrectionTest {
         val subject = word("PARIS", WordClue("Capitale"))
         val correction = ClueCorrection(kind = ClueCorrection.Kind.BLOCKLIST_WORD, wordText = "GROSMOT")
 
-        assertThat(correction.applyTo(subject)).isSameInstanceAs(subject)
+        assertThat(ClueCorrections(listOf(correction)).applyTo(subject)).isSameInstanceAs(subject)
     }
 
     @Test
@@ -116,7 +116,7 @@ class ClueCorrectionTest {
         val subject = word("GROSMOT", WordClue("Une definition"))
         val correction = ClueCorrection(kind = ClueCorrection.Kind.BLOCKLIST_WORD, wordText = "grosmot")
 
-        assertThat(correction.applyTo(subject)).isNull()
+        assertThat(ClueCorrections(listOf(correction)).applyTo(subject)).isNull()
     }
 
     @Test
@@ -130,7 +130,64 @@ class ClueCorrectionTest {
                 newClueText = "Metal jaune",
             )
 
-        val result = correction.applyTo(subject)!!
+        val result = ClueCorrections(listOf(correction)).applyTo(subject)!!
         assertThat(result.clues[0].text).isEqualTo("Metal jaune")
+    }
+
+    private fun replace(
+        old: String,
+        new: String,
+        word: String? = null,
+    ) = ClueCorrection(ClueCorrection.Kind.REPLACE, oldClueText = old, newClueText = new, wordText = word)
+
+    private fun corrected(
+        clue: String,
+        vararg history: ClueCorrection,
+    ): String? =
+        ClueCorrections(history.toList())
+            .applyTo(word("OR", WordClue(clue)))
+            ?.clues
+            ?.single()
+            ?.text
+
+    @Test
+    fun `a later correction of a corrected clue applies to the original text too`() {
+        assertThat(corrected("A", replace("A", "B"), replace("B", "C"))).isEqualTo("C")
+    }
+
+    @Test
+    fun `the newest of two corrections of the same clue wins`() {
+        assertThat(corrected("A", replace("A", "B"), replace("A", "C"))).isEqualTo("C")
+    }
+
+    @Test
+    fun `a correction followed by its opposite settles on the latest text`() {
+        val history = arrayOf(replace("A", "B"), replace("B", "A"))
+
+        assertThat(corrected("A", *history)).isEqualTo("A")
+        assertThat(corrected("B", *history)).isEqualTo("A")
+    }
+
+    @Test
+    fun `a clue forbidden after being corrected is dropped from its original text`() {
+        val forbid = ClueCorrection(ClueCorrection.Kind.FORBID_CLUE, oldClueText = "B")
+
+        assertThat(corrected("A", replace("A", "B"), forbid)).isNull()
+    }
+
+    @Test
+    fun `a corrected word keeps its lemma, separators and part of speech`() {
+        val subject = Word(text = "PORTESCLES", clues = listOf(WordClue("A")), lemma = "PORTECLES", separators = listOf(6), pos = "nom")
+
+        val result = ClueCorrections(listOf(replace("A", "B"))).applyTo(subject)!!
+
+        assertThat(result).isEqualTo(Word("PORTESCLES", listOf(WordClue("B")), "PORTECLES", listOf(6), "nom"))
+    }
+
+    @Test
+    fun `two clues corrected to the same text collapse into one`() {
+        val subject = word("OR", WordClue("A"), WordClue("B"))
+
+        assertThat(ClueCorrections(listOf(replace("A", "B"))).applyTo(subject)!!.clues).hasSize(1)
     }
 }

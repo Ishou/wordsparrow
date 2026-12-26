@@ -339,7 +339,7 @@ class PostgresCorrectionRepository(
         // ORDER BY created_at asc so the overlay applies newest last and it supersedes older ones (ADR-0108).
         private const val ACTIVE_SQL =
             "SELECT kind, word_text, old_clue_text, new_clue_text FROM clue_corrections " +
-                "WHERE exported_at IS NULL AND reverted_at IS NULL ORDER BY created_at, correction_id"
+                "WHERE reverted_at IS NULL ORDER BY created_at, correction_id"
 
         private const val PROGRESS_SQL =
             """
@@ -378,7 +378,7 @@ class PostgresCorrectionRepository(
         // Reversible corrections (ADR-0116): replace/forbid by old_clue_text, optionally narrowed by folded word_text; blocklist by folded word_text alone; newest first.
         private const val FIND_REVERSIBLE_SQL =
             "SELECT correction_id, kind, old_clue_text, new_clue_text, word_text FROM clue_corrections " +
-                "WHERE exported_at IS NULL AND reverted_at IS NULL " +
+                "WHERE reverted_at IS NULL " +
                 "AND ((old_clue_text = ? AND (? IS NULL OR upper(word_text) = ?)) " +
                 "OR (kind = 'blocklist_word' AND upper(word_text) = ?)) " +
                 "ORDER BY created_at DESC, correction_id DESC"

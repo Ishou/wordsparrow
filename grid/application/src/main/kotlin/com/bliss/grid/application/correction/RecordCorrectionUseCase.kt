@@ -1,8 +1,8 @@
 package com.bliss.grid.application.correction
 
 import com.bliss.grid.domain.correction.ClueCorrection
+import com.bliss.grid.domain.correction.ClueCorrections
 import com.bliss.grid.domain.generation.WordRepository
-import com.bliss.grid.domain.model.Word
 import java.util.UUID
 
 /** Records a maintainer clue correction; a `forbid_clue` that would empty its word's clue list is rejected (ADR-0108). */
@@ -43,10 +43,10 @@ class RecordCorrectionUseCase(
         active: List<ClueCorrection>,
     ): Boolean {
         val folded = correction.wordText?.uppercase() ?: return false
-        val ordered = active + correction
+        val history = ClueCorrections(active + correction)
         return corpus
             .findByLength(folded.length)
             .filter { it.text == folded }
-            .any { word -> ordered.foldRight(word as Word?) { c, current -> current?.let { c.applyTo(it) } } == null }
+            .any { word -> history.applyTo(word) == null }
     }
 }

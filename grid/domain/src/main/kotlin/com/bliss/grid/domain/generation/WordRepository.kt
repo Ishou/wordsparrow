@@ -56,6 +56,9 @@ interface WordRepository {
      */
     fun containsLemma(text: String): Boolean
 
+    /** Changes whenever the words or clues served change, so a cached index knows to rebuild. */
+    fun revision(): Int = 0
+
     /** Per-surface folded-lemma set recovered from the loader's merge (ADR-0100); defaults to [SurfaceLemmas.Inert]. */
     fun surfaceLemmas(): SurfaceLemmas = SurfaceLemmas.Inert
 }

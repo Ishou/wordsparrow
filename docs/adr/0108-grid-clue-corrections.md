@@ -186,3 +186,30 @@ Scope stays clue-text `replace` only; word blocklisting + regeneration remain ou
 never player-reachable — audited via `created_by` + the durable rows, and
 reversible. The API-validation bypass is bounded by requiring a pre-validated
 source and `kind=replace`-only (no destructive blocklist).
+
+## Amendment (2026-12-26): corrections outlive the corpus
+
+**Context.** The overlay (§2) assumed an exported correction was safe to drop,
+because the next corpus would carry it. The corpus is now rebuilt outside this
+repository and can bring an old clue back (issue #1731). The nightly daily
+generation also read the corpus without the overlay, and the API kept its word
+index until a restart, so a correction reached new grids late or never.
+
+**Decision.**
+
+- **Every correction that is not reverted stays in the overlay**, exported or
+  seeded included. `exported_at` now only drives the export queue. The ADR-0116
+  reverse finds exported corrections too, since they are active again.
+- **Every production generation path uses the overlay**: the API, the nightly
+  dailies and the blocklist regeneration.
+- **Corrections form an ordered history** (`ClueCorrections`). A clue follows
+  only corrections newer than the last one applied, so `A→B` then `B→C` turns
+  `A` into `C`, and `A→B` then `B→A` settles on `A` without looping.
+- **The word index follows the corrections.** `WordRepository.revision()` moves
+  when the corrections change, and `GridGenerator` rebuilds its index.
+
+**Consequences.** Corrections accumulate and are re-read at most once a second;
+matching is a lookup by clue text, so the cost follows the corpus size, not the
+number of corrections. After a correction, the next on-demand grid pays one
+index rebuild. Grids already stored are untouched: the §4 backfill still owns
+them.
