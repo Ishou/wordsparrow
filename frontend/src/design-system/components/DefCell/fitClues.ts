@@ -1,0 +1,113 @@
+const MIN_PX = 5;
+const MAX_PX = 24;
+const STEPS = 9;
+
+interface Fit {
+  readonly span: HTMLElement;
+  readonly width: number;
+  readonly height: number;
+  lo: number;
+  hi: number;
+}
+
+// Box each clue was last fitted to: a resize report for the same box needs no new search.
+const fittedTo = new WeakMap<HTMLElement, { readonly width: number; readonly height: number }>();
+
+function measure(span: HTMLElement): Fit | null {
+  const box = span.parentElement;
+  if (!box) return null;
+  const cs = getComputedStyle(box);
+  const width = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const height = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  return width <= 1 || height <= 1 ? null : { span, width, height, lo: MIN_PX, hi: MAX_PX };
+}
+
+function prepare({ span, width }: Fit): void {
+  span.style.display = 'block';
+  span.style.width = `${width}px`;
+  span.style.whiteSpace = 'normal';
+  span.style.overflowWrap = 'normal';
+  span.style.wordBreak = 'normal';
+  // Hyphenate only longer words (≥8 letters, ≥4 before / ≥3 after) via fr patterns, so the font stays readable.
+  span.style.hyphens = 'auto';
+  span.style.setProperty('-webkit-hyphens', 'auto');
+  span.style.setProperty('hyphenate-limit-chars', '8 4 3');
+  span.style.lineHeight = '1.04';
+}
+
+/** Binary-searches the largest font size that keeps each clue inside its cell. */
+export function fitClues(spans: readonly HTMLElement[]): void {
+  const fits = spans.map(measure).filter((fit): fit is Fit => fit !== null);
+  fits.forEach(prepare);
+  // All writes then all reads: one layout per step for the whole grid instead of one per clue.
+  for (let step = 0; step < STEPS; step += 1) {
+    for (const { span, lo, hi } of fits) span.style.fontSize = `${(lo + hi) / 2}px`;
+    const fitting = fits.map(
+      ({ span, width, height }) => span.scrollHeight <= height + 0.5 && span.scrollWidth <= width + 0.5,
+    );
+    fits.forEach((fit, i) => {
+      const mid = (fit.lo + fit.hi) / 2;
+      if (fitting[i]) fit.lo = mid;
+      else fit.hi = mid;
+    });
+  }
+  for (const { span, width, height, lo } of fits) {
+    span.style.fontSize = `${Math.floor(lo * 10) / 10}px`;
+    fittedTo.set(span, { width, height });
+  }
+}
+
+const watched = new Set<HTMLElement>();
+const pending = new Set<HTMLElement>();
+
+function flush(): void {
+  const spans = [...pending].filter((span) => watched.has(span));
+  pending.clear();
+  fitClues(spans);
+}
+
+// A microtask runs after every clue of the commit has mounted and still before the browser paints.
+function schedule(span: HTMLElement): void {
+  if (pending.size === 0) queueMicrotask(flush);
+  pending.add(span);
+}
+
+function hasNewBox(span: HTMLElement): boolean {
+  const now = measure(span);
+  const before = fittedTo.get(span);
+  return now !== null && (now.width !== before?.width || now.height !== before.height);
+}
+
+let observer: ResizeObserver | undefined;
+
+function observe(box: Element): void {
+  if (typeof ResizeObserver === 'undefined') return;
+  // One observer for every clue, so a grid resize is reported, and fitted, in one go.
+  observer ??= new ResizeObserver((entries) => {
+    const boxes = new Set(entries.map((entry) => entry.target));
+    [...watched].filter((span) => span.parentElement && boxes.has(span.parentElement) && hasNewBox(span)).forEach(schedule);
+  });
+  observer.observe(box);
+}
+
+function refitOnceFontLoads(span: HTMLElement): void {
+  const fonts = document.fonts as FontFaceSet | undefined;
+  if (!fonts?.load) return;
+  const { fontWeight, fontFamily } = getComputedStyle(span);
+  const font = `${fontWeight} 14px ${fontFamily}`;
+  if (fonts.check(font)) return;
+  fonts.load(font).then(() => schedule(span)).catch(() => {});
+}
+
+/** Keeps one clue fitted to its cell until the returned function is called. */
+export function keepClueFitted(span: HTMLElement): () => void {
+  const box = span.parentElement;
+  watched.add(span);
+  schedule(span);
+  if (box) observe(box);
+  refitOnceFontLoads(span);
+  return () => {
+    watched.delete(span);
+    if (box) observer?.unobserve(box);
+  };
+}
