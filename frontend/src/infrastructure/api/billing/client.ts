@@ -1,6 +1,6 @@
 // HTTP adapter (ADR-0078); contract-typed via openapi-fetch against ./types.ts.
 import createClient, { type ClientOptions } from 'openapi-fetch';
-import { requestIdMiddleware } from '@/infrastructure/api/requestId';
+import { requestIdMiddleware } from '../requestId.ts';
 
 import type {
   BillingClient,

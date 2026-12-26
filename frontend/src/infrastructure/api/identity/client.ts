@@ -1,7 +1,7 @@
 // Typed Identity API client (ADR-0003 §3). Generated types in `./types.ts`.
 // Factory does NOT force `credentials: 'include'`; callers opt in per call.
 import createClient, { type Client, type ClientOptions } from 'openapi-fetch';
-import { requestIdMiddleware } from '@/infrastructure/api/requestId';
+import { requestIdMiddleware } from '../requestId.ts';
 
 import type { paths } from './types';
 

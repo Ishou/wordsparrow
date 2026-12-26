@@ -14,7 +14,7 @@
 // The first endpoint (`GET /v1/puzzles/{puzzleId}`) lands in the consumer
 // workstream; this PR ships the contract-side wrapper only.
 import createClient, { type Client, type ClientOptions } from 'openapi-fetch';
-import { requestIdMiddleware } from '@/infrastructure/api/requestId';
+import { requestIdMiddleware } from '../requestId.ts';
 
 import type { paths } from './types';
 

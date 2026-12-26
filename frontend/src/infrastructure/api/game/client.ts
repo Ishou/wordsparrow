@@ -14,7 +14,7 @@
 // Mirrors `infrastructure/api/grid/client.ts`. Two clients exist because the
 // grid and game bounded contexts have separate OpenAPI specs (ADR-0001 §1).
 import createClient, { type Client, type ClientOptions } from 'openapi-fetch';
-import { requestIdMiddleware } from '@/infrastructure/api/requestId';
+import { requestIdMiddleware } from '../requestId.ts';
 
 import type { paths } from './types';
 
