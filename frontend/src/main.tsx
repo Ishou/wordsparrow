@@ -103,6 +103,9 @@ window.addEventListener('load', () => {
   void document.fonts?.load('700 14px "Hanken Grotesk Variable"').catch(() => {});
 });
 
+// Before anything that could fail: a broken version must still be able to fetch its fix.
+const appUpdates = registerServiceWorker();
+
 // MSW bootstrap (ADR-0007 §5). Two independent flags pick which API
 // surfaces are intercepted:
 //
@@ -374,6 +377,7 @@ enableMocks()
     router.subscribe('onResolved', (event) => {
       const url = event.toLocation.pathname;
       tracker.trackPageView(url, document.title || undefined);
+      if (event.fromLocation && event.pathChanged) appUpdates.screenChanged();
     });
 
     // On sign-in: rebind lobby seats only; solo progress reconciles via the sync engine's setAccount/sync (ADR-0126 §4).
@@ -400,6 +404,7 @@ enableMocks()
             console.error('Caught error:', error, errorInfo);
           }
           reportCaughtError(error, 'react-caught');
+          appUpdates.screenCrashed();
         },
       }).render(
         <StrictMode>
@@ -431,6 +436,4 @@ enableMocks()
     } else {
       mount();
     }
-
-    registerServiceWorker();
   });

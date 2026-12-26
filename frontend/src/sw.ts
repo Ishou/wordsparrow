@@ -37,7 +37,7 @@ registerRoute(
   }),
 );
 
-// registerType: 'prompt' + skipWaiting: false — a new SW waits; pwa.ts posts SKIP_WAITING on user accept (ADR-0026).
+// registerType: 'prompt' + skipWaiting: false — a new SW waits; pwa.ts posts SKIP_WAITING at a safe moment (ADR-0026).
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });

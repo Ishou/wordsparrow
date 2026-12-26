@@ -1,15 +1,4 @@
-// Service-worker registration for the PWA + offline cache.
-//
-// `vite-plugin-pwa` generates `/sw.js` from `src/sw.ts` (injectManifest:
-// precaches the app shell, NetworkFirst for puzzle GETs). This module
-// wires browser registration via workbox-window. A freshly precached SW
-// waits (`skipWaiting: false`); we swap it in **transparently** — only
-// while the tab is hidden — so the reload never flashes in front of the
-// player (ADR-0026 2026-07-16 amendment).
-//
-// Skipped in dev (`import.meta.env.DEV`) so HMR isn't shadowed by a
-// cached shell.
-
+// Registers the generated service worker and picks when a new version may replace the running one (ADR-0026).
 import { Workbox } from 'workbox-window';
 import { reportCaughtError } from '@/infrastructure/observability/otelTracer';
 
@@ -30,96 +19,101 @@ function installChunkMismatchGuard(wb: Workbox, reload: () => void): void {
   });
 }
 
-export function registerServiceWorker(): void {
-  if (typeof window === 'undefined') return;
-  if (!('serviceWorker' in navigator)) return;
-  if (import.meta.env.DEV) return;
-  // Preview mode runs MSW's own service worker at scope `/`. Registering
-  // workbox here would race MSW for that scope: workbox's `controlling`
-  // event would fire on every page load and reload the visible tab immediately, and the preview would refresh
-  // forever. Match `main.tsx`'s MSW gate exactly — skip whenever either
-  // surface mock is on. Production sets both to `false` in `.env`.
-  if (
-    import.meta.env.VITE_MOCK_GRID_API === 'true' ||
-    import.meta.env.VITE_MOCK_GAME_API === 'true'
-  ) {
-    return;
+// A tab left open on a desk hears of a deploy within this delay; a phone checks each time the app comes back.
+const CHECK_EVERY_MS = 30 * 60_000;
+
+export interface AppUpdates {
+  /** The player just moved to another screen, so a reload interrupts nothing. */
+  screenChanged(): void;
+  /** The screen broke, so a fixed version is worth fetching and loading at once. */
+  screenCrashed(): void;
+}
+
+const NO_UPDATES: AppUpdates = { screenChanged: () => {}, screenCrashed: () => {} };
+
+export function registerServiceWorker(): AppUpdates {
+  if (typeof window === 'undefined') return NO_UPDATES;
+  if (!('serviceWorker' in navigator)) return NO_UPDATES;
+  if (import.meta.env.DEV) return NO_UPDATES;
+  // MSW registers its own worker at scope `/`; a second one would make the preview reload forever.
+  if (import.meta.env.VITE_MOCK_GRID_API === 'true' || import.meta.env.VITE_MOCK_GAME_API === 'true') return NO_UPDATES;
+
+  // Without `updateViaCache: 'none'` the browser may trust its cached /sw.js for a day and miss a deploy.
+  const wb = new Workbox('/sw.js', { updateViaCache: 'none' });
+  let registration: ServiceWorkerRegistration | undefined;
+  let firstInstall = !navigator.serviceWorker.controller;
+  let replaced = false;
+  let refreshing = false;
+  let touched = false;
+  let crashed = false;
+
+  const reloadOnce = () => {
+    if (refreshing) return;
+    refreshing = true;
+    window.location.reload();
+  };
+
+  // Asked again at every safe moment: a phone may freeze the page before the first request gets through.
+  const switchVersion = () => {
+    if (replaced) reloadOnce();
+    else if (registration?.waiting) wb.messageSkipWaiting();
+  };
+
+  const switchIfSafe = () => {
+    if (crashed || !touched || document.visibilityState === 'hidden') switchVersion();
+  };
+
+  const check = () => {
+    // Offline, or the site is unreachable: the next check will do.
+    if (registration) wb.update().catch(() => {});
+  };
+
+  installChunkMismatchGuard(wb, reloadOnce);
+  for (const type of ['pointerdown', 'keydown']) {
+    window.addEventListener(type, () => { touched = true; }, { capture: true, passive: true });
   }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      touched = false;
+      check();
+    }
+    switchIfSafe();
+  });
+  setInterval(() => {
+    if (document.visibilityState === 'visible') check();
+  }, CHECK_EVERY_MS);
+
+  wb.addEventListener('waiting', switchIfSafe);
+  wb.addEventListener('controlling', () => {
+    // The very first worker takes over a page that already runs its version.
+    if (firstInstall) {
+      firstInstall = false;
+      return;
+    }
+    replaced = true;
+    switchIfSafe();
+  });
 
   const start = () => {
-    // `updateViaCache: 'none'` forces the browser to fetch `/sw.js`
-    // from the network on every registration call, instead of trusting
-    // its HTTP cache for up to 24 h. Without this, a normal F5 can
-    // serve a stale SW and miss a deploy until the user does Ctrl+F5
-    // — the symptom that motivated this module's last revision.
-    const wb = new Workbox('/sw.js', { updateViaCache: 'none' });
-    let refreshing = false;
-
-    const reloadOnce = () => {
-      if (refreshing) return;
-      refreshing = true;
-      window.location.reload();
-    };
-
-    installChunkMismatchGuard(wb, reloadOnce);
-
-    // Transparent update (ADR-0026 2026-07-16 amendment): swap to the new SW
-    // only while the tab is hidden, so the player never witnesses the reload.
-    // A visible tab keeps running the loaded version until they switch away or
-    // reopen — then they silently come back to the new one. localStorage keeps
-    // puzzle state across the reload (ADR-0026).
-    let skipWaitingSent = false;
-    const sendSkipWaiting = () => {
-      if (skipWaitingSent) return;
-      skipWaitingSent = true;
-      void wb.messageSkipWaiting(); // waiting SW activates → `controlling` → reloadOnce
-    };
-
-    const applyWhenHidden = () => {
-      if (skipWaitingSent) return;
-      if (document.visibilityState === 'hidden') {
-        sendSkipWaiting();
-        return;
-      }
-      const onHidden = () => {
-        if (document.visibilityState !== 'hidden') return;
-        document.removeEventListener('visibilitychange', onHidden);
-        window.removeEventListener('pagehide', onHidden);
-        sendSkipWaiting();
-      };
-      document.addEventListener('visibilitychange', onHidden);
-      window.addEventListener('pagehide', onHidden);
-    };
-
-    // Reload only for an update we initiated, and only once. The initial-install
-    // `controlling` (first visit) and a background tab's activation both leave
-    // `skipWaitingSent` false, so neither reloads this tab unprompted.
-    wb.addEventListener('controlling', () => {
-      if (skipWaitingSent) reloadOnce();
-    });
-
-    // A new SW finished installing and is waiting to activate.
-    wb.addEventListener('waiting', applyWhenHidden);
-
     wb.register()
-      .then((registration) => {
-        // Catch a SW that was already waiting before this listener attached.
-        if (registration?.waiting) applyWhenHidden();
+      .then((registered) => {
+        registration = registered;
+        switchIfSafe();
       })
       .catch((err: unknown) => {
         // Non-fatal; surfaces in SigNoz so we notice sudden upticks without DevTools.
         reportCaughtError(err, 'pwa-register-failed');
       });
   };
+  if (document.readyState === 'complete') start();
+  else window.addEventListener('load', start, { once: true });
 
-  // `registerServiceWorker` is called from `main.tsx` after async MSW
-  // init resolves, which often lands after `window`'s `load` event has
-  // already fired. `addEventListener('load', ...)` does not fire
-  // retroactively, so we branch on `document.readyState` to register
-  // synchronously when we've missed the boat.
-  if (document.readyState === 'complete') {
-    start();
-  } else {
-    window.addEventListener('load', start, { once: true });
-  }
+  return {
+    screenChanged: switchVersion,
+    screenCrashed() {
+      crashed = true;
+      check();
+      switchVersion();
+    },
+  };
 }
