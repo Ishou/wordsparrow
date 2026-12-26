@@ -17,6 +17,8 @@ import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.application.install
+import io.ktor.server.plugins.callid.CallId
+import io.ktor.server.plugins.callid.callIdMdc
 import io.ktor.server.plugins.calllogging.CallLogging
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.cors.routing.CORS
@@ -26,15 +28,14 @@ import io.ktor.server.response.respondText
 import io.ktor.server.routing.routing
 import kotlinx.serialization.json.Json
 import org.slf4j.event.Level
+import java.util.UUID
 
-// Install order mirrors survey/identity: CallLogging -> DefaultHeaders -> ContentNegotiation -> CORS -> StatusPages -> SessionMiddleware.
+// Install order mirrors identity/api: CallId -> CallLogging -> DefaultHeaders -> ContentNegotiation -> CORS -> StatusPages -> SessionMiddleware.
 fun Application.billingApiModule(
     wiring: Wiring,
     config: BillingApiConfig,
 ) {
-    install(CallLogging) {
-        level = Level.INFO
-    }
+    installBillingRequestLogging()
 
     installBillingDefaultHeaders()
 
@@ -92,6 +93,21 @@ internal val WIRE_JSON: Json =
         explicitNulls = true
         encodeDefaults = true
     }
+
+// Browser reads omit X-Request-Id to avoid a CORS preflight, so the id is minted here when absent.
+internal fun Application.installBillingRequestLogging() {
+    install(CallId) {
+        header(HttpHeaders.XRequestId)
+        generate { UUID.randomUUID().toString() }
+        verify { it.isNotEmpty() && it.length <= 128 }
+        replyToHeader(HttpHeaders.XRequestId)
+    }
+
+    install(CallLogging) {
+        level = Level.INFO
+        callIdMdc("correlation_id")
+    }
+}
 
 // Kept byte-identical across all five service modules; Timing-Allow-Origin per ADR-0089 §6.
 internal fun Application.installBillingDefaultHeaders() {
