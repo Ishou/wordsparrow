@@ -45,10 +45,9 @@ import {
 } from '@/infrastructure/session/localStorageSession';
 import {
   clearAllSoloEntriesForEverySession,
-  clearReconciledUserId,
   clearSoloEntriesForPuzzle,
   listSoloPuzzleIds,
-  loadReconciledUserId,
+  loadSoloSyncState,
   loadSoloElapsed,
   loadSoloEntries,
   loadSoloHintsUsed,
@@ -56,7 +55,8 @@ import {
   loadSoloPayload,
   recordSoloHintUsed,
   replaceSoloPayload,
-  saveReconciledUserId,
+  saveSoloSyncState,
+  watchSoloGrids,
   saveSoloElapsed,
   saveSoloLetter,
   saveSoloLockedCell,
@@ -291,17 +291,13 @@ enableMocks()
       loadPayload: loadSoloPayload,
       replacePayload: replaceSoloPayload,
       listPuzzleIds: listSoloPuzzleIds,
-      batch: (_sessionId, work) => work(),
     };
     const progressSyncService = createProgressSyncService({
       client: createHttpProgressSyncClient({ baseUrl: identityApiBaseUrl }),
       blobStore: soloProgressBlobStore,
       getSessionId: getOrCreateSessionId,
-      reconciledStore: {
-        load: loadReconciledUserId,
-        save: saveReconciledUserId,
-        clear: clearReconciledUserId,
-      },
+      stateStore: { load: loadSoloSyncState, save: saveSoloSyncState },
+      watchOtherTabs: (listener) => watchSoloGrids(getOrCreateSessionId, listener),
     });
     const soloEntriesStore: SoloEntriesStore = createSyncingSoloEntriesStore(
       localSoloEntriesStore,
@@ -380,7 +376,7 @@ enableMocks()
       tracker.trackPageView(url, document.title || undefined);
     });
 
-    // On sign-in: rebind lobby seats only; solo progress reconciles via reconcileOnAuth (ADR-0075).
+    // On sign-in: rebind lobby seats only; solo progress reconciles via the sync engine's setAccount/sync (ADR-0126 §4).
     const rebindLobby =
       multiplayer && 'lobbyClient' in context
         ? (anonSessionId: string) =>

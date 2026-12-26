@@ -139,7 +139,7 @@ function AuthedCompte() {
     if (!progressSyncService || syncState === 'syncing') return;
     setSyncState('syncing');
     try {
-      await progressSyncService.pullAndMergeAll();
+      await progressSyncService.sync({ full: true });
       setSyncState('done');
     } catch {
       setSyncState('error');

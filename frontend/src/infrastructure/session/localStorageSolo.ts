@@ -1,6 +1,8 @@
 // storage failures are non-fatal — every helper degrades to a no-op rather than throw.
 
 import type { SoloEntry, SoloLockedCell } from '@/application/solo/SoloEntriesStore';
+import type { GridChange } from '@/application/progress/ProgressSyncService';
+import type { SyncState } from '@/application/progress/SyncStateStore';
 import { mergeProgress } from '@/application/progress/mergeProgress';
 import {
   coerceSoloStorePayload,
@@ -13,6 +15,8 @@ import {
 const GRID_PREFIX = 'bliss.solo.grid.';
 const OLD_PREFIX = 'bliss.solo.entries.';
 const LEGACY_KEY = 'bliss.solo.entries';
+const SYNC_PREFIX = 'bliss.solo.sync.';
+const OLD_SYNC_KEY = 'bliss.solo.reconciledUserId';
 
 const gridKey = (sessionId: string, puzzleId: string): string => `${GRID_PREFIX}${sessionId}.${puzzleId}`;
 
@@ -225,8 +229,8 @@ export function loadSoloPayload(sessionId: string, puzzleId: string): SoloStoreP
 }
 
 /** Replaces one puzzle's blob wholesale after a sync merge (ADR-0075). */
-export function replaceSoloPayload(sessionId: string, puzzleId: string, payload: SoloStorePayload): void {
-  writeGrid(sessionId, puzzleId, payload);
+export function replaceSoloPayload(sessionId: string, puzzleId: string, payload: SoloStorePayload): boolean {
+  return writeGrid(sessionId, puzzleId, payload);
 }
 
 /** Puzzle ids the device currently holds local progress for. */
@@ -251,39 +255,40 @@ export function clearAllSoloEntriesForEverySession(): void {
     const ls = globalThis.localStorage;
     if (ls == null) return;
     for (const key of storedKeys()) {
-      if (key.startsWith(GRID_PREFIX) || key.startsWith(OLD_PREFIX)) ls.removeItem(key);
+      if ([GRID_PREFIX, OLD_PREFIX, SYNC_PREFIX].some((prefix) => key.startsWith(prefix))) ls.removeItem(key);
     }
     parsed.clear();
     ls.removeItem(LEGACY_KEY);
-    ls.removeItem(RECONCILED_USER_KEY);
+    ls.removeItem(OLD_SYNC_KEY);
   } catch {
     // No-op.
   }
 }
 
-const RECONCILED_USER_KEY = 'bliss.solo.reconciledUserId';
-
-/** Account this device last batch-reconciled (ADR-0075); gates the once-per-sign-in sync. */
-export function loadReconciledUserId(): string | null {
+/** What the sync remembers between visits (ADR-0126). */
+export function loadSoloSyncState(sessionId: string): SyncState | null {
   try {
-    return globalThis.localStorage?.getItem(RECONCILED_USER_KEY) ?? null;
+    const state = JSON.parse(globalThis.localStorage?.getItem(`${SYNC_PREFIX}${sessionId}`) ?? 'null');
+    return typeof state?.userId === 'string' && Array.isArray(state.toUpload) && state.bases ? state : null;
   } catch {
     return null;
   }
 }
 
-export function saveReconciledUserId(userId: string): void {
+export function saveSoloSyncState(sessionId: string, state: SyncState): void {
   try {
-    globalThis.localStorage?.setItem(RECONCILED_USER_KEY, userId);
+    globalThis.localStorage?.setItem(`${SYNC_PREFIX}${sessionId}`, JSON.stringify(state));
   } catch {
-    // No-op.
+    // Without room the next sync starts from an older position, which only repeats work.
   }
 }
 
-export function clearReconciledUserId(): void {
-  try {
-    globalThis.localStorage?.removeItem(RECONCILED_USER_KEY);
-  } catch {
-    // No-op.
-  }
+/** Reports grids of this session written by other tabs; the browser never reports a tab's own writes. */
+export function watchSoloGrids(getSessionId: () => string, listener: (change: GridChange) => void): void {
+  globalThis.addEventListener?.('storage', ({ key, oldValue, newValue }: StorageEvent) => {
+    const prefix = gridKey(getSessionId(), '');
+    if (key === null || newValue === null || !key.startsWith(prefix)) return;
+    const restartOf = (raw: string | null) => (raw === null ? 0 : (decodeGrid(raw).restartedAt ?? 0));
+    listener({ puzzleId: key.slice(prefix.length), restarted: restartOf(newValue) > restartOf(oldValue) });
+  });
 }

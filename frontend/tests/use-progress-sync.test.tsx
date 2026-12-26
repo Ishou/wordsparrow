@@ -4,6 +4,7 @@ import type { AuthClient, WhoAmIResult } from '@/application/auth';
 import type { ProgressSyncService } from '@/application/progress';
 import { AuthProvider } from '@/ui/components/auth';
 import { useProgressSync } from '@/ui/components/auth/useProgressSync';
+import { fakeProgressSync } from './fixtures/fakeProgressSync';
 
 const USER_ID = '0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b';
 
@@ -27,38 +28,6 @@ function fakeAuthClient(whoami: WhoAmIResult | null): AuthClient {
   };
 }
 
-function fakeService(): ProgressSyncService & {
-  readonly enabledCalls: boolean[];
-  readonly reconciledUsers: string[];
-  resetCount: number;
-  flushCount: number;
-} {
-  return {
-    enabledCalls: [],
-    reconciledUsers: [],
-    resetCount: 0,
-    flushCount: 0,
-    setEnabled(next: boolean) {
-      this.enabledCalls.push(next);
-    },
-    async pullAndMergeAll() {},
-    async pullAndMergeOne() {},
-    async reconcileOnAuth(userId: string) {
-      this.reconciledUsers.push(userId);
-    },
-    resetReconciled() {
-      this.resetCount += 1;
-    },
-    schedulePush() {},
-    flushPending() {
-      this.flushCount += 1;
-    },
-    dispose() {},
-    subscribe: () => () => {},
-    getRevision: () => 0,
-  };
-}
-
 function Harness({ service }: { service: ProgressSyncService }) {
   useProgressSync(service);
   return <span data-testid="ready">ready</span>;
@@ -71,20 +40,19 @@ describe('useProgressSync', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('is a no-op when the user is anonymous', async () => {
-    const service = fakeService();
+    const service = fakeProgressSync();
     render(
       <AuthProvider authClient={fakeAuthClient(null)} getPseudonym={() => 'Renard 423'}>
         <Harness service={service} />
       </AuthProvider>,
     );
     await waitFor(() => expect(screen.getByTestId('ready')).toBeTruthy());
-    expect(service.reconciledUsers).toHaveLength(0);
-    // The gate is told to stay disabled.
-    expect(service.enabledCalls).not.toContain(true);
+    expect(service.setAccount.mock.calls.every(([userId]) => userId === null)).toBe(true);
+    expect(service.sync).not.toHaveBeenCalled();
   });
 
-  it('reconciles the signed-in account once and enables the gate when authed', async () => {
-    const service = fakeService();
+  it('hands over the signed-in account and syncs once', async () => {
+    const service = fakeProgressSync();
     render(
       <AuthProvider
         authClient={fakeAuthClient({ userId: USER_ID, displayName: 'Lapin 472' })}
@@ -93,12 +61,12 @@ describe('useProgressSync', () => {
         <Harness service={service} />
       </AuthProvider>,
     );
-    await waitFor(() => expect(service.reconciledUsers).toEqual([USER_ID]));
-    expect(service.enabledCalls).toContain(true);
+    await waitFor(() => expect(service.sync).toHaveBeenCalledTimes(1));
+    expect(service.setAccount).toHaveBeenLastCalledWith(USER_ID);
   });
 
   it('flushes pending pushes when the page is hidden (pagehide)', async () => {
-    const service = fakeService();
+    const service = fakeProgressSync();
     render(
       <AuthProvider authClient={fakeAuthClient({ userId: USER_ID, displayName: 'Lapin 472' })} getPseudonym={() => 'Renard 423'}>
         <Harness service={service} />
@@ -107,11 +75,11 @@ describe('useProgressSync', () => {
     await waitFor(() => expect(screen.getByTestId('ready')).toBeTruthy());
 
     window.dispatchEvent(new Event('pagehide'));
-    expect(service.flushCount).toBe(1);
+    expect(service.flushPending).toHaveBeenCalledTimes(1);
   });
 
-  it('flushes when the tab is backgrounded (visibilitychange → hidden) but not when it becomes visible', async () => {
-    const service = fakeService();
+  it('flushes when the tab is backgrounded and syncs when it comes back or the network does', async () => {
+    const service = fakeProgressSync();
     render(
       <AuthProvider authClient={fakeAuthClient(null)} getPseudonym={() => 'Renard 423'}>
         <Harness service={service} />
@@ -121,15 +89,20 @@ describe('useProgressSync', () => {
 
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
     document.dispatchEvent(new Event('visibilitychange'));
-    expect(service.flushCount).toBe(1);
+    expect(service.flushPending).toHaveBeenCalledTimes(1);
+
+    expect(service.sync).not.toHaveBeenCalled();
 
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
     document.dispatchEvent(new Event('visibilitychange'));
-    expect(service.flushCount).toBe(1);
+    expect(service.flushPending).toHaveBeenCalledTimes(1);
+    expect(service.sync).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new Event('online'));
+    expect(service.sync).toHaveBeenCalledTimes(2);
   });
 
   it('removes the hide listeners on unmount', async () => {
-    const service = fakeService();
+    const service = fakeProgressSync();
     const { unmount } = render(
       <AuthProvider authClient={fakeAuthClient(null)} getPseudonym={() => 'Renard 423'}>
         <Harness service={service} />
@@ -139,6 +112,6 @@ describe('useProgressSync', () => {
     unmount();
 
     window.dispatchEvent(new Event('pagehide'));
-    expect(service.flushCount).toBe(0);
+    expect(service.flushPending).toHaveBeenCalledTimes(0);
   });
 });

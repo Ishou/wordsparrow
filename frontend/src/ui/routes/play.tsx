@@ -109,9 +109,9 @@ export const Route = createRoute({
   }),
   loader: async ({ context, deps }): Promise<Puzzle | null> => {
     const puzzle = await context.puzzleRepository.fetchDaily(deps.date);
-    // Pull this grid's cross-device progress before render so the uncontrolled grid reads the merge (ADR-0075).
+    // Bring in this grid's cross-device progress before render so the uncontrolled grid reads the merge (ADR-0075).
     if (puzzle) {
-      await context.progressSyncService?.pullAndMergeOne(puzzle.id).catch(() => {});
+      await context.progressSyncService?.sync().catch(() => {});
     }
     return puzzle;
   },

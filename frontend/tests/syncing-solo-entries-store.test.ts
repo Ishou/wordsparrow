@@ -39,7 +39,7 @@ function memStore(): SoloEntriesStore {
 const PUZZLE = '0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b';
 
 describe('createSyncingSoloEntriesStore', () => {
-  it('notifies on each mutating op and forwards to the inner store', () => {
+  it('notifies on each move, not on the timer alone, and forwards to the inner store', () => {
     const inner = memStore();
     const onMutate = vi.fn();
     const store = createSyncingSoloEntriesStore(inner, onMutate);
@@ -59,7 +59,7 @@ describe('createSyncingSoloEntriesStore', () => {
     store.clearForPuzzle(PUZZLE);
     expect(inner.load(PUZZLE)).toEqual([]);
 
-    expect(onMutate).toHaveBeenCalledTimes(5);
+    expect(onMutate).toHaveBeenCalledTimes(4);
     expect(onMutate).toHaveBeenNthCalledWith(1, PUZZLE);
   });
 

@@ -9,6 +9,7 @@ export {
 } from './SoloStorePayload';
 export { mergeProgress, type TimestampedPayload } from './mergeProgress';
 export type {
+  ProgressChanges,
   ProgressSyncClient,
   PushResult,
   RemoteProgressEntry,
@@ -16,8 +17,9 @@ export type {
 export type { SoloProgressBlobStore } from './SoloProgressBlobStore';
 export {
   createProgressSyncService,
+  type GridChange,
   type ProgressSyncService,
   type ProgressSyncServiceDeps,
-  type ReconciledUserStore,
 } from './ProgressSyncService';
+export type { SyncState, SyncStateStore } from './SyncStateStore';
 export { createSyncingSoloEntriesStore } from './SyncingSoloEntriesStore';

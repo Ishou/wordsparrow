@@ -1,4 +1,4 @@
-// Decorator that fires onMutate on each write so the sync layer can debounce pushes (ADR-0075).
+// Decorator that fires onMutate on each move so the sync layer can upload it; the timer alone is not one (ADR-0126).
 
 import type { SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
 
@@ -26,7 +26,6 @@ export function createSyncingSoloEntriesStore(
     },
     saveElapsed: (puzzleId, seconds) => {
       inner.saveElapsed(puzzleId, seconds);
-      onMutate(puzzleId);
     },
     clearForPuzzle: (puzzleId) => {
       inner.clearForPuzzle(puzzleId);

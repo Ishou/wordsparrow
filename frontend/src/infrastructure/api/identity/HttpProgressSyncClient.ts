@@ -1,10 +1,14 @@
 // HTTP adapter for the ProgressSyncClient port (ADR-0075 §3).
 import type {
+  ProgressChanges,
   ProgressSyncClient,
   PushResult,
-  RemoteProgressEntry,
 } from '@/application/progress/ProgressSyncClient';
 import { createIdentityApiClient, type IdentityApiClient } from './client';
+
+const PAGE_SIZE = 200;
+// Malformed, account full, too large: sending the same grid again cannot succeed.
+const FINAL_REFUSALS = new Set([400, 403, 413]);
 
 export interface HttpProgressSyncClientOptions {
   readonly baseUrl: string;
@@ -22,28 +26,17 @@ export function createHttpProgressSyncClient(
       : createIdentityApiClient({ baseUrl: options.baseUrl, fetch: options.fetch });
 
   return {
-    async pullAll(): Promise<ReadonlyArray<RemoteProgressEntry>> {
+    async changes(cursor?: string): Promise<ProgressChanges | null> {
       const { data, error, response } = await client.GET('/v1/users/me/progress', {
+        params: { query: { cursor, limit: PAGE_SIZE } },
         credentials: 'include',
       });
+      if (response.status === 400 && cursor !== undefined) return null;
       if (error) {
         const detail = error.detail ?? error.title ?? `HTTP ${response.status}`;
-        throw new Error(`pullAll progress failed: ${detail}`);
+        throw new Error(`progress changes failed: ${detail}`);
       }
-      return data.items;
-    },
-
-    async pull(puzzleId: string): Promise<RemoteProgressEntry | null> {
-      const { data, error, response } = await client.GET(
-        '/v1/users/me/progress/{puzzleId}',
-        { params: { path: { puzzleId } }, credentials: 'include' },
-      );
-      if (response.status === 404) return null;
-      if (error) {
-        const detail = error.detail ?? error.title ?? `HTTP ${response.status}`;
-        throw new Error(`pull progress failed: ${detail}`);
-      }
-      return data;
+      return { items: data.items, nextCursor: data.nextCursor, hasMore: data.hasMore ?? false };
     },
 
     async push(
@@ -61,7 +54,8 @@ export function createHttpProgressSyncClient(
           body: { payload: payload as Record<string, unknown>, baseUpdatedAt },
         },
       );
-      if (response.status === 409) return { kind: 'conflict' };
+      if (error && response.status === 409) return { kind: 'conflict', current: 'current' in error ? error.current : undefined };
+      if (FINAL_REFUSALS.has(response.status)) return { kind: 'refused' };
       if (error) {
         const detail = error.detail ?? error.title ?? `HTTP ${response.status}`;
         throw new Error(`push progress failed: ${detail}`);
