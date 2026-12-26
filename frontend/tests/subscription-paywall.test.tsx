@@ -135,15 +135,13 @@ describe('archive paywall markers (ADR-0080 W5a)', () => {
     expect(screen.queryByText('Débloque toutes les grilles')).toBeNull();
   });
 
-  it('shows no locks, no banner for a free player without billing:subscribe', async () => {
+  it('locks the old, unstarted day and shows the banner for a free player without billing:subscribe', async () => {
     renderArchive(FREE);
 
-    // Test-phase free player: the calendar looks exactly as it did pre-subscription.
-    await screen.findByRole('link', { name: `Commencer — ${longDateFr(OLD)}` });
-    expect(screen.queryByRole('button', { name: /réservée à l’abonnement/i })).toBeNull();
-    expect(screen.queryByText('Débloque toutes les grilles')).toBeNull();
-    // All three days stay playable — none locked (OLD would lock only for a subscribe-eligible player).
-    expect(screen.getAllByRole('link', { name: /Commencer/i })).toHaveLength(3);
+    expect(
+      await screen.findByRole('button', { name: `Grille réservée à l’abonnement — ${longDateFr(OLD)}` }),
+    ).toBeTruthy();
+    expect(screen.getByText('Débloque toutes les grilles')).toBeTruthy();
   });
 
   it('locks only the old, unstarted day for a subscribe-eligible player', async () => {
@@ -156,7 +154,7 @@ describe('archive paywall markers (ADR-0080 W5a)', () => {
     // Exactly one lock; the recent day and the old-but-started day stay playable.
     expect(screen.getAllByRole('button', { name: /réservée à l’abonnement/i })).toHaveLength(1);
     expect(screen.getByRole('link', { name: `Commencer — ${longDateFr(RECENT)}` })).toBeTruthy();
-    expect(screen.getByRole('link', { name: `Commencer — ${longDateFr(OLD_STARTED)}` })).toBeTruthy();
+    expect(screen.getByRole('link', { name: new RegExp(`^Reprendre — ${longDateFr(OLD_STARTED)}`) })).toBeTruthy();
   });
 
   it('shows the upsell banner only for a subscribe-eligible player', async () => {

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthClient, WhoAmIResult } from '@/application/auth';
 import type { BillingClient } from '@/application/billing';
 import { AuthProvider } from '@/ui/components/auth';
+import { CGV_VERSION } from '@/ui/v2/cgv';
 
 // AppShell pulls router primitives; stub them so the offer renders without a full router.
 vi.mock('@tanstack/react-router', async (importOriginal) => {
@@ -162,7 +163,7 @@ describe('AbonnementOffer consent gate (ADR-0094)', () => {
     await waitFor(() =>
       expect(client.createCheckoutSession).toHaveBeenCalledWith('subscriber', 'monthly', {
         cgvAccepted: true,
-        cgvVersion: '1.0',
+        cgvVersion: CGV_VERSION,
         withdrawalWaiver: true,
       }),
     );

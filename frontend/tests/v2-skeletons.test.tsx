@@ -20,6 +20,8 @@ import type { SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
 import { Skeleton } from '@/design-system';
 import { HomeScreen } from '@/ui/home/HomeScreen';
 import { MiniGame } from '@/ui/home/MiniGame';
+import { AuthProvider } from '@/ui/components/auth';
+import { signedOutAuthClient } from '@/test/auth';
 import { expectAxeClean } from '@/test/a11y';
 
 const stubPuzzle: Puzzle = {
@@ -68,7 +70,11 @@ function renderInRouter(node: ReactNode) {
     routeTree: root.addChildren([index]),
     history: createMemoryHistory({ initialEntries: ['/'] }),
   });
-  return render(<RouterProvider router={router as never} />);
+  return render(
+    <AuthProvider authClient={signedOutAuthClient()} getPseudonym={() => 'Renard 423'}>
+      <RouterProvider router={router as never} />
+    </AuthProvider>,
+  );
 }
 
 describe('Skeleton primitive', () => {
