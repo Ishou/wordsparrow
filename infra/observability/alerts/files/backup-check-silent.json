@@ -1,21 +1,33 @@
 {
   "alert": "BlissBackupCheckSilent",
-  "alertType": "METRIC_BASED_ALERT",
-  "description": "No successful backup-freshness CronJob run for 26 hours, so nothing proves the backups are recent (ADR-0125).",
-  "ruleType": "promql_rule",
+  "alertType": "LOGS_BASED_ALERT",
+  "description": "No successful backup check for 26 hours, so nothing proves the backups are recent (ADR-0125).",
+  "ruleType": "threshold_rule",
   "version": "v5",
   "schemaVersion": "v2alpha1",
   "condition": {
     "compositeQuery": {
-      "queryType": "promql",
+      "queryType": "builder",
       "panelType": "graph",
       "queries": [
         {
-          "type": "promql",
+          "type": "builder_query",
           "spec": {
             "name": "A",
-            "query": "(time() - max(kube_cronjob_status_last_successful_time{namespace=\"wordsparrow\", cronjob=\"backup-freshness\"}) > 93600) or absent(kube_cronjob_status_last_successful_time{namespace=\"wordsparrow\", cronjob=\"backup-freshness\"})",
-            "legend": "backup-freshness staleness"
+            "stepInterval": 0,
+            "signal": "logs",
+            "source": "",
+            "aggregations": [
+              {
+                "expression": "count()"
+              }
+            ],
+            "filter": {
+              "expression": "body LIKE '%backup-check ok kind=freshness%'"
+            },
+            "having": {
+              "expression": ""
+            }
           }
         }
       ]
@@ -26,21 +38,23 @@
       "spec": [
         {
           "name": "critical",
-          "op": "above",
-          "matchType": "at_least_once",
-          "target": 0,
+          "op": "below",
+          "matchType": "in_total",
+          "target": 1,
           "channels": [
             "alerts@wordsparrow.io"
           ]
         }
       ]
-    }
+    },
+    "alertOnAbsent": true,
+    "absentFor": 60
   },
   "evaluation": {
     "kind": "rolling",
     "spec": {
-      "evalWindow": "5m",
-      "frequency": "5m"
+      "evalWindow": "26h",
+      "frequency": "1h"
     }
   },
   "labels": {
@@ -49,7 +63,7 @@
   },
   "annotations": {
     "summary": "Backup checks have gone quiet",
-    "description": "No successful backup-freshness CronJob run for 26 hours (or the metric is missing entirely). Look at the backup-freshness CronJob in the wordsparrow namespace."
+    "description": "No successful backup check for 26 hours. Look at the backup-freshness CronJob in the wordsparrow namespace."
   },
   "notificationSettings": {
     "renotify": {

@@ -19,14 +19,9 @@ The external workflow (`apply-signoz-alerts.yml`) and `apply.sh` have been remov
 | [`files/nats-dlq-non-empty.json`](./files/nats-dlq-non-empty.json)                 | `jetstream_stream_total_messages{stream_name="WORDSPARROW_USER_EVENTS_DLQ"}` | `> 0`     | 1m     | warning  |
 | [`files/frontend-error-burst.json`](./files/frontend-error-burst.json)             | traces builder: `count()` of `window.error` + `window.unhandledrejection` spans on `service.name=frontend` | `> 5` (in_total) | 5m | warning |
 | [`files/backup-check-failed.json`](./files/backup-check-failed.json)               | logs: `count()` of `backup-check failed`                                  | `> 0` (in_total) | 1h | critical |
-| [`files/backup-check-silent.json`](./files/backup-check-silent.json)               | `kube_cronjob_status_last_successful_time{cronjob="backup-freshness"}` staleness, `or absent(...)` | `> 93600s` or absent | 5m | critical |
+| [`files/backup-check-silent.json`](./files/backup-check-silent.json)               | logs: `count()` of `backup-check ok kind=freshness`                            | `< 1` (in_total) or absent | 26h    | critical |
 
-The NATS three and `backup-check-silent` are `promql_rule` with
-`compositeQuery.queryType=promql` — `backup-check-silent` mirrors
-`grid-ensure-dailies-stale.md`'s `... or absent(...)` combinator over
-`kube_cronjob_status_last_successful_time` rather than a logs-based
-absence check, since SigNoz v5's logs-builder has no verified
-not-seen-in-window primitive in this repo.
+The NATS three are `promql_rule` with `compositeQuery.queryType=promql`;
 `frontend-error-burst` is a `threshold_rule` over the traces signal
 (builder query, shape copied from the live `frontend-error-rate-high`
 rule). It is a deliberate subset of that UI-created rule — same window
