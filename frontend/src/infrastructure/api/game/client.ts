@@ -14,7 +14,7 @@
 // Mirrors `infrastructure/api/grid/client.ts`. Two clients exist because the
 // grid and game bounded contexts have separate OpenAPI specs (ADR-0001 §1).
 import createClient, { type Client, type ClientOptions } from 'openapi-fetch';
-import { uuidv7 } from 'uuidv7';
+import { requestIdMiddleware } from '../requestId.ts';
 
 import type { paths } from './types';
 
@@ -56,14 +56,7 @@ export function createGameApiClient(options: GameApiClientOptions): Client<paths
   });
   // WebSocket connections do not support custom request headers from the browser
   // -- instrumenting them is a follow-up (likely via the connect URL).
-  client.use({
-    onRequest({ request }) {
-      if (!request.headers.has('X-Request-Id')) {
-        request.headers.set('X-Request-Id', uuidv7());
-      }
-      return request;
-    },
-  });
+  client.use(requestIdMiddleware);
   return client;
 }
 

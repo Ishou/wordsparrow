@@ -1,7 +1,7 @@
 // Typed Identity API client (ADR-0003 §3). Generated types in `./types.ts`.
 // Factory does NOT force `credentials: 'include'`; callers opt in per call.
 import createClient, { type Client, type ClientOptions } from 'openapi-fetch';
-import { uuidv7 } from 'uuidv7';
+import { requestIdMiddleware } from '../requestId.ts';
 
 import type { paths } from './types';
 
@@ -17,14 +17,7 @@ export function createIdentityApiClient(
     baseUrl: options.baseUrl,
     fetch: options.fetch,
   });
-  client.use({
-    onRequest({ request }) {
-      if (!request.headers.has('X-Request-Id')) {
-        request.headers.set('X-Request-Id', uuidv7());
-      }
-      return request;
-    },
-  });
+  client.use(requestIdMiddleware);
   return client;
 }
 

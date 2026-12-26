@@ -49,6 +49,7 @@ function billingError(status: number, detail?: string): BillingError {
 
 export function createHttpBillingClient(options: HttpBillingClientOptions): BillingClient {
   const client = createClient<paths>({ baseUrl: options.baseUrl, fetch: options.fetch });
+  // billing-api has no CallId plugin yet, so every method keeps sending its own id.
   client.use({
     onRequest({ request }) {
       if (!request.headers.has('X-Request-Id')) {
