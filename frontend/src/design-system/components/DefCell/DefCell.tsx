@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { CaretRight, CaretDown, ArrowBendRightDown, ArrowBendDownRight } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
+import { keepClueFitted } from './fitClues';
 
 // Deep-sage surface; cream text clears WCAG AA (~5.3:1). Distinct from letter tiles.
 const cell = css({
@@ -72,56 +73,9 @@ export interface DefCellProps {
 // An answer exits right (right / right-down) or down; the tab sits on that edge, pointing where it begins.
 const exitsRight = (a: DefArrow) => a === 'right' || a === 'right-down';
 
-// Binary-search font size so every clue fills its cell without overflowing.
-function fitSpan(span: HTMLElement) {
-  const cont = span.parentElement;
-  if (!cont) return;
-  const cs = getComputedStyle(cont);
-  const availW = cont.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-  const availH = cont.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-  if (availW <= 1 || availH <= 1) return;
-  span.style.display = 'block';
-  span.style.width = `${availW}px`;
-  span.style.whiteSpace = 'normal';
-  span.style.overflowWrap = 'normal';
-  span.style.wordBreak = 'normal';
-  // Hyphenate only longer words (≥8 letters, ≥4 before / ≥3 after) via fr patterns, so the font stays readable.
-  span.style.hyphens = 'auto';
-  span.style.setProperty('-webkit-hyphens', 'auto');
-  span.style.setProperty('hyphenate-limit-chars', '8 4 3');
-  span.style.lineHeight = '1.04';
-  let lo = 5;
-  let hi = 24;
-  let best = 5;
-  for (let i = 0; i < 9; i++) {
-    const mid = (lo + hi) / 2;
-    span.style.fontSize = `${mid}px`;
-    if (span.scrollHeight <= availH + 0.5 && span.scrollWidth <= availW + 0.5) {
-      best = mid;
-      lo = mid;
-    } else {
-      hi = mid;
-    }
-  }
-  span.style.fontSize = `${Math.floor(best * 10) / 10}px`;
-}
-
 function useFitText(text: string) {
   const ref = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const span = ref.current;
-    if (!span) return;
-    const run = () => fitSpan(span);
-    run();
-    const cont = span.parentElement;
-    let ro: ResizeObserver | undefined;
-    if (typeof ResizeObserver !== 'undefined' && cont) {
-      ro = new ResizeObserver(run);
-      ro.observe(cont);
-    }
-    if (typeof document !== 'undefined' && document.fonts?.ready) document.fonts.ready.then(run).catch(() => {});
-    return () => ro?.disconnect();
-  }, [text]);
+  useLayoutEffect(() => (ref.current ? keepClueFitted(ref.current) : undefined), [text]);
   return ref;
 }
 
