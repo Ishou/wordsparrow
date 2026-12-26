@@ -1,0 +1,75 @@
+{
+  "alert": "BlissBackupCheckFailed",
+  "alertType": "LOGS_BASED_ALERT",
+  "description": "A backup is old, WAL archiving has stopped, or a restore did not work (ADR-0125).",
+  "ruleType": "threshold_rule",
+  "version": "v5",
+  "schemaVersion": "v2alpha1",
+  "condition": {
+    "compositeQuery": {
+      "queryType": "builder",
+      "panelType": "graph",
+      "queries": [
+        {
+          "type": "builder_query",
+          "spec": {
+            "name": "A",
+            "stepInterval": 0,
+            "signal": "logs",
+            "source": "",
+            "aggregations": [
+              {
+                "expression": "count()"
+              }
+            ],
+            "filter": {
+              "expression": "body LIKE '%backup-check failed%'"
+            },
+            "having": {
+              "expression": ""
+            }
+          }
+        }
+      ]
+    },
+    "selectedQueryName": "A",
+    "thresholds": {
+      "kind": "basic",
+      "spec": [
+        {
+          "name": "critical",
+          "op": "above",
+          "matchType": "in_total",
+          "target": 0,
+          "channels": [
+            "alerts@wordsparrow.io"
+          ]
+        }
+      ]
+    }
+  },
+  "evaluation": {
+    "kind": "rolling",
+    "spec": {
+      "evalWindow": "1h",
+      "frequency": "5m"
+    }
+  },
+  "labels": {
+    "severity": "critical",
+    "component": "backups"
+  },
+  "annotations": {
+    "summary": "A Postgres backup check failed",
+    "description": "A backup check failed in the last hour. Search the logs for \"backup-check failed\": the line names the cluster and the reason."
+  },
+  "notificationSettings": {
+    "renotify": {
+      "enabled": true,
+      "interval": "24h",
+      "alertStates": [
+        "firing"
+      ]
+    }
+  }
+}
