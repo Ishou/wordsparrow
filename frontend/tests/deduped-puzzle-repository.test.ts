@@ -83,7 +83,7 @@ describe('createDedupedPuzzleRepository', () => {
 
   it('re-fetches after the TTL elapses', async () => {
     const inner = createFakeInner();
-    const deduped = createDedupedPuzzleRepository(inner.repo, 60_000);
+    const deduped = createDedupedPuzzleRepository(inner.repo, { ttlMs: 60_000 });
 
     const first = await deduped.fetchDaily();
     vi.advanceTimersByTime(59_999);
@@ -94,6 +94,29 @@ describe('createDedupedPuzzleRepository', () => {
     expect(withinTtl).toBe(first);
     expect(afterTtl).not.toBe(first);
     expect(inner.fetchDailyCalls).toHaveLength(2);
+  });
+
+  it('asks again within a minute for a grid that was not generated yet', async () => {
+    const inner = createFakeInner();
+    const fetchDaily = vi.fn(() => Promise.resolve(null));
+    const deduped = createDedupedPuzzleRepository({ ...inner.repo, fetchDaily });
+
+    expect(await deduped.fetchDaily()).toBeNull();
+    vi.advanceTimersByTime(60_001);
+    await deduped.fetchDaily();
+
+    expect(fetchDaily).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not serve yesterday as today after UTC midnight', async () => {
+    vi.setSystemTime(new Date('2026-07-01T23:59:00Z'));
+    const inner = createFakeInner();
+    const deduped = createDedupedPuzzleRepository(inner.repo);
+
+    const before = await deduped.fetchDaily();
+    vi.setSystemTime(new Date('2026-07-02T00:00:30Z'));
+
+    expect(await deduped.fetchDaily()).not.toBe(before);
   });
 
   it('delegates fetchById and listDailySummaries to the inner repository untouched', async () => {
