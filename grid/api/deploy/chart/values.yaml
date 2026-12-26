@@ -69,8 +69,8 @@ postgres:
     bucket: ""
     # S3 endpoint URL. Hetzner OS FSN1 in prod (ADR-0010 §2).
     endpoint: ""
-    # Daily 02:00 UTC scheduled backup.
-    schedule: "0 2 * * *"
+    # Daily at 02:00 UTC. CNPG schedules start with seconds: a five-field `0 2 * * *` runs every hour.
+    schedule: "0 0 2 * * *"
     # CNPG retention policy notation (e.g. "30d").
     retentionPolicy: "30d"
 serviceAccount:
