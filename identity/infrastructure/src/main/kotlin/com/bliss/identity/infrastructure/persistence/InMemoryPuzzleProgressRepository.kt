@@ -2,6 +2,7 @@ package com.bliss.identity.infrastructure.persistence
 
 import com.bliss.identity.application.ports.ProgressPosition
 import com.bliss.identity.application.ports.ProgressRepository
+import com.bliss.identity.application.ports.ProgressUsage
 import com.bliss.identity.application.ports.UpsertOutcome
 import com.bliss.identity.domain.progress.PuzzleId
 import com.bliss.identity.domain.progress.PuzzleProgress
@@ -30,7 +31,21 @@ class InMemoryPuzzleProgressRepository : ProgressRepository {
             .filter { it.updatedAt > after.updatedAt || (it.updatedAt == after.updatedAt && "${it.puzzleId}" > "${after.puzzleId}") }
             .take(limit)
 
-    override suspend fun countByUser(userId: UserId): Int = rows.keys.count { it.first == userId }
+    override suspend fun usageExcluding(
+        userId: UserId,
+        puzzleId: PuzzleId,
+    ): ProgressUsage {
+        val others = findByUser(userId).filter { it.puzzleId != puzzleId }
+        return ProgressUsage(
+            others.size,
+            others.sumOf {
+                it.payload
+                    .toByteArray()
+                    .size
+                    .toLong()
+            },
+        )
+    }
 
     override suspend fun upsert(
         progress: PuzzleProgress,

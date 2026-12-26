@@ -2,6 +2,7 @@ package com.bliss.identity.infrastructure.persistence
 
 import com.bliss.identity.application.ports.ProgressPosition
 import com.bliss.identity.application.ports.ProgressRepository
+import com.bliss.identity.application.ports.ProgressUsage
 import com.bliss.identity.application.ports.UpsertOutcome
 import com.bliss.identity.domain.progress.PuzzleId
 import com.bliss.identity.domain.progress.PuzzleProgress
@@ -66,12 +67,19 @@ class PostgresPuzzleProgressRepository(
             }
         }
 
-    override suspend fun countByUser(userId: UserId): Int =
+    override suspend fun usageExcluding(
+        userId: UserId,
+        puzzleId: PuzzleId,
+    ): ProgressUsage =
         withContext(Dispatchers.IO) {
             dataSource.connection.use { conn ->
-                conn.prepareStatement(COUNT_BY_USER_SQL).use { stmt ->
+                conn.prepareStatement(USAGE_SQL).use { stmt ->
                     stmt.setObject(1, userId.value)
-                    stmt.executeQuery().use { rs -> if (rs.next()) rs.getInt(1) else 0 }
+                    stmt.setObject(2, puzzleId.value)
+                    stmt.executeQuery().use { rs ->
+                        rs.next()
+                        ProgressUsage(puzzles = rs.getInt(1), bytes = rs.getLong(2))
+                    }
                 }
             }
         }
@@ -89,10 +97,11 @@ class PostgresPuzzleProgressRepository(
                     stmt.setObject(2, progress.puzzleId.value)
                     stmt.setObject(3, jsonb(progress.payload))
                     stmt.setObject(4, progress.updatedAt.truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC))
-                    stmt.setObject(5, ts)
-                    stmt.setObject(6, progress.userId.value)
-                    stmt.setObject(7, progress.puzzleId.value)
-                    stmt.setObject(8, ts)
+                    stmt.setInt(5, progress.payload.toByteArray(Charsets.UTF_8).size)
+                    stmt.setObject(6, ts)
+                    stmt.setObject(7, progress.userId.value)
+                    stmt.setObject(8, progress.puzzleId.value)
+                    stmt.setObject(9, ts)
                     stmt.executeQuery().use { rs ->
                         if (rs.next()) {
                             UpsertOutcome.Written(rs.getObject("updated_at", OffsetDateTime::class.java).toInstant())
@@ -126,13 +135,17 @@ class PostgresPuzzleProgressRepository(
         private const val SELECT_CHANGED_SQL =
             "SELECT puzzle_id, payload, updated_at FROM puzzle_progress " +
                 "WHERE user_id = ? AND (updated_at, puzzle_id) > (?, ?) ORDER BY updated_at, puzzle_id LIMIT ?"
-        private const val COUNT_BY_USER_SQL =
-            "SELECT COUNT(*) FROM puzzle_progress WHERE user_id = ?"
+
+        // payload_bytes is NULL on rows written by a pod older than V13.
+        private const val USAGE_SQL =
+            "SELECT COUNT(*), COALESCE(SUM(COALESCE(payload_bytes, octet_length(payload::text))), 0) " +
+                "FROM puzzle_progress WHERE user_id = ? AND puzzle_id <> ?"
         private const val UPSERT_SQL =
-            "INSERT INTO puzzle_progress (user_id, puzzle_id, payload, updated_at) " +
-                "SELECT ?, ?, ?, ? WHERE CAST(? AS TIMESTAMPTZ) IS NULL OR EXISTS " +
+            "INSERT INTO puzzle_progress (user_id, puzzle_id, payload, updated_at, payload_bytes) " +
+                "SELECT ?, ?, ?, ?, ? WHERE CAST(? AS TIMESTAMPTZ) IS NULL OR EXISTS " +
                 "(SELECT 1 FROM puzzle_progress WHERE user_id = ? AND puzzle_id = ?) " +
-                "ON CONFLICT (user_id, puzzle_id) DO UPDATE SET payload = EXCLUDED.payload, updated_at = EXCLUDED.updated_at " +
+                "ON CONFLICT (user_id, puzzle_id) DO UPDATE SET payload = EXCLUDED.payload, updated_at = EXCLUDED.updated_at, " +
+                "payload_bytes = EXCLUDED.payload_bytes " +
                 "WHERE puzzle_progress.updated_at = ? " +
                 "RETURNING updated_at"
     }

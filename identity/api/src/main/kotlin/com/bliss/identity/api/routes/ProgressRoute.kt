@@ -28,6 +28,7 @@ import io.ktor.server.routing.put
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.encodeToJsonElement
 import java.time.Instant
 import java.time.format.DateTimeParseException
 
@@ -152,14 +153,15 @@ fun Route.putProgress(
                         json,
                         HttpStatusCode.Conflict,
                         "stale_base",
-                        e.message ?: "baseUpdatedAt is stale; re-pull and re-merge.",
+                        e.message ?: "baseUpdatedAt is stale; re-merge.",
+                        extension = e.current?.let { "current" to json.encodeToJsonElement(it.toEntryDto(json)) },
                     )
                 is PutProgressError.QuotaExceeded ->
                     call.problem(
                         json,
                         HttpStatusCode.Forbidden,
                         "quota_exceeded",
-                        e.message ?: "Puzzle count cap reached.",
+                        e.message ?: "Progress quota reached.",
                     )
             }
         }

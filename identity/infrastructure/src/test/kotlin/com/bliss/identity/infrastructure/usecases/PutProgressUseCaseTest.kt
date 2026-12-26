@@ -3,19 +3,23 @@ package com.bliss.identity.infrastructure.usecases
 import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isGreaterThan
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isNotNull
 import com.bliss.identity.application.usecases.MAX_PAYLOAD_BYTES
+import com.bliss.identity.application.usecases.MAX_PROGRESS_BYTES_PER_USER
 import com.bliss.identity.application.usecases.MAX_PUZZLES_PER_USER
 import com.bliss.identity.application.usecases.PutProgressCommand
 import com.bliss.identity.application.usecases.PutProgressError
 import com.bliss.identity.application.usecases.PutProgressUseCase
 import com.bliss.identity.domain.progress.PuzzleId
+import com.bliss.identity.domain.progress.PuzzleProgress
 import com.bliss.identity.domain.user.UserId
 import com.bliss.identity.infrastructure.persistence.InMemoryPuzzleProgressRepository
 import com.bliss.identity.infrastructure.testdoubles.FixedClock
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import java.time.Instant
 import java.util.UUID
 
@@ -100,9 +104,7 @@ class PutProgressUseCaseTest {
     fun `first write when puzzle count is at the cap is QuotaExceeded`() =
         runTest {
             val sut = newCase()
-            repeat(MAX_PUZZLES_PER_USER) {
-                sut.useCase.execute(PutProgressCommand(userId, PuzzleId(UUID.randomUUID()), "{}", baseUpdatedAt = null))
-            }
+            sut.repo.fill(MAX_PUZZLES_PER_USER)
             assertFailure {
                 sut.useCase.execute(PutProgressCommand(userId, PuzzleId(UUID.randomUUID()), "{}", baseUpdatedAt = null))
             }.isInstanceOf(PutProgressError.QuotaExceeded::class)
@@ -113,11 +115,47 @@ class PutProgressUseCaseTest {
         runTest {
             val sut = newCase()
             sut.useCase.execute(PutProgressCommand(userId, puzzleId, "{}", baseUpdatedAt = null))
-            repeat(MAX_PUZZLES_PER_USER - 1) {
-                sut.useCase.execute(PutProgressCommand(userId, PuzzleId(UUID.randomUUID()), "{}", baseUpdatedAt = null))
-            }
+            sut.repo.fill(MAX_PUZZLES_PER_USER - 1)
             sut.clock.set(now.plusSeconds(1))
             val at = sut.useCase.execute(PutProgressCommand(userId, puzzleId, "{\"a\":1}", baseUpdatedAt = now))
             assertThat(at).isEqualTo(now.plusSeconds(1))
         }
+
+    @Test
+    fun `a stored puzzle cannot grow past the account's total size`() =
+        runTest {
+            val sut = newCase()
+            val big = "{\"x\":\"" + "a".repeat(MAX_PAYLOAD_BYTES - 8) + "\"}"
+            sut.useCase.execute(PutProgressCommand(userId, puzzleId, "{}", baseUpdatedAt = null))
+            sut.repo.fill((MAX_PROGRESS_BYTES_PER_USER / MAX_PAYLOAD_BYTES).toInt(), big)
+            assertFailure { sut.useCase.execute(PutProgressCommand(userId, puzzleId, "{\"a\":1}", baseUpdatedAt = now)) }
+                .isInstanceOf(PutProgressError.QuotaExceeded::class)
+        }
+
+    @Test
+    fun `a conflict carries the stored entry`() =
+        runTest {
+            val sut = newCase()
+            sut.useCase.execute(PutProgressCommand(userId, puzzleId, "{\"a\":1}", baseUpdatedAt = null))
+            val error =
+                assertThrows<PutProgressError.StaleBase> {
+                    sut.useCase.execute(PutProgressCommand(userId, puzzleId, "{}", baseUpdatedAt = null))
+                }
+            assertThat(error.current?.payload).isEqualTo("{\"a\":1}")
+        }
+
+    @Test
+    fun `a write is stamped later than the row it replaces even if the clock steps back`() =
+        runTest {
+            val sut = newCase()
+            sut.useCase.execute(PutProgressCommand(userId, puzzleId, "{}", baseUpdatedAt = null))
+            sut.clock.set(now.minusSeconds(60))
+            val at = sut.useCase.execute(PutProgressCommand(userId, puzzleId, "{\"a\":1}", baseUpdatedAt = now))
+            assertThat(at).isGreaterThan(now)
+        }
+
+    private suspend fun InMemoryPuzzleProgressRepository.fill(
+        count: Int,
+        payload: String = "{}",
+    ) = repeat(count) { upsert(PuzzleProgress(userId, PuzzleId(UUID.randomUUID()), payload, now), expectedUpdatedAt = null) }
 }

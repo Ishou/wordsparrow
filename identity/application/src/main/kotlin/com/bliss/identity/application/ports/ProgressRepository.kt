@@ -25,6 +25,11 @@ data class ProgressPosition(
     }
 }
 
+data class ProgressUsage(
+    val puzzles: Int,
+    val bytes: Long,
+)
+
 interface ProgressRepository {
     suspend fun findByUser(userId: UserId): List<PuzzleProgress>
 
@@ -46,5 +51,9 @@ interface ProgressRepository {
         limit: Int,
     ): List<PuzzleProgress>
 
-    suspend fun countByUser(userId: UserId): Int
+    // What the user stores besides this puzzle, so a write can be checked whether or not its row exists.
+    suspend fun usageExcluding(
+        userId: UserId,
+        puzzleId: PuzzleId,
+    ): ProgressUsage
 }
