@@ -185,6 +185,28 @@ hidden**:
 `vite:preloadError` vanished-chunk recovery and `updateViaCache: 'none'` are
 unchanged — that crash-recovery reload is separate and still immediate.
 
+## Amendment (2026-12-26): look on return, switch at any safe moment
+
+Two gaps left installed apps on an old version. The app only looked for a new
+version when the page loaded, and a phone brings the app back from the
+background without loading it. The switch was asked for once, when the app was
+hidden, which is when a phone may freeze the page before the request gets
+through.
+
+- **Looking:** at launch, each time the app comes back on screen, and every 30
+  minutes while it stays there.
+- **Switching:** at any moment when a reload interrupts nothing: before the first
+  touch after a launch or a return, on a move to another screen, or while hidden.
+  Each such moment asks again until the switch has happened.
+- **Never** during play: a player who has touched the screen keeps their version
+  until one of those moments.
+- **After a crash:** the app looks and switches at once. Registration also runs
+  before the app starts, so a version that fails to start can still fetch its fix.
+- Link preview images (`og-*.png`) leave the precache. The app never shows them.
+
+A forced "minimum version" sent by the server was considered and left out: a
+session in one grid is short, and leaving it is already a safe moment.
+
 ## Consequences
 
 ### Easier
@@ -193,10 +215,8 @@ unchanged — that crash-recovery reload is separate and still immediate.
   the last-fetched puzzle is served from the runtime cache.
 - The precache manifest is automatically correct across builds — no manual
   maintenance, no stale-asset risk from hashed filenames.
-- Players are upgraded explicitly via the "Nouvelle version disponible"
-  prompt (see the 2026-06-29 amendment); the update never interrupts a
-  solve, and a coordinated client-side migration now has a natural
-  user-gated activation point.
+- Players are upgraded without doing anything (see the 2026-12-26 amendment),
+  and the update never interrupts a solve.
 - MSW preview deployments are unaffected: the guard in `pwa.ts` prevents the
   workbox SW from competing with MSW at scope `/`.
 
@@ -206,8 +226,8 @@ unchanged — that crash-recovery reload is separate and still immediate.
   production build. A rollback must re-deploy the previous build artifact,
   not just revert a file — already the case under the manifesto's immutable
   deployment model.
-- Update delivery is now user-dependent: a player who dismisses the prompt
-  indefinitely stays on an old version until they accept or reload manually.
+- A player who stays in one grid without leaving the app keeps the old version
+  until they do.
 - Two new packages enter the dependency tree. `workbox-*` is maintained by
   Google and is a transitive dependency of many major frameworks; the supply
   chain risk is low. `vite-plugin-pwa` is a single-maintainer library;

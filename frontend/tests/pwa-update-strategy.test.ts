@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 const controllingHandlers: Array<() => void> = [];
 const waitingHandlers: Array<() => void> = [];
 const constructorCalls: Array<{ scriptUrl: string; options?: unknown }> = [];
-let registerResult: { waiting?: unknown } | undefined = {};
+let registerResult: { waiting?: unknown } = {};
 const wbRegister = vi.fn(() => Promise.resolve(registerResult));
 const wbUpdate = vi.fn(() => Promise.resolve());
 const wbMessageSkipWaiting = vi.fn();
@@ -33,12 +33,15 @@ const fireControlling = () => {
   for (const fn of controllingHandlers) fn();
 };
 const fireWaiting = () => {
+  registerResult.waiting = {};
   for (const fn of waitingHandlers) fn();
 };
 
 function setVisibility(state: 'visible' | 'hidden') {
   Object.defineProperty(document, 'visibilityState', { configurable: true, value: state });
 }
+const touch = () => window.dispatchEvent(new Event('pointerdown'));
+const settle = () => vi.advanceTimersByTimeAsync(0);
 const goHidden = () => {
   setVisibility('hidden');
   document.dispatchEvent(new Event('visibilitychange'));
@@ -48,7 +51,7 @@ const goVisible = () => {
   document.dispatchEvent(new Event('visibilitychange'));
 };
 
-describe('registerServiceWorker — transparent (hidden-reload) update strategy', () => {
+describe('registerServiceWorker', () => {
   let reloadMock: ReturnType<typeof vi.fn>;
   let originalLocation: Location;
   // Track SUT-added listeners so a test that arms them but never fires them can't leak into the next.
@@ -69,7 +72,7 @@ describe('registerServiceWorker — transparent (hidden-reload) update strategy'
 
     tracked.length = 0;
     vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, opts) => {
-      if (type === 'vite:preloadError' || type === 'pagehide') tracked.push({ target: window, type, listener: listener as EventListener });
+      if (type === 'vite:preloadError' || type === 'pointerdown' || type === 'keydown') tracked.push({ target: window, type, listener: listener as EventListener });
       return realWindowAdd(type, listener as EventListener, opts);
     });
     vi.spyOn(document, 'addEventListener').mockImplementation((type, listener, opts) => {
@@ -85,8 +88,8 @@ describe('registerServiceWorker — transparent (hidden-reload) update strategy'
     });
 
     // jsdom doesn't expose `navigator.serviceWorker`; the SUT's guard would
-    // otherwise short-circuit. Any object satisfies the `in` check.
-    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: {} });
+    // otherwise short-circuit. A controller means an earlier visit installed one.
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { controller: {} } });
 
     vi.stubEnv('DEV', false);
     vi.stubEnv('VITE_MOCK_GRID_API', 'false');
@@ -111,92 +114,116 @@ describe('registerServiceWorker — transparent (hidden-reload) update strategy'
     expect(constructorCalls[0]!.options).toMatchObject({ updateViaCache: 'none' });
   });
 
-  it('does NOT skip-waiting while the tab is visible when a new SW is waiting', () => {
-    registerServiceWorker();
+  async function playing() {
+    const updates = registerServiceWorker();
+    await settle();
+    touch();
+    return updates;
+  }
 
+  it('leaves a player who is playing alone', async () => {
+    await playing();
     fireWaiting();
-
     expect(wbMessageSkipWaiting).not.toHaveBeenCalled();
   });
 
-  it('skips-waiting once the tab becomes hidden after an update is waiting', () => {
+  it.each(['pointerdown', 'keydown'])('counts a %s as playing', async (type) => {
     registerServiceWorker();
-
+    await settle();
+    window.dispatchEvent(new Event(type));
     fireWaiting();
-    goHidden();
-
-    expect(wbMessageSkipWaiting).toHaveBeenCalledTimes(1);
+    expect(wbMessageSkipWaiting).not.toHaveBeenCalled();
   });
 
-  it('skips-waiting immediately if the tab is already hidden when the update arrives', () => {
-    setVisibility('hidden');
+  it('switches at launch, before the player has touched anything, and reloads once', async () => {
     registerServiceWorker();
-
+    await settle();
     fireWaiting();
-
     expect(wbMessageSkipWaiting).toHaveBeenCalledTimes(1);
-  });
-
-  it('reloads once after the new SW takes control, but only post skip-waiting', () => {
-    registerServiceWorker();
-
-    fireWaiting();
-    goHidden();
     expect(reloadMock).not.toHaveBeenCalled();
-
+    fireControlling();
     fireControlling();
     expect(reloadMock).toHaveBeenCalledTimes(1);
   });
 
-  it('does not reload on the initial-install controlling (no update pending)', () => {
-    registerServiceWorker();
-
-    fireControlling();
-
-    expect(wbMessageSkipWaiting).not.toHaveBeenCalled();
-    expect(reloadMock).not.toHaveBeenCalled();
-  });
-
-  it('does not reload while the tab is visible even after controlling — a background tab must not refresh this one', () => {
-    registerServiceWorker();
-
-    // Another tab activated the new SW: controlling fires here without our skip-waiting.
-    fireControlling();
-
-    expect(reloadMock).not.toHaveBeenCalled();
-  });
-
-  it('handles a SW already waiting at register time — skips-waiting when hidden', async () => {
+  it('switches to a version that was already waiting at launch', async () => {
     registerResult = { waiting: {} };
     registerServiceWorker();
-    await Promise.resolve();
-    await Promise.resolve();
+    await settle();
+    expect(wbMessageSkipWaiting).toHaveBeenCalledTimes(1);
+  });
 
-    expect(wbMessageSkipWaiting).not.toHaveBeenCalled();
-
+  it('switches once the player leaves the app', async () => {
+    await playing();
+    fireWaiting();
     goHidden();
     expect(wbMessageSkipWaiting).toHaveBeenCalledTimes(1);
   });
 
-  it('sends skip-waiting only once even as visibility toggles repeatedly', () => {
-    registerServiceWorker();
-
+  it('asks again on return when the phone froze the app before the switch', async () => {
+    await playing();
     fireWaiting();
     goHidden();
+    wbMessageSkipWaiting.mockClear();
     goVisible();
-    goHidden();
+    expect(wbMessageSkipWaiting).toHaveBeenCalledTimes(1);
+    fireControlling();
+    expect(reloadMock).toHaveBeenCalledTimes(1);
+  });
 
+  it('looks for a new version each time the app comes back, and switches before the next touch', async () => {
+    await playing();
+    goHidden();
+    expect(wbUpdate).not.toHaveBeenCalled();
+    goVisible();
+    expect(wbUpdate).toHaveBeenCalledTimes(1);
+    fireWaiting();
     expect(wbMessageSkipWaiting).toHaveBeenCalledTimes(1);
   });
 
-  it('applies a mid-session update on pagehide (tab close / bfcache)', () => {
-    registerServiceWorker();
-
-    fireWaiting();
+  it('looks every half hour while the app stays on screen, and survives being offline', async () => {
+    wbUpdate.mockRejectedValueOnce(new Error('offline'));
+    await playing();
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(wbUpdate).toHaveBeenCalledTimes(2);
     setVisibility('hidden');
-    window.dispatchEvent(new Event('pagehide'));
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(wbUpdate).toHaveBeenCalledTimes(2);
+  });
 
+  it('switches when the player moves to another screen', async () => {
+    const updates = await playing();
+    updates.screenChanged();
+    expect(wbMessageSkipWaiting).not.toHaveBeenCalled();
+    fireWaiting();
+    updates.screenChanged();
     expect(wbMessageSkipWaiting).toHaveBeenCalledTimes(1);
+  });
+
+  it('fetches and loads a fix at once when the screen has crashed', async () => {
+    const updates = await playing();
+    updates.screenCrashed();
+    expect(wbUpdate).toHaveBeenCalledTimes(1);
+    expect(reloadMock).not.toHaveBeenCalled();
+    fireWaiting();
+    fireControlling();
+    expect(reloadMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for a safe moment when another tab switched the version', async () => {
+    const updates = await playing();
+    fireControlling();
+    expect(reloadMock).not.toHaveBeenCalled();
+    updates.screenChanged();
+    expect(reloadMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not reload when the first ever worker takes over', async () => {
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: {} });
+    registerServiceWorker();
+    await settle();
+    fireControlling();
+    expect(reloadMock).not.toHaveBeenCalled();
   });
 
   // two microtask ticks needed: finally() on wb.update() settles asynchronously

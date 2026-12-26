@@ -118,6 +118,8 @@ export default defineConfig({
       ],
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
+        // Link previews for other sites: a quarter of the download, never shown in the app.
+        globIgnores: ['**/og-*.png'],
       },
       devOptions: {
         enabled: false,
