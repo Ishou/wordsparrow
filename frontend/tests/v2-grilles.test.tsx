@@ -9,7 +9,7 @@ import type { LobbyId, SessionId, Pseudonym } from '@/domain/game';
 import { AuthProvider } from '@/ui/components/auth';
 import { Route as RootRoute } from '@/ui/routes/__root';
 import { Route as AppLayoutRoute } from '@/ui/routes/app-layout';
-import { Route as GrillesRoute, AFinirRoute as GrillesAFinirRoute, MultijoueurRoute as GrillesMultijoueurRoute } from '@/ui/routes/grilles';
+import { TabsRoute as GrillesTabsRoute, Route as GrillesRoute, AFinirRoute as GrillesAFinirRoute, MultijoueurRoute as GrillesMultijoueurRoute } from '@/ui/routes/grilles';
 import { longDateFr, monthLabelFr, monthOf } from '@/ui/v2/dailyCalendarModel';
 import { expectAxeClean } from '@/test/a11y';
 
@@ -136,7 +136,11 @@ function renderGrilles(opts: HarnessOptions = {}) {
     component: () => <div>lobby</div>,
   });
   const routeTree = RootRoute.addChildren([
-    AppLayoutRoute.addChildren([GrillesRoute, GrillesAFinirRoute, GrillesMultijoueurRoute, play, lobby]),
+    AppLayoutRoute.addChildren([
+      GrillesTabsRoute.addChildren([GrillesRoute, GrillesAFinirRoute, GrillesMultijoueurRoute]),
+      play,
+      lobby,
+    ]),
   ]);
   const router = createRouter({
     routeTree,
@@ -254,6 +258,93 @@ describe('v2 grilles — quotidiennes calendar', () => {
     await gotoMonthOf(oldest);
     expect(screen.getByRole('button', { name: 'Mois précédent' })).toBeDisabled();
     expect(await screen.findByRole('link', { name: `Commencer — ${longDateFr(oldest)}` })).toBeTruthy();
+  });
+});
+
+describe('v2 grilles — loading cost', () => {
+  it('switches tabs without fetching the archive or the progress again', async () => {
+    const repo = repoOf({ items: SUMMARIES, hasMore: false });
+    const list = vi.spyOn(repo, 'listDailySummaries');
+    const service = observableService();
+    const { router } = renderGrilles({ repo, service, capabilities: [] });
+    await findTodayCell();
+    fireEvent.click(screen.getByRole('tab', { name: 'À finir' }));
+    expect(await screen.findByText('En cours · 8 / 14 cases')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Quotidiennes' }));
+    await findTodayCell();
+    expect(router.state.location.pathname).toBe('/grilles');
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(service.pullAndMergeAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the newest days while older pages are still loading', async () => {
+    const older = deferred<DailySummariesPage>();
+    renderGrilles({ repo: repoOf({ items: SUMMARIES, hasMore: true }, older.promise) });
+    expect(await findTodayCell()).toBeTruthy();
+    await act(async () => older.resolve({ items: [summary(daysAgo(40), 'oldest')], hasMore: false }));
+    await gotoMonthOf(daysAgo(40));
+  });
+
+  it('keeps the skeleton on À finir until the whole archive has been searched', async () => {
+    const older = deferred<DailySummariesPage>();
+    renderGrilles({
+      repo: repoOf({ items: [summary(daysAgo(2), 'fresh')], hasMore: true }, older.promise),
+      initialEntry: '/grilles/a-finir',
+    });
+    expect(await screen.findByLabelText('Chargement des grilles')).toBeTruthy();
+    expect(screen.queryByText('Aucune grille en cours')).toBeNull();
+    await act(async () => older.resolve({ items: [], hasMore: false }));
+    expect(await screen.findByText('Aucune grille en cours')).toBeTruthy();
+  });
+
+  it('shows the last known calendar at once when coming back', async () => {
+    const pages = [{ items: SUMMARIES, hasMore: false }, deferred<DailySummariesPage>().promise];
+    const repo = repoOf(...pages);
+    const first = renderGrilles({ repo });
+    await findTodayCell();
+    first.unmount();
+    renderGrilles({ repo });
+    expect(await findTodayCell()).toBeTruthy();
+  });
+
+  it('refreshes the parties when their tab is opened', async () => {
+    const listMyLobbies = vi.fn().mockResolvedValueOnce([]).mockResolvedValue([LOBBY]);
+    renderGrilles({ lobbyClient: { listMyLobbies } as unknown as LobbyClient });
+    await findTodayCell();
+    await waitFor(() => expect(listMyLobbies).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('tab', { name: 'À plusieurs' }));
+    expect(await screen.findByRole('link', { name: 'Reprendre — Partie du 28 juin' })).toBeTruthy();
+  });
+});
+
+describe('v2 grilles — long-lived screen', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('refreshes the parties when their tab is reached by an old link', async () => {
+    const listMyLobbies = vi.fn().mockResolvedValueOnce([]).mockResolvedValue([LOBBY]);
+    const { router } = renderGrilles({ lobbyClient: { listMyLobbies } as unknown as LobbyClient });
+    await findTodayCell();
+    await waitFor(() => expect(listMyLobbies).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await router.navigate({ to: '/grilles', search: { onglet: 'plusieurs' } } as never);
+    });
+    expect(await screen.findByRole('link', { name: 'Reprendre — Partie du 28 juin' })).toBeTruthy();
+    expect(listMyLobbies).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks for the new day when the player returns after midnight', async () => {
+    const repo = repoOf({ items: SUMMARIES, hasMore: false });
+    const list = vi.spyOn(repo, 'listDailySummaries');
+    renderGrilles({ repo });
+    await findTodayCell();
+    // A month and a day ahead, so the displayed month has to follow too.
+    const later = new Date(Date.now() + 32 * 86_400_000);
+    vi.useFakeTimers({ toFake: ['Date'], now: later });
+    fireEvent(document, new Event('visibilitychange'));
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+    expect(JSON.stringify(list.mock.calls[1])).toContain(later.toISOString().slice(0, 10));
+    const monthName = new Intl.DateTimeFormat('fr-FR', { month: 'long', timeZone: 'UTC' }).format(later);
+    expect(await screen.findByText(new RegExp(monthName, 'i'))).toBeTruthy();
   });
 });
 
