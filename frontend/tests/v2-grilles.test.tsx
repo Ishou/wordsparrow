@@ -229,11 +229,17 @@ describe('v2 grilles — quotidiennes calendar', () => {
     expect(router.state.location.pathname).toBe('/grilles');
   });
 
-  it('shows old days as playable (not paywalled) without the subscribe capability', async () => {
-    renderGrilles({ capabilities: null });
+  it('shows old days as paywalled to a guest and playable to a subscriber', async () => {
+    const { unmount } = renderGrilles({ capabilities: null });
     await findTodayCell();
     await gotoMonthOf(daysAgo(10));
-    expect(screen.getByRole('link', { name: `Commencer — ${longDateFr(daysAgo(10))}` })).toBeTruthy();
+    expect(screen.getByRole('button', { name: `Grille réservée à l’abonnement — ${longDateFr(daysAgo(10))}` })).toBeTruthy();
+    unmount();
+
+    renderGrilles({ capabilities: ['grilles:all'] });
+    await findTodayCell();
+    await gotoMonthOf(daysAgo(10));
+    expect(await screen.findByRole('link', { name: `Commencer — ${longDateFr(daysAgo(10))}` })).toBeTruthy();
   });
 
   it('pages the whole archive and clamps month navigation to it', async () => {
@@ -242,12 +248,12 @@ describe('v2 grilles — quotidiennes calendar', () => {
       { items: [...SUMMARIES], hasMore: true },
       { items: [summary(oldest, 'oldest')], hasMore: false },
     );
-    renderGrilles({ repo });
+    renderGrilles({ repo, capabilities: ['grilles:all'] });
     await findTodayCell();
     expect(screen.getByRole('button', { name: 'Mois suivant' })).toBeDisabled();
     await gotoMonthOf(oldest);
     expect(screen.getByRole('button', { name: 'Mois précédent' })).toBeDisabled();
-    expect(screen.getByRole('link', { name: `Commencer — ${longDateFr(oldest)}` })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: `Commencer — ${longDateFr(oldest)}` })).toBeTruthy();
   });
 });
 

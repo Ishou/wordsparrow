@@ -10,6 +10,8 @@ import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { MentionsLegalesScreen } from '@/ui/v2/MentionsLegalesScreen';
 import { ConfidentialiteScreen } from '@/ui/v2/ConfidentialiteScreen';
+import { AuthProvider } from '@/ui/components/auth';
+import { signedOutAuthClient } from '@/test/auth';
 import { expectAxeClean } from '@/test/a11y';
 
 function renderInRouter(node: ReactNode, path: string) {
@@ -23,7 +25,11 @@ function renderInRouter(node: ReactNode, path: string) {
     routeTree: rootRoute.addChildren([route]),
     history: createMemoryHistory({ initialEntries: [path] }),
   });
-  return render(<RouterProvider router={router} />);
+  return render(
+    <AuthProvider authClient={signedOutAuthClient()} getPseudonym={() => 'Renard 423'}>
+      <RouterProvider router={router} />
+    </AuthProvider>,
+  );
 }
 
 describe('v2 legal screens', () => {
@@ -36,7 +42,9 @@ describe('v2 legal screens', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Éditeur' })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: 'Hébergement' })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: 'Données personnelles' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Retour/ })).toHaveAttribute('href', '/v2/reglages');
+    for (const back of screen.getAllByRole('link', { name: /Retour/ })) {
+      expect(back).toHaveAttribute('href', '/reglages');
+    }
     expect(container.querySelector('main#main-content')).toBeTruthy();
 
     await expectAxeClean(container);
@@ -52,8 +60,11 @@ describe('v2 legal screens', () => {
     expect(screen.getByRole('heading', { level: 2, name: /Ce que l’on collecte/ })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: 'Cookies' })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: 'Tes droits' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Gérer mes préférences' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Retour/ })).toHaveAttribute('href', '/v2/reglages');
+    // Server-side erasure needs an account, so a signed-out visitor sees no erase button.
+    expect(screen.queryByRole('button', { name: 'Effacer mes données' })).toBeNull();
+    for (const back of screen.getAllByRole('link', { name: /Retour/ })) {
+      expect(back).toHaveAttribute('href', '/reglages');
+    }
     expect(container.querySelector('main#main-content')).toBeTruthy();
 
     await expectAxeClean(container);

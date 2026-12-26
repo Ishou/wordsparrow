@@ -34,6 +34,7 @@ export default tseslint.config(
       'node_modules/**',
       'coverage/**',
       '*.config.{js,cjs,ts}',
+      'lighthouserc.cjs',
       'vitest.setup.ts',
       'public/**',
       // Playwright e2e tests use a separate tsconfig with Playwright

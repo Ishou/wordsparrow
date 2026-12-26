@@ -8,6 +8,8 @@ import {
 } from '@tanstack/react-router';
 import { describe, expect, it } from 'vitest';
 import { ConfidentialiteScreen } from '@/ui/v2/ConfidentialiteScreen';
+import { AuthProvider } from '@/ui/components/auth';
+import { signedOutAuthClient } from '@/test/auth';
 import { expectAxeClean } from '@/test/a11y';
 
 function renderScreen() {
@@ -21,7 +23,11 @@ function renderScreen() {
     routeTree: rootRoute.addChildren([route]),
     history: createMemoryHistory({ initialEntries: ['/confidentialite'] }),
   });
-  return render(<RouterProvider router={router} />);
+  return render(
+    <AuthProvider authClient={signedOutAuthClient()} getPseudonym={() => 'Renard 423'}>
+      <RouterProvider router={router} />
+    </AuthProvider>,
+  );
 }
 
 describe('ConfidentialiteScreen — signalements RGPD section', () => {

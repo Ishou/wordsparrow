@@ -5,6 +5,7 @@ import type { AuthClient, WhoAmIResult } from '@/application/auth';
 import type { BillingClient } from '@/application/billing';
 import { BillingError } from '@/application/billing';
 import { AuthProvider } from '@/ui/components/auth';
+import { CGV_VERSION } from '@/ui/v2/cgv';
 
 // AppShell pulls router + root-context primitives (DesktopAppBar → MenuSheet); stub them so screens render without a full router.
 let routeContext: Record<string, unknown> = {};
@@ -27,7 +28,7 @@ const { AbonnementOffer, AbonnementScreen } = await import('@/ui/v2/AbonnementSc
 
 const USER_ID = '0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b';
 
-const CONSENT = { cgvAccepted: true, cgvVersion: '1.0', withdrawalWaiver: true };
+const CONSENT = { cgvAccepted: true, cgvVersion: CGV_VERSION, withdrawalWaiver: true };
 
 // Tick both consent boxes, then run the double-clic (S’abonner → Confirmer et payer).
 async function acceptAndConfirm() {

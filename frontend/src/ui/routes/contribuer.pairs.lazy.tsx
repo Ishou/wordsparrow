@@ -113,7 +113,7 @@ const modeLinkStyles = css({
 // difficulte=3 placeholder mirrors `/contribuer` (the binary route) until the schema allows nullable difficulté.
 const DIFFICULTE_PLACEHOLDER: LikertScore = 3;
 
-function ContribuerPairsPage() {
+export function ContribuerPairsPage() {
   const ctx = ParentRoute.useRouteContext();
   const { state } = useAuth();
   const isAuth = state.status === 'authed';

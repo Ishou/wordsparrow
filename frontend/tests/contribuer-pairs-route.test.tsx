@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import {
   RouterProvider,
   createMemoryHistory,
+  createRoute,
   createRouter,
 } from '@tanstack/react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -19,6 +20,14 @@ import { AuthProvider } from '@/ui/components/auth';
 import { Route as RootRoute } from '@/ui/routes/__root';
 import { Route as ContribuerRoute } from '@/ui/routes/contribuer';
 import { Route as ContribuerPairsRoute } from '@/ui/routes/contribuer.pairs';
+import { ContribuerPairsPage } from '@/ui/routes/contribuer.pairs.lazy';
+
+// Render the inner screen directly (same '/contribuer/pairs' route id) to exercise the rating loop without the maintainer gate.
+const InnerPairsRoute = createRoute({
+  getParentRoute: () => RootRoute,
+  path: '/contribuer/pairs',
+  component: ContribuerPairsPage,
+});
 
 const leftItem: SurveyItem = {
   itemId: '0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b',
@@ -105,12 +114,13 @@ function renderContribuerPairs(opts: {
   surveyClient?: SurveyClient;
   analytics?: AnalyticsPort;
   surveyAnonStore?: SurveyAnonStore;
+  gated?: boolean;
 } = {}) {
   const authClient = opts.authClient ?? stubAuth();
   const surveyClient = opts.surveyClient ?? stubSurveyClient();
   const analytics = opts.analytics ?? stubAnalytics();
   const anonStore = opts.surveyAnonStore ?? surveyAnonRatedStore;
-  const routeTree = RootRoute.addChildren([ContribuerRoute, ContribuerPairsRoute]);
+  const routeTree = RootRoute.addChildren([ContribuerRoute, opts.gated ? ContribuerPairsRoute : InnerPairsRoute]);
   const router = createRouter({
     routeTree,
     history: createMemoryHistory({ initialEntries: ['/contribuer/pairs'] }),
@@ -172,6 +182,13 @@ function clickVerdict(verdict: 'LEFT_WINS' | 'RIGHT_WINS' | 'BOTH_GOOD' | 'BOTH_
 }
 
 describe('Contribuer pairs route', () => {
+  it('hides the page from a visitor without the contribuer capability', async () => {
+    const surveyClient = stubSurveyClient();
+    renderContribuerPairs({ surveyClient, gated: true });
+    expect(await screen.findByRole('heading', { name: /introuvable|envol/i })).toBeInTheDocument();
+    expect(surveyClient.getNextPair).not.toHaveBeenCalled();
+  });
+
   it('renders the pair card after the next-pair fetch resolves', async () => {
     renderContribuerPairs();
     await waitFor(() => expect(screen.getByTestId('pair-card')).toBeInTheDocument());
