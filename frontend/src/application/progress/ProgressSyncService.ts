@@ -141,7 +141,9 @@ export function createProgressSyncService(deps: ProgressSyncServiceDeps): Progre
           const received = receive(sessionId, entry);
           allStored &&= received.stored;
           changes.push(...received.changes);
-          state = withUpload(withBase(state, entry.puzzleId, entry.updatedAt), entry.puzzleId, received.toUpload);
+          state = received.stored
+            ? withUpload(withBase(state, entry.puzzleId, entry.updatedAt), entry.puzzleId, received.toUpload)
+            : withUpload(state, entry.puzzleId, received.toUpload);
         }
         // Without room for a grid the position stays, so it is offered again once there is some.
         return allStored && page.nextCursor !== undefined ? { ...state, cursor: page.nextCursor } : state;
@@ -175,7 +177,9 @@ export function createProgressSyncService(deps: ProgressSyncServiceDeps): Progre
       }
       const received = receive(sessionId, current);
       update(userId, sessionId, (state) =>
-        withUpload(withBase(state, puzzleId, current.updatedAt), puzzleId, received.toUpload),
+        received.stored
+          ? withUpload(withBase(state, puzzleId, current.updatedAt), puzzleId, received.toUpload)
+          : withUpload(state, puzzleId, received.toUpload),
       );
       notify(received.changes);
       if (!received.stored || !received.toUpload) return;

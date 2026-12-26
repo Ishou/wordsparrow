@@ -372,7 +372,7 @@ enableMocks()
       tracker.trackPageView(url, document.title || undefined);
     });
 
-    // On sign-in: rebind lobby seats only; solo progress reconciles via reconcileOnAuth (ADR-0075).
+    // On sign-in: rebind lobby seats only; solo progress reconciles via the sync engine's setAccount/sync (ADR-0126 §4).
     const rebindLobby =
       multiplayer && 'lobbyClient' in context
         ? (anonSessionId: string) =>
