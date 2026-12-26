@@ -18,7 +18,7 @@ fronts it.
   reuses the CNPG-issued `<cluster>-app` Secret for `DATABASE_URL`. To
   backfill manually: `kubectl create job
   --from=cronjob/wordsparrow-api-ensure-dailies
-  ensure-dailies-backfill-$(date +%Y%m%d) -n grid`.
+  ensure-dailies-backfill-$(date +%Y%m%d) -n wordsparrow`.
 - `CronJob` for the `:grid:worker` `--process-corrections` durable
   clue-correction backfill (prod only — `processCorrections.enabled=true`,
   ADR-0108 §4). Runs every 5 minutes, patching stored grids whose payload

@@ -1,85 +1,45 @@
-# Alert: grid ensure-dailies CronJob stale
+# Alert: daily puzzles not generated cleanly
 
-Source-of-truth spec for the daily-pre-generation freshness alert
-(ADR-0042). Same convention as `api-5xx-error-rate.md`: SigNoz stores
-the rule in its own DB once it's created via the UI; this file is the
-version-controlled definition so the rule survives a SigNoz reinstall.
+Freshness alert for the daily pre-generation CronJob (ADR-0042).
+
+Rule: [`files/daily-puzzles-stale.json`](./files/daily-puzzles-stale.json),
+applied to SigNoz by the chart's post-install Job.
 
 ## Identity
 
-| Field         | Value                                  |
-|---------------|----------------------------------------|
-| Name          | `grid-ensure-dailies-stale`            |
-| Severity      | `warning`                              |
-| Owner         | maintainer                             |
-| Channels      | `gmail-relay` (Email)                  |
-| Created       | 2026-05-14 (ADR-0042)                  |
+| Field    | Value                           |
+|----------|---------------------------------|
+| Name     | `BlissDailyPuzzlesStale`        |
+| Severity | `warning`                       |
+| Channels | `alerts@wordsparrow.io` (Email) |
 
 ## Trigger
 
-Fires when the `wordsparrow-api-ensure-dailies` CronJob has not had a
-successful Job completion in the last **26 hours**. The 26h threshold
-gives the daily 03:00 UTC schedule a 2h grace window before paging on
-a single missed run.
+Fires when no **clean** generation run has been logged for 26 hours. A run
+is clean when its summary reports `failed_count=0 skipped_count=0`. A run
+that never starts, crashes, or leaves a date without a puzzle therefore
+fires the alert.
 
-| Aspect           | Value                                        |
-|------------------|----------------------------------------------|
-| Evaluation freq  | every 5 minutes                              |
-| Pending duration | 1 evaluation                                 |
-| Window           | instantaneous (gauge age check)              |
-| Threshold        | 93600 seconds (26 hours), or metric absent   |
-| Comparator       | `>` (stale branch) / `absent()` (no-data branch) |
+| Aspect      | Value                                                            |
+|-------------|------------------------------------------------------------------|
+| Signal      | logs, from `grid-worker`                                         |
+| Aggregation | `count()` (in_total)                                             |
+| Threshold   | `< 1` in a rolling **26h** window, or no data (eval every 1h)    |
 
-## Query (PromQL via kube-state-metrics)
+The CronJob starts at 03:00 UTC and may run for 90 minutes, so 26 hours
+leaves room for a slow run.
 
-`kube-state-metrics` exposes `kube_cronjob_status_last_successful_time`
-as the Unix timestamp of the most recent successful Job; subtracting
-from `time()` gives staleness in seconds.
+**Contract:** the filter matches `ensure_upcoming_dailies_summary` and
+`failed_count=0 skipped_count=0 ` in the log line written by `runDailies`
+(`grid/worker/.../Main.kt`). Keep the names and their order in sync.
 
-```promql
-(
-  time()
-    - max(
-        kube_cronjob_status_last_successful_time{
-          namespace="grid",
-          cronjob="wordsparrow-api-ensure-dailies"
-        }
-      )
-  > 93600
-)
-or (
-  absent(
-    kube_cronjob_status_last_successful_time{
-      namespace="grid",
-      cronjob="wordsparrow-api-ensure-dailies"
-    }
-  )
-)
-```
+## Response
 
-> If `kube-state-metrics` is not yet deployed in the observability
-> stack, this alert is non-functional until it is. Track that as a
-> follow-up; the CronJob still works, it just lacks the symptom alarm.
-
-## Notification
-
-**Channel:** `gmail-relay` (Email). Reuse the channel created for
-`api-5xx-error-rate-high` (see `api-5xx-error-rate.md` "Notification").
-
-## Re-importing after a SigNoz reinstall
-
-1. Confirm the `gmail-relay` channel exists (re-create from
-   `api-5xx-error-rate.md` if not).
-2. Recreate the alert rule using the Trigger + Query tables above.
-3. Smoke-test by suspending the CronJob for >26h in a staging
-   environment, or by manually deleting recent successful Jobs from
-   the namespace and waiting one evaluation cycle.
-
-## Operational notes
-
-- A failed run does NOT auto-retry (chart sets `backoffLimit: 0`); the
-  next day's CronJob picks up the work. This alert is the safety net.
-- To backfill manually after a failure or before the next scheduled
-  run, create a one-off Job from the CronJob template:
+- Search the logs for `ensure_upcoming_dailies_summary`: `failed_dates` and
+  `skipped_dates` name the missing days. No line means the Job did not
+  finish.
+- Seven days are generated ahead, so players are not affected at once.
+- A failed run is not retried (`backoffLimit: 0`); the next day's run picks
+  up the work. To run it sooner:
   `kubectl create job --from=cronjob/wordsparrow-api-ensure-dailies
-  ensure-dailies-backfill-$(date +%Y%m%d) -n grid`.
+  ensure-dailies-backfill-$(date +%Y%m%d) -n wordsparrow`.

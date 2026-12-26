@@ -1,0 +1,77 @@
+{
+  "alert": "BlissDailyPuzzlesStale",
+  "alertType": "LOGS_BASED_ALERT",
+  "description": "No clean daily-puzzle generation run for 26 hours, so upcoming daily grids may be missing (ADR-0042).",
+  "ruleType": "threshold_rule",
+  "version": "v5",
+  "schemaVersion": "v2alpha1",
+  "condition": {
+    "compositeQuery": {
+      "queryType": "builder",
+      "panelType": "graph",
+      "queries": [
+        {
+          "type": "builder_query",
+          "spec": {
+            "name": "A",
+            "stepInterval": 0,
+            "signal": "logs",
+            "source": "",
+            "aggregations": [
+              {
+                "expression": "count()"
+              }
+            ],
+            "filter": {
+              "expression": "body LIKE '%ensure_upcoming_dailies_summary%' AND body LIKE '%failed_count=0 skipped_count=0 %'"
+            },
+            "having": {
+              "expression": ""
+            }
+          }
+        }
+      ]
+    },
+    "selectedQueryName": "A",
+    "thresholds": {
+      "kind": "basic",
+      "spec": [
+        {
+          "name": "warning",
+          "op": "below",
+          "matchType": "in_total",
+          "target": 1,
+          "channels": [
+            "alerts@wordsparrow.io"
+          ]
+        }
+      ]
+    },
+    "alertOnAbsent": true,
+    "absentFor": 60
+  },
+  "evaluation": {
+    "kind": "rolling",
+    "spec": {
+      "evalWindow": "26h",
+      "frequency": "1h"
+    }
+  },
+  "labels": {
+    "severity": "warning",
+    "component": "grid"
+  },
+  "annotations": {
+    "summary": "Daily puzzles were not generated cleanly",
+    "description": "No clean ensure-dailies run for 26 hours. Search the logs for \"ensure_upcoming_dailies_summary\": failed_dates names the missing days."
+  },
+  "notificationSettings": {
+    "renotify": {
+      "enabled": true,
+      "interval": "24h",
+      "alertStates": [
+        "firing"
+      ]
+    }
+  }
+}
