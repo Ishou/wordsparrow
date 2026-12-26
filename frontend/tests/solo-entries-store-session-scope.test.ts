@@ -12,7 +12,7 @@ describe('localStorageSolo (session-scoped)', () => {
     globalThis.localStorage.clear();
   });
 
-  it('writes under bliss.solo.entries.<sessionId> and is invisible to a different session', async () => {
+  it('writes under the key of its session and is invisible to a different session', async () => {
     const { saveSoloLetter, loadSoloEntries } = await loadFresh();
     const sessionA = '01234567-89ab-7000-8000-000000000000';
     const sessionB = '01234567-89ab-7000-8000-000000000001';
@@ -20,8 +20,8 @@ describe('localStorageSolo (session-scoped)', () => {
 
     expect(loadSoloEntries(sessionA, 'puzzle-1')).toEqual([{ row: 0, column: 0, letter: 'A' }]);
     expect(loadSoloEntries(sessionB, 'puzzle-1')).toEqual([]);
-    expect(globalThis.localStorage.getItem(`bliss.solo.entries.${sessionA}`)).not.toBeNull();
-    expect(globalThis.localStorage.getItem(`bliss.solo.entries.${sessionB}`)).toBeNull();
+    expect(globalThis.localStorage.getItem(`bliss.solo.grid.${sessionA}.puzzle-1`)).not.toBeNull();
+    expect(globalThis.localStorage.getItem(`bliss.solo.grid.${sessionB}.puzzle-1`)).toBeNull();
   });
 
   it('migrates a legacy unscoped bliss.solo.entries blob to the current session on first read', async () => {
@@ -36,7 +36,7 @@ describe('localStorageSolo (session-scoped)', () => {
 
     expect(loadSoloEntries(session, 'puzzle-1')).toEqual([{ row: 1, column: 2, letter: 'X' }]);
     expect(globalThis.localStorage.getItem('bliss.solo.entries')).toBeNull();
-    expect(globalThis.localStorage.getItem(`bliss.solo.entries.${session}`)).not.toBeNull();
+    expect(globalThis.localStorage.getItem(`bliss.solo.grid.${session}.puzzle-1`)).not.toBeNull();
   });
 
   it('scoped slot wins over legacy blob when both exist (no clobber)', async () => {
