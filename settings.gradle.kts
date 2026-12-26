@@ -1,3 +1,11 @@
+pluginManagement {
+    repositories {
+        // the plugin portal redirects library downloads to Maven Central, which rate-limits CI with 429s
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")
+        gradlePluginPortal()
+    }
+}
+
 rootProject.name = "bliss"
 
 include(":grid:domain")
