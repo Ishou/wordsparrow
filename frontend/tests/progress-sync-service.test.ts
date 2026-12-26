@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mergeProgress } from '@/application/progress/mergeProgress';
 import {
   createProgressSyncService,
   type ProgressSyncClient,
@@ -9,8 +10,8 @@ import {
   type SoloStorePayload,
 } from '@/application/progress';
 import {
-  loadSoloLocalUpdatedAt,
   loadSoloPayload,
+  clearSoloEntriesForPuzzle,
   listSoloPuzzleIds,
   replaceSoloPayload,
   saveSoloLetter,
@@ -50,8 +51,8 @@ function memBlobStore(
   const map = new Map<string, SoloStorePayload>(Object.entries(seed));
   const times = new Map<string, string>(Object.entries(localTimes));
   return {
-    loadPayload: (s, p) => map.get(seedKey(s, p)) ?? payload({}),
-    loadLocalUpdatedAt: (s, p) => times.get(seedKey(s, p)),
+    loadPayload: (s, p) =>
+      mergeProgress({ payload: map.get(seedKey(s, p)) ?? payload({}), updatedAt: times.get(seedKey(s, p)) }, { payload: payload({}) }),
     replacePayload: (s, p, v) => {
       map.set(seedKey(s, p), v);
     },
@@ -367,7 +368,6 @@ describe('ProgressSyncService — pullAndMergeAll', () => {
       client: fakeClient({ pullAll: remotes }),
       blobStore: {
         loadPayload: loadSoloPayload,
-        loadLocalUpdatedAt: loadSoloLocalUpdatedAt,
         replacePayload: replaceSoloPayload,
         listPuzzleIds: listSoloPuzzleIds,
         batch: (_session, work) => work(),
@@ -379,7 +379,7 @@ describe('ProgressSyncService — pullAndMergeAll', () => {
     try {
       await service.pullAndMergeAll();
       expect(setItem).toHaveBeenCalledTimes(40);
-      expect(loadSoloPayload(SESSION, 'puzzle-39').entries).toEqual([expect.objectContaining({ r: 0, c: 39, l: 'A' })]);
+      expect(loadSoloPayload(SESSION, 'puzzle-39').entries).toEqual([{ r: 0, c: 39, l: 'A', t: Date.parse(T1) }]);
       await service.pullAndMergeAll();
       expect(setItem).toHaveBeenCalledTimes(40);
     } finally {
@@ -714,7 +714,6 @@ describe('ProgressSyncService — pullAndMergeOne (per-grid open)', () => {
 
     const realBlobStore: SoloProgressBlobStore = {
       loadPayload: loadSoloPayload,
-      loadLocalUpdatedAt: loadSoloLocalUpdatedAt,
       replacePayload: replaceSoloPayload,
       batch: (_session, work) => work(),
       listPuzzleIds: listSoloPuzzleIds,
@@ -952,5 +951,81 @@ describe('ProgressSyncService — concurrent pushes for one puzzle', () => {
     await Promise.all([service.pullAndMergeOne(PUZZLE), service.pullAndMergeOne(PUZZLE)]);
 
     expect(pushes.filter((p) => p.conflicted)).toHaveLength(0);
+  });
+});
+
+describe('ProgressSyncService — two devices through one account (ADR-0126)', () => {
+  function account(): ProgressSyncClient {
+    let row: RemoteProgressEntry | null = null;
+    let writes = 0;
+    return {
+      pullAll: () => Promise.resolve(row === null ? [] : [row]),
+      pull: () => Promise.resolve(row),
+      push: (puzzleId, pushed, base) => {
+        if (row?.updatedAt !== base) return Promise.resolve({ kind: 'conflict' });
+        writes += 1;
+        row = { puzzleId, payload: structuredClone(pushed), updatedAt: new Date(Date.parse(T1) + writes).toISOString() };
+        return Promise.resolve({ kind: 'ok', updatedAt: row.updatedAt });
+      },
+    };
+  }
+
+  function device(client: ProgressSyncClient, session: string) {
+    const service = createProgressSyncService({
+      client,
+      blobStore: {
+        loadPayload: loadSoloPayload,
+        replacePayload: replaceSoloPayload,
+        listPuzzleIds: listSoloPuzzleIds,
+        batch: (_session, work) => work(),
+      },
+      getSessionId: () => session,
+      pushPaceMs: 0,
+    });
+    service.setEnabled(true);
+    return {
+      sync: () => service.pullAndMergeAll(),
+      type: (c: number, letter: string | null) => saveSoloLetter(session, PUZZLE, 0, c, letter),
+      restart: () => clearSoloEntriesForPuzzle(session, PUZZLE),
+      letters: () =>
+        loadSoloPayload(session, PUZZLE)
+          .entries.map((e) => `${e.c}${e.l}`)
+          .sort()
+          .join(' '),
+    };
+  }
+
+  beforeEach(() => localStorage.clear());
+  afterEach(() => localStorage.clear());
+
+  it('keeps an erased letter erased and the latest letter of each cell', async () => {
+    const client = account();
+    const [phone, laptop] = [device(client, 'phone'), device(client, 'laptop')];
+    phone.type(0, 'A');
+    phone.type(1, 'B');
+    await phone.sync();
+    await laptop.sync();
+    expect(laptop.letters()).toBe('0A 1B');
+
+    laptop.type(0, null);
+    phone.type(1, 'C');
+    await phone.sync();
+    await laptop.sync();
+    await phone.sync();
+    expect([phone.letters(), laptop.letters()]).toEqual(['1C', '1C']);
+  });
+
+  it('keeps a restarted grid restarted', async () => {
+    const client = account();
+    const [phone, laptop] = [device(client, 'phone'), device(client, 'laptop')];
+    phone.type(0, 'A');
+    await phone.sync();
+    await laptop.sync();
+    laptop.restart();
+    laptop.type(2, 'Z');
+    await phone.sync();
+    await laptop.sync();
+    await phone.sync();
+    expect([phone.letters(), laptop.letters()]).toEqual(['2Z', '2Z']);
   });
 });
