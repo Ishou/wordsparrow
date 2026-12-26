@@ -57,6 +57,8 @@ export interface ProgressSyncService {
   subscribe(listener: () => void): () => void;
   // Monotonic merge counter — the useSyncExternalStore snapshot.
   getRevision(): number;
+  // Grows each time a merge brought this puzzle something the device did not have, so an open grid knows to reload.
+  getPuzzleRevision(puzzleId: string): number;
 }
 
 const DEFAULT_DEBOUNCE_MS = 1500;
@@ -88,6 +90,12 @@ export function createProgressSyncService(
   function notify(): void {
     revision += 1;
     for (const listener of listeners) listener();
+  }
+
+  const puzzleRevisions = new Map<string, number>();
+  function saveMerged(sessionId: string, puzzleId: string, local: SoloStorePayload, merged: SoloStorePayload): void {
+    blobStore.replacePayload(sessionId, puzzleId, merged);
+    if (!payloadsEqual(merged, local)) puzzleRevisions.set(puzzleId, (puzzleRevisions.get(puzzleId) ?? 0) + 1);
   }
 
   async function pushPuzzle(
@@ -170,7 +178,7 @@ export function createProgressSyncService(
         },
         { payload: remotePayload, updatedAt: remote.updatedAt },
       );
-      blobStore.replacePayload(sessionId, remote.puzzleId, merged);
+      saveMerged(sessionId, remote.puzzleId, localPayload, merged);
       // Skip the push when local added nothing the server lacks — the no-op storm.
       if (!payloadsEqual(merged, remotePayload)) toPush.push(remote.puzzleId);
     };
@@ -204,14 +212,15 @@ export function createProgressSyncService(
       const remote = await client.pull(puzzleId);
       const remotePayload = remote ? coerceSoloStorePayload(remote.payload) : EMPTY_PAYLOAD;
       if (remote) baseUpdatedAt.set(puzzleId, remote.updatedAt);
+      const local = blobStore.loadPayload(sessionId, puzzleId);
       const merged = mergeProgress(
         {
-          payload: blobStore.loadPayload(sessionId, puzzleId),
+          payload: local,
           updatedAt: blobStore.loadLocalUpdatedAt(sessionId, puzzleId),
         },
         { payload: remotePayload, updatedAt: remote?.updatedAt },
       );
-      blobStore.replacePayload(sessionId, puzzleId, merged);
+      saveMerged(sessionId, puzzleId, local, merged);
       notify();
       if (!payloadsEqual(merged, remotePayload)) {
         // Not awaited: the grid opens on the merge, and an upload must not hold up its first paint.
@@ -265,5 +274,6 @@ export function createProgressSyncService(
     getRevision(): number {
       return revision;
     },
+    getPuzzleRevision: (puzzleId) => puzzleRevisions.get(puzzleId) ?? 0,
   };
 }

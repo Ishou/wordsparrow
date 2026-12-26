@@ -8,6 +8,7 @@ import { SparrowState } from '@/ui/v2/SparrowState';
 import { sparrowFlightScene } from '@/ui/v2/SparrowScenes';
 import { INDEXABLE_ROUTES, SITE_BASE_URL, breadcrumbJsonLd, gameJsonLd, indexableHead } from '@/ui/seo';
 import { t } from '@/ui/i18n';
+import { useRemoteProgress } from '@/ui/play/useRemoteProgress';
 import { Route as AppLayoutRoute } from './app-layout';
 
 // Rising sun on the horizon with a sparrow above — the daily "bientôt" state.
@@ -63,10 +64,11 @@ function PlayLoadError() {
 
 function PlayRouteComponent() {
   const puzzle = Route.useLoaderData() as Puzzle | null;
-  const { puzzleRepository, puzzleSolver, soloEntriesStore, soundPlayer, soundStore, skipFilledStore, surveyClient, analytics } = Route.useRouteContext();
+  const { puzzleRepository, puzzleSolver, soloEntriesStore, soundPlayer, soundStore, skipFilledStore, surveyClient, analytics, progressSyncService } = Route.useRouteContext();
+  const progressVersion = useRemoteProgress(progressSyncService, puzzle?.id);
   if (!puzzle) return <PlayUnavailable />;
-  // Keyed: moving straight to another grid must not carry over the timer, entries or win state.
-  return <PlayScreen key={puzzle.id} puzzle={puzzle} puzzleRepository={puzzleRepository} puzzleSolver={puzzleSolver} soloEntriesStore={soloEntriesStore} soundPlayer={soundPlayer} soundStore={soundStore} skipFilledStore={skipFilledStore} surveyClient={surveyClient} reportSurface="daily" analytics={analytics} />;
+  // Keyed: another grid, or progress from another device, must reload the timer, entries and win state.
+  return <PlayScreen key={`${puzzle.id}:${progressVersion}`} puzzle={puzzle} puzzleRepository={puzzleRepository} puzzleSolver={puzzleSolver} soloEntriesStore={soloEntriesStore} soundPlayer={soundPlayer} soundStore={soundStore} skipFilledStore={skipFilledStore} surveyClient={surveyClient} reportSurface="daily" analytics={analytics} />;
 }
 
 const pendingCss = css({
@@ -107,14 +109,7 @@ export const Route = createRoute({
   loaderDeps: ({ search }) => ({
     date: typeof search.date === 'string' && ISO_DATE.test(search.date) ? search.date : undefined,
   }),
-  loader: async ({ context, deps }): Promise<Puzzle | null> => {
-    const puzzle = await context.puzzleRepository.fetchDaily(deps.date);
-    // Pull this grid's cross-device progress before render so the uncontrolled grid reads the merge (ADR-0075).
-    if (puzzle) {
-      await context.progressSyncService?.pullAndMergeOne(puzzle.id).catch(() => {});
-    }
-    return puzzle;
-  },
+  loader: ({ context, deps }): Promise<Puzzle | null> => context.puzzleRepository.fetchDaily(deps.date),
   // Long enough for a touch-triggered preload to serve the tap that follows it.
   staleTime: 10_000,
   component: PlayRouteComponent,

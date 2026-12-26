@@ -65,6 +65,7 @@ function observableService(): ProgressSyncService & { fireMerge: () => void } {
       listeners.add(l);
       return () => listeners.delete(l);
     },
+    getPuzzleRevision: () => 0,
     getRevision: () => revision,
     fireMerge: () => {
       revision += 1;

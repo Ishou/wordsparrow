@@ -55,6 +55,7 @@ function fakeService(): ProgressSyncService & {
     },
     dispose() {},
     subscribe: () => () => {},
+    getPuzzleRevision: () => 0,
     getRevision: () => 0,
   };
 }

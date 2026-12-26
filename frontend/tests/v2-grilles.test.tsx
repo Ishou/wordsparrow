@@ -68,6 +68,7 @@ function observableService(): import('@/application/progress').ProgressSyncServi
       listeners.add(l);
       return () => listeners.delete(l);
     },
+    getPuzzleRevision: () => 0,
     getRevision: () => revision,
     fireMerge: () => {
       revision += 1;

@@ -46,6 +46,7 @@ function fakeSyncService(pullAndMergeAll: () => Promise<void>): ProgressSyncServ
     flushPending: () => {},
     dispose: () => {},
     subscribe: () => () => {},
+    getPuzzleRevision: () => 0,
     getRevision: () => 0,
   };
 }
