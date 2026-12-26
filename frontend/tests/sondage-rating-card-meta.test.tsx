@@ -1,3 +1,4 @@
+import { createRoot } from 'react-dom/client';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LemmaMeta, SurveyClient, SurveyItem } from '@/application/survey';
@@ -272,6 +273,16 @@ describe('RatingCard meta inputs', () => {
     expect(lastMeta(onVerdict).targetCategories).toEqual(['societe']);
   });
 
+  it('closes the open editor when the item changes', async () => {
+    const { container, rerender } = render(
+      <RatingCard item={sampleItem} onVerdict={async () => {}} onCorriger={async () => {}} enrichable />,
+    );
+    await openField(container, 'sens');
+    expect(screen.getByRole('combobox', { name: 'Sens visé par cette définition' })).toBeInTheDocument();
+    rerender(<RatingCard item={{ ...sampleItem, itemId: 'next-id' }} onVerdict={async () => {}} onCorriger={async () => {}} enrichable />);
+    expect(screen.queryByRole('combobox', { name: 'Sens visé par cette définition' })).toBeNull();
+  });
+
   it('Réinitialiser restores the nature grammaticale to the item prior', async () => {
     const onVerdict = vi.fn().mockResolvedValue(undefined);
     const { container } = render(
@@ -282,5 +293,34 @@ describe('RatingCard meta inputs', () => {
     expect(select.value).toBe('verbe_infinitif');
     await clickEl(container.querySelector('[data-testid="band-reset"]'));
     expect(select.value).toBe('nom_commun');
+  });
+
+  it('keeps the editor open when it is clicked as soon as the card appears', async () => {
+    const container = document.body.appendChild(document.createElement('div'));
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    const previousEnv = env.IS_REACT_ACT_ENVIRONMENT;
+    // act() would run the effects before the click and hide the race.
+    env.IS_REACT_ACT_ENVIRONMENT = false;
+    const root = createRoot(container);
+    try {
+      const appeared = new Promise<void>((resolve) => {
+        const observer = new MutationObserver(() => {
+          const trigger = container.querySelector<HTMLButtonElement>('[data-testid="band-edit-sens"]');
+          if (!trigger) return;
+          observer.disconnect();
+          trigger.click();
+          resolve();
+        });
+        observer.observe(container, { childList: true, subtree: true });
+      });
+      root.render(<RatingCard item={sampleItem} onVerdict={() => Promise.resolve()} onCorriger={async () => {}} enrichable />);
+      await appeared;
+      await new Promise((resolve) => { setTimeout(resolve, 50); });
+      expect(container.querySelector('[aria-label="Sens visé par cette définition"]')).not.toBeNull();
+    } finally {
+      root.unmount();
+      container.remove();
+      env.IS_REACT_ACT_ENVIRONMENT = previousEnv;
+    }
   });
 });
