@@ -1,0 +1,77 @@
+{
+  "alert": "BlissBackupCheckSilent",
+  "alertType": "LOGS_BASED_ALERT",
+  "description": "No successful backup check for 26 hours, so nothing proves the backups are recent (ADR-0125).",
+  "ruleType": "threshold_rule",
+  "version": "v5",
+  "schemaVersion": "v2alpha1",
+  "condition": {
+    "compositeQuery": {
+      "queryType": "builder",
+      "panelType": "graph",
+      "queries": [
+        {
+          "type": "builder_query",
+          "spec": {
+            "name": "A",
+            "stepInterval": 0,
+            "signal": "logs",
+            "source": "",
+            "aggregations": [
+              {
+                "expression": "count()"
+              }
+            ],
+            "filter": {
+              "expression": "body LIKE '%backup-check ok kind=freshness%'"
+            },
+            "having": {
+              "expression": ""
+            }
+          }
+        }
+      ]
+    },
+    "selectedQueryName": "A",
+    "thresholds": {
+      "kind": "basic",
+      "spec": [
+        {
+          "name": "critical",
+          "op": "below",
+          "matchType": "in_total",
+          "target": 0,
+          "channels": [
+            "alerts@wordsparrow.io"
+          ]
+        }
+      ]
+    },
+    "alertOnAbsent": true,
+    "absentFor": 60
+  },
+  "evaluation": {
+    "kind": "rolling",
+    "spec": {
+      "evalWindow": "26h",
+      "frequency": "1h"
+    }
+  },
+  "labels": {
+    "severity": "critical",
+    "component": "backups"
+  },
+  "annotations": {
+    "summary": "Backup checks have gone quiet",
+    "description": "No successful backup check for 26 hours. Look at the backup-freshness CronJob in the wordsparrow namespace."
+  },
+  "notificationSettings": {
+    "renotify": {
+      "enabled": true,
+      "interval": "24h",
+      "alertStates": [
+        "firing"
+      ]
+    }
+  }
+}
