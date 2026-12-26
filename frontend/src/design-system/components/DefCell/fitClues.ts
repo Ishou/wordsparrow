@@ -1,11 +1,18 @@
 const MIN_PX = 5;
 const MAX_PX = 24;
-const STEPS = 9;
+// Sizes are shared rungs: each new one costs the browser a font setup, so a size per clue is slow.
+const RUNG_PX = 0.25;
+const TOP_RUNG = (MAX_PX - MIN_PX) / RUNG_PX;
+const STEPS = Math.ceil(Math.log2(TOP_RUNG + 1));
+
+const sizeOf = (rung: number): number => MIN_PX + rung * RUNG_PX;
+const middle = ({ lo, hi }: Fit): number => Math.ceil((lo + hi) / 2);
 
 interface Fit {
   readonly span: HTMLElement;
   readonly width: number;
   readonly height: number;
+  // Rungs still possible, both included.
   lo: number;
   hi: number;
 }
@@ -30,7 +37,7 @@ function measure(span: HTMLElement): Fit | null {
   const cs = getComputedStyle(box);
   const width = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
   const height = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-  return width <= 1 || height <= 1 ? null : { span, width, height, lo: MIN_PX, hi: MAX_PX };
+  return width <= 1 || height <= 1 ? null : { span, width, height, lo: 0, hi: TOP_RUNG };
 }
 
 function prepare({ span, width }: Fit): void {
@@ -58,19 +65,19 @@ export function fitClues(spans: readonly HTMLElement[]): void {
   if (fits.length === 0) return;
   // All writes then all reads: one layout per step for the whole grid instead of one per clue.
   for (let step = 0; step < STEPS; step += 1) {
-    for (const { span, lo, hi } of fits) span.style.fontSize = `${(lo + hi) / 2}px`;
+    for (const fit of fits) fit.span.style.fontSize = `${sizeOf(middle(fit))}px`;
     const fitting = fits.map(
       ({ span, width, height }) => span.scrollHeight <= height + 0.5 && span.scrollWidth <= width + 0.5,
     );
     fits.forEach((fit, i) => {
-      const mid = (fit.lo + fit.hi) / 2;
-      if (fitting[i]) fit.lo = mid;
-      else fit.hi = mid;
+      const tried = middle(fit);
+      if (fitting[i]) fit.lo = tried;
+      else fit.hi = Math.max(fit.lo, tried - 1);
     });
   }
   if (knownSizes.size > MAX_KNOWN_SIZES) knownSizes.clear();
   for (const fit of fits) {
-    const size = Math.floor(fit.lo * 10) / 10;
+    const size = sizeOf(fit.lo);
     apply(fit, size);
     knownSizes.set(sizeKey(fit), size);
   }
