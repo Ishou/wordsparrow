@@ -8,6 +8,10 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.RoutingCall
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonObject
 
 // Shared problem-detail helpers for OIDC callback routes (ADR-0044). Used by
 // GoogleCallbackRoute and AppleCallbackRoute so the error mapping stays in
@@ -37,6 +41,7 @@ internal suspend fun RoutingCall.problem(
     status: HttpStatusCode,
     type: String,
     detail: String,
+    extension: Pair<String, JsonElement>? = null,
 ) {
     val problem =
         ProblemDetails(
@@ -47,7 +52,7 @@ internal suspend fun RoutingCall.problem(
             instance = request.local.uri,
         )
     respondText(
-        text = json.encodeToString(ProblemDetails.serializer(), problem),
+        text = JsonObject(json.encodeToJsonElement(problem).jsonObject + listOfNotNull(extension)).toString(),
         contentType = ContentType.parse("application/problem+json"),
         status = status,
     )

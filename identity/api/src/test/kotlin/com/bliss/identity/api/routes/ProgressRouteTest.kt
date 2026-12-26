@@ -141,6 +141,11 @@ class ProgressRouteTest {
                     setBody("{\"payload\":{\"a\":1},\"baseUpdatedAt\":\"2020-01-01T00:00:00Z\"}")
                 }
             assertThat(response.status).isEqualTo(HttpStatusCode.Conflict)
+            val body = Json.parseToJsonElement(response.bodyAsText()).jsonObject
+            assertThat(body.getValue("status").jsonPrimitive.content).isEqualTo("409")
+            assertThat(body.getValue("current")).isEqualTo(
+                Json.parseToJsonElement("{\"puzzleId\":\"$puzzleId\",\"payload\":{},\"updatedAt\":\"$now\"}"),
+            )
         }
 
     @Test

@@ -7,6 +7,7 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isNull
 import com.bliss.identity.application.ports.ProgressPosition
+import com.bliss.identity.application.ports.ProgressUsage
 import com.bliss.identity.application.ports.UpsertOutcome
 import com.bliss.identity.domain.progress.PuzzleId
 import com.bliss.identity.domain.progress.PuzzleProgress
@@ -183,6 +184,19 @@ class PostgresPuzzleProgressRepositoryTest {
 
             assertThat(repo.findChangedAfter(userId, ProgressPosition.START, 2).map { it.puzzleId }).containsExactly(b, c)
             assertThat(repo.findChangedAfter(userId, ProgressPosition(now, b), 10).map { it.puzzleId }).containsExactly(c, a)
+        }
+
+    @Test
+    fun `usageExcluding counts the caller's other rows, including ones without a stored size`() =
+        runTest {
+            repo.upsert(row(), expectedUpdatedAt = null)
+            val other = PuzzleId(UUID.randomUUID())
+            repo.upsert(row(puzzle = other, payload = "{\"k\": 1}"), expectedUpdatedAt = null)
+            assertThat(repo.usageExcluding(userId, puzzleId)).isEqualTo(ProgressUsage(puzzles = 1, bytes = 8))
+            dataSource.connection.use { conn ->
+                conn.prepareStatement("UPDATE puzzle_progress SET payload_bytes = NULL").use { it.executeUpdate() }
+            }
+            assertThat(repo.usageExcluding(userId, puzzleId)).isEqualTo(ProgressUsage(puzzles = 1, bytes = 8))
         }
 
     @Test
