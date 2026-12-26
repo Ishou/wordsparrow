@@ -13,6 +13,7 @@ import type { ProgressSyncService } from '@/application/progress';
 import type { SoloEntriesStore, SoloLockedCell } from '@/application/solo/SoloEntriesStore';
 import { HomeScreen } from '@/ui/home/HomeScreen';
 import { AuthProvider } from '@/ui/components/auth';
+import { fakeProgressSync } from './fixtures/fakeProgressSync';
 
 // Fixed "now" — HomeScreen derives its own todayIso from Date.now(),
 // so the clock is pinned in beforeEach to agree with this fixture's date.
@@ -47,30 +48,6 @@ function mutableStore(): SoloEntriesStore & { locked: number } {
     clearForPuzzle: () => {},
   };
   return store;
-}
-
-function observableService(): ProgressSyncService & { fireMerge: () => void } {
-  const listeners = new Set<() => void>();
-  let revision = 0;
-  return {
-    setEnabled: () => {},
-    pullAndMergeAll: vi.fn(async () => {}),
-    pullAndMergeOne: async () => {},
-    reconcileOnAuth: async () => {},
-    resetReconciled: () => {},
-    schedulePush: () => {},
-    flushPending: () => {},
-    dispose: () => {},
-    subscribe: (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    getRevision: () => revision,
-    fireMerge: () => {
-      revision += 1;
-      for (const l of listeners) l();
-    },
-  };
 }
 
 function authClientOf(authed: boolean): AuthClient {
@@ -127,23 +104,9 @@ afterEach(() => {
 });
 
 describe('Home — cross-device progress sync', () => {
-  it('fires pullAndMergeAll on mount when authed', async () => {
-    const service = observableService();
-    renderHome({ authed: true, store: mutableStore(), service });
-    await waitFor(() => expect(service.pullAndMergeAll).toHaveBeenCalledTimes(1));
-  });
-
-  it('does not pull when anon', async () => {
-    const service = observableService();
-    renderHome({ authed: false, store: mutableStore(), service });
-    // Wait until the strip has rendered (summaries loaded + auth resolved to anon) so a stray pull would have fired.
-    await waitFor(() => expect(todayCell()).toBeTruthy());
-    expect(service.pullAndMergeAll).not.toHaveBeenCalled();
-  });
-
   it('re-reads the strip when a merge notifies', async () => {
     const store = mutableStore();
-    const service = observableService();
+    const service = fakeProgressSync();
     renderHome({ authed: true, store, service });
     // today's dot: 0 locked → untouched; aria has no "terminée".
     await waitFor(() => expect(todayCell()).toBeTruthy());
@@ -152,7 +115,7 @@ describe('Home — cross-device progress sync', () => {
     // Simulate a merge that fully solved today's grid on another device.
     act(() => {
       store.locked = summaryToday.totalLetterCells;
-      service.fireMerge();
+      service.announce();
     });
 
     await waitFor(() => expect(todayCell().getAttribute('aria-label')).toMatch(/terminée/i));

@@ -11,6 +11,7 @@ import { AuthProvider } from '@/ui/components/auth';
 import { Route as RootRoute } from '@/ui/routes/__root';
 import { Route as AppLayoutRoute } from '@/ui/routes/app-layout';
 import { Route as CompteRoute } from '@/ui/routes/compte';
+import { fakeProgressSync } from './fixtures/fakeProgressSync';
 
 const USER_ID = '0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b';
 
@@ -32,21 +33,6 @@ function authedClient(): AuthClient {
     startEmailOtp: vi.fn(),
     verifyEmailOtp: vi.fn(),
     signInUrl: (provider, returnTo) => `https://auth.test/${provider}?return=${returnTo}`,
-  };
-}
-
-function fakeSyncService(pullAndMergeAll: () => Promise<void>): ProgressSyncService {
-  return {
-    setEnabled: () => {},
-    pullAndMergeAll,
-    pullAndMergeOne: async () => {},
-    reconcileOnAuth: async () => {},
-    resetReconciled: () => {},
-    schedulePush: () => {},
-    flushPending: () => {},
-    dispose: () => {},
-    subscribe: () => () => {},
-    getRevision: () => 0,
   };
 }
 
@@ -98,9 +84,9 @@ function renderCompte(progressSyncService: ProgressSyncService | undefined) {
 const syncButton = () => screen.getByRole('button', { name: /Synchroniser maintenant/i });
 
 describe('/compte — Synchroniser button', () => {
-  it('calls pullAndMergeAll and announces success', async () => {
+  it('calls sync and announces success', async () => {
     const pull = vi.fn().mockResolvedValue(undefined);
-    renderCompte(fakeSyncService(pull));
+    renderCompte(fakeProgressSync(pull));
     await waitFor(() => expect(syncButton()).toBeInTheDocument());
     await act(async () => { fireEvent.click(syncButton()); });
     expect(pull).toHaveBeenCalledTimes(1);
@@ -109,7 +95,7 @@ describe('/compte — Synchroniser button', () => {
 
   it('announces failure when the sync rejects', async () => {
     const pull = vi.fn().mockRejectedValue(new Error('offline'));
-    renderCompte(fakeSyncService(pull));
+    renderCompte(fakeProgressSync(pull));
     await waitFor(() => expect(syncButton()).toBeInTheDocument());
     await act(async () => { fireEvent.click(syncButton()); });
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/La synchronisation a échoué/i));
@@ -118,7 +104,7 @@ describe('/compte — Synchroniser button', () => {
   it('does not double-fire while a sync is in flight', async () => {
     let resolve!: () => void;
     const pull = vi.fn().mockReturnValue(new Promise<void>((r) => { resolve = r; }));
-    renderCompte(fakeSyncService(pull));
+    renderCompte(fakeProgressSync(pull));
     await waitFor(() => expect(syncButton()).toBeInTheDocument());
     await act(async () => { fireEvent.click(syncButton()); });
     await act(async () => { fireEvent.click(syncButton()); });

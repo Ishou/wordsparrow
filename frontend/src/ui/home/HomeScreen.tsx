@@ -252,12 +252,6 @@ export function HomeScreen({
     return () => { cancelled = true; };
   }, [puzzleRepository, range.from, range.to]);
 
-  // Pull cross-device progress on entry so the strip is fresh; authed-only keeps anon/prerender network-free (ADR-0075).
-  useEffect(() => {
-    if (auth?.state.status !== 'authed') return;
-    void progressSyncService?.pullAndMergeAll().catch(() => {});
-  }, [auth?.state.status, progressSyncService]);
-
   const weekCells = useMemo(() => {
     const byDate = new Map(history.map((s) => [s.date, s]));
     return week.map((d) => {

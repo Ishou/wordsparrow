@@ -198,12 +198,6 @@ export function GrillesArchiveScreen({
     return () => clearTimeout(timer);
   }, [lobbiesLoading]);
 
-  // Pull cross-device progress on entry so the calendar is fresh; authed-only keeps anon/prerender network-free (ADR-0075).
-  useEffect(() => {
-    if (authStatus !== 'authed') return;
-    void progressSyncService?.pullAndMergeAll().catch(() => {});
-  }, [authStatus, progressSyncService]);
-
   useEffect(() => {
     if (lobbyClient == null || getSession == null) return;
     if (authStatus === 'loading') return;

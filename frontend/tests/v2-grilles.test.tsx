@@ -12,6 +12,7 @@ import { Route as AppLayoutRoute } from '@/ui/routes/app-layout';
 import { TabsRoute as GrillesTabsRoute, Route as GrillesRoute, AFinirRoute as GrillesAFinirRoute, MultijoueurRoute as GrillesMultijoueurRoute } from '@/ui/routes/grilles';
 import { longDateFr, monthLabelFr, monthOf } from '@/ui/v2/dailyCalendarModel';
 import { expectAxeClean } from '@/test/a11y';
+import { fakeProgressSync } from './fixtures/fakeProgressSync';
 
 const TODAY = new Date().toISOString().slice(0, 10);
 
@@ -51,30 +52,6 @@ const soloStore = {
   saveElapsed: () => {},
   clearForPuzzle: () => {},
 } as unknown as SoloEntriesStore;
-
-function observableService(): import('@/application/progress').ProgressSyncService & { fireMerge: () => void } {
-  const listeners = new Set<() => void>();
-  let revision = 0;
-  return {
-    setEnabled: () => {},
-    pullAndMergeAll: vi.fn(async () => {}),
-    pullAndMergeOne: async () => {},
-    reconcileOnAuth: async () => {},
-    resetReconciled: () => {},
-    schedulePush: () => {},
-    flushPending: () => {},
-    dispose: () => {},
-    subscribe: (l: () => void) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    getRevision: () => revision,
-    fireMerge: () => {
-      revision += 1;
-      for (const l of listeners) l();
-    },
-  };
-}
 
 function repoOf(...pages: Array<DailySummariesPage | Promise<DailySummariesPage>>): PuzzleRepository {
   let call = 0;
@@ -266,7 +243,7 @@ describe('v2 grilles — loading cost', () => {
   it('switches tabs without fetching the archive or the progress again', async () => {
     const repo = repoOf({ items: SUMMARIES, hasMore: false });
     const list = vi.spyOn(repo, 'listDailySummaries');
-    const service = observableService();
+    const service = fakeProgressSync();
     const { router } = renderGrilles({ repo, service, capabilities: [] });
     await findTodayCell();
     fireEvent.click(screen.getByRole('tab', { name: 'À finir' }));
@@ -275,7 +252,7 @@ describe('v2 grilles — loading cost', () => {
     await findTodayCell();
     expect(router.state.location.pathname).toBe('/grilles');
     expect(list).toHaveBeenCalledTimes(1);
-    expect(service.pullAndMergeAll).toHaveBeenCalledTimes(1);
+    expect(service.sync).not.toHaveBeenCalled();
   });
 
   it('shows the newest days while older pages are still loading', async () => {
@@ -500,24 +477,8 @@ describe('v2 grilles — a11y', () => {
 });
 
 describe('v2 grilles — cross-device progress sync', () => {
-  it('fires pullAndMergeAll on mount when authed', async () => {
-    const service = observableService();
-    renderGrilles({ capabilities: [], service }); // capabilities array → whoami resolves a user → authed
-    await waitFor(() =>
-      expect((service.pullAndMergeAll as ReturnType<typeof vi.fn>)).toHaveBeenCalledTimes(1),
-    );
-  });
-
-  it('does not pull when anon', async () => {
-    const service = observableService();
-    renderGrilles({ capabilities: null, service }); // whoami → null → anon
-    // Wait for the calendar (summaries loaded) so auth has resolved to anon and a stray pull would have fired.
-    await screen.findByRole('heading', { name: monthLabelFr(monthOf(TODAY)) });
-    expect(service.pullAndMergeAll as ReturnType<typeof vi.fn>).not.toHaveBeenCalled();
-  });
-
   it('re-derives the "à finir" list when a merge notifies', async () => {
-    const service = observableService();
+    const service = fakeProgressSync();
     // The a-finir row's aria-label ('Reprendre — {{date}}', no percentage) differs from findTodayCell's calendar-cell format, so query it directly.
     renderGrilles({ capabilities: [], service, initialEntry: '/grilles/a-finir' });
     await screen.findByRole('link', { name: `Reprendre — ${longDateFr(TODAY)}` });
@@ -525,7 +486,7 @@ describe('v2 grilles — cross-device progress sync', () => {
     try {
       act(() => {
         LOCKED.today = 14; // full → status flips from 'progress' to 'done'
-        service.fireMerge();
+        service.announce();
       });
 
       await waitFor(() =>
