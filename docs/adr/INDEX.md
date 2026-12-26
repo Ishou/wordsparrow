@@ -420,6 +420,8 @@ ADR-0123  docs/clue-style-guide-v2.md             Authored playful clues: pronou
 ADR-0124  frontend/src/ui/seo/dailyPages.ts       One indexable page per daily at /mots-fleches/<date> from DAILY_PAGES_FROM; clues + answer lengths, never answers; other dates noindex
 ADR-0124  frontend/scripts/dailyPageData.ts       Production build reads dailies from the public grid API and fails (keeps the live deployment) when it cannot
 ADR-0124  .github/workflows/deploy-frontend.yml   Daily scheduled deploy publishes the new grid's page
+ADR-0125  infra/backup-check/**                   Daily backup freshness check + weekly restore into a throwaway cluster; the restored cluster is owned by its Job and never gets a `backup` section
+ADR-0125  .github/workflows/deploy-backup-check.yml  Chart deploy; manual input runs one restore check on demand
 ```
 
 ## Adding entries
