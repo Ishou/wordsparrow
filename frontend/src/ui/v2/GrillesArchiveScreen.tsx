@@ -19,7 +19,15 @@ import { useToast } from '@/ui/components/primitives';
 import { OwnedGameModal } from './multiplayer/OwnedGameModal';
 import { DailyCalendar } from './DailyCalendar';
 import { bar, barFill, card, chevron, list, mid, rowMeta, rowTitle } from './listRowStyles';
-import { deriveDayInfos, longDateFr, monthOf, nextMonth, prevMonth, type DayInfo } from './dailyCalendarModel';
+import {
+  deriveDayInfos,
+  derivePrefetchDates,
+  longDateFr,
+  monthOf,
+  nextMonth,
+  prevMonth,
+  type DayInfo,
+} from './dailyCalendarModel';
 import { useDailyArchive } from './useDailyArchive';
 import { usePrefetchDailies } from './usePrefetchDailies';
 import { useTodayIso } from './useTodayIso';
@@ -241,14 +249,7 @@ export function GrillesArchiveScreen({
     [summaries, infos],
   );
 
-  // Today is already loaded at startup; finished grids come last as the least likely to be opened.
-  const prefetchDates = useMemo(() => {
-    const inMonth = [...infos.values()].filter((i) => monthOf(i.summary.date) === month);
-    const newestFirst = (status: DayInfo['status']) =>
-      inMonth.filter((i) => i.status === status).sort((a, b) => b.summary.date.localeCompare(a.summary.date));
-    const ordered = [...enCours, ...newestFirst('new'), ...newestFirst('done')].filter((i) => !i.today);
-    return [...new Set(ordered.map((i) => i.summary.date))];
-  }, [infos, enCours, month]);
+  const prefetchDates = useMemo(() => derivePrefetchDates(infos, month), [infos, month]);
   usePrefetchDailies(puzzleRepository, prefetchDates);
 
   const createParty = () => {
