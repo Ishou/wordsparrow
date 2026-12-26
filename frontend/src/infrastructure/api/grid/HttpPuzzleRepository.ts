@@ -4,8 +4,10 @@ import type {
   PuzzleRepository,
 } from '@/application';
 import type { Puzzle } from '@/domain';
-import { createGridApiClient, type GridApiClient } from './client';
-import { apiPuzzleSummaryToDomain, apiPuzzleToDomain } from './mapper';
+// Extension-ful: this module is also loaded by raw Node (`--experimental-strip-types`)
+// from the daily-pages build script, which needs a resolvable specifier, not a bundler-only one.
+import { createGridApiClient, type GridApiClient } from './client.ts';
+import { apiPuzzleSummaryToDomain, apiPuzzleToDomain } from './mapper.ts';
 
 // HTTP adapter for the application-layer `PuzzleRepository` port. Wraps
 // `createGridApiClient` and the wire→domain mapper, lifting RFC 7807

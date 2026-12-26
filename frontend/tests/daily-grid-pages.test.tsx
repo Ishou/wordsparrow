@@ -97,7 +97,7 @@ describe('publishedDays', () => {
       .mockResolvedValueOnce(page([SECOND, FIRST], false));
     const days = await publishedDays({ apiUrl: 'https://api.test', today: THIRD, fetchFn });
     expect(days).toEqual([THIRD, SECOND, FIRST]);
-    expect(fetchFn.mock.calls[1]![0]).toBe(`https://api.test/v1/puzzles/daily/list?from=${FIRST}&to=${SECOND}`);
+    expect((fetchFn.mock.calls[1]![0] as Request).url).toBe(`https://api.test/v1/puzzles/daily/list?from=${FIRST}&to=${SECOND}`);
   });
 
   it('builds nothing without an API or before the start date', async () => {
