@@ -353,6 +353,8 @@ describe('ProgressSyncService — 409 conflict re-pull/re-merge/re-push', () => 
     expect(merged.entries).toContainEqual({ r: 1, c: 1, l: 'B' });
     // Second push carries the re-pulled base timestamp.
     expect(client.pushes[1].baseUpdatedAt).toBe(T2);
+    // The conflict retry merged in a letter the device didn't have — the puzzle revision must bump.
+    expect(service.getPuzzleRevision(PUZZLE)).toBe(1);
   });
 });
 
