@@ -3,6 +3,7 @@ import { Link, useRouteContext } from '@tanstack/react-router';
 import { css, cx } from 'styled-system/css';
 import { Check, ShieldCheck } from '@phosphor-icons/react';
 import { t, type MessageKey } from '@/ui/i18n';
+import { NOOP_ANALYTICS, trackCheckoutStarted, trackOfferViewed } from '@/application/analytics';
 import type { BillingCadence, BillingClient } from '@/application/billing';
 import { BillingError } from '@/application/billing';
 import { useSubscriber } from '@/ui/components/billing';
@@ -217,9 +218,16 @@ export function AbonnementOffer({ client }: { readonly client: BillingClient }) 
   const info = RECAP_BY_CADENCE[cadence];
 
   const auth = useOptionalAuth();
-  const { authClient } = useRouteContext({ from: '__root__' });
+  const { authClient, analytics = NOOP_ANALYTICS } = useRouteContext({ from: '__root__' });
   // Only a confirmed-anon visitor is a guest (loading shows the normal flow, no flicker).
   const isGuest = auth?.state.status === 'anon';
+
+  const offerReportedRef = useRef(false);
+  useEffect(() => {
+    if (offerReportedRef.current || auth?.state.status === 'loading') return;
+    offerReportedRef.current = true;
+    trackOfferViewed(analytics, isGuest ? 'guest' : 'signed_in');
+  }, [analytics, auth?.state.status, isGuest]);
 
   // Back from the hosted checkout restores this page from the bfcache with pending frozen true (assign never unwinds it); reset so the CTA works again.
   useEffect(() => {
@@ -264,12 +272,13 @@ export function AbonnementOffer({ client }: { readonly client: BillingClient }) 
         cgvVersion: CGV_VERSION,
         withdrawalWaiver: true,
       });
+      trackCheckoutStarted(analytics, WIRE_CADENCE[cadence]);
       window.location.assign(session.checkoutUrl);
     } catch (cause) {
       setActionError(messageFor(cause));
       setPending(false);
     }
-  }, [isGuest, authClient, bothAccepted, step, client, cadence]);
+  }, [isGuest, authClient, bothAccepted, step, client, cadence, analytics]);
 
   return (
     <div className={content}>

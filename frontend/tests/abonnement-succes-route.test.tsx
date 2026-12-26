@@ -86,6 +86,8 @@ describe('CheckoutSuccessScreen polling', () => {
   });
 
   it('polls whoami and shows the active state once the paid capability lands', async () => {
+    const trackEvent = vi.fn();
+    routeContext = { analytics: { trackEvent } };
     const whoami = vi
       .fn<AuthClient['whoami']>()
       .mockResolvedValueOnce(NOT_YET_UNLOCKED)
@@ -96,6 +98,7 @@ describe('CheckoutSuccessScreen polling', () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     expect(screen.getByText(/confirmation en cours/i)).toBeInTheDocument();
+    expect(trackEvent).not.toHaveBeenCalled();
     expect(screen.getByRole('link', { name: /revenir à mon abonnement/i })).toHaveAttribute(
       'href',
       '/abonnement',
@@ -105,6 +108,7 @@ describe('CheckoutSuccessScreen polling', () => {
       await vi.advanceTimersByTimeAsync(2000);
     });
     expect(screen.getByText(/te voilà abonné·e/i)).toBeInTheDocument();
+    expect(trackEvent.mock.calls).toEqual([['frontend', 'subscribed:v1', 'tier=subscriber', undefined]]);
   });
 
   it('stays in the confirming state (not 404/anon) when whoami rejects once mid-poll', async () => {

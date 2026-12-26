@@ -4,6 +4,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { css } from 'styled-system/css';
 import type { Position, Puzzle } from '@/domain';
 import type { PuzzleSolver, RevealedWordCell } from '@/application';
+import type { AnalyticsPort } from '@/application/analytics';
 import type { ReportSurface, SurveyClient } from '@/application/survey';
 import type { SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
 import type { SoundPlayer } from '@/application/session/SoundPlayer';
@@ -30,6 +31,7 @@ import { AssistCooldown, formatMmSs } from '@/ui/components/grid/AssistCooldown'
 import { useAssistGate } from '@/ui/components/auth';
 import { InfoPopover } from '@/ui/components/primitives/InfoPopover';
 import { WinScreen } from './WinScreen';
+import { useSoloGridAnalytics } from './useSoloGridAnalytics';
 import { useGridSounds } from './useGridSounds';
 import { GridSoundToggle } from './GridSoundToggle';
 import { formatClock } from '@/ui/lib/formatClock';
@@ -140,9 +142,10 @@ export interface PlayScreenProps {
   readonly skipFilledStore?: SkipFilledStore;
   readonly surveyClient?: SurveyClient;
   readonly reportSurface?: ReportSurface;
+  readonly analytics?: AnalyticsPort;
 }
 
-export function PlayScreen({ puzzle, puzzleSolver, soloEntriesStore, soundPlayer, soundStore, skipFilledStore, surveyClient, reportSurface = 'daily' }: PlayScreenProps) {
+export function PlayScreen({ puzzle, puzzleSolver, soloEntriesStore, soundPlayer, soundStore, skipFilledStore, surveyClient, reportSurface = 'daily', analytics }: PlayScreenProps) {
   // Resume from the persisted elapsed time (synced across devices via the progress blob) instead of restarting at 0.
   const [seconds, setSeconds] = useState(() => soloEntriesStore.loadElapsed(puzzle.id));
   const [winDismissed, setWinDismissed] = useState(false);
@@ -189,6 +192,15 @@ export function PlayScreen({ puzzle, puzzleSolver, soloEntriesStore, soundPlayer
   // Gate the flatten ripple: only cells validated after a real interaction animate.
   const userActedRef = useRef(false);
 
+  const [wonLive, setWonLive] = useState(false);
+  const reportPlayerAction = useSoloGridAnalytics({
+    analytics,
+    grid: puzzle,
+    resumed: initialEntries.length > 0,
+    finished: wonLive,
+    seconds,
+  });
+
   // On a solved verdict, lock every cell so Accueil's "Grille du jour" reads it as done and it syncs across devices (ADR-0075).
   const handleSolved = useCallback(
     (positions: ReadonlyArray<Position>) => {
@@ -203,10 +215,11 @@ export function PlayScreen({ puzzle, puzzleSolver, soloEntriesStore, soundPlayer
   const handleCellChange = useCallback(
     (row: number, col: number, letter: string | null) => {
       userActedRef.current = true;
+      reportPlayerAction();
       soloEntriesStore.save(puzzle.id, row, col, letter);
       checkGrid();
     },
-    [soloEntriesStore, puzzle.id, checkGrid],
+    [soloEntriesStore, puzzle.id, checkGrid, reportPlayerAction],
   );
 
   const handleHintReveal = useCallback(
@@ -225,10 +238,11 @@ export function PlayScreen({ puzzle, puzzleSolver, soloEntriesStore, soundPlayer
         return next;
       });
       userActedRef.current = true;
+      reportPlayerAction();
       // A hint that fills the last cell triggers the whole-grid binary check.
       checkGrid();
     },
-    [soloEntriesStore, puzzle.id, checkGrid],
+    [soloEntriesStore, puzzle.id, checkGrid, reportPlayerAction],
   );
 
   const handleHintConsumed = useCallback(() => soloEntriesStore.recordHintUsed(puzzle.id), [soloEntriesStore, puzzle.id]);
@@ -407,7 +421,6 @@ export function PlayScreen({ puzzle, puzzleSolver, soloEntriesStore, soundPlayer
   );
 
   // userActedRef gates out the mount-time validation of persisted entries, so reviewing a done grid never celebrates.
-  const [wonLive, setWonLive] = useState(false);
   useEffect(() => {
     if (won && userActedRef.current) setWonLive(true);
   }, [won]);
