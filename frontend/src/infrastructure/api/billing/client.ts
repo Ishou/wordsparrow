@@ -49,9 +49,7 @@ function billingError(status: number, detail?: string): BillingError {
 
 export function createHttpBillingClient(options: HttpBillingClientOptions): BillingClient {
   const client = createClient<paths>({ baseUrl: options.baseUrl, fetch: options.fetch });
-  // Unlike grid/game/identity, billing-api installs no CallId plugin, so it never mints a
-  // fallback id: keep sending X-Request-Id on every method (GET included) so billing requests
-  // stay correlatable, accepting the preflight on reads until billing-api gains parity.
+  // billing-api has no CallId plugin yet, so every method keeps sending its own id.
   client.use({
     onRequest({ request }) {
       if (!request.headers.has('X-Request-Id')) {
