@@ -1,0 +1,73 @@
+name: Deploy Backup Check (k8s)
+
+# Installs the backup checks (ADR-0125). The chart's hook runs the freshness check, so a stale backup fails this run.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'infra/backup-check/**'
+      - '.github/workflows/deploy-backup-check.yml'
+  workflow_dispatch:
+    inputs:
+      restore:
+        description: Also run one restore check now
+        type: choice
+        default: none
+        options: [none, grid, identity, game, survey, billing]
+
+concurrency:
+  group: deploy-backup-check
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: helm upgrade --install bliss-backup-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5.0.1
+        with:
+          version: v4.2.1
+
+      - name: Configure kubeconfig
+        env:
+          KUBECONFIG_DATA: ${{ secrets.KUBECONFIG_PROD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KUBECONFIG_DATA:-}" ]; then
+            echo "::error::KUBECONFIG_PROD secret is not set; see docs/deploy.md"
+            exit 1
+          fi
+          mkdir -p ~/.kube
+          printf '%s' "$KUBECONFIG_DATA" > ~/.kube/config
+          chmod 600 ~/.kube/config
+
+      - name: Helm upgrade --install
+        run: |
+          helm upgrade --install bliss-backup-check ./infra/backup-check \
+            -n wordsparrow --wait=hookOnly --timeout 7m
+
+      - name: Show the freshness result
+        if: always()
+        run: kubectl -n wordsparrow logs job/backup-freshness-now
+
+      - name: Run one restore check
+        if: github.event_name == 'workflow_dispatch' && inputs.restore != 'none'
+        env:
+          DATABASE: ${{ inputs.restore }}
+          JOB: restore-check-${{ inputs.restore }}-${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          kubectl -n wordsparrow create job --from="cronjob/restore-check-$DATABASE" "$JOB"
+          while :; do
+            state=$(kubectl -n wordsparrow get job "$JOB" -o jsonpath='{.status.succeeded}/{.status.failed}')
+            [ "$state" = "/" ] || break
+            sleep 15
+          done
+          kubectl -n wordsparrow logs "job/$JOB" --all-containers || true
+          [ "$state" = "1/" ]

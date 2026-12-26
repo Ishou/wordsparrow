@@ -26,6 +26,7 @@ on:
       - '*/api/deploy/chart/**'
       - '*/api/deploy/db-chart/**'
       - 'infra/nats/**'
+      - 'infra/backup-check/**'
       - '.github/workflows/api-chart-lint.yml'
   push:
     branches: [main]
@@ -33,6 +34,7 @@ on:
       - '*/api/deploy/chart/**'
       - '*/api/deploy/db-chart/**'
       - 'infra/nats/**'
+      - 'infra/backup-check/**'
       - '.github/workflows/api-chart-lint.yml'
 
 concurrency:
@@ -111,6 +113,10 @@ jobs:
           - path: infra/nats
             release: bliss-nats
             hasProdValues: true
+            localValuesFile: values.yaml
+          - path: infra/backup-check
+            release: bliss-backup-check
+            hasProdValues: false
             localValuesFile: values.yaml
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0

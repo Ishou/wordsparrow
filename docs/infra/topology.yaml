@@ -11,6 +11,7 @@ services:
   - { id: billing,     label: billing-api,    chart: bliss-billing-api,   group: APIs }
   - { id: nats,        label: NATS JetStream, chart: bliss-nats,          group: Messaging }
   - { id: signoz,      label: SigNoz,         chart: observability,       group: Observability }
+  - { id: backupcheck, label: Backup checks,  chart: bliss-backup-check,  group: Observability }
   - { id: matomo,      label: Matomo,         chart: matomo,              group: Observability }
 
 # Grep-gated against terraform/*.tf; use null for nodes with no TF resource (e.g. the k3s node concept).
