@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useRouteContext } from '@tanstack/react-router';
 import { CircleNotch } from '@phosphor-icons/react';
 import { css } from 'styled-system/css';
 import { SparrowMark } from '@/design-system';
+import { NOOP_ANALYTICS, trackSubscribed } from '@/application/analytics';
 import { t } from '@/ui/i18n';
 import { useAuth } from '@/ui/components/auth';
 import { useSubscriber } from '@/ui/components/billing';
@@ -59,7 +60,7 @@ function MerciConfirmation({ hasEmail }: { readonly hasEmail: boolean }) {
 }
 
 export function CheckoutSuccessScreen() {
-  const { authClient } = useRouteContext({ from: '__root__' });
+  const { authClient, analytics = NOOP_ANALYTICS } = useRouteContext({ from: '__root__' });
   const { refresh } = useAuth();
   const subscriber = useSubscriber();
   const [attempts, setAttempts] = useState(0);
@@ -97,6 +98,13 @@ export function CheckoutSuccessScreen() {
     : attempts >= TIMEOUT_AFTER_ATTEMPTS
       ? 'timeout'
       : 'confirming';
+
+  const reportedRef = useRef(false);
+  useEffect(() => {
+    if (!subscriber || reportedRef.current) return;
+    reportedRef.current = true;
+    trackSubscribed(analytics);
+  }, [subscriber, analytics]);
 
   if (phase === 'active') {
     return (
