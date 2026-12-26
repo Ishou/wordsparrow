@@ -30,22 +30,11 @@ its email means "users' browsers are crashing", not "the API had a bad
 minute". Notification channel binding is out-of-band in the SigNoz UI
 (see the sibling `api-5xx-error-rate.md` for the `gmail-relay` channel).
 
-`backup-check-silent`'s `below 1` threshold is the primary detection
-path: `count()` with no group-by is a scalar aggregate, so it returns a
-concrete `0` (not an absent series) when nothing matches — the same
-assumption `backup-check-failed`'s `above 0` already relies on for its
-own steady-state (no failures) case. `alertOnAbsent`/`absentFor` is a
-secondary backstop for the case where SigNoz's logs builder returns a
-genuinely empty series instead; its field names and `absentFor` units
-(minutes, per `RuleCondition`/`base_rule.go` at the pinned v0.128.0
-source — see PR history) are confirmed from source, not from a live
-round-trip through the SigNoz API, which this chart's Job-only apply
-path doesn't give us a way to do outside a running cluster. The
-`... or absent(...)` PromQL combinator used by
-`grid-ensure-dailies-stale.md` doesn't apply here — it reads a
-`kube-state-metrics` CronJob-completion gauge, a different signal with
-no relation to log content, and that doc's own caveat says the gauge
-isn't deployed yet, so the pattern is unproven in this cluster too.
+`backup-check-silent` fires on a zero count (`below 1`) and on an empty
+result (`alertOnAbsent`, with `absentFor` in minutes), so it does not
+depend on which one SigNoz returns when no log matches. PromQL on
+`kube_cronjob_status_last_successful_time` would always fire here:
+`kube-state-metrics` is not deployed.
 
 The sibling `*.md` specs document alerts that live in the SigNoz UI
 today. Helm ignores files outside `Chart.yaml` / `values.yaml` /
