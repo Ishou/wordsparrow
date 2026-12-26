@@ -2,6 +2,14 @@ import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 import com.github.jengelman.gradle.plugins.shadow.transformers.ApacheLicenseResourceTransformer
 import com.github.jengelman.gradle.plugins.shadow.transformers.ApacheNoticeResourceTransformer
 
+buildscript {
+    configurations.configureEach {
+        resolutionStrategy.eachDependency {
+            if (requested.group == "org.apache.logging.log4j") useVersion("2.25.5")
+        }
+    }
+}
+
 plugins {
     kotlin("jvm") version "2.3.21" apply false
     id("com.diffplug.spotless") version "8.6.0"
@@ -41,8 +49,8 @@ subprojects {
                     useVersion("3.18.0")
                     because("commons-compress 1.26.0 pulls 3.14.0 — uncontrolled recursion CVE")
                 }
-                "org.apache.logging.log4j:log4j-core" -> {
-                    useVersion("2.25.4")
+                "org.apache.logging.log4j:log4j-core", "org.apache.logging.log4j:log4j-api" -> {
+                    useVersion("2.25.5")
                     because("Shadow plugin 9.4.1 still ships 2.25.3")
                 }
                 "org.codehaus.plexus:plexus-utils" -> {
@@ -57,6 +65,22 @@ subprojects {
                     useVersion("3.4.0")
                     because("moshi 1.13.0 (via lingua 1.2.2 → survey:infrastructure) pulls okio 2.10.0 — GHSA-jq43-q8mx-r7mq")
                 }
+                "tools.jackson.core:jackson-core", "tools.jackson.core:jackson-databind" -> {
+                    useVersion("3.2.3")
+                    because("Flyway 12.8.1 pulls 3.1.1 into the workers — high-severity databind CVEs")
+                }
+                "com.fasterxml.jackson.core:jackson-core", "com.fasterxml.jackson.core:jackson-databind" -> {
+                    useVersion("2.18.11")
+                    because("the Mollie client in billing pulls 2.18.8 — high-severity databind CVEs")
+                }
+                "org.apache.httpcomponents.client5:httpclient5" -> {
+                    useVersion("5.6.4")
+                    because("the Ktor test client pulls 5.5.1 — critical CVE")
+                }
+                "org.apache.httpcomponents.core5:httpcore5", "org.apache.httpcomponents.core5:httpcore5-h2" -> {
+                    useVersion("5.4.3")
+                    because("httpclient5 5.6.4 is built against 5.4.3")
+                }
             }
         }
     }
@@ -65,7 +89,7 @@ subprojects {
         configurations.configureEach {
             resolutionStrategy.eachDependency {
                 when ("${requested.group}:${requested.name}") {
-                    "org.apache.logging.log4j:log4j-core" -> useVersion("2.25.4")
+                    "org.apache.logging.log4j:log4j-core", "org.apache.logging.log4j:log4j-api" -> useVersion("2.25.5")
                     "org.codehaus.plexus:plexus-utils" -> useVersion("4.0.3")
                 }
             }
