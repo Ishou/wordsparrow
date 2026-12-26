@@ -422,6 +422,7 @@ ADR-0124  frontend/scripts/dailyPageData.ts       Production build reads dailies
 ADR-0124  .github/workflows/deploy-frontend.yml   Daily scheduled deploy publishes the new grid's page
 ADR-0125  infra/backup-check/**                   Daily backup freshness check + weekly restore into a throwaway cluster; the restored cluster is owned by its Job and never gets a `backup` section
 ADR-0125  .github/workflows/deploy-backup-check.yml  Chart deploy; manual input runs one restore check on demand
+ADR-0125  .github/workflows/unblock-backup.yml     Manual run of the in-cluster Job that deletes one stuck Backup record
 ```
 
 ## Adding entries

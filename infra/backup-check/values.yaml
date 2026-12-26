@@ -31,6 +31,10 @@ restore:
       schedule: "11 14 * * 0"
       query: "SELECT count(*) > 0 FROM flyway_schema_history_billing WHERE success"
 
+# How long an unblocked database gets to complete a new backup.
+unblock:
+  waitSeconds: 3600
+
 # alpine/k8s 1.31.4: shell, kubectl and jq.
 kubectlImage: "alpine/k8s@sha256:9c4976d47656d78cf53a92b0203fc54ac45eae18a2b45001ac221c27da4c8036"
 # Only runs psql; the restored cluster copies its image from the source cluster.

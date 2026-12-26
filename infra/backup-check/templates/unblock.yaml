@@ -1,0 +1,71 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: backup-unblock
+  labels: {{- include "backup-check.labels" . | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: backup-unblock
+  labels: {{- include "backup-check.labels" . | nindent 4 }}
+rules:
+  - apiGroups: ["postgresql.cnpg.io"]
+    resources: ["clusters"]
+    verbs: ["get"]
+  - apiGroups: ["postgresql.cnpg.io"]
+    resources: ["backups"]
+    verbs: ["get", "list", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: backup-unblock
+  labels: {{- include "backup-check.labels" . | nindent 4 }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: backup-unblock}
+subjects:
+  - {kind: ServiceAccount, name: backup-unblock, namespace: {{ .Release.Namespace }}}
+{{- range .Values.restore.databases }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup-unblock-{{ .name }}
+  labels: {{- include "backup-check.labels" $ | nindent 4 }}
+spec:
+  # Never runs by itself; the "Unblock Backup" workflow creates a Job from it.
+  suspend: true
+  schedule: "0 0 1 1 *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: {{ add $.Values.unblock.waitSeconds 300 }}
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels: {{- include "backup-check.labels" $ | nindent 12 }}
+        spec:
+          serviceAccountName: backup-unblock
+          restartPolicy: Never
+          securityContext: {runAsNonRoot: true, runAsUser: 65534, runAsGroup: 65534, seccompProfile: {type: RuntimeDefault}}
+          containers:
+            - name: unblock
+              image: {{ $.Values.kubectlImage | quote }}
+              securityContext: {{- include "backup-check.containerSecurity" $ | nindent 16 }}
+              resources: {{- toYaml $.Values.resources | nindent 16 }}
+              env:
+                - {name: HOME, value: /tmp}
+                - {name: NAMESPACE, value: {{ $.Release.Namespace | quote }}}
+                - {name: CLUSTER, value: {{ .cluster | quote }}}
+                - {name: WAIT_SECONDS, value: {{ $.Values.unblock.waitSeconds | quote }}}
+                - {name: POLL_SECONDS, value: "20"}
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  {{- $.Files.Get "files/unblock.sh" | nindent 18 }}
+              volumeMounts:
+                - {name: tmp, mountPath: /tmp}
+          volumes:
+            - {name: tmp, emptyDir: {}}
+{{- end }}

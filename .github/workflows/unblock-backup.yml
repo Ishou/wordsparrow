@@ -21,8 +21,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-
       - name: Configure kubeconfig
         env:
           KUBECONFIG_DATA: ${{ secrets.KUBECONFIG_PROD }}
@@ -36,13 +34,17 @@ jobs:
           printf '%s' "$KUBECONFIG_DATA" > ~/.kube/config
           chmod 600 ~/.kube/config
 
-      - name: Delete the stuck record and wait for a new backup
+      - name: Run the unblock job and wait for a new backup
         env:
           DATABASE: ${{ inputs.database }}
+          JOB: backup-unblock-${{ inputs.database }}-${{ github.run_id }}
         run: |
           set -euo pipefail
-          case "$DATABASE" in
-            grid) cluster=wordsparrow-api-pg ;;
-            *) cluster="wordsparrow-$DATABASE-api-pg" ;;
-          esac
-          infra/backup-check/scripts/unblock.sh "$cluster"
+          kubectl -n wordsparrow create job --from="cronjob/backup-unblock-$DATABASE" "$JOB"
+          while :; do
+            state=$(kubectl -n wordsparrow get job "$JOB" -o jsonpath='{.status.succeeded}/{.status.failed}')
+            [ "$state" = "/" ] || break
+            sleep 15
+          done
+          kubectl -n wordsparrow logs "job/$JOB" || true
+          [ "$state" = "1/" ]
