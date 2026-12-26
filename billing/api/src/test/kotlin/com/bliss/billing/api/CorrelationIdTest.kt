@@ -57,16 +57,16 @@ class CorrelationIdTest {
     fun `writes the id on the access log entry`() {
         val events = CopyOnWriteArrayList<ILoggingEvent>()
         val appender = ListAppender<ILoggingEvent>().apply { list = events }
-        val root = LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME) as Logger
+        val accessLogger = LoggerFactory.getLogger("io.ktor.test") as Logger
         appender.start()
-        root.addAppender(appender)
+        accessLogger.addAppender(appender)
         try {
             testApplication {
                 pingApplication()
                 client.get("/ping") { header("X-Request-Id", "logged-id") }
             }
         } finally {
-            root.detachAppender(appender)
+            accessLogger.detachAppender(appender)
         }
         val access = events.single { it.formattedMessage.contains("/ping") }
         assertThat(access.mdcPropertyMap["correlation_id"]).isEqualTo("logged-id")
