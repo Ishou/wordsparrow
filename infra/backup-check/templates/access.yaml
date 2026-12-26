@@ -1,0 +1,41 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: backup-check
+  labels: {{- include "backup-check.labels" . | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: backup-check
+  labels: {{- include "backup-check.labels" . | nindent 4 }}
+rules:
+  # No update, patch or delete: a live cluster cannot be changed by this account.
+  - apiGroups: ["postgresql.cnpg.io"]
+    resources: ["clusters"]
+    verbs: ["get", "list", "watch", "create"]
+  - apiGroups: ["postgresql.cnpg.io"]
+    resources: ["backups"]
+    verbs: ["get", "list"]
+  - apiGroups: ["batch"]
+    resources: ["cronjobs"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: backup-check
+  labels: {{- include "backup-check.labels" . | nindent 4 }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: backup-check}
+subjects:
+  - {kind: ServiceAccount, name: backup-check, namespace: {{ .Release.Namespace }}}
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: backup-check
+  labels: {{- include "backup-check.labels" . | nindent 4 }}
+provisioner: csi.hetzner.cloud
+# The default class retains disks, which would keep copies of player data.
+reclaimPolicy: Delete
+volumeBindingMode: WaitForFirstConsumer

@@ -1,0 +1,41 @@
+# Daily, after the 02:00 UTC base backups.
+freshness:
+  schedule: "23 5 * * *"
+  maxAgeHours: 26
+  maxRestoreAgeDays: 9
+
+# Weekly, two hours apart so that one restore runs at a time. Each query returns `t` when the restored data is usable.
+restore:
+  timeoutSeconds: 5400
+  keepSeconds: 1800
+  storage: 20Gi
+  databases:
+    - name: grid
+      cluster: wordsparrow-api-pg
+      schedule: "11 6 * * 0"
+      query: "SELECT count(*) > 0 FROM puzzles WHERE created_at > now() - interval '2 days'"
+    - name: identity
+      cluster: wordsparrow-identity-api-pg
+      schedule: "11 8 * * 0"
+      query: "SELECT count(*) > 0 FROM flyway_schema_history_identity WHERE success"
+    - name: game
+      cluster: wordsparrow-game-api-pg
+      schedule: "11 10 * * 0"
+      query: "SELECT count(*) > 0 FROM flyway_schema_history WHERE success"
+    - name: survey
+      cluster: wordsparrow-survey-api-pg
+      schedule: "11 12 * * 0"
+      query: "SELECT count(*) > 0 FROM flyway_schema_history_survey WHERE success"
+    - name: billing
+      cluster: wordsparrow-billing-api-pg
+      schedule: "11 14 * * 0"
+      query: "SELECT count(*) > 0 FROM flyway_schema_history_billing WHERE success"
+
+# alpine/k8s 1.31.4: shell, kubectl and jq.
+kubectlImage: "alpine/k8s@sha256:9c4976d47656d78cf53a92b0203fc54ac45eae18a2b45001ac221c27da4c8036"
+# Only runs psql; the restored cluster copies its image from the source cluster.
+postgresImage: "ghcr.io/cloudnative-pg/postgresql:18.4-system-bookworm@sha256:8707614e5941638307d173469b293db1b50e36454d321a03ca402ca2a58c79ad"
+
+resources:
+  requests: {cpu: 20m, memory: 64Mi}
+  limits: {cpu: 200m, memory: 128Mi}

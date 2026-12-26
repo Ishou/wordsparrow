@@ -1,0 +1,6 @@
+apiVersion: v2
+name: bliss-backup-check
+description: Checks that Postgres backups are recent and can be restored (ADR-0125).
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

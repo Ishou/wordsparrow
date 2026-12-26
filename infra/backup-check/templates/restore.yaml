@@ -1,0 +1,64 @@
+{{- range .Values.restore.databases }}
+{{- $target := printf "restore-check-%s" .name }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $target }}
+  labels: {{- include "backup-check.labels" $ | nindent 4 }}
+spec:
+  schedule: {{ .schedule | quote }}
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: {{ $.Values.restore.timeoutSeconds }}
+      # Removing the Job removes the restored cluster it owns.
+      ttlSecondsAfterFinished: {{ $.Values.restore.keepSeconds }}
+      template:
+        metadata:
+          labels: {{- include "backup-check.labels" $ | nindent 12 }}
+        spec:
+          serviceAccountName: backup-check
+          restartPolicy: Never
+          securityContext: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: {type: RuntimeDefault}}
+          initContainers:
+            - name: restore
+              image: {{ $.Values.kubectlImage | quote }}
+              securityContext: {{- include "backup-check.containerSecurity" $ | nindent 16 }}
+              resources: {{- toYaml $.Values.resources | nindent 16 }}
+              env:
+                - {name: HOME, value: /tmp}
+                - {name: SOURCE, value: {{ .cluster | quote }}}
+                - {name: TARGET, value: {{ $target | quote }}}
+                - {name: STORAGE, value: {{ $.Values.restore.storage | quote }}}
+                - {name: STORAGE_CLASS, value: backup-check}
+                - {name: WAIT_SECONDS, value: {{ sub $.Values.restore.timeoutSeconds 600 | quote }}}
+                - name: JOB_NAME
+                  valueFrom: {fieldRef: {fieldPath: "metadata.labels['batch.kubernetes.io/job-name']"}}
+                - name: JOB_UID
+                  valueFrom: {fieldRef: {fieldPath: "metadata.labels['batch.kubernetes.io/controller-uid']"}}
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  {{- $.Files.Get "files/restore.sh" | nindent 18 }}
+              volumeMounts:
+                - {name: tmp, mountPath: /tmp}
+          containers:
+            - name: query
+              image: {{ $.Values.postgresImage | quote }}
+              securityContext: {{- include "backup-check.containerSecurity" $ | nindent 16 }}
+              resources: {{- toYaml $.Values.resources | nindent 16 }}
+              env:
+                - {name: SOURCE, value: {{ .cluster | quote }}}
+                - {name: QUERY, value: {{ .query | quote }}}
+                # Created by the operator with the restored cluster, before this container starts.
+                - name: RESTORED_URI
+                  valueFrom: {secretKeyRef: {name: {{ $target }}-app, key: uri}}
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  {{- $.Files.Get "files/query.sh" | nindent 18 }}
+          volumes:
+            - {name: tmp, emptyDir: {}}
+{{- end }}
