@@ -15,7 +15,7 @@ export function usePrefetchDailies(repository: PuzzleRepository, dates: Readonly
       // One at a time: a tapped grid must not queue behind the whole month, nor trip the API rate limit.
       for (const date of key.split(',')) {
         if (cancelled) return;
-        await repository.fetchDaily(date);
+        await repository.fetchDaily(date).catch(() => {});
       }
     };
     const timer = setTimeout(() => void run().catch(() => {}), START_DELAY_MS);
