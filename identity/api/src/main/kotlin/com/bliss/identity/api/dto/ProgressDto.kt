@@ -13,6 +13,8 @@ data class ProgressEntryDto(
 @Serializable
 data class ProgressListDto(
     val items: List<ProgressEntryDto>,
+    val nextCursor: String? = null,
+    val hasMore: Boolean? = null,
 )
 
 @Serializable

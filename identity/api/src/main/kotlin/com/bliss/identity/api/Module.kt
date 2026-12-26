@@ -203,7 +203,9 @@ fun Application.module(
             }
         }
         wiring.whoAmIOrNull?.let { whoAmI ->
-            wiring.listProgressOrNull?.let { listProgress(it, whoAmI) }
+            wiring.listProgressOrNull?.let { all ->
+                wiring.listProgressChangesOrNull?.let { changes -> listProgress(all, changes, whoAmI) }
+            }
             wiring.getProgressOrNull?.let { getProgress(it, whoAmI) }
             wiring.putProgressOrNull?.let { putProgress(it, whoAmI, putRateLimiter) }
         }

@@ -1,10 +1,12 @@
 package com.bliss.identity.infrastructure.persistence
 
 import assertk.assertThat
+import assertk.assertions.containsExactly
 import assertk.assertions.containsExactlyInAnyOrder
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isNull
+import com.bliss.identity.application.ports.ProgressPosition
 import com.bliss.identity.application.ports.UpsertOutcome
 import com.bliss.identity.domain.progress.PuzzleId
 import com.bliss.identity.domain.progress.PuzzleProgress
@@ -166,6 +168,21 @@ class PostgresPuzzleProgressRepositoryTest {
             repo.upsert(row(puzzle = p2), expectedUpdatedAt = null)
             repo.upsert(PuzzleProgress(other, PuzzleId(UUID.randomUUID()), "{}", now), expectedUpdatedAt = null)
             assertThat(repo.findByUser(userId).map { it.puzzleId }).containsExactlyInAnyOrder(p1, p2)
+        }
+
+    @Test
+    fun `findChangedAfter returns the caller's later changes in order, up to the limit`() =
+        runTest {
+            val other = UserId(UUID.randomUUID())
+            seedUser(other)
+            val (a, b, c) = List(3) { PuzzleId(UUID.randomUUID()) }.sortedBy { "$it" }
+            repo.upsert(row(puzzle = c, at = now), expectedUpdatedAt = null)
+            repo.upsert(row(puzzle = b, at = now), expectedUpdatedAt = null)
+            repo.upsert(row(puzzle = a, at = now.plusSeconds(1)), expectedUpdatedAt = null)
+            repo.upsert(PuzzleProgress(other, PuzzleId(UUID.randomUUID()), "{}", now), expectedUpdatedAt = null)
+
+            assertThat(repo.findChangedAfter(userId, ProgressPosition.START, 2).map { it.puzzleId }).containsExactly(b, c)
+            assertThat(repo.findChangedAfter(userId, ProgressPosition(now, b), 10).map { it.puzzleId }).containsExactly(c, a)
         }
 
     @Test

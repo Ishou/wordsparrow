@@ -10,6 +10,7 @@ import com.bliss.identity.api.config.GoogleClientConfig
 import com.bliss.identity.api.config.IdentityApiConfig
 import com.bliss.identity.api.module
 import com.bliss.identity.application.usecases.GetProgressUseCase
+import com.bliss.identity.application.usecases.ListProgressChangesUseCase
 import com.bliss.identity.application.usecases.ListProgressUseCase
 import com.bliss.identity.application.usecases.MAX_PAYLOAD_BYTES
 import com.bliss.identity.application.usecases.MAX_PUZZLES_PER_USER
@@ -37,9 +38,15 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.time.Instant
+import java.util.Base64
 import java.util.UUID
 
 class ProgressRouteTest {
@@ -70,6 +77,7 @@ class ProgressRouteTest {
         return Wiring.forTesting(
             whoAmI = whoAmI,
             listProgress = ListProgressUseCase(progressRepo),
+            listProgressChanges = ListProgressChangesUseCase(progressRepo, FixedClock(now)),
             getProgress = GetProgressUseCase(progressRepo),
             putProgress = PutProgressUseCase(progressRepo, FixedClock(now)),
         )
@@ -133,6 +141,53 @@ class ProgressRouteTest {
                     setBody("{\"payload\":{\"a\":1},\"baseUpdatedAt\":\"2020-01-01T00:00:00Z\"}")
                 }
             assertThat(response.status).isEqualTo(HttpStatusCode.Conflict)
+        }
+
+    @Test
+    fun `list with a limit pages by cursor, and without parameters keeps the full set's shape`() {
+        val stored = InMemoryPuzzleProgressRepository()
+        val ids = List(3) { UUID.randomUUID() }
+        runBlocking {
+            ids.forEachIndexed { i, id ->
+                stored.upsert(PuzzleProgress(userId, PuzzleId(id), "{}", now.minusSeconds(100L - i)), null)
+            }
+        }
+        testApplication {
+            application { module(newWiring(stored), testConfig) }
+
+            suspend fun list(query: String) =
+                Json
+                    .parseToJsonElement(
+                        client.get("/v1/users/me/progress$query") { cookie(SessionCookies.NAME, sessionId.value.toString()) }.bodyAsText(),
+                    ).jsonObject
+
+            fun puzzles(page: JsonObject) =
+                page.getValue("items").jsonArray.map {
+                    it.jsonObject
+                        .getValue("puzzleId")
+                        .jsonPrimitive.content
+                }
+
+            val first = list("?limit=2")
+            assertThat(puzzles(first)).isEqualTo(ids.take(2).map { "$it" })
+            assertThat(first.getValue("hasMore").jsonPrimitive.content).isEqualTo("true")
+            val second = list("?cursor=${first.getValue("nextCursor").jsonPrimitive.content}")
+            assertThat(puzzles(second)).isEqualTo(ids.drop(2).map { "$it" })
+            assertThat(second.getValue("hasMore").jsonPrimitive.content).isEqualTo("false")
+            assertThat(list("").keys).isEqualTo(setOf("items"))
+        }
+    }
+
+    @Test
+    fun `list rejects a cursor or limit it cannot use`() =
+        testApplication {
+            application { module(newWiring(), testConfig) }
+            val far = Base64.getUrlEncoder().encodeToString("${Long.MAX_VALUE}.$puzzleId".toByteArray())
+            for (query in listOf("cursor=", "cursor=abc", "cursor=%C3%A9", "cursor=$far", "limit=0", "limit=201", "limit=x")) {
+                val response =
+                    client.get("/v1/users/me/progress?$query") { cookie(SessionCookies.NAME, sessionId.value.toString()) }
+                assertThat(response.status, query).isEqualTo(HttpStatusCode.BadRequest)
+            }
         }
 
     @Test
