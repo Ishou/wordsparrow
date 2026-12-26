@@ -14,7 +14,7 @@
 // The first endpoint (`GET /v1/puzzles/{puzzleId}`) lands in the consumer
 // workstream; this PR ships the contract-side wrapper only.
 import createClient, { type Client, type ClientOptions } from 'openapi-fetch';
-import { uuidv7 } from 'uuidv7';
+import { requestIdMiddleware } from '@/infrastructure/api/requestId';
 
 import type { paths } from './types';
 
@@ -52,14 +52,7 @@ export function createGridApiClient(options: GridApiClientOptions): Client<paths
     fetch: options.fetch,
     // No credentials: the grid API omits Access-Control-Allow-Credentials, browser-blocking credentialed responses for public endpoints.
   });
-  client.use({
-    onRequest({ request }) {
-      if (!request.headers.has('X-Request-Id')) {
-        request.headers.set('X-Request-Id', uuidv7());
-      }
-      return request;
-    },
-  });
+  client.use(requestIdMiddleware);
   return client;
 }
 

@@ -19,7 +19,13 @@
 // module is a no-op so dev / MSW preview / pre-PR-F.2 prod work
 // unchanged.
 
-import { SpanStatusCode, trace, type Tracer } from '@opentelemetry/api';
+import {
+  SpanStatusCode,
+  TraceFlags,
+  trace,
+  type TextMapPropagator,
+  type Tracer,
+} from '@opentelemetry/api';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
 import { registerInstrumentations } from '@opentelemetry/instrumentation';
 import { DocumentLoadInstrumentation } from '@opentelemetry/instrumentation-document-load';
@@ -191,6 +197,18 @@ export function reportCaughtError(error: unknown, kind: string): void {
   span.end();
 }
 
+// W3C traceparent for sampled spans only: the header forces a CORS preflight, wasted when the browser records nothing.
+export const sampledTraceparentPropagator: TextMapPropagator = {
+  inject(context, carrier, setter) {
+    const span = trace.getSpanContext(context);
+    if (!span || !trace.isSpanContextValid(span)) return;
+    if ((span.traceFlags & TraceFlags.SAMPLED) === 0) return;
+    setter.set(carrier, 'traceparent', `00-${span.traceId}-${span.spanId}-01`);
+  },
+  extract: (context) => context,
+  fields: () => ['traceparent'],
+};
+
 /**
  * Initialise the global tracer + register auto-instrumentations.
  * Idempotent — calling twice is harmless because `WebTracerProvider`
@@ -252,7 +270,7 @@ export function initOtelTracer(config: OtelTracerConfig | null): void {
     spanProcessors: [new BatchSpanProcessor(exporter)],
   });
 
-  provider.register();
+  provider.register({ propagator: sampledTraceparentPropagator });
 
   registerInstrumentations({
     instrumentations: [

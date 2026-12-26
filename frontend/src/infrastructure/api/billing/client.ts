@@ -1,6 +1,6 @@
 // HTTP adapter (ADR-0078); contract-typed via openapi-fetch against ./types.ts.
 import createClient, { type ClientOptions } from 'openapi-fetch';
-import { uuidv7 } from 'uuidv7';
+import { requestIdMiddleware } from '@/infrastructure/api/requestId';
 
 import type {
   BillingClient,
@@ -49,14 +49,7 @@ function billingError(status: number, detail?: string): BillingError {
 
 export function createHttpBillingClient(options: HttpBillingClientOptions): BillingClient {
   const client = createClient<paths>({ baseUrl: options.baseUrl, fetch: options.fetch });
-  client.use({
-    onRequest({ request }) {
-      if (!request.headers.has('X-Request-Id')) {
-        request.headers.set('X-Request-Id', uuidv7());
-      }
-      return request;
-    },
-  });
+  client.use(requestIdMiddleware);
 
   return {
     async createCheckoutSession(tier, cadence, consent) {
