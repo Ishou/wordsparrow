@@ -21,7 +21,7 @@ spec:
         spec:
           serviceAccountName: backup-check
           restartPolicy: Never
-          securityContext: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: {type: RuntimeDefault}}
+          securityContext: {runAsNonRoot: true, runAsUser: 65534, runAsGroup: 65534, seccompProfile: {type: RuntimeDefault}}
           initContainers:
             - name: restore
               image: {{ $.Values.kubectlImage | quote }}

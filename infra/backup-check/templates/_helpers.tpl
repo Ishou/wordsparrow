@@ -14,7 +14,7 @@ metadata:
 spec:
   serviceAccountName: backup-check
   restartPolicy: Never
-  securityContext: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: {type: RuntimeDefault}}
+  securityContext: {runAsNonRoot: true, runAsUser: 65534, runAsGroup: 65534, seccompProfile: {type: RuntimeDefault}}
   containers:
     - name: freshness
       image: {{ .Values.kubectlImage | quote }}
