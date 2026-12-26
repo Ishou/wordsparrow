@@ -114,6 +114,7 @@ function renderGate(authClient: AuthClient, initialPath = '/signalements'): Reac
       soloEntriesStore: {
         load: () => [],
         save: () => {},
+        readTogether: (read: () => unknown) => read(),
         loadLockedCells: () => [],
         lockCell: () => {},
         loadHintsUsed: () => 0,

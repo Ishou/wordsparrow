@@ -9,6 +9,7 @@ function memStore(): SoloEntriesStore {
   const elapsed = new Map<string, number>();
   return {
     load: (puzzleId) => entries.get(puzzleId) ?? [],
+    readTogether: (read) => read(),
     loadLockedCells: (puzzleId) => locked.get(puzzleId) ?? [],
     loadHintsUsed: (puzzleId) => hints.get(puzzleId) ?? 0,
     loadElapsed: (puzzleId) => elapsed.get(puzzleId) ?? 0,

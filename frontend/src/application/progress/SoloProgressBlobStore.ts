@@ -11,4 +11,6 @@ export interface SoloProgressBlobStore {
   replacePayload(sessionId: string, puzzleId: string, payload: SoloStorePayload): void;
   // All puzzle ids the device currently has local progress for.
   listPuzzleIds(sessionId: string): ReadonlyArray<string>;
+  // Runs synchronous reads and replacements against one snapshot, saved once at the end.
+  batch<T>(sessionId: string, work: () => T): T;
 }

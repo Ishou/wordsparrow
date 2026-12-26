@@ -21,6 +21,38 @@ describe('localStorageSolo', () => {
     window.localStorage.clear();
   });
 
+  describe('batchSoloStore', () => {
+    it('reads the stored text once and saves nothing when nothing changed', async () => {
+      const { batchSoloStore, loadSoloEntries, saveSoloLetter } = await loadFresh();
+      saveSoloLetter(SESSION, PUZZLE_A, 0, 0, 'A');
+      const getItem = vi.spyOn(Storage.prototype, 'getItem');
+      const setItem = vi.spyOn(Storage.prototype, 'setItem');
+      try {
+        const lengths = batchSoloStore(SESSION, () =>
+          Array.from({ length: 20 }, () => loadSoloEntries(SESSION, PUZZLE_A).length),
+        );
+        expect(lengths).toEqual(Array.from({ length: 20 }, () => 1));
+        expect(getItem).toHaveBeenCalledTimes(1);
+        expect(setItem).not.toHaveBeenCalled();
+      } finally {
+        getItem.mockRestore();
+        setItem.mockRestore();
+      }
+    });
+
+    it('shows its own changes, and keeps those made before a failure', async () => {
+      const { batchSoloStore, loadSoloEntries, saveSoloLetter } = await loadFresh();
+      expect(() =>
+        batchSoloStore(SESSION, () => {
+          saveSoloLetter(SESSION, PUZZLE_A, 0, 0, 'A');
+          expect(loadSoloEntries(SESSION, PUZZLE_A)).toHaveLength(1);
+          throw new Error('bad entry');
+        }),
+      ).toThrow('bad entry');
+      expect(loadSoloEntries(SESSION, PUZZLE_A)).toEqual([{ row: 0, column: 0, letter: 'A' }]);
+    });
+  });
+
   describe('parsed store reuse', () => {
     it('parses the stored text once across many reads', async () => {
       const { loadSoloEntries, loadSoloLockedCells } = await loadFresh();

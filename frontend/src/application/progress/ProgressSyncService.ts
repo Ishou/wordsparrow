@@ -1,7 +1,7 @@
 // Sync orchestrator: background side-channel that reconciles local with the identity-owned blob when authed (ADR-0075).
 
 import { mergeProgress } from './mergeProgress';
-import type { ProgressSyncClient } from './ProgressSyncClient';
+import type { ProgressSyncClient, RemoteProgressEntry } from './ProgressSyncClient';
 import type { SoloProgressBlobStore } from './SoloProgressBlobStore';
 import {
   coerceSoloStorePayload,
@@ -158,7 +158,7 @@ export function createProgressSyncService(
     const remoteEntries = await client.pullAll();
     const seen = new Set<string>();
     const toPush: string[] = [];
-    for (const remote of remoteEntries) {
+    const mergeRemote = (remote: RemoteProgressEntry): void => {
       seen.add(remote.puzzleId);
       baseUpdatedAt.set(remote.puzzleId, remote.updatedAt);
       const localPayload = blobStore.loadPayload(sessionId, remote.puzzleId);
@@ -173,15 +173,19 @@ export function createProgressSyncService(
       blobStore.replacePayload(sessionId, remote.puzzleId, merged);
       // Skip the push when local added nothing the server lacks — the no-op storm.
       if (!payloadsEqual(merged, remotePayload)) toPush.push(remote.puzzleId);
-    }
+    };
+    // Batched: one save for the whole history instead of one per puzzle, which froze the page.
+    blobStore.batch(sessionId, () => remoteEntries.forEach(mergeRemote));
     lastFullPullAt = startedAt;
     notify();
     // Local-only puzzles the account never saw: push them up so the union holds. Skip empty buckets — they carry no progress.
-    for (const puzzleId of blobStore.listPuzzleIds(sessionId)) {
-      if (!seen.has(puzzleId) && hasProgress(blobStore.loadPayload(sessionId, puzzleId))) {
-        toPush.push(puzzleId);
+    blobStore.batch(sessionId, () => {
+      for (const puzzleId of blobStore.listPuzzleIds(sessionId)) {
+        if (!seen.has(puzzleId) && hasProgress(blobStore.loadPayload(sessionId, puzzleId))) {
+          toPush.push(puzzleId);
+        }
       }
-    }
+    });
     await pushPaced(sessionId, toPush);
   }
 

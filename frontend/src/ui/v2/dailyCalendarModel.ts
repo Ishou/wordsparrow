@@ -20,30 +20,26 @@ export function isoUtcDate(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
+// Building a formatter is far slower than using one, and the calendar formats every day on each render.
+const LONG_DATE = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+const DAY_MONTH = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+const MONTH_LABEL = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
 // "Jeudi 26 juin" from a UTC ISO date.
 export function longDateFr(iso: string): string {
-  const s = new Intl.DateTimeFormat('fr-FR', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    timeZone: 'UTC',
-  }).format(new Date(`${iso}T00:00:00Z`));
+  const s = LONG_DATE.format(new Date(`${iso}T00:00:00Z`));
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 // "26 juin" from a UTC ISO date.
 export function dayMonthFr(iso: string): string {
-  const s = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(
-    new Date(`${iso}T00:00:00Z`),
-  );
+  const s = DAY_MONTH.format(new Date(`${iso}T00:00:00Z`));
   return s.replace(/^1 /, '1er ');
 }
 
 // "Juin 2026" from a YYYY-MM month key.
 export function monthLabelFr(month: string): string {
-  const s = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
-    new Date(`${month}-01T00:00:00Z`),
-  );
+  const s = MONTH_LABEL.format(new Date(`${month}-01T00:00:00Z`));
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
