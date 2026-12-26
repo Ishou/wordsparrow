@@ -22,6 +22,8 @@ plugins {
 
 allprojects {
     repositories {
+        // Google's Maven Central mirror first: Central rate-limits CI with 429s
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")
         mavenCentral()
     }
 }
