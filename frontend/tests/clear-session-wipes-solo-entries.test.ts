@@ -14,22 +14,21 @@ describe('clearAllSoloEntriesForEverySession (RGPD Art. 17 erase chain)', () => 
     globalThis.localStorage.clear();
   });
 
-  it('removes every bliss.solo.entries.* key and the legacy key', async () => {
+  it('removes every stored grid and every older format', async () => {
     const { saveSoloLetter, clearAllSoloEntriesForEverySession } = await loadFresh();
     const a = '01234567-89ab-7000-8000-000000000000';
     const b = '01234567-89ab-7000-8000-000000000001';
     saveSoloLetter(a, 'puzzle-1', 0, 0, 'A');
     saveSoloLetter(b, 'puzzle-2', 0, 0, 'B');
     globalThis.localStorage.setItem('bliss.solo.entries', JSON.stringify({}));
+    globalThis.localStorage.setItem(`bliss.solo.entries.${a}`, JSON.stringify({}));
 
-    expect(globalThis.localStorage.getItem(`bliss.solo.entries.${a}`)).not.toBeNull();
-    expect(globalThis.localStorage.getItem(`bliss.solo.entries.${b}`)).not.toBeNull();
+    expect(globalThis.localStorage.getItem(`bliss.solo.grid.${a}.puzzle-1`)).not.toBeNull();
+    expect(globalThis.localStorage.getItem(`bliss.solo.grid.${b}.puzzle-2`)).not.toBeNull();
 
     clearAllSoloEntriesForEverySession();
 
-    expect(globalThis.localStorage.getItem(`bliss.solo.entries.${a}`)).toBeNull();
-    expect(globalThis.localStorage.getItem(`bliss.solo.entries.${b}`)).toBeNull();
-    expect(globalThis.localStorage.getItem('bliss.solo.entries')).toBeNull();
+    expect(globalThis.localStorage.length).toBe(0);
   });
 
   it('leaves unrelated keys (session id, pseudonym, tour flag) intact', async () => {

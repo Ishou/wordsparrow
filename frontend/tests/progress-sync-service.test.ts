@@ -9,7 +9,6 @@ import {
   type SoloStorePayload,
 } from '@/application/progress';
 import {
-  batchSoloStore,
   loadSoloLocalUpdatedAt,
   loadSoloPayload,
   listSoloPuzzleIds,
@@ -357,7 +356,7 @@ describe('ProgressSyncService — 409 conflict re-pull/re-merge/re-push', () => 
 });
 
 describe('ProgressSyncService — pullAndMergeAll', () => {
-  it('saves the device history once however many puzzles the account holds', async () => {
+  it('saves each grid once, and nothing when the account has nothing new', async () => {
     localStorage.clear();
     const remotes: RemoteProgressEntry[] = Array.from({ length: 40 }, (_, i) => ({
       puzzleId: `puzzle-${i}`,
@@ -371,7 +370,7 @@ describe('ProgressSyncService — pullAndMergeAll', () => {
         loadLocalUpdatedAt: loadSoloLocalUpdatedAt,
         replacePayload: replaceSoloPayload,
         listPuzzleIds: listSoloPuzzleIds,
-        batch: batchSoloStore,
+        batch: (_session, work) => work(),
       },
       getSessionId: () => SESSION,
       pushPaceMs: 0,
@@ -379,10 +378,10 @@ describe('ProgressSyncService — pullAndMergeAll', () => {
     const setItem = vi.spyOn(Storage.prototype, 'setItem');
     try {
       await service.pullAndMergeAll();
-      expect(setItem).toHaveBeenCalledTimes(1);
+      expect(setItem).toHaveBeenCalledTimes(40);
       expect(loadSoloPayload(SESSION, 'puzzle-39').entries).toEqual([{ r: 0, c: 39, l: 'A' }]);
       await service.pullAndMergeAll();
-      expect(setItem).toHaveBeenCalledTimes(1);
+      expect(setItem).toHaveBeenCalledTimes(40);
     } finally {
       setItem.mockRestore();
       localStorage.clear();
@@ -717,7 +716,7 @@ describe('ProgressSyncService — pullAndMergeOne (per-grid open)', () => {
       loadPayload: loadSoloPayload,
       loadLocalUpdatedAt: loadSoloLocalUpdatedAt,
       replacePayload: replaceSoloPayload,
-      batch: batchSoloStore,
+      batch: (_session, work) => work(),
       listPuzzleIds: listSoloPuzzleIds,
     };
     const T1_5 = '2026-06-28T10:30:00.000Z';

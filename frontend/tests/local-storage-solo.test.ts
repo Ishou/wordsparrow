@@ -9,6 +9,7 @@ async function loadFresh(): Promise<SoloModule> {
 
 const SESSION = '01234567-89ab-7000-8000-000000000000';
 const KEY = `bliss.solo.entries.${SESSION}`;
+const gridKey = (puzzleId: string): string => `bliss.solo.grid.${SESSION}.${puzzleId}`;
 const PUZZLE_A = '0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b';
 const PUZZLE_B = '0190e3a4-7a2c-7c9e-8f1a-aaaaaaaaaaaa';
 
@@ -21,47 +22,29 @@ describe('localStorageSolo', () => {
     window.localStorage.clear();
   });
 
-  describe('batchSoloStore', () => {
-    it('reads the stored text once and saves nothing when nothing changed', async () => {
-      const { batchSoloStore, loadSoloEntries, saveSoloLetter } = await loadFresh();
+  describe('one value per grid', () => {
+    it('writes only the grid being played', async () => {
+      const { saveSoloLetter } = await loadFresh();
       saveSoloLetter(SESSION, PUZZLE_A, 0, 0, 'A');
-      const getItem = vi.spyOn(Storage.prototype, 'getItem');
+      saveSoloLetter(SESSION, PUZZLE_B, 0, 0, 'B');
       const setItem = vi.spyOn(Storage.prototype, 'setItem');
       try {
-        const lengths = batchSoloStore(SESSION, () =>
-          Array.from({ length: 20 }, () => loadSoloEntries(SESSION, PUZZLE_A).length),
-        );
-        expect(lengths).toEqual(Array.from({ length: 20 }, () => 1));
-        expect(getItem).toHaveBeenCalledTimes(1);
-        expect(setItem).not.toHaveBeenCalled();
+        saveSoloLetter(SESSION, PUZZLE_A, 0, 1, 'C');
+        expect(setItem.mock.calls.map(([key]) => key)).toEqual([gridKey(PUZZLE_A)]);
       } finally {
-        getItem.mockRestore();
         setItem.mockRestore();
       }
     });
 
-    it('shows its own changes, and keeps those made before a failure', async () => {
-      const { batchSoloStore, loadSoloEntries, saveSoloLetter } = await loadFresh();
-      expect(() =>
-        batchSoloStore(SESSION, () => {
-          saveSoloLetter(SESSION, PUZZLE_A, 0, 0, 'A');
-          expect(loadSoloEntries(SESSION, PUZZLE_A)).toHaveLength(1);
-          throw new Error('bad entry');
-        }),
-      ).toThrow('bad entry');
-      expect(loadSoloEntries(SESSION, PUZZLE_A)).toEqual([{ row: 0, column: 0, letter: 'A' }]);
-    });
-  });
-
-  describe('parsed store reuse', () => {
-    it('parses the stored text once across many reads', async () => {
-      const { loadSoloEntries, loadSoloLockedCells } = await loadFresh();
-      window.localStorage.setItem(KEY, JSON.stringify({ [PUZZLE_A]: { entries: [{ r: 0, c: 0, l: 'A' }] } }));
+    it('parses a grid once across many reads, and again when another tab wrote it', async () => {
+      const { loadSoloEntries, saveSoloLetter } = await loadFresh();
+      saveSoloLetter(SESSION, PUZZLE_A, 0, 0, 'A');
+      saveSoloLetter(SESSION, PUZZLE_B, 0, 0, 'Z');
+      window.localStorage.setItem(gridKey(PUZZLE_A), window.localStorage.getItem(gridKey(PUZZLE_B)) ?? '');
       const parse = vi.spyOn(JSON, 'parse');
       try {
         for (let i = 0; i < 50; i += 1) {
-          expect(loadSoloEntries(SESSION, PUZZLE_A)).toHaveLength(1);
-          expect(loadSoloLockedCells(SESSION, PUZZLE_B)).toEqual([]);
+          expect(loadSoloEntries(SESSION, PUZZLE_A)).toEqual([{ row: 0, column: 0, letter: 'Z' }]);
         }
         expect(parse).toHaveBeenCalledTimes(1);
       } finally {
@@ -69,13 +52,72 @@ describe('localStorageSolo', () => {
       }
     });
 
-    it('sees progress another tab wrote', async () => {
-      const { loadSoloEntries, saveSoloLetter } = await loadFresh();
-      saveSoloLetter(SESSION, PUZZLE_A, 0, 0, 'A');
-      window.localStorage.setItem(KEY, JSON.stringify({ [PUZZLE_A]: { entries: [{ r: 0, c: 0, l: 'Z' }] } }));
-      expect(loadSoloEntries(SESSION, PUZZLE_A)).toEqual([{ row: 0, column: 0, letter: 'Z' }]);
+    it('fits thousands of finished grids', async () => {
+      const { replaceSoloPayload } = await loadFresh();
+      const cells = Array.from({ length: 132 }, (_, i) => ({ r: Math.floor(i / 11), c: i % 11 }));
+      replaceSoloPayload(SESSION, PUZZLE_A, {
+        entries: cells.map((cell) => ({ ...cell, l: 'A' })),
+        lockedCells: cells,
+        hintsUsed: 1,
+        elapsedSeconds: 900,
+      });
+      expect(window.localStorage.getItem(gridKey(PUZZLE_A))?.length).toBeLessThan(2_000);
+    });
+  });
+
+  describe('moving from the single value', () => {
+    const old = {
+      [PUZZLE_A]: {
+        entries: [{ r: 0, c: 0, l: 'A' }],
+        lockedCells: [{ r: 0, c: 0 }],
+        hintsUsed: 2,
+        elapsedSeconds: 30,
+        localUpdatedAt: '2026-07-01T10:00:00.000Z',
+      },
+      [PUZZLE_B]: [{ r: 1, c: 1, l: 'B' }],
+    };
+
+    it('splits every grid and drops the old value', async () => {
+      const { loadSoloPayload, loadSoloLocalUpdatedAt, listSoloPuzzleIds } = await loadFresh();
+      window.localStorage.setItem(KEY, JSON.stringify(old));
+      expect(listSoloPuzzleIds(SESSION).sort()).toEqual([PUZZLE_A, PUZZLE_B].sort());
+      const { localUpdatedAt, ...payload } = old[PUZZLE_A] as { localUpdatedAt: string };
+      expect(loadSoloPayload(SESSION, PUZZLE_A)).toEqual(payload);
+      expect(loadSoloLocalUpdatedAt(SESSION, PUZZLE_A)).toBe(localUpdatedAt);
+      expect(loadSoloPayload(SESSION, PUZZLE_B).entries).toEqual([{ r: 1, c: 1, l: 'B' }]);
+      expect(window.localStorage.getItem(KEY)).toBeNull();
     });
 
+    it('adds what a tab on the previous version wrote later', async () => {
+      const { loadSoloEntries, saveSoloLetter } = await loadFresh();
+      saveSoloLetter(SESSION, PUZZLE_A, 0, 0, 'A');
+      window.localStorage.setItem(KEY, JSON.stringify({ [PUZZLE_A]: { entries: [{ r: 0, c: 1, l: 'Z' }] } }));
+      expect(loadSoloEntries(SESSION, PUZZLE_A)).toEqual([
+        { row: 0, column: 0, letter: 'A' },
+        { row: 0, column: 1, letter: 'Z' },
+      ]);
+    });
+
+    it('loses nothing when the browser is full', async () => {
+      const first = await loadFresh();
+      window.localStorage.setItem(KEY, JSON.stringify(old));
+      const real = Storage.prototype.setItem;
+      const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+        if (key === gridKey(PUZZLE_B)) throw new Error('quota');
+        real.call(this, key, value);
+      });
+      try {
+        expect(first.loadSoloEntries(SESSION, PUZZLE_A)).toHaveLength(1);
+      } finally {
+        setItem.mockRestore();
+      }
+      const later = await loadFresh();
+      expect(later.loadSoloEntries(SESSION, PUZZLE_A)).toHaveLength(1);
+      expect(later.loadSoloEntries(SESSION, PUZZLE_B)).toHaveLength(1);
+    });
+  });
+
+  describe('storage refusals', () => {
     it('does not report a letter the browser refused to store', async () => {
       const { loadSoloEntries, saveSoloLetter } = await loadFresh();
       saveSoloLetter(SESSION, PUZZLE_A, 0, 0, 'A');
@@ -183,10 +225,7 @@ describe('localStorageSolo', () => {
       saveSoloLetter(SESSION, PUZZLE_A, 0, 0, 'A');
       saveSoloLetter(SESSION, PUZZLE_A, 0, 0, null);
 
-      const stored = JSON.parse(
-        window.localStorage.getItem(KEY) ?? '{}',
-      ) as Record<string, unknown>;
-      expect(stored[PUZZLE_A]).toBeUndefined();
+      expect(window.localStorage.getItem(gridKey(PUZZLE_A))).toBeNull();
     });
   });
 

@@ -46,7 +46,6 @@ import {
 import {
   clearAllSoloEntriesForEverySession,
   clearReconciledUserId,
-  batchSoloStore,
   clearSoloEntriesForPuzzle,
   listSoloPuzzleIds,
   loadReconciledUserId,
@@ -238,7 +237,7 @@ enableMocks()
       loadElapsed: loadSoloElapsed,
       saveElapsed: saveSoloElapsed,
       clearForPuzzle: clearSoloEntriesForPuzzle,
-      batch: batchSoloStore,
+      batch: (_sessionId, work) => work(),
     };
     const localSoloEntriesStore: SoloEntriesStore = createSoloEntriesStore({
       getSessionId: getOrCreateSessionId,
@@ -290,7 +289,7 @@ enableMocks()
       loadLocalUpdatedAt: loadSoloLocalUpdatedAt,
       replacePayload: replaceSoloPayload,
       listPuzzleIds: listSoloPuzzleIds,
-      batch: batchSoloStore,
+      batch: (_sessionId, work) => work(),
     };
     const progressSyncService = createProgressSyncService({
       client: createHttpProgressSyncClient({ baseUrl: identityApiBaseUrl }),
