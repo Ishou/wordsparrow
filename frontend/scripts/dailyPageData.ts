@@ -1,4 +1,5 @@
 // Reads the published dailies from the public grid API for the prerender and the sitemap (ADR-0124).
+import type { components } from '../src/infrastructure/api/grid/types.ts';
 import { DAILY_PAGES_FROM, isPublishedDay, shiftIsoDate } from '../src/ui/seo/dailyPages.ts';
 
 const ATTEMPTS = 3;
@@ -36,7 +37,7 @@ export async function publishedDays(options: DailyPagesOptions): Promise<Readonl
   let to = today;
   for (;;) {
     const body = await fetchJson(`${apiUrl}/v1/puzzles/daily/list?from=${from}&to=${to}`, options.fetchFn, options.retryDelayMs);
-    const page = JSON.parse(body) as { items: ReadonlyArray<{ date: string }>; hasMore: boolean };
+    const page = JSON.parse(body) as components['schemas']['ListDailyPuzzlesResponse'];
     for (const { date } of page.items) if (isPublishedDay(date, today, from)) days.add(date);
     const oldest = page.items.at(-1)?.date;
     if (!page.hasMore || oldest === undefined || oldest <= from) break;

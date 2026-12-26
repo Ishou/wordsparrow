@@ -29,12 +29,12 @@ const puzzle: Puzzle = {
   ],
 };
 
-async function renderDay(date: string, today: string) {
+async function renderDay(date: string, today: string, shown: Puzzle = puzzle) {
   const root = createRootRoute({ component: () => <Outlet /> });
   const route = createRoute({
     getParentRoute: () => root,
     path: '/',
-    component: () => <DailyGridScreen date={date} today={today} puzzle={puzzle} />,
+    component: () => <DailyGridScreen date={date} today={today} puzzle={shown} />,
   });
   const router = createRouter({ routeTree: root.addChildren([route]), history: createMemoryHistory() });
   const view = render(
@@ -56,6 +56,14 @@ describe('daily grid page', () => {
     expect(screen.getByRole('link', { name: 'Grille précédente' })).toHaveAttribute('href', `/mots-fleches/${FIRST}`);
     expect(screen.getByRole('link', { name: 'Grille suivante' })).toHaveAttribute('href', `/mots-fleches/${THIRD}`);
     await expectAxeClean(container);
+  });
+
+  it('shows the grid number and difficulty when they are known', async () => {
+    const known = await renderDay(SECOND, THIRD, { ...puzzle, gridNumber: 12, difficulty: 'moyen' });
+    expect(screen.getByText('Grille n°12 · Niveau moyen')).toBeTruthy();
+    known.unmount();
+    await renderDay(SECOND, THIRD);
+    expect(screen.queryByText(/Niveau|n°/)).toBeNull();
   });
 
   it('never links outside the published days', async () => {

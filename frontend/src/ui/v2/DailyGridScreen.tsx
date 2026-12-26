@@ -3,7 +3,7 @@ import { css } from 'styled-system/css';
 import type { Puzzle } from '@/domain';
 import { orderClues, type OrderedClue } from '@/ui/components/grid/orderClues';
 import { t } from '@/ui/i18n';
-import { dailyPagePath, fullDateFr, isPublishedDay, shiftIsoDate } from '@/ui/seo';
+import { fullDateFr, isPublishedDay, shiftIsoDate } from '@/ui/seo';
 import { AppShell } from './AppShell';
 import { BackHeader } from './BackHeader';
 import { contentCard, lede, sectionBody, sectionHeading } from './contentPage';
@@ -50,6 +50,10 @@ export interface DailyGridScreenProps {
 
 export function DailyGridScreen({ date, today, puzzle }: DailyGridScreenProps) {
   const clues = orderClues(puzzle);
+  const details = [
+    puzzle.gridNumber == null ? null : t('v2.dailyGrid.number', { number: puzzle.gridNumber }),
+    puzzle.difficulty == null ? null : t(`v2.dailyGrid.difficulty.${puzzle.difficulty}`),
+  ].filter((detail) => detail !== null);
   const previous = shiftIsoDate(date, -1);
   const next = shiftIsoDate(date, 1);
   return (
@@ -57,6 +61,7 @@ export function DailyGridScreen({ date, today, puzzle }: DailyGridScreenProps) {
       <article className={stack}>
         <header>
           <h1 className={title}>{t('v2.dailyGrid.title', { date: fullDateFr(date) })}</h1>
+          {details.length > 0 ? <p className={lede}>{details.join(' · ')}</p> : null}
           <p className={lede}>
             {t('v2.dailyGrid.lede', { width: puzzle.width, height: puzzle.height, count: clues.length })}
           </p>
@@ -68,10 +73,10 @@ export function DailyGridScreen({ date, today, puzzle }: DailyGridScreenProps) {
         <ClueSection heading={t('v2.dailyGrid.down')} clues={clues.filter((c) => !c.across)} />
         <nav className={dayNav} aria-label={t('v2.dailyGrid.nav')}>
           {isPublishedDay(previous, today) ? (
-            <a href={dailyPagePath(previous)} className={dayLink}>{t('v2.dailyGrid.previous')}</a>
+            <Link to="/mots-fleches/$date" params={{ date: previous }} className={dayLink}>{t('v2.dailyGrid.previous')}</Link>
           ) : <span />}
           {isPublishedDay(next, today) ? (
-            <a href={dailyPagePath(next)} className={dayLink}>{t('v2.dailyGrid.next')}</a>
+            <Link to="/mots-fleches/$date" params={{ date: next }} className={dayLink}>{t('v2.dailyGrid.next')}</Link>
           ) : null}
         </nav>
       </article>

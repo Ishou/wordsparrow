@@ -60,13 +60,12 @@ function todayISODate(): string {
 async function main(): Promise<void> {
   const fallback = todayISODate();
   const days = await publishedDays({ apiUrl: process.env.DAILY_PAGES_API_URL });
-  const dayByPath = new Map(days.map((day) => [dailyPagePath(day), day]));
   const routes = [
     ...INDEXABLE_ROUTES,
     ...days.map((day) => ({ path: dailyPagePath(day), ogImagePath: DAILY_PAGES_OG_IMAGE })),
   ];
   const xml = renderSitemap(routes, fallback, (path) => {
-    const day = dayByPath.get(path);
+    const day = days.find((d) => dailyPagePath(d) === path);
     if (day) return day;
     const file = ROUTE_TO_FILE[path];
     if (!file) return fallback;
