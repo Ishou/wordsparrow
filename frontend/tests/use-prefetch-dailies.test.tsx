@@ -22,6 +22,19 @@ function recordingRepository() {
   return { repository, asked, answer };
 }
 
+function failOnceRepository() {
+  const asked: Array<string | undefined> = [];
+  const repository: PuzzleRepository = {
+    fetchById: () => Promise.reject(new Error('unused')),
+    fetchDaily: (date) => {
+      asked.push(date);
+      return asked.length === 1 ? Promise.reject(new Error('transient failure')) : Promise.resolve(null);
+    },
+    listDailySummaries: () => Promise.resolve({ items: [], hasMore: false }),
+  };
+  return { repository, asked };
+}
+
 describe('usePrefetchDailies', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -72,5 +85,12 @@ describe('usePrefetchDailies', () => {
     renderHook(() => usePrefetchDailies(repository, ['2026-07-03']));
     await vi.advanceTimersByTimeAsync(1_000);
     expect(asked).toEqual([]);
+  });
+
+  it('continues to the next date after a rejected fetch', async () => {
+    const { repository, asked } = failOnceRepository();
+    renderHook(() => usePrefetchDailies(repository, ['2026-07-03', '2026-07-01']));
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(asked).toEqual(['2026-07-03', '2026-07-01']);
   });
 });
