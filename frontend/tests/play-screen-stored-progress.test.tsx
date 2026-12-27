@@ -17,6 +17,7 @@ import {
   saveSoloLetter,
   saveSoloLockedCell,
 } from '@/infrastructure/session/localStorageSolo';
+import { GRID_NOT_SOLVED_MESSAGE } from '@/ui/components/grid/usePuzzleValidation';
 import { PlayScreen } from '@/ui/play/PlayScreen';
 import { AuthProvider } from '@/ui/components/auth';
 import { fakeProgressSync } from './fixtures/fakeProgressSync';
@@ -55,9 +56,9 @@ const repository = {
 const letters = () =>
   [1, 2, 3].map((col) => document.querySelector<HTMLInputElement>(`input[data-row="0"][data-col="${col}"]`)?.value).join('|');
 
-async function open() {
+async function open(solved = true) {
   const service = fakeProgressSync();
-  const validate = vi.fn(async () => ({ solved: true }));
+  const validate = vi.fn(async () => ({ solved }));
   const rootRoute = createRootRoute();
   const route = createRoute({
     getParentRoute: () => rootRoute,
@@ -137,5 +138,21 @@ describe('PlayScreen — progress arriving while the grid is open (ADR-0126)', (
     expect(loadSoloPayload(SESSION, PUZZLE.id).elapsedSeconds).toBe(7);
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
     vi.unstubAllGlobals();
+  });
+
+  it('says at once that a full grid is wrong when it is opened again', async () => {
+    for (const col of [1, 2, 3]) saveSoloLetter(SESSION, PUZZLE.id, 0, col, 'X');
+    await open(false);
+    expect(await screen.findByText(GRID_NOT_SOLVED_MESSAGE)).toBeInTheDocument();
+  });
+
+  it('does not check a solved grid again when it is opened', async () => {
+    for (const col of [1, 2, 3]) {
+      saveSoloLetter(SESSION, PUZZLE.id, 0, col, 'X');
+      saveSoloLockedCell(SESSION, PUZZLE.id, 0, col);
+    }
+    const { validate } = await open();
+    await act(async () => {});
+    expect(validate).not.toHaveBeenCalled();
   });
 });

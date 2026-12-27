@@ -23,7 +23,8 @@ const zoom = css({ display: 'flex', alignItems: 'center', bg: '#F2EDDC', borderR
 const zoomBtn = css({ width: '32px', height: '28px', display: 'flex', alignItems: 'center', justifyContent: 'center', bg: 'transparent', border: 'none', color: 'ws.jadeInk', cursor: 'pointer' });
 const zoomSep = css({ width: '1px', height: '15px', bg: 'rgba(33,75,64,0.16)', _dark: { bg: 'rgba(233,242,236,0.14)' } });
 
-const mainRow = css({ display: 'flex', alignItems: 'center', gap: '10px' });
+// Room for a two-line clue, so stepping between clues never resizes the board above.
+const mainRow = css({ display: 'flex', alignItems: 'center', gap: '10px', minHeight: '45px' });
 const stepper = css({
   flex: 'none',
   width: '40px',
