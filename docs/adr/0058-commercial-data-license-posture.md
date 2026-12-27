@@ -59,6 +59,7 @@ Two recurring confusions need codification:
 | Lexique3                        | CC BY-SA 4.0⁴      | **forbidden**⁴ | **forbidden**⁴ | local read only | **forbidden** |
 | DBnary                          | CC BY-SA 4.0       | permitted¹ | permitted | permitted | **forbidden** |
 | Démonette-2 (Démonext)          | CC BY-SA 4.0⁵      | permitted⁵ | permitted | permitted | **forbidden** |
+| wordfreq (French data)          | CC BY-SA 4.0⁶      | **forbidden** | permitted⁶ | permitted | **forbidden** |
 | Grammalecte lexique data        | MPL-2.0            | permitted² | permitted | permitted | permitted (with notice)² |
 | Hunspell-fr                     | MPL 2.0            | permitted | permitted | permitted | permitted (with notice) |
 | Mistral-Nemo-Base-2407          | Apache 2.0         | permitted | n/a       | permitted | per Apache 2.0 |
@@ -101,6 +102,10 @@ CC BY-NC-SA 4.0 (NC clause → forbidden). Adopted in ADR-0119 as a French
 derivational-morphology resource; the raw dump is gitignored under
 `data/external/demonette/` and only a filtered, internal derivation graph
 is kept. See "License evidence" below.
+
+⁶ The `wordfreq` 3.1.1 package metadata states Apache-2.0 for the code and
+CC BY-SA 4.0 for the data files. Used once, locally, to shortlist candidates for
+the rare-word list (ADR-0127); no value from it is stored or shipped.
 
 ### Definitions (binding)
 

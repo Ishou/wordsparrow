@@ -63,4 +63,7 @@ object Themes {
 
     /** Wordplay and idiom clues; preferred over plain ones, up to a cap that grows with the grid (ADR-0123). */
     const val PLAYFUL: String = "playful"
+
+    /** Words an average player does not know, listed in the private corpus (ADR-0127). */
+    const val RARE: String = "rare"
 }

@@ -83,4 +83,5 @@ val DEFAULT_THEME_LIMITS: Map<String, Int> =
         Themes.COMPASS to 2,
         Themes.GREEK to 2,
         Themes.SIGLE to 2,
+        Themes.RARE to 1,
     )

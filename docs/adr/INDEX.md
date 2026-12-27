@@ -346,6 +346,8 @@ ADR-0126  frontend/src/infrastructure/session/localStorageSolo.ts  One stored va
 ADR-0126  frontend/src/ui/routes/play.tsx            The loader waits for the puzzle only, never for the progress sync; account changes land in the open grid in place
 ADR-0126  identity/api/openapi.yaml                  Progress list takes cursor/limit and returns nextCursor/hasMore; no parameters = full set for old clients; 409 on PUT carries the stored entry
 ADR-0126  identity/infrastructure/**                 Progress caps: 32 MiB and 10,000 grids per account, size checked on every write; payload stays opaque
+ADR-0127  grid/infrastructure/src/main/kotlin/com/bliss/grid/infrastructure/persistence/CsvWordRepository.kt  Lemmas listed in the private words/rare-lemmas.txt tag all their forms with the `rare` theme; accents compared as written
+ADR-0127  grid/domain/src/main/kotlin/com/bliss/grid/domain/generation/GridConstraints.kt  At most one rare word per grid (DEFAULT_THEME_LIMITS)
 ADR-0106  terraform/k8s/providers/hetzner/server.tf              `fip_holder = count.index == 0` gates the DNAT + `bliss.io/fip-holder` label to worker[0]. (The "non-holders must alias NO FIP" rule is amended by ADR-0112: each non-holder now aliases its OWN assigned egress FIP — safe because the black hole only happened when the SHARED ingress FIP was aliased on a non-assigned node. DNAT/label stay holder-only.)
 ADR-0106  terraform/k8s/providers/hetzner/cloud-init/worker.yaml.tftpl  `bliss.io/fip-holder=true` node-label set only when `fip_holder` is true
 ADR-0106  terraform/k8s/providers/hetzner/floating-ip.tf          FIP assignment is worker[0] specifically, not "the worker node" — worker_count can be >1 (ADR-0101 R1)

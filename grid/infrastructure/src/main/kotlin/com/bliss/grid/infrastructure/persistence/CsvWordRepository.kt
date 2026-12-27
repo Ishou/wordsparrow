@@ -188,6 +188,15 @@ class CsvWordRepository(
         // to no derivational bridging rather than failing the load.
         private const val DERIVATIONAL_FAMILY_EDGES_PATH = "/morphology/derivational_family_edges.csv"
 
+        private const val RARE_LEMMAS_PATH = "/words/rare-lemmas.txt"
+
+        // Compared with accents: folding would make "mité" rare and take "mite" with it.
+        private fun loadRareLemmas(resolver: (String) -> java.io.InputStream?): Set<String> =
+            resolver(RARE_LEMMAS_PATH)
+                ?.bufferedReader(StandardCharsets.UTF_8)
+                ?.useLines { lines -> lines.map { it.trim() }.filter { it.isNotEmpty() }.toHashSet() }
+                .orEmpty()
+
         private fun loadFamilyEdges(
             path: String,
             resolver: (String) -> java.io.InputStream?,
@@ -246,6 +255,8 @@ class CsvWordRepository(
             // two overlays (e.g. AG in chem + sigle) keeps a clue from each.
             val overlay = loadThemeOverlays(themedOverlayPaths, resolver)
 
+            val rareLemmas = loadRareLemmas(resolver)
+
             val stream =
                 resolver(path)
                     ?: error("Word CSV not found: $path")
@@ -269,7 +280,7 @@ class CsvWordRepository(
                         // iterate common words first — fewer backtracks when the head matches.
                         val mainWords =
                             parser.records
-                                .mapNotNull { record -> toWordWithFreq(record, path) }
+                                .mapNotNull { record -> toWordWithFreq(record, path, rareLemmas) }
                                 .sortedByDescending { it.second }
                                 .map { it.first }
                         // Merge: for each main word, append the overlay's clue (if
@@ -405,6 +416,7 @@ class CsvWordRepository(
         private fun toWordWithFreq(
             record: CSVRecord,
             path: String,
+            rareLemmas: Set<String> = emptySet(),
         ): Pair<Word, Long>? {
             val text = record.get("word")
             require(text.isNotBlank()) { "CSV $path row ${record.recordNumber}: empty word" }
@@ -450,6 +462,7 @@ class CsvWordRepository(
                 } else {
                     null
                 } ?: POS_THEME[pos]
+                    ?: Themes.RARE.takeIf { text.lowercase() in rareLemmas || rawLemma?.lowercase() in rareLemmas }
             return Word(
                 text = letters,
                 definition = clue,
