@@ -3,7 +3,8 @@ import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const html = readFileSync(resolve(__dirname, '../index.html'), 'utf8');
-const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(([, code]) => code).find((code) => code.includes('returning')) ?? '';
+const scripts = [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('script:not([src])')];
+const script = scripts.find((node) => node.textContent.includes('returning'))?.textContent ?? '';
 const held = () => 'returning' in document.documentElement.dataset;
 
 function open(path: string, key?: string) {
