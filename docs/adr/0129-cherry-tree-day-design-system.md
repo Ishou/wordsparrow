@@ -70,7 +70,7 @@ this table.
 
 An ambience changes only the sky, what sits on it, and the background, so
 cards, sheets and the grid keep two versions to maintain. `data-theme` keeps selecting the roles; `data-ambiance`
-selects sky and background. Both are set before first paint.
+selects sky, what sits on it, and background. Both are set before first paint.
 
 What sits directly on the sky has its own roles, because the evening sky is too
 dark for the day action colour and too warm for the day text:
