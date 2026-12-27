@@ -1,0 +1,113 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { RouterProvider, createMemoryHistory, createRootRoute, createRouter } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { PlayerSections } from '@/ui/home/HomeSections';
+import { skyText } from '@/ui/home/homeSkyText';
+import type { StartedGrid } from '@/ui/home/homeModel';
+import type { HomeModel } from '@/ui/home/useHomeModel';
+
+const EVENING = new Date(2026, 11, 27, 20);
+const daily = (num: number): StartedGrid => ({ kind: 'daily', date: `2026-12-${num}`, title: `Jour ${num}`, pct: 40 });
+const missed = (num: number) => ({ date: `2026-12-${num}`, title: `Jour ${num}` });
+
+const model = (over: Partial<HomeModel> = {}): HomeModel => ({
+  todayIso: '2026-12-27', today: { status: 'none' }, retryToday: () => {}, week: [], started: [], catchUp: [],
+  listsLoading: false, action: { kind: 'play' }, minutesUntilNextGrid: 185, isNewPlayer: false, ...over,
+});
+
+async function show(node: ReactNode) {
+  const router = createRouter({ routeTree: createRootRoute({ component: () => <main>{node}</main> }), history: createMemoryHistory() });
+  render(<RouterProvider router={router} />);
+  return screen.findByRole('main');
+}
+
+describe('skyText', () => {
+  it('tells a newcomer what the site is, without a greeting', async () => {
+    const text = skyText(model({ isNewPlayer: true }), EVENING);
+    expect(text).toMatchObject({ title: 'Une grille de mots\nfléchés par jour', lead: 'Gratuite, sans compte.' });
+    expect(text.hello).toBeUndefined();
+    await show(text.action);
+    expect(screen.getByRole('link', { name: 'Jouer celle du jour' })).toHaveAttribute('href', '/play');
+  });
+
+  it('greets a player and names the day', () => {
+    expect(skyText(model(), EVENING)).toMatchObject({ hello: 'Bonsoir', title: 'Dimanche\n27 décembre', chips: [] });
+  });
+
+  const done = { status: 'solved', seconds: 125 } as const;
+  const none = { kind: 'none' } as const;
+  it.each<[string, Partial<HomeModel>, string, string]>([
+    ['a grid to play', {}, 'Jouer la grille du jour', '/play'],
+    ['a started grid', { today: { status: 'started', pct: 40 }, action: { kind: 'resume' } }, 'Reprendre ma grille', '/play'],
+    ['another daily to finish', { today: done, action: { kind: 'finish-other', grid: daily(25) } }, 'Finir jour 25', '/play?date=2026-12-25'],
+    ['a custom grid to finish', { today: done, action: { kind: 'finish-other', grid: { kind: 'custom', puzzleId: 'p1', title: '11 × 11', pct: 10 } } }, 'Finir 11 × 11', '/play?grille=p1'],
+    ['a missed day', { today: done, action: none, catchUp: [missed(24)] }, 'Jouer jour 24', '/play?date=2026-12-24'],
+    ['nothing left', { today: done, action: none }, 'Voir mes grilles', '/grilles'],
+  ])('opens %s', async (_, over, name, href) => {
+    await show(skyText(model(over), EVENING).action);
+    expect(screen.getByRole('link', { name })).toHaveAttribute('href', href);
+  });
+
+  it('gives the time played and the wait once the day is done', () => {
+    const chips = (seconds: number | null) => skyText(model({ today: { status: 'solved', seconds }, action: none }), EVENING).chips?.map(({ text }) => text);
+    expect(chips(125)).toEqual(['2 min 05', 'Prochaine dans 3 h']);
+    expect(chips(null)).toEqual(['Prochaine dans 3 h']);
+  });
+
+  it('retries after a failed load', async () => {
+    const retryToday = vi.fn();
+    const text = skyText(model({ today: { status: 'error' }, action: none, retryToday }), EVENING);
+    expect(text.title).toBe('Grille du jour\nindisponible');
+    await show(text.action);
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
+    expect(retryToday).toHaveBeenCalledOnce();
+  });
+
+  it('says the daily grid is coming, in the button or beside another grid', async () => {
+    const today = { status: 'unavailable' } as const;
+    expect(skyText(model({ today, action: { kind: 'finish-other', grid: daily(25) } }), EVENING).chips).toHaveLength(1);
+    const text = skyText(model({ today, action: none }), EVENING);
+    expect(text.chips).toEqual([]);
+    await show(text.action);
+    expect(screen.getByRole('button', { name: 'Bientôt disponible' })).toBeDisabled();
+  });
+});
+
+describe('PlayerSections', () => {
+  const list = async (over: Partial<HomeModel>) => {
+    const main = await show(<PlayerSections model={model(over)} />);
+    const heading = within(main).queryAllByRole('heading', { level: 2 })[1]?.textContent ?? null;
+    const links = within(main).getAllByRole('link').map((link) => link.getAttribute('href'));
+    return { heading, dates: links.flatMap((href) => /date=2026-12-(\d+)/.exec(href ?? '')?.[1] ?? []) };
+  };
+  const started = [26, 25, 24, 23, 22].map(daily);
+  const catchUp = [26, 25, 24, 23, 22].map(missed);
+  const solved = { status: 'solved', seconds: null } as const;
+
+  it('lists the three latest grids to finish and leads to the others', async () => {
+    expect(await list({ started })).toEqual({ heading: 'À finir', dates: ['26', '25', '24'] });
+    expect(screen.getByRole('link', { name: 'Voir les 5' })).toHaveAttribute('href', '/grilles/a-finir');
+  });
+
+  it('does not repeat the grid the main button opens', async () => {
+    expect((await list({ started, today: solved, action: { kind: 'finish-other', grid: started[0] } })).dates).toEqual(['25', '24', '23']);
+  });
+
+  it('leads nowhere else when the only grid is shown', async () => {
+    await list({ started: started.slice(0, 1) });
+    expect(screen.queryByRole('link', { name: /Voir les/ })).toBeNull();
+  });
+
+  it('offers missed days when nothing is started', async () => {
+    expect(await list({ catchUp })).toEqual({ heading: 'À rattraper', dates: ['26', '25', '24'] });
+  });
+
+  it('skips the missed day already offered once today is done', async () => {
+    expect((await list({ catchUp, today: solved, action: { kind: 'none' } })).dates).toEqual(['25', '24', '23']);
+  });
+
+  it('shows no list when there is nothing to finish or catch up on', async () => {
+    expect((await list({})).heading).toBeNull();
+  });
+});
