@@ -2,6 +2,7 @@ const MIN_PX = 5;
 const MAX_PX = 24;
 // Sizes are shared rungs: each new one costs the browser a font setup, so a size per clue is slow.
 const RUNG_PX = 0.25;
+const LINE_HEIGHT = 1.04;
 const TOP_RUNG = (MAX_PX - MIN_PX) / RUNG_PX;
 const STEPS = Math.ceil(Math.log2(TOP_RUNG + 1));
 
@@ -50,11 +51,119 @@ function prepare({ span, width }: Fit): void {
   span.style.hyphens = 'auto';
   span.style.setProperty('-webkit-hyphens', 'auto');
   span.style.setProperty('hyphenate-limit-chars', '8 4 3');
-  span.style.lineHeight = '1.04';
+  span.style.lineHeight = String(LINE_HEIGHT);
 }
 
-/** Binary-searches the largest font size that keeps each clue inside its cell. */
-export function fitClues(spans: readonly HTMLElement[]): void {
+/** Raises every fit to its largest rung for which `fitting` holds. */
+function search(fits: readonly Fit[], fitting: (fits: readonly Fit[]) => readonly boolean[]): void {
+  if (fits.length === 0) return;
+  // All writes then all reads: one layout per step for the whole grid instead of one per clue.
+  for (let step = 0; step < STEPS; step += 1) {
+    for (const fit of fits) fit.span.style.fontSize = `${sizeOf(middle(fit))}px`;
+    const results = fitting(fits);
+    fits.forEach((fit, i) => {
+      const tried = middle(fit);
+      if (results[i]) fit.lo = tried;
+      else fit.hi = Math.max(fit.lo, tried - 1);
+    });
+  }
+}
+
+const fitsAcross = ({ span, width }: Fit): boolean => span.scrollWidth <= width + 0.5;
+const fitsOwnBox = (fits: readonly Fit[]): boolean[] =>
+  fits.map((fit) => fit.span.scrollHeight <= fit.height + 0.5 && fitsAcross(fit));
+
+const TOP_SHARE = '--top-share';
+// A smaller half would leave no room for its arrow tab.
+const MIN_SHARE = 0.35;
+// Below this size ratio the cell keeps its divider in the middle.
+const UNEVEN = 1.25;
+
+interface Pair {
+  readonly cell: HTMLElement;
+  readonly key: string;
+  readonly top: Fit;
+  readonly bottom: Fit;
+}
+
+const knownShares = new Map<string, number>();
+
+function splitCellOf(span: HTMLElement): HTMLElement | null {
+  const cell = span.parentElement?.parentElement;
+  return cell?.dataset.defcell === 'split' ? cell : null;
+}
+
+const cluesOf = (cell: HTMLElement): HTMLElement[] => [...cell.querySelectorAll<HTMLElement>(':scope > div > span')];
+
+function setShare(cell: HTMLElement, share: number): void {
+  if (share === 0.5) cell.style.removeProperty(TOP_SHARE);
+  else cell.style.setProperty(TOP_SHARE, String(share));
+}
+
+function findShares(pairs: readonly Pair[]): void {
+  const fits = pairs.flatMap(({ top, bottom }) => [top, bottom]);
+  search(fits, fitsOwnBox);
+  const lopsided = pairs.filter(
+    ({ top, bottom }) => sizeOf(Math.max(top.lo, bottom.lo)) >= UNEVEN * sizeOf(Math.min(top.lo, bottom.lo)),
+  );
+  const smaller = ({ top, bottom }: Pair): Fit => (top.lo < bottom.lo ? top : bottom);
+  for (const fit of lopsided.map(smaller)) fit.span.style.fontSize = `${sizeOf(fit.lo)}px`;
+  // More height would only make a one-line clue grow until its word is cut.
+  const uneven = lopsided.filter((pair) => {
+    const { span, lo } = smaller(pair);
+    return span.scrollHeight > 1.5 * LINE_HEIGHT * sizeOf(lo);
+  });
+  for (const { top, bottom } of uneven) {
+    const [lo, hi] = [Math.min(top.lo, bottom.lo), Math.max(top.lo, bottom.lo)];
+    Object.assign(top, { lo, hi });
+    Object.assign(bottom, { lo, hi });
+  }
+  // Both clues share one size here, so they only have to fit the two halves put together.
+  search(uneven.flatMap(({ top, bottom }) => [top, bottom]), () =>
+    uneven.flatMap(({ top, bottom }) => {
+      const fit =
+        top.span.scrollHeight + bottom.span.scrollHeight <= top.height + bottom.height + 0.5 &&
+        fitsAcross(top) &&
+        fitsAcross(bottom);
+      return [fit, fit];
+    }),
+  );
+  for (const { top, bottom } of uneven) {
+    for (const fit of [top, bottom]) fit.span.style.fontSize = `${sizeOf(fit.lo)}px`;
+  }
+  const shares = uneven.map(({ top, bottom }) => {
+    const spare = top.height + bottom.height - top.span.scrollHeight - bottom.span.scrollHeight;
+    const boxes = top.span.parentElement!.clientHeight + bottom.span.parentElement!.clientHeight;
+    const topBox = top.span.parentElement!.clientHeight - top.height + top.span.scrollHeight + spare / 2;
+    return Math.min(1 - MIN_SHARE, Math.max(MIN_SHARE, topBox / boxes));
+  });
+  if (knownShares.size > MAX_KNOWN_SIZES) knownShares.clear();
+  for (const { key } of pairs) knownShares.set(key, 0.5);
+  const moved = new Set(uneven);
+  for (const { top, bottom } of pairs.filter((pair) => !moved.has(pair))) {
+    for (const fit of [top, bottom]) knownSizes.set(sizeKey(fit), sizeOf(fit.lo));
+  }
+  uneven.forEach(({ key }, i) => knownShares.set(key, shares[i]));
+}
+
+/** Moves the divider of each two-clue cell toward the clue that needs less room. */
+function shareCells(cells: readonly HTMLElement[]): void {
+  for (const cell of cells) setShare(cell, 0.5);
+  const pairs = cells.flatMap((cell): Pair[] => {
+    const [top, bottom] = cluesOf(cell).map(measure);
+    return top && bottom ? [{ cell, key: `${sizeKey(top)}|${sizeKey(bottom)}`, top, bottom }] : [];
+  });
+  const unknown = pairs.filter(({ key }) => !knownShares.has(key));
+  unknown.forEach(({ top, bottom }) => [top, bottom].forEach(prepare));
+  if (unknown.length > 0) findShares(unknown);
+  for (const { cell, key } of pairs) setShare(cell, knownShares.get(key) ?? 0.5);
+}
+
+/** Gives each clue the largest font size that keeps it inside its cell. */
+export function fitClues(asked: readonly HTMLElement[]): void {
+  const cells = [...new Set(asked.map(splitCellOf).filter((cell) => cell !== null))];
+  shareCells(cells);
+  const spans = [...new Set([...asked, ...cells.flatMap(cluesOf)])];
   const measured = spans.map(measure).filter((fit): fit is Fit => fit !== null);
   measured.forEach(prepare);
   const fits = measured.filter((fit) => {
@@ -62,19 +171,7 @@ export function fitClues(spans: readonly HTMLElement[]): void {
     if (known !== undefined) apply(fit, known);
     return known === undefined;
   });
-  if (fits.length === 0) return;
-  // All writes then all reads: one layout per step for the whole grid instead of one per clue.
-  for (let step = 0; step < STEPS; step += 1) {
-    for (const fit of fits) fit.span.style.fontSize = `${sizeOf(middle(fit))}px`;
-    const fitting = fits.map(
-      ({ span, width, height }) => span.scrollHeight <= height + 0.5 && span.scrollWidth <= width + 0.5,
-    );
-    fits.forEach((fit, i) => {
-      const tried = middle(fit);
-      if (fitting[i]) fit.lo = tried;
-      else fit.hi = Math.max(fit.lo, tried - 1);
-    });
-  }
+  search(fits, fitsOwnBox);
   if (knownSizes.size > MAX_KNOWN_SIZES) knownSizes.clear();
   for (const fit of fits) {
     const size = sizeOf(fit.lo);
@@ -126,7 +223,10 @@ function refitOnceFontLoads(span: HTMLElement): void {
     .load(font)
     .then(() => {
       // Sizes found with the fallback font are wrong for the real one.
-      if (pending.size === 0) knownSizes.clear();
+      if (pending.size === 0) {
+        knownSizes.clear();
+        knownShares.clear();
+      }
       schedule(span);
     })
     .catch(() => {});
