@@ -41,54 +41,61 @@ class LoadOrGeneratePuzzleUseCase(
     ): StoredPuzzle? {
         // Fast path: skip lambda allocation on hit; miss path races atomically on INSERT.
         puzzleRepository.get(puzzleId)?.let { return it }
-        return puzzleRepository.getOrCompute(puzzleId) {
-            val cooldown = cooldownRepository
-            val cooldownActive = cooldown != null && sessionId != null
-            val onCooldownBefore =
-                if (cooldownActive) cooldown!!.snapshot(sessionId!!).onCooldown else emptySet()
-            val policy =
-                if (cooldownActive) ClueCooldownPolicy.fromSet(onCooldownBefore) else ClueCooldownPolicy.Inert
-            val grid =
-                generatePuzzle.execute(width = width, height = height, cooldownPolicy = policy)
-                    // A repeated clue beats no grid at all.
-                    ?: onCooldownBefore.takeIf { it.isNotEmpty() }?.let { generatePuzzle.execute(width = width, height = height) }
-                    ?: return@getOrCompute null
+        return puzzleRepository.getOrCompute(puzzleId) { generate(width, height, sessionId) }
+    }
 
-            if (cooldownActive) {
-                val usedClues = grid.placements.map { ClueId(it.word.text, it.chosenClue.text) }
-                val newSeq =
-                    cooldown!!.recordGeneration(
-                        bucketId = sessionId!!,
-                        usedClues = usedClues,
-                        rollMaxInclusive = cooldownMax,
-                    )
-                // fallback_count is non-zero only when no grid could be filled without clues on cooldown.
-                val fallbackCount = usedClues.count { it in onCooldownBefore }
-                log.info(
-                    "event=clue_cooldown_recorded bucket_id={} clue_count={} fallback_count={} new_seq={} roll_max={}",
-                    sessionId,
-                    usedClues.size,
-                    fallbackCount,
-                    newSeq,
-                    cooldownMax,
+    /** A fresh grid, not stored; [cooldownBucket] keeps clues its owner saw recently out of it (ADR-0031). */
+    fun generate(
+        width: Int?,
+        height: Int?,
+        cooldownBucket: UUID?,
+    ): StoredPuzzle? {
+        val cooldown = cooldownRepository
+        val cooldownActive = cooldown != null && cooldownBucket != null
+        val onCooldownBefore =
+            if (cooldownActive) cooldown.snapshot(cooldownBucket).onCooldown else emptySet()
+        val policy =
+            if (cooldownActive) ClueCooldownPolicy.fromSet(onCooldownBefore) else ClueCooldownPolicy.Inert
+        val grid =
+            generatePuzzle.execute(width = width, height = height, cooldownPolicy = policy)
+                // A repeated clue beats no grid at all.
+                ?: onCooldownBefore.takeIf { it.isNotEmpty() }?.let { generatePuzzle.execute(width = width, height = height) }
+                ?: return null
+
+        if (cooldownActive) {
+            val usedClues = grid.placements.map { ClueId(it.word.text, it.chosenClue.text) }
+            val newSeq =
+                cooldown.recordGeneration(
+                    bucketId = cooldownBucket,
+                    usedClues = usedClues,
+                    rollMaxInclusive = cooldownMax,
                 )
-            }
-
-            analyticsEventSink.record(
-                AnalyticsEvent.PuzzleGenerated(
-                    gridSize = "${grid.width}x${grid.height}",
-                    language = language,
-                ),
-                sessionId = null,
-            )
-            StoredPuzzle(
-                grid = grid,
-                title = title,
-                language = language,
-                hintsAllowed = hintsAllowed,
-                createdAt = clock.instant(),
+            // fallback_count is non-zero only when no grid could be filled without clues on cooldown.
+            val fallbackCount = usedClues.count { it in onCooldownBefore }
+            log.info(
+                "event=clue_cooldown_recorded bucket_id={} clue_count={} fallback_count={} new_seq={} roll_max={}",
+                cooldownBucket,
+                usedClues.size,
+                fallbackCount,
+                newSeq,
+                cooldownMax,
             )
         }
+
+        analyticsEventSink.record(
+            AnalyticsEvent.PuzzleGenerated(
+                gridSize = "${grid.width}x${grid.height}",
+                language = language,
+            ),
+            sessionId = null,
+        )
+        return StoredPuzzle(
+            grid = grid,
+            title = title,
+            language = language,
+            hintsAllowed = hintsAllowed,
+            createdAt = clock.instant(),
+        )
     }
 
     companion object {
