@@ -200,6 +200,9 @@ through.
   Each such moment asks again until the switch has happened.
 - **Never** during play: a player who has touched the screen keeps their version
   until one of those moments.
+- **Never** while the page itself is going away (reload, navigation, close): the
+  next page would lose the script requests it is sending through the replaced
+  worker and stay on its static loading screen. That next page switches instead.
 - **After a crash:** the app looks and switches at once. Registration also runs
   before the app starts, so a version that fails to start can still fetch its fix.
 - Link preview images (`og-*.png`) leave the precache. The app never shows them.
