@@ -134,7 +134,7 @@ type DayStatus = 'solved' | 'started' | 'none';
 
 // Solved: sakura fill; started: blush disc + conic completion arc; today: sakura ring; untouched past: white dot.
 function dayDotStyle(today: boolean, status: DayStatus, pct = 0): CSSProperties {
-  if (status === 'solved') return { background: 'var(--colors-ws-sakura-dark)', color: 'white', border: today ? '2px solid var(--colors-ws-sakura-dark)' : undefined };
+  if (status === 'solved') return { background: 'var(--colors-ws-sakura-dark)', color: 'var(--colors-ws-on-action)', border: today ? '2px solid var(--colors-ws-sakura-dark)' : undefined };
   if (status === 'started') return { background: progressRingBackground(pct), color: 'var(--colors-ws-jade-ink)' };
   if (today) return { background: 'transparent', border: '2px solid var(--colors-ws-sakura)', color: 'var(--colors-ws-jade-ink)' };
   return { background: 'var(--colors-ws-card)', color: 'var(--colors-ws-khaki)' };
