@@ -1,6 +1,7 @@
 package com.bliss.grid.infrastructure.persistence
 
 import com.bliss.grid.domain.generation.SurfaceLemmas
+import com.bliss.grid.domain.generation.Themes
 import com.bliss.grid.domain.generation.WordRepository
 import com.bliss.grid.domain.model.HyphenSurface
 import com.bliss.grid.domain.model.Word
@@ -170,6 +171,7 @@ class CsvWordRepository(
         // lemma guard; this loader parses-and-discards it by name so its presence
         // never shifts `lemma` column resolution.
         private const val OPTIONAL_POS_HEADER = "pos"
+        private val POS_THEME = mapOf("sigle" to Themes.SIGLE, "abr" to Themes.ABBREV)
 
         // Resolves a corpus-relative path (e.g. "/words/words-fr.csv") to a stream, or null if absent.
         private val CLASSPATH_RESOLVER: (String) -> java.io.InputStream? =
@@ -428,18 +430,6 @@ class CsvWordRepository(
                     ?.let(::foldToGridText)
                     ?.let { HyphenSurface.split(it)?.first }
                     ?: letters
-            // Theme: read explicit column value if present; otherwise null
-            // (= no theme, uncapped). The runtime overlays per-theme curated
-            // files at load time (see [loadThemeOverlays]) — those are the
-            // source of truth for theme assignment. The CSV's `theme` column
-            // is a fallback that lets the corpus carry pre-tagged rows
-            // without re-running the overlay pipeline.
-            val theme =
-                if (OPTIONAL_THEME_HEADER in record.parser.headerNames) {
-                    record.get(OPTIONAL_THEME_HEADER).takeIf { it.isNotBlank() }
-                } else {
-                    null
-                }
             // POS drives the filler's fill priority (noun > adj > other); optional column, blank when absent.
             val pos =
                 if (OPTIONAL_POS_HEADER in record.parser.headerNames) {
@@ -447,6 +437,19 @@ class CsvWordRepository(
                 } else {
                     ""
                 }
+            // Theme: read explicit column value if present; otherwise null
+            // (= no theme, uncapped). The runtime overlays per-theme curated
+            // files at load time (see [loadThemeOverlays]) — those are the
+            // source of truth for theme assignment. The CSV's `theme` column
+            // is a fallback that lets the corpus carry pre-tagged rows
+            // without re-running the overlay pipeline.
+            // Untagged abbreviations count towards their theme's cap, or they'd bypass it.
+            val theme =
+                if (OPTIONAL_THEME_HEADER in record.parser.headerNames) {
+                    record.get(OPTIONAL_THEME_HEADER).takeIf { it.isNotBlank() }
+                } else {
+                    null
+                } ?: POS_THEME[pos]
             return Word(
                 text = letters,
                 definition = clue,
