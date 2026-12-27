@@ -4,6 +4,7 @@ import assertk.assertThat
 import assertk.assertions.contains
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNotEmpty
+import com.bliss.grid.domain.generation.Themes
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.condition.DisabledIfEnvironmentVariable
@@ -30,6 +31,39 @@ class CsvWordRepositoryFromDirTest {
         assertThat(repo.findByLength(4)).isNotEmpty()
         assertThat(repo.findByLength(5)).isNotEmpty()
         assertThat(repo.findByLength(4).single { it.text == "CHAT" }.pos).isEqualTo("")
+    }
+
+    @Test
+    fun `tags every form of a listed rare lemma, accents included, so a grid can cap them`(
+        @TempDir tmp: Path,
+    ) {
+        val words = Files.createDirectories(tmp.resolve("words"))
+        Files.writeString(
+            words.resolve("words-fr.csv"),
+            "word,language,length,frequency,difficulty,clue,source,source_license,pos,lemma\n" +
+                "thénars,fr,7,0,,Saillies de la main,bliss,CC0-1.0,nom,thénar\n" +
+                "mité,fr,4,0,,Troué par des larves,bliss,CC0-1.0,adj,mité\n" +
+                "mite,fr,4,0,,Dévoreuse de laine,bliss,CC0-1.0,nom,mite\n",
+        )
+        Files.writeString(words.resolve("rare-lemmas.txt"), "mité\nThénar\n")
+
+        val repo = CsvWordRepository.frenchFromDir(tmp)
+
+        assertThat(
+            repo
+                .findByLength(7)
+                .single()
+                .clues
+                .map { it.theme },
+        ).isEqualTo(listOf<String?>(Themes.RARE))
+        val themeByClue =
+            repo
+                .findByLength(4)
+                .single()
+                .clues
+                .associate { it.text to it.theme }
+        assertThat(themeByClue["Troué par des larves"]).isEqualTo(Themes.RARE)
+        assertThat(themeByClue["Dévoreuse de laine"]).isEqualTo(null)
     }
 
     @Test
