@@ -462,11 +462,12 @@ export function PlayScreen({ puzzle, puzzleSolver, soloEntriesStore, puzzleRepos
   // Latest tick, so the coalesced writers read it without re-subscribing every second.
   const secondsRef = useRef(seconds);
   secondsRef.current = seconds;
+  const reloadingRef = useRef(false);
   const reloadGrid = useCallback(() => {
     // Leaving the page saves the time once more, which must not be the time from before the restart.
-    secondsRef.current = soloEntriesStore.loadElapsed(puzzle.id);
+    reloadingRef.current = true;
     window.location.reload();
-  }, [soloEntriesStore, puzzle.id]);
+  }, []);
   const handleReplay = useCallback(() => {
     soloEntriesStore.clearForPuzzle(puzzle.id);
     reloadGrid();
@@ -492,7 +493,9 @@ export function PlayScreen({ puzzle, puzzleSolver, soloEntriesStore, puzzleRepos
 
   // Coalesce localStorage writes: every 5s while running, plus on hide/unmount so a reload resumes the time.
   useEffect(() => {
-    const persist = () => soloEntriesStore.saveElapsed(puzzle.id, secondsRef.current);
+    const persist = () => {
+      if (!reloadingRef.current) soloEntriesStore.saveElapsed(puzzle.id, secondsRef.current);
+    };
     const onHide = () => {
       if (document.visibilityState === 'hidden') persist();
     };

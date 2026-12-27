@@ -133,6 +133,8 @@ describe('PlayScreen — progress arriving while the grid is open (ADR-0126)', (
       true,
     );
     expect(reload).toHaveBeenCalledTimes(1);
+    // The page is still there for a moment, and its timer ticks.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 1100)));
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
     document.dispatchEvent(new Event('visibilitychange'));
     expect(loadSoloPayload(SESSION, PUZZLE.id).elapsedSeconds).toBe(7);
