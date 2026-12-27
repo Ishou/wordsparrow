@@ -121,3 +121,27 @@ test('a wrong full grid shows the not-yet pill, marks no cell, and re-checks on 
   await tapKey(page, WORD[WORD.length - 1].letter);
   await expect(page.getByRole('heading', { name: WIN_HEADING })).toBeVisible();
 });
+
+for (const [name, width, height] of [['small phone', 360, 640], ['phone', 390, 844], ['desktop', 1280, 800]] as const) {
+  test(`the not-yet message neither moves nor covers the grid on a ${name}`, async ({ page }) => {
+    await gotoPlay(page);
+    await page.setViewportSize({ width, height });
+    const last = ANSWERS[ANSWERS.length - 1];
+    await fillCells(page, ANSWERS.slice(0, -1));
+    await clickCell(page, last.row, last.col);
+    const cell = page.locator(`div[data-row="${last.row}"][data-col="${last.col}"]`);
+    const viewport = page.locator('div:has(> div[style*="scale("])');
+    const before = { cell: await cell.boundingBox(), viewport: await viewport.boundingBox() };
+
+    await page.keyboard.press(last.letter === 'X' ? 'w' : 'x');
+    const message = page.getByText(NOT_SOLVED);
+    await expect(message).toBeVisible();
+    const top = (await message.boundingBox())!.y;
+    expect(top).toBeGreaterThanOrEqual(Math.floor(before.cell!.y + before.cell!.height));
+    expect({ cell: await cell.boundingBox(), viewport: await viewport.boundingBox() }).toEqual(before);
+
+    await page.keyboard.press('Backspace');
+    await expect(message).toBeHidden();
+    expect({ cell: await cell.boundingBox(), viewport: await viewport.boundingBox() }).toEqual(before);
+  });
+}

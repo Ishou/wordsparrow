@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { CaretLeft, DotsThreeVertical, Lightbulb, MagnifyingGlass, Timer, Trophy } from '@phosphor-icons/react';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { css } from 'styled-system/css';
+import { css, cx } from 'styled-system/css';
 import type { ProgressSyncService } from '@/application/progress';
 import type { Position, Puzzle } from '@/domain';
 import type { PuzzleRepository, PuzzleSolver, RevealedWordCell } from '@/application';
@@ -107,33 +107,23 @@ const hintBtn = css({
 const hintBulb = css({ color: 'ws.or' });
 // Keeps the cooldown ring snug against the hint chip in the ClueRail trailing slot.
 const hintTrailing = css({ display: 'inline-flex', alignItems: 'center', gap: '7px' });
-// Inline hint error (e.g. 401 → "Connecte-toi…"); compact pill style to match the hint chip.
-const hintError = css({
-  alignSelf: 'center',
-  padding: '4px 11px',
-  borderRadius: '999px',
-  fontFamily: 'wsUi',
-  fontWeight: 'semibold',
-  fontSize: '12px',
-  color: 'ws.sakuraDark',
-  bg: 'ws.hintErrorBg',
-  _dark: { color: 'ws.sakuraRose' },
-});
-// Transient, non-cell-specific binary verdict (ADR-0076): no cell highlight, just a polite "not yet" line.
-const failPill = css({
-  alignSelf: 'center',
+const railWrap = css({ position: 'relative' });
+// Out of flow so a message never resizes the board; it straddles the rail's top edge, over the board gap and the rail's own padding.
+const messages = css({ position: 'absolute', left: 0, right: 0, bottom: 'calc(100% - 12px)', zIndex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', pointerEvents: 'none' });
+const message = css({
   textAlign: 'center',
-  padding: '6px 14px',
+  padding: '3px 12px',
   borderRadius: '999px',
   fontFamily: 'wsUi',
   fontWeight: 'semibold',
   fontSize: '13px',
-  color: 'ws.jadeInk',
-  bg: 'rgba(255,255,255,0.78)',
-  _dark: { bg: 'rgba(23,41,33,0.82)' },
+  lineHeight: '18px',
   border: '0.5px solid token(colors.ws.glassBorder)',
-  boxShadow: '0 2px 12px rgba(33,75,64,0.12)',
+  boxShadow: '0 2px 10px rgba(33,75,64,0.22)',
 });
+const messageInfo = css({ color: 'ws.jadeInk', bg: 'ws.card' });
+// Inline assist error (e.g. 401 → "Connecte-toi…").
+const messageError = css({ color: 'ws.sakuraDark', bg: 'ws.hintErrorBg', _dark: { color: 'ws.sakuraRose' } });
 // Post-win: bottom bar becomes a single re-entry to the celebration.
 const resultsBtn = css({ width: '100%', gap: '9px' });
 
@@ -218,6 +208,11 @@ export function PlayScreen({ puzzle, puzzleSolver, soloEntriesStore, puzzleRepos
 
   const validation = usePuzzleValidation(puzzle, puzzleSolver, handleSolved);
   const checkGrid = validation.onGridChanged;
+  // A full grid left wrong says so on return; a solved one is fully locked and needs no check.
+  useEffect(() => {
+    const letters = puzzle.cells.filter((c) => c.kind === 'letter').length;
+    if (soloEntriesStore.loadLockedCells(puzzle.id).length < letters) checkGrid();
+  }, [puzzle, soloEntriesStore, checkGrid]);
 
   const handleCellChange = useCallback(
     (row: number, col: number, letter: string | null) => {
@@ -553,113 +548,117 @@ export function PlayScreen({ puzzle, puzzleSolver, soloEntriesStore, puzzleRepos
       }
       bottomBar={
         <div className={bottomBar} ref={bottomRef}>
-          {!won && ACTIVE_ASSIST_MODE === 'hint' && hint.errorMessage ? (
-            <p className={hintError} role="alert">
-              {hint.errorMessage}
-            </p>
-          ) : null}
-          {!won && ACTIVE_ASSIST_MODE === 'verify' && verification.errorMessage ? (
-            <p className={hintError} role="alert">
-              {verification.errorMessage}
-            </p>
-          ) : null}
-          {!won && validation.failMessage ? (
-            <p className={failPill} role="status" aria-live="polite">
-              {validation.failMessage}
-            </p>
-          ) : null}
-          {displayClue ? (
-            <ClueRail
-              direction={displayClue.across ? 'horizontal' : 'vertical'}
-              directionLabel={t(displayClue.across ? 'clueRail.direction.horizontal' : 'clueRail.direction.vertical')}
-              clue={displayClue.text}
-              letterCount={displayClue.cells.length}
-              letterCountLabel={t('clueRail.letterCount', { count: displayClue.cells.length })}
-              index={displayOrdinal + 1}
-              total={orderedClues.length}
-              groupLabel={t('clueRail.aria.group')}
-              counterLabel={t('clueRail.aria.counter', { index: displayOrdinal + 1, total: orderedClues.length })}
-              prevLabel={t('clueRail.aria.prev')}
-              nextLabel={t('clueRail.aria.next')}
-              zoomInLabel={t('clueRail.aria.zoomIn')}
-              zoomOutLabel={t('clueRail.aria.zoomOut')}
-              onPrev={() => stepClue(-1)}
-              onNext={() => stepClue(1)}
-              onZoomIn={() => boardRef.current?.panZoom?.zoomIn()}
-              onZoomOut={() => boardRef.current?.panZoom?.zoomOut()}
-              report={
-                surveyClient ? (
-                  <ReportClueSheet
-                    surveyClient={surveyClient}
-                    surface={reportSurface}
-                    clueText={displayClue.text}
-                    puzzleId={puzzle.id}
-                  />
-                ) : undefined
-              }
-              trailing={
-                won ? undefined : ACTIVE_ASSIST_MODE === 'verify' ? (
-                  <span className={hintTrailing}>
-                    <InfoPopover
-                      info={assistGate ? assistGate.title : t('play.verify.info')}
-                      onActivate={requestVerify}
-                      disabled={
-                        assistGate != null ||
-                        verification.pending ||
-                        validation.pending ||
-                        (verification.secondsUntilNextVerify ?? 0) > 0
-                      }
-                    >
-                      <button type="button" className={hintBtn} data-tour="assist">
-                        <MagnifyingGlass aria-hidden="true" weight="bold" className={hintBulb} />
-                        {t('play.verify.label')}
-                      </button>
-                    </InfoPopover>
-                    <AssistCooldown
-                      visible={verification.secondsUntilNextVerify !== null}
-                      secondsRemaining={verification.secondsUntilNextVerify}
-                      intervalSeconds={1800}
-                      label={t('grid.verify.cooldown.label', {
-                        time: formatMmSs(verification.secondsUntilNextVerify ?? 0),
-                      })}
-                      availableAnnouncement={t('grid.verify.cooldown.available')}
+          <div className={railWrap}>
+            <div className={messages}>
+              {!won && ACTIVE_ASSIST_MODE === 'hint' && hint.errorMessage ? (
+                <p className={cx(message, messageError)} role="alert">
+                  {hint.errorMessage}
+                </p>
+              ) : null}
+              {!won && ACTIVE_ASSIST_MODE === 'verify' && verification.errorMessage ? (
+                <p className={cx(message, messageError)} role="alert">
+                  {verification.errorMessage}
+                </p>
+              ) : null}
+              {!won && validation.failMessage ? (
+                <p className={cx(message, messageInfo)} role="status" aria-live="polite">
+                  {validation.failMessage}
+                </p>
+              ) : null}
+            </div>
+            {displayClue ? (
+              <ClueRail
+                direction={displayClue.across ? 'horizontal' : 'vertical'}
+                directionLabel={t(displayClue.across ? 'clueRail.direction.horizontal' : 'clueRail.direction.vertical')}
+                clue={displayClue.text}
+                letterCount={displayClue.cells.length}
+                letterCountLabel={t('clueRail.letterCount', { count: displayClue.cells.length })}
+                index={displayOrdinal + 1}
+                total={orderedClues.length}
+                groupLabel={t('clueRail.aria.group')}
+                counterLabel={t('clueRail.aria.counter', { index: displayOrdinal + 1, total: orderedClues.length })}
+                prevLabel={t('clueRail.aria.prev')}
+                nextLabel={t('clueRail.aria.next')}
+                zoomInLabel={t('clueRail.aria.zoomIn')}
+                zoomOutLabel={t('clueRail.aria.zoomOut')}
+                onPrev={() => stepClue(-1)}
+                onNext={() => stepClue(1)}
+                onZoomIn={() => boardRef.current?.panZoom?.zoomIn()}
+                onZoomOut={() => boardRef.current?.panZoom?.zoomOut()}
+                report={
+                  surveyClient ? (
+                    <ReportClueSheet
+                      surveyClient={surveyClient}
+                      surface={reportSurface}
+                      clueText={displayClue.text}
+                      puzzleId={puzzle.id}
                     />
-                  </span>
-                ) : ACTIVE_ASSIST_MODE === 'hint' ? (
-                  <span className={hintTrailing}>
-                    <InfoPopover
-                      info={assistGate ? assistGate.title : t('play.hint.info')}
-                      onActivate={requestHint}
-                      disabled={
-                        assistGate != null ||
-                        hint.pending ||
-                        validation.pending ||
-                        (hint.exhausted && (hint.secondsUntilNextHint ?? 0) > 0)
-                      }
-                    >
-                      <button
-                        type="button"
-                        className={hintBtn}
-                        data-tour="assist"
-                        aria-label={t('play.hint.aria.remaining', { remaining: hint.hintsRemaining })}
+                  ) : undefined
+                }
+                trailing={
+                  won ? undefined : ACTIVE_ASSIST_MODE === 'verify' ? (
+                    <span className={hintTrailing}>
+                      <InfoPopover
+                        info={assistGate ? assistGate.title : t('play.verify.info')}
+                        onActivate={requestVerify}
+                        disabled={
+                          assistGate != null ||
+                          verification.pending ||
+                          validation.pending ||
+                          (verification.secondsUntilNextVerify ?? 0) > 0
+                        }
                       >
-                        <Lightbulb aria-hidden="true" weight="fill" className={hintBulb} />
-                        {t('play.hint.label', { remaining: hint.hintsRemaining })}
-                      </button>
-                    </InfoPopover>
-                    <AssistCooldown
-                      visible={hint.hintsRemaining < puzzle.hintsAllowed && hint.secondsUntilNextHint !== null}
-                      secondsRemaining={hint.secondsUntilNextHint}
-                      intervalSeconds={600}
-                      label={`+1 dans ${formatMmSs(hint.secondsUntilNextHint ?? 0)}`}
-                      availableAnnouncement="Un indice est de nouveau disponible."
-                      progressAnnouncement={`Régénération d’un indice en cours, ${hint.hintsRemaining} sur ${puzzle.hintsAllowed}.`}
-                    />
-                  </span>
-                ) : null
-              }
-            />
-          ) : null}
+                        <button type="button" className={hintBtn} data-tour="assist">
+                          <MagnifyingGlass aria-hidden="true" weight="bold" className={hintBulb} />
+                          {t('play.verify.label')}
+                        </button>
+                      </InfoPopover>
+                      <AssistCooldown
+                        visible={verification.secondsUntilNextVerify !== null}
+                        secondsRemaining={verification.secondsUntilNextVerify}
+                        intervalSeconds={1800}
+                        label={t('grid.verify.cooldown.label', {
+                          time: formatMmSs(verification.secondsUntilNextVerify ?? 0),
+                        })}
+                        availableAnnouncement={t('grid.verify.cooldown.available')}
+                      />
+                    </span>
+                  ) : ACTIVE_ASSIST_MODE === 'hint' ? (
+                    <span className={hintTrailing}>
+                      <InfoPopover
+                        info={assistGate ? assistGate.title : t('play.hint.info')}
+                        onActivate={requestHint}
+                        disabled={
+                          assistGate != null ||
+                          hint.pending ||
+                          validation.pending ||
+                          (hint.exhausted && (hint.secondsUntilNextHint ?? 0) > 0)
+                        }
+                      >
+                        <button
+                          type="button"
+                          className={hintBtn}
+                          data-tour="assist"
+                          aria-label={t('play.hint.aria.remaining', { remaining: hint.hintsRemaining })}
+                        >
+                          <Lightbulb aria-hidden="true" weight="fill" className={hintBulb} />
+                          {t('play.hint.label', { remaining: hint.hintsRemaining })}
+                        </button>
+                      </InfoPopover>
+                      <AssistCooldown
+                        visible={hint.hintsRemaining < puzzle.hintsAllowed && hint.secondsUntilNextHint !== null}
+                        secondsRemaining={hint.secondsUntilNextHint}
+                        intervalSeconds={600}
+                        label={`+1 dans ${formatMmSs(hint.secondsUntilNextHint ?? 0)}`}
+                        availableAnnouncement="Un indice est de nouveau disponible."
+                        progressAnnouncement={`Régénération d’un indice en cours, ${hint.hintsRemaining} sur ${puzzle.hintsAllowed}.`}
+                      />
+                    </span>
+                  ) : null
+                }
+              />
+            ) : null}
+          </div>
           {won ? (
             <Button variant="secondary" className={resultsBtn} onClick={() => { setWonLive(true); setWinDismissed(false); }}>
               <Trophy aria-hidden="true" weight="fill" />
