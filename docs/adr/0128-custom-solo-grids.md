@@ -64,9 +64,7 @@ In the other order, multiplayer games could not start.
 
 ### 4. Account deletion removes the owner's custom grids
 
-Unlike a daily, a custom grid is tied to one account, so it goes with it. So does
-the clue cooldown kept under the player's id (ADR-0031), which spares them
-recently seen clues from one custom grid to the next.
+Unlike a daily, a custom grid is tied to one account, so it goes with it.
 
 ## Threat model
 
