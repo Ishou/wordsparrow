@@ -5,8 +5,8 @@ import com.bliss.grid.application.correction.ProcessBlocklistUseCase
 import com.bliss.grid.application.correction.ProcessCorrectionsUseCase
 import com.bliss.grid.application.correction.SeedCorrectionsUseCase
 import com.bliss.grid.application.correction.asDailyRegenerationPort
-import com.bliss.grid.application.puzzle.DAILY_WEEKDAY_HEIGHT
-import com.bliss.grid.application.puzzle.DAILY_WEEKDAY_WIDTH
+import com.bliss.grid.application.puzzle.DAILY_GRID_HEIGHT
+import com.bliss.grid.application.puzzle.DAILY_GRID_WIDTH
 import com.bliss.grid.application.puzzle.DailyPuzzleSelector
 import com.bliss.grid.application.puzzle.EnsureUpcomingDailiesUseCase
 import com.bliss.grid.application.puzzle.GeneratePuzzleUseCase
@@ -14,7 +14,6 @@ import com.bliss.grid.application.puzzle.GridGenerationPort
 import com.bliss.grid.application.puzzle.PuzzleRepository
 import com.bliss.grid.application.puzzle.asDistilledGridGenerationPort
 import com.bliss.grid.application.puzzle.asGridGenerationPort
-import com.bliss.grid.application.puzzle.dailyGridSize
 import com.bliss.grid.application.puzzle.dailyPuzzleConstraints
 import com.bliss.grid.application.puzzle.distilledDailyBaseConstraints
 import com.bliss.grid.domain.correction.ClueCorrection
@@ -118,8 +117,8 @@ private fun runLayoutTool(
     val repository = CsvWordRepository.frenchCorpus()
     val constraints =
         distilledDailyBaseConstraints().copy(
-            width = intArg(args, "--width", DAILY_WEEKDAY_WIDTH),
-            height = intArg(args, "--height", DAILY_WEEKDAY_HEIGHT),
+            width = intArg(args, "--width", DAILY_GRID_WIDTH),
+            height = intArg(args, "--height", DAILY_GRID_HEIGHT),
         )
     val budgetMs = intArg(args, "--budget-seconds", 60) * 1_000L
     val seed = intArg(args, "--seed", 0).toLong()
@@ -234,13 +233,13 @@ private fun singleDateRegenerator(
     val (minGap, maxGap) = recurrenceGapsFromEnv()
     return EnsureUpcomingDailiesUseCase(
         puzzleRepository = puzzleRepository,
-        // Plain port: distillation's cost is justified for the daily window, not the 5-min --process-corrections cadence (ADR-0117).
-        gridGenerationPort = productionGridGenerationPort(distill = false, corrections = corrections),
+        // Distilled like the nightly run, so a replaced daily keeps the daily size (ADR-0118).
+        gridGenerationPort = productionGridGenerationPort(distill = true, corrections = corrections),
         dailyPuzzleSelector = DailyPuzzleSelector(),
         recurrenceMinGapDays = minGap,
         recurrenceMaxGapDays = maxGap,
         windowDays = 1,
-        bestOfN = DAILY_BEST_OF_N,
+        maxAttempts = DISTILL_DAILY_MAX_ATTEMPTS,
     )
 }
 
@@ -328,7 +327,7 @@ private fun productionGridGenerationPort(
 ): GridGenerationPort {
     val wordRepository = CorrectionAwareWordRepository(CsvWordRepository.frenchCorpus(), corrections = corrections)
     // Per-call overrides from EnsureUpcomingDailiesUseCase replace the constructor maxAttempts at runtime.
-    // Distilled dailies are per-date sized off a bare base (ADR-0118); the dense path keeps the 22x15 ADR-0095 constraints.
+    // Distilled dailies are 15x12 off a bare base (ADR-0118); the dense path keeps the 22x15 ADR-0095 constraints.
     val generatePuzzle =
         GeneratePuzzleUseCase(
             wordRepository = wordRepository,
@@ -363,8 +362,6 @@ internal fun executeAndExit(
             // Dense attempts are cheap (best-of-N pays off, ADR-0095); distillation is expensive + self-selecting/self-retrying, so it runs once per date -- retrying it would redo the backoff (ADR-0117).
             bestOfN = if (distill) 1 else DAILY_BEST_OF_N,
             maxAttempts = if (distill) DISTILL_DAILY_MAX_ATTEMPTS else EnsureUpcomingDailiesUseCase.DEFAULT_MAX_ATTEMPTS,
-            // Per-date sizing is gated with distillation (ADR-0118): the dense path stays 22x15 so this deploys dark.
-            gridSizeForDate = if (distill) ::dailyGridSize else null,
         )
     val summary = useCase.execute(today, force = force)
     log.info(

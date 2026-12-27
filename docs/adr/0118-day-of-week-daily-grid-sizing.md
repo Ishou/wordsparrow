@@ -49,3 +49,18 @@ sizing goes live together with the distilled flip.
   UTC-Sunday date (the same calendar Sunday save a short late-night window) —
   a follow-up can move the pre-gen date basis to Europe/Paris if that window
   matters.
+
+## Amendment (2026-12-27): one size every day
+Every distilled daily is **15×12**, Sunday included. The Sunday 22×15 grid has
+about twice the words of a weekday grid (100 against 50) and more than twice
+the two-letter answers (15 to 17 against 7), and in play it reads as a chore rather
+than an event. Comparable newspaper grids carry about 55 words.
+
+- The day-of-week policy (`dailyGridSize`) and the per-date size on
+  `GridGenerationPort` are gone; `distilledDailyBaseConstraints()` holds the
+  one size.
+- A daily replaced after a correction or a block is distilled too. It used to
+  come out of the dense generator at 22×15 whatever the day. Refined layouts
+  (ADR-0117) make this fast enough for the corrections job.
+- The 22×15 layouts stay in the library for on-demand grids.
+- The big Sunday event is lost. A large grid can return as a player's choice.
