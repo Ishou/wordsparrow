@@ -3,10 +3,10 @@ import { createRoute, Outlet } from '@tanstack/react-router';
 import { NotFoundScreen } from '@/ui/v2/NotFoundScreen';
 import { Route as RootRoute } from './__root';
 
-// Align html background to jade so macOS overscroll shows the v2 gradient, not the v1 cream.
+// Overscroll shows the top of the page background; the variable follows an ambience change.
 function AppLayout() {
   useEffect(() => {
-    document.documentElement.style.backgroundColor = getComputedStyle(document.documentElement).getPropertyValue('--colors-ws-hero-top') || '#CDE9DA';
+    document.documentElement.style.backgroundColor = 'var(--colors-ws-hero-top)';
   }, []);
   return <Outlet />;
 }

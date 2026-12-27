@@ -10,10 +10,10 @@ import type { SkipFilledStore } from '@/application/session/SkipFilledStore';
 import { useAuth } from '@/ui/components/auth';
 import { useInstallPrompt } from '@/ui/lib/useInstallPrompt';
 import { Skeleton } from '@/design-system';
+import { AmbienceTiles } from './AmbienceTiles';
 import { AppShell } from './AppShell';
 import { BackHeader } from './BackHeader';
 import { SignInSheet } from './SignInSheet';
-import { SegmentedControl } from './SegmentedControl';
 import { SettingsRow } from './SettingsRow';
 
 const title = css({
@@ -43,7 +43,7 @@ const avatar = css({
   height: '48px',
   borderRadius: '50%',
   bg: 'ws.sakuraDark',
-  color: 'white',
+  color: 'ws.onAction',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
@@ -76,31 +76,16 @@ const listCard = css({
 
 const chevron = css({ marginLeft: 'auto', flex: 'none', color: 'ws.khaki', opacity: 0.5, display: 'flex' });
 
-const themeCard = css({ bg: 'ws.card', borderRadius: '18px', padding: '8px', boxShadow: '0 1px 2px rgba(33,75,64,0.05)' });
-
-const THEME_OPTIONS: ReadonlyArray<{ id: ThemePreference; label: string }> = [
-  { id: 'clair', label: t('v2.reglages.theme.clair') },
-  { id: 'sombre', label: t('v2.reglages.theme.sombre') },
-];
-
 function ThemeGroup({ themeStore }: { readonly themeStore: ThemeStore }) {
   const [pref, setPref] = useState<ThemePreference>(() => themeStore.load());
   return (
-    <section aria-label={t('v2.reglages.appearance')}>
-      <div className={groupLabel}>{t('v2.reglages.appearance')}</div>
-      <div className={themeCard}>
-        <SegmentedControl
-          mode="group"
-          ariaLabel={t('v2.reglages.aria.theme')}
-          options={THEME_OPTIONS}
-          value={pref}
-          onChange={(id) => {
-            themeStore.set(id);
-            setPref(id);
-          }}
-        />
-      </div>
-    </section>
+    <AmbienceTiles
+      value={pref}
+      onChange={(next) => {
+        themeStore.set(next);
+        setPref(next);
+      }}
+    />
   );
 }
 

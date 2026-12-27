@@ -263,9 +263,9 @@ export default defineConfig({
           // Sticky top-bar frost — jade-tinted in light, deep night in dark; hides content sliding under.
           barFrost: { value: { base: 'rgba(205,233,218,0.82)', _dark: 'rgba(14,31,26,0.86)' } },
           // Page hero gradient stops (consumed as CSS vars by the shells).
-          heroTop: { value: { base: '#CDE9DA', _dark: '#0E1F1A' } },
-          heroBottom: { value: { base: '#BBE0CD', _dark: '#14261F' } },
-          heroFlat: { value: { base: '#9CCBB1', _dark: '#182720' } },
+          heroTop: { value: '{colors.ws.pageTop}' },
+          heroBottom: { value: '{colors.ws.pageBottom}' },
+          heroFlat: { value: '{colors.ws.pageBottom}' },
           // Loading-placeholder tints — dark reads a touch lighter than its night backdrop so it stays a subtle raised shape.
           skeletonJade: { value: { base: '#BDD9C8', _dark: '#2C3E34' } },
           skeletonDeep: { value: { base: '#A9CBB8', _dark: '#33463B' } },

@@ -18,8 +18,8 @@ const bar = css({
     width: '100vw',
     marginInline: 'calc(50% - 50vw)',
     paddingBlock: '14px',
-    bg: 'rgba(231,242,236,0.72)',
-    _dark: { bg: 'ws.barFrost' },
+    bg: 'color-mix(in srgb, color-mix(in srgb, var(--colors-ws-hero-top), white) 72%, transparent)',
+    _dark: { bg: 'color-mix(in srgb, var(--colors-ws-hero-top) 82%, transparent)' },
     backdropFilter: 'blur(12px)',
   },
 });
