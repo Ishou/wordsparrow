@@ -17,7 +17,8 @@ const bar = css({
   display: 'flex',
   alignItems: 'center',
   padding: 'calc(env(safe-area-inset-top) + 22px) 22px 24px',
-  bg: 'color-mix(in srgb, var(--colors-ws-hero-top) 82%, transparent)',
+  bg: 'color-mix(in srgb, color-mix(in srgb, var(--colors-ws-hero-top), white) 72%, transparent)',
+  _dark: { bg: 'color-mix(in srgb, var(--colors-ws-hero-top) 82%, transparent)' },
   backdropFilter: 'blur(10px)',
   lg: { display: 'none' },
 });
