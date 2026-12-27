@@ -14,6 +14,7 @@ function clue(ratio: number, log: string[] = [], text = `clue ${(serial += 1)}`)
   Object.defineProperties(span, {
     scrollWidth: { configurable: true, get: () => 0 },
     scrollHeight: {
+      configurable: true,
       get: () => {
         log.push('layout');
         return parseFloat(span.style.fontSize) * ratio;
@@ -153,5 +154,59 @@ describe('fitClues', () => {
     await Promise.resolve();
     expect(parseFloat(kept.style.fontSize)).toBe(20.25);
     expect(dropped.style.fontSize).toBe('');
+  });
+});
+
+describe('line breaks', () => {
+  const realRects = Range.prototype.getClientRects;
+  afterEach(() => {
+    Range.prototype.getClientRects = realRects;
+    document.body.replaceChildren();
+  });
+
+  // Greedy wrapping of 0.5em letters in a 60px wide cell, as `fitClues` sees it through ranges.
+  function wrapped(text: string): HTMLSpanElement {
+    const span = clue(0, [], text);
+    const lineOf = (offset: number): number => {
+      const perLine = Math.floor(60 / (parseFloat(span.style.fontSize) * 0.5));
+      let line = 0;
+      let used = 0;
+      for (const { 0: word, index } of text.matchAll(/\S+/g)) {
+        if (used > 0 && used + 1 + word.length > perLine) {
+          line += 1;
+          used = 0;
+        }
+        used += (used > 0 ? 1 : 0) + word.length;
+        if (offset < index + word.length) return line + (offset - index >= perLine ? 1 : 0);
+      }
+      return line;
+    };
+    Object.defineProperty(span, 'scrollHeight', {
+      configurable: true,
+      get: () => (lineOf(text.length - 1) + 1) * parseFloat(span.style.fontSize) * 0.5,
+    });
+    Range.prototype.getClientRects = function rects(this: Range) {
+      return [{ top: lineOf(this.startOffset) }, { top: lineOf(this.endOffset - 1) }] as unknown as DOMRectList;
+    };
+    return span;
+  }
+
+  it('makes a clue a little smaller to keep « à » next to another word', () => {
+    const span = wrapped('Donné à Jacob');
+    fitClues([span]);
+    // 7 letters a line hold « à Jacob », 6 would leave « à » alone.
+    expect(parseFloat(span.style.fontSize)).toBe(17);
+  });
+
+  it('makes a clue a little smaller rather than cut a word', () => {
+    const span = wrapped('Banc blanc rond puanteur');
+    fitClues([span]);
+    expect(parseFloat(span.style.fontSize)).toBe(15);
+  });
+
+  it('keeps the size when tidier lines would cost too much of it', () => {
+    const span = wrapped('Extraordinairement');
+    fitClues([span]);
+    expect(parseFloat(span.style.fontSize)).toBe(24);
   });
 });
