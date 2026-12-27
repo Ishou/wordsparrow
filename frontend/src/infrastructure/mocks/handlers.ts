@@ -48,6 +48,9 @@ type Position = components['schemas']['Position'];
 type ValidatePuzzleRequest = components['schemas']['ValidatePuzzleRequest'];
 type RevealCellHintRequest = components['schemas']['RevealCellHintRequest'];
 type VerifyGridRequest = components['schemas']['VerifyGridRequest'];
+type CreateCustomPuzzleRequest = components['schemas']['CreateCustomPuzzleRequest'];
+type ListCustomPuzzlesResponse = components['schemas']['ListCustomPuzzlesResponse'];
+type ValidateWordRequest = components['schemas']['ValidateWordRequest'];
 type PuzzleSummary = components['schemas']['PuzzleSummary'];
 type SampleWord = components['schemas']['SampleWord'];
 type SampleVerifyResult = components['schemas']['SampleVerifyResult'];
@@ -148,6 +151,9 @@ const HINT_PROBLEM_INVALID_COORD = {
 const lastVerifiedAtByPuzzle = new Map<string, number>();
 const VERIFY_COOLDOWN_SECONDS = 1800;
 
+// Custom grids started in this preview (ADR-0128). Resets on module reload.
+const customPuzzleById = new Map<string, Puzzle & { custom: { confirmWords: boolean } }>();
+
 // Preview parity for ADR-0099's server-authoritative cooldown on the puzzle GET: null when no cooldown is active, so a reload after a verify shows the countdown synced from the first paint.
 function verifyCooldownSecondsFor(puzzleId: string): number | null {
   const last = lastVerifiedAtByPuzzle.get(puzzleId);
@@ -240,6 +246,34 @@ const gridHandlers = [
     });
   }),
 
+  // Custom grids (ADR-0128), before the `:puzzleId` catch-all. The preview has one grid, whatever size is asked for.
+  http.post('*/v1/puzzles/custom', async ({ request }) => {
+    const { confirmWords } = (await request.json()) as CreateCustomPuzzleRequest;
+    const grid = {
+      ...puzzleFixture,
+      id: crypto.randomUUID(),
+      createdAt: new Date().toISOString(),
+      secondsUntilNextVerify: null,
+      custom: { confirmWords },
+    };
+    customPuzzleById.set(grid.id, grid);
+    return HttpResponse.json(grid, { status: 201 });
+  }),
+  http.get('*/v1/puzzles/custom', () =>
+    HttpResponse.json({
+      items: [...customPuzzleById.values()].reverse().map(({ id, width, height, createdAt, custom }) => ({
+        id, width, height, createdAt, confirmWords: custom.confirmWords, totalLetterCells: fixtureLetterCellCount,
+      })),
+    } satisfies ListCustomPuzzlesResponse),
+  ),
+  http.post('*/v1/puzzles/:puzzleId/check-word', async ({ params, request }) => {
+    if (!customPuzzleById.get(String(params.puzzleId))?.custom.confirmWords) {
+      return HttpResponse.json({ type: 'https://bliss.example/errors/puzzle-not-found', title: 'Grille introuvable', status: 404 }, { status: 404 });
+    }
+    const { cells } = (await request.json()) as ValidateWordRequest;
+    return HttpResponse.json({ correct: cells.every((c) => fixtureLetterByPosition.get(`${c.row},${c.column}`) === c.letter) });
+  }),
+
   http.get('*/v1/puzzles/:puzzleId', ({ params }) => {
     // Echo the requested id back so the round-trip looks realistic
     // (the spec example's hard-coded UUID would otherwise mismatch
@@ -247,6 +281,7 @@ const gridHandlers = [
     const puzzleId = String(params.puzzleId);
     return HttpResponse.json({
       ...puzzleFixture,
+      ...customPuzzleById.get(puzzleId),
       id: puzzleId,
       secondsUntilNextVerify: verifyCooldownSecondsFor(puzzleId),
     });
