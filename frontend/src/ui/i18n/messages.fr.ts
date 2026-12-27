@@ -860,6 +860,8 @@ export const fr = {
   'v2.grilles.loading': 'Chargement des grilles',
   'v2.grilles.aFinir.reprendreAria': 'Reprendre — {{date}}',
   'v2.grilles.aFinir.rowTitle': '{{date}} · n°{{num}}',
+  'v2.grilles.aFinir.custom.reprendreAria': 'Reprendre — grille sur mesure {{size}} du {{date}}',
+  'v2.grilles.aFinir.custom.rowTitle': 'Sur mesure {{size}} · {{date}}',
   'v2.grilles.aFinir.rowMeta': 'En cours · {{filled}} / {{total}} cases',
   'v2.grilles.plusieurs.join': 'Rejoindre avec un code',
   'v2.grilles.plusieurs.loading': 'Chargement des parties',

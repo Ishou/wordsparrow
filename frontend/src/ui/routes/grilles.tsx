@@ -25,6 +25,7 @@ function GrillesScreen() {
   return (
     <GrillesArchiveScreen
       puzzleRepository={context.puzzleRepository}
+      customPuzzles={context.customPuzzles}
       soloEntriesStore={context.soloEntriesStore}
       onglet={onglet}
       onOngletChange={(next) => navigate({ to: ONGLET_PATHS[next], replace: true })}
