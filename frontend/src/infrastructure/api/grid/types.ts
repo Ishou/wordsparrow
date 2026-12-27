@@ -1277,8 +1277,9 @@ export interface components {
             solved: boolean;
         };
         /**
-         * @description Request body for `POST /v1/puzzles/{puzzleId}/validate-word`. Carries the
-         *     cells of ONE completed word (a single contiguous across or down span).
+         * @description Letters to compare with the solution, for the internal `validateWord` and
+         *     the player-facing `checkWord`: the cells of ONE completed word (a single
+         *     contiguous across or down span).
          *     Order is irrelevant; the server keys by `(row, column)`. Duplicate
          *     `(row, column)` entries are a 400.
          * @example {
