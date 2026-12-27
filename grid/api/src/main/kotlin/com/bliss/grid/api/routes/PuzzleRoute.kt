@@ -1,5 +1,6 @@
 package com.bliss.grid.api.routes
 
+import com.bliss.grid.api.dto.CustomPuzzleSettingsDto
 import com.bliss.grid.api.dto.DifficultyDto
 import com.bliss.grid.api.dto.ListDailyPuzzlesResponseDto
 import com.bliss.grid.api.dto.ProblemDetails
@@ -19,6 +20,7 @@ import com.bliss.grid.api.dto.VerifyGridResponse
 import com.bliss.grid.api.dto.toNullableIntWire
 import com.bliss.grid.api.mapper.GridToPuzzleMapper
 import com.bliss.grid.application.auth.CookieVerifier
+import com.bliss.grid.application.puzzle.CustomPuzzleRepository
 import com.bliss.grid.application.puzzle.DailyPuzzleSelector
 import com.bliss.grid.application.puzzle.FilledCellInput
 import com.bliss.grid.application.puzzle.HintBudgetCalculator
@@ -69,31 +71,31 @@ import java.util.UUID
 internal const val PUZZLE_MIN_DIMENSION: Int = 5
 internal const val PUZZLE_MAX_DIMENSION: Int = 28
 
-private const val INVALID_DIMENSIONS_TYPE: String =
+internal const val INVALID_DIMENSIONS_TYPE: String =
     "https://bliss.example/errors/invalid-puzzle-dimensions"
-private const val INVALID_PUZZLE_ID_TYPE: String =
+internal const val INVALID_PUZZLE_ID_TYPE: String =
     "https://bliss.example/errors/invalid-puzzle-id"
 private const val INVALID_PUZZLE_DATE_TYPE: String =
     "https://bliss.example/errors/invalid-puzzle-date"
-private const val PUZZLE_NOT_FOUND_TYPE: String =
+internal const val PUZZLE_NOT_FOUND_TYPE: String =
     "https://bliss.example/errors/puzzle-not-found"
 private const val NO_DAILY_PUZZLE_TYPE: String =
     "https://bliss.example/errors/no-daily-puzzle"
-private const val PUZZLE_GENERATION_FAILED_TYPE: String =
+internal const val PUZZLE_GENERATION_FAILED_TYPE: String =
     "https://bliss.example/errors/puzzle-generation-failed"
 private const val INVALID_SESSION_ID_TYPE: String =
     "https://bliss.example/errors/invalid-session-id"
 private const val INVALID_COORD_TYPE: String =
     "https://bliss.example/errors/invalid-coord"
-private const val INVALID_REQUEST_BODY_TYPE: String =
+internal const val INVALID_REQUEST_BODY_TYPE: String =
     "https://bliss.example/errors/invalid-request-body"
-private const val INVALID_VALIDATE_REQUEST_TYPE: String =
+internal const val INVALID_VALIDATE_REQUEST_TYPE: String =
     "https://bliss.example/errors/invalid-validate-request"
 private const val HINT_BUDGET_EXHAUSTED_TYPE: String =
     "https://bliss.example/errors/hint-budget-exhausted"
 private const val VERIFY_COOLDOWN_ACTIVE_TYPE: String =
     "https://bliss.example/errors/verify-cooldown-active"
-private const val AUTH_REQUIRED_TYPE: String =
+internal const val AUTH_REQUIRED_TYPE: String =
     "https://bliss.example/errors/auth-required"
 private const val FORBIDDEN_TYPE: String =
     "https://bliss.example/errors/forbidden"
@@ -102,7 +104,7 @@ private const val SERVICE_AUTH_REQUIRED_TYPE: String =
 private const val CLUE_NOT_ON_PUZZLE_TYPE: String =
     "https://bliss.example/errors/clue-not-on-puzzle"
 
-private const val SESSION_COOKIE_NAME: String = "__Secure-ws_session"
+internal const val SESSION_COOKIE_NAME: String = "__Secure-ws_session"
 private const val HINT_CAPABILITY: String = "hint"
 
 /** Grid bounded-context HTTP surface (ADR-0003 §4): puzzle GET/daily-GET, hint POST (authed-only), validate POST. */
@@ -122,6 +124,7 @@ fun Route.puzzles(
     mapper: GridToPuzzleMapper = GridToPuzzleMapper(),
     dailyPuzzleSelector: DailyPuzzleSelector = DailyPuzzleSelector(),
     clock: Clock = Clock.systemUTC(),
+    customPuzzles: CustomPuzzleRepository? = null,
     wordValidateServiceToken: String? = System.getenv("WORD_VALIDATE_SERVICE_TOKEN"),
 ) {
     val log = LoggerFactory.getLogger("com.bliss.grid.api.routes.PuzzleRoute")
@@ -363,6 +366,7 @@ fun Route.puzzles(
                 puzzleId = puzzleId,
                 now = clock.instant(),
             )
+        val custom = withContext(Dispatchers.IO) { customPuzzles?.find(puzzleId) }
         call.respond(
             mapper.toApi(
                 grid = stored.grid,
@@ -374,6 +378,7 @@ fun Route.puzzles(
                 secondsUntilNextVerify = secondsUntilNextVerify,
                 title = stored.title,
                 language = stored.language,
+                custom = custom?.let { CustomPuzzleSettingsDto(it.confirmWords) },
             ),
         )
     }
@@ -882,7 +887,7 @@ private fun wordAxisOf(direction: String): WordAxis? =
         else -> null
     }
 
-private fun parseUuid(raw: String): UUID? =
+internal fun parseUuid(raw: String): UUID? =
     try {
         UUID.fromString(raw)
     } catch (_: IllegalArgumentException) {
@@ -907,7 +912,7 @@ private suspend fun io.ktor.server.application.ApplicationCall.respondServiceAut
     )
 }
 
-private suspend fun io.ktor.server.application.ApplicationCall.respondProblem(
+internal suspend fun io.ktor.server.application.ApplicationCall.respondProblem(
     status: HttpStatusCode,
     title: String,
     type: String,

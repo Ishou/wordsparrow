@@ -7,6 +7,7 @@ import com.bliss.grid.api.routes.blocklistCorrections
 import com.bliss.grid.api.routes.correctionPreview
 import com.bliss.grid.api.routes.correctionReverse
 import com.bliss.grid.api.routes.corrections
+import com.bliss.grid.api.routes.customPuzzles
 import com.bliss.grid.api.routes.deleteSession
 import com.bliss.grid.api.routes.health
 import com.bliss.grid.api.routes.puzzles
@@ -20,6 +21,7 @@ import com.bliss.grid.application.correction.CorrectionRepository
 import com.bliss.grid.application.correction.ListWordCluesUseCase
 import com.bliss.grid.application.correction.RecordCorrectionUseCase
 import com.bliss.grid.application.correction.ReverseCorrectionUseCase
+import com.bliss.grid.application.puzzle.CreateCustomPuzzleUseCase
 import com.bliss.grid.application.puzzle.CustomPuzzleRepository
 import com.bliss.grid.application.puzzle.DailyPuzzleSelector
 import com.bliss.grid.application.puzzle.DeleteSessionUseCase
@@ -69,6 +71,7 @@ import com.bliss.grid.infrastructure.persistence.PostgresHintWriteCoordinator
 import com.bliss.grid.infrastructure.persistence.PostgresPuzzleRepository
 import com.bliss.grid.infrastructure.persistence.PostgresVerifyUsageRepository
 import com.bliss.grid.infrastructure.words.HmacAnswerTokenMinter
+import com.fasterxml.uuid.Generators
 import io.ktor.client.HttpClient
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -344,6 +347,9 @@ fun Application.module() {
     val validateWord = ValidateWordUseCase(puzzleRepository)
     val resolveWord = ResolveWordUseCase(puzzleRepository)
     val verifyGrid = VerifyGridUseCase(puzzleRepository, verifyUsageRepository, clock = clock)
+    val puzzleIds = Generators.timeBasedEpochGenerator()
+    val createCustomPuzzle =
+        CreateCustomPuzzleUseCase(loadOrGenerate, customPuzzleRepository, hintWriteCoordinator) { puzzleIds.generate() }
     val deleteSession = DeleteSessionUseCase(cooldownRepository)
     val dailyPuzzleSelector = DailyPuzzleSelector()
     val listDailyPuzzles =
@@ -369,6 +375,12 @@ fun Application.module() {
             listDailyPuzzles = listDailyPuzzles,
             dailyPuzzleSelector = dailyPuzzleSelector,
             clock = clock,
+            customPuzzles = customPuzzleRepository,
+        )
+        customPuzzles(
+            createCustomPuzzle,
+            customPuzzleRepository,
+            cookieVerifier,
         )
         deleteSession(deleteSession)
         words(sampleWords, verifySampleWord)

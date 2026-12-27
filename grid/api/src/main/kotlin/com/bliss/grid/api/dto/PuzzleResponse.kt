@@ -57,6 +57,7 @@ data class PuzzleResponse(
     val createdAt: String,
     val difficulty: DifficultyDto? = null,
     val gridNumber: Int? = null,
+    val custom: CustomPuzzleSettingsDto? = null,
 )
 
 /**
