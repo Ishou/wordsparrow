@@ -89,18 +89,20 @@ describe('v2 réglages screen', () => {
     expect(screen.getAllByRole('link', { name: /Retour/ })).toHaveLength(2);
   });
 
-  it('renders the theme control when a themeStore is wired and persists a change', async () => {
-    const themeStore: ThemeStore = { load: vi.fn().mockReturnValue('clair'), set: vi.fn() };
-    renderReglages(stubAuth(), themeStore);
-    await screen.findByRole('heading', { level: 1, name: 'Réglages' });
-    const group = screen.getByRole('group', { name: 'Thème' });
-    expect(group).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Auto' })).toBeNull();
-    const sombre = screen.getByRole('button', { name: 'Sombre' });
-    expect(screen.getByRole('button', { name: 'Clair' }).getAttribute('aria-pressed')).toBe('true');
-    sombre.click();
-    await waitFor(() => expect(themeStore.set).toHaveBeenCalledWith('sombre'));
-    expect(sombre.getAttribute('aria-pressed')).toBe('true');
+  it('offers the ambiences as one radio group and persists a change', async () => {
+    const themeStore: ThemeStore = { load: vi.fn().mockReturnValue('heure'), set: vi.fn() };
+    const { container } = renderReglages(stubAuth(), themeStore);
+    const group = within(await screen.findByRole('radiogroup', { name: 'Ambiance' }));
+    const radios = group.getAllByRole<HTMLInputElement>('radio');
+    expect(radios.map((radio) => radio.labels?.[0].textContent)).toEqual(['Selon l’heure', 'Matin', 'Après-midi', 'Soir', 'Nuit']);
+    expect(new Set(radios.map((radio) => radio.name)).size).toBe(1);
+    expect(radios[0].checked).toBe(true);
+
+    const nuit = group.getByRole<HTMLInputElement>('radio', { name: 'Nuit' });
+    fireEvent.click(nuit);
+    expect(themeStore.set).toHaveBeenCalledWith('nuit');
+    expect(nuit.checked).toBe(true);
+    await expectAxeClean(container);
   });
 
   it('renders the sound toggle when a soundStore is wired and persists a change', async () => {

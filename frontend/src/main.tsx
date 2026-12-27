@@ -1,4 +1,4 @@
-import { applyThemePreference, loadThemePreference, saveThemePreference } from '@/infrastructure/session/localStorageTheme';
+import { applyThemePreference, loadThemePreference, refreshThemeOnReturn, saveThemePreference } from '@/infrastructure/session/localStorageTheme';
 import type { ThemeStore } from '@/application/session/ThemeStore';
 import { loadSoundEnabled, saveSoundEnabled } from '@/infrastructure/session/localStorageSound';
 import { loadSkipFilled, saveSkipFilled } from '@/infrastructure/session/localStorageSkipFilled';
@@ -379,7 +379,10 @@ enableMocks()
     router.subscribe('onResolved', (event) => {
       const url = event.toLocation.pathname;
       tracker.trackPageView(url, document.title || undefined);
-      if (event.fromLocation && event.pathChanged) appUpdates.screenChanged();
+      if (event.fromLocation && event.pathChanged) {
+        applyThemePreference(loadThemePreference());
+        appUpdates.screenChanged();
+      }
     });
 
     // On sign-in: rebind lobby seats only; solo progress reconciles via the sync engine's setAccount/sync (ADR-0126 §4).
@@ -396,6 +399,7 @@ enableMocks()
 
     // ADR-0088: re-assert the pre-paint theme (covers SPA-restored sessions).
     applyThemePreference(loadThemePreference());
+    refreshThemeOnReturn();
 
     // onCaughtError only: onUncaughtError would double-emit via the window.error handler.
     const mount = () =>
