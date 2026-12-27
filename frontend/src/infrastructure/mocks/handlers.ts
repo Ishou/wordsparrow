@@ -246,7 +246,7 @@ const gridHandlers = [
     });
   }),
 
-  // Custom grids (ADR-0128), before the `:puzzleId` catch-all. The preview has one grid, whatever size is asked for.
+  // Custom grids (ADR-0128), before the `:puzzleId` catch-all. The preview always serves its one fixture grid: the requested size is ignored.
   http.post('*/v1/puzzles/custom', async ({ request }) => {
     const { confirmWords } = (await request.json()) as CreateCustomPuzzleRequest;
     const grid = {
