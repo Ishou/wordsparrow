@@ -26,6 +26,10 @@ export function trackSoloGridStarted(analytics: AnalyticsPort, grid: GridSize): 
   emit(analytics, 'grid_started:v1', { gridSize: `${grid.width}x${grid.height}`, mode: soloMode(grid) });
 }
 
+export function trackSoloGridResumed(analytics: AnalyticsPort, grid: GridSize): void {
+  emit(analytics, 'grid_resumed:v1', { gridSize: `${grid.width}x${grid.height}`, mode: soloMode(grid) });
+}
+
 export function trackSoloGridFinished(analytics: AnalyticsPort, grid: GridSize, seconds: number): void {
   emit(analytics, 'grid_finished:v1', { gridSize: `${grid.width}x${grid.height}`, mode: soloMode(grid) }, seconds);
 }
