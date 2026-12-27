@@ -87,7 +87,9 @@ describe('localStorageTheme', () => {
 
   it('gives the same result before first paint as at run time', () => {
     const html = readFileSync(resolve(__dirname, '../index.html'), 'utf8');
-    const script = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? '';
+    const page = new DOMParser().parseFromString(html, 'text/html');
+    const script = page.querySelector('script:not([src])')?.textContent ?? '';
+    expect(script).not.toBe('');
     expect(html.indexOf('name="theme-color"')).toBeLessThan(html.indexOf('<script>'));
     for (const stored of ['', 'auto', 'toString', 'clair', 'sombre', 'heure', 'matin', 'apresMidi', 'soir', 'nuit']) {
       window.localStorage.setItem(KEY, stored);
