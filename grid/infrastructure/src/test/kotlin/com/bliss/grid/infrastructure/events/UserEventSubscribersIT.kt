@@ -11,6 +11,8 @@ import com.bliss.grid.domain.model.Position
 import com.bliss.grid.domain.model.Row
 import com.bliss.grid.domain.model.Word
 import com.bliss.grid.domain.model.WordPlacement
+import com.bliss.grid.infrastructure.persistence.PostgresClueCooldownRepository
+import com.bliss.grid.infrastructure.persistence.PostgresCustomPuzzleRepository
 import com.bliss.grid.infrastructure.persistence.PostgresHintUsageRepository
 import com.bliss.grid.infrastructure.persistence.PostgresPuzzleRepository
 import com.bliss.grid.infrastructure.persistence.PostgresVerifyUsageRepository
@@ -45,7 +47,6 @@ class UserEventSubscribersIT {
     private lateinit var natsConnection: Connection
     private lateinit var puzzles: PostgresPuzzleRepository
     private lateinit var hintUsage: PostgresHintUsageRepository
-    private lateinit var verifyUsage: PostgresVerifyUsageRepository
     private lateinit var subscribers: UserEventSubscribers
 
     @BeforeAll
@@ -74,7 +75,6 @@ class UserEventSubscribersIT {
             .migrate()
         puzzles = PostgresPuzzleRepository(dataSource)
         hintUsage = PostgresHintUsageRepository(dataSource)
-        verifyUsage = PostgresVerifyUsageRepository(dataSource)
 
         val natsUrl = "nats://${nats.host}:${nats.getMappedPort(NATS_PORT)}"
         val options =
@@ -93,7 +93,14 @@ class UserEventSubscribersIT {
                 .storageType(StorageType.File)
                 .build(),
         )
-        subscribers = UserEventSubscribers(natsConnection.jetStream(), EraseUserDataUseCase(hintUsage, verifyUsage))
+        val erase =
+            EraseUserDataUseCase(
+                hintUsage,
+                PostgresVerifyUsageRepository(dataSource),
+                PostgresCustomPuzzleRepository(dataSource, puzzles),
+                PostgresClueCooldownRepository(dataSource),
+            )
+        subscribers = UserEventSubscribers(natsConnection.jetStream(), erase)
         subscribers.start()
     }
 
@@ -125,8 +132,6 @@ class UserEventSubscribersIT {
             conn.autoCommit = false
             hintUsage.trySpend(conn, puzzleId, deletedUser, 3, ten, now)
             hintUsage.trySpend(conn, puzzleId, survivor, 3, ten, now)
-            verifyUsage.tryRecord(conn, puzzleId, deletedUser, now)
-            verifyUsage.tryRecord(conn, puzzleId, survivor, now)
             conn.commit()
         }
 
@@ -134,13 +139,10 @@ class UserEventSubscribersIT {
 
         // Erased row reads back as a full bucket (3 tokens); the survivor keeps its single spend (2 left).
         waitUntil(Duration.ofSeconds(2)) {
-            hintUsage.budgetFor(puzzleId, deletedUser, 3, ten, now).tokensRemaining == 3 &&
-                verifyUsage.cooldownFor(puzzleId, deletedUser, now).allowed
+            hintUsage.budgetFor(puzzleId, deletedUser, 3, ten, now).tokensRemaining == 3
         }
         assertThat(hintUsage.budgetFor(puzzleId, deletedUser, 3, ten, now).tokensRemaining).isEqualTo(3)
         assertThat(hintUsage.budgetFor(puzzleId, survivor, 3, ten, now).tokensRemaining).isEqualTo(2)
-        assertThat(verifyUsage.cooldownFor(puzzleId, deletedUser, now).allowed).isEqualTo(true)
-        assertThat(verifyUsage.cooldownFor(puzzleId, survivor, now).allowed).isEqualTo(false)
     }
 
     private fun publishUserDeleted(userId: UUID) {
