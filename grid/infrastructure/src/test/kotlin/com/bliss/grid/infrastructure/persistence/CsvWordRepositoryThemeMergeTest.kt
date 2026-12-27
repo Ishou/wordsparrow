@@ -67,4 +67,23 @@ class CsvWordRepositoryThemeMergeTest {
         assertThat(steak.pos).isEqualTo("nom")
         assertThat(steak.clues.map { it.theme }).containsExactly(null, Themes.PLAYFUL)
     }
+
+    @Test
+    fun `an abbreviation without a theme counts as a sigle, so the per-grid cap reaches it`(
+        @TempDir dir: Path,
+    ) {
+        val header = "word,language,length,frequency,difficulty,clue,source,source_license,pos,lemma"
+        val rows =
+            listOf("pl" to "sigle", "cg" to "abr", "or" to "nom").map { (word, pos) ->
+                "$word,fr,2,100000,,Clue,bliss,CC0-1.0,$pos,$word"
+            }
+        Files.writeString(
+            Files.createDirectories(dir.resolve("words")).resolve("words-fr.csv"),
+            (listOf(header) + rows).joinToString("\n", postfix = "\n"),
+        )
+
+        val themes = CsvWordRepository.frenchFromDir(dir).findByLength(2).associate { it.text to it.clues.single().theme }
+
+        assertThat(themes).isEqualTo(mapOf("PL" to Themes.SIGLE, "CG" to Themes.SIGLE, "OR" to null))
+    }
 }
