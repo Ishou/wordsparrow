@@ -348,6 +348,8 @@ ADR-0126  identity/api/openapi.yaml                  Progress list takes cursor/
 ADR-0126  identity/infrastructure/**                 Progress caps: 32 MiB and 10,000 grids per account, size checked on every write; payload stays opaque
 ADR-0127  grid/infrastructure/src/main/kotlin/com/bliss/grid/infrastructure/persistence/CsvWordRepository.kt  Lemmas listed in the private words/rare-lemmas.txt tag all their forms with the `rare` theme; accents compared as written
 ADR-0127  grid/domain/src/main/kotlin/com/bliss/grid/domain/generation/GridConstraints.kt  At most one rare word per grid (DEFAULT_THEME_LIMITS)
+ADR-0128  grid/api/src/main/kotlin/com/bliss/grid/api/routes/PuzzleRoute.kt  Custom solo grids: creation needs `grilles:generate`; check-word only for the owner of a custom grid created with confirmation, else 404; an unknown id generates only for a service-token caller
+ADR-0128  game/infrastructure/src/main/kotlin/com/bliss/game/infrastructure/HttpPuzzleProvider.kt  Sends the service token when asking grid for a puzzle
 ADR-0106  terraform/k8s/providers/hetzner/server.tf              `fip_holder = count.index == 0` gates the DNAT + `bliss.io/fip-holder` label to worker[0]. (The "non-holders must alias NO FIP" rule is amended by ADR-0112: each non-holder now aliases its OWN assigned egress FIP — safe because the black hole only happened when the SHARED ingress FIP was aliased on a non-assigned node. DNAT/label stay holder-only.)
 ADR-0106  terraform/k8s/providers/hetzner/cloud-init/worker.yaml.tftpl  `bliss.io/fip-holder=true` node-label set only when `fip_holder` is true
 ADR-0106  terraform/k8s/providers/hetzner/floating-ip.tf          FIP assignment is worker[0] specifically, not "the worker node" — worker_count can be >1 (ADR-0101 R1)
