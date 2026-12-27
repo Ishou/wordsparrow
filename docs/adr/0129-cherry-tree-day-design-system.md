@@ -1,0 +1,134 @@
+# ADR-0129: Cherry-tree day — design system, ambiences and home hub
+
+## Status
+
+Accepted. Amends ADR-0072 (palette, shapes), ADR-0086 (player colours) and
+ADR-0088 (night values, theme setting).
+
+## Context
+
+The site gained modes and pages faster than it gained character: the daily
+grid, custom grids, multiplayer games and started grids compete on the home
+page, and a navigation bar carries two destinations. Colours are chosen screen
+by screen, and the dark theme is one flat green. The redesign (issue #1843)
+needs shared rules before any screen changes.
+
+## Decision
+
+### 1. One idea: a day in the cherry tree
+
+The sky tells the hour, the tree keeps the trace of the grids played, and paper
+stays light for reading and writing. The branch, the flowers and the bird are
+decoration: never focusable, never the only carrier of information.
+
+### 2. Colour families
+
+| Family | Stops |
+|---|---|
+| Plumage | 50 `#FDF1F5` · 100 `#F9DCE5` · 300 `#EFA3BA` · 500 `#D45D83` · 600 `#BE4970` · 800 `#7A2444` |
+| Feuillage | 50 `#EFF8F2` · 100 `#DDF0E5` · 200 `#C4E5D3` · 400 `#7FB59B` · 600 `#35705A` · 800 `#214B40` |
+| Pollen | 50 `#FEF8E6` · 100 `#FAEBBE` · 300 `#F2CF6E` · 500 `#E0AC36` · 700 `#7D5A0F` · 800 `#4A3D0C` |
+| Ciel | 50 `#EEF7FB` · 100 `#D9ECF6` · 300 `#A9D3EC` · 500 `#5FA3D3` · 700 `#2B6793` · 800 `#1F3550` |
+| Crépuscule | 50 `#F3F1F9` · 100 `#E1DDF0` · 300 `#ABA2CF` · 600 `#665688` · 800 `#3B315A` · 900 `#221D3B` |
+| Papier | 0 `#FFFDF8` · 100 `#F8F3E6` · 200 `#EDE6D2` · 400 `#B9AF95` · 700 `#5F5A42` · 800 `#4C4824` |
+
+One colour, one meaning: pink acts and marks what was played, pollen is the
+daily grid and subscriber content, green is custom grids and checking, violet is
+multiplayer, blue is joining with a code.
+
+### 3. Roles, not colours
+
+Screens ask for a role; no screen picks a colour itself.
+
+| Role | Day | Night | Used for |
+|---|---|---|---|
+| background | `#D0E9DB` | `#1B2440` | behind everything |
+| surface | `#FFFFFF` | `#2A3556` | cards, sheets |
+| soft surface | `#F8F3E6` | `#35426A` | quiet buttons, fields |
+| text | `#214B40` | `#FBF6E9` | titles, content |
+| secondary text | `#4C4824` | `#C9D2E6` | details |
+| line | `#DDF0E5` | `#3D4A70` | separators |
+| action / on action | `#BE4970` / `#FFFFFF` | `#EFA3BA` / `#3A1226` | main button, progress |
+| soft action | `#F9DCE5` | `#6A4568` | current word |
+| check / on check | `#35705A` / `#FFFFFF` | `#7FC2A3` / `#10291F` | confirm |
+| marker / on marker | `#F2CF6E` / `#3A2F08` | same | daily grid, subscribers |
+| error / soft error | `#A8391F` / `#FBE4DB` | `#FFB09B` / `#5A2B2B` | message, wrong letter |
+| focus | `#1F3550` | `#F2CF6E` | keyboard outline |
+
+The lowest text contrast in this table is 4.8 by day and 6.6 at night.
+Existing `ws.*` names stay while screens still use them; their values move to
+this table.
+
+### 4. Four ambiences, two sets of roles
+
+| Ambience | Hours | Sky | Background | Roles |
+|---|---|---|---|---|
+| Matin | 5–12 | `#FBE3C4 #FCEFD8 #DCEFE1` | `#F6F0DC #D3E8D6` | day |
+| Après-midi | 12–18 | `#8CC1E8 #B4D9EF #DDEFF2` | `#CDE9DA #BBE0CD` | day |
+| Soir | 18–22 | `#E79C6E #D98A8E #665688` | `#F0E0E0 #DAD2E4` | day |
+| Nuit | 22–5 | `#1F3550 #2B2742` | `#1F3550 #221D3B` | night |
+
+An ambience changes only the sky and the background, so components keep two
+versions to maintain. `data-theme` keeps selecting the roles; `data-ambiance`
+selects sky and background. Both are set before first paint.
+
+- The setting is « Selon l'heure » (default) or one fixed ambience, stored under
+  `bliss.theme`.
+- A stored `sombre` reads as Nuit and a stored `clair` as Après-midi, so a past
+  choice is kept. Anything else reads as « Selon l'heure ».
+- The hour is the device's. The operating-system scheme is still not consulted.
+- The ambience never changes while a grid is open; it updates on the next screen.
+- The greeting follows the real hour, whatever the ambience.
+
+### 5. Type, shape, motion
+
+Fredoka for titles and grid letters, Nunito for the interface, Hanken Grotesk
+inside clue cells. Spacing 4, 8, 12, 16, 24, 32, 48. Radii 10 (cell, key),
+16 (button), 22 (card), 30 (sky). Motion 120 ms (press), 220 ms (page, sheet),
+420 ms (a flower opens), 1.6 s once (a finished grid). Under
+`prefers-reduced-motion` everything appears without moving. Icons are Phosphor:
+filled for a mode, outlined for a tool.
+
+### 6. The home page is the hub
+
+There is no navigation bar in the target design. Home leads everywhere; other
+pages have a back button. The bar leaves each page when that page is redesigned.
+The privacy, legal, terms and help links stay visible on the home page.
+
+### 7. Player colours
+
+Eight fixed colours, one per seat, replace the hue derived from the player:
+`#A5CB7C #FBE27F #8FCBEF #E0B3F2 #FBB887 #BDF6DC #B0B6C6 #CDBB93`, with
+`#214B40` as ink. Pink is reserved for the current word. Every player sees the
+same colour for the same seat. It ships with the multiplayer screens.
+
+### 8. Accessibility (ADR-0050)
+
+- Touch targets are at least 44 px; for a switch, the whole row.
+- State never relies on colour alone: a finished day is a flower, a started one
+  a ring, a confirmed letter carries a leaf, a wrong one a cross.
+- One known gap: in a multiplayer grid, letters show their author by colour
+  only. The later work on the grid has to settle it.
+
+### 9. Order of release
+
+Colours, ambiences and home; `/grilles`; account and settings; subscription and
+multiplayer; the play screen last. The grid keeps its present look and loses no
+room.
+
+## Alternatives
+
+- **A dark or light choice only.** Rejected: it keeps the look flat and asks
+  the player to choose something the hour already says.
+- **Four full colour sets.** Rejected: twice the pairs to verify for contrast
+  with little visible gain, since cards and grid look alike in the three light
+  ambiences.
+- **Keep the navigation bar.** Rejected: with two destinations it takes room
+  without helping.
+
+## Consequences
+
+- Players who never chose a theme see a dark site from 22:00 to 05:00.
+- Until every screen is redesigned, new colours coexist with old layouts.
+- Every colour pair keeps two values, checked for WCAG AA by the a11y suite.
+- No server, schema or authorization change; no threat-model impact.
