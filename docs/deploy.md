@@ -768,7 +768,12 @@ Secret in the `wordsparrow` namespace (creation one-liner in
 continues, and a purge HTTP failure logs `edge_purge_failed` without
 failing the Job (staleness is bounded by the until-midnight edge TTL).
 
-**Trigger a regeneration** (fresh UUID per date, ADR-0081) by
+**Replace today's or upcoming grids** with the `Regenerate Dailies (k8s)`
+workflow: pick the first day and the number of days. It runs the nightly job's
+own image and settings. Each replaced grid gets a new id, so players lose their
+progress on a day they have already started.
+
+**Replace past grids** (fresh UUID per date, ADR-0081) from a terminal, by
 materializing the one-off Job from the chart — never commit
 `regenerateDailies.enabled: true`:
 
