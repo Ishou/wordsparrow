@@ -40,7 +40,9 @@ subscription ends (ADR-0080).
 
 The clue cooldown of ADR-0031 gains a third kind of bucket for these grids, keyed
 by the owner's user id, so one custom grid does not repeat the clues of the last.
-The session and daily buckets are unchanged.
+The session and daily buckets are unchanged. This bucket shares `ClueCooldownRepository`'s
+bare `bucketId: UUID` with the session bucket, so it inherits the same
+unauthenticated-collision exposure as the daily sentinel — see Threat model.
 
 ### 2. Word confirmation is served only for a custom grid that asked for it
 
@@ -89,7 +91,14 @@ Their clue-cooldown bucket (§1) goes too.
 
 **Accepted.** An owner can brute-force their own confirmed grid. Capability reads
 may be stale for the length of the session cache, so a just-ended subscription
-can still create a grid during that window. Multiplayer rules are unchanged.
+can still create a grid during that window. Multiplayer rules are unchanged. A
+caller who knows another account's user id can present it as `X-Session-Id` on
+the existing unauthenticated puzzle-generation path and pollute that account's
+custom-grid clue-cooldown bucket (§1): ADR-0031's route-layer guard rejects only
+the `DAILY_SCOPE_ID` sentinel, not an arbitrary user id, because
+`ClueCooldownRepository` has no notion of bucket "kind." The blast radius is
+repeated clues on that one account's own custom grids — no data exposed, and
+the session and daily buckets are untouched.
 
 ## Alternatives considered
 
