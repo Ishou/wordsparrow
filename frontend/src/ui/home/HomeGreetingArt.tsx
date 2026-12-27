@@ -50,7 +50,7 @@ export function moonPhase(date: Date): number {
 }
 
 // SVG path of the LIT portion of a moon of radius R at the given phase (0=new..0.5=full..1=new).
-function litPath(R: number, phase: number): string {
+export function litPath(R: number, phase: number): string {
   const f = (1 - Math.cos(2 * Math.PI * phase)) / 2;
   const waxing = phase < 0.5;
   const rx = (R * Math.abs(2 * f - 1)).toFixed(2);
@@ -153,7 +153,7 @@ function Moon({ t, night, phase }: Body & { readonly night?: boolean; readonly p
 }
 
 // `p` prefix keeps SVG symbol ids unique when multiple banners coexist in the same document.
-function Defs({ p }: { readonly p: string }): ReactElement {
+export function Defs({ p }: { readonly p: string }): ReactElement {
   return (
     <defs>
       <symbol id={`${p}bird`} viewBox="0 0 64 64">
