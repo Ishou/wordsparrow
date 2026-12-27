@@ -21,6 +21,7 @@ import com.bliss.grid.application.correction.CorrectionRepository
 import com.bliss.grid.application.correction.ListWordCluesUseCase
 import com.bliss.grid.application.correction.RecordCorrectionUseCase
 import com.bliss.grid.application.correction.ReverseCorrectionUseCase
+import com.bliss.grid.application.puzzle.CheckCustomWordUseCase
 import com.bliss.grid.application.puzzle.CreateCustomPuzzleUseCase
 import com.bliss.grid.application.puzzle.CustomPuzzleRepository
 import com.bliss.grid.application.puzzle.DailyPuzzleSelector
@@ -379,6 +380,7 @@ fun Application.module() {
         )
         customPuzzles(
             createCustomPuzzle,
+            CheckCustomWordUseCase(customPuzzleRepository, validateWord),
             customPuzzleRepository,
             cookieVerifier,
         )

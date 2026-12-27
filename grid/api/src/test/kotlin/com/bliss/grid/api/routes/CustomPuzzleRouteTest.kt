@@ -1,11 +1,14 @@
 package com.bliss.grid.api.routes
 
 import assertk.assertThat
+import assertk.assertions.contains
+import assertk.assertions.doesNotContain
 import assertk.assertions.hasSize
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
 import com.bliss.grid.api.TestCorpus
 import com.bliss.grid.application.auth.WhoAmI
+import com.bliss.grid.application.puzzle.CheckCustomWordUseCase
 import com.bliss.grid.application.puzzle.CreateCustomPuzzleUseCase
 import com.bliss.grid.application.puzzle.GeneratePuzzleUseCase
 import com.bliss.grid.application.puzzle.LoadOrGeneratePuzzleUseCase
@@ -77,6 +80,7 @@ class CustomPuzzleRouteTest {
                 )
                 customPuzzles(
                     CreateCustomPuzzleUseCase(generator, custom, coordinator, UUID::randomUUID),
+                    CheckCustomWordUseCase(custom, validateWord),
                     custom,
                     verifier,
                 )
@@ -101,6 +105,16 @@ class CustomPuzzleRouteTest {
     }
 
     private val JsonObject.id get() = getValue("id").jsonPrimitive.content
+
+    private fun firstWord(id: String): String =
+        puzzles
+            .get(UUID.fromString(id))!!
+            .grid.placements
+            .first()
+            .letterPositions()
+            .joinToString(",", """{"cells":[""", "]}") { (at, letter) ->
+                """{"row":${at.row.value},"column":${at.column.value},"letter":"$letter"}"""
+            }
 
     @Test
     fun `a subscriber gets a grid of the requested size that reads back with its setting`() =
@@ -135,7 +149,7 @@ class CustomPuzzleRouteTest {
         }
 
     @Test
-    fun `a former subscriber still lists and reads started grids`() {
+    fun `a former subscriber still lists, reads and gets words confirmed on started grids`() {
         var id = ""
         testApplication {
             mount(subscriber)
@@ -151,16 +165,32 @@ class CustomPuzzleRouteTest {
                     .getValue("items")
                     .jsonArray
             assertThat(items.map { it.jsonObject.id }).isEqualTo(listOf(id))
-            assertThat(client.get("/v1/puzzles/$id").status).isEqualTo(HttpStatusCode.OK)
+            assertThat(postJson("/v1/puzzles/$id/check-word", firstWord(id)).bodyAsText()).isEqualTo("""{"correct":true}""")
         }
     }
 
     @Test
-    fun `an ordinary grid carries no custom setting`() =
+    fun `check-word refuses a grid without confirmation and any ordinary grid with the same 404`() =
         testApplication {
             mount(subscriber)
+            val silent = create(confirmWords = false).id
             val ordinary = UUID.randomUUID()
-            val reread = Json.parseToJsonElement(client.get("/v1/puzzles/$ordinary").bodyAsText()).jsonObject
-            assertThat(reread["custom"]).isNull()
+            puzzles.getOrCompute(ordinary) { puzzles.get(UUID.fromString(silent)) }
+
+            for (id in listOf(silent, ordinary.toString())) {
+                val response = postJson("/v1/puzzles/$id/check-word", firstWord(id))
+                assertThat(response.status).isEqualTo(HttpStatusCode.NotFound)
+                assertThat(response.bodyAsText()).contains("puzzle-not-found")
+                assertThat(response.bodyAsText()).doesNotContain("correct")
+            }
+            assertThat(Json.parseToJsonElement(client.get("/v1/puzzles/$ordinary").bodyAsText()).jsonObject["custom"]).isNull()
+        }
+
+    @Test
+    fun `check-word needs a session`() =
+        testApplication {
+            mount(null)
+            assertThat(postJson("/v1/puzzles/${UUID.randomUUID()}/check-word", """{"cells":[]}""").status)
+                .isEqualTo(HttpStatusCode.Unauthorized)
         }
 }

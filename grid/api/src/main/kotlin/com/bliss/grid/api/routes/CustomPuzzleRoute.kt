@@ -5,12 +5,17 @@ import com.bliss.grid.api.dto.CreateCustomPuzzleRequest
 import com.bliss.grid.api.dto.CustomPuzzleSettingsDto
 import com.bliss.grid.api.dto.CustomPuzzleSummaryDto
 import com.bliss.grid.api.dto.ListCustomPuzzlesResponseDto
+import com.bliss.grid.api.dto.ValidateWordRequest
+import com.bliss.grid.api.dto.ValidateWordResult
 import com.bliss.grid.api.mapper.GridToPuzzleMapper
 import com.bliss.grid.application.auth.CookieVerifier
 import com.bliss.grid.application.auth.WhoAmI
+import com.bliss.grid.application.puzzle.CheckCustomWordUseCase
 import com.bliss.grid.application.puzzle.CreateCustomPuzzleOutcome
 import com.bliss.grid.application.puzzle.CreateCustomPuzzleUseCase
 import com.bliss.grid.application.puzzle.CustomPuzzleRepository
+import com.bliss.grid.application.puzzle.FilledCellInput
+import com.bliss.grid.application.puzzle.ValidateWordOutcome
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
@@ -33,6 +38,7 @@ private const val GENERATION_IN_PROGRESS_TYPE: String = "https://bliss.example/e
 /** Custom solo grids (ADR-0128): creation needs the capability, everything else only a session. */
 fun Route.customPuzzles(
     createCustomPuzzle: CreateCustomPuzzleUseCase,
+    checkCustomWord: CheckCustomWordUseCase,
     customPuzzles: CustomPuzzleRepository,
     cookieVerifier: CookieVerifier,
     mapper: GridToPuzzleMapper = GridToPuzzleMapper(),
@@ -115,6 +121,40 @@ fun Route.customPuzzles(
                 },
             ),
         )
+    }
+
+    post("/v1/puzzles/{puzzleId}/check-word") {
+        val caller = call.requireSession(cookieVerifier) ?: return@post
+        val rawId = call.parameters["puzzleId"].orEmpty()
+        val puzzleId =
+            parseUuid(rawId) ?: run {
+                call.respondProblem(
+                    status = HttpStatusCode.BadRequest,
+                    title = "Identifiant de grille invalide",
+                    type = INVALID_PUZZLE_ID_TYPE,
+                    detail = "Le paramètre puzzleId doit être un UUID, reçu : '$rawId'.",
+                )
+                return@post
+            }
+        val body = call.receiveOrProblem<ValidateWordRequest>() ?: return@post
+        val inputs = body.cells.map { FilledCellInput(it.row, it.column, it.letter) }
+        when (val outcome = withContext(Dispatchers.IO) { checkCustomWord.execute(puzzleId, caller.userId, inputs) }) {
+            is ValidateWordOutcome.Result -> call.respond(ValidateWordResult(correct = outcome.correct))
+            is ValidateWordOutcome.PuzzleNotFound ->
+                call.respondProblem(
+                    status = HttpStatusCode.NotFound,
+                    title = "Grille introuvable",
+                    type = PUZZLE_NOT_FOUND_TYPE,
+                    detail = "Aucune grille pour l'identifiant '$puzzleId'.",
+                )
+            is ValidateWordOutcome.RequestInvalid ->
+                call.respondProblem(
+                    status = HttpStatusCode.BadRequest,
+                    title = "Requête de validation invalide",
+                    type = INVALID_VALIDATE_REQUEST_TYPE,
+                    detail = outcome.reason,
+                )
+        }
     }
 }
 
