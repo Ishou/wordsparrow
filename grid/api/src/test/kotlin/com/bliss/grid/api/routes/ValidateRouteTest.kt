@@ -26,7 +26,7 @@ class ValidateRouteTest {
     fun `responds 200 with solved=false when body is empty`() =
         testApplication {
             application { module() }
-            client.get("/v1/puzzles/$puzzleId")
+            client.getPuzzleAsGame(puzzleId)
 
             val response =
                 client.post("/v1/puzzles/$puzzleId/validate") {
@@ -59,7 +59,7 @@ class ValidateRouteTest {
     fun `responds 400 invalid-validate-request when letter is not single uppercase A-Z`() =
         testApplication {
             application { module() }
-            client.get("/v1/puzzles/$puzzleId")
+            client.getPuzzleAsGame(puzzleId)
 
             val response =
                 client.post("/v1/puzzles/$puzzleId/validate") {

@@ -185,7 +185,7 @@ class CustomPuzzleRouteTest {
                 assertThat(response.bodyAsText()).contains("puzzle-not-found")
                 assertThat(response.bodyAsText()).doesNotContain("correct")
             }
-            assertThat(Json.parseToJsonElement(client.get("/v1/puzzles/$ordinary").bodyAsText()).jsonObject["custom"]).isNull()
+            assertThat(Json.parseToJsonElement(client.getPuzzleAsGame("$ordinary").bodyAsText()).jsonObject["custom"]).isNull()
         }
 
     @Test
