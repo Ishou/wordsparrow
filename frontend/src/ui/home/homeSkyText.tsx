@@ -41,7 +41,7 @@ function mainAction({ today, action, catchUp, retryToday }: HomeModel): ReactNod
 /** What the sky says, and the one thing its button does. */
 export function skyText(model: HomeModel, now: Date): SkyText {
   const { today, action } = model;
-  const hello = greetingForBucket(bucketForHour(now.getHours())).hi;
+  const hello = greetingForBucket(bucketForHour(now.getHours()));
   if (model.isNewPlayer !== false) {
     const playable = today.status === 'loading' || today.status === 'none';
     return { title: t('home.title.first'), lead: t('home.lead.first'), action: playable ? <PlayToday label={t('home.play.cta.first')} /> : mainAction(model) };

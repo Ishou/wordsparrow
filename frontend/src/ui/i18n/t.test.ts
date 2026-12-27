@@ -4,7 +4,7 @@ import { interpolate, t, type MessageKey } from './t';
 
 describe('t() accessor', () => {
   it('returns a static message', () => {
-    expect(t('home.previous.label')).toBe('Grilles précédentes');
+    expect(t('home.week.title')).toBe('Cette semaine');
   });
 
   it('interpolates {{params}}', () => {
