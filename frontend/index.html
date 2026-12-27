@@ -12,7 +12,7 @@
     <link rel="preconnect" href="https://api.wordsparrow.io" crossorigin />
     <link rel="preconnect" href="https://auth.wordsparrow.io" crossorigin="use-credentials" />
     <script>
-      // A device with progress holds back the newcomer's words of the prerendered home; a failed or slow start shows them.
+      // A device with progress or a known account holds back the newcomer's words of the prerendered home; a failed or slow start shows them.
       (function () {
         if (location.pathname !== '/') return;
         var known = false;
