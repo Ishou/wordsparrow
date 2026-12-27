@@ -20,6 +20,7 @@ import { Route as ConditionsAbonnementRoute } from './routes/conditions-abonneme
 import { Route as DailyGridRoute } from './routes/mots-fleches.$date';
 import { Route as AProposRoute } from './routes/a-propos';
 import { Route as LobbyRoute } from './routes/lobby.$lobbyId';
+import { Route as JoinCodeEntryRoute } from './routes/join';
 import { Route as JoinRoute } from './routes/join.$code';
 import { Route as DesignSystemRoute } from './routes/design-system';
 import { Route as LockupRoute } from './routes/lockup';
@@ -68,7 +69,7 @@ export function createAppRouter({ context, multiplayer, emailAuth }: CreateAppRo
     GrilleRedirectRoute,
     MenuRedirectRoute,
     PrivacyRedirectRoute,
-    ...(multiplayer ? [LobbyRoute, JoinRoute] : []),
+    ...(multiplayer ? [LobbyRoute, JoinCodeEntryRoute, JoinRoute] : []),
     ...(emailAuth ? [ConnexionRoute] : []),
     ...(import.meta.env.DEV ? [DesignSystemRoute, LockupRoute] : []),
   ];

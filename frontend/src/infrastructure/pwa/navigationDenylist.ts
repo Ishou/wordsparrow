@@ -5,6 +5,7 @@ export const PRERENDERED_ROUTE_PATHS = [
   '/grilles/a-finir',
   '/grilles/multijoueur',
   '/sur-mesure',
+  '/join',
   '/aide',
   '/mentions-legales',
   '/confidentialite',

@@ -56,3 +56,12 @@ export function extractLobbyCode(raw: string): string {
   if (match != null) return normaliseLobbyCode(match[1]);
   return normaliseLobbyCode(raw);
 }
+
+/** The code held by a pasted link or by nothing-but-a-code text, else null: filtering any other link would invent a code from its letters. */
+export function readPastedLobbyCode(raw: string): string | null {
+  const text = raw.trim();
+  const code = extractLobbyCode(text);
+  if (!LOBBY_CODE_PATTERN.test(code)) return null;
+  const bare = text.replace(/[\s-]/g, '').toUpperCase();
+  return /\/join\//i.test(text) || bare === code ? code : null;
+}
