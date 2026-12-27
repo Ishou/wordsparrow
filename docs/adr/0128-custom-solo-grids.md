@@ -38,6 +38,10 @@ device. Letters travel through the existing progress sync, keyed by puzzle id
 session, not for the capability: a started grid stays playable once the
 subscription ends (ADR-0080).
 
+The clue cooldown of ADR-0031 gains a third kind of bucket for these grids, keyed
+by the owner's user id, so one custom grid does not repeat the clues of the last.
+The session and daily buckets are unchanged.
+
 ### 2. Word confirmation is served only for a custom grid that asked for it
 
 `POST /v1/puzzles/{id}/check-word` answers one bit, `correct`, for the cells of
@@ -65,6 +69,7 @@ In the other order, multiplayer games could not start.
 ### 4. Account deletion removes the owner's custom grids
 
 Unlike a daily, a custom grid is tied to one account, so it goes with it.
+Their clue-cooldown bucket (§1) goes too.
 
 ## Threat model
 
