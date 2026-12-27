@@ -198,6 +198,8 @@ export default defineConfig({
         // a light cream surface still wants a near-black-with-warmth
         // shadow rather than a tinted one.
         floating: { value: '0 2px 4px rgba(10, 10, 12, 0.6)' },
+        // Cards of the redesigned screens (ADR-0129).
+        wsCard: { value: '0 6px 18px -8px rgba(33, 75, 64, 0.28)' },
       },
     },
     semanticTokens: {
