@@ -41,7 +41,7 @@ const emptyStore: SoloEntriesStore = {
 };
 
 const authClient: AuthClient = {
-  whoami: () => Promise.resolve(null),
+  whoami: () => Promise.resolve({ userId: 'u-1', displayName: 'Lapin 1', role: 'player', capabilities: [] }),
   getMe: vi.fn(),
   updateMe: vi.fn(),
   deleteMe: vi.fn(),
@@ -85,8 +85,8 @@ describe('home daily date label', () => {
     renderHome();
 
     await waitFor(() => {
-      expect(screen.getByText('Mardi 30 juin')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Mardi 30 juin');
     });
-    expect(screen.queryByText('Mercredi 1 juillet')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Mardi 30 juin \(aujourd’hui\)/ })).toBeInTheDocument();
   });
 });

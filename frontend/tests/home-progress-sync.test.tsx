@@ -90,9 +90,7 @@ function renderHome(opts: {
   return render(<RouterProvider router={router} />);
 }
 
-// The day-dot button renders the day-of-month as its only text; that's unambiguous among page buttons.
-const DAY_NUM = String(new Date(`${TODAY}T00:00:00Z`).getUTCDate());
-const todayCell = () => screen.getAllByRole('button').find((b) => b.textContent === DAY_NUM)!;
+const todayCell = () => screen.getByRole('link', { name: /aujourd’hui/ });
 
 beforeEach(() => {
   vi.setSystemTime(new Date(`${TODAY}T00:00:00.000Z`));
@@ -108,7 +106,7 @@ describe('Home — cross-device progress sync', () => {
     const service = fakeProgressSync();
     renderHome({ authed: true, store, service });
     // today's dot: 0 locked → untouched; aria has no "terminée".
-    await waitFor(() => expect(todayCell()).toBeTruthy());
+    await screen.findByRole('link', { name: /aujourd’hui/ });
     expect(todayCell().getAttribute('aria-label')).not.toMatch(/terminée/i);
 
     // Simulate a merge that fully solved today's grid on another device.
