@@ -73,6 +73,60 @@ const fitsAcross = ({ span, width }: Fit): boolean => span.scrollWidth <= width 
 const fitsOwnBox = (fits: readonly Fit[]): boolean[] =>
   fits.map((fit) => fit.span.scrollHeight <= fit.height + 0.5 && fitsAcross(fit));
 
+const LINKING_WORDS = new Set(
+  'à a y le la les un une des du de en et ou où au aux par sur sous se ne il on ce sa son ses pour dans sans chez'.split(' '),
+);
+// A clue may shrink to this share of its size, but not below READABLE_PX, to avoid an awkward line break.
+const TIDY_FLOOR = 0.7;
+const READABLE_PX = 9;
+const SHORTEST_CUT_WORD = 8;
+
+/** Whether a long word is cut in two, or a word such as « à » sits alone on a line. */
+function breaksAwkwardly(span: HTMLElement): boolean {
+  const text = span.firstChild;
+  const words = [...(text?.textContent ?? '').matchAll(/\S+/g)].map(({ 0: word, index }) => ({
+    index,
+    end: index + word.length,
+    linking: LINKING_WORDS.has(word.toLowerCase()),
+    cuttable: word.length >= SHORTEST_CUT_WORD && !word.includes('-'),
+  }));
+  if (!text || !words.some(({ linking, cuttable }) => cuttable || (linking && words.length > 1))) return false;
+  const lines = words.map(({ index, end }) => {
+    const range = document.createRange();
+    range.setStart(text, index);
+    range.setEnd(text, end);
+    const rects = range.getClientRects();
+    return { first: rects[0]?.top, last: rects[rects.length - 1]?.top };
+  });
+  return words.some(({ linking, cuttable }, i) => {
+    const { first, last } = lines[i];
+    const alone = words.length > 1 && lines[i - 1]?.last !== first && lines[i + 1]?.first !== last;
+    return (cuttable && first !== last) || (linking && alone);
+  });
+}
+
+/** Raises each fit to its largest size, or a little less where that gives tidier lines. */
+function fitOwnBoxes(fits: readonly Fit[]): void {
+  search(fits, fitsOwnBox);
+  for (const fit of fits) fit.span.style.fontSize = `${sizeOf(fit.lo)}px`;
+  const awkward = fits.filter(({ span }) => breaksAwkwardly(span));
+  const smaller = awkward.map((fit): Fit => {
+    const px = Math.max(sizeOf(fit.lo) * TIDY_FLOOR, READABLE_PX);
+    // One rung under the smallest size allowed, so that size itself gets tried.
+    const floor = Math.min(fit.lo, Math.ceil((px - MIN_PX) / RUNG_PX) - 1);
+    return { ...fit, lo: floor, hi: fit.lo };
+  });
+  const floors = smaller.map(({ lo }) => lo);
+  search(smaller, (tried) => {
+    const fitting = fitsOwnBox(tried);
+    return tried.map(({ span }, i) => fitting[i] && !breaksAwkwardly(span));
+  });
+  // Still at the floor means no size in reach is tidier.
+  awkward.forEach((fit, i) => {
+    if (smaller[i].lo > floors[i]) fit.lo = smaller[i].lo;
+  });
+}
+
 const TOP_SHARE = '--top-share';
 // A smaller half would leave no room for its arrow tab.
 const MIN_SHARE = 0.35;
@@ -102,7 +156,7 @@ function setShare(cell: HTMLElement, share: number): void {
 
 function findShares(pairs: readonly Pair[]): void {
   const fits = pairs.flatMap(({ top, bottom }) => [top, bottom]);
-  search(fits, fitsOwnBox);
+  fitOwnBoxes(fits);
   const lopsided = pairs.filter(
     ({ top, bottom }) => sizeOf(Math.max(top.lo, bottom.lo)) >= UNEVEN * sizeOf(Math.min(top.lo, bottom.lo)),
   );
@@ -171,7 +225,7 @@ export function fitClues(asked: readonly HTMLElement[]): void {
     if (known !== undefined) apply(fit, known);
     return known === undefined;
   });
-  search(fits, fitsOwnBox);
+  fitOwnBoxes(fits);
   if (knownSizes.size > MAX_KNOWN_SIZES) knownSizes.clear();
   for (const fit of fits) {
     const size = sizeOf(fit.lo);

@@ -102,9 +102,11 @@ function Tab({ arrow, place }: { arrow: DefArrow; place: string }) {
   );
 }
 
-// Padding reserves room on the edges where this clue's tab(s) sit.
-function pad(right: boolean, bottom: boolean): string {
-  return `${bottom ? 3 : 5}px ${right ? 14 : 8}px ${bottom ? 11 : 5}px 7px`;
+// Padding reserves room on the edges where this clue's tab(s) sit; a shared cell has none to spare elsewhere.
+function pad(right: boolean, bottom: boolean, half?: 'top' | 'bottom'): string {
+  const top = half === 'bottom' ? 2 : half === 'top' || bottom ? 3 : 5;
+  const below = bottom ? 10 : half === 'top' ? 2 : 5;
+  return `${top}px ${right ? 12 : 5}px ${below}px 6px`;
 }
 
 export function DefCell({ clues, arrow = 'right', arrows, compoundClues, active = false, validated = false, onClick }: DefCellProps) {
@@ -142,11 +144,11 @@ export function DefCell({ clues, arrow = 'right', arrows, compoundClues, active 
       onClick={onClick}
       onMouseDown={onClick && ((e) => e.preventDefault())}
     >
-      <div className={cx(halfBox, topHalf)} {...groupProps(0)} style={{ padding: pad(exitsRight(a0), false) }}>
+      <div className={cx(halfBox, topHalf)} {...groupProps(0)} style={{ padding: pad(exitsRight(a0), false, 'top') }}>
         <Clue text={clues[0]} hideFromA11y={compoundClues?.[0]} />
       </div>
       <div className={divider} />
-      <div className={cx(halfBox, bottomHalf)} {...groupProps(1)} style={{ padding: pad(exitsRight(a1), true) }}>
+      <div className={cx(halfBox, bottomHalf)} {...groupProps(1)} style={{ padding: pad(exitsRight(a1), true, 'bottom') }}>
         <Clue text={clues[1]} hideFromA11y={compoundClues?.[1]} />
       </div>
       <Tab arrow={a0} place={exitsRight(a0) ? atRightTop : atBottom} />
