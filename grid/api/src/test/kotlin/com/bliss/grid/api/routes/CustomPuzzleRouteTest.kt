@@ -1,0 +1,166 @@
+package com.bliss.grid.api.routes
+
+import assertk.assertThat
+import assertk.assertions.hasSize
+import assertk.assertions.isEqualTo
+import assertk.assertions.isNull
+import com.bliss.grid.api.TestCorpus
+import com.bliss.grid.application.auth.WhoAmI
+import com.bliss.grid.application.puzzle.CreateCustomPuzzleUseCase
+import com.bliss.grid.application.puzzle.GeneratePuzzleUseCase
+import com.bliss.grid.application.puzzle.LoadOrGeneratePuzzleUseCase
+import com.bliss.grid.application.puzzle.ResolveWordUseCase
+import com.bliss.grid.application.puzzle.RevealCellHintUseCase
+import com.bliss.grid.application.puzzle.ValidatePuzzleUseCase
+import com.bliss.grid.application.puzzle.ValidateWordUseCase
+import com.bliss.grid.application.puzzle.VerifyGridUseCase
+import com.bliss.grid.application.puzzle.defaultPuzzleConstraints
+import com.bliss.grid.infrastructure.persistence.InMemoryCustomPuzzleRepository
+import com.bliss.grid.infrastructure.persistence.InMemoryHintUsageRepository
+import com.bliss.grid.infrastructure.persistence.InMemoryHintWriteCoordinator
+import com.bliss.grid.infrastructure.persistence.InMemoryPuzzleRepository
+import com.bliss.grid.infrastructure.persistence.InMemoryVerifyUsageRepository
+import io.ktor.client.request.cookie
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.application.install
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.routing.routing
+import io.ktor.server.testing.ApplicationTestBuilder
+import io.ktor.server.testing.testApplication
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.jupiter.api.Test
+import java.util.UUID
+
+/** Wire-path tests for custom solo grids (ADR-0128). */
+class CustomPuzzleRouteTest {
+    private val userId = UUID.randomUUID()
+    private val puzzles = InMemoryPuzzleRepository()
+    private val custom = InMemoryCustomPuzzleRepository(puzzles)
+    private val subscriber = WhoAmI(userId, "Colibri", setOf("grilles:generate"))
+    private val formerSubscriber = WhoAmI(userId, "Colibri", setOf("hint"))
+
+    private fun ApplicationTestBuilder.mount(who: WhoAmI?) {
+        application {
+            install(ContentNegotiation) { json(Json { explicitNulls = false }) }
+            val verifier = FakeCookieVerifier(who)
+            val coordinator = InMemoryHintWriteCoordinator()
+            val hints = InMemoryHintUsageRepository()
+            val verifyUsage = InMemoryVerifyUsageRepository()
+            val validateWord = ValidateWordUseCase(puzzles)
+            val generator = LoadOrGeneratePuzzleUseCase(puzzles, GeneratePuzzleUseCase(TestCorpus.load(), defaultPuzzleConstraints()))
+            routing {
+                puzzles(
+                    generator,
+                    RevealCellHintUseCase(puzzles, hints),
+                    ValidatePuzzleUseCase(puzzles),
+                    validateWord,
+                    ResolveWordUseCase(puzzles),
+                    VerifyGridUseCase(puzzles, verifyUsage),
+                    puzzles,
+                    hints,
+                    verifyUsage,
+                    coordinator,
+                    verifier,
+                    customPuzzles = custom,
+                )
+                customPuzzles(
+                    CreateCustomPuzzleUseCase(generator, custom, coordinator, UUID::randomUUID),
+                    custom,
+                    verifier,
+                )
+            }
+        }
+    }
+
+    private suspend fun ApplicationTestBuilder.postJson(
+        path: String,
+        body: String,
+    ): HttpResponse =
+        client.post(path) {
+            cookie("__Secure-ws_session", "c")
+            header(HttpHeaders.ContentType, "application/json")
+            setBody(body)
+        }
+
+    private suspend fun ApplicationTestBuilder.create(confirmWords: Boolean = true): JsonObject {
+        val response = postJson("/v1/puzzles/custom", """{"width":7,"height":7,"confirmWords":$confirmWords}""")
+        assertThat(response.status).isEqualTo(HttpStatusCode.Created)
+        return Json.parseToJsonElement(response.bodyAsText()).jsonObject
+    }
+
+    private val JsonObject.id get() = getValue("id").jsonPrimitive.content
+
+    @Test
+    fun `a subscriber gets a grid of the requested size that reads back with its setting`() =
+        testApplication {
+            mount(subscriber)
+            val created = create(confirmWords = true)
+            assertThat(created.getValue("width").toString()).isEqualTo("7")
+
+            val reread = Json.parseToJsonElement(client.get("/v1/puzzles/${created.id}").bodyAsText()).jsonObject
+            assertThat(reread["custom"].toString()).isEqualTo("""{"confirmWords":true}""")
+        }
+
+    @Test
+    fun `creating needs a session and the capability`() {
+        for ((who, expected) in listOf(null to HttpStatusCode.Unauthorized, formerSubscriber to HttpStatusCode.Forbidden)) {
+            testApplication {
+                mount(who)
+                val response = postJson("/v1/puzzles/custom", """{"width":7,"height":7,"confirmWords":true}""")
+                assertThat(response.status).isEqualTo(expected)
+            }
+        }
+        assertThat(custom.listByOwner(userId, 10)).hasSize(0)
+    }
+
+    @Test
+    fun `a size out of range or an unreadable body is a 400`() =
+        testApplication {
+            mount(subscriber)
+            for (body in listOf("""{"width":4,"height":7,"confirmWords":true}""", """{"width":7}""", "nope")) {
+                assertThat(postJson("/v1/puzzles/custom", body).status).isEqualTo(HttpStatusCode.BadRequest)
+            }
+        }
+
+    @Test
+    fun `a former subscriber still lists and reads started grids`() {
+        var id = ""
+        testApplication {
+            mount(subscriber)
+            id = create().id
+        }
+        testApplication {
+            mount(formerSubscriber)
+            val list = client.get("/v1/puzzles/custom") { cookie("__Secure-ws_session", "c") }
+            val items =
+                Json
+                    .parseToJsonElement(list.bodyAsText())
+                    .jsonObject
+                    .getValue("items")
+                    .jsonArray
+            assertThat(items.map { it.jsonObject.id }).isEqualTo(listOf(id))
+            assertThat(client.get("/v1/puzzles/$id").status).isEqualTo(HttpStatusCode.OK)
+        }
+    }
+
+    @Test
+    fun `an ordinary grid carries no custom setting`() =
+        testApplication {
+            mount(subscriber)
+            val ordinary = UUID.randomUUID()
+            val reread = Json.parseToJsonElement(client.get("/v1/puzzles/$ordinary").bodyAsText()).jsonObject
+            assertThat(reread["custom"]).isNull()
+        }
+}

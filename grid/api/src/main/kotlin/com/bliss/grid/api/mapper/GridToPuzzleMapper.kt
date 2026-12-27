@@ -3,6 +3,7 @@ package com.bliss.grid.api.mapper
 import com.bliss.grid.api.dto.BlockCellDto
 import com.bliss.grid.api.dto.CellDto
 import com.bliss.grid.api.dto.ClueDto
+import com.bliss.grid.api.dto.CustomPuzzleSettingsDto
 import com.bliss.grid.api.dto.DefinitionCellDto
 import com.bliss.grid.api.dto.DifficultyDto
 import com.bliss.grid.api.dto.LetterCellDto
@@ -48,6 +49,7 @@ class GridToPuzzleMapper {
         language: String = "fr",
         difficulty: DifficultyDto? = null,
         gridNumber: Int? = null,
+        custom: CustomPuzzleSettingsDto? = null,
     ): PuzzleResponse {
         val clueIdByPlacement: Map<WordPlacement, String> =
             grid.placements.associateWith { uuidGenerator.generate().toString() }
@@ -80,6 +82,7 @@ class GridToPuzzleMapper {
             createdAt = DateTimeFormatter.ISO_INSTANT.format(createdAt),
             difficulty = difficulty,
             gridNumber = gridNumber,
+            custom = custom,
         )
     }
 
