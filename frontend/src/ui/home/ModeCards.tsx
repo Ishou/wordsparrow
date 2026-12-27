@@ -5,12 +5,12 @@ import { css, cx } from 'styled-system/css';
 import { t } from '@/ui/i18n';
 import { focusable, pressable, sectionTitle } from './homeStyles';
 
-const wrap = css({ display: 'flex', flexDirection: 'column', gap: '10px', lg: { gap: '4px', bg: 'ws.surface', borderRadius: '24px', padding: '20px 22px', boxShadow: 'wsCard' } });
-const list = css({ display: 'flex', gap: '10px', lg: { flexDirection: 'column', gap: 0 } });
+const wrap = css({ display: 'flex', flexDirection: 'column', gap: '10px', lg: { gap: '4px', bg: 'ws.surface', borderRadius: '24px', padding: '20px 22px', boxShadow: 'wsCard', '&[data-wide]': { gridColumn: '1 / -1', gap: '10px', bg: 'transparent', padding: 0, boxShadow: 'none' } } });
+const list = css({ display: 'flex', gap: '10px', lg: { flexDirection: 'column', gap: 0, '[data-wide] &': { flexDirection: 'row', gap: '14px' } } });
 const card = css({
   position: 'relative', flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', padding: '14px 8px 12px', border: 0, borderRadius: '18px',
   bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', textAlign: 'center', textDecoration: 'none', cursor: 'pointer', boxShadow: 'wsCard', _disabled: { cursor: 'progress' },
-  lg: { flexDirection: 'row', gap: '14px', padding: '13px 0', borderRadius: 0, textAlign: 'left', boxShadow: 'none', '&:not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' } },
+  lg: { flexDirection: 'row', gap: '14px', padding: '13px 0', borderRadius: 0, textAlign: 'left', boxShadow: 'none', '&:not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' }, '[data-wide] &': { padding: '20px 22px', borderRadius: '22px', borderBottom: 'none', boxShadow: 'wsCard' } },
 });
 const tile = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '46px', height: '46px', flex: 'none', borderRadius: '15px', color: 'white' });
 const text = css({ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', maxWidth: '100%', lg: { flex: 1, alignItems: 'flex-start', gap: '2px' } });
@@ -54,13 +54,15 @@ export interface ModeCardsProps {
   readonly multiplayer?: { readonly onCreate: () => void; readonly pending: boolean; readonly joinTo: LinkProps['to'] };
   /** Set when the player lacks the subscription: the card opens the offer. */
   readonly onCustomLocked?: () => void;
+  /** On a wide screen, three cards across the page instead of one list in the side column. */
+  readonly wide?: boolean;
 }
 
-export function ModeCards({ multiplayer, onCustomLocked }: ModeCardsProps) {
+export function ModeCards({ multiplayer, onCustomLocked, wide }: ModeCardsProps) {
   const cls = cx(card, focusable, pressable);
   const custom = <Face hue="custom" icon={Ruler} title={t('home.modes.custom')} short={t('home.modes.custom.short')} long={t('home.modes.custom.long')} locked={onCustomLocked !== undefined} />;
   return (
-    <section className={wrap}>
+    <section className={wrap} data-wide={wide || undefined}>
       <h2 className={sectionTitle}>{t('home.modes.title')}</h2>
       <div className={list}>
         {multiplayer ? (
