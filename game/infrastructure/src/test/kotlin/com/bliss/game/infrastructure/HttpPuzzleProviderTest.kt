@@ -77,6 +77,20 @@ class HttpPuzzleProviderTest {
         }
 
     @Test
+    fun `fetch presents the service token so grid agrees to generate`() =
+        runTest {
+            var sent: String? = null
+            val client =
+                jsonClient { request ->
+                    sent = request.headers["X-Service-Token"]
+                    respond(canonical5x5Json, HttpStatusCode.OK, jsonHeaders)
+                }
+            HttpPuzzleProvider(client, baseUrl, serviceToken = "s3cret").fetch(5, 5, owner)
+
+            assertThat(sent).isEqualTo("s3cret")
+        }
+
+    @Test
     fun `fetch sends width and height as query params`() =
         runTest {
             var capturedUrl: String? = null
