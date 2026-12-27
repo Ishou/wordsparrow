@@ -28,7 +28,10 @@ const cellValidated = css({
 
 const flushTop = css({ display: 'flex', alignItems: 'flex-start' });
 const split = css({ display: 'flex', flexDirection: 'column' });
-const halfBox = css({ position: 'relative', flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', alignItems: 'flex-start' });
+const halfBox = css({ position: 'relative', flexBasis: 0, minHeight: 0, overflow: 'hidden', display: 'flex', alignItems: 'flex-start' });
+// fitClues sets --top-share when one clue needs more room than the other.
+const topHalf = css({ flexGrow: 'var(--top-share, 0.5)' });
+const bottomHalf = css({ flexGrow: 'calc(1 - var(--top-share, 0.5))' });
 const divider = css({ height: '1px', bg: 'rgba(255,255,255,0.2)' });
 const clue = css({ fontFamily: 'wsClue', fontSize: '14px', fontWeight: 'bold', lineHeight: '1.04', letterSpacing: '-0.01em', textWrap: 'balance' });
 
@@ -49,8 +52,8 @@ const tab = css({
 const tabCaret = css({ fontSize: '0.68em' });
 const tabBend = css({ fontSize: '0.82em' });
 const atRightMid = css({ right: '-0.5em', top: '50%', transform: 'translateY(-50%)' });
-const atRightTop = css({ right: '-0.5em', top: '27%', transform: 'translateY(-50%)' });
-const atRightBot = css({ right: '-0.5em', top: '73%', transform: 'translateY(-50%)' });
+const atRightTop = css({ right: '-0.5em', top: 'calc(var(--top-share, 0.5) * 54%)', transform: 'translateY(-50%)' });
+const atRightBot = css({ right: '-0.5em', top: 'calc(46% + var(--top-share, 0.5) * 54%)', transform: 'translateY(-50%)' });
 const atBottom = css({ bottom: '-0.5em', left: '50%', transform: 'translateX(-50%)' });
 
 export type DefArrow = 'right' | 'down' | 'right-down' | 'down-right';
@@ -139,11 +142,11 @@ export function DefCell({ clues, arrow = 'right', arrows, compoundClues, active 
       onClick={onClick}
       onMouseDown={onClick && ((e) => e.preventDefault())}
     >
-      <div className={halfBox} {...groupProps(0)} style={{ padding: pad(exitsRight(a0), false) }}>
+      <div className={cx(halfBox, topHalf)} {...groupProps(0)} style={{ padding: pad(exitsRight(a0), false) }}>
         <Clue text={clues[0]} hideFromA11y={compoundClues?.[0]} />
       </div>
       <div className={divider} />
-      <div className={halfBox} {...groupProps(1)} style={{ padding: pad(exitsRight(a1), true) }}>
+      <div className={cx(halfBox, bottomHalf)} {...groupProps(1)} style={{ padding: pad(exitsRight(a1), true) }}>
         <Clue text={clues[1]} hideFromA11y={compoundClues?.[1]} />
       </div>
       <Tab arrow={a0} place={exitsRight(a0) ? atRightTop : atBottom} />
