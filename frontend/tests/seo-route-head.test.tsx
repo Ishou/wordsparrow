@@ -10,6 +10,7 @@ import { Route as ConditionsAbonnementRoute } from '@/ui/routes/conditions-abonn
 import { Route as AProposRoute } from '@/ui/routes/a-propos';
 import { Route as CompteRoute } from '@/ui/routes/compte';
 import { Route as LobbyRoute } from '@/ui/routes/lobby.$lobbyId';
+import { Route as JoinCodeEntryRoute } from '@/ui/routes/join';
 import { Route as JoinRoute } from '@/ui/routes/join.$code';
 
 const ROUTE_BY_PATH: Record<string, { options: { head?: () => unknown } }> = {
@@ -70,6 +71,7 @@ describe('excluded routes carry noindex', () => {
   const cases: Array<[string, { options: { head?: () => unknown } }]> = [
     ['/compte', CompteRoute as unknown as { options: { head?: () => unknown } }],
     ['/lobby/$lobbyId', LobbyRoute as unknown as { options: { head?: () => unknown } }],
+    ['/join', JoinCodeEntryRoute as unknown as { options: { head?: () => unknown } }],
     ['/join/$code', JoinRoute as unknown as { options: { head?: () => unknown } }],
   ];
 
