@@ -219,7 +219,7 @@ class PuzzleRouteVerifyTest {
             verify(client, correctBody)
 
             val response =
-                client.get("/v1/puzzles/$puzzleId") {
+                client.getPuzzleAsGame("$puzzleId") {
                     cookie(SESSION_COOKIE_NAME, cookieValue)
                 }
 
@@ -233,7 +233,7 @@ class PuzzleRouteVerifyTest {
         testApplication {
             mount(FakeCookieVerifier(cached = WhoAmI(userId, "Joueuse", emptySet())))
 
-            val response = client.get("/v1/puzzles/$puzzleId")
+            val response = client.getPuzzleAsGame("$puzzleId")
 
             assertThat(response.status).isEqualTo(HttpStatusCode.OK)
             val body = Json.parseToJsonElement(response.bodyAsText()).jsonObject

@@ -338,7 +338,21 @@ fun Route.puzzles(
                 parsed
             }
 
-        val stored = withContext(Dispatchers.IO) { loadOrGenerate.execute(puzzleId, width, height, sessionId) }
+        // Only game-api turns an unknown id into a grid; everyone else reads existing ones (ADR-0128 §3).
+        val mayGenerate = serviceTokenMatches(wordValidateServiceToken, call.request.headers["X-Service-Token"])
+        val stored =
+            withContext(Dispatchers.IO) {
+                if (mayGenerate) loadOrGenerate.execute(puzzleId, width, height, sessionId) else puzzleRepository.get(puzzleId)
+            }
+        if (stored == null && !mayGenerate) {
+            call.respondProblem(
+                status = HttpStatusCode.NotFound,
+                title = "Grille introuvable",
+                type = PUZZLE_NOT_FOUND_TYPE,
+                detail = "Aucune grille ne porte cet identifiant.",
+            )
+            return@get
+        }
         if (stored == null) {
             log.warn("puzzle_generation_failed puzzle_id={}", puzzleId)
             call.respondProblem(

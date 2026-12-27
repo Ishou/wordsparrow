@@ -308,6 +308,8 @@ cmd_dev() {
   #    Each defaults to its module's DEFAULT_PORT (grid 7777, game 7778);
   #    prod charts pin PORT explicitly via `env:` so the local defaults
   #    don't bleed into the cluster.
+  # Both APIs need the same token, or a local multiplayer game cannot get its grid (ADR-0128 §3).
+  export WORD_VALIDATE_SERVICE_TOKEN="${WORD_VALIDATE_SERVICE_TOKEN:-local-dev}"
   "${repo_root}/gradlew" :grid:api:run -p "${repo_root}" --no-daemon -q &
   "${repo_root}/gradlew" :game:api:run -p "${repo_root}" --no-daemon -q &
 
