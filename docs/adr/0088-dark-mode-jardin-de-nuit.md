@@ -4,6 +4,8 @@
 
 Accepted
 
+Amended by ADR-0129: night values, four ambiences, « Selon l'heure » by default.
+
 ## Context
 
 The v2 design (ADR-0072, jade/sakura/khaki kimono palette; ADR-0043 nature
