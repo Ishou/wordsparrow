@@ -26,6 +26,9 @@ export interface SoloEntriesStore {
   loadElapsed(puzzleId: string): number;
   saveElapsed(puzzleId: string, seconds: number): void;
   clearForPuzzle(puzzleId: string): void;
+  // When a letter was last typed or erased, in ms; locked letters keep no time (ADR-0126), so null when none is known.
+  loadLastPlayed?(puzzleId: string): number | null;
+  hasAnyProgress?(): boolean;
 }
 
 // Distinct cells the player has content in — typed entries ∪ locked cells; solo grids only lock on full validation or hints, so progress UIs must count entries too.
@@ -58,6 +61,8 @@ export interface SoloEntriesStorage {
   loadElapsed(sessionId: string, puzzleId: string): number;
   saveElapsed(sessionId: string, puzzleId: string, seconds: number): void;
   clearForPuzzle(sessionId: string, puzzleId: string): void;
+  loadLastPlayed?(sessionId: string, puzzleId: string): number | null;
+  hasAnyProgress?(sessionId: string): boolean;
 }
 
 // getSessionId() is called on every op so session rotation (RGPD erase → reseed) is transparent.
@@ -75,5 +80,7 @@ export function createSoloEntriesStore(deps: SoloEntriesStoreDeps): SoloEntriesS
     loadElapsed: (puzzleId) => storage.loadElapsed(getSessionId(), puzzleId),
     saveElapsed: (puzzleId, seconds) => storage.saveElapsed(getSessionId(), puzzleId, seconds),
     clearForPuzzle: (puzzleId) => storage.clearForPuzzle(getSessionId(), puzzleId),
+    loadLastPlayed: (puzzleId) => storage.loadLastPlayed?.(getSessionId(), puzzleId) ?? null,
+    hasAnyProgress: () => storage.hasAnyProgress?.(getSessionId()) ?? false,
   };
 }

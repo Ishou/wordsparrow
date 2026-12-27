@@ -50,6 +50,7 @@ import {
   listSoloPuzzleIds,
   loadSoloSyncState,
   loadSoloElapsed,
+  loadSoloLastPlayed,
   loadSoloEntries,
   loadSoloHintsUsed,
   loadSoloLockedCells,
@@ -245,6 +246,8 @@ enableMocks()
       loadElapsed: loadSoloElapsed,
       saveElapsed: saveSoloElapsed,
       clearForPuzzle: clearSoloEntriesForPuzzle,
+      loadLastPlayed: loadSoloLastPlayed,
+      hasAnyProgress: (id) => listSoloPuzzleIds(id).length > 0,
     };
     const localSoloEntriesStore: SoloEntriesStore = createSoloEntriesStore({
       getSessionId: getOrCreateSessionId,
