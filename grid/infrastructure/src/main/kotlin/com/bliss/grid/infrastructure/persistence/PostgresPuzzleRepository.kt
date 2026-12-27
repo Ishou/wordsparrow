@@ -6,6 +6,7 @@ import com.bliss.grid.application.puzzle.StoredPuzzle
 import com.bliss.grid.application.puzzle.StoredSummary
 import kotlinx.serialization.json.Json
 import org.postgresql.util.PGobject
+import java.sql.Connection
 import java.sql.Date
 import java.sql.ResultSet
 import java.sql.Timestamp
@@ -47,23 +48,29 @@ class PostgresPuzzleRepository(
     ): StoredPuzzle? {
         get(puzzleId)?.let { return it }
         val produced = factory() ?: return null
-        dataSource.connection.use { conn ->
-            conn.prepareStatement(INSERT_SQL).use { stmt ->
-                stmt.setObject(1, puzzleId)
-                stmt.setInt(2, produced.grid.width)
-                stmt.setInt(3, produced.grid.height)
-                stmt.setString(4, produced.language)
-                stmt.setString(5, produced.title)
-                stmt.setObject(6, jsonbOf(produced))
-                stmt.setInt(7, produced.hintsAllowed)
-                stmt.setTimestamp(8, Timestamp.from(produced.createdAt))
-                stmt.setInt(9, produced.totalLetterCells)
-                stmt.executeUpdate()
-            }
-        }
+        dataSource.connection.use { conn -> insert(conn, puzzleId, produced) }
         // A concurrent inserter may have won the race — read back the
         // canonical row so all callers observe identical state.
         return get(puzzleId) ?: produced
+    }
+
+    internal fun insert(
+        conn: Connection,
+        puzzleId: UUID,
+        produced: StoredPuzzle,
+    ) {
+        conn.prepareStatement(INSERT_SQL).use { stmt ->
+            stmt.setObject(1, puzzleId)
+            stmt.setInt(2, produced.grid.width)
+            stmt.setInt(3, produced.grid.height)
+            stmt.setString(4, produced.language)
+            stmt.setString(5, produced.title)
+            stmt.setObject(6, jsonbOf(produced))
+            stmt.setInt(7, produced.hintsAllowed)
+            stmt.setTimestamp(8, Timestamp.from(produced.createdAt))
+            stmt.setInt(9, produced.totalLetterCells)
+            stmt.executeUpdate()
+        }
     }
 
     override fun getCurrentForDate(date: LocalDate): StoredDailyPuzzle? =
