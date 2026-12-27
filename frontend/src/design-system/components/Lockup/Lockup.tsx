@@ -113,10 +113,11 @@ export function SparrowMark({ size = 64, colorway = 'sakura', variant = 'strong'
   );
 }
 
-export type WordmarkTone = 'jade' | 'dark';
-const TONE: Record<WordmarkTone, { word: string; sparrow: string }> = {
-  jade: { word: 'var(--colors-ws-jade-ink)', sparrow: '#D45D83' },
-  dark: { word: '#FBF6E9', sparrow: '#F3A9C2' },
+export type WordmarkTone = 'jade' | 'dark' | 'sky';
+const TONE: Record<WordmarkTone, { word: string; sparrow: string; weight: number }> = {
+  jade: { word: 'var(--colors-ws-jade-ink)', sparrow: '#D45D83', weight: 500 },
+  dark: { word: '#FBF6E9', sparrow: '#F3A9C2', weight: 500 },
+  sky: { word: 'var(--colors-ws-sky-text)', sparrow: 'var(--colors-ws-sky-accent)', weight: 600 },
 };
 const wordmark = css({ fontFamily: 'wsDisplay', lineHeight: '1', letterSpacing: '-0.015em', whiteSpace: 'nowrap' });
 
@@ -129,7 +130,7 @@ export function Wordmark({ size = 46, tone = 'jade' }: WordmarkProps) {
   const t = TONE[tone];
   return (
     <span className={wordmark} style={{ fontSize: size }}>
-      <span style={{ color: t.word, fontWeight: 500 }}>Word</span>
+      <span style={{ color: t.word, fontWeight: t.weight }}>Word</span>
       <span style={{ color: t.sparrow, fontWeight: 600 }}>Sparrow</span>
     </span>
   );
