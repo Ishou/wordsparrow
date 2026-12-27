@@ -2,9 +2,9 @@ import { Link } from '@tanstack/react-router';
 import { css, cx } from 'styled-system/css';
 import { t } from '@/ui/i18n';
 import type { StartedGrid } from './homeModel';
-import { cardShadow, focusRing, pressable } from './homeStyles';
+import { focusable, pressable } from './homeStyles';
 
-const card = css({ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0, padding: '12px 14px', borderRadius: '18px', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', textDecoration: 'none', boxShadow: cardShadow, _focusVisible: focusRing, lg: { padding: '16px' } });
+const card = css({ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0, padding: '12px 14px', borderRadius: '18px', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', textDecoration: 'none', boxShadow: 'wsCard', lg: { padding: '16px' } });
 const body = css({ flex: 1, minWidth: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', columnGap: '14px', rowGap: '7px', alignItems: 'center', lg: { gridTemplateColumns: 'minmax(0, 1fr)', rowGap: '3px' } });
 const name = css({ gridColumn: '1', fontSize: '15px', fontWeight: 'black', lineHeight: '20px' });
 const kindLine = css({ display: 'none', lg: { display: 'block', fontSize: '13px', fontWeight: 'bold', lineHeight: '18px', color: 'ws.textMuted' } });
@@ -40,7 +40,7 @@ export function StartedGridCard({ grid }: { readonly grid: StartedGrid }) {
       to="/play"
       search={grid.kind === 'daily' ? { date: grid.date } : { grille: grid.puzzleId }}
       preload="intent"
-      className={cx(card, pressable)}
+      className={cx(card, focusable, pressable)}
       aria-label={t('home.started.aria', { title: grid.title, kind: kind.toLowerCase(), progress: state })}
     >
       <Thumb pct={grid.pct} />

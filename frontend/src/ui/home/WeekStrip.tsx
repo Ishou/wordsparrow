@@ -3,13 +3,12 @@ import { LockSimple } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import { t } from '@/ui/i18n';
 import type { WeekDay } from './homeModel';
-import { focusRing } from './homeStyles';
+import { focusable } from './homeStyles';
 
 const row = css({ display: 'flex', justifyContent: 'space-between', listStyle: 'none', margin: 0, padding: 0 });
 const col = css({ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', fontFamily: 'wsUi', fontSize: '12px', fontWeight: 'black', lineHeight: '16px', color: 'ws.text' });
-const dot = css({ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '44px', height: '44px', padding: 0, border: 0, borderRadius: '50%', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', fontSize: '14px', fontWeight: 'black', textDecoration: 'none' });
-const target = css({ cursor: 'pointer', _focusVisible: focusRing });
-const disc = css({ position: 'absolute', inset: '3px', borderRadius: '50%', bg: 'ws.surface', lg: { bg: 'ws.line' } });
+const dot = css({ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '44px', height: '44px', padding: 0, border: 0, borderRadius: '50%', bg: 'transparent', '&:is(a, button)': { cursor: 'pointer' }, color: 'ws.text', fontFamily: 'wsUi', fontSize: '14px', fontWeight: 'black', textDecoration: 'none' });
+const disc = css({ position: 'absolute', inset: '3px', borderRadius: '50%', bg: 'ws.surface', lg: { bg: 'color-mix(in srgb, token(colors.ws.line) 50%, token(colors.ws.surface))' } });
 const todayRing = css({ boxShadow: 'inset 0 0 0 2.5px token(colors.ws.action)' });
 const ring = css({ position: 'absolute', inset: '2px', borderRadius: '50%' });
 const ringHole = css({ position: 'absolute', inset: '6px', borderRadius: '50%', bg: 'ws.surface' });
@@ -58,12 +57,12 @@ export function WeekStrip({ days, lockedDays, onLockedDay }: {
           <li key={day.iso} className={col}>
             <span aria-hidden="true">{day.letter}</span>
             {lockedDays?.has(day.iso) ? (
-              <button type="button" className={cx(dot, target)} aria-label={`${named}${t('home.cell.aria.locked')}`} onClick={() => onLockedDay?.(day.iso)}>
+              <button type="button" className={cx(dot, focusable)} aria-label={`${named}${t('home.cell.aria.locked')}`} onClick={() => onLockedDay?.(day.iso)}>
                 {face}
                 <span className={lock}><LockSimple size={11} weight="bold" aria-hidden="true" /></span>
               </button>
             ) : day.available ? (
-              <Link to="/play" search={day.today ? {} : { date: day.iso }} preload="intent" className={cx(dot, target)} aria-label={`${named}${stateOf(day)}`}>
+              <Link to="/play" search={day.today ? {} : { date: day.iso }} preload="intent" className={cx(dot, focusable)} aria-label={`${named}${stateOf(day)}`}>
                 {face}
               </Link>
             ) : (

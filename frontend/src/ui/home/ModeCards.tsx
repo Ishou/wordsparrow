@@ -3,13 +3,13 @@ import { Link, type LinkProps } from '@tanstack/react-router';
 import { CaretRight, Hash, LockSimple, Ruler, UsersThree, type Icon } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import { t } from '@/ui/i18n';
-import { cardShadow, focusRing, pressable, sectionTitle } from './homeStyles';
+import { focusable, pressable, sectionTitle } from './homeStyles';
 
-const wrap = css({ display: 'flex', flexDirection: 'column', gap: '10px', lg: { gap: '4px', bg: 'ws.surface', borderRadius: '24px', padding: '20px 22px', boxShadow: cardShadow } });
+const wrap = css({ display: 'flex', flexDirection: 'column', gap: '10px', lg: { gap: '4px', bg: 'ws.surface', borderRadius: '24px', padding: '20px 22px', boxShadow: 'wsCard' } });
 const list = css({ display: 'flex', gap: '10px', lg: { flexDirection: 'column', gap: 0 } });
 const card = css({
   position: 'relative', flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', padding: '14px 8px 12px', border: 0, borderRadius: '18px',
-  bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', textAlign: 'center', textDecoration: 'none', cursor: 'pointer', boxShadow: cardShadow, _focusVisible: focusRing, _disabled: { cursor: 'progress' },
+  bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', textAlign: 'center', textDecoration: 'none', cursor: 'pointer', boxShadow: 'wsCard', _disabled: { cursor: 'progress' },
   lg: { flexDirection: 'row', gap: '14px', padding: '13px 0', borderRadius: 0, textAlign: 'left', boxShadow: 'none', '&:not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' } },
 });
 const tile = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '46px', height: '46px', flex: 'none', borderRadius: '15px', color: 'white' });
@@ -57,7 +57,7 @@ export interface ModeCardsProps {
 }
 
 export function ModeCards({ multiplayer, onCustomLocked }: ModeCardsProps) {
-  const cls = cx(card, pressable);
+  const cls = cx(card, focusable, pressable);
   const custom = <Face hue="custom" icon={Ruler} title={t('home.modes.custom')} short={t('home.modes.custom.short')} long={t('home.modes.custom.long')} locked={onCustomLocked !== undefined} />;
   return (
     <section className={wrap}>
