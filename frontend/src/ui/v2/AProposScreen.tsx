@@ -141,6 +141,24 @@ export function AProposScreen() {
             >
               DBnary
             </a>
+            {t('v2.apropos.langue.p2.mid3')}
+            <a
+              className={link}
+              href="https://osf.io/db2w8"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t('v2.apropos.langue.demonette')}
+            </a>
+            {t('v2.apropos.langue.p2.mid4')}
+            <a
+              className={link}
+              href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              CC BY-SA 4.0
+            </a>
             {t('v2.apropos.langue.p2.post')}
           </p>
         </section>
