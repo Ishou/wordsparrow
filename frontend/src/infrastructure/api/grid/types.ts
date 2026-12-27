@@ -24,6 +24,10 @@ export interface paths {
          *     end-to-end. Cache hits return the persisted grid as-is regardless of
          *     the header, so the same `puzzleId` always yields the same clues.
          *
+         *     An unknown id is a 404 unless the caller presents a valid
+         *     `X-Service-Token`: only game-api generates a grid this way
+         *     (ADR-0128 §3). Players create grids with `createCustomPuzzle`.
+         *
          *     When a `__Secure-ws_session` cookie is presented, `hintsRemaining`
          *     reflects the authenticated user's per-puzzle remaining hint count;
          *     anonymous callers receive `hintsRemaining` equal to `hintsAllowed`.
@@ -99,6 +103,40 @@ export interface paths {
         get: operations["listDailyPuzzles"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/puzzles/custom": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's custom grids.
+         * @description Returns the caller's 100 most recent custom grids, newest first.
+         *     Needs a session but not `grilles:generate`: a grid stays playable
+         *     after the subscription ends (ADR-0128 §1). Progress is not included;
+         *     clients derive it from the solo-entries store keyed by `id`.
+         */
+        get: operations["listCustomPuzzles"];
+        put?: never;
+        /**
+         * Generate a grid for the calling subscriber.
+         * @description Generates a new grid at the requested size and stores it as a custom
+         *     grid owned by the caller (ADR-0128). The server mints the id. Whether
+         *     words are confirmed is fixed at creation and returned as
+         *     `custom.confirmWords` each time the grid is read.
+         *
+         *     Requires a session holding the `grilles:generate` capability. One
+         *     generation runs at a time per player; a second concurrent call is a
+         *     429.
+         */
+        post: operations["createCustomPuzzle"];
         delete?: never;
         options?: never;
         head?: never;
@@ -271,6 +309,30 @@ export interface paths {
          *     produce a 400 `invalid-coord` and do NOT start the cooldown.
          */
         post: operations["verifyGrid"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/puzzles/{puzzleId}/check-word": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm one completed word of the caller's own custom grid.
+         * @description Answers one bit for the cells of one complete word. Served only when
+         *     the puzzle is a custom grid, was created with `confirmWords`, and
+         *     belongs to the caller (ADR-0128 §2). Every other case, a daily grid
+         *     included, is the same 404 as an unknown id. No positional data and no
+         *     letter is ever returned.
+         */
+        post: operations["checkWord"];
         delete?: never;
         options?: never;
         head?: never;
@@ -714,6 +776,61 @@ export interface components {
              * Format: date-time
              * @description ISO-8601 instant with timezone offset.
              * @example 2026-04-24T15:30:00Z
+             */
+            createdAt: string;
+            custom?: components["schemas"]["CustomPuzzleSettings"];
+        };
+        /**
+         * @description Present only on a custom grid (ADR-0128); absent on daily and
+         *     multiplayer grids.
+         */
+        CustomPuzzleSettings: {
+            /**
+             * @description True when `checkWord` confirms words as they are completed. Fixed
+             *     when the grid is created.
+             * @example true
+             */
+            confirmWords: boolean;
+        };
+        /** @description Size and rules of the custom grid to generate. */
+        CreateCustomPuzzleRequest: {
+            /**
+             * @description Number of columns.
+             * @example 12
+             */
+            width: number;
+            /**
+             * @description Number of rows.
+             * @example 10
+             */
+            height: number;
+            /**
+             * @description Whether each completed word is confirmed while playing.
+             * @example true
+             */
+            confirmWords: boolean;
+        };
+        /** @description The caller's custom grids, newest first. */
+        ListCustomPuzzlesResponse: {
+            items: components["schemas"]["CustomPuzzleSummary"][];
+        };
+        /** @description Fields needed to show a custom grid in a list. */
+        CustomPuzzleSummary: {
+            id: components["schemas"]["PuzzleId"];
+            /** @example 12 */
+            width: number;
+            /** @example 10 */
+            height: number;
+            /** @example true */
+            confirmWords: boolean;
+            /**
+             * @description Count of letter cells, the denominator of a progress bar.
+             * @example 82
+             */
+            totalLetterCells: number;
+            /**
+             * Format: date-time
+             * @example 2026-12-27T19:30:00Z
              */
             createdAt: string;
         };
@@ -1501,6 +1618,11 @@ export interface components {
          *     server's `WORD_VALIDATE_SERVICE_TOKEN`; otherwise 401.
          */
         ServiceToken: string;
+        /**
+         * @description Shared service token (ADR-0084), sent by game-api so that an unknown id
+         *     is generated instead of answered with a 404 (ADR-0128 §3).
+         */
+        OptionalServiceToken: string;
         /** @description UUID v7 identifier of the puzzle. */
         PuzzleId: components["schemas"]["PuzzleId"];
         /** @description UUID v7 identifier of a recorded correction. */
@@ -1575,6 +1697,11 @@ export interface operations {
                  *     Threat model § Tampering).
                  */
                 "X-Session-Id"?: components["parameters"]["OptionalSessionId"];
+                /**
+                 * @description Shared service token (ADR-0084), sent by game-api so that an unknown id
+                 *     is generated instead of answered with a 404 (ADR-0128 §3).
+                 */
+                "X-Service-Token"?: components["parameters"]["OptionalServiceToken"];
             };
             path: {
                 /** @description UUID v7 identifier of the puzzle. */
@@ -1615,6 +1742,18 @@ export interface operations {
              *       (`type` = `https://bliss.example/errors/invalid-session-id`).
              */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description No puzzle with this id, and the caller may not generate one.
+             *     RFC 7807; `type` is `https://bliss.example/errors/puzzle-not-found`.
+             */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1741,6 +1880,126 @@ export interface operations {
              *     `type` is `https://bliss.example/errors/invalid-puzzle-date`.
              */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listCustomPuzzles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List resolved; empty when the caller has none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListCustomPuzzlesResponse"];
+                };
+            };
+            /**
+             * @description No valid `__Secure-ws_session` cookie. RFC 7807;
+             *     `type` is `https://bliss.example/errors/auth-required`.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createCustomPuzzle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCustomPuzzleRequest"];
+            };
+        };
+        responses: {
+            /** @description Grid generated and stored. `custom` is always present. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Puzzle"];
+                };
+            };
+            /**
+             * @description Request is malformed. RFC 7807. Variants:
+             *     - Request body missing or unparseable
+             *       (`type` = `https://bliss.example/errors/invalid-request-body`).
+             *     - `width` or `height` outside 5..28
+             *       (`type` = `https://bliss.example/errors/invalid-puzzle-dimensions`).
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description No valid `__Secure-ws_session` cookie. RFC 7807;
+             *     `type` is `https://bliss.example/errors/auth-required`.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description The session does not hold `grilles:generate`. RFC 7807;
+             *     `type` is `https://bliss.example/errors/capability-required`.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description No grid could be generated at this size; the call can be retried.
+             *     RFC 7807; `type` is
+             *     `https://bliss.example/errors/puzzle-generation-failed`.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description A generation is already running for this player. RFC 7807;
+             *     `type` is `https://bliss.example/errors/generation-in-progress`.
+             */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2047,6 +2306,75 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["VerifyCooldownProblem"];
+                };
+            };
+        };
+    };
+    checkWord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID v7 identifier of the puzzle. */
+                puzzleId: components["parameters"]["PuzzleId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValidateWordRequest"];
+            };
+        };
+        responses: {
+            /** @description Word checked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidateWordResult"];
+                };
+            };
+            /**
+             * @description Request is malformed. RFC 7807. Variants:
+             *     - Path parameter `puzzleId` is not a valid UUID
+             *       (`type` = `https://bliss.example/errors/invalid-puzzle-id`).
+             *     - Request body missing or unparseable
+             *       (`type` = `https://bliss.example/errors/invalid-request-body`).
+             *     - Fewer than two cells, a duplicate, a cell that holds no letter,
+             *       or cells that are not one contiguous span
+             *       (`type` = `https://bliss.example/errors/invalid-validate-request`).
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description No valid `__Secure-ws_session` cookie. RFC 7807;
+             *     `type` is `https://bliss.example/errors/auth-required`.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description No custom grid of the caller with word confirmation has this id.
+             *     RFC 7807; `type` is `https://bliss.example/errors/puzzle-not-found`.
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
