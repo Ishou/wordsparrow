@@ -20,6 +20,7 @@ import com.bliss.grid.application.correction.CorrectionRepository
 import com.bliss.grid.application.correction.ListWordCluesUseCase
 import com.bliss.grid.application.correction.RecordCorrectionUseCase
 import com.bliss.grid.application.correction.ReverseCorrectionUseCase
+import com.bliss.grid.application.puzzle.CustomPuzzleRepository
 import com.bliss.grid.application.puzzle.DailyPuzzleSelector
 import com.bliss.grid.application.puzzle.DeleteSessionUseCase
 import com.bliss.grid.application.puzzle.EraseUserDataUseCase
@@ -53,6 +54,7 @@ import com.bliss.grid.infrastructure.persistence.InMemoryBlocklistPreviewQuery
 import com.bliss.grid.infrastructure.persistence.InMemoryClueCooldownRepository
 import com.bliss.grid.infrastructure.persistence.InMemoryCorrectionPreviewQuery
 import com.bliss.grid.infrastructure.persistence.InMemoryCorrectionRepository
+import com.bliss.grid.infrastructure.persistence.InMemoryCustomPuzzleRepository
 import com.bliss.grid.infrastructure.persistence.InMemoryHintUsageRepository
 import com.bliss.grid.infrastructure.persistence.InMemoryHintWriteCoordinator
 import com.bliss.grid.infrastructure.persistence.InMemoryPuzzleRepository
@@ -61,6 +63,7 @@ import com.bliss.grid.infrastructure.persistence.PostgresBlocklistPreviewQuery
 import com.bliss.grid.infrastructure.persistence.PostgresClueCooldownRepository
 import com.bliss.grid.infrastructure.persistence.PostgresCorrectionPreviewQuery
 import com.bliss.grid.infrastructure.persistence.PostgresCorrectionRepository
+import com.bliss.grid.infrastructure.persistence.PostgresCustomPuzzleRepository
 import com.bliss.grid.infrastructure.persistence.PostgresHintUsageRepository
 import com.bliss.grid.infrastructure.persistence.PostgresHintWriteCoordinator
 import com.bliss.grid.infrastructure.persistence.PostgresPuzzleRepository
@@ -232,21 +235,23 @@ fun Application.module() {
     // dev / route tests run without a DB and use the in-memory pair so the
     // wire path stays exercisable without spinning up Testcontainers.
     val puzzleDataSource = Database.dataSource()
-    val (puzzleRepository, hintUsageRepository, hintWriteCoordinator) =
-        when (puzzleDataSource) {
-            null ->
-                Triple(
-                    InMemoryPuzzleRepository() as PuzzleRepository,
-                    InMemoryHintUsageRepository() as HintUsageRepository,
-                    InMemoryHintWriteCoordinator() as HintWriteCoordinator,
-                )
-            else ->
-                Triple(
-                    PostgresPuzzleRepository(puzzleDataSource) as PuzzleRepository,
-                    PostgresHintUsageRepository(puzzleDataSource) as HintUsageRepository,
-                    PostgresHintWriteCoordinator(puzzleDataSource) as HintWriteCoordinator,
-                )
-        }
+    val puzzleRepository: PuzzleRepository
+    val customPuzzleRepository: CustomPuzzleRepository
+    val hintUsageRepository: HintUsageRepository
+    val hintWriteCoordinator: HintWriteCoordinator
+    if (puzzleDataSource == null) {
+        val inMemory = InMemoryPuzzleRepository()
+        puzzleRepository = inMemory
+        customPuzzleRepository = InMemoryCustomPuzzleRepository(inMemory)
+        hintUsageRepository = InMemoryHintUsageRepository()
+        hintWriteCoordinator = InMemoryHintWriteCoordinator()
+    } else {
+        val postgres = PostgresPuzzleRepository(puzzleDataSource)
+        puzzleRepository = postgres
+        customPuzzleRepository = PostgresCustomPuzzleRepository(puzzleDataSource, postgres)
+        hintUsageRepository = PostgresHintUsageRepository(puzzleDataSource)
+        hintWriteCoordinator = PostgresHintWriteCoordinator(puzzleDataSource)
+    }
     val verifyUsageRepository: VerifyUsageRepository =
         when (puzzleDataSource) {
             null -> InMemoryVerifyUsageRepository()
@@ -275,13 +280,29 @@ fun Application.module() {
     // Stashes the verified caller + capabilities on call attributes for the correction guard (ADR-0108); auth-optional.
     install(SessionMiddleware) { verify = cookieVerifier::verify }
 
+    // Clue cooldown (ADR-0031). On by default — set GRID_CLUE_COOLDOWN_ENABLED=false
+    // to disable the wiring at the kill-switch level (use case sees null repo,
+    // route still parses X-Session-Id but the cooldown read/write path is
+    // bypassed). Flag retirement: 2026-09-01.
+    val cooldownRepository: ClueCooldownRepository? =
+        if (System.getenv("GRID_CLUE_COOLDOWN_ENABLED")?.toBooleanStrictOrNull() != false) {
+            when (val ds = Database.dataSource()) {
+                null -> InMemoryClueCooldownRepository()
+                else -> PostgresClueCooldownRepository(ds)
+            }
+        } else {
+            null
+        }
+
     // NATS JetStream subscribers (ADR-0049); gated on NATS_URL so the service boots without a NATS server.
     val moduleLog = LoggerFactory.getLogger("com.bliss.grid.api.Module")
+    val eraseUserData =
+        EraseUserDataUseCase(hintUsageRepository, verifyUsageRepository, customPuzzleRepository, cooldownRepository)
     val natsUrl = System.getenv("NATS_URL")?.takeIf { it.isNotBlank() }
     if (natsUrl != null) {
         runCatching { NatsConnectionFactory(natsUrl).connect() }
             .onSuccess { (natsConnection, jetStream) ->
-                val userEventSubscribers = UserEventSubscribers(jetStream, EraseUserDataUseCase(hintUsageRepository, verifyUsageRepository))
+                val userEventSubscribers = UserEventSubscribers(jetStream, eraseUserData)
                 userEventSubscribers.start()
                 val dlqRepublisher =
                     MaxDeliveriesDlqRepublisher(
@@ -304,19 +325,6 @@ fun Application.module() {
         moduleLog.info("grid-api NATS subscribers disabled (NATS_URL unset)")
     }
 
-    // Clue cooldown (ADR-0031). On by default — set GRID_CLUE_COOLDOWN_ENABLED=false
-    // to disable the wiring at the kill-switch level (use case sees null repo,
-    // route still parses X-Session-Id but the cooldown read/write path is
-    // bypassed). Flag retirement: 2026-09-01.
-    val cooldownRepository: ClueCooldownRepository? =
-        if (System.getenv("GRID_CLUE_COOLDOWN_ENABLED")?.toBooleanStrictOrNull() != false) {
-            when (val ds = Database.dataSource()) {
-                null -> InMemoryClueCooldownRepository()
-                else -> PostgresClueCooldownRepository(ds)
-            }
-        } else {
-            null
-        }
     val cooldownMax =
         System.getenv("GRID_CLUE_COOLDOWN_MAX")?.toIntOrNull()
             ?: LoadOrGeneratePuzzleUseCase.DEFAULT_COOLDOWN_MAX

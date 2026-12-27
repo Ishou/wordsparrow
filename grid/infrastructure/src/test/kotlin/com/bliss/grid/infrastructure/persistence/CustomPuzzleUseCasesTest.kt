@@ -4,9 +4,11 @@ import assertk.assertThat
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
+import assertk.assertions.isNull
 import com.bliss.grid.application.puzzle.CheckCustomWordUseCase
 import com.bliss.grid.application.puzzle.CreateCustomPuzzleOutcome
 import com.bliss.grid.application.puzzle.CreateCustomPuzzleUseCase
+import com.bliss.grid.application.puzzle.EraseUserDataUseCase
 import com.bliss.grid.application.puzzle.FilledCellInput
 import com.bliss.grid.application.puzzle.GeneratePuzzleUseCase
 import com.bliss.grid.application.puzzle.LoadOrGeneratePuzzleUseCase
@@ -121,6 +123,19 @@ class CustomPuzzleUseCasesTest {
                 )
 
             assertThat(refused.toSet()).isEqualTo(setOf<ValidateWordOutcome>(ValidateWordOutcome.PuzzleNotFound))
+        }
+
+    @Test
+    fun `erasing a player removes their grids and clue history`() =
+        runTest {
+            val created = create()
+            assertThat(cooldown.snapshot(owner).currentSeq).isEqualTo(1L)
+
+            EraseUserDataUseCase(InMemoryHintUsageRepository(), InMemoryVerifyUsageRepository(), custom, cooldown).execute(owner)
+
+            assertThat(puzzles.get(created.custom.puzzleId)).isNull()
+            assertThat(custom.find(created.custom.puzzleId)).isNull()
+            assertThat(cooldown.snapshot(owner).currentSeq).isEqualTo(0L)
         }
 
     private fun firstWordOf(created: CreateCustomPuzzleOutcome.Created): List<FilledCellInput> {

@@ -25,7 +25,7 @@ class EraseUserDataUseCaseTest {
                     verifications.tryRecord(conn, puzzle, user, now)
                 }
             }
-            val erase = EraseUserDataUseCase(hints, verifications)
+            val erase = EraseUserDataUseCase(hints, verifications, InMemoryCustomPuzzleRepository(InMemoryPuzzleRepository()), null)
 
             assertThat(erase.execute(leaving)).isEqualTo(2)
             assertThat(erase.execute(leaving)).isEqualTo(0)

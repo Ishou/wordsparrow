@@ -2,8 +2,12 @@ package com.bliss.grid.infrastructure.events
 
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isNotNull
+import assertk.assertions.isNull
+import com.bliss.grid.application.puzzle.CustomPuzzle
 import com.bliss.grid.application.puzzle.EraseUserDataUseCase
 import com.bliss.grid.application.puzzle.StoredPuzzle
+import com.bliss.grid.domain.generation.ClueId
 import com.bliss.grid.domain.model.Column
 import com.bliss.grid.domain.model.Direction
 import com.bliss.grid.domain.model.Grid
@@ -11,6 +15,8 @@ import com.bliss.grid.domain.model.Position
 import com.bliss.grid.domain.model.Row
 import com.bliss.grid.domain.model.Word
 import com.bliss.grid.domain.model.WordPlacement
+import com.bliss.grid.infrastructure.persistence.PostgresClueCooldownRepository
+import com.bliss.grid.infrastructure.persistence.PostgresCustomPuzzleRepository
 import com.bliss.grid.infrastructure.persistence.PostgresHintUsageRepository
 import com.bliss.grid.infrastructure.persistence.PostgresPuzzleRepository
 import com.bliss.grid.infrastructure.persistence.PostgresVerifyUsageRepository
@@ -46,6 +52,8 @@ class UserEventSubscribersIT {
     private lateinit var puzzles: PostgresPuzzleRepository
     private lateinit var hintUsage: PostgresHintUsageRepository
     private lateinit var verifyUsage: PostgresVerifyUsageRepository
+    private lateinit var customPuzzles: PostgresCustomPuzzleRepository
+    private lateinit var clueCooldown: PostgresClueCooldownRepository
     private lateinit var subscribers: UserEventSubscribers
 
     @BeforeAll
@@ -75,6 +83,8 @@ class UserEventSubscribersIT {
         puzzles = PostgresPuzzleRepository(dataSource)
         hintUsage = PostgresHintUsageRepository(dataSource)
         verifyUsage = PostgresVerifyUsageRepository(dataSource)
+        customPuzzles = PostgresCustomPuzzleRepository(dataSource, puzzles)
+        clueCooldown = PostgresClueCooldownRepository(dataSource)
 
         val natsUrl = "nats://${nats.host}:${nats.getMappedPort(NATS_PORT)}"
         val options =
@@ -93,7 +103,8 @@ class UserEventSubscribersIT {
                 .storageType(StorageType.File)
                 .build(),
         )
-        subscribers = UserEventSubscribers(natsConnection.jetStream(), EraseUserDataUseCase(hintUsage, verifyUsage))
+        val erase = EraseUserDataUseCase(hintUsage, verifyUsage, customPuzzles, clueCooldown)
+        subscribers = UserEventSubscribers(natsConnection.jetStream(), erase)
         subscribers.start()
     }
 
@@ -129,18 +140,27 @@ class UserEventSubscribersIT {
             verifyUsage.tryRecord(conn, puzzleId, survivor, now)
             conn.commit()
         }
+        val erasedGrid = seedCustomPuzzle(deletedUser)
+        val keptGrid = seedCustomPuzzle(survivor)
 
         publishUserDeleted(deletedUser)
 
         // Erased row reads back as a full bucket (3 tokens); the survivor keeps its single spend (2 left).
         waitUntil(Duration.ofSeconds(2)) {
             hintUsage.budgetFor(puzzleId, deletedUser, 3, ten, now).tokensRemaining == 3 &&
-                verifyUsage.cooldownFor(puzzleId, deletedUser, now).allowed
+                verifyUsage.cooldownFor(puzzleId, deletedUser, now).allowed &&
+                customPuzzles.find(erasedGrid) == null &&
+                clueCooldown.snapshot(deletedUser).currentSeq == 0L
         }
         assertThat(hintUsage.budgetFor(puzzleId, deletedUser, 3, ten, now).tokensRemaining).isEqualTo(3)
         assertThat(hintUsage.budgetFor(puzzleId, survivor, 3, ten, now).tokensRemaining).isEqualTo(2)
         assertThat(verifyUsage.cooldownFor(puzzleId, deletedUser, now).allowed).isEqualTo(true)
         assertThat(verifyUsage.cooldownFor(puzzleId, survivor, now).allowed).isEqualTo(false)
+        assertThat(puzzles.get(erasedGrid)).isNull()
+        assertThat(customPuzzles.find(erasedGrid)).isNull()
+        assertThat(customPuzzles.find(keptGrid)).isNotNull()
+        assertThat(clueCooldown.snapshot(deletedUser).currentSeq).isEqualTo(0L)
+        assertThat(clueCooldown.snapshot(survivor).currentSeq).isEqualTo(1L)
     }
 
     private fun publishUserDeleted(userId: UUID) {
@@ -152,6 +172,22 @@ class UserEventSubscribersIT {
 
     private fun seedPuzzle(): UUID {
         val puzzleId = UUID.randomUUID()
+        puzzles.getOrCompute(puzzleId) { storedPuzzle() }
+        return puzzleId
+    }
+
+    private fun seedCustomPuzzle(owner: UUID): UUID {
+        val puzzleId = UUID.randomUUID()
+        dataSource.connection.use { conn ->
+            conn.autoCommit = false
+            customPuzzles.create(conn, CustomPuzzle(puzzleId, owner, confirmWords = true), storedPuzzle())
+            conn.commit()
+        }
+        clueCooldown.recordGeneration(bucketId = owner, usedClues = listOf(ClueId("OR", "metal")), rollMaxInclusive = 5)
+        return puzzleId
+    }
+
+    private fun storedPuzzle(): StoredPuzzle {
         val grid =
             Grid.fromPlacements(
                 width = 3,
@@ -165,9 +201,7 @@ class UserEventSubscribersIT {
                         ),
                     ),
             )
-        val stored = StoredPuzzle(grid, "T", "fr", 3, Instant.parse("2026-04-24T15:30:00Z"))
-        puzzles.getOrCompute(puzzleId) { stored }
-        return puzzleId
+        return StoredPuzzle(grid, "T", "fr", 3, Instant.parse("2026-04-24T15:30:00Z"))
     }
 
     private fun waitUntil(
