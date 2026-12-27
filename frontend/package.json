@@ -12,7 +12,7 @@
     "seo:postbuild": "node --experimental-strip-types scripts/generate-sitemap.ts && node --experimental-strip-types scripts/prerender.ts",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:post-build": "vitest run seo-prerender-output",
+    "test:post-build": "vitest run seo-prerender-output theme-output",
     "test:watch": "vitest",
     "e2e": "playwright test",
     "a11y": "playwright test e2e/a11y.spec.ts",
