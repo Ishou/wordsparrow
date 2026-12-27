@@ -32,3 +32,21 @@ test('browser Back closes the menu without leaving home', async ({ page }) => {
   await expect(page).toHaveURL(/\/$/);
   await expect(menu).toBeHidden();
 });
+
+test('the guest header lines up with the other menu rows', async ({ page }) => {
+  // The mock API always answers as signed in, from a service worker that page.route can't override.
+  await page.addInitScript(() => {
+    const realFetch = window.fetch;
+    window.fetch = (input, init) =>
+      (input instanceof Request ? input.url : String(input)).endsWith('/v1/auth/whoami')
+        ? Promise.resolve(new Response(null, { status: 401 }))
+        : realFetch(input, init);
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Ouvrir le menu' }).click();
+  const menu = page.getByRole('dialog', { name: 'Menu' });
+  const guest = menu.getByRole('button', { name: 'Invité' });
+  const row = menu.getByRole('button', { name: 'Réglages' });
+  await expect(guest).toHaveCSS('text-align', 'left');
+  expect((await guest.boundingBox())?.width).toBe((await row.boundingBox())?.width);
+});
