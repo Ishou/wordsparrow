@@ -10,6 +10,8 @@ forest palette and existing components remain live in the app until the
 migration effort (see Consequences); this ADR governs the new standalone
 module only.
 
+**Amended by ADR-0129** (palette, night values, shapes, ambiences).
+
 ## Context
 
 The 2026-06 redesign (captured in
