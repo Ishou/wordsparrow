@@ -81,6 +81,10 @@ paths:
         end-to-end. Cache hits return the persisted grid as-is regardless of
         the header, so the same `puzzleId` always yields the same clues.
 
+        An unknown id is a 404 unless the caller presents a valid
+        `X-Service-Token`: only game-api generates a grid this way
+        (ADR-0128 §3). Players create grids with `createCustomPuzzle`.
+
         When a `__Secure-ws_session` cookie is presented, `hintsRemaining`
         reflects the authenticated user's per-puzzle remaining hint count;
         anonymous callers receive `hintsRemaining` equal to `hintsAllowed`.
@@ -90,6 +94,7 @@ paths:
         - $ref: '#/components/parameters/PuzzleWidth'
         - $ref: '#/components/parameters/PuzzleHeight'
         - $ref: '#/components/parameters/OptionalSessionId'
+        - $ref: '#/components/parameters/OptionalServiceToken'
       responses:
         '200':
           description: |
@@ -117,6 +122,14 @@ paths:
               `00000000-0000-7000-8000-000000000000` (poisoning guard per
               ADR-0031)
               (`type` = `https://bliss.example/errors/invalid-session-id`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: |
+            No puzzle with this id, and the caller may not generate one.
+            RFC 7807; `type` is `https://bliss.example/errors/puzzle-not-found`.
           content:
             application/problem+json:
               schema:
@@ -256,6 +269,106 @@ paths:
           description: |
             `from` or `to` is not a valid ISO-8601 date. RFC 7807;
             `type` is `https://bliss.example/errors/invalid-puzzle-date`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /v1/puzzles/custom:
+    post:
+      operationId: createCustomPuzzle
+      summary: Generate a grid for the calling subscriber.
+      description: |
+        Generates a new grid at the requested size and stores it as a custom
+        grid owned by the caller (ADR-0128). The server mints the id. Whether
+        words are confirmed is fixed at creation and returned as
+        `custom.confirmWords` each time the grid is read.
+
+        Requires a session holding the `grilles:generate` capability. One
+        generation runs at a time per player; a second concurrent call is a
+        429.
+      tags: [puzzles]
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCustomPuzzleRequest'
+      responses:
+        '201':
+          description: Grid generated and stored. `custom` is always present.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Puzzle'
+        '400':
+          description: |
+            Request is malformed. RFC 7807. Variants:
+            - Request body missing or unparseable
+              (`type` = `https://bliss.example/errors/invalid-request-body`).
+            - `width` or `height` outside 5..28
+              (`type` = `https://bliss.example/errors/invalid-puzzle-dimensions`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: |
+            No valid `__Secure-ws_session` cookie. RFC 7807;
+            `type` is `https://bliss.example/errors/auth-required`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: |
+            The session does not hold `grilles:generate`. RFC 7807;
+            `type` is `https://bliss.example/errors/capability-required`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          description: |
+            A generation is already running for this player. RFC 7807;
+            `type` is `https://bliss.example/errors/generation-in-progress`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: |
+            No grid could be generated at this size; the call can be retried.
+            RFC 7807; `type` is
+            `https://bliss.example/errors/puzzle-generation-failed`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    get:
+      operationId: listCustomPuzzles
+      summary: List the caller's custom grids.
+      description: |
+        Returns the caller's 100 most recent custom grids, newest first.
+        Needs a session but not `grilles:generate`: a grid stays playable
+        after the subscription ends (ADR-0128 §1). Progress is not included;
+        clients derive it from the solo-entries store keyed by `id`.
+      tags: [puzzles]
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: List resolved; empty when the caller has none.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListCustomPuzzlesResponse'
+        '401':
+          description: |
+            No valid `__Secure-ws_session` cookie. RFC 7807;
+            `type` is `https://bliss.example/errors/auth-required`.
           content:
             application/problem+json:
               schema:
@@ -624,6 +737,65 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/VerifyCooldownProblem'
+
+  /v1/puzzles/{puzzleId}/check-word:
+    post:
+      operationId: checkWord
+      summary: Confirm one completed word of the caller's own custom grid.
+      description: |
+        Answers one bit for the cells of one complete word. Served only when
+        the puzzle is a custom grid, was created with `confirmWords`, and
+        belongs to the caller (ADR-0128 §2). Every other case, a daily grid
+        included, is the same 404 as an unknown id. No positional data and no
+        letter is ever returned.
+      tags: [puzzles]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/PuzzleId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ValidateWordRequest'
+      responses:
+        '200':
+          description: Word checked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidateWordResult'
+        '400':
+          description: |
+            Request is malformed. RFC 7807. Variants:
+            - Path parameter `puzzleId` is not a valid UUID
+              (`type` = `https://bliss.example/errors/invalid-puzzle-id`).
+            - Request body missing or unparseable
+              (`type` = `https://bliss.example/errors/invalid-request-body`).
+            - Fewer than two cells, a duplicate, a cell that holds no letter,
+              or cells that are not one contiguous span
+              (`type` = `https://bliss.example/errors/invalid-validate-request`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: |
+            No valid `__Secure-ws_session` cookie. RFC 7807;
+            `type` is `https://bliss.example/errors/auth-required`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: |
+            No custom grid of the caller with word confirmation has this id.
+            RFC 7807; `type` is `https://bliss.example/errors/puzzle-not-found`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
 
   /v1/puzzles/{puzzleId}/validate:
     post:
@@ -1282,6 +1454,17 @@ components:
         type: string
         minLength: 1
         example: 3f9c1a7e4b2d8f60a1c5e9d3b7f04a26
+    OptionalServiceToken:
+      name: X-Service-Token
+      in: header
+      required: false
+      description: |
+        Shared service token (ADR-0084), sent by game-api so that an unknown id
+        is generated instead of answered with a 404 (ADR-0128 §3).
+      schema:
+        type: string
+        minLength: 1
+        example: 3f9c1a7e4b2d8f60a1c5e9d3b7f04a26
     PuzzleId:
       name: puzzleId
       in: path
@@ -1477,6 +1660,85 @@ components:
           format: date-time
           description: ISO-8601 instant with timezone offset.
           example: '2026-04-24T15:30:00Z'
+        custom:
+          $ref: '#/components/schemas/CustomPuzzleSettings'
+
+    CustomPuzzleSettings:
+      type: object
+      description: |
+        Present only on a custom grid (ADR-0128); absent on daily and
+        multiplayer grids.
+      required: [confirmWords]
+      properties:
+        confirmWords:
+          type: boolean
+          description: |
+            True when `checkWord` confirms words as they are completed. Fixed
+            when the grid is created.
+          example: true
+
+    CreateCustomPuzzleRequest:
+      type: object
+      description: Size and rules of the custom grid to generate.
+      required: [width, height, confirmWords]
+      properties:
+        width:
+          type: integer
+          minimum: 5
+          maximum: 28
+          description: Number of columns.
+          example: 12
+        height:
+          type: integer
+          minimum: 5
+          maximum: 28
+          description: Number of rows.
+          example: 10
+        confirmWords:
+          type: boolean
+          description: Whether each completed word is confirmed while playing.
+          example: true
+
+    ListCustomPuzzlesResponse:
+      type: object
+      description: The caller's custom grids, newest first.
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/CustomPuzzleSummary'
+
+    CustomPuzzleSummary:
+      type: object
+      description: Fields needed to show a custom grid in a list.
+      required: [id, width, height, confirmWords, totalLetterCells, createdAt]
+      properties:
+        id:
+          $ref: '#/components/schemas/PuzzleId'
+        width:
+          type: integer
+          minimum: 5
+          maximum: 28
+          example: 12
+        height:
+          type: integer
+          minimum: 5
+          maximum: 28
+          example: 10
+        confirmWords:
+          type: boolean
+          example: true
+        totalLetterCells:
+          type: integer
+          minimum: 1
+          description: Count of letter cells, the denominator of a progress bar.
+          example: 82
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-27T19:30:00Z'
 
     ListDailyPuzzlesResponse:
       type: object
@@ -1981,8 +2243,9 @@ components:
     ValidateWordRequest:
       type: object
       description: |
-        Request body for `POST /v1/puzzles/{puzzleId}/validate-word`. Carries the
-        cells of ONE completed word (a single contiguous across or down span).
+        Letters to compare with the solution, for the internal `validateWord` and
+        the player-facing `checkWord`: the cells of ONE completed word (a single
+        contiguous across or down span).
         Order is irrelevant; the server keys by `(row, column)`. Duplicate
         `(row, column)` entries are a 400.
       required: [cells]
