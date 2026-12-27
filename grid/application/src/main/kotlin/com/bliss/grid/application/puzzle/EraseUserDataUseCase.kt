@@ -10,6 +10,7 @@ class EraseUserDataUseCase(
     private val customPuzzles: CustomPuzzleRepository,
     private val clueCooldown: ClueCooldownRepository?,
 ) {
+    /** Returns how many rows were removed. */
     fun execute(userId: UUID): Int =
         hintUsage.deleteByUser(userId) +
             verifyUsage.deleteByUser(userId) +
