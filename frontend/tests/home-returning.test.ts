@@ -3,7 +3,8 @@ import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const html = readFileSync(resolve(__dirname, '../index.html'), 'utf8');
-const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(([, code]) => code).find((code) => code.includes('returning')) ?? '';
+const scripts = [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('script:not([src])')];
+const script = scripts.find((node) => node.textContent.includes('returning'))?.textContent ?? '';
 const held = () => 'returning' in document.documentElement.dataset;
 
 function open(path: string, key?: string) {
@@ -40,9 +41,12 @@ describe('entry script for a returning player', () => {
     expect(held()).toBe(false);
   });
 
-  it('shows the page at once when a script fails to load', () => {
+  it('shows the page at once when the app fails to load, not when another script does', () => {
+    const fail = (type: string) => document.head.appendChild(Object.assign(document.createElement('script'), { type })).dispatchEvent(new Event('error'));
     open('/', 'bliss.solo.grid.s-1.g-1');
-    document.head.appendChild(document.createElement('script')).dispatchEvent(new Event('error'));
+    fail('text/javascript');
+    expect(held()).toBe(true);
+    fail('module');
     expect(held()).toBe(false);
   });
 

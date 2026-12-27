@@ -8,7 +8,8 @@ import {
   saveThemePreference,
 } from '@/infrastructure/session/localStorageTheme';
 
-const KEY = 'bliss.theme';
+const KEY = 'wordsparrow.theme';
+const FORMER_KEY = 'bliss.theme';
 const root = document.documentElement;
 const themeColor = () => document.querySelector('meta[name="theme-color"]')?.getAttribute('content');
 const shown = () => ({ ambience: root.dataset.ambiance, theme: root.dataset.theme, bar: themeColor() });
@@ -63,9 +64,12 @@ describe('localStorageTheme', () => {
     expect(() => saveThemePreference('nuit')).not.toThrow();
   });
 
-  it('persists the preference under the bliss.theme key', () => {
+  it('keeps a choice saved under the former key until a new one is made', () => {
+    window.localStorage.setItem(FORMER_KEY, 'sombre');
+    expect(loadThemePreference()).toBe('nuit');
     saveThemePreference('soir');
     expect(window.localStorage.getItem(KEY)).toBe('soir');
+    expect(loadThemePreference()).toBe('soir');
   });
 
   it.each([
@@ -87,10 +91,21 @@ describe('localStorageTheme', () => {
 
   it('gives the same result before first paint as at run time', () => {
     const html = readFileSync(resolve(__dirname, '../index.html'), 'utf8');
-    const script = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? '';
+    const page = new DOMParser().parseFromString(html, 'text/html');
+    const script = page.querySelector('script:not([src])')?.textContent ?? '';
+    expect(script).not.toBe('');
     expect(html.indexOf('name="theme-color"')).toBeLessThan(html.indexOf('<script>'));
-    for (const stored of ['', 'auto', 'toString', 'clair', 'sombre', 'heure', 'matin', 'apresMidi', 'soir', 'nuit']) {
-      window.localStorage.setItem(KEY, stored);
+    const values = ['', 'auto', 'toString', 'clair', 'sombre', 'heure', 'matin', 'apresMidi', 'soir', 'nuit'];
+    const cases = [
+      ...values.map((stored) => ({ stored, former: '' })),
+      { stored: null, former: 'sombre' },
+      { stored: null, former: 'clair' },
+      { stored: 'soir', former: 'sombre' },
+    ];
+    for (const { stored, former } of cases) {
+      window.localStorage.clear();
+      window.localStorage.setItem(FORMER_KEY, former);
+      if (stored !== null) window.localStorage.setItem(KEY, stored);
       for (let hour = 0; hour < 24; hour += 1) {
         setHour(hour);
         applyThemePreference(loadThemePreference());
@@ -98,7 +113,7 @@ describe('localStorageTheme', () => {
         delete root.dataset.theme;
         delete root.dataset.ambiance;
         window.eval(script);
-        expect(shown(), `${stored} at ${hour}`).toEqual(expected);
+        expect(shown(), `${stored ?? former} at ${hour}`).toEqual(expected);
       }
     }
   });
