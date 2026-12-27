@@ -87,7 +87,7 @@ describe('localStorageTheme', () => {
         applyThemePreference('clair');
         expect(meta.getAttribute('content')).toBe('#CDE9DA');
         applyThemePreference('sombre');
-        expect(meta.getAttribute('content')).toBe('#0E1F1A');
+        expect(meta.getAttribute('content')).toBe('#1F3550');
       } finally {
         meta.remove();
       }

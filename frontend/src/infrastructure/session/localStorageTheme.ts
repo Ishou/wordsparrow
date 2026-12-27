@@ -28,7 +28,7 @@ function resolved(pref: ThemePreference): 'light' | 'dark' {
 }
 
 // Keeps the PWA status-bar/title-bar chrome in step with the resolved theme (hero-top hues).
-const THEME_COLOR = { light: '#CDE9DA', dark: '#0E1F1A' } as const;
+const THEME_COLOR = { light: '#CDE9DA', dark: '#1F3550' } as const;
 
 // Applies the preference to <html data-theme>.
 export function applyThemePreference(pref: ThemePreference): void {
