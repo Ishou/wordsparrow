@@ -1,17 +1,11 @@
 import { useId, useMemo, type ReactElement } from 'react';
 import { css } from 'styled-system/css';
+import { bucketForHour, type DayBucket } from '@/domain/session/dayBucket';
 import { t } from '@/ui/i18n';
 
 // ADR-0072: time-of-day illustration; moon phase is deterministic (synodic formula, no network).
 
-export type DayBucket = 'matin' | 'apresMidi' | 'soir' | 'nuit';
-
-export function bucketForHour(hour: number): DayBucket {
-  if (hour >= 22 || hour < 5) return 'nuit';
-  if (hour < 12) return 'matin';
-  if (hour < 18) return 'apresMidi';
-  return 'soir';
-}
+export { bucketForHour, type DayBucket };
 
 export function greetingForBucket(bucket: DayBucket): { readonly hi: string; readonly sub: string } {
   switch (bucket) {
