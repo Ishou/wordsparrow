@@ -3,7 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { CaretRight } from '@phosphor-icons/react';
 import { css } from 'styled-system/css';
 import { t } from '@/ui/i18n';
-import type { PuzzleRepository } from '@/application';
+import type { CustomPuzzles, PuzzleRepository } from '@/application';
 import type { AuthClient } from '@/application/auth';
 import { LobbyClientError, type LobbyClient, type LobbySummary } from '@/application/game';
 import type { ProgressSyncService } from '@/application/progress';
@@ -20,6 +20,7 @@ import { OwnedGameModal } from './multiplayer/OwnedGameModal';
 import { DailyCalendar } from './DailyCalendar';
 import { bar, barFill, card, chevron, list, mid, rowMeta, rowTitle } from './listRowStyles';
 import {
+  dayMonthFr,
   deriveDayInfos,
   derivePrefetchDates,
   longDateFr,
@@ -28,6 +29,7 @@ import {
   prevMonth,
   type DayInfo,
 } from './dailyCalendarModel';
+import { useCustomGrids } from './useCustomGrids';
 import { useDailyArchive } from './useDailyArchive';
 import { usePrefetchDailies } from './usePrefetchDailies';
 import { useTodayIso } from './useTodayIso';
@@ -90,8 +92,33 @@ const joinLink = css({
   _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' },
 });
 
+function ResumeRow({ search, ariaLabel, title: rowName, filled, total }: {
+  readonly search?: { readonly date?: string; readonly grille?: string };
+  readonly ariaLabel: string;
+  readonly title: string;
+  readonly filled: number;
+  readonly total: number;
+}) {
+  const pct = total > 0 ? Math.round((filled / total) * 100) : 0;
+  return (
+    <li>
+      <Link to="/play" preload="intent" search={search} className={card} aria-label={ariaLabel}>
+        <div className={mid}>
+          <div className={rowTitle}>{rowName}</div>
+          <div className={rowMeta}>{t('v2.grilles.aFinir.rowMeta', { filled, total })}</div>
+          <div className={bar}>
+            <span className={barFill} style={{ width: `${pct}%` }} />
+          </div>
+        </div>
+        <CaretRight className={chevron} size={18} weight="bold" aria-hidden="true" />
+      </Link>
+    </li>
+  );
+}
+
 export function GrillesArchiveScreen({
   puzzleRepository,
+  customPuzzles,
   soloEntriesStore,
   onglet,
   onOngletChange,
@@ -101,6 +128,7 @@ export function GrillesArchiveScreen({
   progressSyncService,
 }: {
   readonly puzzleRepository: PuzzleRepository;
+  readonly customPuzzles?: CustomPuzzles;
   readonly soloEntriesStore: SoloEntriesStore;
   readonly onglet: GrillesOnglet;
   readonly onOngletChange: (onglet: GrillesOnglet) => void;
@@ -242,6 +270,15 @@ export function GrillesArchiveScreen({
     [summaries, infos],
   );
 
+  const { grids: customGrids, loading: customLoading } = useCustomGrids(customPuzzles);
+  const customEnCours = useMemo(
+    () =>
+      customGrids
+        .filter((grid) => soloEntriesStore.loadLockedCells(grid.id).length < grid.totalLetterCells)
+        .map((grid) => ({ ...grid, filled: countFilledCells(soloEntriesStore, grid.id) })),
+    [customGrids, soloEntriesStore, progressRevision],
+  );
+
   const prefetchDates = useMemo(() => derivePrefetchDates(infos, month), [infos, month]);
   usePrefetchDailies(puzzleRepository, prefetchDates);
 
@@ -304,40 +341,39 @@ export function GrillesArchiveScreen({
     </div>
   );
 
-  const aFinir = enCours.length === 0 ? (
+  const aFinir = enCours.length + customEnCours.length === 0 ? (
     showSkeleton ? (
       cardListSkeleton(t('v2.grilles.loading'))
-    ) : loading ? null : (
+    ) : loading || customLoading ? null : (
       <GrillesEmptyState filter="progress" onPlay={() => navigate({ to: '/play' })} />
     )
   ) : (
     <ul className={list}>
-      {enCours.map((info) => {
-        const total = info.summary.totalLetterCells;
-        const pct = total > 0 ? Math.round((info.filled / total) * 100) : 0;
+      {customEnCours.map((grid) => {
+        const size = `${grid.width}×${grid.height}`;
+        const date = dayMonthFr(grid.createdAt.slice(0, 10));
         return (
-          <li key={info.summary.id}>
-            <Link
-              to="/play"
-              preload="intent"
-              search={info.today ? undefined : { date: info.summary.date }}
-              className={card}
-              aria-label={t('v2.grilles.aFinir.reprendreAria', { date: longDateFr(info.summary.date) })}
-            >
-              <div className={mid}>
-                <div className={rowTitle}>
-                  {t('v2.grilles.aFinir.rowTitle', { date: longDateFr(info.summary.date), num: info.summary.gridNumber })}
-                </div>
-                <div className={rowMeta}>
-                  {t('v2.grilles.aFinir.rowMeta', { filled: info.filled, total })}
-                </div>
-                <div className={bar}>
-                  <span className={barFill} style={{ width: `${pct}%` }} />
-                </div>
-              </div>
-              <CaretRight className={chevron} size={18} weight="bold" aria-hidden="true" />
-            </Link>
-          </li>
+          <ResumeRow
+            key={grid.id}
+            search={{ grille: grid.id }}
+            ariaLabel={t('v2.grilles.aFinir.custom.reprendreAria', { size, date })}
+            title={t('v2.grilles.aFinir.custom.rowTitle', { size, date })}
+            filled={grid.filled}
+            total={grid.totalLetterCells}
+          />
+        );
+      })}
+      {enCours.map((info) => {
+        const date = longDateFr(info.summary.date);
+        return (
+          <ResumeRow
+            key={info.summary.id}
+            search={info.today ? undefined : { date: info.summary.date }}
+            ariaLabel={t('v2.grilles.aFinir.reprendreAria', { date })}
+            title={t('v2.grilles.aFinir.rowTitle', { date, num: info.summary.gridNumber })}
+            filled={info.filled}
+            total={info.summary.totalLetterCells}
+          />
         );
       })}
     </ul>

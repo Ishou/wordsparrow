@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { RouterProvider, createMemoryHistory, createRoute, createRouter } from '@tanstack/react-router';
 import { describe, expect, it, vi } from 'vitest';
-import type { DailySummariesPage, DailySummary, PuzzleRepository } from '@/application';
+import type { CustomPuzzles, CustomPuzzleSummary, DailySummariesPage, DailySummary, PuzzleRepository } from '@/application';
 import type { AuthClient } from '@/application/auth';
 import type { LobbyClient, LobbySummary } from '@/application/game';
 import type { SoloEntriesStore, SoloLockedCell } from '@/application/solo/SoloEntriesStore';
@@ -91,6 +91,7 @@ function authClientOf(capabilities: readonly string[] | null): AuthClient {
 
 interface HarnessOptions {
   readonly repo?: PuzzleRepository;
+  readonly customPuzzles?: Partial<CustomPuzzles>;
   readonly capabilities?: readonly string[] | null;
   readonly lobbyClient?: LobbyClient;
   readonly withMultiplayer?: boolean;
@@ -126,6 +127,7 @@ function renderGrilles(opts: HarnessOptions = {}) {
       authClient,
       getPseudonym: () => 'Renard 423',
       puzzleRepository: repo,
+      customPuzzles: opts.customPuzzles as CustomPuzzles | undefined,
       puzzleSolver: { validate: vi.fn(), requestHint: vi.fn(), verify: vi.fn() },
       sessionClient: {
         eraseSession: () => Promise.resolve({ deleted: 0 }),
@@ -494,5 +496,36 @@ describe('v2 grilles — cross-device progress sync', () => {
     } finally {
       LOCKED.today = 8; // restore shared fixture for other tests
     }
+  });
+});
+
+describe('v2 grilles — custom grids to finish (ADR-0128)', () => {
+  const custom = (id: string, totalLetterCells: number): CustomPuzzleSummary => ({
+    id, width: 9, height: 7, confirmWords: true, totalLetterCells, createdAt: '2026-06-01T08:00:00Z',
+  });
+  const NAME = 'Reprendre — grille sur mesure 9×7 du 1er juin';
+
+  it('lists the unfinished ones first, even once the subscription has ended', async () => {
+    const list = async () => [custom('fresh', 30), custom('today', 40), custom('done', 10)];
+    const { router } = renderGrilles({ capabilities: [], customPuzzles: { list }, initialEntry: '/grilles/a-finir' });
+    const rows = await screen.findAllByRole('link', { name: NAME });
+    // `done` has its 10 cells locked; a grid nothing was typed in yet still counts as started.
+    expect(rows).toHaveLength(2);
+    expect(rows[1]).toHaveTextContent('8 / 40');
+    fireEvent.click(rows[0]);
+    await waitFor(() => expect(router.state.location.search).toEqual({ grille: 'fresh' }));
+  });
+
+  it('still shows the dailies when the custom list is out of reach', async () => {
+    renderGrilles({ capabilities: [], customPuzzles: { list: () => Promise.reject(new Error('offline')) }, initialEntry: '/grilles/a-finir' });
+    expect(await screen.findByRole('link', { name: `Reprendre — ${longDateFr(TODAY)}` })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: NAME })).toBeNull();
+  });
+
+  it('asks nothing for a signed-out player', async () => {
+    const list = vi.fn();
+    renderGrilles({ customPuzzles: { list }, initialEntry: '/grilles/a-finir' });
+    await screen.findByRole('link', { name: `Reprendre — ${longDateFr(TODAY)}` });
+    expect(list).not.toHaveBeenCalled();
   });
 });
