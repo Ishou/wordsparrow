@@ -123,7 +123,7 @@ describe('MiniGame loading state', () => {
 });
 
 describe('HomeScreen loading states', () => {
-  it('skeletons the hero + day-strip while fetching, then swaps to real content', async () => {
+  it('says the grid and the week are loading, then shows them', async () => {
     const daily = deferred<Puzzle | null>();
     const summaries = deferred<DailySummariesPage>();
     const puzzleRepository: PuzzleRepository = {
@@ -131,21 +131,15 @@ describe('HomeScreen loading states', () => {
       fetchDaily: () => daily.promise,
       listDailySummaries: () => summaries.promise,
     };
-    const wordsRepository: WordsRepository = {
-      fetchSampleWords: vi.fn().mockResolvedValue(SAMPLE),
-      verifySample: vi.fn().mockResolvedValue(false),
-    };
-
     const { container } = renderInRouter(
       <HomeScreen
         puzzleRepository={puzzleRepository}
-        soloEntriesStore={soloStore}
-        wordsRepository={wordsRepository}
+        soloEntriesStore={{ ...soloStore, hasAnyProgress: () => true }}
       />,
     );
 
-    await screen.findByLabelText('Chargement de la grille du jour');
-    // Day-strip card carries aria-busy while summaries are in flight.
+    await screen.findByText('Chargement de la grille du jour');
+    // The week carries aria-busy while summaries are in flight.
     expect(container.querySelector('[aria-busy="true"]')).toBeTruthy();
     await expectAxeClean(container);
 
@@ -157,8 +151,9 @@ describe('HomeScreen loading states', () => {
     });
 
     await waitFor(() => {
-      expect(screen.queryByLabelText('Chargement de la grille du jour')).toBeNull();
+      expect(screen.queryByText('Chargement de la grille du jour')).toBeNull();
     });
-    expect(screen.getByRole('button', { name: 'Jouer' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Jouer la grille du jour' })).toHaveAttribute('href', '/play');
+    expect(container.querySelector('[aria-busy="true"]')).toBeNull();
   });
 });
