@@ -351,7 +351,7 @@ ADR-0127  grid/domain/src/main/kotlin/com/bliss/grid/domain/generation/GridConst
 ADR-0128  grid/api/src/main/kotlin/com/bliss/grid/api/routes/PuzzleRoute.kt  Custom solo grids: creation needs `grilles:generate`; check-word only for the owner of a custom grid created with confirmation, else 404; an unknown id generates only for a service-token caller
 ADR-0128  game/infrastructure/src/main/kotlin/com/bliss/game/infrastructure/HttpPuzzleProvider.kt  Sends the service token when asking grid for a puzzle
 ADR-0129  frontend/panda.config.ts                       Colour families, day/night roles; screens use roles, never raw colours (amends ADR-0072, ADR-0088)
-ADR-0129  frontend/index.html                            Pre-paint sets data-theme (roles) and data-ambiance (sky, background) from bliss.theme and the device hour
+ADR-0129  frontend/index.html                            Pre-paint sets data-theme (roles) and data-ambiance (sky and what sits on it, background) from bliss.theme and the device hour
 ADR-0129  frontend/src/infrastructure/session/localStorageTheme.ts  Setting = « Selon l'heure » (default) or a fixed ambience; sombre reads as Nuit, clair as Après-midi
 ADR-0129  frontend/src/ui/home/**                        Home is the hub, no navigation bar; branch, flowers and bird are decoration only; legal links stay visible
 ADR-0129  frontend/src/ui/v2/**                          Design system « une journée dans le cerisier »: roles, shapes, motion, 44 px targets

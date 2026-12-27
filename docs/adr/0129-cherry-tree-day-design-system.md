@@ -38,11 +38,11 @@ multiplayer, blue is joining with a code.
 
 ### 3. Roles, not colours
 
-Screens ask for a role; no screen picks a colour itself.
+Screens ask for a role; no screen picks a colour itself. What lies behind
+everything is the background of the ambience (§4).
 
 | Role | Day | Night | Used for |
 |---|---|---|---|
-| background | `#D0E9DB` | `#1B2440` | behind everything |
 | surface | `#FFFFFF` | `#2A3556` | cards, sheets |
 | soft surface | `#F8F3E6` | `#35426A` | quiet buttons, fields |
 | text | `#214B40` | `#FBF6E9` | titles, content |
@@ -66,11 +66,19 @@ this table.
 | Matin | 5–12 | `#FBE3C4 #FCEFD8 #DCEFE1` | `#F6F0DC #D3E8D6` | day |
 | Après-midi | 12–18 | `#8CC1E8 #B4D9EF #DDEFF2` | `#CDE9DA #BBE0CD` | day |
 | Soir | 18–22 | `#E79C6E #D98A8E #665688` | `#F0E0E0 #DAD2E4` | day |
-| Nuit | 22–5 | `#1F3550 #2B2742` | `#1F3550 #221D3B` | night |
+| Nuit | 22–5 | `#1F3550 #252E49 #2B2742` | `#1F3550 #221D3B` | night |
 
-An ambience changes only the sky and the background, so components keep two
-versions to maintain. `data-theme` keeps selecting the roles; `data-ambiance`
+An ambience changes only the sky, what sits on it, and the background, so
+cards, sheets and the grid keep two versions to maintain. `data-theme` keeps selecting the roles; `data-ambiance`
 selects sky and background. Both are set before first paint.
+
+What sits directly on the sky has its own roles, because the evening sky is too
+dark for the day action colour and too warm for the day text:
+
+| Role | Matin, Après-midi | Soir | Nuit |
+|---|---|---|---|
+| sky text | `#214B40` | `#0F2A22` | `#FBF6E9` |
+| sky action / on sky action | `#BE4970` / `#FFFFFF` | `#FFFFFF` / `#A83A60` | `#FFFFFF` / `#A83A60` |
 
 - The setting is « Selon l'heure » (default) or one fixed ambience, stored under
   `bliss.theme`.
