@@ -81,7 +81,7 @@ dark for the day action colour and too warm for the day text:
 | sky action / on sky action | `#BE4970` / `#FFFFFF` | `#FFFFFF` / `#A83A60` | `#FFFFFF` / `#A83A60` |
 
 - The setting is « Selon l'heure » (default) or one fixed ambience, stored under
-  `bliss.theme`.
+  `wordsparrow.theme`; without it, the former `bliss.theme` is read.
 - A stored `sombre` reads as Nuit and a stored `clair` as Après-midi, so a past
   choice is kept. Anything else reads as « Selon l'heure ».
 - The hour is the device's. The operating-system scheme is still not consulted.
