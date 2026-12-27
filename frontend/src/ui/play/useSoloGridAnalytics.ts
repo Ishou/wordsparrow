@@ -26,17 +26,17 @@ export function useSoloGridAnalytics({
 }: SoloGridAnalyticsOptions): () => void {
   const startedRef = useRef(resumed);
   const finishedRef = useRef(false);
-  const { width, height } = grid;
+  const { width, height, custom } = grid;
 
   useEffect(() => {
     if (!finished || finishedRef.current) return;
     finishedRef.current = true;
-    trackSoloGridFinished(analytics, { width, height }, seconds);
-  }, [analytics, finished, width, height, seconds]);
+    trackSoloGridFinished(analytics, { width, height, custom }, seconds);
+  }, [analytics, finished, width, height, custom, seconds]);
 
   return useCallback(() => {
     if (startedRef.current) return;
     startedRef.current = true;
-    trackSoloGridStarted(analytics, { width, height });
-  }, [analytics, width, height]);
+    trackSoloGridStarted(analytics, { width, height, custom });
+  }, [analytics, width, height, custom]);
 }

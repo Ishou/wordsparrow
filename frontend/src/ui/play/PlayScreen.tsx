@@ -4,7 +4,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { css, cx } from 'styled-system/css';
 import type { ProgressSyncService } from '@/application/progress';
 import type { Position, Puzzle } from '@/domain';
-import type { PuzzleRepository, PuzzleSolver, RevealedWordCell } from '@/application';
+import type { CustomPuzzles, PuzzleRepository, PuzzleSolver, RevealedWordCell } from '@/application';
 import type { AnalyticsPort } from '@/application/analytics';
 import type { ReportSurface, SurveyClient } from '@/application/survey';
 import type { SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
@@ -36,6 +36,7 @@ import { dayMonthFr } from '@/ui/v2/dailyCalendarModel';
 import { WinScreen } from './WinScreen';
 import { useStoredProgress } from './useStoredProgress';
 import { useNextDaily } from './useNextDaily';
+import { useWordConfirmation } from './useWordConfirmation';
 import { useSoloGridAnalytics } from './useSoloGridAnalytics';
 import { useGridSounds } from './useGridSounds';
 import { GridSoundToggle } from './GridSoundToggle';
@@ -133,6 +134,7 @@ export interface PlayScreenProps {
   readonly puzzleSolver: PuzzleSolver;
   readonly soloEntriesStore: SoloEntriesStore;
   readonly puzzleRepository: PuzzleRepository;
+  readonly customPuzzles?: CustomPuzzles;
   readonly soundPlayer?: SoundPlayer;
   readonly soundStore?: SoundStore;
   readonly skipFilledStore?: SkipFilledStore;
@@ -142,7 +144,7 @@ export interface PlayScreenProps {
   readonly progressSyncService?: ProgressSyncService;
 }
 
-export function PlayScreen({ puzzle, puzzleSolver, soloEntriesStore, puzzleRepository, soundPlayer, soundStore, skipFilledStore, surveyClient, reportSurface = 'daily', analytics, progressSyncService }: PlayScreenProps) {
+export function PlayScreen({ puzzle, puzzleSolver, soloEntriesStore, puzzleRepository, customPuzzles, soundPlayer, soundStore, skipFilledStore, surveyClient, reportSurface = 'daily', analytics, progressSyncService }: PlayScreenProps) {
   // Resume from the persisted elapsed time (synced across devices via the progress blob) instead of restarting at 0.
   const [seconds, setSeconds] = useState(() => soloEntriesStore.loadElapsed(puzzle.id));
   const [winDismissed, setWinDismissed] = useState(false);
@@ -214,12 +216,14 @@ export function PlayScreen({ puzzle, puzzleSolver, soloEntriesStore, puzzleRepos
     if (soloEntriesStore.loadLockedCells(puzzle.id).length < letters) checkGrid();
   }, [puzzle, soloEntriesStore, checkGrid]);
 
+  const confirmWordsAtRef = useRef<(row: number, col: number) => void>(() => {});
   const handleCellChange = useCallback(
     (row: number, col: number, letter: string | null) => {
       userActedRef.current = true;
       reportPlayerAction();
       soloEntriesStore.save(puzzle.id, row, col, letter);
       checkGrid();
+      if (letter !== null) confirmWordsAtRef.current(row, col);
     },
     [soloEntriesStore, puzzle.id, checkGrid, reportPlayerAction],
   );
@@ -281,6 +285,14 @@ export function PlayScreen({ puzzle, puzzleSolver, soloEntriesStore, puzzleRepos
     [soloEntriesStore, puzzle.id, checkGrid],
   );
 
+  const confirmation = useWordConfirmation({
+    puzzle,
+    customPuzzles,
+    lockedPositions: validatedPositions,
+    onCorrect: handleVerifyCorrect,
+  });
+  confirmWordsAtRef.current = confirmation.confirmWordsAt;
+
   // Verify plays its own woven sweep; this one-shot ref keeps the generic word cue from doubling up on the lock it triggers.
   const suppressWordCueRef = useRef(false);
   const verification = useGridVerification(
@@ -290,6 +302,10 @@ export function PlayScreen({ puzzle, puzzleSolver, soloEntriesStore, puzzleRepos
     handleVerifyCorrect,
     soundPlayer,
     suppressWordCueRef,
+  );
+  const rejectingPositions = useMemo(
+    () => new Set([...verification.shakingPositions, ...confirmation.rejectingPositions]),
+    [verification.shakingPositions, confirmation.rejectingPositions],
   );
   const assistGate = useAssistGate();
 
@@ -429,7 +445,7 @@ export function PlayScreen({ puzzle, puzzleSolver, soloEntriesStore, puzzleRepos
 
   const daily = useNextDaily({
     puzzleId: puzzle.id,
-    finished: wonLive,
+    finished: wonLive && !puzzle.custom,
     isSubscriber: useSubscriber(),
     puzzleRepository,
     soloEntriesStore,
@@ -678,7 +694,8 @@ export function PlayScreen({ puzzle, puzzleSolver, soloEntriesStore, puzzleRepos
         puzzle={puzzle}
         nav={nav}
         validatedPositions={validatedPositions}
-        rejectingPositions={ACTIVE_ASSIST_MODE === 'verify' ? verification.shakingPositions : undefined}
+        validatingPositions={confirmation.validatingPositions}
+        rejectingPositions={rejectingPositions}
         entryAt={entryAt}
         solvedDefCells={solvedDefCells}
         className={viewportFill}
@@ -704,6 +721,7 @@ export function PlayScreen({ puzzle, puzzleSolver, soloEntriesStore, puzzleRepos
                   text: t('play.win.share.text', { date: dayMonthFr(daily.date), time: timeLabel }),
                 }
           }
+          showTomorrow={!puzzle.custom}
           onReplay={handleReplay}
           onDismiss={() => setWinDismissed(true)}
         />

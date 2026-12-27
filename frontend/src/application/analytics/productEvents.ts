@@ -16,14 +16,18 @@ function emit(analytics: AnalyticsPort, action: string, properties: Properties, 
 export interface GridSize {
   readonly width: number;
   readonly height: number;
+  // Set on a grid the player started at their own size (ADR-0128).
+  readonly custom?: object;
 }
 
-export function trackSoloGridStarted(analytics: AnalyticsPort, { width, height }: GridSize): void {
-  emit(analytics, 'grid_started:v1', { gridSize: `${width}x${height}`, mode: 'solo' });
+const soloMode = ({ custom }: GridSize) => (custom ? 'custom' : 'solo');
+
+export function trackSoloGridStarted(analytics: AnalyticsPort, grid: GridSize): void {
+  emit(analytics, 'grid_started:v1', { gridSize: `${grid.width}x${grid.height}`, mode: soloMode(grid) });
 }
 
-export function trackSoloGridFinished(analytics: AnalyticsPort, { width, height }: GridSize, seconds: number): void {
-  emit(analytics, 'grid_finished:v1', { gridSize: `${width}x${height}`, mode: 'solo' }, seconds);
+export function trackSoloGridFinished(analytics: AnalyticsPort, grid: GridSize, seconds: number): void {
+  emit(analytics, 'grid_finished:v1', { gridSize: `${grid.width}x${grid.height}`, mode: soloMode(grid) }, seconds);
 }
 
 export function trackOfferViewed(analytics: AnalyticsPort, visitor: 'guest' | 'signed_in'): void {
