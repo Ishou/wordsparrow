@@ -63,10 +63,10 @@ function PlayLoadError() {
 
 function PlayRouteComponent() {
   const puzzle = Route.useLoaderData() as Puzzle | null;
-  const { puzzleRepository, puzzleSolver, soloEntriesStore, soundPlayer, soundStore, skipFilledStore, surveyClient, analytics, progressSyncService } = Route.useRouteContext();
+  const { puzzleRepository, puzzleSolver, customPuzzles, soloEntriesStore, soundPlayer, soundStore, skipFilledStore, surveyClient, analytics, progressSyncService } = Route.useRouteContext();
   if (!puzzle) return <PlayUnavailable />;
   // Keyed: moving straight to another grid must not carry over the timer, entries or win state.
-  return <PlayScreen key={puzzle.id} puzzle={puzzle} puzzleRepository={puzzleRepository} puzzleSolver={puzzleSolver} soloEntriesStore={soloEntriesStore} soundPlayer={soundPlayer} soundStore={soundStore} skipFilledStore={skipFilledStore} surveyClient={surveyClient} reportSurface="daily" analytics={analytics} progressSyncService={progressSyncService} />;
+  return <PlayScreen key={puzzle.id} puzzle={puzzle} puzzleRepository={puzzleRepository} puzzleSolver={puzzleSolver} customPuzzles={customPuzzles} soloEntriesStore={soloEntriesStore} soundPlayer={soundPlayer} soundStore={soundStore} skipFilledStore={skipFilledStore} surveyClient={surveyClient} reportSurface={puzzle.custom ? 'solo' : 'daily'} analytics={analytics} progressSyncService={progressSyncService} />;
 }
 
 const pendingCss = css({
@@ -97,18 +97,21 @@ function PlayPending() {
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const PUZZLE_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+const parseSearch = ({ date, grille }: Record<string, unknown>): { date?: string; grille?: string } => {
+  if (typeof grille === 'string' && PUZZLE_ID.test(grille)) return { grille };
+  return typeof date === 'string' && ISO_DATE.test(date) ? { date } : {};
+};
 
 export const Route = createRoute({
   getParentRoute: () => AppLayoutRoute,
   path: 'play',
-  // `?date=YYYY-MM-DD` opens that day's grid; any other value resolves to "today".
-  validateSearch: (search: Record<string, unknown>): { date?: string } =>
-    typeof search.date === 'string' && ISO_DATE.test(search.date) ? { date: search.date } : {},
-  loaderDeps: ({ search }) => ({
-    date: typeof search.date === 'string' && ISO_DATE.test(search.date) ? search.date : undefined,
-  }),
+  // `?date=YYYY-MM-DD` opens that day's grid, `?grille=<id>` a custom one (ADR-0128); anything else is today's.
+  validateSearch: parseSearch,
+  loaderDeps: ({ search }) => parseSearch({ ...search }),
   loader: async ({ context, deps }): Promise<Puzzle | null> => {
-    const puzzle = await context.puzzleRepository.fetchDaily(deps.date);
+    const puzzle = deps.grille ? await context.puzzleRepository.fetchById(deps.grille) : await context.puzzleRepository.fetchDaily(deps.date);
     // Not awaited: the grid opens on what the device holds, and the account's changes land in it (ADR-0126 §1).
     void context.progressSyncService?.sync().catch(() => {});
     return puzzle;

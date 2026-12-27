@@ -155,12 +155,14 @@ export interface WinScreenProps {
   readonly nextLabel: string;
   readonly onNext: () => void;
   readonly share?: { readonly url: string; readonly text: string };
+  // Off for a grid that has nothing to do with the daily.
+  readonly showTomorrow?: boolean;
   readonly onReplay: () => void;
   // Dismiss the celebration to reveal the completed grid (without replaying).
   readonly onDismiss: () => void;
 }
 
-export function WinScreen({ time, nextLabel, onNext, share, onReplay, onDismiss }: WinScreenProps) {
+export function WinScreen({ time, nextLabel, onNext, share, showTomorrow = true, onReplay, onDismiss }: WinScreenProps) {
   const [copied, setCopied] = useState(false);
   const handleShare = () => {
     if (!share) return;
@@ -220,7 +222,7 @@ export function WinScreen({ time, nextLabel, onNext, share, onReplay, onDismiss 
           <button type="button" className={replayLink} onClick={onReplay}>{t('play.win.replay')}</button>
         </div>
 
-        <div className={quiet}>{t('play.win.tomorrow')}</div>
+        {showTomorrow ? <div className={quiet}>{t('play.win.tomorrow')}</div> : null}
       </div>
       </Dialog.Content>
     </Dialog.Root>
