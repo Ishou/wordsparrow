@@ -17,8 +17,8 @@ const bar = css({
   display: 'flex',
   alignItems: 'center',
   padding: 'calc(env(safe-area-inset-top) + 22px) 22px 24px',
-  bg: 'color-mix(in srgb, color-mix(in srgb, var(--colors-ws-hero-top), white) 72%, transparent)',
-  _dark: { bg: 'color-mix(in srgb, var(--colors-ws-hero-top) 82%, transparent)' },
+  // The page's own top colour in every ambience, so the bar shows no edge; only the desktop band is lighter by day.
+  bg: 'color-mix(in srgb, var(--colors-ws-hero-top) 82%, transparent)',
   backdropFilter: 'blur(10px)',
   lg: { display: 'none' },
 });
