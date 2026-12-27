@@ -1,0 +1,90 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { RouterProvider, createMemoryHistory, createRootRoute, createRouter } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { HomeFooterLinks } from '@/ui/home/HomeFooterLinks';
+import { ModeCards } from '@/ui/home/ModeCards';
+import { StartedGridCard } from '@/ui/home/StartedGridCard';
+import { WeekStrip } from '@/ui/home/WeekStrip';
+import type { WeekDay } from '@/ui/home/homeModel';
+import { expectAxeClean } from '@/test/a11y';
+
+async function show(node: ReactNode) {
+  const router = createRouter({ routeTree: createRootRoute({ component: () => <main>{node}</main> }), history: createMemoryHistory() });
+  const view = render(<RouterProvider router={router} />);
+  await screen.findByRole('main');
+  return view;
+}
+
+const day = (num: number, over: Partial<WeekDay> = {}): WeekDay => ({
+  iso: `2026-12-${num}`, letter: 'L', num, label: `Jour ${num} décembre`, today: false, status: 'none', pct: 0, available: true, ...over,
+});
+
+describe('WeekStrip', () => {
+  const days = [
+    day(21, { status: 'solved', pct: 100 }),
+    day(22, { status: 'started', pct: 62 }),
+    day(23),
+    day(24, { available: false }),
+    day(27, { today: true }),
+  ];
+
+  it('names each day with its state and links to its grid', async () => {
+    const { container } = await show(<WeekStrip days={days} />);
+    expect(screen.getByRole('link', { name: 'Jour 21 décembre — terminée' })).toHaveAttribute('href', '/play?date=2026-12-21');
+    expect(screen.getByRole('link', { name: 'Jour 22 décembre — commencée — 62 %' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Jour 27 décembre (aujourd’hui) — à jouer' })).toHaveAttribute('href', '/play');
+    await expectAxeClean(container);
+  });
+
+  it('offers no link for a day without a grid', async () => {
+    await show(<WeekStrip days={days} />);
+    expect(screen.queryByRole('link', { name: /24/ })).toBeNull();
+    expect(screen.getByText('24')).toBeInTheDocument();
+  });
+
+  it('opens the offer for a day kept for subscribers', async () => {
+    const onLockedDay = vi.fn();
+    await show(<WeekStrip days={days} lockedDays={new Set(['2026-12-23'])} onLockedDay={onLockedDay} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Jour 23 décembre — réservée aux abonnés' }));
+    expect(onLockedDay).toHaveBeenCalledWith('2026-12-23');
+  });
+});
+
+describe('StartedGridCard', () => {
+  it.each([
+    [{ kind: 'daily', date: '2026-12-26', title: 'Samedi 26', pct: 62 }, 'Samedi 26, grille du jour, 62 %', '/play?date=2026-12-26'],
+    [{ kind: 'custom', puzzleId: 'abc', title: '11 × 11', pct: 35 }, '11 × 11, sur mesure, 35 %', '/play?grille=abc'],
+    [{ kind: 'daily', date: '2026-12-25', title: 'Vendredi 25', pct: 0 }, 'Vendredi 25, grille du jour, À jouer', '/play?date=2026-12-25'],
+  ] as const)('names the grid and leads to it (%#)', async (grid, name, href) => {
+    await show(<StartedGridCard grid={grid} />);
+    expect(screen.getByRole('link', { name })).toHaveAttribute('href', href);
+  });
+});
+
+describe('ModeCards', () => {
+  it('starts a multiplayer game, joins one, and leads to a custom grid', async () => {
+    const onCreate = vi.fn();
+    const { container } = await show(<ModeCards multiplayer={{ onCreate, pending: false, joinTo: '/' }} />);
+    fireEvent.click(screen.getByRole('button', { name: /À plusieurs/ }));
+    expect(onCreate).toHaveBeenCalledOnce();
+    expect(screen.getByRole('link', { name: /Rejoindre/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Sur mesure/ })).toHaveAttribute('href', '/sur-mesure');
+    await expectAxeClean(container);
+  });
+
+  it('opens the offer when custom grids are kept for subscribers', async () => {
+    const onCustomLocked = vi.fn();
+    await show(<ModeCards onCustomLocked={onCustomLocked} />);
+    fireEvent.click(screen.getByRole('button', { name: /Sur mesure.*réservé aux abonnés/ }));
+    expect(onCustomLocked).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('button', { name: /À plusieurs/ })).toBeNull();
+  });
+});
+
+describe('HomeFooterLinks', () => {
+  it('links the legal pages and the help', async () => {
+    await show(<HomeFooterLinks />);
+    expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/confidentialite', '/mentions-legales', '/conditions-abonnement', '/aide']);
+  });
+});
