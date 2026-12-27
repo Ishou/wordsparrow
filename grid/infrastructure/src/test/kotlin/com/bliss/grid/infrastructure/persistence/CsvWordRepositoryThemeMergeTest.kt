@@ -69,7 +69,7 @@ class CsvWordRepositoryThemeMergeTest {
     }
 
     @Test
-    fun `an abbreviation without a theme counts as a sigle, so the per-grid cap reaches it`(
+    fun `an abbreviation without a theme counts against its own cap, so the per-grid cap reaches it`(
         @TempDir dir: Path,
     ) {
         val header = "word,language,length,frequency,difficulty,clue,source,source_license,pos,lemma"
@@ -84,6 +84,6 @@ class CsvWordRepositoryThemeMergeTest {
 
         val themes = CsvWordRepository.frenchFromDir(dir).findByLength(2).associate { it.text to it.clues.single().theme }
 
-        assertThat(themes).isEqualTo(mapOf("PL" to Themes.SIGLE, "CG" to Themes.SIGLE, "OR" to null))
+        assertThat(themes).isEqualTo(mapOf("PL" to Themes.SIGLE, "CG" to Themes.ABBREV, "OR" to null))
     }
 }

@@ -171,7 +171,7 @@ class CsvWordRepository(
         // lemma guard; this loader parses-and-discards it by name so its presence
         // never shifts `lemma` column resolution.
         private const val OPTIONAL_POS_HEADER = "pos"
-        private val ABBREVIATION_POS = setOf("sigle", "abr")
+        private val POS_THEME = mapOf("sigle" to Themes.SIGLE, "abr" to Themes.ABBREV)
 
         // Resolves a corpus-relative path (e.g. "/words/words-fr.csv") to a stream, or null if absent.
         private val CLASSPATH_RESOLVER: (String) -> java.io.InputStream? =
@@ -443,13 +443,13 @@ class CsvWordRepository(
             // source of truth for theme assignment. The CSV's `theme` column
             // is a fallback that lets the corpus carry pre-tagged rows
             // without re-running the overlay pipeline.
-            // Untagged abbreviations count towards the sigle cap, or they'd bypass it.
+            // Untagged abbreviations count towards their theme's cap, or they'd bypass it.
             val theme =
                 if (OPTIONAL_THEME_HEADER in record.parser.headerNames) {
                     record.get(OPTIONAL_THEME_HEADER).takeIf { it.isNotBlank() }
                 } else {
                     null
-                } ?: Themes.SIGLE.takeIf { pos in ABBREVIATION_POS }
+                } ?: POS_THEME[pos]
             return Word(
                 text = letters,
                 definition = clue,
