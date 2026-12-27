@@ -22,6 +22,7 @@ import com.bliss.grid.application.correction.RecordCorrectionUseCase
 import com.bliss.grid.application.correction.ReverseCorrectionUseCase
 import com.bliss.grid.application.puzzle.DailyPuzzleSelector
 import com.bliss.grid.application.puzzle.DeleteSessionUseCase
+import com.bliss.grid.application.puzzle.EraseUserDataUseCase
 import com.bliss.grid.application.puzzle.GeneratePuzzleUseCase
 import com.bliss.grid.application.puzzle.HintUsageRepository
 import com.bliss.grid.application.puzzle.HintWriteCoordinator
@@ -280,7 +281,7 @@ fun Application.module() {
     if (natsUrl != null) {
         runCatching { NatsConnectionFactory(natsUrl).connect() }
             .onSuccess { (natsConnection, jetStream) ->
-                val userEventSubscribers = UserEventSubscribers(jetStream, hintUsageRepository)
+                val userEventSubscribers = UserEventSubscribers(jetStream, EraseUserDataUseCase(hintUsageRepository, verifyUsageRepository))
                 userEventSubscribers.start()
                 val dlqRepublisher =
                     MaxDeliveriesDlqRepublisher(

@@ -1,0 +1,12 @@
+package com.bliss.grid.application.puzzle
+
+import java.util.UUID
+
+/** Removes everything grid keeps under a player's id once their account is deleted; safe to run twice. */
+class EraseUserDataUseCase(
+    private val hintUsage: HintUsageRepository,
+    private val verifyUsage: VerifyUsageRepository,
+) {
+    /** Returns how many rows were removed. */
+    fun execute(userId: UUID): Int = hintUsage.deleteByUser(userId) + verifyUsage.deleteByUser(userId)
+}
