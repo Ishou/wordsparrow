@@ -64,7 +64,9 @@ In the other order, multiplayer games could not start.
 
 ### 4. Account deletion removes the owner's custom grids
 
-Unlike a daily, a custom grid is tied to one account, so it goes with it.
+Unlike a daily, a custom grid is tied to one account, so it goes with it. So does
+the clue cooldown kept under the player's id (ADR-0031), which spares them
+recently seen clues from one custom grid to the next.
 
 ## Threat model
 
@@ -79,7 +81,7 @@ Unlike a daily, a custom grid is tied to one account, so it goes with it.
 | Probe a daily or archived grid word by word | §2: only a custom grid created with confirmation is served, checked on the stored row, never on a request field |
 | Turn a daily into a custom grid | The server mints the id; no endpoint changes a stored puzzle's kind, owner or setting |
 | Probe or list someone else's custom grid | Owner compared with the session on each call |
-| Exhaust CPU with parallel generations | One generation at a time per user, under the existing per-user lock |
+| Exhaust CPU or database connections with parallel generations | One generation at a time per user on each server; a second is refused at once with a 429, before it takes a connection |
 | Cross-site request | Same cookie and CORS posture as `/verify` (ADR-0048) |
 
 **Accepted.** An owner can brute-force their own confirmed grid. Capability reads
