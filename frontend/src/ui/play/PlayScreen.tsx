@@ -452,7 +452,7 @@ export function PlayScreen({ puzzle, puzzleSolver, soloEntriesStore, puzzleRepos
   });
   const nextDate = daily.next?.date;
   const handleNext = () =>
-    void (nextDate === undefined ? navigate({ to: '/grilles' }) : navigate({ to: '/play', search: { date: nextDate } }));
+    void (puzzle.custom ? navigate({ to: '/sur-mesure' }) : nextDate === undefined ? navigate({ to: '/grilles' }) : navigate({ to: '/play', search: { date: nextDate } }));
 
   // Desktop only: touch devices pop the native keyboard on programmatic focus despite inputMode="none".
   const didAutoFocusRef = useRef(false);
@@ -711,7 +711,7 @@ export function PlayScreen({ puzzle, puzzleSolver, soloEntriesStore, puzzleRepos
       {wonLive && !winDismissed ? (
         <WinScreen
           time={timeLabel}
-          nextLabel={nextDate === undefined ? t('play.win.browse') : t('play.win.next', { date: dayMonthFr(nextDate) })}
+          nextLabel={puzzle.custom ? t('play.win.newCustom') : nextDate === undefined ? t('play.win.browse') : t('play.win.next', { date: dayMonthFr(nextDate) })}
           onNext={handleNext}
           share={
             daily.date === null

@@ -14,6 +14,7 @@ import type { Pseudonym, SessionId } from '@/domain/game';
 import { countFilledCells, type SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
 import { Skeleton } from '@/design-system';
 import { useCanSubscribe } from '@/ui/components/billing';
+import { CustomGridEntry } from '@/ui/v2/CustomGridEntry';
 import { HomeTeaser } from '@/ui/v2/UpsellEntries';
 import { MenuSheet } from '@/ui/v2/MenuSheet';
 import { MobileTopBar } from '@/ui/v2/MobileTopBar';
@@ -434,11 +435,7 @@ export function HomeScreen({
                 })}
               </div>
             </div>
-            {canSubscribe ? (
-              <div className={teaserWrap}>
-                <HomeTeaser />
-              </div>
-            ) : null}
+            <div className={teaserWrap}>{canSubscribe ? <HomeTeaser /> : <CustomGridEntry />}</div>
           </section>
           </div>
         </div>
