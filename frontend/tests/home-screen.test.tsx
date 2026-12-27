@@ -36,10 +36,11 @@ function storeWith(progress: Progress): SoloEntriesStore {
   };
 }
 
-function show({ progress = {}, fetchDaily = () => Promise.resolve(todayGrid), name, items = WEEK, customPuzzles }: {
+function show({ progress = {}, fetchDaily = () => Promise.resolve(todayGrid), name, whoami, items = WEEK, customPuzzles }: {
   progress?: Progress;
   fetchDaily?: PuzzleRepository['fetchDaily'];
   name?: string;
+  whoami?: AuthClient['whoami'];
   items?: ReadonlyArray<DailySummary>;
   customPuzzles?: CustomPuzzles;
 } = {}) {
@@ -48,7 +49,7 @@ function show({ progress = {}, fetchDaily = () => Promise.resolve(todayGrid), na
     fetchDaily,
     listDailySummaries: () => Promise.resolve({ items, hasMore: false }),
   };
-  const authClient: AuthClient = name ? { ...signedOutAuthClient(), whoami: async () => ({ userId: 'u-1', displayName: name, role: 'player', capabilities: [] }) } : signedOutAuthClient();
+  const authClient: AuthClient = name ? { ...signedOutAuthClient(), whoami: async () => ({ userId: 'u-1', displayName: name, role: 'player', capabilities: [] }) } : { ...signedOutAuthClient(), ...(whoami ? { whoami } : {}) };
   const root = createRootRoute({ component: () => <Outlet /> });
   const index = createRoute({ getParentRoute: () => root, path: '/', component: () => <HomeScreen puzzleRepository={repo} soloEntriesStore={storeWith(progress)} customPuzzles={customPuzzles} /> });
   const router = createRouter({ routeTree: root.addChildren([index]), history: createMemoryHistory() });
@@ -68,6 +69,25 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('HomeScreen', () => {
+  it('links to the other unfinished grids only when some are not on screen', async () => {
+    const { unmount } = show({ progress: { [TODAY]: [4, 4], '2026-12-26': [2, 0], '2026-12-25': [1, 0] } });
+    expect(await link('Vendredi 25, grille du jour, 25 %')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Voir les/ })).toBeNull();
+    unmount();
+    show({ progress: { [TODAY]: [4, 4], '2026-12-26': [2, 0], '2026-12-25': [1, 0], '2026-12-24': [1, 0] } });
+    expect(await link('Voir les 3')).toHaveAttribute('href', '/grilles/a-finir');
+  });
+
+  it('holds back a returning player’s page until the session is known', async () => {
+    document.documentElement.dataset.returning = '';
+    let answer: (whoami: null) => void = () => {};
+    show({ whoami: () => new Promise<null>((resolve) => { answer = resolve; }) });
+    await screen.findByRole('heading', { level: 1 });
+    expect(document.documentElement.dataset.returning).toBe('');
+    answer(null);
+    await waitFor(() => expect(document.documentElement.dataset.returning).toBeUndefined());
+  });
+
   it('tells a newcomer what the site is, without empty sections', async () => {
     const { container } = show();
     expect(await link('Jouer celle du jour')).toHaveAttribute('href', '/play');
@@ -103,7 +123,6 @@ describe('HomeScreen', () => {
     // The grid of the main button is not listed twice.
     expect(screen.queryByRole('link', { name: /^Samedi 26, grille/ })).toBeNull();
     expect(await link('Vendredi 25, grille du jour, 25 %')).toBeInTheDocument();
-    expect(await link('Voir les 2')).toHaveAttribute('href', '/grilles/a-finir');
   });
 
   it('proposes a missed day when nothing is left to finish', async () => {
