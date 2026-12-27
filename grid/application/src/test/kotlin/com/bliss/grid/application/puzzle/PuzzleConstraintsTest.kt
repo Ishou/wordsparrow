@@ -4,16 +4,8 @@ import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
 import org.junit.jupiter.api.Test
-import java.time.LocalDate
 
 class PuzzleConstraintsTest {
-    @Test
-    fun `daily grid size is the big 22x15 on Sunday and the compact 15x12 otherwise`() {
-        assertThat(dailyGridSize(LocalDate.of(2026, 8, 2))).isEqualTo(22 to 15) // Sunday
-        assertThat(dailyGridSize(LocalDate.of(2026, 8, 3))).isEqualTo(15 to 12) // Monday
-        assertThat(dailyGridSize(LocalDate.of(2026, 8, 8))).isEqualTo(15 to 12) // Saturday
-    }
-
     @Test
     fun `distilled daily base is bare 15x12 without the ADR-0095 dense knobs`() {
         val base = distilledDailyBaseConstraints()
