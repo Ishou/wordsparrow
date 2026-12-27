@@ -13,9 +13,9 @@ const disc = css({ position: 'absolute', inset: '3px', borderRadius: '50%', bg: 
 const todayRing = css({ boxShadow: 'inset 0 0 0 2.5px token(colors.ws.action)' });
 const ring = css({ position: 'absolute', inset: '2px', borderRadius: '50%' });
 const ringHole = css({ position: 'absolute', inset: '6px', borderRadius: '50%', bg: 'ws.surface' });
-const petals = css({ position: 'absolute', inset: 0, fill: 'ws.sakuraDark' });
+const petals = css({ position: 'absolute', inset: 0, fill: 'ws.action' });
 const num = css({ position: 'relative' });
-const onFlower = css({ position: 'relative', color: 'white' });
+const onFlower = css({ position: 'relative', color: 'ws.onAction' });
 const lock = css({ position: 'absolute', right: '-1px', bottom: '-1px', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '18px', height: '18px', borderRadius: '50%', bg: 'ws.marker', color: 'ws.onMarker' });
 
 function Shape({ day }: { readonly day: WeekDay }) {
