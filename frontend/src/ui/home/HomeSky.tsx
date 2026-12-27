@@ -29,11 +29,14 @@ const chipRow = css({ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBotto
 // A newcomer's text sits lower in a sky of the same height.
 const introAction = css({ marginBottom: '-14px', lg: { marginBottom: 0 } });
 const chip = css({ display: 'inline-flex', alignItems: 'center', gap: '6px', borderRadius: '12px', padding: '7px 12px', fontFamily: 'wsUi', fontSize: '14px', fontWeight: 'black', lineHeight: '20px', bg: 'color-mix(in srgb, token(colors.ws.surface) 55%, transparent)', _dark: { bg: 'color-mix(in srgb, token(colors.ws.skyText) 14%, transparent)' } });
+const srOnly = css({ srOnly: true });
 
 export interface SkyChip {
   readonly key: string;
   readonly icon?: ReactNode;
   readonly text: string;
+  /** Said in full where the icon alone gives the meaning. */
+  readonly label?: string;
 }
 
 export interface HomeSkyProps {
@@ -74,7 +77,7 @@ export function HomeSky({ now, week, playerName, hello, title: heading, lead: le
         {leadText ? <p className={lead}>{leadText}</p> : null}
         {chips.length > 0 ? (
           <div className={chipRow}>
-            {chips.map((c) => <span key={c.key} className={chip}>{c.icon}{c.text}</span>)}
+            {chips.map((c) => <span key={c.key} className={chip}>{c.icon}{c.label ? <><span className={srOnly}>{c.label}</span><span aria-hidden="true">{c.text}</span></> : c.text}</span>)}
           </div>
         ) : null}
         {hello ? action : <div className={introAction}>{action}</div>}
