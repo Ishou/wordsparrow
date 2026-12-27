@@ -4,7 +4,8 @@ import { bucketForHour, type DayBucket } from '@/domain/session/dayBucket';
 
 export type { ThemePreference };
 
-const KEY = 'bliss.theme';
+const KEY = 'wordsparrow.theme';
+const FORMER_KEY = 'bliss.theme';
 
 // Keeps the system bar in step with the top of the sky; index.html repeats this table and the hours for the first paint.
 const THEME_COLOR: Readonly<Record<DayBucket, string>> = {
@@ -16,7 +17,7 @@ const THEME_COLOR: Readonly<Record<DayBucket, string>> = {
 
 export function loadThemePreference(): ThemePreference {
   try {
-    const raw = globalThis.localStorage?.getItem(KEY) ?? '';
+    const raw = globalThis.localStorage?.getItem(KEY) ?? globalThis.localStorage?.getItem(FORMER_KEY) ?? '';
     if (raw === 'sombre') return 'nuit';
     if (raw === 'clair') return 'apresMidi';
     return Object.hasOwn(THEME_COLOR, raw) ? (raw as DayBucket) : 'heure';
