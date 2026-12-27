@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { useRouteContext } from '@tanstack/react-router';
 import { UserCircle } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
@@ -16,7 +16,7 @@ import { SignInSheet } from '@/ui/v2/SignInSheet';
 import { SkipLink } from '@/ui/v2/SkipLink';
 import { useCapabilityGate } from '@/ui/v2/useCapabilityGate';
 import { HomeFooterLinks } from './HomeFooterLinks';
-import { PlayerSections, VisitorSections } from './HomeSections';
+import { columns, PlayerSections, VisitorSections } from './HomeSections';
 import { HomeSky } from './HomeSky';
 import { skyText } from './homeSkyText';
 import { HostSignInSheet } from './HostSignInSheet';
@@ -29,7 +29,9 @@ type HomeSession = { readonly sessionId: SessionId; readonly pseudonym: Pseudony
 const shell = css({ height: '100%', minHeight: 0, bgImage: 'linear-gradient(token(colors.ws.pageTop), token(colors.ws.pageBottom))', fontFamily: 'wsUi' });
 // The page's only scroller: the document itself never scrolls.
 const scroller = css({ height: '100%', overflowY: 'auto', display: 'flex', flexDirection: 'column', paddingBottom: 'env(safe-area-inset-bottom)', outline: 'none' });
-const below = css({ display: 'flex', flexDirection: 'column', gap: '20px', paddingTop: '20px', paddingBottom: '16px', lg: { display: 'grid', gridTemplateColumns: 'minmax(0, 660fr) minmax(0, 352fr)', alignItems: 'start', columnGap: '28px', paddingTop: '26px' } });
+// A returning player's prerendered page is a newcomer's: index.html hides its words, never the sky, until the real ones are drawn.
+const heldBack = css({ '& > div, & > section > div:not([aria-hidden])': { '[data-returning] &': { visibility: 'hidden' } } });
+const below = css({ display: 'flex', flexDirection: 'column', gap: '20px', paddingTop: '20px', paddingBottom: '16px', lg: { alignItems: 'start', paddingTop: '26px' } });
 const footer = css({ marginTop: '-4px', order: 2, lg: { gridColumn: '1 / -1', marginTop: 0 } });
 const srOnly = css({ srOnly: true });
 
@@ -69,6 +71,9 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
   };
 
   const isPlayer = model.isNewPlayer === false;
+  useLayoutEffect(() => {
+    if (model.isNewPlayer !== null) delete document.documentElement.dataset.returning;
+  }, [model.isNewPlayer]);
   // The prerendered page shows a guest's lock, so an unknown session keeps it until it is known.
   const customLocked = customGate === 'denied' || (customGate === 'loading' && !isPlayer);
   const playerName = auth?.state.status === 'authed' ? auth.state.whoami.displayName : undefined;
@@ -76,12 +81,13 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
   return (
     <div className={shell} lang="fr">
       <SkipLink />
-      <main id="main-content" tabIndex={-1} className={scroller}>
+      <main id="main-content" tabIndex={-1} className={cx(scroller, heldBack)}>
         <HomeSky now={now} week={isPlayer ? model.week.map((d) => d.status) : []} playerName={playerName} {...skyText(model, now)} />
         {model.today.status === 'loading' ? <p role="status" className={srOnly}>{t('home.daily.aria.loading')}</p> : null}
-        <div className={cx(column, below)}>
+        <div className={cx(column, below, columns)}>
           {isPlayer ? <PlayerSections model={model} /> : <VisitorSections onSignIn={() => setSheet('account')} />}
           <ModeCards
+            wide={!isPlayer}
             multiplayer={multiplayerOn ? { onCreate: createGame, pending: coopPending, joinTo: '/join' } : undefined}
             onCustomLocked={customLocked ? () => setSheet('offer') : undefined}
           />
