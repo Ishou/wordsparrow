@@ -41,9 +41,12 @@ describe('entry script for a returning player', () => {
     expect(held()).toBe(false);
   });
 
-  it('shows the page at once when a script fails to load', () => {
+  it('shows the page at once when the app fails to load, not when another script does', () => {
+    const fail = (type: string) => document.head.appendChild(Object.assign(document.createElement('script'), { type })).dispatchEvent(new Event('error'));
     open('/', 'bliss.solo.grid.s-1.g-1');
-    document.head.appendChild(document.createElement('script')).dispatchEvent(new Event('error'));
+    fail('text/javascript');
+    expect(held()).toBe(true);
+    fail('module');
     expect(held()).toBe(false);
   });
 

@@ -30,7 +30,8 @@
         var show = function () { delete root.dataset.returning; };
         root.dataset.returning = '';
         setTimeout(show, 4000);
-        addEventListener('error', show, true);
+        // Only the app's own script counts: a content blocker often stops the others.
+        addEventListener('error', function (event) { if (event.target.type === 'module') show(); }, true);
       })();
     </script>
     <!-- ADR-0089: warm DNS+TCP+TLS to the two critical API origins; auth pool is credentialed. -->
