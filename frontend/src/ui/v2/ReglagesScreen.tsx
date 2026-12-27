@@ -43,7 +43,7 @@ const avatar = css({
   height: '48px',
   borderRadius: '50%',
   bg: 'ws.sakuraDark',
-  color: 'white',
+  color: 'ws.onAction',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
