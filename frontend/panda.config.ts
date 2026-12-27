@@ -47,7 +47,7 @@ export default defineConfig({
   outdir: 'styled-system',
   conditions: {
     extend: {
-      // ADR-0088: dark theme is class-driven (html[data-theme=dark]), set pre-paint from bliss.theme.
+      // ADR-0088: dark theme is class-driven (html[data-theme=dark]), set pre-paint from wordsparrow.theme.
       dark: '[data-theme=dark] &',
       // ADR-0129: an ambience changes the sky, what sits on it, and the page background; night also switches the roles above.
       matin: '[data-ambiance=matin] &',

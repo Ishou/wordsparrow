@@ -9,7 +9,7 @@
       (function () {
         var sky = { matin: '#FBE3C4', apresMidi: '#8CC1E8', soir: '#E79C6E', nuit: '#1F3550' };
         var stored = '';
-        try { stored = localStorage.getItem('bliss.theme') || ''; } catch (e) { /* storage blocked: follow the hour */ }
+        try { stored = localStorage.getItem('wordsparrow.theme') ?? localStorage.getItem('bliss.theme') ?? ''; } catch (e) { /* storage blocked: follow the hour */ }
         var hour = new Date().getHours();
         var byHour = hour >= 22 || hour < 5 ? 'nuit' : hour < 12 ? 'matin' : hour < 18 ? 'apresMidi' : 'soir';
         var ambience = stored === 'sombre' ? 'nuit' : stored === 'clair' ? 'apresMidi' : sky.hasOwnProperty(stored) ? stored : byHour;
@@ -30,7 +30,8 @@
         var show = function () { delete root.dataset.returning; };
         root.dataset.returning = '';
         setTimeout(show, 4000);
-        addEventListener('error', show, true);
+        // Only the app's own script counts: a content blocker often stops the others.
+        addEventListener('error', function (event) { if (event.target.type === 'module') show(); }, true);
       })();
     </script>
     <!-- ADR-0089: warm DNS+TCP+TLS to the two critical API origins; auth pool is credentialed. -->
