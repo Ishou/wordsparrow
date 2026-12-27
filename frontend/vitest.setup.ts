@@ -1,8 +1,12 @@
 import '@testing-library/jest-dom/vitest';
 
 import * as axeMatchers from 'vitest-axe/matchers';
-import { expect } from 'vitest';
+import { afterAll, expect } from 'vitest';
 expect.extend(axeMatchers);
+
+// A sheet unmounted by the last test gives focus back in a 0 ms timer, which must not outlive jsdom.
+const realSetTimeout = globalThis.setTimeout;
+afterAll(() => new Promise<void>((resolve) => void realSetTimeout(resolve, 0)));
 
 // jsdom does not implement window.scrollTo / window.scrollBy. TanStack
 // Router calls scrollTo on every navigation; `useGridNavigation`'s
