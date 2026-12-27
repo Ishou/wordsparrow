@@ -1,6 +1,6 @@
 package com.bliss.grid.infrastructure.events
 
-import com.bliss.grid.application.puzzle.HintUsageRepository
+import com.bliss.grid.application.puzzle.EraseUserDataUseCase
 import io.nats.client.JetStream
 import io.nats.client.JetStreamSubscription
 import io.nats.client.Message
@@ -20,10 +20,10 @@ import org.slf4j.LoggerFactory
 import java.time.Duration
 import java.util.UUID
 
-/** ADR-0049 durable JetStream push consumer for wordsparrow.user.deleted; cascade-deletes the user's hint rows. */
+/** ADR-0049 durable JetStream push consumer for wordsparrow.user.deleted; erases what grid keeps under the user's id. */
 class UserEventSubscribers(
     private val jetStream: JetStream,
-    private val hintUsage: HintUsageRepository,
+    private val eraseUserData: EraseUserDataUseCase,
     private val json: Json = Json { ignoreUnknownKeys = true },
 ) {
     @Serializable
@@ -42,8 +42,8 @@ class UserEventSubscribers(
             subscribe(SUBJECT_DELETED, DURABLE_DELETED) { msg ->
                 val event = json.decodeFromString(UserDeletedPayload.serializer(), String(msg.data, Charsets.UTF_8))
                 val userId = UUID.fromString(event.userId)
-                val deleted = hintUsage.deleteByUser(userId)
-                log.info("user.deleted processed: userId={} hintRowsDeleted={}", event.userId, deleted)
+                val deleted = eraseUserData.execute(userId)
+                log.info("user.deleted processed: userId={} rowsDeleted={}", event.userId, deleted)
             }
     }
 
