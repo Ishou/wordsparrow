@@ -45,7 +45,7 @@ class CsvWordRepositoryFromDirTest {
                 "mité,fr,4,0,,Troué par des larves,bliss,CC0-1.0,adj,mité\n" +
                 "mite,fr,4,0,,Dévoreuse de laine,bliss,CC0-1.0,nom,mite\n",
         )
-        Files.writeString(words.resolve("rare-lemmas.txt"), "mité\nthénar\n")
+        Files.writeString(words.resolve("rare-lemmas.txt"), "mité\nThénar\n")
 
         val repo = CsvWordRepository.frenchFromDir(tmp)
 

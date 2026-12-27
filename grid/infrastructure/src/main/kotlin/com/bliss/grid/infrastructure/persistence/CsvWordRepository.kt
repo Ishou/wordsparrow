@@ -194,7 +194,7 @@ class CsvWordRepository(
         private fun loadRareLemmas(resolver: (String) -> java.io.InputStream?): Set<String> =
             resolver(RARE_LEMMAS_PATH)
                 ?.bufferedReader(StandardCharsets.UTF_8)
-                ?.useLines { lines -> lines.map { it.trim() }.filter { it.isNotEmpty() }.toHashSet() }
+                ?.useLines { lines -> lines.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toHashSet() }
                 .orEmpty()
 
         private fun loadFamilyEdges(
