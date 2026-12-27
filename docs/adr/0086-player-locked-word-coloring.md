@@ -4,6 +4,8 @@
 
 Proposed
 
+Amended by ADR-0129: fixed colours per seat replace the derived hue.
+
 ## Context
 
 In co-op (ADR-0018, ADR-0084), a correctly-completed word locks and renders in a
