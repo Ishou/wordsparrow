@@ -32,6 +32,7 @@ import java.util.UUID
 class HttpPuzzleProvider(
     private val httpClient: HttpClient,
     private val gridBaseUrl: String,
+    private val serviceToken: String? = System.getenv(HttpWordValidator.SERVICE_TOKEN_ENV),
     private val json: Json = DEFAULT_JSON,
 ) : PuzzleProvider {
     // UUID v7 — time-sortable. Matches grid:api/GridToPuzzleMapper's choice (ADR-0003 §6).
@@ -72,6 +73,7 @@ class HttpPuzzleProvider(
                 parameter("width", width)
                 parameter("height", height)
                 header("X-Session-Id", ownerSessionId.value)
+                serviceToken?.let { header(HttpWordValidator.SERVICE_TOKEN_HEADER, it) }
             }
         } catch (cause: IOException) {
             throw PuzzleProviderException.UpstreamUnavailable(cause)
