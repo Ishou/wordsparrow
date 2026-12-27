@@ -22,6 +22,24 @@ describe('localStorageSolo', () => {
     window.localStorage.clear();
   });
 
+  it('tells when a grid was last played, erasures included, while a letter keeps its time', async () => {
+    const { loadSoloLastPlayed, saveSoloLetter, saveSoloLockedCell } = await loadFresh();
+    const now = vi.spyOn(Date, 'now');
+    try {
+      expect(loadSoloLastPlayed(SESSION, PUZZLE_A)).toBeNull();
+      now.mockReturnValue(1_000);
+      saveSoloLetter(SESSION, PUZZLE_A, 0, 0, 'A');
+      saveSoloLetter(SESSION, PUZZLE_B, 0, 0, 'B');
+      now.mockReturnValue(2_000);
+      saveSoloLetter(SESSION, PUZZLE_A, 0, 0, null);
+      saveSoloLockedCell(SESSION, PUZZLE_B, 0, 0);
+      expect(loadSoloLastPlayed(SESSION, PUZZLE_A)).toBe(2_000);
+      expect(loadSoloLastPlayed(SESSION, PUZZLE_B)).toBeNull();
+    } finally {
+      now.mockRestore();
+    }
+  });
+
   describe('one value per grid', () => {
     it('writes only the grid being played', async () => {
       const { saveSoloLetter } = await loadFresh();
