@@ -39,6 +39,7 @@ import { GrillesEmptyState, LobbiesEmptyState } from './GrillesEmptyState';
 import { BottomNav } from './BottomNav';
 import { MenuSheet } from './MenuSheet';
 import { AbonnementSheet, type SheetContext } from './AbonnementSheet';
+import { CustomGridEntry } from './CustomGridEntry';
 import { ArchiveUpsellBanner } from './UpsellEntries';
 
 export type GrillesOnglet = 'quotidiennes' | 'a-finir' | 'plusieurs';
@@ -378,6 +379,7 @@ export function GrillesArchiveScreen({
         </div>
 
         <div className={scrollArea}>
+          {effectiveOnglet === 'plusieurs' ? null : <div className={calWrap}><CustomGridEntry /></div>}
           {effectiveOnglet === 'quotidiennes' ? quotidiennes : effectiveOnglet === 'a-finir' ? aFinir : plusieurs}
         </div>
       </AppShell>

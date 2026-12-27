@@ -14,16 +14,8 @@ import { t } from '@/ui/i18n';
 import { PlayerAvatar } from './PlayerAvatar';
 import { AppShell } from '@/ui/v2/AppShell';
 import { BackHeader } from '@/ui/v2/BackHeader';
+import { GridSizePicker } from '@/ui/v2/GridSizePicker';
 
-// Six presets mirror the prod WaitingRoom picker: four squares + two landscape options.
-const GRID_SIZE_OPTIONS = [
-  { value: '5x5', label: '5×5', width: 5, height: 5 },
-  { value: '7x7', label: '7×7', width: 7, height: 7 },
-  { value: '9x9', label: '9×9', width: 9, height: 9 },
-  { value: '11x11', label: '11×11', width: 11, height: 11 },
-  { value: '15x12', label: '15×12', width: 15, height: 12 },
-  { value: '28x20', label: '28×20', width: 28, height: 20 },
-] as const;
 const MAX_PLAYERS = 8;
 
 export interface SalonScreenProps {
@@ -185,21 +177,6 @@ const fieldInput = css({
 });
 const errorText = css({ fontFamily: 'wsUi', fontSize: '13px', fontWeight: 'bold', color: 'ws.sakuraDark', marginTop: '6px' });
 
-const sizeGroup = css({ display: 'flex', flexWrap: 'wrap', gap: '8px' });
-const sizeOption = css({
-  fontFamily: 'wsUi',
-  fontSize: '15px',
-  fontWeight: 'bold',
-  color: 'ws.jadeInk',
-  bg: 'ws.card',
-  border: '1.6px solid token(colors.ws.jade)',
-  borderRadius: '12px',
-  padding: '9px 13px',
-  cursor: 'pointer',
-  _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' },
-});
-const sizeOptionActive = css({ bg: 'ws.jadeInk', color: 'ws.onJadeInk', borderColor: 'ws.jadeInk' });
-
 const startButton = css({
   display: 'flex',
   alignItems: 'center',
@@ -298,10 +275,6 @@ export function SalonScreen({
     }
     setEditing(false);
   };
-
-  const activeSize = GRID_SIZE_OPTIONS.find(
-    (o) => o.width === lobby.gridConfig.width && o.height === lobby.gridConfig.height,
-  );
 
   return (
     <AppShell variant="flow" topBar={<BackHeader to="/" />}>
@@ -417,19 +390,7 @@ export function SalonScreen({
       {isOwner ? (
         <section className={card} aria-label={t('lobby.waitingRoom.gridSizeLabel')}>
           <h2 className={cardTitle}>{t('lobby.waitingRoom.gridSizeLabel')}</h2>
-          <div className={sizeGroup} role="group" aria-label={t('lobby.waitingRoom.gridSizeLabel')}>
-            {GRID_SIZE_OPTIONS.map((o) => (
-              <button
-                key={o.value}
-                type="button"
-                className={cx(sizeOption, activeSize?.value === o.value ? sizeOptionActive : undefined)}
-                aria-pressed={activeSize?.value === o.value}
-                onClick={() => onSetGridConfig(o.width, o.height)}
-              >
-                {o.label}
-              </button>
-            ))}
-          </div>
+          <GridSizePicker value={lobby.gridConfig} onChange={(size) => onSetGridConfig(size.width, size.height)} />
         </section>
       ) : null}
 
