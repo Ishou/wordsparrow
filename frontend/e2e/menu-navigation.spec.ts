@@ -1,4 +1,4 @@
-// Regression: the menu-sheet Back-dismiss sentinel must not undo a forward navigation (cold-client bounce-to-home bug).
+// Regression: the menu-sheet Back-dismiss sentinel must not undo a forward navigation (cold-client bounce bug).
 import { expect, test } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
@@ -8,28 +8,28 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test('menu → Réglages lands on /reglages, not back on home', async ({ page }) => {
-  await page.goto('/');
+test('menu → Réglages lands on /reglages, not back on the page it was opened from', async ({ page }) => {
+  await page.goto('/grilles');
   await page.getByRole('button', { name: 'Ouvrir le menu' }).click();
   await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Réglages' }).click();
   await expect(page).toHaveURL(/\/reglages$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Réglages' })).toBeVisible();
 });
 
-test('menu → Mon compte lands on /compte, not back on home', async ({ page }) => {
-  await page.goto('/');
+test('menu → Mon compte lands on /compte, not back on the page it was opened from', async ({ page }) => {
+  await page.goto('/grilles');
   await page.getByRole('button', { name: 'Ouvrir le menu' }).click();
   await page.getByRole('dialog', { name: 'Menu' }).getByRole('link').first().click();
   await expect(page).toHaveURL(/\/compte$/);
 });
 
-test('browser Back closes the menu without leaving home', async ({ page }) => {
-  await page.goto('/');
+test('browser Back closes the menu without leaving the page', async ({ page }) => {
+  await page.goto('/grilles');
   await page.getByRole('button', { name: 'Ouvrir le menu' }).click();
   const menu = page.getByRole('dialog', { name: 'Menu' });
   await expect(menu).toBeVisible();
   await page.goBack();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/grilles$/);
   await expect(menu).toBeHidden();
 });
 
@@ -42,7 +42,7 @@ test('the guest header lines up with the other menu rows', async ({ page }) => {
         ? Promise.resolve(new Response(null, { status: 401 }))
         : realFetch(input, init);
   });
-  await page.goto('/');
+  await page.goto('/grilles');
   await page.getByRole('button', { name: 'Ouvrir le menu' }).click();
   const menu = page.getByRole('dialog', { name: 'Menu' });
   const guest = menu.getByRole('button', { name: 'Invité' });

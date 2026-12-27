@@ -11,6 +11,21 @@
     <!-- ADR-0089: warm DNS+TCP+TLS to the two critical API origins; auth pool is credentialed. -->
     <link rel="preconnect" href="https://api.wordsparrow.io" crossorigin />
     <link rel="preconnect" href="https://auth.wordsparrow.io" crossorigin="use-credentials" />
+    <script>
+      // A device with progress or a known account holds back the newcomer's words of the prerendered home; a failed or slow start shows them.
+      (function () {
+        if (location.pathname !== '/') return;
+        var known = false;
+        try { known = Object.keys(localStorage).some(function (key) { return key.indexOf('bliss.solo.') === 0; }); } catch (e) { /* storage blocked: show the page as it is */ }
+        if (!known) return;
+        var root = document.documentElement;
+        var show = function () { delete root.dataset.returning; };
+        root.dataset.returning = '';
+        setTimeout(show, 4000);
+        // Only the app's own script counts: a content blocker often stops the others.
+        addEventListener('error', function (event) { if (event.target.type === 'module') show(); }, true);
+      })();
+    </script>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/icon-180.png" />

@@ -88,7 +88,7 @@ function renderHome(
     unbindLobbySessions: vi.fn().mockResolvedValue(undefined),
     ...opts.lobbyClient,
   };
-  // Home always mounts inside an AuthProvider in prod (MenuSheet + the host gate read it); a null whoami is the guest/anon case.
+  // Home always mounts inside an AuthProvider in prod (the host gate reads it); a null whoami is the guest/anon case.
   const authClient = stubAuthClient(opts.whoami ?? null);
   const withAuth = (node: ReactNode) => (
     <AuthProvider authClient={authClient} getPseudonym={() => 'Renard 423'}>
@@ -131,23 +131,29 @@ describe('v2 home co-op entry', () => {
   it('hides the co-op button when the multiplayer flag is off', async () => {
     renderHome({ multiplayer: false });
     await screen.findByRole('heading', { level: 1 });
-    expect(screen.queryByRole('button', { name: /Jouer à plusieurs/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /À plusieurs/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Rejoindre/ })).toBeNull();
   });
 
   it('shows the co-op button when the flag is on', async () => {
     renderHome({ multiplayer: true });
-    expect(await screen.findByRole('button', { name: /Jouer à plusieurs/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /À plusieurs/ })).toBeInTheDocument();
+  });
+
+  it('leads to the page where a code is typed', async () => {
+    renderHome({ multiplayer: true });
+    expect(await screen.findByRole('link', { name: /Rejoindre/ })).toHaveAttribute('href', '/join');
   });
 
   it('co-op button is axe-clean (ADR-0050)', async () => {
     const { container } = renderHome({ multiplayer: true });
-    await screen.findByRole('button', { name: /Jouer à plusieurs/ });
+    await screen.findByRole('button', { name: /À plusieurs/ });
     await expectAxeClean(container);
   });
 
   it('prompts a guest to sign in and does not create a lobby', async () => {
     const { lobbyClient } = renderHome({ multiplayer: true });
-    const btn = await screen.findByRole('button', { name: /Jouer à plusieurs/ });
+    const btn = await screen.findByRole('button', { name: /À plusieurs/ });
     fireEvent.click(btn);
     expect(await screen.findByText(/Connecte-toi pour créer une partie/)).toBeInTheDocument();
     expect(lobbyClient.createLobby).not.toHaveBeenCalled();
@@ -155,7 +161,7 @@ describe('v2 home co-op entry', () => {
 
   it('creates a lobby and navigates to it when the caller is signed in', async () => {
     const { lobbyClient, router } = renderHome({ multiplayer: true, whoami: AUTHED_USER });
-    const btn = await screen.findByRole('button', { name: /Jouer à plusieurs/ });
+    const btn = await screen.findByRole('button', { name: /À plusieurs/ });
     // waitFor re-clicks until auth resolves to authed; earlier clicks are no-ops (sheet), the authed one creates.
     await waitFor(() => {
       fireEvent.click(btn);
@@ -179,7 +185,7 @@ describe('v2 home co-op entry', () => {
         ),
       },
     });
-    const btn = await screen.findByRole('button', { name: /Jouer à plusieurs/ });
+    const btn = await screen.findByRole('button', { name: /À plusieurs/ });
     await waitFor(() => {
       fireEvent.click(btn);
       expect(lobbyClient.createLobby).toHaveBeenCalled();

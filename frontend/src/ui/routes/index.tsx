@@ -5,14 +5,13 @@ import { INDEXABLE_ROUTES, SITE_BASE_URL, indexableHead, organizationJsonLd } fr
 import { Route as AppLayoutRoute } from './app-layout';
 
 function HomeRouteComponent() {
-  // forward multiplayer adapters from context so HomeScreen shows co-op + join when the flag is on (undefined hides them)
-  const { puzzleRepository, soloEntriesStore, wordsRepository, lobbyClient, getSession, progressSyncService } =
+  const { puzzleRepository, soloEntriesStore, customPuzzles, lobbyClient, getSession, progressSyncService } =
     Route.useRouteContext();
   return (
     <HomeScreen
       puzzleRepository={puzzleRepository}
       soloEntriesStore={soloEntriesStore}
-      wordsRepository={wordsRepository}
+      customPuzzles={customPuzzles}
       lobbyClient={lobbyClient}
       getSession={getSession}
       progressSyncService={progressSyncService}

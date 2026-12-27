@@ -80,6 +80,12 @@ describe('home legal footer', () => {
     expect(legal.getAttribute('href')).toBe('/mentions-legales');
   });
 
+  it('links to the subscription terms and the help from the home page', async () => {
+    await renderHome();
+    expect(screen.getByRole('link', { name: 'Conditions' })).toHaveAttribute('href', '/conditions-abonnement');
+    expect(screen.getByRole('link', { name: 'Aide' })).toHaveAttribute('href', '/aide');
+  });
+
   it('legal footer is axe-clean (ADR-0050)', async () => {
     await renderHome();
     const nav = screen.getByRole('navigation', { name: 'Liens légaux' });

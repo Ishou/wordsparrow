@@ -10,12 +10,16 @@ const matin = css({ display: 'none', _matin: { display: 'block' } });
 const apresMidi = css({ _matin: { display: 'none' }, _soir: { display: 'none' }, _dark: { display: 'none' } });
 const soir = css({ display: 'none', _soir: { display: 'block' } });
 const nuit = css({ display: 'none', _dark: { display: 'block' } });
+const onPhone = css({ lg: { display: 'none' } });
+const onWide = css({ display: 'none', lg: { display: 'block' } });
 const starfield = css({ position: 'absolute', inset: 0, width: '100%', height: '100%' });
 
 const bough = css({ position: 'absolute', left: 0, bottom: 'calc(12px * var(--k))', width: '100%', height: 'calc(34px * var(--k))' });
 const perch = css({ position: 'absolute', transform: 'translateX(-50%)', left: 'calc(8.7% + 13.77% * var(--i))', bottom: 'calc(var(--y) * var(--k))', width: 'calc(var(--s) * var(--k))', height: 'calc(var(--s) * var(--k))', lg: { left: 'calc(11.7% + 12.75% * var(--i))' } });
 
-const STARS = [['10%', 112, 2], ['68%', 112, 1.4], ['90%', 206, 1.4], ['74%', 232, 2], ['50%', 254, 1.4], ['95%', 90, 1.4], ['60%', 37, 2]] as const;
+// Clear of the words, chips and button at every width.
+const PHONE_STARS = [['58%', 34, 2], ['72%', 14, 1.4], ['93%', 78, 1.4], ['97%', 152, 1.4], ['88%', 250, 2], ['97%', 214, 1.4]] as const;
+const WIDE_STARS = [['55%', 40, 2], ['60%', 118, 1.4], ['53%', 196, 1.4], ['66%', 238, 2], ['93%', 112, 1.4], ['74%', 262, 1.4], ['90%', 250, 2]] as const;
 const RAYS = Array.from({ length: 8 }, (_, i) => i * 45);
 const NIGHT_MOON = 27;
 // Height of each day's flower above the bottom of the card, following the bough.
@@ -35,7 +39,8 @@ export function HomeSkyArt({ now, week }: { readonly now: Date; readonly week: R
     <div className={layer} aria-hidden="true">
       <svg width="0" height="0" style={{ position: 'absolute' }}><Defs p={p} /></svg>
       <svg className={cx(starfield, nuit)}>
-        {STARS.map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r} fill="#E9E2BD" />)}
+        <g className={onPhone}>{PHONE_STARS.map(([x, y, r]) => <circle key={y} cx={x} cy={y} r={r} fill="#E9E2BD" />)}</g>
+        <g className={onWide}>{WIDE_STARS.map(([x, y, r]) => <circle key={y} cx={x} cy={y} r={r} fill="#E9E2BD" />)}</g>
       </svg>
       <svg className={body} viewBox="-65 -65 130 130">
         <g className={matin}>
