@@ -5,7 +5,8 @@ import { t } from '@/ui/i18n';
 import type { WeekDay } from './homeModel';
 import { focusable } from './homeStyles';
 
-const row = css({ display: 'flex', justifyContent: 'space-between', listStyle: 'none', margin: 0, padding: 0 });
+// On the narrowest phones the row runs into the page margins so that each day stays 44 px wide.
+const row = css({ display: 'flex', justifyContent: 'space-between', listStyle: 'none', margin: 0, padding: 0, '@media (max-width: 343px)': { marginInline: '-13px' } });
 const col = css({ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', fontFamily: 'wsUi', fontSize: '12px', fontWeight: 'black', lineHeight: '16px', color: 'ws.text' });
 const dot = css({ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '44px', height: '44px', padding: 0, border: 0, borderRadius: '50%', bg: 'transparent', '&:is(a, button)': { cursor: 'pointer' }, color: 'ws.text', fontFamily: 'wsUi', fontSize: '14px', fontWeight: 'black', textDecoration: 'none' });
 const disc = css({ position: 'absolute', inset: '3px', borderRadius: '50%', bg: 'ws.surface', lg: { bg: 'color-mix(in srgb, token(colors.ws.line) 50%, token(colors.ws.surface))' } });
