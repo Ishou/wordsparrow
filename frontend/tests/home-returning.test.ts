@@ -1,0 +1,54 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const html = readFileSync(resolve(__dirname, '../index.html'), 'utf8');
+const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(([, code]) => code).find((code) => code.includes('returning')) ?? '';
+const held = () => 'returning' in document.documentElement.dataset;
+
+function open(path: string, key?: string) {
+  window.history.replaceState(null, '', path);
+  if (key) window.localStorage.setItem(key, '{}');
+  window.eval(script);
+}
+
+describe('entry script for a returning player', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    window.localStorage.clear();
+    window.history.replaceState(null, '', '/');
+    delete document.documentElement.dataset.returning;
+  });
+
+  it.each(['bliss.solo.grid.s-1.g-1', 'bliss.solo.entries.s-1', 'bliss.solo.sync.s-1'])('holds the page back when the device has %s', (key) => {
+    open('/', key);
+    expect(held()).toBe(true);
+  });
+
+  it('leaves a newcomer and the other pages alone', () => {
+    open('/', 'bliss.session.id');
+    expect(held()).toBe(false);
+    open('/grilles', 'bliss.solo.grid.s-1.g-1');
+    expect(held()).toBe(false);
+  });
+
+  it('shows the page anyway when the app is slow to start', () => {
+    open('/', 'bliss.solo.grid.s-1.g-1');
+    vi.advanceTimersByTime(4000);
+    expect(held()).toBe(false);
+  });
+
+  it('shows the page at once when a script fails to load', () => {
+    open('/', 'bliss.solo.grid.s-1.g-1');
+    document.head.appendChild(document.createElement('script')).dispatchEvent(new Event('error'));
+    expect(held()).toBe(false);
+  });
+
+  it('shows the page when storage is blocked', () => {
+    vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => { throw new Error('blocked'); });
+    open('/');
+    expect(held()).toBe(false);
+  });
+});
