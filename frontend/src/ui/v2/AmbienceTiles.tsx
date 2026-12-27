@@ -1,7 +1,8 @@
 import { useId, type ReactNode } from 'react';
 import { Check } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
-import type { AmbienceChoice, DayBucket } from '@/domain/session/dayBucket';
+import type { ThemePreference } from '@/application/session/ThemeStore';
+import type { DayBucket } from '@/domain/session/dayBucket';
 import { t } from '@/ui/i18n';
 
 const card = css({ bg: 'ws.card', borderRadius: '22px', padding: '14px 18px 16px', boxShadow: '0 6px 18px -8px rgba(33,75,64,0.28)', fontFamily: 'wsUi', color: 'ws.text' });
@@ -82,13 +83,13 @@ function Sky({ ambience, children }: { readonly ambience: DayBucket; readonly ch
 const AMBIENCES = ['matin', 'apresMidi', 'soir', 'nuit'] as const;
 
 export interface AmbienceTilesProps {
-  readonly value: AmbienceChoice;
-  readonly onChange: (pref: AmbienceChoice) => void;
+  readonly value: ThemePreference;
+  readonly onChange: (pref: ThemePreference) => void;
 }
 
 export function AmbienceTiles({ value, onChange }: AmbienceTilesProps) {
   const id = useId();
-  const radio = (pref: AmbienceChoice) => (
+  const radio = (pref: ThemePreference) => (
     <input type="radio" name={id} value={pref} checked={value === pref} onChange={() => onChange(pref)} />
   );
   const checkMark = <span data-mark className={mark}><Check size={13} weight="bold" aria-hidden="true" /></span>;

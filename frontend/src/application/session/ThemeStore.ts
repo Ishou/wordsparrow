@@ -1,7 +1,7 @@
 // Ambience-preference port (ADR-0129); adapter in @/infrastructure/session, consumed via router context (ADR-0002 §7).
-import type { AmbienceChoice } from '@/domain/session/dayBucket';
+import type { DayBucket } from '@/domain/session/dayBucket';
 
-export type ThemePreference = AmbienceChoice;
+export type ThemePreference = 'heure' | DayBucket;
 
 export interface ThemeStore {
   /** Current persisted preference (default `'heure'`). */
