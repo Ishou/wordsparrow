@@ -15,7 +15,7 @@ const cta = css({
   textAlign: 'center',
   textDecoration: 'none',
   bg: 'ws.sakuraDark',
-  color: 'white',
+  color: 'ws.onAction',
   fontFamily: 'wsUi',
   fontWeight: 'black',
   fontSize: '16px',

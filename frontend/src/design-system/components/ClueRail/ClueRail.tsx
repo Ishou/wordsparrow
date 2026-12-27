@@ -14,12 +14,12 @@ const topRow = css({ display: 'flex', alignItems: 'center', justifyContent: 'spa
 const labelGroup = css({ display: 'flex', alignItems: 'center', gap: '8px' });
 const dot = css({ width: '7px', height: '7px', borderRadius: '999px', bg: 'ws.sakura', flexShrink: 0 });
 const label = css({ fontFamily: 'wsUi', fontSize: '11px', fontWeight: 'bold', letterSpacing: '0.14em', color: '#6B520F',
-  _dark: { color: '#CBBE83' }, display: 'inline-flex', alignItems: 'center', gap: '4px' });
+  _dark: { color: 'ws.textMuted' }, display: 'inline-flex', alignItems: 'center', gap: '4px' });
 const sep = css({ width: '1px', height: '11px', bg: 'rgba(76,72,36,0.22)', _dark: { bg: 'rgba(233,242,236,0.2)' } });
 const counter = css({ fontFamily: 'wsUi', fontSize: '12px', fontWeight: 'semibold', color: 'ws.khaki', opacity: 0.7, whiteSpace: 'nowrap' });
 
 const rightGroup = css({ display: 'flex', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '10px', rowGap: '8px', minWidth: 0 });
-const zoom = css({ display: 'flex', alignItems: 'center', bg: '#F2EDDC', borderRadius: '9px', overflow: 'hidden', _dark: { bg: '#2A362E' } });
+const zoom = css({ display: 'flex', alignItems: 'center', bg: '#F2EDDC', borderRadius: '9px', overflow: 'hidden', _dark: { bg: 'ws.surfaceSoft' } });
 const zoomBtn = css({ width: '32px', height: '28px', display: 'flex', alignItems: 'center', justifyContent: 'center', bg: 'transparent', border: 'none', color: 'ws.jadeInk', cursor: 'pointer' });
 const zoomSep = css({ width: '1px', height: '15px', bg: 'rgba(33,75,64,0.16)', _dark: { bg: 'rgba(233,242,236,0.14)' } });
 
@@ -35,14 +35,14 @@ const stepper = css({
   borderRadius: '13px',
   bg: '#F2EDDC',
   color: 'ws.jadeInk',
-  _dark: { bg: '#2A362E' },
+  _dark: { bg: 'ws.surfaceSoft' },
   fontSize: '18px',
   cursor: 'pointer',
   _disabled: { opacity: 0.4, cursor: 'not-allowed' },
 });
 const clueText = css({ flex: 1, textAlign: 'center', fontFamily: 'wsUi', fontWeight: 'bold', fontSize: '20px', lineHeight: '1.12', letterSpacing: '-0.01em', color: 'ws.jadeInk' });
 // Subdued word-length helper trailing the clue, e.g. "(5)" — a hint, not part of the clue text.
-const countChip = css({ marginInlineStart: '0.4em', fontWeight: 'semibold', fontSize: '0.75em', color: 'ws.khaki', opacity: 0.55, fontVariantNumeric: 'tabular-nums' });
+const countChip = css({ marginInlineStart: '0.4em', fontWeight: 'semibold', fontSize: '0.75em', color: 'ws.khaki', opacity: 0.75, fontVariantNumeric: 'tabular-nums' });
 const srOnly = css({ position: 'absolute', width: '1px', height: '1px', padding: 0, margin: '-1px', overflow: 'hidden', clip: 'rect(0,0,0,0)', whiteSpace: 'nowrap', border: 0 });
 
 export type ClueDirection = 'horizontal' | 'vertical';

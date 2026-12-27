@@ -81,7 +81,7 @@ const replayButton = css({
   border: 'none',
   borderRadius: '15px',
   bg: 'ws.sakuraDark',
-  color: 'white',
+  color: 'ws.onAction',
   fontFamily: 'wsUi',
   fontWeight: 'black',
   fontSize: '18px',

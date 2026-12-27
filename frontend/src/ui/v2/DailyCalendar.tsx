@@ -79,11 +79,12 @@ const cellBlank = css({ width: '34px', height: '34px' });
 const cellVoid = css({
   color: 'ws.khaki',
   opacity: 0.35,
+  _dark: { opacity: 0.85 },
   cursor: 'default',
   _hover: { transform: 'none' },
 });
 
-const cellDone = css({ bg: 'ws.sakuraDark', color: 'white', border: 'none' });
+const cellDone = css({ bg: 'ws.sakuraDark', color: 'ws.onAction', border: 'none' });
 const cellProgress = css({ color: 'ws.jadeInk', border: 'none' });
 
 // Blush disc inside a conic completion arc — shared with the home "Grilles précédentes" strip.
@@ -107,6 +108,7 @@ const cellPaywalled = css({
   padding: 0,
   bg: 'rgba(216,199,122,0.4)',
   color: 'ws.orInk',
+  _dark: { bg: 'ws.card', color: 'ws.marker' },
   cursor: 'pointer',
   _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '-3px' },
 });
@@ -133,7 +135,7 @@ const swatch = css({
   verticalAlign: 'middle',
 });
 
-const swatchBand = css({ width: '16px', borderRadius: '999px', bg: 'rgba(216,199,122,0.75)' });
+const swatchBand = css({ width: '16px', borderRadius: '999px', bg: 'rgba(216,199,122,0.75)', _dark: { bg: 'ws.marker' } });
 
 const byStatus: Record<Exclude<DayStatus, 'paywalled'>, string> = {
   done: cellDone,

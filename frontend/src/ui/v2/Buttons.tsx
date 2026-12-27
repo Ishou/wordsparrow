@@ -23,7 +23,7 @@ const primaryCss = css({
   height: '54px',
   fontSize: '18px',
   bg: 'ws.sakuraDark',
-  color: 'white',
+  color: 'ws.onAction',
   boxShadow: '0 8px 18px rgba(212,93,131,0.32)',
   _hover: { transform: 'translateY(-1px)', boxShadow: '0 12px 24px rgba(212,93,131,0.42)' },
   _active: { transform: 'translateY(1px)', boxShadow: '0 4px 12px rgba(212,93,131,0.30)' },

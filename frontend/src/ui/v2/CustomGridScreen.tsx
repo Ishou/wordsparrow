@@ -15,7 +15,7 @@ const title = css({ fontFamily: 'wsDisplay', fontWeight: 'semibold', fontSize: '
 const card = css({ bg: 'ws.card', borderRadius: '18px', padding: '14px', marginBottom: '16px', boxShadow: '0 1px 2px rgba(33,75,64,0.05)' });
 const cardTitle = css({ fontFamily: 'wsUi', fontWeight: 'black', fontSize: '14px', color: 'ws.jadeInk', margin: '0 0 10px' });
 const note = css({ fontFamily: 'wsUi', fontWeight: 'bold', fontSize: '12.5px', lineHeight: '1.4', color: 'ws.khaki', margin: '10px 2px 0' });
-const errorText = css({ fontFamily: 'wsUi', fontWeight: 'bold', fontSize: '13px', color: 'ws.sakuraDark', textAlign: 'center', margin: '12px 0 0', _dark: { color: 'ws.sakuraRose' } });
+const errorText = css({ fontFamily: 'wsUi', fontWeight: 'bold', fontSize: '13px', color: 'ws.sakuraDark', textAlign: 'center', margin: '12px 0 0' });
 
 const CONFIRM_OPTIONS = [
   { id: 'live', label: t('v2.custom.confirm.live') },

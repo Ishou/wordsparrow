@@ -205,70 +205,72 @@ export default defineConfig({
         // WordSparrow v2 chrome (ADR-0072 hues, ADR-0088 night values). Dark values preserve every
         // documented AA pairing; aesthetic re-balancing happens per-surface in the Wave B QA pass.
         ws: {
-          jade: { value: { base: '#C4E5D3', _dark: '#2E4A3C' } },
-          jadeInk: { value: { base: '#214B40', _dark: '#E9F2EC' } },
+          jade: { value: { base: '#C4E5D3', _dark: '#46557E' } },
+          jadeInk: { value: { base: '#214B40', _dark: '#FBF6E9' } },
           // Text on jadeInk-filled pills — the fill flips near-white in dark, so its ink flips too.
-          onJadeInk: { value: { base: '#FFFFFF', _dark: '#16241D' } },
-          sable: { value: { base: '#E8E2C6', _dark: '#23301F' } },
-          khaki: { value: { base: '#4C4824', _dark: '#A8B49B' } },
+          onJadeInk: { value: { base: '#FFFFFF', _dark: '#1F3550' } },
+          sable: { value: { base: '#E8E2C6', _dark: '#35426A' } },
+          khaki: { value: { base: '#4C4824', _dark: '#C9D2E6' } },
           // Solved letter-cell fill — muted success-green, softer than chrome jade so a solved grid stays discreet; AA with ws.khaki both themes.
-          cellSolved: { value: { base: '#D9E6CC', _dark: '#274A30' } },
-          or: { value: { base: '#D8C77A', _dark: '#8A7A3D' } },
-          sakura: { value: { base: '#D45D83', _dark: '#D45D83' } },
-          sakuraDark: { value: { base: '#BE4970', _dark: '#BE4970' } },
-          sakuraRose: { value: { base: '#E586A4', _dark: '#E586A4' } },
-          // Active-nav text — sakura is ~4.5:1 borderline on the night bar frost; rose clears it (~6.5:1 dark).
-          navAccent: { value: { base: '#D45D83', _dark: '#E586A4' } },
-          sakuraBlush: { value: { base: '#F7DEE7', _dark: '#3A2230' } },
+          cellSolved: { value: { base: '#D9E6CC', _dark: '#33584F' } },
+          or: { value: { base: '#D8C77A', _dark: '#F2CF6E' } },
+          sakura: { value: { base: '#D45D83', _dark: '#EFA3BA' } },
+          sakuraDark: { value: { base: '#BE4970', _dark: '#EFA3BA' } },
+          sakuraRose: { value: { base: '#E586A4', _dark: '#EFA3BA' } },
+          // Active-nav text — the light pink clears AA on the night bar frost.
+          navAccent: { value: { base: '#D45D83', _dark: '#EFA3BA' } },
+          sakuraBlush: { value: { base: '#F7DEE7', _dark: '#55395A' } },
           // Deep sage clue-cell surface; cream clueText clears AA in both themes (~5.3:1).
           clueSurface: { value: { base: '#4F6E5C', _dark: '#4F6E5C' } },
           // Solved-clue surface; pairs with jadeInk text — dark deepens so the flipped ink stays AA.
           clueSurfaceDone: { value: { base: '#9FBCA8', _dark: '#3C5A4B' } },
           clueText: { value: { base: '#FBF6E9', _dark: '#FBF6E9' } },
           // Uppercase group-label (eyebrow) — a text color, so it lightens on dark.
-          eyebrow: { value: { base: '#543C00', _dark: '#CBBE83' } },
+          eyebrow: { value: { base: '#543C00', _dark: '#C9D2E6' } },
           // Ink pairing for gold (ws.or) surfaces.
-          orInk: { value: { base: '#5A4B12', _dark: '#EFE6BC' } },
-          // Body copy on content/legal cards — ~7.4:1 on white (light) / ~7.1:1 on the night card (dark).
-          contentInk: { value: { base: '#42594F', _dark: '#AEB9AC' } },
+          orInk: { value: { base: '#5A4B12', _dark: '#3A2F08' } },
+          // Body copy on content/legal cards — ~7.4:1 on white (light) / ~8:1 on the night card (dark).
+          contentInk: { value: { base: '#42594F', _dark: '#C9D2E6' } },
           // 1px separators on cards.
-          hairline: { value: { base: '#EEF3EC', _dark: '#2C3B32' } },
+          hairline: { value: { base: '#EEF3EC', _dark: '#3D4A70' } },
           // Hover shades for jade / sable buttons.
-          jadeHover: { value: { base: '#A9D8BE', _dark: '#3A5D4B' } },
-          sableHover: { value: { base: '#DED7BC', _dark: '#2E3A28' } },
+          jadeHover: { value: { base: '#A9D8BE', _dark: '#53638F' } },
+          sableHover: { value: { base: '#DED7BC', _dark: '#3F4D78' } },
           // Blush bg for the inline hint-error pill (pairs with sakuraDark/sakuraRose text).
-          hintErrorBg: { value: { base: '#FBEEF2', _dark: '#3A2230' } },
+          hintErrorBg: { value: { base: '#FBEEF2', _dark: '#4A2F4F' } },
           // Disabled solid-CTA bg + text (e.g. the salon start button before it is playable).
-          ctaDisabledBg: { value: { base: '#E0DAC8', _dark: '#2E3A28' } },
-          ctaDisabledFg: { value: { base: '#7A7560', _dark: '#8B9584' } },
+          ctaDisabledBg: { value: { base: '#E0DAC8', _dark: '#35426A' } },
+          ctaDisabledFg: { value: { base: '#7A7560', _dark: '#A9B4D0' } },
           // Faint tint behind inline tag chips — jade wash on light, cream wash on dark.
-          chipFaint: { value: { base: 'rgba(33,75,64,0.07)', _dark: 'rgba(233,242,236,0.08)' } },
+          chipFaint: { value: { base: 'rgba(33,75,64,0.07)', _dark: 'rgba(251,246,233,0.1)' } },
           // Multiplayer presence dots (legible on both themes).
-          statusOnline: { value: { base: '#3F9D6E', _dark: '#3F9D6E' } },
-          statusIdle: { value: { base: '#C9A227', _dark: '#C9A227' } },
-          statusLost: { value: { base: '#9A9A9A', _dark: '#9A9A9A' } },
+          statusOnline: { value: { base: '#3F9D6E', _dark: '#7FC2A3' } },
+          statusIdle: { value: { base: '#C9A227', _dark: '#F2CF6E' } },
+          statusLost: { value: { base: '#9A9A9A', _dark: '#A9B4D0' } },
           // Elevated card surface — was a bg:'white' literal before ADR-0088.
-          card: { value: { base: '#FFFFFF', _dark: '#1C2D25' } },
+          card: { value: { base: '#FFFFFF', _dark: '#2A3556' } },
+          // Veil behind sheets and dialogs.
+          scrim: { value: { base: 'rgba(15,33,28,0.45)', _dark: 'rgba(15,13,34,0.6)' } },
           // Frosted-glass surfaces over the hero backdrop (pills, round buttons, nav bars).
-          glass: { value: { base: 'rgba(255,255,255,0.62)', _dark: 'rgba(23,41,33,0.72)' } },
+          glass: { value: { base: 'rgba(255,255,255,0.62)', _dark: 'rgba(66,82,116,0.72)' } },
           // Softer than glassHover — segmented-control off-state hover, byte-identical to its pre-tokenized light value.
-          glassSoft: { value: { base: 'rgba(255,255,255,0.55)', _dark: 'rgba(23,41,33,0.6)' } },
-          glassHover: { value: { base: 'rgba(255,255,255,0.82)', _dark: 'rgba(35,58,47,0.85)' } },
-          glassBright: { value: { base: 'rgba(255,255,255,0.92)', _dark: 'rgba(40,63,52,0.9)' } },
-          glassStrong: { value: { base: 'rgba(255,255,255,0.7)', _dark: 'rgba(23,41,33,0.8)' } },
-          glassBorder: { value: { base: 'rgba(255,255,255,0.7)', _dark: 'rgba(233,242,236,0.14)' } },
-          frost: { value: { base: 'rgba(255,255,255,0.9)', _dark: 'rgba(16,30,25,0.92)' } },
+          glassSoft: { value: { base: 'rgba(255,255,255,0.55)', _dark: 'rgba(66,82,116,0.6)' } },
+          glassHover: { value: { base: 'rgba(255,255,255,0.82)', _dark: 'rgba(83,99,143,0.85)' } },
+          glassBright: { value: { base: 'rgba(255,255,255,0.92)', _dark: 'rgba(83,99,143,0.92)' } },
+          glassStrong: { value: { base: 'rgba(255,255,255,0.7)', _dark: 'rgba(66,82,116,0.8)' } },
+          glassBorder: { value: { base: 'rgba(255,255,255,0.7)', _dark: 'rgba(251,246,233,0.14)' } },
+          frost: { value: { base: 'rgba(255,255,255,0.9)', _dark: 'rgba(34,29,59,0.92)' } },
           // Sticky top-bar frost — jade-tinted in light, deep night in dark; hides content sliding under.
-          barFrost: { value: { base: 'rgba(205,233,218,0.82)', _dark: 'rgba(14,31,26,0.86)' } },
+          barFrost: { value: { base: 'rgba(205,233,218,0.82)', _dark: 'rgba(31,53,80,0.86)' } },
           // Page hero gradient stops (consumed as CSS vars by the shells).
           heroTop: { value: { base: '#CDE9DA', _dark: '#0E1F1A' } },
           heroBottom: { value: { base: '#BBE0CD', _dark: '#14261F' } },
           heroFlat: { value: { base: '#9CCBB1', _dark: '#182720' } },
           // Loading-placeholder tints — dark reads a touch lighter than its night backdrop so it stays a subtle raised shape.
-          skeletonJade: { value: { base: '#BDD9C8', _dark: '#2C3E34' } },
-          skeletonDeep: { value: { base: '#A9CBB8', _dark: '#33463B' } },
+          skeletonJade: { value: { base: '#BDD9C8', _dark: '#35426A' } },
+          skeletonDeep: { value: { base: '#A9CBB8', _dark: '#3D4A70' } },
           // onCard sits on the elevated night card (ws.card), so its dark tint lifts off that surface.
-          skeletonOnCard: { value: { base: '#E4ECE7', _dark: '#2A3A31' } },
+          skeletonOnCard: { value: { base: '#E4ECE7', _dark: '#3D4A70' } },
           // Roles (ADR-0129): new screens ask for these; the older names above stay while screens still use them.
           surface: { value: { base: '#FFFFFF', _dark: '#2A3556' } },
           surfaceSoft: { value: { base: '#F8F3E6', _dark: '#35426A' } },
@@ -300,61 +302,61 @@ export default defineConfig({
           pageBottom: { value: { base: '#BBE0CD', _matin: '#D3E8D6', _soir: '#DAD2E4', _dark: '#221D3B' } },
         },
         // ── Surfaces ────────────────────────────────────────────────
-        bg:             { value: { base: '{colors.neutral.50}', _dark: '{colors.neutral.900}' } },     // page background (papier crème)
-        surface:        { value: { base: '#ffffff', _dark: '#26332B' } },                 // letter cell ("cellule") — pure white paper
+        bg:             { value: { base: '{colors.neutral.50}', _dark: '#1B2440' } },     // page background (papier crème)
+        surface:        { value: { base: '#ffffff', _dark: '#2A3556' } },                 // letter cell ("cellule") — pure white paper
         // `surfaceVariant` is the def-cell ("clue") surface. The nature/
         // forest palette pairs a honey-pale fill (`secondary.100`) with
         // a honey-deep text (`secondary.700`) — the "indice fond / indice
         // texte" pair from the ADR-0043 mockup. Both halves stay in the
         // secondary ramp so the clue surface keeps its honey family.
-        surfaceVariant: { value: { base: '{colors.secondary.100}', _dark: '#33270F' } },  // def cell — miel pâle
-        surfaceMuted:   { value: { base: '{colors.neutral.200}', _dark: '{colors.neutral.800}' } },    // block / inert-cell — bordure sable
+        surfaceVariant: { value: { base: '{colors.secondary.100}', _dark: '#46476A' } },  // def cell — miel pâle
+        surfaceMuted:   { value: { base: '{colors.neutral.200}', _dark: '#222C4C' } },    // block / inert-cell — bordure sable
         // Elevated cream surface (e.g. progress-bar track behind a moss
         // fill). Slightly warmer than the page bg so layered panels read.
-        surfaceElevated:{ value: { base: '{colors.neutral.100}', _dark: '#2A362E' } },
+        surfaceElevated:{ value: { base: '{colors.neutral.100}', _dark: '#35426A' } },
         // Component-specific token; keeps track tweaks isolated from `border` uses
-        progressTrackPending: { value: { base: '{colors.neutral.300}', _dark: '#3A463F' } },
+        progressTrackPending: { value: { base: '{colors.neutral.300}', _dark: '#46557E' } },
 
         // ── Foreground ──────────────────────────────────────────────
-        fg:                 { value: { base: '{colors.neutral.900}', _dark: '#EDE9DA' } },  // primary text — forêt profonde on papier
-        fgMuted:            { value: { base: '{colors.neutral.500}', _dark: '#9DA898' } },  // encre sourde — ~5.6:1 on bg (light) / ~5.8:1 (dark); AA-safe for de-emphasized small text
-        // Text colour on the clue surface — ~6.2:1 on miel pâle (light) / ~8.8:1 on miel sombre (dark); AA both themes.
-        onSurfaceVariant:   { value: { base: '{colors.secondary.700}', _dark: '{colors.secondary.300}' } },
+        fg:                 { value: { base: '{colors.neutral.900}', _dark: '#FBF6E9' } },  // primary text — forêt profonde on papier
+        fgMuted:            { value: { base: '{colors.neutral.500}', _dark: '#C9D2E6' } },  // encre sourde — ~5.6:1 on bg (light) / ~10:1 (dark); AA-safe for de-emphasized small text
+        // Text colour on the clue surface — ~6.2:1 on miel pâle (light); AA both themes.
+        onSurfaceVariant:   { value: { base: '{colors.secondary.700}', _dark: '#FAEBBE' } },
 
         // ── Lines ───────────────────────────────────────────────────
-        border:         { value: { base: '{colors.neutral.200}', _dark: '#37423B' } },  // UI borders — bordure sable
-        gridLine:       { value: { base: '{colors.neutral.300}', _dark: '#3F4B44' } },  // grid cell perimeter + stack divider — trait de grille
-        muted:          { value: { base: '{colors.neutral.200}', _dark: '#37423B' } },  // legacy alias of border (used by some lobby code)
+        border:         { value: { base: '{colors.neutral.200}', _dark: '#3D4A70' } },  // UI borders — bordure sable
+        gridLine:       { value: { base: '{colors.neutral.300}', _dark: '#46557E' } },  // grid cell perimeter + stack divider — trait de grille
+        muted:          { value: { base: '{colors.neutral.200}', _dark: '#3D4A70' } },  // legacy alias of border (used by some lobby code)
 
         // ── Brand · primary (mousse — moss-green, also the success colour) ──
         // `accent` / `accentText` are aliases — same value, different
         // semantic intent at the call site (one reads as "the brand
         // colour", the other as "the colour for branded text").
-        accent:         { value: { base: '{colors.primary.500}', _dark: '{colors.primary.300}' } },  // mousse — wordmark, current-clue, timer
-        accentText:     { value: { base: '{colors.primary.500}', _dark: '{colors.primary.300}' } },  // alias for clarity
-        accentBg:       { value: { base: '{colors.primary.100}', _dark: '{colors.primary.800}' } },  // mousse pâle (letter-in-word bg, validated cell bg)
-        accentHover:    { value: { base: '{colors.primary.700}', _dark: '{colors.primary.200}' } },  // mousse profonde — hover state of solid primary CTAs
+        accent:         { value: { base: '{colors.primary.500}', _dark: '#7FC2A3' } },  // mousse — wordmark, current-clue, timer
+        accentText:     { value: { base: '{colors.primary.500}', _dark: '#7FC2A3' } },  // alias for clarity
+        accentBg:       { value: { base: '{colors.primary.100}', _dark: '#33584F' } },  // mousse pâle (letter-in-word bg, validated cell bg)
+        accentHover:    { value: { base: '{colors.primary.700}', _dark: '#A3D8BF' } },  // mousse profonde — hover state of solid primary CTAs
 
         // ── Brand · secondary (miel — honey amber, cursor + focus) ──
-        secondaryAccent:{ value: { base: '{colors.secondary.500}', _dark: '{colors.secondary.400}' } },
-        secondaryText:  { value: { base: '{colors.secondary.700}', _dark: '{colors.secondary.300}' } },
-        secondaryBg:    { value: { base: '{colors.secondary.100}', _dark: '{colors.secondary.900}' } },
+        secondaryAccent:{ value: { base: '{colors.secondary.500}', _dark: '#F2CF6E' } },
+        secondaryText:  { value: { base: '{colors.secondary.700}', _dark: '#F2CF6E' } },
+        secondaryBg:    { value: { base: '{colors.secondary.100}', _dark: '#46476A' } },
 
         // ── Status ─────────────────────────────────────────────────
         // `success` aliased onto mousse primary (validation cells,
         // progress, timer). `error` uses the dedicated `terra` ramp — kept
         // separate from secondary (honey) so error and focus carry distinct hues.
-        success:        { value: { base: '{colors.primary.500}', _dark: '{colors.primary.300}' } },
-        successBg:      { value: { base: '{colors.primary.100}', _dark: '{colors.primary.800}' } },
-        successText:    { value: { base: '{colors.primary.700}', _dark: '{colors.primary.200}' } },
-        error:          { value: { base: '{colors.terra.500}', _dark: '{colors.terra.300}' } },
-        errorBg:        { value: { base: '{colors.terra.100}', _dark: '{colors.terra.900}' } },
-        errorText:      { value: { base: '{colors.terra.700}', _dark: '{colors.terra.200}' } },     // #9b3f2a per ADR-0043 Option (a)
+        success:        { value: { base: '{colors.primary.500}', _dark: '#7FC2A3' } },
+        successBg:      { value: { base: '{colors.primary.100}', _dark: '#33584F' } },
+        successText:    { value: { base: '{colors.primary.700}', _dark: '#C4E5D3' } },
+        error:          { value: { base: '{colors.terra.500}', _dark: '#FFB09B' } },
+        errorBg:        { value: { base: '{colors.terra.100}', _dark: '#5A2B2B' } },
+        errorText:      { value: { base: '{colors.terra.700}', _dark: '#FFB09B' } },     // #9b3f2a per ADR-0043 Option (a)
 
         // ── On-bg foregrounds ───────────────────────────────────────
         // Text colors paired with specific solid backgrounds.
-        onAccent:       { value: { base: '#ffffff', _dark: '{colors.primary.900}' } },                  // text on solid mousse CTA / "Vérifier" button — pure white "sur mousse"
-        onSecondary:    { value: { base: '{colors.secondary.700}', _dark: '{colors.secondary.900}' } },   // text on solid honey bg — miel profond
+        onAccent:       { value: { base: '#ffffff', _dark: '#10291F' } },                  // text on solid mousse CTA / "Vérifier" button — pure white "sur mousse"
+        onSecondary:    { value: { base: '{colors.secondary.700}', _dark: '#3A2F08' } },   // text on solid honey bg — miel profond
 
         // ── Focus ───────────────────────────────────────────────────
         // The focused letter cell uses `focusBg` (honey-pale wash) for
@@ -362,19 +364,19 @@ export default defineConfig({
         // the visual signal — see Cell.tsx letterInput `_focus`. Both
         // alias the secondary ramp; honey IS the cursor colour per
         // ADR-0043's semantic intent ("miel — calme action, en cours").
-        focusBg:        { value: { base: '{colors.secondary.100}', _dark: '#33270F' } },
-        focusRing:      { value: { base: '{colors.secondary.500}', _dark: '{colors.secondary.400}' } },
+        focusBg:        { value: { base: '{colors.secondary.100}', _dark: '#46476A' } },
+        focusRing:      { value: { base: '{colors.secondary.500}', _dark: '#F2CF6E' } },
 
         // Band tri-state tokens: pristine → honey pale; modified → deeper honey; saved → mousse green.
-        metaSuggestedBg:   { value: { base: '{colors.secondary.50}', _dark: '#2A2110' } },
-        metaSuggestedLine: { value: { base: '{colors.secondary.300}', _dark: '{colors.secondary.600}' } },
-        metaSuggestedText: { value: { base: '{colors.secondary.700}', _dark: '{colors.secondary.300}' } },
-        metaModifiedBg:    { value: { base: '{colors.secondary.100}', _dark: '#33270F' } },
-        metaModifiedLine:  { value: { base: '{colors.secondary.500}', _dark: '{colors.secondary.400}' } },
-        metaModifiedText:  { value: { base: '{colors.secondary.800}', _dark: '{colors.secondary.200}' } },
-        metaSavedBg:       { value: { base: '{colors.primary.100}', _dark: '{colors.primary.800}' } },
-        metaSavedLine:     { value: { base: '{colors.primary.300}', _dark: '{colors.primary.400}' } },
-        metaSavedText:     { value: { base: '{colors.primary.700}', _dark: '{colors.primary.200}' } },
+        metaSuggestedBg:   { value: { base: '{colors.secondary.50}', _dark: '#35426A' } },
+        metaSuggestedLine: { value: { base: '{colors.secondary.300}', _dark: '#7F7A6E' } },
+        metaSuggestedText: { value: { base: '{colors.secondary.700}', _dark: '#FAEBBE' } },
+        metaModifiedBg:    { value: { base: '{colors.secondary.100}', _dark: '#46476A' } },
+        metaModifiedLine:  { value: { base: '{colors.secondary.500}', _dark: '#F2CF6E' } },
+        metaModifiedText:  { value: { base: '{colors.secondary.800}', _dark: '#FAEBBE' } },
+        metaSavedBg:       { value: { base: '{colors.primary.100}', _dark: '#33584F' } },
+        metaSavedLine:     { value: { base: '{colors.primary.300}', _dark: '#7FC2A3' } },
+        metaSavedText:     { value: { base: '{colors.primary.700}', _dark: '#C4E5D3' } },
       },
     },
     keyframes: {

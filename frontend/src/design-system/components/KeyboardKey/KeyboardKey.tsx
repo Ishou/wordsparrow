@@ -22,9 +22,9 @@ const base = css({
 });
 
 const byType = {
-  letter: css({ bg: '#EAE6D6', color: 'ws.khaki', _dark: { bg: '#2C3830' } }),
-  confirm: css({ bg: 'ws.sakuraDark', color: 'white' }),
-  backspace: css({ bg: '#DED7BE', color: 'ws.khaki', _dark: { bg: '#26312A' } }),
+  letter: css({ bg: '#EAE6D6', color: 'ws.khaki', _dark: { bg: 'ws.jade', color: 'ws.text' } }),
+  confirm: css({ bg: 'ws.sakuraDark', color: 'ws.onAction' }),
+  backspace: css({ bg: '#DED7BE', color: 'ws.khaki', _dark: { bg: 'ws.card', color: 'ws.text' } }),
 } as const;
 
 export type KeyboardKeyType = keyof typeof byType;

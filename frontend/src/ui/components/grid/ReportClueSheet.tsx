@@ -58,7 +58,7 @@ const scrim = css({
   position: 'fixed',
   inset: 0,
   zIndex: 1000,
-  bg: 'rgba(15,33,28,0.45)',
+  bg: 'ws.scrim',
   animation: 'wsFade 180ms ease-out',
 });
 const positioner = css({
@@ -126,7 +126,7 @@ const noticeLink = css({ color: 'ws.sakuraDark', fontWeight: 'bold', textDecorat
 const actions = css({ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '4px' });
 const btnBase = { minHeight: '44px', paddingInline: '18px', borderRadius: '13px', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'bold', cursor: 'pointer', border: 'none' } as const;
 const cancelBtn = css({ ...btnBase, bg: 'transparent', color: 'ws.khaki', _hover: { bg: 'ws.sable' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' } });
-const submitBtn = css({ ...btnBase, bg: 'ws.sakuraDark', color: 'white', _hover: { filter: 'brightness(0.96)' }, _disabled: { opacity: 0.45, cursor: 'not-allowed' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' } });
+const submitBtn = css({ ...btnBase, bg: 'ws.sakuraDark', color: 'ws.onAction', _hover: { filter: 'brightness(0.96)' }, _disabled: { opacity: 0.45, cursor: 'not-allowed' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' } });
 
 export interface ReportClueSheetProps {
   readonly surveyClient?: SurveyClient | null;

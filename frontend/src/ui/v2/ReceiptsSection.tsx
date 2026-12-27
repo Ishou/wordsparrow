@@ -15,7 +15,7 @@ const dateText = css({ fontFamily: 'wsUi', fontSize: '14px', fontWeight: 'bold',
 const amountText = css({ flex: 'none', fontFamily: 'wsDisplay', fontWeight: 'semibold', fontSize: '15px', color: 'ws.jadeInk' });
 
 const pillPaid = css({ color: 'ws.onJadeInk', bg: 'ws.jadeInk' });
-const pillAlert = css({ color: 'ws.sakuraDark', bg: 'rgba(190,73,112,0.12)' });
+const pillAlert = css({ color: 'ws.sakuraDark', bg: 'rgba(190,73,112,0.12)', _dark: { bg: 'ws.hintErrorBg' } });
 
 const divider = css({ height: '1px', bg: 'ws.hairline' });
 const moreBtn = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', minHeight: '48px', padding: '12px 15px', border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: 'wsUi', fontWeight: 'black', fontSize: '14px', color: 'ws.jadeInk', _hover: { bg: 'ws.sable' }, _disabled: { opacity: 0.6, cursor: 'default' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '-3px' } });
