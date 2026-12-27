@@ -26,10 +26,11 @@ describe('useSoloGridAnalytics', () => {
     expect(trackEvent.mock.calls).toEqual([['frontend', 'grid_started:v1', 'gridSize=11x9;mode=solo', undefined]]);
   });
 
-  it('does not count a resumed grid as started again', () => {
+  it('reports a resume once instead of a new start', () => {
     const { result, trackEvent } = setup(true);
     result.current();
-    expect(trackEvent).not.toHaveBeenCalled();
+    result.current();
+    expect(trackEvent.mock.calls).toEqual([['frontend', 'grid_resumed:v1', 'gridSize=11x9;mode=solo', undefined]]);
   });
 
   it('reports the finish once, with the time played in seconds', () => {
