@@ -11,6 +11,8 @@ export function createSyncingSoloEntriesStore(
     loadLockedCells: (puzzleId) => inner.loadLockedCells(puzzleId),
     loadHintsUsed: (puzzleId) => inner.loadHintsUsed(puzzleId),
     loadElapsed: (puzzleId) => inner.loadElapsed(puzzleId),
+    loadLastPlayed: (puzzleId) => inner.loadLastPlayed?.(puzzleId) ?? null,
+    hasAnyProgress: () => inner.hasAnyProgress?.() ?? false,
     save: (puzzleId, row, column, letter) => {
       inner.save(puzzleId, row, column, letter);
       onMutate(puzzleId);

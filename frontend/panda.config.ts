@@ -198,6 +198,8 @@ export default defineConfig({
         // a light cream surface still wants a near-black-with-warmth
         // shadow rather than a tinted one.
         floating: { value: '0 2px 4px rgba(10, 10, 12, 0.6)' },
+        // Cards of the redesigned screens (ADR-0129).
+        wsCard: { value: '0 6px 18px -8px rgba(33, 75, 64, 0.28)' },
       },
     },
     semanticTokens: {
@@ -296,6 +298,9 @@ export default defineConfig({
           skyText: { value: { base: '#214B40', _soir: '#0F2A22', _dark: '#FBF6E9' } },
           skyAction: { value: { base: '#BE4970', _soir: '#FFFFFF', _dark: '#FFFFFF' } },
           onSkyAction: { value: { base: '#FFFFFF', _soir: '#A83A60', _dark: '#A83A60' } },
+          skyAccent: { value: { base: '#A83A60', _soir: '#7A2444', _dark: '#F5A9C1' } },
+          avatar: { value: { base: '#F6C9D7', _dark: '#F6C9D7' } },
+          onAvatar: { value: { base: '#7A2444', _dark: '#7A2444' } },
           pageTop: { value: { base: '#CDE9DA', _matin: '#F6F0DC', _soir: '#F0E0E0', _dark: '#1F3550' } },
           pageBottom: { value: { base: '#BBE0CD', _matin: '#D3E8D6', _soir: '#DAD2E4', _dark: '#221D3B' } },
         },

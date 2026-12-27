@@ -212,6 +212,12 @@ export function loadSoloElapsed(sessionId: string, puzzleId: string): number {
   return readGrid(sessionId, puzzleId).elapsedSeconds;
 }
 
+/** When a letter was last typed or erased, in ms; null when no time is known. */
+export function loadSoloLastPlayed(sessionId: string, puzzleId: string): number | null {
+  const { entries, erased = [] } = readGrid(sessionId, puzzleId);
+  return Math.max(0, ...[...entries, ...erased].map((e) => e.t ?? 0)) || null;
+}
+
 export function saveSoloElapsed(sessionId: string, puzzleId: string, seconds: number): void {
   const elapsedSeconds = Number.isFinite(seconds) && seconds >= 0 ? Math.floor(seconds) : 0;
   writeGrid(sessionId, puzzleId, { ...readGrid(sessionId, puzzleId), elapsedSeconds });
