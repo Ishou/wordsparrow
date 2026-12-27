@@ -49,6 +49,9 @@ export default defineConfig({
     extend: {
       // ADR-0088: dark theme is class-driven (html[data-theme=dark]), set pre-paint from bliss.theme.
       dark: '[data-theme=dark] &',
+      // ADR-0129: an ambience changes only the sky and the page background; night also switches the roles above.
+      matin: '[data-ambiance=matin] &',
+      soir: '[data-ambiance=soir] &',
     },
   },
   theme: {
@@ -266,6 +269,35 @@ export default defineConfig({
           skeletonDeep: { value: { base: '#A9CBB8', _dark: '#33463B' } },
           // onCard sits on the elevated night card (ws.card), so its dark tint lifts off that surface.
           skeletonOnCard: { value: { base: '#E4ECE7', _dark: '#2A3A31' } },
+          // Roles (ADR-0129): new screens ask for these; the older names above stay while screens still use them.
+          surface: { value: { base: '#FFFFFF', _dark: '#2A3556' } },
+          surfaceSoft: { value: { base: '#F8F3E6', _dark: '#35426A' } },
+          text: { value: { base: '#214B40', _dark: '#FBF6E9' } },
+          textMuted: { value: { base: '#4C4824', _dark: '#C9D2E6' } },
+          line: { value: { base: '#DDF0E5', _dark: '#3D4A70' } },
+          action: { value: { base: '#BE4970', _dark: '#EFA3BA' } },
+          onAction: { value: { base: '#FFFFFF', _dark: '#3A1226' } },
+          actionSoft: { value: { base: '#F9DCE5', _dark: '#6A4568' } },
+          check: { value: { base: '#35705A', _dark: '#7FC2A3' } },
+          onCheck: { value: { base: '#FFFFFF', _dark: '#10291F' } },
+          marker: { value: { base: '#F2CF6E', _dark: '#F2CF6E' } },
+          onMarker: { value: { base: '#3A2F08', _dark: '#3A2F08' } },
+          danger: { value: { base: '#A8391F', _dark: '#FFB09B' } },
+          dangerSoft: { value: { base: '#FBE4DB', _dark: '#5A2B2B' } },
+          focus: { value: { base: '#1F3550', _dark: '#F2CF6E' } },
+          // One colour per mode, white icon on top, the same day and night.
+          modeMulti: { value: { base: '#665688', _dark: '#665688' } },
+          modeJoin: { value: { base: '#2B6793', _dark: '#2B6793' } },
+          modeCustom: { value: { base: '#35705A', _dark: '#35705A' } },
+          // Sky and page background, by ambience; the afternoon is the base.
+          skyTop: { value: { base: '#8CC1E8', _matin: '#FBE3C4', _soir: '#E79C6E', _dark: '#1F3550' } },
+          skyMid: { value: { base: '#B4D9EF', _matin: '#FCEFD8', _soir: '#D98A8E', _dark: '#252E49' } },
+          skyBottom: { value: { base: '#DDEFF2', _matin: '#DCEFE1', _soir: '#665688', _dark: '#2B2742' } },
+          skyText: { value: { base: '#214B40', _soir: '#0F2A22', _dark: '#FBF6E9' } },
+          skyAction: { value: { base: '#BE4970', _soir: '#FFFFFF', _dark: '#FFFFFF' } },
+          onSkyAction: { value: { base: '#FFFFFF', _soir: '#A83A60', _dark: '#A83A60' } },
+          pageTop: { value: { base: '#CDE9DA', _matin: '#F6F0DC', _soir: '#F0E0E0', _dark: '#1F3550' } },
+          pageBottom: { value: { base: '#BBE0CD', _matin: '#D3E8D6', _soir: '#DAD2E4', _dark: '#221D3B' } },
         },
         // ── Surfaces ────────────────────────────────────────────────
         bg:             { value: { base: '{colors.neutral.50}', _dark: '{colors.neutral.900}' } },     // page background (papier crème)
