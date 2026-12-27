@@ -20,6 +20,7 @@ import {
   createHttpBillingClient,
   createHttpLobbyClient,
   createHttpPuzzleRepository,
+  createHttpCustomPuzzles,
   createHttpPuzzleSolver,
   createHttpSurveyClient,
   createHttpWordsRepository,
@@ -204,6 +205,7 @@ enableMocks()
     const puzzleSolver = createHttpPuzzleSolver({
       baseUrl: gridApiBaseUrl,
     });
+    const customPuzzles = createHttpCustomPuzzles({ baseUrl: gridApiBaseUrl });
     const wordsRepository = createHttpWordsRepository({
       baseUrl: gridApiBaseUrl,
     });
@@ -353,6 +355,7 @@ enableMocks()
             ...baseContext,
             puzzleRepository,
             puzzleSolver,
+            customPuzzles,
             wordsRepository,
             sessionClient,
             soloEntriesStore,
@@ -364,7 +367,7 @@ enableMocks()
             lobbyJoinCodeStash: sessionStorageLobbyJoinCodeStash,
           };
         })()
-      : { ...baseContext, puzzleRepository, puzzleSolver, wordsRepository, sessionClient, soloEntriesStore, tourSeenStore };
+      : { ...baseContext, puzzleRepository, puzzleSolver, customPuzzles, wordsRepository, sessionClient, soloEntriesStore, tourSeenStore };
     const emailAuth = import.meta.env.VITE_FEATURE_EMAIL_AUTH === 'true';
     const router = createAppRouter({ context, multiplayer, emailAuth });
 

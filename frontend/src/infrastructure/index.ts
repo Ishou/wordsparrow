@@ -16,6 +16,7 @@ export {
   type GridCorrectionClientOptions,
 } from './api/grid/correctionClient';
 export { createDedupedPuzzleRepository } from './api/grid/DedupedPuzzleRepository';
+export { createHttpCustomPuzzles } from './api/grid/HttpCustomPuzzles';
 export {
   createHttpPuzzleRepository,
   type HttpPuzzleRepositoryOptions,

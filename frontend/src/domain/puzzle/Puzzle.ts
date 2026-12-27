@@ -18,4 +18,6 @@ export interface Puzzle {
   readonly cells: readonly Cell[];
   readonly difficulty?: Difficulty | null;
   readonly gridNumber?: number | null;
+  /** Present only on a grid the player started at their own size (ADR-0128). */
+  readonly custom?: { readonly confirmWords: boolean };
 }
