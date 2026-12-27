@@ -46,6 +46,7 @@ export function registerServiceWorker(): AppUpdates {
   let refreshing = false;
   let touched = false;
   let crashed = false;
+  let leaving = false;
 
   const reloadOnce = () => {
     if (refreshing) return;
@@ -60,6 +61,8 @@ export function registerServiceWorker(): AppUpdates {
   };
 
   const switchIfSafe = () => {
+    // On a reload, replacing the worker now would fail the script requests the next page is sending through it.
+    if (leaving) return;
     if (crashed || !touched || document.visibilityState === 'hidden') switchVersion();
   };
 
@@ -72,8 +75,11 @@ export function registerServiceWorker(): AppUpdates {
   for (const type of ['pointerdown', 'keydown']) {
     window.addEventListener(type, () => { touched = true; }, { capture: true, passive: true });
   }
+  // Fires before the `visibilitychange` of a page that is going away.
+  window.addEventListener('pagehide', () => { leaving = true; });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
+      leaving = false;
       touched = false;
       check();
     }

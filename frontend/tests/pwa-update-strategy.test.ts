@@ -72,7 +72,7 @@ describe('registerServiceWorker', () => {
 
     tracked.length = 0;
     vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, opts) => {
-      if (type === 'vite:preloadError' || type === 'pointerdown' || type === 'keydown') tracked.push({ target: window, type, listener: listener as EventListener });
+      if (type === 'vite:preloadError' || type === 'pagehide' || type === 'pointerdown' || type === 'keydown') tracked.push({ target: window, type, listener: listener as EventListener });
       return realWindowAdd(type, listener as EventListener, opts);
     });
     vi.spyOn(document, 'addEventListener').mockImplementation((type, listener, opts) => {
@@ -157,6 +157,23 @@ describe('registerServiceWorker', () => {
     await playing();
     fireWaiting();
     goHidden();
+    expect(wbMessageSkipWaiting).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the switch to the next page when this one is being reloaded', async () => {
+    await playing();
+    fireWaiting();
+    window.dispatchEvent(new Event('pagehide'));
+    goHidden();
+    expect(wbMessageSkipWaiting).not.toHaveBeenCalled();
+  });
+
+  it('switches again once the browser brings back a page the player had left', async () => {
+    await playing();
+    fireWaiting();
+    window.dispatchEvent(new Event('pagehide'));
+    goHidden();
+    goVisible();
     expect(wbMessageSkipWaiting).toHaveBeenCalledTimes(1);
   });
 
