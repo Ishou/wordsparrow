@@ -100,7 +100,7 @@ const hintBtn = css({
   fontSize: '12px',
   color: 'ws.jadeInk',
   bg: '#F2EDDC',
-  _dark: { bg: '#2A362E' },
+  _dark: { bg: 'ws.surfaceSoft' },
   cursor: 'pointer',
   '&[aria-disabled=true]': { opacity: 0.45, cursor: 'not-allowed' },
   _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' },
@@ -124,7 +124,7 @@ const message = css({
 });
 const messageInfo = css({ color: 'ws.jadeInk', bg: 'ws.card' });
 // Inline assist error (e.g. 401 → "Connecte-toi…").
-const messageError = css({ color: 'ws.sakuraDark', bg: 'ws.hintErrorBg', _dark: { color: 'ws.sakuraRose' } });
+const messageError = css({ color: 'ws.sakuraDark', bg: 'ws.hintErrorBg' });
 // Post-win: bottom bar becomes a single re-entry to the celebration.
 const resultsBtn = css({ width: '100%', gap: '9px' });
 

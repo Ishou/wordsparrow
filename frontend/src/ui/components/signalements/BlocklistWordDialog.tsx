@@ -31,7 +31,7 @@ const trigger = css({
 });
 const triggerHint = css({ fontSize: '12px', color: 'ws.khaki', fontStyle: 'italic', alignSelf: 'center' });
 
-const scrim = css({ position: 'fixed', inset: 0, zIndex: 1000, bg: 'rgba(15,33,28,0.45)', animation: 'wsFade 180ms ease-out' });
+const scrim = css({ position: 'fixed', inset: 0, zIndex: 1000, bg: 'ws.scrim', animation: 'wsFade 180ms ease-out' });
 const positioner = css({ position: 'fixed', inset: 0, zIndex: 1001, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', lg: { alignItems: 'center' } });
 const sheet = css({
   width: '100%',

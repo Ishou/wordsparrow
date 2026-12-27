@@ -17,7 +17,7 @@ export function sparrowFlightScene(badge?: string): ReactElement {
         </symbol>
       </defs>
       {badge != null ? (
-        <text x="14" y="62" fontFamily='"Fredoka Variable", sans-serif' fontWeight="700" fontSize="40" fill="rgba(33,75,64,0.18)">
+        <text x="14" y="62" fontFamily='"Fredoka Variable", sans-serif' fontWeight="700" fontSize="40" fill="var(--colors-ws-jade-ink)" fillOpacity="0.18">
           {badge}
         </text>
       ) : null}

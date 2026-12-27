@@ -105,7 +105,7 @@ const difficultyDotStyles = css({
   width: '14px',
   height: '14px',
   borderRadius: '999px',
-  bg: 'neutral.300',
+  bg: 'progressTrackPending',
   '&[data-filled="true"]': { bg: 'accent' },
 });
 
@@ -162,24 +162,24 @@ const verdictLeftStyles = css({
 const verdictRightStyles = verdictLeftStyles;
 
 const verdictBothGoodStyles = css({
-  bg: 'primary.100',
+  bg: 'successBg',
   color: 'fg',
   border: '1px solid token(colors.primary.300)',
-  _hover: { bg: 'primary.200' },
+  _hover: { bg: 'primary.200', _dark: { bg: 'primary.700' } },
 });
 
 const verdictBothBadStyles = css({
-  bg: 'terra.100',
+  bg: 'errorBg',
   color: 'fg',
   border: '1px solid token(colors.terra.300)',
-  _hover: { bg: 'terra.200' },
+  _hover: { bg: 'terra.200', _dark: { bg: 'terra.900' } },
 });
 
 const verdictSkipStyles = css({
   bg: 'surfaceMuted',
   color: 'fg',
   border: '1px solid token(colors.border)',
-  _hover: { bg: 'neutral.300' },
+  _hover: { bg: 'progressTrackPending' },
 });
 
 const kbdStyles = css({

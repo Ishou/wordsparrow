@@ -10,7 +10,7 @@ import { useCanSubscribe } from '@/ui/components/billing';
 // ADR-0098 §6: informational (not paywall) modal when a create resolves to the one active game you already own — rejoin, always-offered fresh-start, subtle subscriber hint. Accessible via the Ark Dialog primitive (ADR-0050).
 
 // Mirrors HostSignInSheet: phone/tablet bottom-sheet, desktop centred modal.
-const scrim = css({ position: 'fixed', inset: 0, zIndex: 1000, bg: 'rgba(15,33,28,0.45)', animation: 'wsFade 180ms ease-out', '&[data-state="closed"]': { animation: 'wsFadeOut 180ms ease-out forwards' } });
+const scrim = css({ position: 'fixed', inset: 0, zIndex: 1000, bg: 'ws.scrim', animation: 'wsFade 180ms ease-out', '&[data-state="closed"]': { animation: 'wsFadeOut 180ms ease-out forwards' } });
 const positioner = css({ position: 'fixed', inset: 0, zIndex: 1001, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', lg: { alignItems: 'center' } });
 const sheet = css({
   width: '100%',
@@ -37,7 +37,7 @@ const sheet = css({
     '&[data-state="closed"]': { animation: 'wsFadeOut 150ms ease-out forwards' },
   },
 });
-const grab = css({ width: '42px', height: '5px', borderRadius: '999px', bg: 'rgba(33,75,64,0.18)', lg: { display: 'none' } });
+const grab = css({ width: '42px', height: '5px', borderRadius: '999px', bg: 'rgba(33,75,64,0.18)', _dark: { bg: 'ws.jade' }, lg: { display: 'none' } });
 const badge = css({ width: '52px', height: '52px', borderRadius: '50%', bg: 'ws.jade', color: 'ws.jadeInk', display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: '4px' });
 const title = css({ fontFamily: 'wsDisplay', fontWeight: 'semibold', fontSize: '19px', color: 'ws.jadeInk', lineHeight: '1.15' });
 const text = css({ fontFamily: 'wsUi', fontSize: '13.5px', fontWeight: 'bold', color: 'ws.khaki', opacity: 0.9, lineHeight: '1.4', maxWidth: '300px' });
