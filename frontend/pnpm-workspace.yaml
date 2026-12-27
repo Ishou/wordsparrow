@@ -6,7 +6,8 @@ overrides:
   # transformer chain to work cleanly.
   esbuild: ^0.28.1
   # Pull every postcss path onto the same major to avoid double-installs.
-  postcss: ^8.5.25
+  # Above 8.5.25, which drops the rules nested in an empty selector and with them every dark-theme colour.
+  postcss: ^8.5.26
   # `fast-uri` parser confusion in older versions; pin to the patched line.
   fast-uri: ^3.1.9
   # Vitest 3 bundles its own internal Vite; force it to share Vite 8 with
@@ -42,8 +43,6 @@ minimumReleaseAgeExclude:
   [
     # Renovate security update: tmp@0.2.7
     tmp@0.2.7,
-    # Renovate security update: postcss@8.5.25
-    postcss@8.5.25,
     # Renovate security update: vitest@4.1.11
     vitest@4.1.11
   ]
