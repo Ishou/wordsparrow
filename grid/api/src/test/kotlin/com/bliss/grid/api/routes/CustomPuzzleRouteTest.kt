@@ -49,10 +49,12 @@ import java.util.UUID
 /** Wire-path tests for custom solo grids (ADR-0128). */
 class CustomPuzzleRouteTest {
     private val userId = UUID.randomUUID()
+    private val otherUserId = UUID.randomUUID()
     private val puzzles = InMemoryPuzzleRepository()
     private val custom = InMemoryCustomPuzzleRepository(puzzles)
     private val subscriber = WhoAmI(userId, "Colibri", setOf("grilles:generate"))
     private val formerSubscriber = WhoAmI(userId, "Colibri", setOf("hint"))
+    private val otherSubscriber = WhoAmI(otherUserId, "Mesange", setOf("grilles:generate"))
 
     private fun ApplicationTestBuilder.mount(who: WhoAmI?) {
         application {
@@ -185,6 +187,22 @@ class CustomPuzzleRouteTest {
             }
             assertThat(Json.parseToJsonElement(client.get("/v1/puzzles/$ordinary").bodyAsText()).jsonObject["custom"]).isNull()
         }
+
+    @Test
+    fun `check-word refuses a caller who is not the grid owner with the same 404`() {
+        var id = ""
+        testApplication {
+            mount(subscriber)
+            id = create().id
+        }
+        testApplication {
+            mount(otherSubscriber)
+            val response = postJson("/v1/puzzles/$id/check-word", firstWord(id))
+            assertThat(response.status).isEqualTo(HttpStatusCode.NotFound)
+            assertThat(response.bodyAsText()).contains("puzzle-not-found")
+            assertThat(response.bodyAsText()).doesNotContain("correct")
+        }
+    }
 
     @Test
     fun `check-word needs a session`() =
