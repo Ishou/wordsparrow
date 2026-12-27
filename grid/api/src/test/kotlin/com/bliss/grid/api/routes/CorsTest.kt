@@ -60,7 +60,7 @@ class CorsTest {
             application { module() }
 
             val response =
-                client.getPuzzleAsGame("$validId") {
+                client.getPuzzleAsGame(validId) {
                     headers { append(HttpHeaders.Origin, "https://wordsparrow.io") }
                 }
 

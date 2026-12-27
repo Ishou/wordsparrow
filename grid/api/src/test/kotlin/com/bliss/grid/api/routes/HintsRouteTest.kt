@@ -149,7 +149,7 @@ class HintsRouteTest {
     fun `responds 400 invalid-coord when row is out of grid bounds`() =
         testApplication {
             mountWith(FakeCookieVerifier(cached = WhoAmI(userId, "Joueuse", setOf("hint"))))
-            client.getPuzzleAsGame("$puzzleId")
+            client.getPuzzleAsGame(puzzleId)
 
             val response = revealCell(client, row = 999, column = 0)
 
@@ -227,7 +227,7 @@ class HintsRouteTest {
             revealCell(client, row, column, direction)
 
             val getResponse =
-                client.getPuzzleAsGame("$puzzleId") {
+                client.getPuzzleAsGame(puzzleId) {
                     cookie("__Secure-ws_session", cookieValue)
                 }
             val body = Json.parseToJsonElement(getResponse.bodyAsText()).jsonObject
@@ -247,7 +247,7 @@ class HintsRouteTest {
             assertThat(response.bodyAsText()).contains("invalid-coord")
             // Budget must be untouched — direction check fires before use-case call.
             val getResp =
-                client.getPuzzleAsGame("$puzzleId") {
+                client.getPuzzleAsGame(puzzleId) {
                     cookie("__Secure-ws_session", cookieValue)
                 }
             val body = Json.parseToJsonElement(getResp.bodyAsText()).jsonObject
@@ -258,7 +258,7 @@ class HintsRouteTest {
     fun `GET puzzle without cookie reports hintsRemaining equal to hintsAllowed`() =
         testApplication {
             mountWith(FakeCookieVerifier(cached = WhoAmI(userId, "Joueuse", setOf("hint"))))
-            val getResponse = client.getPuzzleAsGame("$puzzleId")
+            val getResponse = client.getPuzzleAsGame(puzzleId)
             val body = Json.parseToJsonElement(getResponse.bodyAsText()).jsonObject
             assertThat(body["hintsAllowed"]!!.jsonPrimitive.content.toInt()).isEqualTo(3)
             assertThat(body["hintsRemaining"]!!.jsonPrimitive.content.toInt()).isEqualTo(3)
@@ -280,7 +280,7 @@ class HintsRouteTest {
 
     /** A letter cell of the first clue, paired with that clue's wire direction so the hint resolves a word. */
     private suspend fun bootstrapAndPickLetterCell(client: HttpClient): Triple<Int, Int, String> {
-        val body = Json.parseToJsonElement(client.getPuzzleAsGame("$puzzleId").bodyAsText()).jsonObject
+        val body = Json.parseToJsonElement(client.getPuzzleAsGame(puzzleId).bodyAsText()).jsonObject
         val firstClue = body["clues"]!!.jsonArray.first().jsonObject
         val start = firstClue["start"]!!.jsonObject
         return Triple(
@@ -291,7 +291,7 @@ class HintsRouteTest {
     }
 
     private suspend fun bootstrapAndPickClueCell(client: HttpClient): Pair<Int, Int> {
-        val response = client.getPuzzleAsGame("$puzzleId")
+        val response = client.getPuzzleAsGame(puzzleId)
         val cells = Json.parseToJsonElement(response.bodyAsText()).jsonObject["cells"]!!.jsonArray
         return firstCellOfKind(cells, "definition")
     }

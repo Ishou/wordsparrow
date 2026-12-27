@@ -70,7 +70,7 @@ class PuzzleRouteTest {
         testApplication {
             application { module() }
 
-            val response = client.getPuzzleAsGame("$validId")
+            val response = client.getPuzzleAsGame(validId)
 
             assertThat(response.status).isEqualTo(HttpStatusCode.OK)
             assertThat(response.headers["Content-Type"]!!).startsWith("application/json")
@@ -106,7 +106,7 @@ class PuzzleRouteTest {
 
             val json =
                 Json
-                    .parseToJsonElement(client.getPuzzleAsGame("$validId").bodyAsText())
+                    .parseToJsonElement(client.getPuzzleAsGame(validId).bodyAsText())
                     .jsonObject
             val clues = json["clues"]!!.jsonArray
             val cells = json["cells"]!!.jsonArray
@@ -131,7 +131,7 @@ class PuzzleRouteTest {
 
             val json =
                 Json
-                    .parseToJsonElement(client.getPuzzleAsGame("$validId").bodyAsText())
+                    .parseToJsonElement(client.getPuzzleAsGame(validId).bodyAsText())
                     .jsonObject
             val cells = json["cells"]!!.jsonArray
             val width = json["width"]!!.jsonPrimitive.content.toInt()
@@ -168,8 +168,8 @@ class PuzzleRouteTest {
             application { module() }
 
             val secondId = "0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6c"
-            val first = client.getPuzzleAsGame("$validId").bodyAsText()
-            val second = client.getPuzzleAsGame("$secondId").bodyAsText()
+            val first = client.getPuzzleAsGame(validId).bodyAsText()
+            val second = client.getPuzzleAsGame(secondId).bodyAsText()
 
             val firstCells =
                 Json
@@ -192,8 +192,8 @@ class PuzzleRouteTest {
         testApplication {
             application { module() }
 
-            val first = Json.parseToJsonElement(client.getPuzzleAsGame("$validId").bodyAsText()).jsonObject
-            val second = Json.parseToJsonElement(client.getPuzzleAsGame("$validId").bodyAsText()).jsonObject
+            val first = Json.parseToJsonElement(client.getPuzzleAsGame(validId).bodyAsText()).jsonObject
+            val second = Json.parseToJsonElement(client.getPuzzleAsGame(validId).bodyAsText()).jsonObject
 
             // Stable canonical layout: same dimensions, same letter-cell
             // positions. The puzzle store wired up by Module is doing its
@@ -223,7 +223,7 @@ class PuzzleRouteTest {
         testApplication {
             application { module() }
 
-            val body = client.getPuzzleAsGame("$validId").bodyAsText()
+            val body = client.getPuzzleAsGame(validId).bodyAsText()
             val json = Json.parseToJsonElement(body).jsonObject
 
             assertThat(json["hintsAllowed"]!!.jsonPrimitive.content.toInt()).isEqualTo(3)
@@ -234,7 +234,7 @@ class PuzzleRouteTest {
         testApplication {
             application { module() }
 
-            val body = client.getPuzzleAsGame("$validId").bodyAsText()
+            val body = client.getPuzzleAsGame(validId).bodyAsText()
             val json = Json.parseToJsonElement(body).jsonObject
 
             // The Module json config sets `explicitNulls = false`, so null-valued
@@ -641,7 +641,7 @@ class PuzzleRouteTest {
         testApplication {
             application { module() }
 
-            val body = client.getPuzzleAsGame("$validId").bodyAsText()
+            val body = client.getPuzzleAsGame(validId).bodyAsText()
             val cells = Json.parseToJsonElement(body).jsonObject["cells"]!!.jsonArray
 
             cells
@@ -656,7 +656,7 @@ class PuzzleRouteTest {
     fun `response body deserializes as PuzzleResponse - schema drift guard`() =
         testApplication {
             application { module() }
-            val body = client.getPuzzleAsGame("$validId").bodyAsText()
+            val body = client.getPuzzleAsGame(validId).bodyAsText()
             // Throws SerializationException if wire shape diverges from the DTO (ADR-0003 §9).
             val puzzle = Json { ignoreUnknownKeys = true }.decodeFromString<PuzzleResponse>(body)
             assertThat(puzzle.id).isEqualTo(validId)
@@ -746,7 +746,7 @@ class PuzzleRouteTest {
                 }
             }
 
-            val response = client.getPuzzleAsGame("$validId")
+            val response = client.getPuzzleAsGame(validId)
 
             assertThat(response.status).isEqualTo(HttpStatusCode.UnprocessableEntity)
             assertThat(response.headers["Content-Type"]!!).startsWith("application/problem+json")

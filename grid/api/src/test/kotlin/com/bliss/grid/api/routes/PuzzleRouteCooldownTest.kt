@@ -79,7 +79,7 @@ class PuzzleRouteCooldownTest {
             val cooldown = InMemoryClueCooldownRepository()
             mountPuzzlesRoute(cooldown)
 
-            val response = client.getPuzzleAsGame("$validId")
+            val response = client.getPuzzleAsGame(validId)
             assertThat(response.status).isEqualTo(HttpStatusCode.OK)
             assertThat(cooldown.snapshot(UUID.fromString(playerSession)).currentSeq).isEqualTo(0L)
         }
@@ -91,7 +91,7 @@ class PuzzleRouteCooldownTest {
             mountPuzzlesRoute(cooldown)
 
             val response =
-                client.getPuzzleAsGame("$validId") {
+                client.getPuzzleAsGame(validId) {
                     header("X-Session-Id", playerSession)
                 }
             assertThat(response.status).isEqualTo(HttpStatusCode.OK)
@@ -104,7 +104,7 @@ class PuzzleRouteCooldownTest {
             mountPuzzlesRoute(InMemoryClueCooldownRepository())
 
             val response =
-                client.getPuzzleAsGame("$validId") {
+                client.getPuzzleAsGame(validId) {
                     header("X-Session-Id", "not-a-uuid")
                 }
             assertThat(response.status).isEqualTo(HttpStatusCode.BadRequest)
@@ -119,7 +119,7 @@ class PuzzleRouteCooldownTest {
             mountPuzzlesRoute(cooldown)
 
             val response =
-                client.getPuzzleAsGame("$validId") {
+                client.getPuzzleAsGame(validId) {
                     header("X-Session-Id", daily.toString())
                 }
             val body = response.bodyAsText()
@@ -140,11 +140,11 @@ class PuzzleRouteCooldownTest {
         testApplication {
             mountPuzzlesRoute(cooldownRepository = null)
 
-            val noHeader = client.getPuzzleAsGame("$validId")
+            val noHeader = client.getPuzzleAsGame(validId)
             assertThat(noHeader.status).isEqualTo(HttpStatusCode.OK)
 
             val withHeader =
-                client.getPuzzleAsGame("$validId") {
+                client.getPuzzleAsGame(validId) {
                     header("X-Session-Id", playerSession)
                 }
             assertThat(withHeader.status).isEqualTo(HttpStatusCode.OK)
