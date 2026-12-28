@@ -45,24 +45,22 @@ export function LoaderRetry({ policy, silentText }: LoaderRetryProps) {
 
   useEffect(() => {
     const decision = policy.next();
-    const timers: Array<ReturnType<typeof setTimeout>> = [];
     // Announce from a scheduler task — Announcer.say flushSyncs, which React forbids inside lifecycle methods.
     if (decision == null) {
       setPhase('exhausted');
-      timers.push(
-        setTimeout(() => announce(t('v2.loader.announce.exhausted')), 0),
-      );
-    } else {
-      setPhase(decision.silent ? 'silent' : 'retrying');
-      if (decision.attempt === 2) timers.push(setTimeout(() => announce(t('v2.loader.announce.retrying')), 0));
-      timers.push(
-        setTimeout(() => {
-          void router.invalidate();
-        }, decision.delayMs),
-      );
+      const announcement = setTimeout(() => announce(t('v2.loader.announce.exhausted')), 0);
+      return () => clearTimeout(announcement);
     }
+    setPhase(decision.silent ? 'silent' : 'retrying');
+    const announcement = setTimeout(() => {
+      if (decision.attempt === 2) announce(t('v2.loader.announce.retrying'));
+    }, 0);
+    const retry = setTimeout(() => {
+      void router.invalidate();
+    }, decision.delayMs);
     return () => {
-      for (const t of timers) clearTimeout(t);
+      clearTimeout(announcement);
+      clearTimeout(retry);
     };
   }, [policy, router, announce]);
 

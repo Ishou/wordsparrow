@@ -195,7 +195,7 @@ export function GrillesArchiveScreen({
 
   const currentMonth = monthOf(todayIso);
   // Null until the player browses, so the calendar follows the current month past midnight.
-  const [browsedMonth, setMonth] = useState<string | null>(null);
+  const [browsedMonth, setBrowsedMonth] = useState<string | null>(null);
   const month = browsedMonth ?? currentMonth;
 
   const multiplayer = lobbyClient != null && getSession != null;
@@ -260,6 +260,7 @@ export function GrillesArchiveScreen({
         todayIso,
         canSubscribe,
       ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- progressRevision stands for the stored progress read here
     [summaries, soloEntriesStore, todayIso, canSubscribe, progressRevision],
   );
 
@@ -276,6 +277,7 @@ export function GrillesArchiveScreen({
       customGrids
         .filter((grid) => soloEntriesStore.loadLockedCells(grid.id).length < grid.totalLetterCells)
         .map((grid) => ({ ...grid, filled: countFilledCells(soloEntriesStore, grid.id) })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- progressRevision stands for the stored progress read here
     [customGrids, soloEntriesStore, progressRevision],
   );
 
@@ -328,8 +330,8 @@ export function GrillesArchiveScreen({
         infos={infos}
         canPrev={month > earliestMonth}
         canNext={month < currentMonth}
-        onPrev={() => setMonth(prevMonth(month))}
-        onNext={() => setMonth(nextMonth(month))}
+        onPrev={() => setBrowsedMonth(prevMonth(month))}
+        onNext={() => setBrowsedMonth(nextMonth(month))}
         onPaywalledSelect={() => setSheet({ open: true, context: 'grid' })}
         showPaywallLegend={canSubscribe}
       />

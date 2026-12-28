@@ -98,6 +98,7 @@ export function useHomeModel({ puzzleRepository, soloEntriesStore, customPuzzles
     const { id, cells } = answer.result;
     const total = cells.filter((cell) => cell.kind === 'letter').length;
     return deriveToday(total, progressOf(soloEntriesStore, id), soloEntriesStore.loadElapsed(id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- progressRevision stands for the stored progress read here
   }, [answer, todayIso, soloEntriesStore, progressRevision]);
 
   const lists = useMemo(() => {
@@ -109,6 +110,7 @@ export function useHomeModel({ puzzleRepository, soloEntriesStore, customPuzzles
       catchUp: deriveCatchUp(infos.values(), todayIso),
       played: soloEntriesStore.hasAnyProgress?.() === true || [...infos.values()].some(({ filled }) => filled > 0),
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- progressRevision stands for the stored progress read here
   }, [summaries, customGrids, soloEntriesStore, todayIso, canSubscribe, progressRevision]);
 
   const { week, started, catchUp } = lists;
