@@ -6,7 +6,7 @@ import { t } from '@/ui/i18n';
 import { focusable, raised, sectionHead, sectionTitle } from './homeStyles';
 
 const wrap = css({ order: 1 });
-const list = css({ display: 'flex', gap: '10px', lg: { gap: '14px' } });
+const list = css({ display: 'flex', gap: '10px', lg: { gap: '24px' } });
 const card = css({
   position: 'relative', flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', padding: '14px 8px 12px', border: 0, borderRadius: '18px',
   bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', textAlign: 'center', textDecoration: 'none', cursor: 'pointer', boxShadow: 'wsCard', _disabled: { cursor: 'progress' },

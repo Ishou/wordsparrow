@@ -35,9 +35,9 @@ export const farAway = css({ [MOVES]: { animationName: 'wsFarAway', ...fromAfar 
 // Tablets keep the phone layout in one centred column; computers get the wide one.
 export const column = css({ width: '100%', marginInline: 'auto', paddingInline: '22px', maxWidth: '604px', lg: { maxWidth: '1088px', paddingInline: '24px' } });
 
-// Drawn 4 px past the title above it: its strong colour and rounded corners make it look set back otherwise.
+// Drawn past the title above it, further under the larger one of a computer: its strong colour and rounded corners make it look set back otherwise.
 export const skyAction = cx(veil, css({
-  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: '54px', marginLeft: '-4px', paddingInline: '28px', border: 0, borderRadius: '18px',
+  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: '54px', marginLeft: { base: '-4px', lg: '-7px' }, paddingInline: '28px', border: 0, borderRadius: '18px',
   bg: 'ws.skyAction', color: 'ws.onSkyAction', fontFamily: 'wsUi', fontSize: '18px', fontWeight: 'black', textDecoration: 'none', cursor: 'pointer',
   boxShadow: '0 10px 20px -8px color-mix(in srgb, token(colors.ws.action) 60%, transparent)', _soir: { '--veil': 'token(colors.ws.onSkyAction)', boxShadow: '0 10px 20px -8px rgba(40,25,60,0.55)' }, _dark: { '--veil': 'token(colors.ws.onSkyAction)', boxShadow: '0 10px 20px -8px rgba(0,0,0,0.55)' },
   _focusVisible: { outline: '3px solid token(colors.ws.focus)', outlineOffset: '2px' },
