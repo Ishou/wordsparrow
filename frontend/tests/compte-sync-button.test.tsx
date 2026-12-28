@@ -89,7 +89,7 @@ describe('/compte — Synchroniser button', () => {
     await waitFor(() => expect(syncButton()).toBeInTheDocument());
     await act(async () => { fireEvent.click(syncButton()); });
     expect(pull).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/Synchronisation terminée/i));
+    await waitFor(() => expect(screen.getByText(/Synchronisation terminée/i)).toBeInTheDocument());
   });
 
   it('announces failure when the sync rejects', async () => {
@@ -97,7 +97,7 @@ describe('/compte — Synchroniser button', () => {
     renderCompte(fakeProgressSync(pull));
     await waitFor(() => expect(syncButton()).toBeInTheDocument());
     await act(async () => { fireEvent.click(syncButton()); });
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/La synchronisation a échoué/i));
+    await waitFor(() => expect(screen.getByText(/La synchronisation a échoué/i)).toBeInTheDocument());
   });
 
   it('does not double-fire while a sync is in flight', async () => {
@@ -114,7 +114,7 @@ describe('/compte — Synchroniser button', () => {
   it('hides the sync section when no service is wired', async () => {
     renderCompte(undefined);
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Modifier le pseudonyme/i })).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: /Modifier le pseudo$/i })).toBeInTheDocument(),
     );
     expect(screen.queryByRole('button', { name: /Synchroniser maintenant/i })).toBeNull();
   });

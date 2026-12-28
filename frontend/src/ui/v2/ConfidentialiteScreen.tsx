@@ -2,7 +2,7 @@ import { css } from 'styled-system/css';
 import { t } from '@/ui/i18n';
 import { AppShell } from './AppShell';
 import { BackHeader } from './BackHeader';
-import { EraseData } from './EraseData';
+import { EraseData } from '@/ui/player/EraseData';
 import { contentCard, lede, sectionBody, sectionHeading } from './contentPage';
 
 const title = css({

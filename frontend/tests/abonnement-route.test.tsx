@@ -256,7 +256,7 @@ describe('AbonnementScreen', () => {
       await screen.findByRole('heading', { level: 1, name: 'Tu es abonné·e' }),
     ).toBeInTheDocument();
     expect(await screen.findByRole('navigation', { name: 'Ton abonnement' })).toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: 'Mes reçus' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Tes reçus' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /S’abonner/ })).toBeNull();
   });
 
