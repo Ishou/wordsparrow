@@ -971,6 +971,7 @@ export const fr = {
   'seo.noindex.abonnementAnnule.title': 'Paiement annulé — WordSparrow',
   'seo.noindex.abonnementAnnule.description': 'Ton paiement a été annulé, aucun débit.',
   'seo.noindex.connexion.title': 'Connexion — WordSparrow',
+  'seo.noindex.connexion.description': 'Connecte-toi à ton compte WordSparrow.',
   'seo.shell.lobby.title': 'Partie — WordSparrow',
   'seo.shell.lobby.description': 'Partie de mots fléchés en multijoueur.',
   'seo.shell.join.title': 'Rejoindre une partie — WordSparrow',

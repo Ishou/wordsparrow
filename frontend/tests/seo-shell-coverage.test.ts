@@ -14,7 +14,7 @@ import {
 // shell, or an explicit exemption below. dist/index.html is the prerendered
 // HOMEPAGE, so any route that falls back to it flashes the home screen.
 
-// redirects.tsx: the router navigates away on mount; landing HTML is irrelevant.
+// redirects.tsx: a hard load is redirected by public/_redirects before the app starts.
 const CLIENT_REDIRECT_PATHS = new Set(['/accueil', '/grille', '/menu', '/privacy']);
 // Registered only under import.meta.env.DEV (router.ts) — never served in prod.
 const DEV_ONLY_PATHS = new Set(['/design-system', '/lockup']);
@@ -23,8 +23,7 @@ const DEV_ONLY_PATHS = new Set(['/design-system', '/lockup']);
 const PER_VALUE_FILE_PATHS = new Set(['/mots-fleches/$date']);
 
 function registeredPaths(): ReadonlyArray<string> {
-  // emailAuth stays off: /connexion ships dark (ADR-0091), its cold-load shell lands with the bright release.
-  const router = createAppRouter({ context: {} as AppRouterContext, multiplayer: true, emailAuth: false });
+  const router = createAppRouter({ context: {} as AppRouterContext, multiplayer: true, emailAuth: true });
   const paths = Object.values(router.routesById as Record<string, { fullPath?: string }>)
     .map((r) => r.fullPath)
     .filter((p): p is string => typeof p === 'string' && p.length > 0)
@@ -58,6 +57,11 @@ describe('_redirects shell targets', () => {
     expect(redirects).toMatch(/^\/lobby\/\*\s+\/lobby-shell\s+200$/m);
     expect(redirects).toMatch(/^\/join\/\*\s+\/join-shell\s+200$/m);
     expect(redirects).not.toMatch(/^\/(lobby|join)\/\*\s+\/\s+200$/m);
+  });
+
+  it.each([...CLIENT_REDIRECT_PATHS])('308s %s, with and without a trailing slash', (path) => {
+    expect(redirects).toMatch(new RegExp(`^${path}\\s+/\\S*\\s+308$`, 'm'));
+    expect(redirects).toMatch(new RegExp(`^${path}/\\s+/\\S*\\s+308$`, 'm'));
   });
 
   it('308s the trailing-slash form of every prerendered noindex route', () => {

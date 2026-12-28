@@ -25,6 +25,9 @@ pnpm-debug.log*
 # Vite
 .vite/
 
+# Wrangler local state
+.wrangler/
+
 # Local env overrides (per-machine; never committed)
 *.local
 

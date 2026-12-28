@@ -2,6 +2,7 @@ import { Navigate, createRoute } from '@tanstack/react-router';
 // Sanctioned app→module bridge (ADR-0072).
 import { ConnexionScreen } from '@/ui/v2/ConnexionScreen';
 import { useAuth } from '@/ui/components/auth';
+import { noindexHead } from '@/ui/seo';
 import { t } from '@/ui/i18n';
 import { Route as AppLayoutRoute } from './app-layout';
 
@@ -25,11 +26,5 @@ export const Route = createRoute({
       ? { returnTo: search.returnTo }
       : {},
   component: ConnexionRouteComponent,
-  // Title (a11y) + robots-noindex only while dark; the full noindex head + prerender shell land in the manifest with the bright release (ADR-0091 Wave 5).
-  head: () => ({
-    meta: [
-      { title: t('seo.noindex.connexion.title') },
-      { name: 'robots', content: 'noindex,follow' },
-    ],
-  }),
+  head: () => noindexHead(t('seo.noindex.connexion.title'), t('seo.noindex.connexion.description')),
 });
