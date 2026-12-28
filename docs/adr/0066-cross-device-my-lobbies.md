@@ -516,3 +516,25 @@ the host commands only on the device that joined last.
 
 Supersedes the "Explicitly unchanged" paragraph of amendment (e) for ownership,
 and the re-entry by `ownerSessionId` of ADR-0039 for account-owned lobbies.
+
+## Amendment 2026-12-28 (g) — the session list and erasure cover guests only
+
+### Decision
+
+1. `GET /v1/sessions/{sessionId}/lobbies` returns the lobbies reached as a
+   guest. Lobbies and seats held by an account are listed by
+   `GET /v1/users/me/lobbies` only.
+2. `DELETE /v1/sessions/{sessionId}` erases guest seats, plus the seats of the
+   account whose verified cookie comes with the request.
+
+### Threat model (auth-boundary change — required, CLAUDE.md)
+
+- **Spoofing:** the account comes from the identity cookie, never from the path.
+- **Elevation of privilege:** none; both endpoints reach less than before.
+- **Repudiation / erasure right:** a player whose sign-in expired erases guest
+  data only, and signs in again to erase the rest.
+
+### Supersession
+
+Supersedes §4 for signed-in players: the session-scoped endpoint stays, for
+guests.

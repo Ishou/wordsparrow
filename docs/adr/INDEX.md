@@ -148,6 +148,8 @@ ADR-0066  game/infrastructure/**/db/migration/V4__lobby_players_player_id.sql   
 ADR-0066  frontend/src/application/game/playerScores.ts   Amendment 2026-07-23 (e): tallyValidatedLetters groups by PlayerId; roster/"you"/board-tint keyed on PlayerId; transport stays sessionId (no playerId-keyed self-echo suppression)
 ADR-0066  game/domain/src/main/kotlin/com/bliss/game/domain/Lobby.kt   Amendment 2026-12-28 (f): isCurrentOwner — an account-owned lobby answers to its account only, on any device; the session counts only for a seated owner without an account
 ADR-0066  game/application/**/usecases/LobbyUseCases.kt   Amendment 2026-12-28 (f): every owner command and the re-entry without a code take the server-verified userId
+ADR-0066  game/api/src/main/kotlin/com/bliss/game/api/routes/SessionsRoute.kt   Amendment 2026-12-28 (g): the session list and erasure cover guest seats; an account's seats need its verified cookie
+ADR-0066  game/infrastructure/src/main/kotlin/com/bliss/game/infrastructure/persistence/PostgresLobbyRepository.kt   Amendment 2026-12-28 (g): findBySessionId and eraseSession leave account-held lobbies and seats out unless the caller's userId matches
 ADR-0067  infra/tools-upgrade-sources.yaml           Superseded by ADR-0068; see ADR-0068 row
 ADR-0068  scripts/breaking-bump/**                   Deterministic core of the breaking-bump pipeline (routing, schema, identity)
 ADR-0068  .github/workflows/breaking-bump-*.yml      Breaking-bump dispatcher + pipeline + tests workflows; implementer forks `chore/claude-<dep>-v<to>`
