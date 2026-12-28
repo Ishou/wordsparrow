@@ -5,7 +5,7 @@ import type { ThemePreference } from '@/application/session/ThemeStore';
 import type { DayBucket } from '@/domain/session/dayBucket';
 import { t } from '@/ui/i18n';
 
-const card = css({ bg: 'ws.card', borderRadius: '22px', padding: '14px 18px 16px', boxShadow: '0 6px 18px -8px rgba(33,75,64,0.28)', fontFamily: 'wsUi', color: 'ws.text' });
+const block = css({ padding: '8px 0 16px' });
 const heading = css({ margin: '0 0 12px', fontSize: '16px', fontWeight: 'black' });
 const tiles = css({ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '12px 10px' });
 const option = css({
@@ -24,7 +24,7 @@ const hourFrame = css({ display: 'flex', alignItems: 'center', gap: '12px', padd
 const strip = css({ display: 'flex', flex: 'none', width: '116px', height: '40px', borderRadius: '11px', overflow: 'hidden', '& svg': { flex: 1, minWidth: 0 } });
 const skyOption = css({ fontSize: '12.5px', textAlign: 'center', whiteSpace: 'nowrap' });
 const skyFrame = css({ height: '52px', marginBottom: '5px', '& > svg': { display: 'block', width: '100%', height: '100%', borderRadius: '14px' } });
-const mark = css({ position: 'absolute', right: '-5px', top: '-5px', width: '22px', height: '22px', borderRadius: '50%', bg: 'ws.action', color: 'ws.onAction', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 0 2px token(colors.ws.card)' });
+const mark = css({ position: 'absolute', right: '-5px', top: '-5px', width: '22px', height: '22px', borderRadius: '50%', bg: 'ws.action', color: 'ws.onAction', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 0 2px token(colors.ws.surface)' });
 
 const SKIES: Readonly<Record<DayBucket, ReadonlyArray<readonly [string, string]>>> = {
   matin: [['0', '#FBE3C4'], ['.56', '#FCEFD8'], ['1', '#DCEFE1']],
@@ -70,11 +70,11 @@ const BODIES: Readonly<Record<DayBucket, ReactNode>> = {
 function Sky({ ambience, children }: { readonly ambience: DayBucket; readonly children?: ReactNode }) {
   const id = useId();
   return (
-    <svg viewBox="0 0 70 52" preserveAspectRatio={children ? 'xMidYMid slice' : 'none'} aria-hidden="true">
-      <linearGradient id={id} x2="0" y2="1">
+    <svg viewBox="0 0 70 52" preserveAspectRatio={children ? 'xMidYMid meet' : 'none'} aria-hidden="true">
+      <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="52">
         {SKIES[ambience].map(([offset, color]) => <stop key={offset} offset={offset} stopColor={color} />)}
       </linearGradient>
-      <rect width="70" height="52" fill={`url(#${id})`} />
+      <rect x="-70" y="-52" width="210" height="156" fill={`url(#${id})`} />
       {children}
     </svg>
   );
@@ -94,8 +94,8 @@ export function AmbienceTiles({ value, onChange }: AmbienceTilesProps) {
   );
   const checkMark = <span data-mark className={mark}><Check size={13} weight="bold" aria-hidden="true" /></span>;
   return (
-    <section className={card}>
-      <h2 id={`${id}-title`} className={heading}>{t('v2.reglages.ambience')}</h2>
+    <div className={block}>
+      <h3 id={`${id}-title`} className={heading}>{t('v2.reglages.ambience')}</h3>
       <div role="radiogroup" aria-labelledby={`${id}-title`} className={tiles}>
         <label className={cx(option, hourOption)}>
           {radio('heure')}
@@ -116,6 +116,6 @@ export function AmbienceTiles({ value, onChange }: AmbienceTilesProps) {
           </label>
         ))}
       </div>
-    </section>
+    </div>
   );
 }

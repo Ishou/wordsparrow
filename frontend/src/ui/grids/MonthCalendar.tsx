@@ -4,9 +4,10 @@ import { DayCell } from '@/ui/home/DayCell';
 import { dayOf } from '@/ui/home/homeModel';
 import { focusable } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
+import { roundButton } from '@/ui/page/pageStyles';
 import { dayMonthFr, monthGrid, monthOf, type DayInfo } from '@/ui/v2/dailyCalendarModel';
 import { finishedCount, firstFreeDay, monthName } from './gridsText';
-import { roundButton, sectionTitle } from './gridsStyles';
+import { sectionTitle } from './gridsStyles';
 
 const card = css({ display: 'flex', flexDirection: 'column', gap: '12px', lg: { gap: '14px', padding: '24px 30px 22px', borderRadius: '28px', bg: 'ws.surface', boxShadow: 'wsCard' } });
 const head = css({ display: 'flex', alignItems: 'center', gap: '8px' });

@@ -1,0 +1,89 @@
+import { useState } from 'react';
+import { useRouteContext } from '@tanstack/react-router';
+import { DownloadSimple, EnvelopeSimple, FileText, Info, LockSimple, Question, SkipForward, SpeakerHigh, Star, User } from '@phosphor-icons/react';
+import { css } from 'styled-system/css';
+import { Skeleton } from '@/design-system';
+import type { ThemePreference, ThemeStore } from '@/application/session/ThemeStore';
+import { t } from '@/ui/i18n';
+import { useInstallPrompt } from '@/ui/lib/useInstallPrompt';
+import { SkyPage } from '@/ui/page/SkyPage';
+import { useAuth } from '@/ui/components/auth';
+import { useSubscriber } from '@/ui/components/billing';
+import { AmbienceTiles } from './AmbienceTiles';
+import { GuestCard, PlayerCard } from './PlayerCard';
+import { PlayerStats } from './PlayerStats';
+import { cardTitle, settingsCard, SettingsRow } from './SettingsRow';
+import { SwitchRow } from './SwitchRow';
+
+const page = css({ display: 'flex', flexDirection: 'column', gap: '18px', lg: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', columnGap: '28px', rowGap: '20px', alignItems: 'start' } });
+const wide = css({ gridColumn: '1 / -1' });
+const side = css({ display: 'flex', flexDirection: 'column', gap: '18px', minWidth: 0, lg: { gap: '20px' } });
+const install = css({ lg: { order: 1 } });
+const srOnly = css({ srOnly: true });
+
+function Ambience({ themeStore }: { readonly themeStore: ThemeStore }) {
+  const [pref, setPref] = useState<ThemePreference>(() => themeStore.load());
+  const change = (next: ThemePreference) => {
+    themeStore.set(next);
+    setPref(next);
+  };
+  return <AmbienceTiles value={pref} onChange={change} />;
+}
+
+/** The player's page: who they are, their settings, and every text of the site. */
+export function PlayerScreen() {
+  const { state } = useAuth();
+  const subscriber = useSubscriber();
+  const { canInstall, promptInstall } = useInstallPrompt();
+  const { themeStore, soundStore, skipFilledStore, puzzleRepository, soloEntriesStore, customPuzzles, progressSyncService } = useRouteContext({ from: '__root__' });
+  const authed = state.status === 'authed';
+  return (
+    <SkyPage backTo="/" wide>
+      <div className={page}>
+        {authed ? <div className={wide}><PlayerCard displayName={state.whoami.displayName} subscriber={subscriber} /></div> : null}
+        <div className={side}>
+          {state.status === 'loading' ? (
+            <>
+              <h1 className={srOnly}>{t('v2.reglages.title')}</h1>
+              <div role="status" aria-busy="true" aria-label={t('v2.reglages.account.loading')}><Skeleton tone="onCard" height={162} radius={22} /></div>
+            </>
+          ) : authed ? (
+            <PlayerStats {...{ puzzleRepository, soloEntriesStore, customPuzzles, progressSyncService }} />
+          ) : <GuestCard />}
+          <ul className={settingsCard}>
+            {authed ? <SettingsRow icon={User} tone="rose" to="/compte" label={t('player.account')} sub={t('player.account.sub')} /> : null}
+            <SettingsRow icon={Star} tone="or" to="/abonnement" label={t('player.subscription')} sub={subscriber ? t('player.subscription.manage') : t('player.subscription.offer')} />
+          </ul>
+          <section>
+            <h2 className={cardTitle}>{t('v2.reglages.title')}</h2>
+            <div className={settingsCard}>
+              {themeStore ? <Ambience themeStore={themeStore} /> : null}
+              {soundStore ? <SwitchRow icon={SpeakerHigh} tone="ciel" store={soundStore} label={t('v2.reglages.sound.label')} /> : null}
+              {skipFilledStore ? <SwitchRow icon={SkipForward} tone="vert" store={skipFilledStore} label={t('v2.reglages.grid.skipFilled.label')} sub={t('v2.reglages.grid.skipFilled.sub')} /> : null}
+            </div>
+          </section>
+        </div>
+        <div className={side}>
+          {canInstall ? (
+            <div className={install}>
+              <ul className={settingsCard}>
+                <SettingsRow icon={DownloadSimple} tone="rose" onClick={promptInstall} label={t('v2.reglages.install.label')} sub={t('v2.reglages.install.sub')} />
+              </ul>
+            </div>
+          ) : null}
+          <nav aria-labelledby="player-texts">
+            <h2 id="player-texts" className={cardTitle}>{t('player.texts')}</h2>
+            <ul className={settingsCard}>
+              <SettingsRow icon={Question} tone="sable" to="/aide" label={t('v2.reglages.help')} sub={t('player.help.sub')} />
+              <SettingsRow icon={EnvelopeSimple} tone="sable" href="mailto:contact@wordsparrow.io" label={t('v2.reglages.help.contact')} sub="contact@wordsparrow.io" />
+              <SettingsRow icon={Info} tone="sable" to="/a-propos" label={t('v2.reglages.about')} sub={t('player.about.sub')} />
+              <SettingsRow icon={LockSimple} tone="sable" to="/confidentialite" label={t('v2.reglages.about.privacy')} />
+              <SettingsRow icon={FileText} tone="sable" to="/mentions-legales" label={t('v2.reglages.about.legal')} />
+              <SettingsRow icon={FileText} tone="sable" to="/conditions-abonnement" label={t('v2.reglages.about.terms')} />
+            </ul>
+          </nav>
+        </div>
+      </div>
+    </SkyPage>
+  );
+}

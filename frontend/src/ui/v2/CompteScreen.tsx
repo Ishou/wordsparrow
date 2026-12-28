@@ -12,7 +12,7 @@ import { Skeleton } from '@/design-system';
 import { AppShell } from './AppShell';
 import { BackHeader } from './BackHeader';
 import { EraseData } from './EraseData';
-import { SettingsRow } from './SettingsRow';
+import { settingsCard, SettingsRow } from '@/ui/player/SettingsRow';
 import { AbonnementSection } from './AbonnementSection';
 import { ReceiptsSection } from './ReceiptsSection';
 
@@ -35,7 +35,6 @@ const cancelBtn = css({ flex: 'none', width: '44px', height: '44px', borderRadiu
 const errText = css({ fontFamily: 'wsUi', fontSize: '13px', fontWeight: 'bold', color: 'ws.sakuraDark', marginTop: '8px' });
 
 const groupLabel = css({ fontFamily: 'wsUi', fontSize: '11px', fontWeight: 'black', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'ws.eyebrow', margin: '0 6px 7px' });
-const card = css({ listStyle: 'none', margin: 0, padding: 0, bg: 'ws.card', borderRadius: '18px', overflow: 'hidden', boxShadow: '0 1px 2px rgba(33,75,64,0.05)' });
 const dangerWrap = css({ marginTop: '6px' });
 
 const signInCard = css({ bg: 'ws.card', borderRadius: '20px', padding: '22px', boxShadow: '0 1px 2px rgba(33,75,64,0.05), 0 12px 26px rgba(33,75,64,0.09)', textAlign: 'center' });
@@ -193,12 +192,12 @@ function AuthedCompte() {
 
       <nav aria-label={t('v2.compte.group.facturation')}>
         <div className={groupLabel}>{t('v2.compte.group.facturation')}</div>
-        <ul className={card}>
+        <ul className={settingsCard}>
           <SettingsRow
             icon={Envelope}
+            tone="ciel"
             label={t('v2.compte.email.label')}
             sub={me ? (me.email ?? t('v2.compte.email.empty')) : <Skeleton tone="onCard" width={140} height={11} radius={6} />}
-            last
           />
         </ul>
         <p className={groupNote}>{t('v2.compte.email.note')}</p>
@@ -207,14 +206,14 @@ function AuthedCompte() {
       {progressSyncService ? (
         <nav aria-label={t('v2.compte.group.progression')}>
           <div className={groupLabel}>{t('v2.compte.group.progression')}</div>
-          <ul className={card}>
+          <ul className={settingsCard}>
             <SettingsRow
               icon={ArrowsClockwise}
+              tone="vert"
               label={t('v2.compte.sync.action')}
               sub={SYNC_SUB[syncState]}
               onClick={() => void sync()}
               chevron={false}
-              last
             />
           </ul>
           <p role="status" aria-live="polite" className={srOnly}>{SYNC_ANNOUNCE[syncState]}</p>
@@ -223,14 +222,15 @@ function AuthedCompte() {
 
       <nav aria-label={t('v2.compte.group.connexion')}>
         <div className={groupLabel}>{t('v2.compte.group.connexion')}</div>
-        <ul className={card}>
+        <ul className={settingsCard}>
           <SettingsRow
             icon={GoogleLogo}
+            tone="rose"
             label={t('v2.compte.google.label')}
             sub={me ? (google ? t('v2.compte.google.connected') : t('v2.compte.google.disconnected')) : <Skeleton tone="onCard" width={90} height={11} radius={6} />}
           />
-          <SettingsRow icon={SignOut} label={t('common.logout')} onClick={() => void logout()} />
-          <SettingsRow icon={SignOut} label={t('v2.compte.logoutAll')} onClick={() => void logoutAll()} last />
+          <SettingsRow icon={SignOut} tone="sable" label={t('common.logout')} onClick={() => void logout()} />
+          <SettingsRow icon={SignOut} tone="sable" label={t('v2.compte.logoutAll')} onClick={() => void logoutAll()} />
         </ul>
       </nav>
 

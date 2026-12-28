@@ -248,14 +248,15 @@ describe('AbonnementScreen', () => {
     expect(screen.getByRole('region', { name: 'Gratuit' })).toBeInTheDocument();
   });
 
-  it('shows the subscribed state with a Réglages link and no CTA when already subscribed', async () => {
+  it('shows a subscriber their subscription and receipts instead of the offer', async () => {
     routeContext = { billingClient: fakeBillingClient() };
     render(<AbonnementScreen />, { wrapper: withAuth(SUBSCRIBED) });
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Tu es abonné·e' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Aller aux Réglages' })).toHaveAttribute('href', '/reglages');
+    expect(await screen.findByRole('navigation', { name: 'Ton abonnement' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Mes reçus' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /S’abonner/ })).toBeNull();
   });
 

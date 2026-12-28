@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import type { components as Billing } from '../src/infrastructure/api/billing/types';
 import type { components as Grid } from '../src/infrastructure/api/grid/types';
 import type { components as Identity } from '../src/infrastructure/api/identity/types';
 import type { Persona } from './personas';
@@ -26,7 +27,7 @@ function archive(): Grid['schemas']['PuzzleSummary'][] {
 
 function progressOf(percent: number): string {
   const filled = Array.from({ length: Math.round((percent / 100) * CELLS) }, (_, column) => column);
-  return JSON.stringify({ e: filled.flatMap((column) => [0, column, 'A']), k: percent === 100 ? filled.flatMap((column) => [0, column]) : [] });
+  return JSON.stringify({ e: filled.flatMap((column) => [0, column, 'A']), k: percent === 100 ? filled.flatMap((column) => [0, column]) : [], s: percent * 10 });
 }
 
 function answers({ access, pseudonym, games = [], custom = [] }: Persona, days: ReturnType<typeof archive>): Answer[] {
@@ -35,9 +36,16 @@ function answers({ access, pseudonym, games = [], custom = [] }: Persona, days: 
     userId: PLAYER,
     displayName: pseudonym ?? '',
     role: 'player',
-    capabilities: access === 'subscriber' ? ['grilles:all', 'grilles:generate', 'parties:illimitees'] : ['billing:subscribe'],
+    capabilities: ['billing:subscribe', 'hint', ...(access === 'subscriber' ? ['grilles:all', 'grilles:generate', 'multiplayer:host-unlimited'] : [])],
   };
+  const month = (n: number) => new Date(Date.now() + n * 30 * 86_400_000).toISOString();
+  const subscription: Billing['schemas']['SubscriptionView'] = { tier: 'complet', status: 'active', periodEnd: month(1) };
+  const receipts = [0, -1, -2].map((n): Billing['schemas']['Receipt'] => ({ paidAt: month(n), amountMinorUnits: 200, currency: 'EUR', status: 'paid', receiptUrl: null }));
+  const me: Identity['schemas']['User'] = { id: PLAYER, displayName: pseudonym ?? '', email: 'mesange@exemple.fr', role: 'player', capabilities: whoami.capabilities, createdAt: month(-3), providers: [{ provider: 'google', linkedAt: month(-3) }] };
   return [
+    { path: '/users/me', status: 200, body: me },
+    access === 'subscriber' ? { path: '/v1/subscription', status: 200, body: subscription } : { path: '/v1/subscription', status: 404, body: { type: 'about:blank', title: 'no-active-subscription', status: 404 } },
+    { path: '/v1/receipts', status: 200, body: { receipts: access === 'subscriber' ? receipts : [], nextCursor: null } },
     { path: '/puzzles/daily/list', status: 200, body: list },
     { path: '/puzzles/custom', status: 200, body: { items: custom } },
     { path: '/users/me/lobbies', status: 200, body: games },

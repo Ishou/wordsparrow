@@ -23,8 +23,10 @@ export interface GridLists {
   readonly earliestMonth: string;
   /** Unfinished grids, last played first. */
   readonly started: ReadonlyArray<StartedGrid>;
+  /** Ids of the grids solved to the end. */
+  readonly finished: ReadonlyArray<string>;
   readonly archiveLoading: boolean;
-  /** True while `started` may still grow. */
+  /** True while `started` and `finished` may still grow. */
   readonly startedLoading: boolean;
 }
 
@@ -40,7 +42,11 @@ export function useGridLists({ puzzleRepository, soloEntriesStore, customPuzzles
     const progressOf = (id: string) => ({ locked: soloEntriesStore.loadLockedCells(id).length, filled: countFilledCells(soloEntriesStore, id) });
     const infos = deriveDayInfos(summaries, progressOf, todayIso, canSubscribe);
     const customs = customGrids.map((grid) => ({ grid, ...progressOf(grid.id) }));
-    return { infos, started: deriveStarted(infos.values(), customs, todayIso, (id) => soloEntriesStore.loadLastPlayed?.(id) ?? null) };
+    const finished = [
+      ...[...infos.values()].filter(({ status }) => status === 'done').map(({ summary }) => summary.id),
+      ...customs.filter(({ grid, locked }) => locked >= grid.totalLetterCells).map(({ grid }) => grid.id),
+    ];
+    return { infos, finished, started: deriveStarted(infos.values(), customs, todayIso, (id) => soloEntriesStore.loadLastPlayed?.(id) ?? null) };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- progressRevision stands for the stored progress read here
   }, [summaries, customGrids, soloEntriesStore, todayIso, canSubscribe, progressRevision]);
 

@@ -8,9 +8,11 @@ import type { BillingCadence, BillingClient } from '@/application/billing';
 import { BillingError } from '@/application/billing';
 import { useSubscriber } from '@/ui/components/billing';
 import { useOptionalAuth } from '@/ui/components/auth';
+import { AbonnementSection } from './AbonnementSection';
 import { AppShell } from './AppShell';
 import { BackHeader } from './BackHeader';
 import { GateLoadingScreen } from './GateLoadingScreen';
+import { ReceiptsSection } from './ReceiptsSection';
 import { CGV_VERSION } from './cgv';
 
 type Cadence = 'mensuel' | 'annuel';
@@ -123,7 +125,6 @@ const errText = css({ fontFamily: 'wsUi', fontSize: '13px', fontWeight: 'bold', 
 const subscribedCard = css({ bg: 'ws.card', borderRadius: '18px', padding: '18px', boxShadow: '0 1px 2px rgba(33,75,64,0.05), 0 10px 22px rgba(33,75,64,0.08)', display: 'flex', flexDirection: 'column', gap: '12px', textAlign: 'center' });
 const subscribedTitle = css({ fontFamily: 'wsDisplay', fontWeight: 'semibold', fontSize: '19px', color: 'ws.jadeInk', margin: 0 });
 const subscribedBody = css({ fontFamily: 'wsUi', fontSize: '14px', fontWeight: 'bold', color: 'ws.khaki', lineHeight: '1.4', margin: 0 });
-const manageLink = css({ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', height: '48px', borderRadius: '14px', bg: 'ws.jadeInk', color: 'ws.onJadeInk', fontFamily: 'wsUi', fontWeight: 'black', fontSize: '15px', textDecoration: 'none', _hover: { opacity: 0.92 }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' } });
 
 function Feature({ label }: { readonly label: string }) {
   return (
@@ -196,12 +197,12 @@ function CadenceSelector({ value, onChange }: { readonly value: Cadence; readonl
   );
 }
 
-function SubscribedState() {
+function SubscribedState({ client }: { readonly client?: BillingClient }) {
   return (
-    <div className={subscribedCard}>
+    <div className={content}>
       <h1 className={subscribedTitle}>{t('v2.abonnement.subscribed.title')}</h1>
-      <p className={subscribedBody}>{t('v2.abonnement.subscribed.body')}</p>
-      <Link to="/reglages" className={manageLink}>{t('v2.abonnement.subscribed.manage')}</Link>
+      {client ? <AbonnementSection client={client} /> : null}
+      {client ? <ReceiptsSection client={client} /> : null}
     </div>
   );
 }
@@ -410,7 +411,7 @@ export function AbonnementScreen() {
   return (
     <AppShell variant="flow" topBar={<BackHeader to="/reglages" />} backTo="/reglages">
       {subscribed ? (
-        <SubscribedState />
+        <SubscribedState client={billingClient} />
       ) : !billingClient ? (
         <div className={subscribedCard}>
           <p className={subscribedBody} role="status">
