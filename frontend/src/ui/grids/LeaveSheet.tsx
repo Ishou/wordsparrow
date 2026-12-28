@@ -33,7 +33,7 @@ export function LeaveSheet({ open, alone, onClose, onConfirm }: {
       .finally(() => setPending(false));
   };
   return (
-    <Dialog.Root open={open} role="alertdialog" onOpenChange={(d) => { if (!d.open && !pending) onClose(); }} lazyMount unmountOnExit>
+    <Dialog.Root open={open} role="alertdialog" closeOnInteractOutside onOpenChange={(d) => { if (!d.open && !pending) onClose(); }} lazyMount unmountOnExit>
       <Portal>
         <Dialog.Backdrop className={scrim} />
         <Dialog.Positioner className={positioner}>
