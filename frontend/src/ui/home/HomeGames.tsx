@@ -12,7 +12,7 @@ import { sectionHead, sectionTitle } from './homeStyles';
 import { SeeAllLink } from './SeeAllLink';
 
 const section = css({ minWidth: 0, display: 'flex', flexDirection: 'column' });
-const card = css({ padding: '4px 18px', borderRadius: '22px', bg: 'ws.surface', boxShadow: 'wsCard', lg: { flex: 1, paddingInline: '20px' } });
+const card = css({ padding: '4px 18px', borderRadius: '22px', bg: 'ws.surface', boxShadow: 'wsCard', lg: { paddingInline: '20px' } });
 const row = css({ display: 'flex', alignItems: 'center', gap: '12px', '&:not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' } });
 const lines = css({ display: 'grid', gap: '8px' });
 const unreachable = css({ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'bold', lineHeight: '20px', textAlign: 'center', color: 'ws.textMuted' });
