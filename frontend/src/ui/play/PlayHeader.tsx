@@ -11,14 +11,15 @@ import { useIsDesktop } from '@/ui/lib/useIsDesktop';
 import { roundButton } from '@/ui/page/pageStyles';
 import { GameMenu } from './GameMenu';
 
-const bar = css({ position: 'relative', zIndex: 3, flex: 'none', display: 'flex', alignItems: 'center', gap: '12px', width: '100%', padding: '10px 16px 0', color: 'ws.skyText', lg: { padding: '14px 48px' } });
+const bar = css({ position: 'relative', zIndex: 3, flex: 'none', display: 'flex', alignItems: 'center', gap: '10px', width: '100%', padding: '8px 10px', color: 'ws.skyText', '@media (max-width: 359px)': { gap: '6px', paddingInline: '8px' }, lg: { padding: '14px 48px' } });
 const brand = css({ display: 'inline-flex', alignItems: 'center', minHeight: '44px', marginLeft: '-8px', marginRight: 'auto', paddingInline: '8px 13px', borderRadius: '22px', textDecoration: 'none' });
-const game = css({ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '3px' });
+const game = css({ position: 'relative', flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '3px' });
 const heading = css({ margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'wsDisplay', fontSize: '18px', fontWeight: 'semibold', lineHeight: '22px' });
-const advance = css({ display: 'flex', alignItems: 'center', gap: '10px', minHeight: '16px', fontSize: '14px', lineHeight: '16px' });
-const track = css({ width: '120px', height: '6px', borderRadius: '3px', overflow: 'hidden', bg: 'rgba(255,255,255,0.7)', _dark: { bg: 'rgba(255,255,255,0.2)' } });
+const advance = css({ display: 'flex', alignItems: 'center', gap: '8px', minHeight: '16px', fontSize: '14px', lineHeight: '16px' });
+const track = css({ flex: '0 1 52px', height: '6px', borderRadius: '3px', overflow: 'hidden', bg: 'rgba(255,255,255,0.7)', _dark: { bg: 'rgba(255,255,255,0.2)' } });
 const done = css({ display: 'block', height: '100%', borderRadius: '3px', bg: 'ws.action' });
-const clock = css({ fontSize: '16px' });
+// In place of the title: over the grid a message could hide the cell in hand, and in the flow it would resize the grid.
+const instead = css({ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', '&:not(:empty) ~ *': { opacity: 0 }, '& > :not(:first-child)': { display: 'none' } });
 
 const wideSky = css({ position: 'absolute', top: '4px', right: '44px', width: '130px', height: '130px', pointerEvents: 'none' });
 
@@ -38,9 +39,10 @@ export function PlayBar({ onBack, children }: { readonly onBack: () => void; rea
 }
 
 /** What is being played, with room under it for how far it is. */
-export function PlayTitle({ title, children }: { readonly title: string; readonly children?: ReactNode }) {
+export function PlayTitle({ title, messages, children }: { readonly title: string; readonly messages?: ReactNode; readonly children?: ReactNode }) {
   return (
     <div className={game} data-live>
+      <div className={instead}>{messages}</div>
       <h1 className={heading}>{title}</h1>
       <div className={advance}>{children}</div>
     </div>
@@ -52,6 +54,8 @@ export interface PlayHeaderProps {
   /** Share of the grid played so far, in percent. */
   readonly progress: number;
   readonly time: ReactNode;
+  readonly messages?: ReactNode;
+  readonly assist?: ReactNode;
   readonly onBack: () => void;
   /** Present in a shared game that still has a free seat. */
   readonly onInvite?: () => void;
@@ -60,18 +64,18 @@ export interface PlayHeaderProps {
 }
 
 /** The way back, what is being played and how far it is; a computer shows all but the first beside the grid. */
-export function PlayHeader({ title, progress, time, onBack, onInvite, soundStore, onReport }: PlayHeaderProps) {
+export function PlayHeader({ title, progress, time, messages, assist, onBack, onInvite, soundStore, onReport }: PlayHeaderProps) {
   const isDesktop = useIsDesktop();
   if (isDesktop) return <PlayBar onBack={onBack} />;
   return (
     <PlayBar onBack={onBack}>
-      <PlayTitle title={title}>
+      <PlayTitle title={title} messages={messages}>
         <span className={track} role="progressbar" aria-label={t('play.aria.progress')} aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
           <span className={done} style={{ width: `${progress}%` }} />
         </span>
-        {onInvite ? time : null}
+        {time}
       </PlayTitle>
-      {onInvite ? null : <span className={clock}>{time}</span>}
+      {assist}
       {onInvite ? (
         <button type="button" className={cx(roundButton, focusable)} onClick={onInvite} aria-label={t('grids.games.invite')}>
           <UserPlus size={21} weight="bold" aria-hidden="true" />
