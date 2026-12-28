@@ -3,7 +3,7 @@ import { useRouteContext } from '@tanstack/react-router';
 import { User } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import { t } from '@/ui/i18n';
-import { focusable } from '@/ui/home/homeStyles';
+import { button, primary } from '@/ui/page/pageStyles';
 import { SignInSheet } from '@/ui/v2/SignInSheet';
 import { plainCard } from './SettingsRow';
 
@@ -13,7 +13,7 @@ const name = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '26px', fontWei
 const detail = css({ margin: 0, fontSize: '14px', fontWeight: 'bold', lineHeight: '19px', color: 'ws.textMuted' });
 const guestCard = css({ padding: '18px' });
 const guestTitle = css({ '&&': { fontSize: '21px' } });
-const signIn = css({ width: '100%', minHeight: '54px', marginTop: '16px', border: 0, borderRadius: '18px', bg: 'ws.action', color: 'ws.onAction', fontFamily: 'wsUi', fontSize: '17px', fontWeight: 'black', cursor: 'pointer' });
+const signIn = css({ marginTop: '16px' });
 
 function Portrait() {
   return (
@@ -31,19 +31,28 @@ function Portrait() {
   );
 }
 
-export function PlayerCard({ displayName, subscriber }: { readonly displayName: string; readonly subscriber: boolean }) {
+export interface PlayerNameProps {
+  readonly displayName: string;
+  readonly subscriber: boolean;
+  /** 1 where the player's name is the title of the page. */
+  readonly level: 1 | 2;
+}
+
+export function PlayerName({ displayName, subscriber, level }: PlayerNameProps) {
+  const Heading = `h${level}` as const;
   return (
-    <section className={line}>
+    <div className={line}>
       <Portrait />
       <div>
-        <h1 className={name}>{displayName}</h1>
+        <Heading className={name}>{displayName}</Heading>
         <p className={detail}>{subscriber ? t('player.subscriber') : t('player.free')}</p>
       </div>
-    </section>
+    </div>
   );
 }
 
-export function GuestCard() {
+export function GuestCard({ level }: { readonly level: 1 | 2 }) {
+  const Heading = `h${level}` as const;
   const { authClient } = useRouteContext({ from: '__root__' });
   const [open, setOpen] = useState(false);
   return (
@@ -51,11 +60,11 @@ export function GuestCard() {
       <div className={line}>
         <Portrait />
         <div>
-          <h1 className={cx(name, guestTitle)}>{t('v2.signin.account.title')}</h1>
+          <Heading className={cx(name, guestTitle)}>{t('v2.signin.account.title')}</Heading>
           <p className={detail}>{t('player.guest')}</p>
         </div>
       </div>
-      <button type="button" className={cx(signIn, focusable)} onClick={() => setOpen(true)}>{t('player.signIn')}</button>
+      <button type="button" className={cx(button, primary, signIn)} onClick={() => setOpen(true)}>{t('player.signIn')}</button>
       <SignInSheet open={open} authClient={authClient} onClose={() => setOpen(false)} icon={User} title={t('v2.signin.account.title')} description={t('v2.signin.account.description')} />
     </section>
   );

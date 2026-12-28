@@ -23,6 +23,8 @@ const stars = css({ position: 'absolute', top: 0, left: 0, width: '100%', height
 const header = css({ display: 'flex', alignItems: 'center', gap: '12px', paddingTop: 'calc(env(safe-area-inset-top) + 20px)', minHeight: '104px', paddingBottom: '40px', paddingRight: '84px' });
 const wideColumn = css({ lg: { maxWidth: '1088px', paddingInline: '24px' } });
 const bareHeader = css({ '&&': { minHeight: '78px', paddingBottom: '14px' } });
+// On a computer the title of a wide page goes under the logo.
+const wideHeader = css({ lg: { flexWrap: 'wrap', '& > h1': { order: 1, flexBasis: '100%', marginLeft: '-0.04em', fontSize: '36px' } } });
 const brand = css({ display: 'none', lg: { display: 'inline-flex', alignItems: 'center', minHeight: '44px', borderRadius: '12px', textDecoration: 'none' } });
 const heading = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '29px', fontWeight: 'semibold', lineHeight: '1.12', color: 'ws.skyText' });
 
@@ -47,7 +49,7 @@ export function SkyPage({ title, backTo, wide = false, children }: {
           </svg>
           <div className={cx(column, wide && wideColumn)}>
             <SkyBody now={new Date()} className={body} />
-            <header className={cx(header, title === undefined && bareHeader)}>
+            <header className={cx(header, title === undefined && bareHeader, wide && title !== undefined && wideHeader)}>
               <BackLink to={backTo} className={cx(roundButton, focusable)}>
                 <ArrowLeft size={21} weight="bold" role="img" aria-label={t('common.back')} />
               </BackLink>

@@ -91,28 +91,28 @@ function renderCompte(capabilities: readonly string[], billingClient: BillingCli
 // Scope meta queries to the hero (its edit button is unique) since the app-layout menu also
 // renders the display name and a "Connecté" subline.
 const hero = () =>
-  within(screen.getByRole('button', { name: /Modifier le pseudonyme/i }).closest('section') as HTMLElement);
+  within(screen.getByRole('button', { name: /Modifier le pseudo$/i }).closest('section') as HTMLElement);
 
 describe('/compte — abonnement', () => {
-  it('renders the manage panel and the abonné·e hero for a subscriber', async () => {
+  it('renders the manage panel and the subscriber hero for a subscriber', async () => {
     renderCompte(['billing:subscribe', 'grilles:all'], fakeBillingClient());
     expect(await screen.findByRole('navigation', { name: 'Ton abonnement' })).toBeInTheDocument();
-    expect(hero().getByText('Connecté · Abonné·e')).toBeInTheDocument();
+    expect(hero().getByText('Abonnement actif')).toBeInTheDocument();
   });
 
-  it('shows the plain Connecté hero when not a subscriber', async () => {
+  it('shows the free hero when not a subscriber', async () => {
     renderCompte(['billing:subscribe'], fakeBillingClient());
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Modifier le pseudonyme/i })).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: /Modifier le pseudo$/i })).toBeInTheDocument(),
     );
-    expect(hero().getByText('Connecté')).toBeInTheDocument();
-    expect(hero().queryByText('Connecté · Abonné·e')).toBeNull();
+    expect(hero().getByText('Compte gratuit')).toBeInTheDocument();
+    expect(hero().queryByText('Abonnement actif')).toBeNull();
   });
 
   it('omits the manage panel when no billing client is wired', async () => {
     renderCompte(['billing:subscribe', 'grilles:all'], undefined);
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Modifier le pseudonyme/i })).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: /Modifier le pseudo$/i })).toBeInTheDocument(),
     );
     expect(screen.queryByRole('navigation', { name: 'Ton abonnement' })).toBeNull();
   });

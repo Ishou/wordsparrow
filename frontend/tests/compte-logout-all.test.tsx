@@ -78,9 +78,9 @@ function renderCompte(authClient: AuthClient) {
 }
 
 const logoutAllButton = () =>
-  screen.getByRole('button', { name: /Se déconnecter de tous les appareils/i });
+  screen.getByRole('button', { name: /Se déconnecter partout/i });
 
-describe('/compte — Se déconnecter de tous les appareils', () => {
+describe('/compte — Se déconnecter partout', () => {
   it('calls logoutAll then refresh and announces success', async () => {
     const client = authedClient();
     renderCompte(client);
@@ -110,5 +110,28 @@ describe('/compte — Se déconnecter de tous les appareils', () => {
     );
     expect(client.logout).not.toHaveBeenCalled();
     expect(client.logoutAll).not.toHaveBeenCalled();
+  });
+
+  it('shows an error toast when logoutAll fails', async () => {
+    const client = authedClient();
+    client.logoutAll = vi.fn().mockRejectedValue(new Error('offline'));
+    renderCompte(client);
+    await waitFor(() => expect(logoutAllButton()).toBeInTheDocument());
+
+    await act(async () => { fireEvent.click(logoutAllButton()); });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('La déconnexion a échoué. Réessaie.');
+  });
+
+  it('shows an error toast when single-device logout fails', async () => {
+    const client = authedClient();
+    client.logout = vi.fn().mockRejectedValue(new Error('offline'));
+    renderCompte(client);
+    const logoutButton = () => screen.getByRole('button', { name: 'Se déconnecter' });
+    await waitFor(() => expect(logoutButton()).toBeInTheDocument());
+
+    await act(async () => { fireEvent.click(logoutButton()); });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('La déconnexion a échoué. Réessaie.');
   });
 });

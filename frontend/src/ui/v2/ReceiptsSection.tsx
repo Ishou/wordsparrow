@@ -1,28 +1,23 @@
 import { useEffect, useState } from 'react';
 import { css, cx } from 'styled-system/css';
-import { pill, pillMuted, pillPending } from './statusPill';
+import { focusable } from '@/ui/home/homeStyles';
+import { cardTitle, plainCard } from '@/ui/player/SettingsRow';
+import { pill, pillBad, pillGood, pillMuted, pillWait } from './statusPill';
 import { t, type MessageKey } from '@/ui/i18n';
 import type { BillingClient, Receipt } from '@/application/billing';
 import { useBillingGate } from './useBillingGate';
 
-const groupLabel = css({ fontFamily: 'wsUi', fontSize: '11px', fontWeight: 'black', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'ws.eyebrow', margin: '0 6px 7px' });
-const cardWrap = css({ bg: 'ws.card', borderRadius: '18px', overflow: 'hidden', boxShadow: '0 1px 2px rgba(33,75,64,0.05), 0 10px 22px rgba(33,75,64,0.08)' });
 
-const list = css({ listStyle: 'none', margin: 0, padding: 0 });
-const row = css({ display: 'flex', alignItems: 'center', gap: '12px', padding: '13px 15px', borderTop: '1px solid token(colors.ws.hairline)', _first: { borderTop: 'none' } });
-const rowMain = css({ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '3px' });
-const dateText = css({ fontFamily: 'wsUi', fontSize: '14px', fontWeight: 'bold', color: 'ws.jadeInk' });
-const amountText = css({ flex: 'none', fontFamily: 'wsDisplay', fontWeight: 'semibold', fontSize: '15px', color: 'ws.jadeInk' });
+const card = cx(plainCard, css({ padding: '4px 18px' }));
+const list = css({ listStyle: 'none', margin: 0, padding: 0, '& > :not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' } });
+const row = css({ display: 'flex', alignItems: 'center', gap: '12px', minHeight: '52px' });
+const dateText = css({ flex: 1, minWidth: 0, fontSize: '15.5px', fontWeight: 'bold' });
+const amountText = css({ flex: 'none', fontSize: '15.5px', fontWeight: 'black', fontVariantNumeric: 'tabular-nums' });
 
-const pillPaid = css({ color: 'ws.onJadeInk', bg: 'ws.jadeInk' });
-const pillAlert = css({ color: 'ws.sakuraDark', bg: 'rgba(190,73,112,0.12)', _dark: { bg: 'ws.hintErrorBg' } });
 
-const divider = css({ height: '1px', bg: 'ws.hairline' });
-const moreBtn = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', minHeight: '48px', padding: '12px 15px', border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: 'wsUi', fontWeight: 'black', fontSize: '14px', color: 'ws.jadeInk', _hover: { bg: 'ws.sable' }, _disabled: { opacity: 0.6, cursor: 'default' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '-3px' } });
-const loadingRow = css({ padding: '16px 15px', fontFamily: 'wsUi', fontSize: '13px', fontWeight: 'bold', color: 'ws.khaki', opacity: 0.85 });
-const messagePad = css({ padding: '16px 15px' });
-const note = css({ fontFamily: 'wsUi', fontSize: '13px', fontWeight: 'bold', color: 'ws.khaki', opacity: 0.9, lineHeight: '1.4', margin: 0 });
-const inlineError = css({ fontFamily: 'wsUi', fontSize: '13px', fontWeight: 'bold', color: 'ws.sakuraDark', lineHeight: '1.4', margin: 0 });
+const more = css({ width: '100%', minHeight: '52px', padding: 0, border: 0, borderTop: '1px solid token(colors.ws.line)', bg: 'transparent', color: 'inherit', fontFamily: 'inherit', fontSize: '15.5px', fontWeight: 'black', cursor: 'pointer', _disabled: { opacity: 0.6 } });
+const failed = css({ color: 'ws.danger' });
+const message = css({ margin: 0, padding: '14px 0', fontSize: '15px', fontWeight: 'bold', lineHeight: '22px', color: 'ws.textMuted' });
 
 // Receipt status is Mollie's open wire string; map the full set so no value leaks English.
 const STATUS_LABEL_KEY: Record<string, MessageKey> = {
@@ -43,9 +38,9 @@ function statusLabel(status: string): string {
 }
 
 function statusPillClass(status: string): string {
-  if (status === 'paid') return cx(pill, pillPaid);
-  if (status === 'pending' || status === 'open' || status === 'authorized') return cx(pill, pillPending);
-  if (status === 'failed') return cx(pill, pillAlert);
+  if (status === 'paid') return cx(pill, pillGood);
+  if (status === 'pending' || status === 'open' || status === 'authorized') return cx(pill, pillWait);
+  if (status === 'failed') return cx(pill, pillBad);
   return cx(pill, pillMuted);
 }
 
@@ -101,42 +96,31 @@ function ReceiptsPanel({ client }: { readonly client: BillingClient }) {
 
   return (
     <nav aria-label={t('v2.abonnement.receipt.section.title')}>
-      <div className={groupLabel}>{t('v2.abonnement.receipt.section.title')}</div>
-      <div className={cardWrap}>
+      <h2 className={cardTitle}>{t('v2.abonnement.receipt.section.title')}</h2>
+      <div className={card}>
         {state === 'loading' ? (
-          <div className={loadingRow} role="status" aria-busy="true">
+          <div className={message} role="status" aria-busy="true">
             {t('v2.abonnement.receipt.loading')}
           </div>
         ) : state === 'error' ? (
-          <div className={messagePad}>
-            <p className={inlineError} role="status">
-              {t('v2.abonnement.receipt.loadError')}
-            </p>
-          </div>
+          <p className={cx(message, failed)} role="status">{t('v2.abonnement.receipt.loadError')}</p>
         ) : receipts.length === 0 ? (
-          <div className={messagePad}>
-            <p className={note}>{t('v2.abonnement.receipt.empty')}</p>
-          </div>
+          <p className={message}>{t('v2.abonnement.receipt.empty')}</p>
         ) : (
           <>
             <ul className={list}>
               {receipts.map((receipt) => (
                 <li key={receipt.paidAt} className={row}>
-                  <span className={rowMain}>
-                    <span className={dateText}>{receiptDateFr(receipt.paidAt)}</span>
-                  </span>
+                  <span className={dateText}>{receiptDateFr(receipt.paidAt)}</span>
                   <span className={amountText}>{amountFr(receipt.amountMinorUnits, receipt.currency)}</span>
                   <span className={statusPillClass(receipt.status)}>{statusLabel(receipt.status)}</span>
                 </li>
               ))}
             </ul>
             {nextCursor !== null ? (
-              <>
-                <div className={divider} />
-                <button type="button" className={moreBtn} onClick={() => void loadMore()} disabled={loadingMore}>
-                  {loadingMore ? t('common.loading') : t('v2.abonnement.receipt.more')}
-                </button>
-              </>
+              <button type="button" className={cx(more, focusable)} onClick={() => void loadMore()} disabled={loadingMore}>
+                {loadingMore ? t('common.loading') : t('v2.abonnement.receipt.more')}
+              </button>
             ) : null}
           </>
         )}
@@ -145,7 +129,7 @@ function ReceiptsPanel({ client }: { readonly client: BillingClient }) {
   );
 }
 
-// "Mes reçus" payment history; gated like the abonnement surfaces (cosmetic — server enforces, ADR-0078).
+// "Tes reçus" payment history; gated like the abonnement surfaces (cosmetic — server enforces, ADR-0078).
 export function ReceiptsSection({ client }: { readonly client: BillingClient }) {
   const gate = useBillingGate();
   if (gate !== 'allowed') return null;
