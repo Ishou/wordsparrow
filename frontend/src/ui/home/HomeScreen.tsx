@@ -21,6 +21,7 @@ import { HomeBar } from './HomeBar';
 import { HomeFooterLinks } from './HomeFooterLinks';
 import { HomeGames } from './HomeGames';
 import { PlayerSections, VisitorSections } from './HomeSections';
+import { useArrivalEnd, useBloom } from './homeMoments';
 import { HomeSky } from './HomeSky';
 import { skyText } from './homeSkyText';
 import { HostSignInSheet } from './HostSignInSheet';
@@ -58,6 +59,9 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
   const auth = useOptionalAuth();
   const { authClient } = useRouteContext({ from: '__root__' });
   const model = useHomeModel({ puzzleRepository, soloEntriesStore, customPuzzles, progressSyncService, homeMemory });
+  const flowered = model.week.at(-1)?.status === 'solved';
+  const blooms = useBloom(flowered || !model.listsLoading ? flowered : undefined, model.todayIso, homeMemory);
+  useArrivalEnd();
   const customGate = useCapabilityGate('grilles:generate');
   const now = new Date();
 
@@ -89,7 +93,7 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
   const isGuest = !playerName && (auth?.state.status === 'anon' || lastName === null);
 
   return (
-    <div className={cx(shell, homeTimelineScope)} lang="fr">
+    <div className={cx(shell, homeTimelineScope)} lang="fr" data-blooms={blooms ? '' : undefined}>
       <HomeBackdrop now={now} scrolled={scrolled} />
       <SkipLink />
       <main ref={main} id="main-content" tabIndex={-1} className={cx(scroller, homeTimeline, heldBack)} onScroll={onScroll}>

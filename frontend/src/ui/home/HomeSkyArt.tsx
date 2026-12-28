@@ -1,11 +1,25 @@
-import { useId, type CSSProperties } from 'react';
-import { css } from 'styled-system/css';
+import { useId, useState, type CSSProperties } from 'react';
+import { css, cx } from 'styled-system/css';
 import { Defs } from './HomeGreetingArt';
 import type { DayStatus } from './homeModel';
 
 const layer = css({ position: 'absolute', inset: 0, pointerEvents: 'none', '--k': '1', lg: { '--k': '1.45' } });
 const bough = css({ position: 'absolute', left: 0, bottom: 'calc(12px * var(--k))', width: '100%', height: 'calc(34px * var(--k))' });
 const perch = css({ position: 'absolute', transform: 'translateX(-50%)', left: 'calc(8.7% + 13.77% * var(--i))', bottom: 'calc(var(--y) * var(--k))', width: 'calc(var(--s) * var(--k))', height: 'calc(var(--s) * var(--k))', lg: { left: 'calc(11.7% + 12.75% * var(--i))' } });
+
+const flower = css({ '--lag': 'calc(60ms * var(--i))', 'html[data-arrival] &': { animation: 'wsFlowerIn token(durations.eclosion) token(easings.rebond) var(--lag) backwards' }, _motionReduce: { animation: 'none!' } });
+// A bud is on the prerendered page already; a finished day only opens once the app knows it.
+const bud = css({ '--lag': 'calc(60ms * var(--i) - var(--arrived-for, 0ms))' });
+const todayFlower = css({ '[data-blooms] &': { animation: 'wsFlowerIn token(durations.eclosion) token(easings.rebond) 160ms backwards' } });
+const petal = css({ opacity: 0, '[data-blooms] &': { animation: 'wsPetalFalls token(durations.fete) token(easings.part) 420ms' }, _motionReduce: { animation: 'none!' } });
+// It hops when touched, and leaves a mouse or a finger on a word to the word.
+const bird = css({
+  pointerEvents: 'auto', '--from-today': '7.3vw', lg: { '--from-today': '6.76vw' },
+  'html[data-arrival] &': { animation: 'wsBirdIn token(durations.eclosion) token(easings.arrive) calc(180ms - var(--arrived-for, 0ms)) backwards' },
+  '[data-blooms] &': { animation: 'wsBirdMoves token(durations.eclosion) token(easings.arrive) backwards' },
+  '&[data-hops]': { animation: 'wsBirdHops token(durations.eclosion) token(easings.arrive)!' },
+  _motionReduce: { animation: 'none!' },
+});
 
 // Height of each day's flower above the bottom of the card, following the bough.
 const FLOWER_Y = [11, 17.1, 19.6, 17.4, 12.5, 8.8, 9.5];
@@ -19,6 +33,7 @@ export function HomeSkyArt({ week }: { readonly week: ReadonlyArray<DayStatus> }
   const id = useId();
   const p = `${id.replace(/:/g, '')}-`;
   const days = Array.from({ length: 7 }, (_, i) => week[i] ?? 'none');
+  const [hops, setHops] = useState(false);
   const todayDone = days[6] === 'solved';
   return (
     <div className={layer} aria-hidden="true">
@@ -31,7 +46,7 @@ export function HomeSkyArt({ week }: { readonly week: ReadonlyArray<DayStatus> }
         // The bird sits where today's flower will open.
         if (i === 6 && !todayDone) return null;
         return (
-          <svg key={i} className={perch} style={place(i, FLOWER_Y[i], 50)} viewBox="0 0 50 50" data-bloom={status}>
+          <svg key={i} className={cx(perch, flower, status === 'solved' ? i === 6 && todayFlower : bud)} style={place(i, FLOWER_Y[i], 50)} viewBox="0 0 50 50" data-bloom={status}>
             {status === 'solved' ? (
               <>
                 <use href={`#${p}leaf`} x="35" y="13.7" width="15" height="15" />
@@ -45,7 +60,8 @@ export function HomeSkyArt({ week }: { readonly week: ReadonlyArray<DayStatus> }
           </svg>
         );
       })}
-      <svg className={perch} style={todayDone ? place(5.44, 19.1, 40) : place(5.97, 15, 58)} viewBox="0 0 64 64">
+      {todayDone ? <svg className={cx(perch, petal)} style={place(6, 18, 30)} viewBox="0 0 28 28"><use href={`#${p}blp`} /></svg> : null}
+      <svg data-bird data-hops={hops || undefined} onPointerUp={() => setHops(true)} onAnimationEnd={() => setHops(false)} className={cx(perch, bird)} style={todayDone ? place(5.44, 19.1, 40) : place(5.97, 15, 58)} viewBox="0 0 64 64">
         <use href={`#${p}bird`} width="64" height="64" />
       </svg>
     </div>

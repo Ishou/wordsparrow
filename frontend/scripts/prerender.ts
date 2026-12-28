@@ -360,6 +360,8 @@ async function main(): Promise<void> {
   await context.addInitScript(() => {
     try {
       localStorage.setItem('wordsparrow.tour.seen', 'true');
+      // The home's flourish belongs to each visitor's own day.
+      localStorage.setItem('wordsparrow.arrival', new Date().toDateString());
     } catch {
       // Sandboxed contexts (none in CI) — fall through.
     }

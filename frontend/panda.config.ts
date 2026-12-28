@@ -452,6 +452,15 @@ export default defineConfig({
       wsFade: { from: { opacity: '0' }, to: { opacity: '1' } },
       wsFadeOut: { from: { opacity: 'var(--lit-from, 1)' }, to: { opacity: '0' } },
       wsPageIn: { from: { transform: 'translateX(28px)', opacity: '0.4' } },
+      // The home, once a day: the sun comes up, the flowers open, the bird flies in.
+      wsBodyIn: { from: { translate: '0 32px', opacity: '0' } },
+      wsFlowerIn: { from: { scale: '0', rotate: '-40deg' } },
+      wsBirdIn: { '0%': { translate: '110px -120px', rotate: '-16deg' }, '80%': { translate: '0 0', rotate: '5deg' } },
+      // Today's grid finished: the bird leaves its place, 1.45 times larger, to the flower.
+      wsBirdMoves: { '0%': { translate: 'var(--from-today) calc(-5px * var(--k))', scale: '1.45' }, '50%': { translate: 'calc(var(--from-today) / 2) -16px', scale: '1.2' } },
+      wsBirdHops: { '45%': { translate: '0 -11px', rotate: '-5deg' } },
+      wsPetalFalls: { '15%, 75%': { opacity: '1' }, '100%': { translate: '-46px 74px', rotate: '210deg' } },
+      wsInk: { '0%, 99%': { color: 'var(--colors-ws-text)' } },
       wsSpin: { from: { transform: 'rotate(0deg)' }, to: { transform: 'rotate(360deg)' } },
       wsFlowerOpen: {
         '0%': { transform: 'scale(0) rotate(-40deg)' },
