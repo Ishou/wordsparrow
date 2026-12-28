@@ -273,7 +273,8 @@ describe('useGridVerification', () => {
     expect(result.current.shakingPositions.size).toBe(0);
   });
 
-  it('surfaces the sign-in prompt on VerifyRequestError(auth-required)', async () => {
+  it('surfaces the sign-in prompt on VerifyRequestError(auth-required), for a while', async () => {
+    vi.useFakeTimers();
     mountInput(0, 1, 'A');
     const solver = makeSolver();
     (solver.verify as ReturnType<typeof vi.fn>).mockRejectedValue(
@@ -290,6 +291,8 @@ describe('useGridVerification', () => {
     });
 
     expect(result.current.errorMessage).toBe('Connecte-toi pour vérifier ta grille');
+    act(() => void vi.advanceTimersByTime(6000));
+    expect(result.current.errorMessage).toBeNull();
   });
 
   it('resets pending/cooldown/shake/error on puzzle change', async () => {
