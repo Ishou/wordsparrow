@@ -59,6 +59,8 @@ export interface Player {
   readonly sessionId: SessionId;
   readonly pseudonym: Pseudonym;
   readonly joinedAt: Instant;
+  // Colours the seat (ADR-0129 §7); absent on older servers — callers fall back to roster position.
+  readonly seat?: number;
 }
 
 // A single placed letter. Used by both `gameSolved.finalEntries` and

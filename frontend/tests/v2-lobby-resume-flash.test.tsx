@@ -177,7 +177,7 @@ const goLobby = (router: ReturnType<typeof makeRouter>['router']) =>
   router.navigate({ to: '/lobby/$lobbyId', params: { lobbyId } });
 
 // Salon-unique lead copy — distinguishes the waiting room from LiveCoopScreen (which also carries a « Quitter » control).
-const SALON_MARKER = 'Invite tes amis, puis lance la grille ensemble.';
+const SALON_MARKER = 'Partie à plusieurs';
 
 beforeEach(() => {
   lobbyLoaderRetryPolicy.reset();

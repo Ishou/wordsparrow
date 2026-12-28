@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { css, cx } from 'styled-system/css';
 import { Skeleton } from '@/design-system';
-import { focusable } from '@/ui/home/homeStyles';
+import { focusable, lineVeil } from '@/ui/home/homeStyles';
 import { cardTitle, plainCard } from '@/ui/player/SettingsRow';
 import { pill, pillBad, pillGood, pillMuted, pillWait } from './statusPill';
 import { t, type MessageKey } from '@/ui/i18n';
@@ -108,7 +108,7 @@ function ReceiptsPanel({ client }: { readonly client: BillingClient }) {
         ) : state === 'error' ? (
           <>
             <p className={cx(message, failed)} role="status">{t('v2.abonnement.receipt.loadError')}</p>
-            <button type="button" className={cx(more, focusable)} onClick={() => setAttempt((n) => n + 1)}>{t('common.retry')}</button>
+            <button type="button" className={cx(more, focusable, lineVeil)} onClick={() => setAttempt((n) => n + 1)}>{t('common.retry')}</button>
           </>
         ) : receipts.length === 0 ? (
           <p className={message}>{t('v2.abonnement.receipt.empty')}</p>
@@ -124,7 +124,7 @@ function ReceiptsPanel({ client }: { readonly client: BillingClient }) {
               ))}
             </ul>
             {nextCursor !== null ? (
-              <button type="button" className={cx(more, focusable)} onClick={() => void loadMore()} disabled={loadingMore}>
+              <button type="button" className={cx(more, focusable, lineVeil)} onClick={() => void loadMore()} disabled={loadingMore}>
                 {loadingMore ? t('common.loading') : t('v2.abonnement.receipt.more')}
               </button>
             ) : null}
