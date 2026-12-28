@@ -449,6 +449,7 @@ paths:
       tags: [sessions]
       parameters:
         - $ref: '#/components/parameters/SessionIdPath'
+        - $ref: '#/components/parameters/SessionSecretHeader'
       responses:
         '200':
           description: |
@@ -469,6 +470,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+        '403': { $ref: '#/components/responses/SessionSecretMismatch' }
 
   /v1/sessions/{sessionId}:
     delete:
@@ -503,6 +505,7 @@ paths:
       tags: [sessions]
       parameters:
         - $ref: '#/components/parameters/SessionIdPath'
+        - $ref: '#/components/parameters/SessionSecretHeader'
       responses:
         '200':
           description: |
@@ -520,6 +523,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+        '403': { $ref: '#/components/responses/SessionSecretMismatch' }
 
   /v1/users/me/lobbies:
     get:
@@ -571,6 +575,8 @@ paths:
       tags: [lobbies]
       security:
         - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/SessionSecretHeader'
       requestBody:
         required: true
         content:
@@ -598,6 +604,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+        '403': { $ref: '#/components/responses/SessionSecretMismatch' }
 
   /v1/lobbies/players/unbind:
     post:
@@ -670,7 +677,39 @@ components:
       schema:
         $ref: '#/components/schemas/SessionId'
 
+    SessionSecretHeader:
+      name: X-Session-Secret
+      in: header
+      required: false
+      description: |
+        Secret of the anonymous session named by the request. The first one
+        received for a session is remembered as a SHA-256 hash; later requests
+        for that session must carry the same one. Never sent in a URL, never
+        returned. Optional while clients adopt it.
+      schema:
+        $ref: '#/components/schemas/SessionSecret'
+
+  responses:
+    SessionSecretMismatch:
+      description: |
+        The session has a secret and the request carries another one, or none.
+        RFC 7807; `type` is
+        `https://bliss.example/errors/session-secret-mismatch`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
   schemas:
+    SessionSecret:
+      type: string
+      pattern: '^[0-9a-f]{64}$'
+      description: |
+        256 random bits in lowercase hex, generated client-side with the
+        session id and persisted beside it. Mirrors `SessionSecret` in
+        `game/api/asyncapi.yaml`; keep in sync.
+      example: '0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f'
+
     LobbyId:
       type: string
       minLength: 8
