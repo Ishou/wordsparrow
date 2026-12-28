@@ -364,7 +364,7 @@ ADR-0128  grid/api/src/main/kotlin/com/bliss/grid/api/routes/PuzzleRoute.kt  Cus
 ADR-0128  game/infrastructure/src/main/kotlin/com/bliss/game/infrastructure/HttpPuzzleProvider.kt  Sends the service token when asking grid for a puzzle
 ADR-0129  frontend/panda.config.ts                       Colour families, day/night roles; screens use roles, never raw colours (amends ADR-0072, ADR-0088)
 ADR-0129  frontend/panda.config.ts                       Motion: duration and easing tokens (`geste`, `passage`, `eclosion`, `fete`); reduced motion is set in the tokens only
-ADR-0129  frontend/src/ui/page/Sheet.tsx                 The one sheet: pulled down by its head, a window on a computer; no screen draws its own
+ADR-0129  frontend/src/ui/page/Sheet.tsx                 The one sheet: pulled down by its head, a window on a computer; no new screen draws its own
 ADR-0129  frontend/index.html                            Pre-paint sets data-theme (roles) and data-ambiance (sky and what sits on it, background) from wordsparrow.theme (falls back to the former bliss.theme) and the device hour
 ADR-0129  frontend/src/infrastructure/session/localStorageTheme.ts  Setting = « Selon l'heure » (default) or a fixed ambience; sombre reads as Nuit, clair as Après-midi
 ADR-0129  frontend/src/ui/i18n/messages.fr.ts             Words: the site says « tu », the label of a button says « je »
