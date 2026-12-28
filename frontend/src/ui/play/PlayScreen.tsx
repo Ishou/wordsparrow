@@ -17,7 +17,6 @@ import { orderClues } from '@/ui/components/grid/orderClues';
 import { posKey } from '@/ui/components/grid/playLayout';
 import { PuzzleBoard, type PuzzleBoardHandle } from '@/ui/components/grid/PuzzleBoard';
 import { useAdvanceOnValidation, inputAt } from '@/ui/components/grid/useAdvanceOnValidation';
-import { Keyboard } from './Keyboard';
 import { useTouchPrimary, useResumeBlurOnPwa } from '@/ui/components/keyboard';
 import { usePuzzleValidation } from '@/ui/components/grid/usePuzzleValidation';
 import { useHintRequest } from '@/ui/components/grid/useHintRequest';
@@ -469,7 +468,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
         visible: hint.hintsRemaining < puzzle.hintsAllowed && hint.secondsUntilNextHint !== null,
         secondsRemaining: hint.secondsUntilNextHint,
         intervalSeconds: 600,
-        label: `+1 dans ${formatMmSs(hint.secondsUntilNextHint ?? 0)}`,
+        label: `+1\u00a0dans ${formatMmSs(hint.secondsUntilNextHint ?? 0)}`,
         availableAnnouncement: 'Un indice est de nouveau disponible.',
         progressAnnouncement: `Régénération d’un indice en cours, ${hint.hintsRemaining} sur ${puzzle.hintsAllowed}.`,
       }}
@@ -489,22 +488,21 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
       assist={assist}
       zoom={{ whole, onToggle: () => displayClue && boardRef.current?.toggleZoom(nav.localCursor?.position ?? displayClue.cells[0]) }}
       messages={
-        won ? null : (
-          <>
-            {assistError ? <p className={cx(message, messageError)} role="alert">{assistError}</p> : null}
-            {validation.failMessage ? <p className={cx(message, messageInfo)} role="status" aria-live="polite">{validation.failMessage}</p> : null}
-          </>
-        )
+        // A header-sized slot: an assist error needs action, so it takes precedence over the generic whole-grid failure.
+        won ? null : assistError ? (
+          <p className={cx(message, messageError)} role="alert">{assistError}</p>
+        ) : validation.failMessage ? (
+          <p className={cx(message, messageInfo)} role="status" aria-live="polite">{validation.failMessage}</p>
+        ) : null
       }
-      keys={
+      keys={won ? undefined : { onLetter: (l) => nav.enterLetter(l), onBackspace: playBackspace }}
+      results={
         won ? (
           <Button variant="secondary" className={resultsBtn} onClick={() => setWinDismissed(false)}>
             <Trophy aria-hidden="true" weight="fill" />
             {t('play.results.cta')}
           </Button>
-        ) : (
-          <Keyboard onLetter={(l) => nav.enterLetter(l)} onBackspace={playBackspace} />
-        )
+        ) : null
       }
       board={
         <PuzzleBoard

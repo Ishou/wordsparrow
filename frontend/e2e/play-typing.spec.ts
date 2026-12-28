@@ -30,11 +30,22 @@ test.describe('on a phone', () => {
 
   test('every key is big enough for a thumb', async ({ page }) => {
     await openGrid(page);
-    for (const label of [...'AZERTYUIOPQSDFGHJKLMWXCVBN', 'Effacer']) {
+    for (const label of [...'AZERTYUIOPQSDFGHJKLMWXCVBN', 'Effacer', 'Voir la grille de près']) {
       const { width, height } = await boxOf(key(page, label));
       expect(height, label).toBeGreaterThanOrEqual(44);
       expect(width, label).toBeGreaterThanOrEqual(24);
     }
+  });
+
+  test('the clue card shows the word being written and leads to its cells', async ({ page }) => {
+    await openGrid(page);
+    await tapCell(wordStart(page));
+    await key(page, 'B').click();
+    const tiles = clueCard(page).locator('[aria-hidden="true"] button');
+    await expect(tiles.first()).toHaveText('B');
+    await tiles.nth(3).click();
+    await expect(letterAt(page, 12, 12)).toBeFocused();
+    await expect(clueCard(page)).toContainText('horizontal');
   });
 
   test('« Définition précédente » moves to another clue', async ({ page }) => {

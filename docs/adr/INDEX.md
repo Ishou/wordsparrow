@@ -363,6 +363,7 @@ ADR-0127  grid/domain/src/main/kotlin/com/bliss/grid/domain/generation/GridConst
 ADR-0128  grid/api/src/main/kotlin/com/bliss/grid/api/routes/PuzzleRoute.kt  Custom solo grids: creation needs `grilles:generate`; check-word only for the owner of a custom grid created with confirmation, else 404; an unknown id generates only for a service-token caller
 ADR-0128  game/infrastructure/src/main/kotlin/com/bliss/game/infrastructure/HttpPuzzleProvider.kt  Sends the service token when asking grid for a puzzle
 ADR-0129  frontend/panda.config.ts                       Colour families, day/night roles; screens use roles, never raw colours (amends ADR-0072, ADR-0088)
+ADR-0129  frontend/panda.config.ts                       Motion: duration and easing tokens (`geste`, `passage`, `eclosion`, `fete`); reduced motion is set in the tokens only
 ADR-0129  frontend/index.html                            Pre-paint sets data-theme (roles) and data-ambiance (sky and what sits on it, background) from wordsparrow.theme (falls back to the former bliss.theme) and the device hour
 ADR-0129  frontend/src/infrastructure/session/localStorageTheme.ts  Setting = « Selon l'heure » (default) or a fixed ambience; sombre reads as Nuit, clair as Après-midi
 ADR-0129  frontend/src/ui/i18n/messages.fr.ts             Words: the site says « tu », the label of a button says « je »
@@ -370,10 +371,14 @@ ADR-0129  frontend/src/ui/home/**                        Home is the hub, no nav
 ADR-0129  frontend/src/ui/home/HomeBackdrop.tsx           The sky is the background of the whole home page, down to the ground: no edge, slower than the content, moved by CSS only
 ADR-0129  frontend/src/ui/home/homeStyles.ts             What can be pressed takes `focusable` (veil on hover, focus ring); nothing moves under the pointer
 ADR-0129  frontend/src/ui/page/pageStyles.ts             Rounded shapes go past the words above them, never set back: `pastWords`, `rowPastWords`, and `cardPastWords` in homeStyles.ts
+ADR-0129  frontend/src/design-system/components/DefCell/clueLayout.ts  Clue font (§5): size and lines come from the character widths written by scripts/fonts/clue_font.py, never from measuring the page
 ADR-0129  frontend/src/ui/page/**                        Controls float over a page that dissolves under them; no band and no tint behind them
 ADR-0129  frontend/src/ui/v2/**                          Design system « une journée dans le cerisier »: roles, shapes, motion, 44 px targets
 ADR-0129  frontend/src/ui/lib/playerColor.ts             Eight fixed player colours, one per seat; pink reserved for the current word (amends ADR-0086)
 ADR-0129  frontend/src/domain/game/types.ts             `seatOf`: a player's seat gives their colour on every screen, letters of a shared grid included
+ADR-0129  frontend/src/ui/components/grid/**             The grid (§10): close view to play, whole view as a map on a phone; spacing, arrows, current clue
+ADR-0129  frontend/src/design-system/components/DefCell/**  Clue text (§10): three sizes, when a word may be broken; the arrow leaves the clue cell for the answer's first cell
+ADR-0129  frontend/src/ui/play/**                        Phone panel (§10): view button in the keyboard, « Vérifier » or the players in the header
 ADR-0130  game/application/src/main/kotlin/com/bliss/game/application/usecases/SessionSecrets.kt   First secret of a guest session is remembered as SHA-256, then required (amends ADR-0018 §6, §7)
 ADR-0130  game/api/src/main/kotlin/com/bliss/game/api/routes/SessionsRoute.kt   Listing and erasing a guest session check X-Session-Secret
 ADR-0130  game/api/src/main/kotlin/com/bliss/game/api/routes/LobbyRebindRoute.kt   Rebinding a guest session to an account checks X-Session-Secret

@@ -11,8 +11,7 @@ import type { FilledCellInput, PuzzleSolver } from '@/application';
 
 const positionKey = (row: number, col: number): string => `${row},${col}`;
 
-export const GRID_NOT_SOLVED_MESSAGE =
-  "Pas encore — ta grille n'est pas tout à fait juste";
+export const GRID_NOT_SOLVED_MESSAGE = 'Il reste des erreurs';
 
 export interface PuzzleValidationState {
   readonly validated: ReadonlySet<string>;

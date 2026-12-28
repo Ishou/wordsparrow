@@ -3,13 +3,18 @@ import { css, cx } from 'styled-system/css';
 import { AssistCooldown, type AssistCooldownProps } from '@/ui/components/grid/AssistCooldown';
 import { useLastCell } from '@/ui/components/grid/useLastCell';
 import { useTouchPrimary } from '@/ui/components/keyboard';
+import { useIsDesktop } from '@/ui/lib/useIsDesktop';
 import { InfoPopover } from '@/ui/components/primitives/InfoPopover';
 import { focusable } from '@/ui/home/homeStyles';
 
-const slot = css({ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, '@media (min-width: 1024px) and (pointer: fine)': { flexDirection: 'column', alignItems: 'stretch' } });
-const pill = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px', minHeight: '44px', padding: '0 18px 0 14px', border: 0, borderRadius: '22px', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', '@media (min-width: 1024px) and (pointer: fine)': { minHeight: '48px', borderRadius: '16px', fontSize: '16px' } });
-const ready = css({ cursor: 'pointer', bg: 'ws.surface', color: 'ws.text', '@media (min-width: 1024px) and (pointer: fine)': { bg: 'ws.check', color: 'ws.onCheck' }, '&[aria-disabled=true]': { opacity: 0.55, cursor: 'not-allowed' } });
-const waiting = css({ bg: 'ws.surface', color: 'ws.text', '@media (min-width: 1024px) and (pointer: fine)': { bg: 'ws.surfaceSoft' } });
+const slot = css({ display: 'flex', flex: 'none', '@media (min-width: 1024px) and (pointer: fine)': { flexDirection: 'column', alignItems: 'stretch' } });
+const pill = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', minHeight: '44px', padding: '0 15px 0 12px', border: 0, borderRadius: '22px', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', '@media (max-width: 359px)': { padding: '0 11px', '& svg': { display: 'none' } }, '@media (min-width: 1024px) and (pointer: fine)': { gap: '7px', minHeight: '48px', padding: '0 18px 0 14px', borderRadius: '16px', fontSize: '16px' } });
+// As quiet as the round buttons beside it: pressed by mistake, it is gone for half an hour.
+const glass = css({ bg: 'color-mix(in srgb, token(colors.ws.surface) 72%, transparent)', color: 'ws.text', _dark: { bg: 'color-mix(in srgb, token(colors.ws.text) 18%, transparent)' } });
+const solid = css({ bg: 'ws.check', color: 'ws.onCheck' });
+const ready = css({ cursor: 'pointer', '&[aria-disabled=true]': { opacity: 0.55, cursor: 'not-allowed' } });
+const resting = css({ bg: 'ws.surfaceSoft', color: 'ws.text' });
+const unseen = css({ srOnly: true });
 
 export interface AssistButtonProps {
   readonly icon: ReactNode;
@@ -28,6 +33,7 @@ export interface AssistButtonProps {
 export function AssistButton({ icon, label, ariaLabel, info, disabled, cooling, cooldown, onActivate }: AssistButtonProps) {
   const lastCell = useLastCell();
   const touch = useTouchPrimary();
+  const isDesktop = useIsDesktop();
   // The button may give way to the wait: the cursor goes back to the grid rather than nowhere.
   const activate = () => {
     if (!touch) lastCell()?.focus();
@@ -37,10 +43,11 @@ export function AssistButton({ icon, label, ariaLabel, info, disabled, cooling, 
     <div className={slot} data-tour="assist">
       {cooling ? null : (
         <InfoPopover info={info} onActivate={activate} disabled={disabled}>
-          <button type="button" className={cx(pill, ready, focusable)} aria-label={ariaLabel} onMouseDown={(e) => e.preventDefault()}>{icon}{label}</button>
+          <button type="button" className={cx(pill, ready, isDesktop ? solid : glass, focusable)} aria-label={ariaLabel} onMouseDown={(e) => e.preventDefault()}>{icon}{label}</button>
         </InfoPopover>
       )}
-      <span className={cooling ? cx(pill, waiting) : undefined}><AssistCooldown {...cooldown} /></span>
+      {/* The header has no room for a wait beside a button that still answers. */}
+      <span className={cooling ? cx(pill, isDesktop ? resting : glass) : isDesktop ? undefined : unseen}><AssistCooldown {...cooldown} /></span>
     </div>
   );
 }

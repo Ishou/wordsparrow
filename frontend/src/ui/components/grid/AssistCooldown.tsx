@@ -9,12 +9,14 @@ const containerStyles = css({
   gap: '5px',
   fontFamily: 'wsUi',
   fontWeight: 'black',
-  fontSize: '15px',
+  fontSize: '13px',
+  lineHeight: '15px',
   color: 'ws.text',
   fontVariantNumeric: 'tabular-nums',
   userSelect: 'none',
-  // Wrap as one block within the clue rail's trailing slot; never break the label mid-countdown.
-  whiteSpace: 'nowrap',
+  // As narrow as its longest word, so the label stands on two short lines in the phone's header.
+  '& > [data-label]': { width: 'min-content', textAlign: 'center' },
+  '@media (min-width: 1024px) and (pointer: fine)': { fontSize: '15px', lineHeight: 'inherit', whiteSpace: 'nowrap' },
 });
 
 const ringStyles = css({
@@ -22,6 +24,7 @@ const ringStyles = css({
   height: '14px',
   borderRadius: '999px',
   flexShrink: 0,
+  '@media (max-width: 359px)': { display: 'none' },
   background:
     'conic-gradient(token(colors.ws.or) calc(var(--cooldown-progress, 0) * 360deg), color-mix(in srgb, token(colors.ws.or) 16%, transparent) 0)',
 });
@@ -95,7 +98,7 @@ export function AssistCooldown({
             style={{ '--cooldown-progress': progress } as React.CSSProperties}
             aria-hidden="true"
           />
-          <span>{label}</span>
+          <span data-label>{label}</span>
         </>
       )}
       <span

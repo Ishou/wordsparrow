@@ -8,6 +8,7 @@ import { useCountdownTicker } from './useCountdownTicker';
 
 // Shake window for a wrong verify verdict; mirrors useCoopValidating's REJECT_MS for the same visual language.
 const SHAKE_MS = 600;
+const ERROR_MS = 6000;
 
 const posKey = (row: number, col: number): string => `${row},${col}`;
 
@@ -56,6 +57,13 @@ export function useGridVerification(
 
   const requestSeqRef = useRef(0);
   const shakeTimersRef = useRef<number[]>([]);
+
+  // On a phone the error stands in place of the title and the time, which must come back.
+  useEffect(() => {
+    if (errorMessage === null) return;
+    const id = window.setTimeout(() => setErrorMessage(null), ERROR_MS);
+    return () => window.clearTimeout(id);
+  }, [errorMessage]);
 
   const clearShakeTimers = useCallback(() => {
     for (const id of shakeTimersRef.current) window.clearTimeout(id);
