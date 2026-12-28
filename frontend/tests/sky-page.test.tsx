@@ -5,7 +5,7 @@ import { SkyPage } from '@/ui/page/SkyPage';
 
 afterEach(cleanup);
 
-it('gives the bar a background once the page scrolls, and clears it back at the top', async () => {
+it('lets the controls float once the page scrolls, and settles them back at the top', async () => {
   const root = createRootRoute({ component: () => <SkyPage title="Toi" backTo="/"><p>Suite</p></SkyPage> });
   render(<RouterProvider router={createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/'] }) })} />);
   const bar = (await screen.findByRole('heading', { name: 'Toi' })).closest('header')!;

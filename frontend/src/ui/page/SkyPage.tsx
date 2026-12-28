@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link, type LinkProps } from '@tanstack/react-router';
 import { ArrowLeft } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
@@ -8,6 +8,7 @@ import { nightOnly, SkyBody } from '@/ui/home/SkyBody';
 import { t } from '@/ui/i18n';
 import { BackLink } from '@/ui/v2/BackLink';
 import { SkipLink } from '@/ui/v2/SkipLink';
+import { floatingBar, floatingItem, leavesOnScroll, useScrolled } from './floating';
 import { roundButton } from './pageStyles';
 
 const shell = css({ height: '100%', minHeight: 0, bg: 'ws.pageBottom', fontFamily: 'wsUi', color: 'ws.text' });
@@ -20,13 +21,7 @@ const page = css({
 const column = css({ position: 'relative', width: '100%', maxWidth: '600px', marginInline: 'auto', paddingInline: '20px' });
 const body = css({ position: 'absolute', top: 'calc(env(safe-area-inset-top) + 1px)', right: '3px', width: '98px', height: '98px' });
 const stars = css({ position: 'absolute', top: 0, left: 0, width: '100%', height: '120px' });
-// Clear until the page scrolls, so that the sun shows whole behind it.
-const bar = css({
-  position: 'sticky', top: '-12px', zIndex: 10, paddingTop: 'calc(env(safe-area-inset-top) + 20px)', paddingBottom: '8px', transition: 'background-color 160ms',
-  _after: { content: '""', position: 'absolute', insetInline: 0, top: '100%', height: '14px', bgImage: 'linear-gradient(token(colors.ws.skyTop), transparent)', opacity: 0, transition: 'opacity 160ms', pointerEvents: 'none' },
-  '&[data-scrolled=true]': { bg: 'ws.skyTop', _after: { opacity: 1 } },
-  _motionReduce: { transition: 'none', _after: { transition: 'none' } },
-});
+const bar = css({ top: '-10px', paddingTop: 'calc(env(safe-area-inset-top) + 20px)', paddingBottom: '8px' });
 const row = css({ display: 'flex', alignItems: 'center', gap: '12px', minHeight: '44px' });
 const besideBody = css({ paddingRight: '104px' });
 const underTitle = css({ marginBottom: '32px' });
@@ -49,23 +44,23 @@ export function SkyPage({ title, backTo, wide = false, children }: {
   readonly backTo: LinkProps['to'];
   readonly children: ReactNode;
 }) {
-  const [scrolled, setScrolled] = useState(false);
+  const { scrolled, onScroll } = useScrolled();
   return (
     <div className={shell} lang="fr">
       <SkipLink />
-      <main id="main-content" tabIndex={-1} className={scroller} onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 6)}>
+      <main id="main-content" tabIndex={-1} className={scroller} onScroll={onScroll}>
         <div className={page}>
           <svg className={cx(stars, nightOnly)} aria-hidden="true">
             {STARS.map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r} fill="#E9E2BD" />)}
           </svg>
           <div className={cx(column, wide && wideColumn)}><SkyBody now={new Date()} className={body} /></div>
-          <header className={cx(bar, title === undefined ? underBack : underTitle)} data-scrolled={scrolled}>
+          <header className={cx(floatingBar, bar, title === undefined ? underBack : underTitle)} data-scrolled={scrolled}>
             <div className={cx(column, wide && wideColumn, row, besideBody)}>
-              <BackLink to={backTo} className={cx(roundButton, focusable)}>
+              <BackLink to={backTo} className={cx(roundButton, floatingItem, focusable)}>
                 <ArrowLeft size={21} weight="bold" role="img" aria-label={t('common.back')} />
               </BackLink>
-              {title === undefined ? null : wide ? <span className={cx(heading, phoneOnly)} aria-hidden="true">{title}</span> : <h1 className={heading}>{title}</h1>}
-              {wide ? <Link to="/" className={cx(brand, focusable)} aria-label={t('home.sky.brandAria')}><Lockup tone="sky" iconSize={33} textSize={20} gap={7} /></Link> : null}
+              {title === undefined ? null : wide ? <span className={cx(heading, phoneOnly, leavesOnScroll)} aria-hidden="true">{title}</span> : <h1 className={cx(heading, leavesOnScroll)}>{title}</h1>}
+              {wide ? <Link to="/" className={cx(brand, leavesOnScroll, focusable)} aria-label={t('home.sky.brandAria')}><Lockup tone="sky" iconSize={33} textSize={20} gap={7} /></Link> : null}
             </div>
           </header>
           <div className={cx(column, wide && wideColumn)}>
