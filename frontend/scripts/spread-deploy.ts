@@ -1,7 +1,7 @@
 // Deploy-time step: `first` adds the new assets to the live site, `then` adds the replaced ones to the new site, so either page finds its files (ADR-0090).
 
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 
 export const KEPT_DAYS = 3;
 const KEPT_LIST = 'replaced-assets.json';
@@ -9,7 +9,12 @@ const KEPT_LIST = 'replaced-assets.json';
 type Replaced = Readonly<Record<string, string>>;
 
 const assetsOf = (site: string): string[] =>
-  readdirSync(join(site, 'assets'), { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
+  readdirSync(join(site, 'assets'), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(join(site, 'assets'), join(entry.parentPath, entry.name)));
+
+/** The list serves the next deploy only: wrangler leaves out what `.assetsignore` names. */
+const keepListPrivate = (site: string): void => writeFileSync(join(site, '.assetsignore'), `${KEPT_LIST}\n`);
 
 function copyAssets(names: ReadonlyArray<string>, from: string, to: string): void {
   mkdirSync(join(to, 'assets'), { recursive: true });
@@ -25,6 +30,7 @@ const missingFrom = (site: string, names: ReadonlyArray<string>): string[] => {
 export function addNewAssets(live: string, build: string): string[] {
   const added = missingFrom(live, assetsOf(build));
   copyAssets(added, build, live);
+  keepListPrivate(live);
   return added;
 }
 
@@ -40,6 +46,7 @@ export function keepReplacedAssets(live: string, build: string, now: Date): stri
   }
   copyAssets(Object.keys(replaced), live, build);
   writeFileSync(join(build, KEPT_LIST), JSON.stringify(replaced));
+  keepListPrivate(build);
   return Object.keys(replaced);
 }
 
