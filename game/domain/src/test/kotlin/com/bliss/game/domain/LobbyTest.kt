@@ -4,6 +4,7 @@ import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
+import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import assertk.assertions.messageContains
 import com.bliss.game.domain.Fixtures.lobby
@@ -133,6 +134,29 @@ class LobbyTest {
         assertThat(owned.isCurrentOwner(sessionB, userA)).isTrue()
         assertThat(owned.isCurrentOwner(sessionA, null)).isFalse()
         assertThat(owned.isCurrentOwner(sessionA, UserId("22222222-2222-2222-2222-222222222222"))).isFalse()
+    }
+
+    @Test
+    fun `seatHeldBy gives a guest seat to its session and an account seat to its account only`() {
+        val otherAccount = UserId("22222222-2222-2222-2222-222222222222")
+        val guestSeat = player(sessionA, "A")
+        val accountSeat = player(sessionB, "B").copy(userId = userA)
+        val l = lobby(players = mapOf(sessionA to guestSeat, sessionB to accountSeat))
+        assertThat(l.seatHeldBy(sessionA, null)).isEqualTo(guestSeat)
+        assertThat(l.seatHeldBy(sessionA, otherAccount)).isEqualTo(guestSeat)
+        assertThat(l.seatHeldBy(sessionB, userA)).isEqualTo(accountSeat)
+        assertThat(l.seatHeldBy(sessionB, otherAccount)).isNull()
+        assertThat(l.seatHeldBy(sessionB, null)).isNull()
+    }
+
+    @Test
+    fun `isReachedBySession covers guest seats and the seatless owner of a lobby without an account`() {
+        val accountSeat = player(sessionB, "B").copy(userId = userA)
+        val l = lobby(players = mapOf(sessionB to accountSeat))
+        assertThat(l.isReachedBySession(sessionA)).isTrue()
+        assertThat(l.copy(ownerUserId = userA).isReachedBySession(sessionA)).isFalse()
+        assertThat(l.isReachedBySession(sessionB)).isFalse()
+        assertThat(lobby().copy(ownerUserId = userA).isReachedBySession(sessionA)).isTrue()
     }
 
     @Test

@@ -357,7 +357,7 @@ fun Application.module() {
             cookieVerifier = cookieVerifier,
             coordinator = lobbyWriteCoordinator,
         )
-        sessions(ListLobbiesForSession(lobbyRepository), EraseSessionUseCase(lobbyRepository))
+        sessions(ListLobbiesForSession(lobbyRepository), EraseSessionUseCase(lobbyRepository), cookieVerifier)
         users(cookieVerifier, ListLobbiesForUser(lobbyRepository))
         lobbyRebind(cookieVerifier, lobbyRepository, lobbyWriteCoordinator)
         lobbyWebSocketRoute(

@@ -155,6 +155,16 @@ data class Lobby(
     /** Resolve a seat from a device [SessionId] (the transport key). Anon and single-device authed callers only carry their session. */
     fun seatBySession(sessionId: SessionId): Player? = players.values.firstOrNull { it.sessionId == sessionId }
 
+    /** The session's seat, when [userId] may act on it: a seat held by an account answers to that account only. */
+    fun seatHeldBy(
+        sessionId: SessionId,
+        userId: UserId?,
+    ): Player? = seatBySession(sessionId)?.takeIf { it.userId == null || it.userId == userId }
+
+    /** Whether the session alone, without any account, gives access to this lobby. */
+    fun isReachedBySession(sessionId: SessionId): Boolean =
+        (isOwnerless() && isOwner(sessionId)) || seatHeldBy(sessionId, userId = null) != null
+
     /** Join order; sessionId breaks ties so every projection lists seats identically. */
     fun playersInJoinOrder(): List<Player> = players.values.sortedWith(compareBy({ it.joinedAt }, { it.sessionId.value }))
 

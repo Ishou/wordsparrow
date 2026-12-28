@@ -437,6 +437,10 @@ paths:
         (ADR-0039 amendment 2026-05-12). WAITING lobbies remain reachable
         via the direct lobby URL or the invite code.
 
+        Covers lobbies reached as a guest. Lobbies and seats held by an
+        account are listed by `listLobbiesForUser` only (ADR-0066
+        amendment (g)).
+
         Empty array is the "no lobbies" answer — there is no 404 here,
         which would leak whether the session has ever played.
 
@@ -483,6 +487,10 @@ paths:
            coherent for the others).
         3. Erased user is a non-owner player → they are removed and their
            entries are anonymised; the lobby and its owner are unchanged.
+
+        Covers guest seats. A seat held by an account is erased only when
+        the request carries that account's valid session cookie (ADR-0066
+        amendment (g)).
 
         Always idempotent and always returns `200`. A session id with no
         prior data returns all-zero counts. Like the grid-api sibling

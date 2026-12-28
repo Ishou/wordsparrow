@@ -3,6 +3,7 @@ package com.bliss.game.application.usecases
 import com.bliss.game.application.ports.EraseSessionResult
 import com.bliss.game.application.ports.LobbyRepository
 import com.bliss.game.domain.SessionId
+import com.bliss.game.domain.UserId
 
 /**
  * Thin wrapper over [LobbyRepository.eraseSession] for the three-rule
@@ -19,5 +20,9 @@ import com.bliss.game.domain.SessionId
 class EraseSessionUseCase(
     private val repo: LobbyRepository,
 ) {
-    suspend operator fun invoke(sessionId: SessionId): EraseSessionResult = repo.eraseSession(sessionId)
+    /** [userId] is the account the caller proved, if any; without it only guest seats are erased. */
+    suspend operator fun invoke(
+        sessionId: SessionId,
+        userId: UserId? = null,
+    ): EraseSessionResult = repo.eraseSession(sessionId, userId)
 }

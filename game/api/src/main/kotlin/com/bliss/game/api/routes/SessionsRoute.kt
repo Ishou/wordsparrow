@@ -10,9 +10,11 @@
 // per-rule counts (zero is a valid success).
 package com.bliss.game.api.routes
 
+import com.bliss.game.api.auth.CookieNames
 import com.bliss.game.api.dto.DeleteSessionResponseDto
 import com.bliss.game.api.dto.ProblemDetails
 import com.bliss.game.api.mapper.toDto
+import com.bliss.game.application.auth.CookieVerifier
 import com.bliss.game.application.usecases.EraseSessionUseCase
 import com.bliss.game.application.usecases.ListLobbiesForSession
 import com.bliss.game.domain.SessionId
@@ -33,6 +35,7 @@ private const val INVALID_SESSION_ID_TYPE = "https://bliss.example/errors/invali
 fun Route.sessions(
     listLobbies: ListLobbiesForSession,
     erase: EraseSessionUseCase,
+    verifier: CookieVerifier,
 ) {
     route("/v1/sessions") {
         get("{sessionId}/lobbies") {
@@ -58,7 +61,8 @@ fun Route.sessions(
                         INVALID_SESSION_ID_TYPE,
                         "sessionId doit être un UUID v7",
                     )
-            val result = erase(sessionId)
+            val userId = verifier.verifyFresh(call.request.cookies[CookieNames.SESSION])?.userId
+            val result = erase(sessionId, userId)
             call.respond(
                 DeleteSessionResponseDto(
                     deletedLobbies = result.deletedLobbies,

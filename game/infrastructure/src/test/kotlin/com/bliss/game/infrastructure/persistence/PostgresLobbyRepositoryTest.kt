@@ -13,6 +13,7 @@ import assertk.assertions.isNotNull
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import com.bliss.game.application.ports.ClaimOutcome
+import com.bliss.game.application.ports.EraseSessionResult
 import com.bliss.game.application.ports.RelinquishOutcome
 import com.bliss.game.domain.BlockCell
 import com.bliss.game.domain.CellEntry
@@ -1001,7 +1002,7 @@ class PostgresLobbyRepositoryTest {
             val lobby = waitingLobby(id = LobbyId.generate(), owner = sessionA)
             repo.save(lobby)
 
-            val result = repo.eraseSession(sessionA)
+            val result = repo.eraseSession(sessionA, userId = null)
 
             assertThat(result.deletedLobbies).isEqualTo(1)
             assertThat(result.vacatedLobbies).isEqualTo(0)
@@ -1025,7 +1026,7 @@ class PostgresLobbyRepositoryTest {
                 )
             repo.save(withOthers)
 
-            val result = repo.eraseSession(sessionA)
+            val result = repo.eraseSession(sessionA, userId = null)
 
             assertThat(result.deletedLobbies).isEqualTo(0)
             assertThat(result.vacatedLobbies).isEqualTo(1)
@@ -1062,7 +1063,7 @@ class PostgresLobbyRepositoryTest {
                 )
             repo.save(withOther)
 
-            val result = repo.eraseSession(sessionA)
+            val result = repo.eraseSession(sessionA, erasedUserId)
 
             assertThat(result.vacatedLobbies).isEqualTo(1)
             val after = repo.findById(withOther.id)
@@ -1097,7 +1098,7 @@ class PostgresLobbyRepositoryTest {
                 )
             repo.save(withGuest)
 
-            val result = repo.eraseSession(sessionB)
+            val result = repo.eraseSession(sessionB, userId = null)
 
             assertThat(result.deletedLobbies).isEqualTo(0)
             assertThat(result.vacatedLobbies).isEqualTo(0)
@@ -1123,7 +1124,7 @@ class PostgresLobbyRepositoryTest {
                     .copy(players = mapOf(Player(sessionB, Pseudonym("Bob"), baseInstant.plusSeconds(10)).let { it.playerId to it }))
             repo.save(ownerless)
 
-            val result = repo.eraseSession(sessionB)
+            val result = repo.eraseSession(sessionB, userId = null)
 
             assertThat(result.deletedLobbies).isEqualTo(1)
             assertThat(repo.findById(ownerless.id)).isNull()
@@ -1136,8 +1137,8 @@ class PostgresLobbyRepositoryTest {
             val lobby = waitingLobby(id = LobbyId.generate(), owner = sessionA)
             repo.save(lobby)
 
-            val first = repo.eraseSession(sessionA)
-            val second = repo.eraseSession(sessionA)
+            val first = repo.eraseSession(sessionA, userId = null)
+            val second = repo.eraseSession(sessionA, userId = null)
 
             assertThat(first.deletedLobbies).isEqualTo(1)
             assertThat(second.deletedLobbies).isEqualTo(0)
@@ -1147,9 +1148,42 @@ class PostgresLobbyRepositoryTest {
         }
 
     @Test
+    fun `an account game is neither listed nor erased by its session alone`() =
+        runTest {
+            val userA = UserId("11111111-1111-1111-1111-111111111111")
+            val userB = UserId("22222222-2222-2222-2222-222222222222")
+            val lobby = inProgressLobby(id = LobbyId.generate(), owner = sessionA, ownerUserId = userA)
+            repo.save(lobby)
+
+            assertThat(repo.findBySessionId(sessionA)).isEmpty()
+            assertThat(repo.eraseSession(sessionA, userId = null)).isEqualTo(EraseSessionResult.Empty)
+            assertThat(repo.eraseSession(sessionA, userB)).isEqualTo(EraseSessionResult.Empty)
+            assertThat(repo.findById(lobby.id)).isNotNull()
+
+            assertThat(repo.eraseSession(sessionA, userA).deletedLobbies).isEqualTo(1)
+            assertThat(repo.findById(lobby.id)).isNull()
+        }
+
+    @Test
+    fun `erasing a guest seat leaves the game to the account that owns it`() =
+        runTest {
+            val userA = UserId("11111111-1111-1111-1111-111111111111")
+            val base = inProgressLobby(id = LobbyId.generate(), owner = sessionA, ownerUserId = userA)
+            val guest = Player(sessionB, Pseudonym("Bob"), baseInstant.plusSeconds(10))
+            repo.save(base.copy(players = base.players + (guest.playerId to guest)))
+
+            assertThat(repo.findBySessionId(sessionB).map { it.id }).containsExactly(base.id)
+            val result = repo.eraseSession(sessionB, userId = null)
+
+            assertThat(result.removedPlayerships).isEqualTo(1)
+            assertThat(result.vacatedLobbies).isEqualTo(0)
+            assertThat(repo.findById(base.id)!!.ownerUserId).isEqualTo(userA)
+        }
+
+    @Test
     fun `eraseSession returns Empty when the session is in no lobby`() =
         runTest {
-            assertThat(repo.eraseSession(sessionA).deletedLobbies).isEqualTo(0)
+            assertThat(repo.eraseSession(sessionA, userId = null).deletedLobbies).isEqualTo(0)
         }
 
     @Test
