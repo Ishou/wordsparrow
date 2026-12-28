@@ -635,7 +635,7 @@ class InMemoryLobbyRepositoryTest {
                 )
             repo.save(lobby)
 
-            val result = repo.eraseSession(sessionA)
+            val result = repo.eraseSession(sessionA, userA)
 
             assertThat(result.vacatedLobbies).isEqualTo(1)
             val after = repo.findById(lobby.id)!!
@@ -783,7 +783,7 @@ class InMemoryLobbyRepositoryTest {
                     .copy(players = mapOf(Player(sessionB, Pseudonym("Bob"), baseInstant.plusSeconds(10)).let { it.playerId to it }))
             repo.save(ownerless)
 
-            val result = repo.eraseSession(sessionB)
+            val result = repo.eraseSession(sessionB, userId = null)
 
             assertThat(result.deletedLobbies).isEqualTo(1)
             assertThat(repo.findById(ownerless.id)).isNull()

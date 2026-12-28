@@ -41,7 +41,8 @@ interface LobbyRepository {
      * conflates the two and produces 404-toast races when the WAITING TTL
      * elapses between the list fetch and a rejoin click (ADR-0039
      * amendment 2026-05-12). Returns an empty list if the session has no
-     * matching lobby. Used by the "Mes parties" surface (ADR-0039).
+     * matching lobby. What an account owns or holds is left to [findByUserId].
+     * Used by the "Mes parties" surface (ADR-0039).
      */
     suspend fun findBySessionId(sessionId: SessionId): List<Lobby>
 
@@ -51,9 +52,13 @@ interface LobbyRepository {
     /**
      * RGPD Article 17 erasure (ADR-0055). Atomic per lobby. Idempotent.
      * Rule 2 vacates an erased owner's lobby to ownerless rather than
-     * conscripting the earliest-joined player (ADR-0098 §3).
+     * conscripting the earliest-joined player (ADR-0098 §3). Seats and
+     * lobbies of an account other than the verified [userId] are untouched.
      */
-    suspend fun eraseSession(sessionId: SessionId): EraseSessionResult
+    suspend fun eraseSession(
+        sessionId: SessionId,
+        userId: UserId?,
+    ): EraseSessionResult
 
     suspend fun save(lobby: Lobby): Lobby
 

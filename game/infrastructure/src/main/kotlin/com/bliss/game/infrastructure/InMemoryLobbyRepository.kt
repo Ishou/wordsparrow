@@ -33,8 +33,7 @@ class InMemoryLobbyRepository : LobbyRepository {
     override suspend fun findBySessionId(sessionId: SessionId): List<Lobby> =
         store.values
             .filter {
-                (it.ownerSessionId == sessionId || it.seatBySession(sessionId) != null) &&
-                    it.state != LobbyLifecycleState.WAITING
+                it.isReachedBySession(sessionId) && it.state != LobbyLifecycleState.WAITING
             }.sortedByDescending { it.lastActivityAt }
 
     // owner arm mirrors findBySessionId; ownership survives leave-grace (ADR-0066 amendment 2026-07-05).
@@ -122,19 +121,23 @@ class InMemoryLobbyRepository : LobbyRepository {
     // ConcurrentHashMap.values() is weakly consistent — fine, we re-validate inside
     // the lock and a lobby created after the snapshot cannot reference an erased
     // session (the client cleared its session id before issuing the DELETE).
-    override suspend fun eraseSession(sessionId: SessionId): EraseSessionResult {
+    override suspend fun eraseSession(
+        sessionId: SessionId,
+        userId: UserId?,
+    ): EraseSessionResult {
         var deletedLobbies = 0
         var vacatedLobbies = 0
         var removedPlayerships = 0
         var anonymisedEntries = 0
-        val targets = store.values.filter { it.seatBySession(sessionId) != null }.map { it.id }
+        val targets = store.values.filter { it.seatHeldBy(sessionId, userId) != null }.map { it.id }
         for (id in targets) {
             lockFor(id).withLock {
                 val current = store[id] ?: return@withLock
-                val seat = current.seatBySession(sessionId) ?: return@withLock
+                val seat = current.seatHeldBy(sessionId, userId) ?: return@withLock
+                val ownsLobby = current.isCurrentOwner(sessionId, userId)
                 val remaining = current.players - seat.playerId
                 // Erase empties a lobby nobody will own (sole owner or already-ownerless) -> delete outright (ADR-0055/0098).
-                if (remaining.isEmpty() && (current.isOwner(sessionId) || current.isOwnerless())) {
+                if (remaining.isEmpty() && (ownsLobby || current.isOwnerless())) {
                     store.remove(id)
                     locks.remove(id)
                     deletedLobbies += 1
@@ -143,7 +146,7 @@ class InMemoryLobbyRepository : LobbyRepository {
                 removedPlayerships += 1
                 val newOwnerSession: SessionId
                 val newOwnerUserId: UserId?
-                if (current.isOwner(sessionId)) {
+                if (ownsLobby) {
                     // Rule 2 (ADR-0098 §3): vacate to ownerless - owner_user_id cleared, owner_session_id set to the anon sentinel.
                     vacatedLobbies += 1
                     newOwnerSession = SessionId.ANON

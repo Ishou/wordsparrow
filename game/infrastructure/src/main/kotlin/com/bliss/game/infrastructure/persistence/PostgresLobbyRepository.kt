@@ -38,6 +38,7 @@ import org.postgresql.util.PGobject
 import java.sql.Connection
 import java.sql.ResultSet
 import java.sql.Timestamp
+import java.sql.Types
 import java.time.Instant
 import java.util.UUID
 import javax.sql.DataSource
@@ -94,9 +95,9 @@ class PostgresLobbyRepository(
                 conn
                     .prepareStatement(
                         "SELECT l.id FROM lobbies l " +
-                            "WHERE (l.owner_session_id = ? OR EXISTS (" +
+                            "WHERE ((l.owner_session_id = ? AND l.owner_user_id IS NULL) OR EXISTS (" +
                             "  SELECT 1 FROM lobby_players lp " +
-                            "  WHERE lp.lobby_id = l.id AND lp.session_id = ?" +
+                            "  WHERE lp.lobby_id = l.id AND lp.session_id = ? AND lp.user_id IS NULL" +
                             ")) " +
                             "AND l.state IN ('IN_PROGRESS', 'COMPLETED') " +
                             "ORDER BY l.last_activity_at DESC",
@@ -357,12 +358,15 @@ class PostgresLobbyRepository(
      *                           cell-entry attribution (anonymise).
      *  3. Non-owner           → DELETE the playership, NULL out attribution.
      */
-    override suspend fun eraseSession(sessionId: SessionId): EraseSessionResult =
+    override suspend fun eraseSession(
+        sessionId: SessionId,
+        userId: UserId?,
+    ): EraseSessionResult =
         withContext(Dispatchers.IO) {
             ds.connection.use { conn ->
                 conn.autoCommit = false
                 try {
-                    val result = eraseInTransaction(conn, sessionId)
+                    val result = eraseInTransaction(conn, sessionId, userId)
                     conn.commit()
                     result
                 } catch (e: Exception) {
@@ -377,7 +381,9 @@ class PostgresLobbyRepository(
     private fun eraseInTransaction(
         conn: Connection,
         sessionId: SessionId,
+        userId: UserId?,
     ): EraseSessionResult {
+        val userUuid = userId?.let { UUID.fromString(it.value) }
         val sessionUuid = UUID.fromString(sessionId.value)
         // Snapshot + lock the set of affected lobbies in deterministic order
         // so two concurrent erasures (different sessionIds touching overlapping
@@ -387,11 +393,12 @@ class PostgresLobbyRepository(
             .prepareStatement(
                 "SELECT l.id FROM lobbies l " +
                     "JOIN lobby_players lp ON lp.lobby_id = l.id " +
-                    "WHERE lp.session_id = ? " +
+                    "WHERE lp.session_id = ? AND (lp.user_id IS NULL OR lp.user_id = ?) " +
                     "ORDER BY l.id " +
                     "FOR UPDATE OF l",
             ).use { ps ->
                 ps.setObject(1, sessionUuid)
+                ps.setObject(2, userUuid, Types.OTHER)
                 ps.executeQuery().use { rs ->
                     while (rs.next()) lobbyIds += LobbyId(rs.getString("id"))
                 }
@@ -406,8 +413,9 @@ class PostgresLobbyRepository(
             // Read current state under the row lock acquired above.
             val (owner, remainingPlayers) = loadOwnerAndRemainingPlayers(conn, id, sessionUuid)
             if (owner == null) continue // lobby vanished between SELECT and now (impossible inside this tx, but safe).
-            val ownsLobby = owner == sessionUuid
-            val alreadyOwnerless = isOwnerless(conn, id)
+            val ownerUser = ownerUserId(conn, id)
+            val alreadyOwnerless = ownerUser == null
+            val ownsLobby = if (ownerUser == null) owner == sessionUuid else ownerUser == userUuid
             // Erase empties a lobby nobody will own (sole owner or already-ownerless) -> cascade-delete (ADR-0055/0098).
             if (remainingPlayers.isEmpty() && (ownsLobby || alreadyOwnerless)) {
                 conn.prepareStatement("DELETE FROM lobbies WHERE id = ?").use { ps ->
@@ -456,14 +464,14 @@ class PostgresLobbyRepository(
     }
 
     // ADR-0098: owner_user_id IS NULL marks a relinquished/vacated (ownerless) lobby.
-    private fun isOwnerless(
+    private fun ownerUserId(
         conn: Connection,
         id: LobbyId,
-    ): Boolean =
+    ): UUID? =
         conn.prepareStatement("SELECT owner_user_id FROM lobbies WHERE id = ?").use { ps ->
             ps.setString(1, id.value)
             ps.executeQuery().use { rs ->
-                rs.next() && rs.getObject("owner_user_id", UUID::class.java) == null
+                if (rs.next()) rs.getObject("owner_user_id", UUID::class.java) else null
             }
         }
 

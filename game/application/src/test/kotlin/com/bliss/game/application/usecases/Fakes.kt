@@ -59,8 +59,7 @@ class InMemoryLobbyRepository : LobbyRepository {
         storeLock.withLock {
             store.values
                 .filter {
-                    (it.ownerSessionId == sessionId || it.seatBySession(sessionId) != null) &&
-                        it.state != LobbyLifecycleState.WAITING
+                    it.isReachedBySession(sessionId) && it.state != LobbyLifecycleState.WAITING
                 }.sortedByDescending { it.lastActivityAt }
         }
 
@@ -155,21 +154,24 @@ class InMemoryLobbyRepository : LobbyRepository {
         }
 
     // RGPD erasure mirror of the production InMemoryLobbyRepository (ADR-0039).
-    override suspend fun eraseSession(sessionId: SessionId): EraseSessionResult {
+    override suspend fun eraseSession(
+        sessionId: SessionId,
+        userId: UserId?,
+    ): EraseSessionResult {
         var deletedLobbies = 0
         var vacatedLobbies = 0
         var removedPlayerships = 0
         var anonymisedEntries = 0
         val targets =
             storeLock.withLock {
-                store.values.filter { it.seatBySession(sessionId) != null }.map { it.id }
+                store.values.filter { it.seatHeldBy(sessionId, userId) != null }.map { it.id }
             }
         for (id in targets) {
             lockFor(id).withLock {
                 val current = storeLock.withLock { store[id] } ?: return@withLock
-                val seat = current.seatBySession(sessionId) ?: return@withLock
+                val seat = current.seatHeldBy(sessionId, userId) ?: return@withLock
                 val remaining = current.players - seat.playerId
-                if (current.isOwner(sessionId) && remaining.isEmpty()) {
+                if (current.isCurrentOwner(sessionId, userId) && remaining.isEmpty()) {
                     storeLock.withLock {
                         store.remove(id)
                         locks.remove(id)
@@ -180,7 +182,7 @@ class InMemoryLobbyRepository : LobbyRepository {
                 removedPlayerships += 1
                 val newOwnerUserId: com.bliss.game.domain.UserId?
                 val newOwner =
-                    if (current.isOwner(sessionId)) {
+                    if (current.isCurrentOwner(sessionId, userId)) {
                         // Rule 2 (ADR-0098 §3): vacate to ownerless rather than transfer.
                         vacatedLobbies += 1
                         newOwnerUserId = null

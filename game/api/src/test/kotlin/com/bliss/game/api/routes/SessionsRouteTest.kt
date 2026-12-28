@@ -8,9 +8,12 @@ import assertk.assertions.hasSize
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNotNull
 import assertk.assertions.startsWith
+import com.bliss.game.api.auth.CookieNames
 import com.bliss.game.api.dto.DeleteSessionResponseDto
 import com.bliss.game.api.dto.LobbySummaryDto
 import com.bliss.game.api.dto.LobbySummaryPlayerDto
+import com.bliss.game.application.auth.CookieVerifier
+import com.bliss.game.application.auth.WhoAmI
 import com.bliss.game.application.usecases.EraseSessionUseCase
 import com.bliss.game.application.usecases.ListLobbiesForSession
 import com.bliss.game.domain.GamePuzzle
@@ -24,8 +27,10 @@ import com.bliss.game.domain.LobbyTitle
 import com.bliss.game.domain.Player
 import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.SessionId
+import com.bliss.game.domain.UserId
 import com.bliss.game.infrastructure.InMemoryLobbyRepository
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.cookie
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
@@ -49,6 +54,7 @@ class SessionsRouteTest {
     private val sessionId = "0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b"
     private val otherSessionId = "0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6c"
     private val baseInstant: Instant = Instant.parse("2026-01-01T00:00:00Z")
+    private val account = UserId("11111111-1111-1111-1111-111111111111")
 
     @Test
     fun `GET returns 200 with two lobby summaries when the session has two lobbies`() =
@@ -269,11 +275,43 @@ class SessionsRouteTest {
             assertThat(summaries[0].id).isEqualTo(mine.id.value)
         }
 
+    @Test
+    fun `an account game is left out of the session list and answers only to its account`() =
+        testApplication {
+            val repo = InMemoryLobbyRepository()
+            val owner = Player(SessionId(sessionId), Pseudonym("Alice"), baseInstant, userId = account)
+            val held =
+                lobby(id = LobbyId.generate(), owner = owner.sessionId)
+                    .copy(ownerUserId = account, players = mapOf(owner.playerId to owner))
+            repo.save(held)
+            setupApp(repo)
+            val client = jsonClient()
+
+            val listed = client.get("/v1/sessions/$sessionId/lobbies").bodyAsText()
+            val withoutAccount = client.delete("/v1/sessions/$sessionId").bodyAsText()
+
+            assertThat(JSON.decodeFromString<List<LobbySummaryDto>>(listed)).hasSize(0)
+            assertThat(JSON.decodeFromString<DeleteSessionResponseDto>(withoutAccount).deletedLobbies).isEqualTo(0)
+            assertThat(repo.findById(held.id)).isNotNull()
+
+            val withAccount = client.delete("/v1/sessions/$sessionId") { cookie(CookieNames.SESSION, ACCOUNT_COOKIE) }.bodyAsText()
+
+            assertThat(JSON.decodeFromString<DeleteSessionResponseDto>(withAccount).deletedLobbies).isEqualTo(1)
+        }
+
+    private val verifier =
+        object : CookieVerifier {
+            override suspend fun verify(rawCookieValue: String?): WhoAmI? =
+                WhoAmI(account, Pseudonym("Alice")).takeIf { rawCookieValue == ACCOUNT_COOKIE }
+
+            override suspend fun verifyFresh(rawCookieValue: String?): WhoAmI? = verify(rawCookieValue)
+        }
+
     private fun ApplicationTestBuilder.setupApp(repo: InMemoryLobbyRepository) {
         application {
             install(ServerContentNegotiation) { json(JSON) }
             routing {
-                sessions(ListLobbiesForSession(repo), EraseSessionUseCase(repo))
+                sessions(ListLobbiesForSession(repo), EraseSessionUseCase(repo), verifier)
             }
         }
     }
@@ -328,6 +366,7 @@ class SessionsRouteTest {
     private fun ApplicationTestBuilder.jsonClient() = createClient { install(ContentNegotiation) { json(JSON) } }
 
     private companion object {
+        private const val ACCOUNT_COOKIE = "account"
         private val JSON: Json =
             Json {
                 ignoreUnknownKeys = true
