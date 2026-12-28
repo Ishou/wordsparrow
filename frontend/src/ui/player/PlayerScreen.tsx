@@ -40,10 +40,10 @@ export function PlayerScreen() {
   const signOut = useSignOut();
   const { canInstall, promptInstall } = useInstallPrompt();
   const { authClient, themeStore, soundStore, skipFilledStore, puzzleRepository, soloEntriesStore, customPuzzles, progressSyncService } = useRouteContext({ from: '__root__' });
-  const rename = async (pseudonym: string) => {
-    await authClient?.updateMe(pseudonym);
+  const rename = authClient && (async (pseudonym: string) => {
+    await authClient.updateMe(pseudonym);
     await refresh();
-  };
+  });
   const loading = state.status === 'loading';
   const subscriber = loading ? undefined : subscribed;
   const name = state.status === 'authed' ? state.whoami.displayName : loading ? state.lastName : null;
@@ -51,7 +51,7 @@ export function PlayerScreen() {
     <SkyPage backTo="/" wide>
       {/* Left out of the prerendered page, which cannot know the player and would show a card of another height first. */}
       <div className={page} data-live>
-        {name ? <div className={wide}>{loading ? <PlayerName displayName={name} subscriber={subscriber} level={1} /> : <PseudonymCard displayName={name} subscriber={subscriber} level={1} onSave={rename} />}</div> : null}
+        {name ? <div className={wide}>{loading || !rename ? <PlayerName displayName={name} subscriber={subscriber} level={1} /> : <PseudonymCard displayName={name} subscriber={subscriber} level={1} onSave={rename} />}</div> : null}
         <div className={side}>
           {name ? (
             <PlayerStats {...{ puzzleRepository, soloEntriesStore, customPuzzles, progressSyncService }} />
