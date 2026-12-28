@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useRouteContext } from '@tanstack/react-router';
-import { User } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import { t } from '@/ui/i18n';
 import { button, primary } from '@/ui/page/pageStyles';
@@ -65,7 +64,7 @@ export function GuestCard({ level }: { readonly level: 1 | 2 }) {
         </div>
       </div>
       <button type="button" className={cx(button, primary, signIn)} onClick={() => setOpen(true)}>{t('player.signIn')}</button>
-      <SignInSheet open={open} authClient={authClient} onClose={() => setOpen(false)} icon={User} title={t('v2.signin.account.title')} description={t('v2.signin.account.description')} />
+      <SignInSheet open={open} authClient={authClient} onClose={() => setOpen(false)} title={t('v2.signin.account.title')} description={t('v2.signin.account.description')} />
     </section>
   );
 }
