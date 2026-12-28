@@ -1,5 +1,6 @@
 import { useState, type UIEvent } from 'react';
-import { css } from 'styled-system/css';
+import { css, cx } from 'styled-system/css';
+import { answers } from '@/ui/home/homeStyles';
 import { useKeptScroll } from '@/ui/lib/pageMoves';
 
 // No band behind the controls: it would cut the page in two. The page dissolves under them, and each gets its own ground.
@@ -14,7 +15,7 @@ export const floatingBar = css({
   },
   '&[data-scrolled=true]::before': { opacity: 1 },
 });
-export const floatingItem = css({ transition: 'background-color 160ms, box-shadow 160ms', _motionReduce: { transition: 'none' }, '[data-scrolled=true] &': ground });
+export const floatingItem = cx(answers, css({ '[data-scrolled=true] &': ground }));
 /** Words with no ground of their own leave instead of lying over the page. */
 export const leavesOnScroll = css({ transition: 'opacity 120ms, visibility 120ms', _motionReduce: { transition: 'none' }, '[data-scrolled=true] &': { opacity: 0, visibility: 'hidden' } });
 

@@ -3,7 +3,7 @@ import { ArrowsClockwise, Copy, Eye, EyeSlash, PencilSimple, ShareNetwork } from
 import { css, cx } from 'styled-system/css';
 import type { ConnectionState } from '@/application/game';
 import { MAX_PLAYERS, MAX_PSEUDONYM_LENGTH, seatOf, type Lobby, type PlayerId, type Pseudonym, type SessionId } from '@/domain/game';
-import { focusable } from '@/ui/home/homeStyles';
+import { focusable, sinks } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
 import { useCanNativeShare, type ShareInviteResult } from '@/ui/lib/shareInvite';
 import { button, errorText, field, pastWords, primary } from '@/ui/page/pageStyles';
@@ -122,7 +122,7 @@ export function SalonScreen({
       </div>
       <div className={codeRow}>
         <p className={code}>{codeRevealed ? lobby.code : '•'.repeat(lobby.code.length)}</p>
-        <button type="button" className={cx(iconButton, focusable)} onClick={() => setCodeRevealed((v) => !v)} aria-label={codeRevealed ? t('lobby.aria.hideCode') : t('lobby.aria.showCode')}>
+        <button type="button" className={cx(iconButton, focusable, sinks)} onClick={() => setCodeRevealed((v) => !v)} aria-label={codeRevealed ? t('lobby.aria.hideCode') : t('lobby.aria.showCode')}>
           {codeRevealed ? <EyeSlash size={21} weight="bold" aria-hidden="true" /> : <Eye size={21} weight="bold" aria-hidden="true" />}
         </button>
       </div>
@@ -181,7 +181,7 @@ export function SalonScreen({
                   </span>
                   {p === host ? <span className={hostBadge}>{t('v2.multiplayer.host.badge')}</span> : null}
                   {isSelf && !editing ? (
-                    <button type="button" className={cx(iconButton, focusable)} aria-label={t('v2.multiplayer.salon.changePseudo')} onClick={() => { setDraft(p.pseudonym); onClearPseudonymError?.(); setEditing(true); }}>
+                    <button type="button" className={cx(iconButton, focusable, sinks)} aria-label={t('v2.multiplayer.salon.changePseudo')} onClick={() => { setDraft(p.pseudonym); onClearPseudonymError?.(); setEditing(true); }}>
                       <PencilSimple size={20} weight="bold" aria-hidden="true" />
                     </button>
                   ) : null}

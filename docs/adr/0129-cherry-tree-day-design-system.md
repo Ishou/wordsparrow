@@ -139,6 +139,13 @@ link inside a text an underline. Only a real pointer hovers, so a tap leaves
 nothing behind. `focusable` in `homeStyles.ts` brings the veil and the focus ring
 together.
 
+"Nothing moves" is about the pointer; a press amends it. The veil is there at once, since a short tap would be
+over before one that fades in, and what has its own ground (`sinks`: a button, a
+card, a tile to choose) goes in to 97 % of its size. A line inside a card, a word
+that leads somewhere, the keys and the cells of a grid keep still. The finger
+does not lose what it holds: the touch area keeps its size. Under reduced motion
+only the veil answers.
+
 ### Rounded shapes under words
 
 With the same edge, a shape with rounded corners looks set back from the title
