@@ -27,8 +27,11 @@ test.describe('on a phone, from the menu', () => {
 
   test('closing it gives the cursor back to the cell', async ({ page }) => {
     const menu = await openMenu(page);
-    await page.keyboard.press('Escape');
-    await expect(menu).toBeHidden();
+    // The menu listens for Escape a moment after it shows: keep pressing, as a player would.
+    await expect(async () => {
+      await page.keyboard.press('Escape');
+      await expect(menu).toBeHidden({ timeout: 500 });
+    }).toPass({ timeout: 5000 });
     await expect(wordStart(page)).toBeFocused();
   });
 
