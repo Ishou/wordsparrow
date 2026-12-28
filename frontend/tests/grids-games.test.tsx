@@ -11,7 +11,7 @@ import { expectAxeClean } from '@/test/a11y';
 import { Toast, ToastProvider } from '@/ui/components/primitives';
 import { GameActions } from '@/ui/grids/GameActions';
 import { GameRow } from '@/ui/grids/GameRow';
-import { gameDay, gameDetail, gameName, sortGames } from '@/ui/grids/gamesModel';
+import { gameDay, gameDetail, gameName, sortGames, withOwnerSeated } from '@/ui/grids/gamesModel';
 import { shareOrCopyInviteUrl } from '@/ui/lib/shareInvite';
 
 const NOW = new Date('2026-12-28T15:00:00');
@@ -86,6 +86,14 @@ describe('the name and detail of a game', () => {
     const old = game({ state: 'COMPLETED', lastActivityAt: at('12-20') });
     const paused = game({ lastActivityAt: at('06-28') });
     expect(sortGames([recent, old, paused], NOW)).toEqual({ current: [paused], finished: [recent] });
+  });
+});
+
+describe('withOwnerSeated', () => {
+  it('names the owner of a game everybody left, and nobody else', () => {
+    expect(withOwnerSeated(game({ owned: true, players: [] }), 'Mésange').players).toEqual([{ pseudonym: 'Mésange', self: true }]);
+    expect(withOwnerSeated(game({ owned: false, players: [] }), 'Mésange').players).toEqual([]);
+    expect(withOwnerSeated(game({ owned: true, players: undefined }), 'Mésange').players).toBeUndefined();
   });
 });
 
