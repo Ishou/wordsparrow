@@ -8,6 +8,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 
 import { handlers } from '@/infrastructure/mocks/handlers';
@@ -15,6 +16,8 @@ import {
   __resetLobbyStore,
   BOT_PSEUDONYM,
   BOT_SESSION_ID,
+  getLobby,
+  updateLobby,
 } from '@/infrastructure/mocks/handlers/lobbyStore';
 
 // Contract test for the MSW lobby WebSocket handler. Drives the
@@ -30,6 +33,10 @@ import {
 const BASE = 'wss://game.test';
 const sessionId = '0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b';
 const pseudonym = 'Joueur 1234';
+
+// The preview `whoami` answers as this account by default.
+const account = { userId: '0190e3a4-7a2c-7c9e-8f1a-bbbbbbbbbbbb', displayName: 'Moineau 1' };
+const newcomerSessionId = '0190e3a4-7a2c-7c9e-8f1a-cccccccccccc';
 
 const server = setupServer(...handlers);
 
@@ -59,7 +66,10 @@ async function createLobbyAndConnect(): Promise<{
   });
   const body = (await create.json()) as { id: string };
   const lobbyId = body.id;
+  return { lobbyId, ...(await connect(lobbyId)) };
+}
 
+async function connect(lobbyId: string): Promise<{ socket: WebSocket; frames: unknown[] }> {
   const socket = new WebSocket(`${BASE}/v1/lobbies/${lobbyId}/ws`);
   const frames: unknown[] = [];
   socket.addEventListener('message', (event) => {
@@ -76,8 +86,19 @@ async function createLobbyAndConnect(): Promise<{
   });
   // Give the snapshot a microtask to land before the test inspects frames.
   await new Promise<void>((r) => setTimeout(r, 0));
-  return { lobbyId, socket, frames };
+  return { socket, frames };
 }
+
+// Frames are handled once the mock has verified the caller, so wait for the frame instead of a fixed delay.
+function waitForFrame(frames: readonly unknown[], type: string): Promise<Record<string, unknown>> {
+  return vi.waitFor(() => {
+    const frame = (frames as ReadonlyArray<Record<string, unknown>>).find((f) => f.type === type);
+    if (!frame) throw new Error(`no ${type} frame yet`);
+    return frame;
+  });
+}
+
+const send = (socket: WebSocket, frame: object): void => socket.send(JSON.stringify(frame));
 
 describe('MSW lobby WebSocket handler', () => {
   it('emits a lobbyState snapshot on connect', async () => {
@@ -91,17 +112,71 @@ describe('MSW lobby WebSocket handler', () => {
     socket.close();
   });
 
-  it('echoes the joining player back as playerJoined', async () => {
+  it('answers a seated player who joins again with a snapshot, not a playerJoined', async () => {
     const { socket, frames } = await createLobbyAndConnect();
-    socket.send(JSON.stringify({ type: 'joinLobby', sessionId, pseudonym }));
-    await new Promise<void>((r) => setTimeout(r, 5));
-    const joined = frames.find(
-      (f): f is { type: string; sessionId: string; pseudonym: string } =>
-        typeof f === 'object' && f !== null && (f as { type?: unknown }).type === 'playerJoined',
-    );
-    expect(joined).toBeDefined();
-    expect(joined?.sessionId).toBe(sessionId);
+    frames.length = 0;
+    send(socket, { type: 'joinLobby', sessionId, pseudonym });
+    const snapshot = await waitForFrame(frames, 'lobbyState');
+    expect(snapshot.players).toEqual([
+      expect.objectContaining({ playerId: account.userId, sessionId, pseudonym: account.displayName }),
+    ]);
+    expect(frames).toHaveLength(1);
     socket.close();
+  });
+
+  it.each([
+    { who: 'a guest', signedIn: false, playerId: newcomerSessionId, name: pseudonym },
+    { who: 'a signed-in player', signedIn: true, playerId: account.userId, name: account.displayName },
+  ])('seats $who under the right id and name, then credits their locks and rename to it', async ({ signedIn, playerId, name }) => {
+    const { lobbyId, socket: hostSocket } = await createLobbyAndConnect();
+    hostSocket.close();
+    // Someone else hosts: the caller is a newcomer with the code.
+    updateLobby(lobbyId, (lobby) => ({ ...lobby, ownerSessionId: BOT_SESSION_ID, players: [] }));
+    if (!signedIn) {
+      server.use(http.get('*/v1/auth/whoami', () => new HttpResponse(null, { status: 401 })));
+    }
+
+    const { socket, frames } = await connect(lobbyId);
+    const code = getLobby(lobbyId)?.code;
+    send(socket, { type: 'joinLobby', sessionId: newcomerSessionId, pseudonym, code });
+    expect(await waitForFrame(frames, 'playerJoined')).toMatchObject({
+      playerId,
+      sessionId: newcomerSessionId,
+      pseudonym: name,
+    });
+
+    send(socket, { type: 'renameSelf', newPseudonym: 'Merle 9' });
+    expect(await waitForFrame(frames, 'playerRenamed')).toMatchObject({
+      playerId,
+      sessionId: newcomerSessionId,
+    });
+    expect(getLobby(lobbyId)?.players[0]?.pseudonym).toBe('Merle 9');
+
+    send(socket, { type: 'startGame' });
+    ['D', 'E', 'M', 'O'].forEach((letter, i) =>
+      send(socket, { type: 'cellUpdate', row: 0, column: i + 1, letter }),
+    );
+    expect((await waitForFrame(frames, 'wordLocked')).lockedBy).toBe(playerId);
+    expect((await waitForFrame(frames, 'cellUpdated')).sessionId).toBe(newcomerSessionId);
+    socket.close();
+  });
+
+  it('lets the owner back in without a code after their seat was freed, but not another player', async () => {
+    const { lobbyId, socket: first } = await createLobbyAndConnect();
+    first.close();
+    updateLobby(lobbyId, (lobby) => ({ ...lobby, players: [] }));
+
+    const other = await connect(lobbyId);
+    send(other.socket, { type: 'joinLobby', sessionId: newcomerSessionId, pseudonym });
+    expect((await waitForFrame(other.frames, 'error')).errorType).toBe(
+      'https://bliss.example/errors/wrong-code',
+    );
+    other.socket.close();
+
+    const owner = await connect(lobbyId);
+    send(owner.socket, { type: 'joinLobby', sessionId, pseudonym });
+    expect((await waitForFrame(owner.frames, 'playerJoined')).playerId).toBe(account.userId);
+    owner.socket.close();
   });
 
   it('schedules a bot playerJoined ~3s after connect', async () => {
@@ -134,7 +209,7 @@ describe('MSW lobby WebSocket handler', () => {
     const { socket, frames } = await createLobbyAndConnect();
     frames.length = 0;
     socket.send(JSON.stringify({ type: 'setGridConfig', width: 7, height: 7 }));
-    await new Promise<void>((r) => setTimeout(r, 5));
+    await waitForFrame(frames, 'lobbyState');
     const snapshot = frames.find(
       (f): f is { type: string; gridConfig: { width: number; height: number } } =>
         typeof f === 'object' && f !== null &&
@@ -148,7 +223,7 @@ describe('MSW lobby WebSocket handler', () => {
     const { socket, frames } = await createLobbyAndConnect();
     frames.length = 0;
     socket.send(JSON.stringify({ type: 'startGame' }));
-    await new Promise<void>((r) => setTimeout(r, 5));
+    await waitForFrame(frames, 'gameStarted');
     const started = frames.find(
       (f): f is {
         type: string;
@@ -169,12 +244,12 @@ describe('MSW lobby WebSocket handler', () => {
     const { socket, frames } = await createLobbyAndConnect();
     // Need to go IN_PROGRESS first so cellEntries tracking is meaningful.
     socket.send(JSON.stringify({ type: 'startGame' }));
-    await new Promise<void>((r) => setTimeout(r, 5));
+    await waitForFrame(frames, 'gameStarted');
     frames.length = 0;
     socket.send(
       JSON.stringify({ type: 'cellUpdate', row: 0, column: 1, letter: 'A' }),
     );
-    await new Promise<void>((r) => setTimeout(r, 5));
+    await waitForFrame(frames, 'cellUpdated');
     const echoed = frames.find(
       (f): f is { type: string; row: number; column: number; letter: string; writtenAt: string } =>
         typeof f === 'object' && f !== null &&
