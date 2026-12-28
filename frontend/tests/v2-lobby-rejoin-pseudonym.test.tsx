@@ -192,7 +192,7 @@ beforeEach(() => { lobbyLoaderRetryPolicy.reset(); });
 afterEach(() => { vi.restoreAllMocks(); });
 
 describe('v2 /lobby/$lobbyId — local pseudonym survives a seatless rejoin snapshot', () => {
-  it('keeps « (toi) » on the roster and pre-fills the rename editor when the connect snapshot drops the local seat', async () => {
+  it('keeps « Toi » on the roster and pre-fills the rename editor when the connect snapshot drops the local seat', async () => {
     const gameClient = makeGameClient();
     const getLobby = vi.fn<LobbyClient['getLobby']>().mockResolvedValue(waitingLobby);
     const router = makeRouter(getLobby, gameClient);
@@ -200,7 +200,7 @@ describe('v2 /lobby/$lobbyId — local pseudonym survives a seatless rejoin snap
 
     await act(async () => { await goLobby(router); });
     // Sanity: the salon shows the local player before any snapshot churn.
-    expect(await screen.findByText('Renard 777 (toi)')).toBeTruthy();
+    expect((await screen.findByText('Renard 777')).parentElement).toHaveTextContent(/Toi/);
 
     // Connect-time replay: the pre-join snapshot lacks the local seat (grace freed it / authed seat-move not yet applied).
     act(() => {
@@ -216,7 +216,7 @@ describe('v2 /lobby/$lobbyId — local pseudonym survives a seatless rejoin snap
     });
 
     // The local pseudonym must still be shown (not blanked) while the join re-seat is in flight.
-    expect(screen.getByText('Renard 777 (toi)')).toBeTruthy();
+    expect((screen.getByText('Renard 777')).parentElement).toHaveTextContent(/Toi/);
     // And the rename editor pre-fills from the local identity, not an empty string.
     fireEvent.click(screen.getByRole('button', { name: 'Changer mon pseudo' }));
     const input = screen.getByLabelText('Ton pseudonyme') as HTMLInputElement;
@@ -230,7 +230,7 @@ describe('v2 /lobby/$lobbyId — local pseudonym survives a seatless rejoin snap
     renderRouter(router, authedAuthClient);
 
     await act(async () => { await goLobby(router); });
-    expect(await screen.findByText('Colin Compte (toi)')).toBeTruthy();
+    expect((await screen.findByText('Colin Compte')).parentElement).toHaveTextContent(/Toi/);
 
     // Connect-time replay drops the local seat while the authed account name differs from the local guest pseudonym.
     act(() => {
@@ -246,7 +246,7 @@ describe('v2 /lobby/$lobbyId — local pseudonym survives a seatless rejoin snap
     });
 
     // The synthesized fallback seat must carry the ACCOUNT name, never the local guest « Renard 777 ».
-    expect(await screen.findByText('Colin Compte (toi)')).toBeTruthy();
+    expect((await screen.findByText('Colin Compte')).parentElement).toHaveTextContent(/Toi/);
     expect(screen.queryByText(/Renard 777/)).toBeNull();
   });
 

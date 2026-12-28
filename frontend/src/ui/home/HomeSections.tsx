@@ -5,7 +5,7 @@ import { css, cx } from 'styled-system/css';
 import { t } from '@/ui/i18n';
 import { WeekStrip } from './WeekStrip';
 import type { StartedGrid } from './homeModel';
-import { focusable, pressable, sectionHead, sectionLink, sectionTitle } from './homeStyles';
+import { focusable, raised, sectionHead, sectionLink, sectionTitle, veil } from './homeStyles';
 import { StartedGridCard } from './StartedGridCard';
 import type { HomeModel } from './useHomeModel';
 
@@ -26,7 +26,7 @@ const accountTile = css({ display: 'flex', alignItems: 'center', justifyContent:
 const accountTitle = css({ display: 'block', fontSize: '16px', fontWeight: 'black', lineHeight: '22px' });
 const accountText = css({ display: 'block', fontSize: '13px', fontWeight: 'bold', lineHeight: '22px', color: 'ws.textMuted' });
 const howTo = css({ display: 'flex', justifyContent: 'center' });
-const howToLink = css({ lg: { flex: 1, justifyContent: 'space-between', padding: '18px 20px', borderRadius: '22px', bg: 'ws.surface', fontSize: '16px', boxShadow: 'wsCard' } });
+const howToLink = css({ lg: { _hover: { textDecoration: 'none' }, flex: 1, justifyContent: 'space-between', padding: '18px 20px', borderRadius: '22px', bg: 'ws.surface', fontSize: '16px', boxShadow: 'wsCard' } });
 const phoneOnly = css({ lg: { display: 'none' } });
 const SHOWN = 3;
 
@@ -93,7 +93,7 @@ export function PlayerSections({ model, games, onSignIn }: PlayerSectionsProps) 
 
 function AccountCard({ onSignIn }: { readonly onSignIn: () => void }) {
   return (
-    <button type="button" className={cx(accountCard, focusable, pressable)} onClick={onSignIn}>
+    <button type="button" className={cx(accountCard, focusable, raised)} onClick={onSignIn}>
       <span className={accountTile}><UserCircle size={25} weight="fill" aria-hidden="true" /></span>
       <span className={css({ flex: 1 })}>
         <span className={accountTitle}>{t('home.account.title')}</span>
@@ -108,7 +108,7 @@ export function VisitorSections({ onSignIn }: { readonly onSignIn: () => void })
   return (
     <div className={visitorMain}>
       <AccountCard onSignIn={onSignIn} />
-      <div className={howTo}><Link to="/aide" className={cx(sectionLink, howToLink)}>{t('home.howTo')}<Caret /></Link></div>
+      <div className={howTo}><Link to="/aide" className={cx(sectionLink, veil, raised, howToLink)}>{t('home.howTo')}<Caret /></Link></div>
     </div>
   );
 }

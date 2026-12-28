@@ -3,7 +3,7 @@ import { Link, type LinkProps } from '@tanstack/react-router';
 import { CaretRight, Hash, LockSimple, Ruler, UsersThree, type Icon } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import { t } from '@/ui/i18n';
-import { focusable, pressable, sectionHead, sectionTitle } from './homeStyles';
+import { focusable, raised, sectionHead, sectionTitle } from './homeStyles';
 
 const wrap = css({ order: 1 });
 const list = css({ display: 'flex', gap: '10px', lg: { gap: '14px' } });
@@ -57,7 +57,7 @@ export interface ModeCardsProps {
 }
 
 export function ModeCards({ multiplayer, onCustomLocked }: ModeCardsProps) {
-  const cls = cx(card, focusable, pressable);
+  const cls = cx(card, focusable, raised);
   const custom = <Face hue="custom" icon={Ruler} title={t('home.modes.custom')} short={t('home.modes.custom.short')} long={t('home.modes.custom.long')} locked={onCustomLocked !== undefined} />;
   return (
     <section className={wrap}>
