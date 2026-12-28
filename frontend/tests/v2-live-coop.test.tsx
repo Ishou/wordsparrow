@@ -241,6 +241,47 @@ describe('v2 LiveCoopScreen', () => {
     }
   });
 
+  describe('letters typed before the server answers', () => {
+    const cellsOf = (r: number) => [1, 2].map((column) => ({ row: r, column }));
+    const twoWords: Puzzle = {
+      ...puzzle,
+      height: 2,
+      cells: [0, 1].flatMap((r) => puzzle.cells.map((c) => ({ ...c, position: { row: r, col: c.position.col } }))),
+    };
+    const start = () => {
+      const view = renderScreen({ puzzle: twoWords });
+      act(() => letterInput(0, 1).focus());
+      return view;
+    };
+    const press = (letters: string) => [...letters].forEach((k) => fireEvent.keyDown(document.activeElement!, { key: k }));
+    const word = (r: number) => cellsOf(r).map((c) => letterInput(r, c.column).value).join('');
+    const reject = (positions: ReadonlyArray<{ row: number; column: number }>) =>
+      ({ type: 'wordRejected', positions, rejectedAt: '2026-06-27T15:31:00Z' }) as unknown as GameEvent;
+
+    it('go to the next word once the word locks, and only then to the others', () => {
+      const { rerenderScreen, props } = start();
+      press('ABC');
+      expect(props.onCellChange).toHaveBeenCalledTimes(2);
+      act(() => rerenderScreen({ puzzle: twoWords, lockedPositions: cellsOf(0).map((c) => ({ ...c, lockedBy: selfPlayerId })) }));
+      expect([word(0), word(1)]).toEqual(['AB', 'C']);
+      expect(props.onCellChange).toHaveBeenLastCalledWith(1, 1, 'C');
+    });
+
+    it('correct the last cell once the word is rejected', () => {
+      const { cellStream } = start();
+      press('AXB');
+      cellStream.dispatch(reject(cellsOf(0)));
+      expect(word(0)).toBe('AB');
+    });
+
+    it('keep waiting when only a word that crosses it is rejected', () => {
+      const { cellStream } = start();
+      press('ABC');
+      cellStream.dispatch(reject([{ row: 0, column: 2 }, { row: 1, column: 2 }]));
+      expect(word(0)).toBe('AB');
+    });
+  });
+
   it('does not celebrate already-locked cells on initial hydration (rejoin)', () => {
     // A board mounted with a pre-locked cell (coop rejoin) must not flash the beat.
     renderScreen({ lockedPositions: [{ row: 0, column: 1, lockedBy: peerPlayerId }] });
