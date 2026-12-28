@@ -1,0 +1,30 @@
+import { act, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useNotice } from '@/ui/play/useNotice';
+
+function Page() {
+  const { notice, say: tell } = useNotice();
+  return <>{notice}<button type="button" onClick={() => tell('Encore')}>dire</button></>;
+}
+
+afterEach(() => vi.useRealTimers());
+
+describe('a few words to the player', () => {
+  it('are read out again when the same ones are said twice in a row', () => {
+    render(<Page />);
+    const tell = () => act(() => screen.getByRole('button').click());
+    tell();
+    const first = screen.getByText('Encore');
+    tell();
+    expect(screen.getByText('Encore')).not.toBe(first);
+  });
+
+  it('go away by themselves', () => {
+    vi.useFakeTimers();
+    render(<Page />);
+    act(() => screen.getByRole('button').click());
+    act(() => { vi.advanceTimersByTime(2200); });
+    act(() => { vi.advanceTimersByTime(200); });
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+});

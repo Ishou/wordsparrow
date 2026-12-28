@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { Puzzle } from '@/domain';
 import { AnnouncerProvider } from '@/ui/components/a11y/Announcer';
 import { PuzzleBoard, type PuzzleBoardHandle } from '@/ui/components/grid/PuzzleBoard';
-import { useGridNavigation } from '@/ui/components/grid/useGridNavigation';
+import { useGridNavigation, type GridNavigation } from '@/ui/components/grid/useGridNavigation';
 import { forgetAnimations, recordAnimations, type Played } from './fixtures/animations';
 
 const PUZZLE: Puzzle = {
@@ -16,12 +16,14 @@ const PUZZLE: Puzzle = {
 };
 const LOCKED: ReadonlySet<string> = new Set(['1,2']);
 
+const remote: { write?: GridNavigation['applyRemoteCellUpdate'] } = {};
 function Game() {
   const board = useRef<PuzzleBoardHandle>(null);
   const nav = useGridNavigation(PUZZLE, {
     onCellChange: (row, col, letter) => board.current?.wrote(row, col, letter),
     isCellValidated: (row, col) => LOCKED.has(`${row},${col}`),
   });
+  remote.write = nav.applyRemoteCellUpdate;
   return <PuzzleBoard ref={board} puzzle={PUZZLE} nav={nav} validatedPositions={LOCKED} entryAt={new Map()} />;
 }
 
@@ -74,7 +76,8 @@ describe('the grid answers the player', () => {
 
   it('does not move a cell for a letter written by someone else', () => {
     const played = open();
-    act(() => { input(0, 3).value = 'X'; });
+    act(() => remote.write!(0, 3, 'X'));
+    expect(input(0, 3).value).toBe('X');
     expect(played).toEqual([]);
   });
 
@@ -181,6 +184,18 @@ describe('« Vérifier »', () => {
     expect(startAt(played, '2,3')).toBeGreaterThan(startAt(played, '1,3'));
     expect(input(2, 3)).toBeInvalid();
     expect(input(1, 3)).toBeValid();
+  });
+
+  it('keeps a wrong letter in its colour when its word is chosen', () => {
+    const played = recordAnimations();
+    render(<AnnouncerProvider><Crossing /></AnnouncerProvider>);
+    cross.check([], ['0,3', '2,3']);
+    press(1, 1);
+    played.length = 0;
+    press(0, 3);
+    const laid = (key: string) => played.find((p) => placeOf(p) === key)!.element.className;
+    expect(laid('2,3')).toContain('cellWrong');
+    expect(laid('1,3')).not.toContain('cellWrong');
   });
 
   it('does not take the next word for its answer when nothing was right', () => {

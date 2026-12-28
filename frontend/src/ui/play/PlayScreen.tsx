@@ -35,6 +35,7 @@ import { useSoloGridAnalytics } from './useSoloGridAnalytics';
 import { useGridSounds } from './useGridSounds';
 import { AssistButton } from './AssistButton';
 import { clueCard } from './clueCardModel';
+import { clueOnShow, nextCell } from './clueOnShow';
 import { PlayLayout } from './PlayLayout';
 import { TimeLabel } from './TimeLabel';
 import { formatClock } from '@/ui/lib/formatClock';
@@ -342,22 +343,11 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   const displayOrdinal = clueOrdinal >= 0 ? clueOrdinal : lastOrdinal;
   const displayClue = orderedClues[displayOrdinal];
 
-  // Step clues: focused delegates to cycleClue; unfocused continues from the shown clue.
-  const stepClue = useCallback(
-    (dir: 1 | -1) => {
-      advance.markJump(dir);
-      if (nav.localCursor) {
-        nav.cycleClue(dir);
-        return;
-      }
-      const n = orderedClues.length;
-      if (n === 0) return;
-      const target = orderedClues[((displayOrdinal + dir) % n + n) % n];
-      const cell = target.cells.find((p) => !validatedRef.current.has(posKey(p.row, p.col))) ?? target.cells[0];
-      inputAt(cell.row, cell.col)?.focus();
-    },
-    [nav, orderedClues, displayOrdinal, advance],
-  );
+  const { stepClue, typeLetter } = clueOnShow(nav, orderedClues, displayOrdinal);
+  const jumpToClue = (dir: 1 | -1) => {
+    advance.markJump(dir);
+    stepClue(dir);
+  };
 
   // step-back is baked into eraseLetter; no focus nudge needed here.
   const playBackspace = useCallback(() => {
@@ -388,14 +378,14 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   const didAutoFocusRef = useRef(false);
   useEffect(() => {
     if (didAutoFocusRef.current || won || !lockedLoaded || touchPrimary) return;
-    const cl = [displayClue, ...orderedClues].find((c) => c?.cells.some((p) => !validatedPositions.has(posKey(p.row, p.col))));
-    const target = cl?.cells.find((p) => !validatedPositions.has(posKey(p.row, p.col)));
+    const cl = [displayClue, ...orderedClues].find((c) => c && nextCell(nav, c));
+    const target = cl && nextCell(nav, cl);
     if (!cl || !target) return;
     didAutoFocusRef.current = true;
     inputAt(target.row, target.col)?.focus();
     // Toggle direction when the auto-focused clue is vertical (hook starts at 'across').
     if (!cl.across) nav.toggleDirection();
-  }, [displayClue, orderedClues, validatedPositions, won, lockedLoaded, nav, touchPrimary]);
+  }, [displayClue, orderedClues, won, lockedLoaded, nav, touchPrimary]);
 
   const timeLabel = formatClock(seconds);
 
@@ -463,6 +453,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
       info={assistGate ? assistGate.title : t('play.verify.info')}
       onActivate={requestVerify}
       disabled={assistGate != null || verification.pending || validation.pending}
+      busy={verification.pending || validation.pending}
       cooling={(secondsToVerify ?? 0) > 0}
       cooldown={{
         visible: secondsToVerify !== null,
@@ -481,6 +472,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
       info={assistGate ? assistGate.title : t('play.hint.info')}
       onActivate={requestHint}
       disabled={assistGate != null || hint.pending || validation.pending}
+      busy={hint.pending || validation.pending}
       cooling={hint.exhausted && (hint.secondsUntilNextHint ?? 0) > 0}
       cooldown={{
         visible: hint.hintsRemaining < puzzle.hintsAllowed && hint.secondsUntilNextHint !== null,
@@ -503,7 +495,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
       onBack={goBack}
       soundStore={soundStore}
       report={{ client: surveyClient, surface: reportSurface, puzzleId: puzzle.id }}
-      clue={displayClue ? clueCard(displayClue, nav, () => stepClue(-1), () => stepClue(1)) : undefined}
+      clue={displayClue ? clueCard(displayClue, nav, () => jumpToClue(-1), () => jumpToClue(1)) : undefined}
       assist={assist}
       zoom={view.single ? undefined : { whole: view.whole, onToggle: () => boardRef.current?.toggleZoom() }}
       messages={
@@ -515,7 +507,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
         ) : null
       }
       notice={notice}
-      keys={won ? undefined : { onLetter: (l) => nav.enterLetter(l), onBackspace: playBackspace }}
+      keys={won ? undefined : { onLetter: typeLetter, onBackspace: playBackspace }}
       results={
         won ? (
           <Button variant="secondary" className={resultsBtn} onClick={() => setWinDismissed(false)}>

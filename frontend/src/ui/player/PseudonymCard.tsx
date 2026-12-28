@@ -17,8 +17,9 @@ export interface PseudonymCardProps extends PlayerNameProps {
 }
 
 /** The player's name, changed in place. */
-export function PseudonymCard({ displayName, subscriber, level, onSave }: PseudonymCardProps) {
+export function PseudonymCard({ displayName, subscriber, waited, level, onSave }: PseudonymCardProps) {
   const [draft, setDraft] = useState<string | null>(null);
+  const [edited, setEdited] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -32,6 +33,10 @@ export function PseudonymCard({ displayName, subscriber, level, onSave }: Pseudo
     wasEditing.current = editing;
   }, [editing]);
 
+  const open = () => {
+    setDraft(displayName);
+    setEdited(true);
+  };
   const close = () => {
     if (saving) return;
     setDraft(null);
@@ -56,8 +61,8 @@ export function PseudonymCard({ displayName, subscriber, level, onSave }: Pseudo
   if (!editing) {
     return (
       <section className={line}>
-        <PlayerName displayName={displayName} subscriber={subscriber} level={level} />
-        <button ref={pencil} type="button" className={cx(roundButton, focusable)} onClick={() => setDraft(displayName)} aria-label={t('v2.compte.aria.editPseudonym')}>
+        <PlayerName displayName={displayName} subscriber={subscriber} waited={waited && !edited} level={level} />
+        <button ref={pencil} type="button" className={cx(roundButton, focusable)} onClick={open} aria-label={t('v2.compte.aria.editPseudonym')}>
           <PencilSimple size={21} weight="bold" aria-hidden="true" />
         </button>
       </section>

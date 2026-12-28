@@ -20,6 +20,7 @@ const former = {
   word: css({ bg: 'ws.actionSoft', boxShadow: 'inset 0 -2.5px 0 token(colors.ws.cellWordEdge)' }),
   plain: css({ bg: 'ws.cell', boxShadow: 'inset 0 -2.5px 0 token(colors.ws.cellEdge)' }),
   solved: css({ bg: 'ws.cellSolved', boxShadow: 'inset 0 -2.5px 0 token(colors.ws.cellSolvedEdge)' }),
+  wrong: css({ bg: 'ws.cellWrong', boxShadow: 'inset 0 -2.5px 0 token(colors.ws.cellWrongEdge)' }),
   seat: css({ bg: 'var(--player-color)', boxShadow: 'inset 0 -2.5px 0 rgba(33,75,64,0.28)' }),
 };
 // A wrong letter keeps its ink until the pass reaches it.
@@ -84,7 +85,7 @@ export function useBoardMotion(boardRef: RefObject<HTMLElement | null>, { allClu
       const key = posKey(row, col);
       const face = inputOf(row, col)?.parentElement?.querySelector('[data-cell-state]');
       if (key === cursor || !face) return;
-      const look = !isCellValidated(row, col) ? former.plain : seatAt?.has(key) ? former.seat : former.solved;
+      const look = face.querySelector('[data-cross]') ? former.wrong : !isCellValidated(row, col) ? former.plain : seatAt?.has(key) ? former.seat : former.solved;
       playAndRemove(face, decoration(cx(over, look)), FADE_OUT, { duration: 'geste', delayMs: i * step });
     });
   }, [inputOf, isCellValidated, seatAt]);
@@ -103,7 +104,7 @@ export function useBoardMotion(boardRef: RefObject<HTMLElement | null>, { allClu
     const duration = mine ? 'geste' : 'passage';
     playAndRemove(face, decoration(cx(over, look)), FADE_OUT, { duration, delayMs, easing: 'linear' });
     play(face.querySelector('[data-cross]'), 'cross', FADE_IN, { duration, delayMs });
-    play(face.querySelector('[data-leaf]'), 'leaf', mine ? LEAF : FADE_IN, { duration: 'passage', delayMs, easing: mine ? 'rebond' : 'linear' });
+    play(face.querySelector('[data-leaf]'), 'leaf', mine ? LEAF : FADE_IN, { duration: 'passage', delayMs, easing: mine ? 'arrive' : 'linear' });
   }, [cellAt, currentClue]);
 
   const found = useCallback((added: ReadonlySet<string>, validated: ReadonlySet<string>, mine: boolean) => {
@@ -155,7 +156,7 @@ export function useBoardMotion(boardRef: RefObject<HTMLElement | null>, { allClu
       const delayMs = (rank(key) - first) * step;
       turn(key, delayMs);
       const { input } = cellAt(key);
-      play(input, 'letter', [{ transform: 'none' }, { transform: WRONG_LEAN }], { duration: 'passage', easing: 'rebond', delayMs });
+      play(input, 'letter', [{ transform: 'none' }, { transform: WRONG_LEAN }], { duration: 'passage', delayMs });
       if (input !== document.activeElement) play(input, 'ink', [{ color: INK }, { color: INK }], { duration: 'geste', delayMs });
     }
   }, [cellAt, turn]);

@@ -449,7 +449,8 @@ export default defineConfig({
       },
       // A finished grid: the screen fades in and its flowers open once.
       wsFade: { from: { opacity: '0' }, to: { opacity: '1' } },
-      wsFadeOut: { from: { opacity: '1' }, to: { opacity: '0' } },
+      wsFadeOut: { from: { opacity: 'var(--lit-from, 1)' }, to: { opacity: '0' } },
+      wsPageIn: { from: { transform: 'translateX(28px)', opacity: '0.4' } },
       wsSpin: { from: { transform: 'rotate(0deg)' }, to: { transform: 'rotate(360deg)' } },
       wsFlowerOpen: {
         '0%': { transform: 'scale(0) rotate(-40deg)' },
@@ -464,15 +465,16 @@ export default defineConfig({
       wsBackdrop: { to: { transform: 'translateY(-360px)' } },
       // The sun is gone before the first words reach it.
       wsFarAway: { '3%': { opacity: '1' }, '14%': { opacity: '0' }, '100%': { opacity: '0', transform: 'translateY(-140px)' } },
-      // Bottom sheet exit: slides back down to the bottom edge (mirror of wsSheetUp).
+      // Bottom sheet exit: slides down from where the finger left it.
       wsSheetDown: {
-        from: { transform: 'translateY(0)', opacity: '1' },
+        from: { transform: 'translateY(var(--pull-from, 0px))', opacity: '1' },
         to: { transform: 'translateY(100%)', opacity: '0' },
       },
-      wsShimmer: {
-        '0%': { transform: 'translateX(-100%)' },
-        '100%': { transform: 'translateX(100%)' },
-      },
+      // A shape kept for what is still to come; it goes back to its own opacity at both ends.
+      wsBreathe: { '50%': { opacity: 'var(--breath, 0.55)' } },
+      wsAppear: { from: { opacity: '0' } },
+      wsMessageUp: { from: { transform: 'translateY(16px)', opacity: '0' } },
+      wsMessageDown: { to: { transform: 'translateY(16px)', opacity: '0' } },
       // Typing-presence dot: a soft opacity pulse while a peer is typing.
       wsPulse: {
         '0%, 100%': { opacity: '1' },

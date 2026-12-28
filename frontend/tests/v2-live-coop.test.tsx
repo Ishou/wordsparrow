@@ -287,6 +287,14 @@ describe('v2 LiveCoopScreen', () => {
       expect(screen.getByText('Pas encore ce mot-là')).toBeTruthy();
     });
 
+    it('say nothing to the player whose letter was not the last one of the wrong word', () => {
+      const { cellStream } = start();
+      press('A');
+      act(() => cellStream.dispatch({ type: 'cellUpdated', sessionId: peerId, row: 0, column: 2, letter: 'X' } as GameEvent));
+      act(() => cellStream.dispatch(reject(cellsOf(0))));
+      expect(screen.queryByText('Pas encore ce mot-là')).toBeNull();
+    });
+
     it('keep waiting when only a word that crosses it is rejected', () => {
       const { cellStream } = start();
       press('ABC');

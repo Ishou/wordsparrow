@@ -1,4 +1,5 @@
 import { createRouter } from '@tanstack/react-router';
+import { watchPages } from './lib/pageMoves';
 import type { AppRouterContext } from './routes/__root';
 import { Route as RootRoute } from './routes/__root';
 import { Route as AppLayoutRoute } from './routes/app-layout';
@@ -81,7 +82,9 @@ export function createAppRouter({ context, multiplayer, emailAuth }: CreateAppRo
     SignalementsRoute,
     SignalementsHistoriqueRoute,
   ]);
-  return createRouter({ routeTree, context });
+  const router = createRouter({ routeTree, context });
+  watchPages(router);
+  return router;
 }
 export type AppRouter = ReturnType<typeof createAppRouter>;
 

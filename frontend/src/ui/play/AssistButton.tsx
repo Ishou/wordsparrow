@@ -25,6 +25,8 @@ export interface AssistButtonProps {
   /** What it does, or why it cannot be used. */
   readonly info: string;
   readonly disabled: boolean;
+  /** Disabled only until the server has answered. */
+  readonly busy?: boolean;
   /** Nothing to press until the wait is over: the time left takes the button's place. */
   readonly cooling: boolean;
   readonly cooldown: AssistCooldownProps;
@@ -32,14 +34,14 @@ export interface AssistButtonProps {
 }
 
 /** The one piece of help a grid offers. */
-export function AssistButton({ icon, label, ariaLabel, info, disabled, cooling, cooldown, onActivate }: AssistButtonProps) {
+export function AssistButton({ icon, label, ariaLabel, info, disabled, busy, cooling, cooldown, onActivate }: AssistButtonProps) {
   const lastCell = useLastCell();
   const touch = useTouchPrimary();
   const isDesktop = useIsDesktop();
   const iconRef = useRef<HTMLSpanElement>(null);
   const wasCooling = useRef(cooling);
   useEffect(() => {
-    if (wasCooling.current && !cooling) play(iconRef.current, 'back', [{ transform: 'scale(0.5)' }, { transform: 'none' }], { duration: 'eclosion', easing: 'rebond' });
+    if (wasCooling.current && !cooling) play(iconRef.current, 'back', [{ transform: 'scale(0.5)' }, { transform: 'none' }], { duration: 'eclosion' });
     wasCooling.current = cooling;
   }, [cooling]);
   // The button may give way to the wait: the cursor goes back to the grid rather than nowhere.
@@ -50,7 +52,7 @@ export function AssistButton({ icon, label, ariaLabel, info, disabled, cooling, 
   return (
     <div className={slot} data-tour="assist">
       {cooling ? null : (
-        <InfoPopover info={info} onActivate={activate} disabled={disabled}>
+        <InfoPopover info={info} onActivate={activate} disabled={disabled} busy={busy}>
           <button type="button" className={cx(pill, ready, isDesktop ? solid : glass, focusable)} aria-label={ariaLabel} onMouseDown={(e) => e.preventDefault()}><span ref={iconRef} className={iconBox}>{icon}</span>{label}</button>
         </InfoPopover>
       )}

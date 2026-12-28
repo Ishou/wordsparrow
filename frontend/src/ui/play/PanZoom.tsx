@@ -87,6 +87,8 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
   const view = useRef<BoardView | null>(null);
   const paintedScale = useRef(0);
   const word = useRef(openOn);
+  const openOnRef = useRef(openOn);
+  openOnRef.current = openOn;
   // Until a first move, a change of size opens the grid again; until the player picks a scale, it picks one for them.
   const touched = useRef(false);
   const scaleChosen = useRef(false);
@@ -205,7 +207,7 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
     if (lastBoard.current.columns !== board.columns || lastBoard.current.rows !== board.rows) {
       touched.current = false;
       scaleChosen.current = false;
-      word.current = undefined;
+      word.current = openOnRef.current;
     }
     lastBoard.current = board;
     const fit = () => {
