@@ -1,56 +1,61 @@
-// Regression: the menu-sheet Back-dismiss sentinel must not undo a forward navigation (cold-client bounce bug).
 import { expect, test, type Page } from '@playwright/test';
 
-async function openMenu(page: Page) {
-  // The grid's page is the last with a menu; its first cell takes the focus on arrival, which would close a menu opened before.
-  await page.goto('/play');
-  await expect(page.getByRole('textbox').and(page.locator(':focus'))).toBeVisible();
-  // The button has another name on a phone.
-  await page.getByRole('button', { name: /^(Ouvrir le menu|Réglages)$/ }).click();
-}
+import { openGrid, PHONE, tapCell, wordStart } from './lib/play';
 
-test.beforeEach(async ({ page }) => {
-  // Skip the first-run SoloTour so the menu button is reachable.
-  await page.addInitScript(() => {
-    window.localStorage.setItem('wordsparrow.tour.seen', 'true');
+const reportSheet = (page: Page) => page.getByRole('dialog', { name: 'Signaler cette définition' });
+
+test.describe('on a phone, from the menu', () => {
+  test.use(PHONE);
+
+  async function openMenu(page: Page) {
+    await openGrid(page);
+    await tapCell(wordStart(page));
+    await page.getByRole('button', { name: 'Options de la grille' }).click();
+    const menu = page.getByRole('dialog', { name: 'Options de la grille' });
+    await expect(menu).toBeVisible();
+    return menu;
+  }
+
+  test('Aide opens, and Back returns to the grid', async ({ page }) => {
+    const menu = await openMenu(page);
+    await menu.getByRole('link', { name: 'Aide' }).click();
+    await expect(page).toHaveURL(/\/aide$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/play$/);
+    await expect(wordStart(page)).toBeVisible();
+  });
+
+  test('closing it gives the cursor back to the cell', async ({ page }) => {
+    const menu = await openMenu(page);
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await expect(wordStart(page)).toBeFocused();
+  });
+
+  test('Signaler opens the report', async ({ page }) => {
+    const menu = await openMenu(page);
+    await menu.getByRole('button', { name: /^Signaler/ }).click();
+    await expect(menu).toBeHidden();
+    await expect(reportSheet(page)).toBeVisible();
   });
 });
 
-test('menu → Réglages lands on /reglages, not back on the page it was opened from', async ({ page }) => {
-  await openMenu(page);
-  await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Réglages' }).click();
-  await expect(page).toHaveURL(/\/reglages$/);
-  await expect(page.getByRole('heading', { level: 2, name: 'Réglages' })).toBeVisible();
-});
+test.describe('on a computer, beside the grid', () => {
+  test.skip(({ isMobile }) => isMobile, 'a phone has the menu instead');
 
-test('menu → Mon compte lands on /compte, not back on the page it was opened from', async ({ page }) => {
-  await openMenu(page);
-  await page.getByRole('dialog', { name: 'Menu' }).getByRole('link').first().click();
-  await expect(page).toHaveURL(/\/compte$/);
-});
-
-test('browser Back closes the menu without leaving the page', async ({ page }) => {
-  await openMenu(page);
-  const menu = page.getByRole('dialog', { name: 'Menu' });
-  await expect(menu).toBeVisible();
-  await page.goBack();
-  await expect(page).toHaveURL(/\/play$/);
-  await expect(menu).toBeHidden();
-});
-
-test('the guest header lines up with the other menu rows', async ({ page }) => {
-  // The mock API always answers as signed in, from a service worker that page.route can't override.
-  await page.addInitScript(() => {
-    const realFetch = window.fetch;
-    window.fetch = (input, init) =>
-      (input instanceof Request ? input.url : String(input)).endsWith('/v1/auth/whoami')
-        ? Promise.resolve(new Response(null, { status: 401 }))
-        : realFetch(input, init);
+  test('Aide opens, and Back returns to the grid', async ({ page }) => {
+    await openGrid(page);
+    await page.getByRole('main').getByRole('link', { name: 'Aide' }).click();
+    await expect(page).toHaveURL(/\/aide$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/play$/);
+    await expect(wordStart(page)).toBeVisible();
   });
-  await openMenu(page);
-  const menu = page.getByRole('dialog', { name: 'Menu' });
-  const guest = menu.getByRole('button', { name: 'Invité' });
-  const row = menu.getByRole('button', { name: 'Réglages' });
-  await expect(guest).toHaveCSS('text-align', 'left');
-  expect((await guest.boundingBox())?.width).toBe((await row.boundingBox())?.width);
+
+  test('Signaler opens the report', async ({ page }) => {
+    await openGrid(page);
+    await tapCell(wordStart(page));
+    await page.getByRole('button', { name: 'Signaler', exact: true }).click();
+    await expect(reportSheet(page)).toBeVisible();
+  });
 });
