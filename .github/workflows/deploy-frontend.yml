@@ -34,7 +34,8 @@ on:
 
 # A second push to the same branch cancels the in-flight deploy of that
 # branch — the newer commit wins. `cancel-in-progress` is safe here
-# because Cloudflare's deploy is idempotent on the directory contents.
+# because Cloudflare's deploy is idempotent on the directory contents and
+# the site is kept for the next run before it is published.
 concurrency:
   group: deploy-frontend-${{ github.ref }}
   cancel-in-progress: true
@@ -45,6 +46,8 @@ permissions:
   pull-requests: write
   # github-script registers the preview URL as a GitHub deployment environment.
   deployments: write
+  # Main deploys read back the site the previous one put online.
+  actions: read
 
 jobs:
   deploy:
@@ -119,6 +122,52 @@ jobs:
             404) pnpm exec wrangler deploy ;;
             *) echo "::error::Unexpected HTTP $status checking Worker existence"; exit 1 ;;
           esac
+
+      - name: Fetch the site now online
+        id: live
+        if: ${{ github.event_name != 'pull_request' }}
+        # Without it (first run, expired artifact) the deploy still goes out, in one step as before.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=live-site&per_page=100" --jq '[.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id)] | max_by(.created_at) | .id // empty')"
+          if [ -z "$id" ]; then echo "No live site kept yet"; exit 0; fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/live-site.zip"
+          unzip -q "$RUNNER_TEMP/live-site.zip" -d frontend/live-site
+          cd frontend
+          node --experimental-strip-types scripts/spread-deploy.ts first live-site dist
+          echo "found=true" >> "$GITHUB_OUTPUT"
+
+      - name: Send the new assets out under the pages now online
+        # A page of the new version must never reach a server that lacks its files (ADR-0090).
+        if: ${{ steps.live.outputs.found == 'true' }}
+        continue-on-error: true
+        uses: cloudflare/wrangler-action@ebbaa1584979971c8614a24965b4405ff95890e0 # v4.0.0
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: frontend
+          command: deploy --assets live-site
+
+      - name: Let them reach every server, then keep the replaced assets
+        if: ${{ steps.live.outputs.found == 'true' }}
+        continue-on-error: true
+        working-directory: frontend
+        run: |
+          sleep 60
+          node --experimental-strip-types scripts/spread-deploy.ts then live-site dist
+
+      - name: Keep this site for the next deploy
+        # Before the publish: a run cancelled in between must not leave the next one an older site to put back (ADR-0090).
+        if: ${{ github.event_name != 'pull_request' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: live-site
+          path: frontend/dist
+          retention-days: 14
+          # A re-run finds the artifact of the attempt before.
+          overwrite: true
 
       - name: Publish to Cloudflare Workers
         id: publish

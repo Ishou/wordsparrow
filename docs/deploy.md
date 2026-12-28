@@ -16,7 +16,7 @@ and ADR-0009.
 
 `.github/workflows/deploy-frontend.yml` builds `frontend/` on push to `main`
 (production: `wrangler deploy` of the assets-only Worker
-`wordsparrow-frontend`, custom domains applied from `frontend/wrangler.jsonc`)
+`wordsparrow-frontend`, twice, so that no page misses its files (ADR-0090), custom domains applied from `frontend/wrangler.jsonc`)
 or on any PR (preview: `wrangler versions upload`, preview URL posted as a
 sticky PR comment). A manual `workflow_dispatch` with `legacy_redirect=true`
 publishes the 301 stub to the grace-period Pages project. Cloudflare itself
