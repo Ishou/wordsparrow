@@ -26,6 +26,8 @@ export interface AdvanceOnValidation {
   readonly onBeatComplete: () => void;
   // Signal a Tab/cycle move (jump) before its validation lands, so the firewall steps to the next clue.
   readonly markJump: (dir: 1 | -1) => void;
+  // Whether the cursor is on its way out of a word another player completed; to read before this hook's effect, in a layout effect.
+  readonly movedByOther: () => boolean;
 }
 
 // Shared focus-advance firewall: derives "just validated this tick" from a diff of `validatedPositions`, so solo (client validate) and coop (server `wordLocked`) share one advance-to-next-word path.
@@ -59,6 +61,9 @@ export function useAdvanceOnValidation({
   ownLocksRef.current = ownLocks;
   // Another player's word may lock while this one is still typing it: that advance waits here for the end of the beat.
   const pendingAdvanceRef = useRef<(() => void) | null>(null);
+  // Holds along the whole walk over words already solved.
+  const movedByOtherRef = useRef(false);
+  const movedByOther = useCallback(() => movedByOtherRef.current, []);
   // Previous validation set — its diff yields the cells that just validated this tick.
   const prevValidatedRef = useRef<ReadonlySet<string>>(validatedPositions);
 
@@ -99,6 +104,7 @@ export function useAdvanceOnValidation({
     jumpPendingRef.current = true;
   }, []);
   const prevFocusRef = useRef<Position | null>(null);
+  const prevDirRef = useRef(fDir);
   useEffect(() => {
     const wasJump = jumpPendingRef.current;
     jumpPendingRef.current = false;
@@ -109,6 +115,9 @@ export function useAdvanceOnValidation({
     prevFocusRef.current = cur;
     const moved = cur?.row !== prev?.row || cur?.col !== prev?.col;
     if (moved) pendingAdvanceRef.current = null;
+    const byOther = movedByOtherRef.current;
+    if (moved || prevDirRef.current !== fDir) movedByOtherRef.current = false;
+    prevDirRef.current = fDir;
     if (!cur || !validatedPositions.has(posKey(cur.row, cur.col))) return;
     const adjacent = !wasJump && !!prev && Math.abs(cur.row - prev.row) + Math.abs(cur.col - prev.col) === 1;
     // Only advance if the WHOLE current word is solved; partial or wrong keeps focus.
@@ -132,12 +141,13 @@ export function useAdvanceOnValidation({
     } else if (!adjacent && !completed && fullySolved) {
       // The last word locks before `completed` in coop: with nowhere left to go, cycling would never end.
       if (cluesRef.current.every((clue) => clue.cells.every((c) => validatedPositions.has(posKey(c.position.row, c.position.col))))) return;
+      const theirs = justValidated ? ownLocksRef.current !== undefined && !justLocked.some((k) => ownLocksRef.current!.has(k)) : byOther;
       const advance = () => {
         jumpPendingRef.current = true;
+        movedByOtherRef.current = theirs;
         cycleClueRef.current(tabDirRef.current);
       };
-      const own = ownLocksRef.current;
-      if (justValidated && own && !justLocked.some((k) => own.has(k))) {
+      if (justValidated && theirs) {
         pendingAdvanceRef.current = advance;
         return;
       }
@@ -145,5 +155,5 @@ export function useAdvanceOnValidation({
     }
   }, [fRow, fCol, fDir, validatedPositions, findNextEditable, completed]);
 
-  return { onBeatComplete, markJump };
+  return { onBeatComplete, markJump, movedByOther };
 }

@@ -118,8 +118,6 @@ export function LiveCoopScreen({
 
   const letterCount = useMemo(() => puzzle.cells.filter((c) => c.kind === 'letter').length, [puzzle]);
 
-  const ownPlayer = players.find((p) => p.playerId === currentPlayerId);
-  const ownSeat = ownPlayer && seatOf(players, ownPlayer);
   const seatAt = useMemo<ReadonlyMap<string, number>>(() => {
     const seats = new Map(players.map((p) => [p.playerId, seatOf(players, p)]));
     const m = new Map<string, number>();
@@ -317,7 +315,7 @@ export function LiveCoopScreen({
           nav={nav}
           validatedPositions={validatedPositions}
           seatAt={seatAt}
-          ownSeat={ownSeat}
+          movedByOther={advance.movedByOther}
           validatingPositions={validating}
           rejectingPositions={rejecting}
           entryAt={entryAt}
