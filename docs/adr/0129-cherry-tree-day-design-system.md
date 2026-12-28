@@ -180,6 +180,9 @@ them and never writes its own.
   becomes 1 ms, not 0, so that the end of an animation is still announced to the
   code that waits for it. A loop has to be stopped by its own style instead,
   since at 1 ms it would flicker.
+- A question over the page is a `Sheet`, everywhere. The finger pulls it down by
+  its head, and it leaves from where the finger let it go; its words scroll
+  without moving it. On a computer it is a window in the middle.
 
 ### 6. The home page is the hub
 
