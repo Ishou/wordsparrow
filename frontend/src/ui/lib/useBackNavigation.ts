@@ -20,6 +20,6 @@ export function useGoBack(): () => void {
   const canGoBack = useCanGoBack();
   return () => {
     if (canGoBack) router.history.back();
-    else void navigate({ to: '/' });
+    else void navigate({ to: '/', replace: true });
   };
 }

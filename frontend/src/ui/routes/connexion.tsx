@@ -1,4 +1,5 @@
-import { Navigate, createRoute } from '@tanstack/react-router';
+import { useEffect, useRef } from 'react';
+import { createRoute, useCanGoBack, useNavigate, useRouter } from '@tanstack/react-router';
 // Sanctioned app→module bridge (ADR-0072).
 import { ConnexionScreen } from '@/ui/v2/ConnexionScreen';
 import { useAuth } from '@/ui/components/auth';
@@ -6,15 +7,29 @@ import { noindexHead } from '@/ui/seo';
 import { t } from '@/ui/i18n';
 import { Route as AppLayoutRoute } from './app-layout';
 
+function Leave({ onLeave }: { readonly onLeave: () => void }) {
+  useEffect(onLeave, [onLeave]);
+  return null;
+}
+
 function ConnexionRouteComponent() {
-  const { returnTo } = Route.useSearch();
+  const { returnTo = '/' } = Route.useSearch();
   const { status } = useAuth();
-  // Withhold the form until the initial whoami() resolves — otherwise an
-  // already-authed visitor sees the OTP form flash before the redirect.
+  const router = useRouter();
+  const navigate = useNavigate();
+  const canGoBack = useCanGoBack();
+  const left = useRef(false);
+  // The page that opened this one is `returnTo`: going back to it leaves no sign-in page behind, which would send the next way back here.
+  const leave = () => {
+    if (left.current) return;
+    left.current = true;
+    if (canGoBack) router.history.back();
+    else void navigate({ to: returnTo, replace: true });
+  };
+  // Withhold the form until the first answer, or a signed-in visitor would see it flash.
   if (status === 'loading') return null;
-  // Already signed in — the OTP flow would be a dead end, so bounce to the destination.
-  if (status === 'authed') return <Navigate to={returnTo ?? '/'} replace />;
-  return <ConnexionScreen returnTo={returnTo ?? '/'} />;
+  if (status === 'authed') return <Leave onLeave={leave} />;
+  return <ConnexionScreen onSignedIn={leave} />;
 }
 
 export const Route = createRoute({

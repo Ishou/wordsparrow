@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useRouteContext } from '@tanstack/react-router';
+import { useRouteContext } from '@tanstack/react-router';
 import { CircleNotch } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import { t } from '@/ui/i18n';
@@ -23,17 +23,15 @@ const VERIFY_FAILED_COPY = t('v2.connexion.error.verifyFailed');
 const CODE_INVALID_COPY = t('v2.connexion.error.codeInvalid');
 
 export interface ConnexionScreenProps {
-  // `?returnTo=` destination once authenticated; defaults to home at the route boundary.
-  readonly returnTo: string;
+  readonly onSignedIn: () => void;
 }
 
 type Step = 'email' | 'code';
 
-export function ConnexionScreen({ returnTo }: ConnexionScreenProps) {
+export function ConnexionScreen({ onSignedIn }: ConnexionScreenProps) {
   const { authClient } = useRouteContext({ from: '__root__' });
   const { refresh } = useAuth();
   const { say } = useAnnouncer();
-  const navigate = useNavigate();
 
   const [step, setStep] = useState<Step>('email');
   const [email, setEmail] = useState('');
@@ -84,7 +82,7 @@ export function ConnexionScreen({ returnTo }: ConnexionScreenProps) {
       if (result === 'ok') {
         await refresh();
         say(t('v2.connexion.sr.success'));
-        void navigate({ to: returnTo });
+        onSignedIn();
       } else {
         setCodeError(CODE_INVALID_COPY);
         setRefused((n) => n + 1);
