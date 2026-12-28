@@ -1,0 +1,66 @@
+import { readFileSync } from 'node:fs';
+
+import { devices, expect, type Locator, type Page } from '@playwright/test';
+
+const { viewport, deviceScaleFactor, isMobile, hasTouch } = devices['iPhone 13'];
+/** A phone without its browser, so that every project runs it on its own engine. */
+export const PHONE = { viewport, deviceScaleFactor, isMobile, hasTouch };
+
+export async function settled(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise((painted) => requestAnimationFrame(() => requestAnimationFrame(painted)));
+  });
+}
+
+export async function openGrid(page: Page): Promise<void> {
+  await page.goto('/play');
+  await expect(letters(page).first()).toBeVisible();
+  await settled(page);
+}
+
+export const letters = (page: Page): Locator => page.getByRole('textbox', { name: /^Ligne \d+, colonne \d+$/ });
+export const letterAt = (page: Page, row: number, column: number): Locator => page.getByRole('textbox', { name: `Ligne ${row}, colonne ${column}`, exact: true });
+export const clueRail = (page: Page): Locator => page.getByRole('group', { name: 'Indice actif' });
+export const key = (page: Page, label: string): Locator => page.getByRole('button', { name: label, exact: true });
+/** The letter itself lets clicks through to its cell. */
+export const tapCell = (cell: Locator): Promise<void> => cell.locator('..').click();
+
+export async function boxOf(target: Locator): Promise<{ x: number; y: number; width: number; height: number }> {
+  const box = await target.boundingBox();
+  if (!box) throw new Error(`not on screen: ${target}`);
+  return box;
+}
+
+/** First cell of « Adverbe de lieu », a word the cursor can follow to its end. */
+export const wordStart = (page: Page): Locator => letterAt(page, 12, 9);
+
+export async function writeLetter(page: Page): Promise<void> {
+  await openGrid(page);
+  await tapCell(wordStart(page));
+  await page.keyboard.press('b');
+  await expect(wordStart(page)).toHaveValue('B');
+}
+
+interface Answer {
+  readonly row: number;
+  readonly col: number;
+  readonly letter: string;
+}
+
+// The grid the mocked API serves; rows and columns count from 0, as in the API.
+const GRID = JSON.parse(readFileSync(new URL('../../src/infrastructure/mocks/fixtures/puzzle.json', import.meta.url), 'utf-8')) as {
+  readonly cells: ReadonlyArray<{ readonly kind: string; readonly position: { readonly row: number; readonly column: number }; readonly letter?: string }>;
+};
+export const ANSWERS: ReadonlyArray<Answer> = GRID.cells.flatMap(({ kind, position, letter }) =>
+  kind === 'letter' && letter ? [{ row: position.row, col: position.column, letter: letter.toUpperCase().normalize('NFD').replace(/\p{M}/gu, '') }] : []);
+
+/** Letters already on the grid, as a resumed game would have them. */
+export async function fillCells(page: Page, cells: ReadonlyArray<Answer>): Promise<void> {
+  await page.evaluate((list) => {
+    for (const { row, col, letter } of list) {
+      const input = document.querySelector<HTMLInputElement>(`input[data-cell-kind="letter"][data-row="${row}"][data-col="${col}"]`);
+      if (input) input.value = letter;
+    }
+  }, cells);
+}
