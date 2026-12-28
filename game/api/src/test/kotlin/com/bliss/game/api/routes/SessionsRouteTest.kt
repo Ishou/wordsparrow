@@ -299,6 +299,30 @@ class SessionsRouteTest {
             assertThat(JSON.decodeFromString<DeleteSessionResponseDto>(withAccount).deletedLobbies).isEqualTo(1)
         }
 
+    @Test
+    fun `DELETE leaves account seats alone once the account's session is revoked`() =
+        testApplication {
+            val repo = InMemoryLobbyRepository()
+            val owner = Player(SessionId(sessionId), Pseudonym("Alice"), baseInstant, userId = account)
+            val held =
+                lobby(id = LobbyId.generate(), owner = owner.sessionId)
+                    .copy(ownerUserId = account, players = mapOf(owner.playerId to owner))
+            repo.save(held)
+            setupApp(repo, revokedButCached)
+
+            val body = jsonClient().delete("/v1/sessions/$sessionId") { cookie(CookieNames.SESSION, ACCOUNT_COOKIE) }.bodyAsText()
+
+            assertThat(JSON.decodeFromString<DeleteSessionResponseDto>(body).deletedLobbies).isEqualTo(0)
+            assertThat(repo.findById(held.id)).isNotNull()
+        }
+
+    private val revokedButCached =
+        object : CookieVerifier {
+            override suspend fun verify(rawCookieValue: String?): WhoAmI? = WhoAmI(account, Pseudonym("Alice"))
+
+            override suspend fun verifyFresh(rawCookieValue: String?): WhoAmI? = null
+        }
+
     private val verifier =
         object : CookieVerifier {
             override suspend fun verify(rawCookieValue: String?): WhoAmI? =
@@ -307,11 +331,14 @@ class SessionsRouteTest {
             override suspend fun verifyFresh(rawCookieValue: String?): WhoAmI? = verify(rawCookieValue)
         }
 
-    private fun ApplicationTestBuilder.setupApp(repo: InMemoryLobbyRepository) {
+    private fun ApplicationTestBuilder.setupApp(
+        repo: InMemoryLobbyRepository,
+        cookies: CookieVerifier = verifier,
+    ) {
         application {
             install(ServerContentNegotiation) { json(JSON) }
             routing {
-                sessions(ListLobbiesForSession(repo), EraseSessionUseCase(repo), verifier)
+                sessions(ListLobbiesForSession(repo), EraseSessionUseCase(repo), cookies)
             }
         }
     }

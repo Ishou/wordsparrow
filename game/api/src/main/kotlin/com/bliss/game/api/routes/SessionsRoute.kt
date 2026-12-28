@@ -61,7 +61,7 @@ fun Route.sessions(
                         INVALID_SESSION_ID_TYPE,
                         "sessionId doit être un UUID v7",
                     )
-            val userId = verifier.verify(call.request.cookies[CookieNames.SESSION])?.userId
+            val userId = verifier.verifyFresh(call.request.cookies[CookieNames.SESSION])?.userId
             val result = erase(sessionId, userId)
             call.respond(
                 DeleteSessionResponseDto(
