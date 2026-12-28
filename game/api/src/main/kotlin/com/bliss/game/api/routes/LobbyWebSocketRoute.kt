@@ -52,9 +52,6 @@ internal val ROUTE_JSON: Json =
         classDiscriminator = "type"
     }
 
-private val SESSION_ID_REGEX =
-    Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$")
-
 /** ADR-0018 §5: a closed socket reserves the player's slot for this long before it's freed. */
 internal val DEFAULT_RECONNECT_GRACE: Duration = 30.seconds
 
@@ -66,9 +63,8 @@ internal val REMATCH_AUTO_START_DELAY: Duration = 10.seconds
  * (ADR-0018, AsyncAPI catalog in `game/api/asyncapi.yaml`).
  *
  * Lifecycle per connection:
- *  1. Validate `{lobbyId}` (path param) and the optional `?sessionId=` query
- *     param (UUID v7 shape). Reject malformed inputs with an error frame and
- *     a close before the session is registered.
+ *  1. Validate `{lobbyId}` (path param). Reject malformed input with an error
+ *     frame and a close before the session is registered.
  *  2. Verify the lobby exists. Otherwise: error frame + close.
  *  3. Register the session, send a `lobbyState` snapshot to this socket only.
  *  4. Read text frames in a loop. Each frame is deserialized to a
@@ -103,7 +99,6 @@ fun Route.lobbyWebSocketRoute(
 ) {
     webSocket("/v1/lobbies/{lobbyId}/ws") {
         val lobbyId = parseLobbyIdOrClose() ?: return@webSocket
-        val querySessionId = parseQuerySessionIdOrClose() ?: return@webSocket
 
         val current = repo.findById(lobbyId)
         if (current == null) {
@@ -134,13 +129,7 @@ fun Route.lobbyWebSocketRoute(
 
         // Track the player's identity once they joinLobby so we can synthesize
         // a playerLeft broadcast on disconnect even if they never sent leaveLobby.
-        var memberSessionId: String? = querySessionId.takeIf { it.isNotEmpty() }
-        if (memberSessionId != null) {
-            // Bind the query-string session id eagerly so a disconnect before
-            // the joinLobby frame still benefits from the multi-tab dedupe. The
-            // canonical bind happens inside [dispatchJoin] once joinLobby succeeds.
-            sessionManager.bindSession(lobbyId, this, memberSessionId)
-        }
+        var memberSessionId: String? = null
 
         try {
             for (frame in incoming) {
@@ -195,17 +184,6 @@ private suspend fun DefaultWebSocketServerSession.parseLobbyIdOrClose(): LobbyId
         close(CloseReason(CloseReason.Codes.CANNOT_ACCEPT, "invalid lobbyId"))
         null
     }
-}
-
-/** Optional ?sessionId=… query param — defensive shape check, the canonical id is in joinLobby. */
-private suspend fun DefaultWebSocketServerSession.parseQuerySessionIdOrClose(): String? {
-    val raw = call.request.queryParameters["sessionId"] ?: return ""
-    if (!SESSION_ID_REGEX.matches(raw)) {
-        sendError("Identifiant de session invalide", "Le paramètre sessionId doit être un UUID v7.")
-        close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "invalid sessionId"))
-        return null
-    }
-    return raw
 }
 
 private suspend fun DefaultWebSocketServerSession.parseFrameOrError(text: String): ClientToServerFrame? =
@@ -273,6 +251,7 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
                     lobbyId,
                     SessionId(sid),
                     GridConfig(parsed.width, parsed.height),
+                    verifiedUserId,
                 )
             handleOutcome(outcome, lobbyId, sessionManager)
             memberSessionId
@@ -284,7 +263,7 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
                     return memberSessionId
                 }
             dispatch(lobbyId, sessionManager) {
-                useCases.startGame(lobbyId, SessionId(sid))
+                useCases.startGame(lobbyId, SessionId(sid), verifiedUserId)
             }
             memberSessionId
         }
@@ -351,7 +330,7 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
                     return memberSessionId
                 }
             dispatch(lobbyId, sessionManager) {
-                useCases.rotateCode(lobbyId, SessionId(sid))
+                useCases.rotateCode(lobbyId, SessionId(sid), verifiedUserId)
             }
             memberSessionId
         }
@@ -362,7 +341,7 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
                     return memberSessionId
                 }
             dispatch(lobbyId, sessionManager) {
-                useCases.rematch(lobbyId, SessionId(sid))
+                useCases.rematch(lobbyId, SessionId(sid), userId = verifiedUserId)
             }
             memberSessionId
         }
@@ -373,7 +352,7 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
                     return memberSessionId
                 }
             dispatch(lobbyId, sessionManager) {
-                useCases.returnToSalon(lobbyId, SessionId(sid))
+                useCases.returnToSalon(lobbyId, SessionId(sid), verifiedUserId)
             }
             memberSessionId
         }
@@ -384,7 +363,7 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
                     return memberSessionId
                 }
             // ADR-0098 §2: the explicit Quitter frame relinquishes ownership when the caller is the owner; a non-owner's seat is just dropped, same as the disconnect-grace path.
-            val relinquished = useCases.relinquishOwnership(lobbyId, SessionId(sid))
+            val relinquished = useCases.relinquishOwnership(lobbyId, SessionId(sid), verifiedUserId)
             val outcome =
                 if (relinquished is UseCaseOutcome.Failure && relinquished.error == UseCaseError.NotOwner) {
                     useCases.leaveLobby(lobbyId, SessionId(sid), PlayerId.of(verifiedUserId, SessionId(sid)))
@@ -603,6 +582,7 @@ private fun <T> scheduleRematchIfSolved(
         useCases = useCases,
         lobbyId = lobbyId,
         ownerSessionId = solved.ownerSessionId,
+        ownerUserId = solved.ownerUserId,
         completedAt = completedAt,
         rematchDelay = rematchDelay,
     )
@@ -615,12 +595,13 @@ private fun scheduleRematch(
     useCases: LobbyUseCases,
     lobbyId: LobbyId,
     ownerSessionId: SessionId,
+    ownerUserId: UserId?,
     completedAt: Instant,
     rematchDelay: Duration,
 ) {
     backgroundScope.launch {
         if (rematchDelay > Duration.ZERO) delay(rematchDelay)
-        val outcome = useCases.rematch(lobbyId, ownerSessionId, completedAt)
+        val outcome = useCases.rematch(lobbyId, ownerSessionId, completedAt, ownerUserId)
         if (outcome is UseCaseOutcome.Success) {
             for (event in outcome.result.events) {
                 event.toFrameOrNull()?.let { sessionManager.broadcast(lobbyId, it) }

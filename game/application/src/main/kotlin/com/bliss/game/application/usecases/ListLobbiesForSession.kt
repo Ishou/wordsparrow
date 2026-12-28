@@ -78,7 +78,7 @@ class ListLobbiesForSession(
 ) {
     suspend operator fun invoke(sessionId: SessionId): List<LobbySummary> =
         repo.findBySessionId(sessionId).map { lobby ->
-            lobby.toSummary(owned = lobby.isCurrentOwner(sessionId)) { it.sessionId == sessionId }
+            lobby.toSummary(owned = lobby.isCurrentOwner(sessionId, userId = null)) { it.sessionId == sessionId }
         }
 }
 

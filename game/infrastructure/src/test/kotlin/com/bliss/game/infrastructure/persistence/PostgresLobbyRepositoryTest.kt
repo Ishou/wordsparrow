@@ -778,7 +778,7 @@ class PostgresLobbyRepositoryTest {
             repo.save(withOther)
             val now = baseInstant.plusSeconds(120)
 
-            val outcome = repo.relinquishOwnership(withOther.id, sessionA, now)
+            val outcome = repo.relinquishOwnership(withOther.id, sessionA, userA, now)
 
             assertThat(outcome).isInstanceOf(RelinquishOutcome.Relinquished::class)
             val returned = (outcome as RelinquishOutcome.Relinquished).lobby
@@ -789,6 +789,25 @@ class PostgresLobbyRepositoryTest {
             assertThat(reloaded.ownerUserId).isNull()
             assertThat(reloaded.lastActivityAt).isEqualTo(now)
             assertThat(repo.findActiveByOwnerUser(userA)).isNull()
+        }
+
+    @Test
+    fun `relinquishOwnership from another device of the owner drops the seat it was joined with`() =
+        runTest {
+            val userA = UserId("11111111-1111-1111-1111-111111111111")
+            val base = inProgressLobby(id = LobbyId.generate(), owner = sessionA, ownerUserId = userA)
+            val withOther =
+                base.copy(
+                    players =
+                        base.players +
+                            Player(sessionB, Pseudonym("Bob"), baseInstant.plusSeconds(10)).let { it.playerId to it },
+                )
+            repo.save(withOther)
+            val otherDevice = SessionId("0190e3c9-9f88-7a11-8b22-c3d4e5f60718")
+
+            repo.relinquishOwnership(withOther.id, otherDevice, userA, baseInstant.plusSeconds(120))
+
+            assertThat(repo.findById(withOther.id)!!.players.keys).containsOnly(PlayerId(sessionB.value))
         }
 
     @Test
@@ -804,7 +823,7 @@ class PostgresLobbyRepositoryTest {
                 )
             repo.save(withOther)
 
-            val outcome = repo.relinquishOwnership(withOther.id, sessionB, baseInstant.plusSeconds(120))
+            val outcome = repo.relinquishOwnership(withOther.id, sessionA, null, baseInstant.plusSeconds(120))
 
             assertThat(outcome).isEqualTo(RelinquishOutcome.NotOwner)
             assertThat(repo.findById(withOther.id)!!.ownerUserId).isEqualTo(userA)
@@ -813,7 +832,7 @@ class PostgresLobbyRepositoryTest {
     @Test
     fun `relinquishOwnership returns LobbyNotFound for an unknown lobby`() =
         runTest {
-            val outcome = repo.relinquishOwnership(LobbyId.generate(), sessionA, baseInstant)
+            val outcome = repo.relinquishOwnership(LobbyId.generate(), sessionA, null, baseInstant)
             assertThat(outcome).isEqualTo(RelinquishOutcome.LobbyNotFound)
         }
 
@@ -825,7 +844,7 @@ class PostgresLobbyRepositoryTest {
             val solo = inProgressLobby(id = LobbyId.generate(), owner = sessionA, ownerUserId = userA)
             repo.save(solo)
 
-            val outcome = repo.relinquishOwnership(solo.id, sessionA, baseInstant.plusSeconds(120))
+            val outcome = repo.relinquishOwnership(solo.id, sessionA, userA, baseInstant.plusSeconds(120))
 
             assertThat(outcome).isInstanceOf(RelinquishOutcome.Relinquished::class)
             assertThat(repo.findById(solo.id)).isNull()

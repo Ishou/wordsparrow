@@ -201,6 +201,7 @@ class PostgresLobbyRepository(
     override suspend fun relinquishOwnership(
         id: LobbyId,
         sessionId: SessionId,
+        userId: UserId?,
         now: Instant,
     ): RelinquishOutcome =
         withContext(Dispatchers.IO) {
@@ -212,7 +213,7 @@ class PostgresLobbyRepository(
                             conn.rollback()
                             return@withContext RelinquishOutcome.LobbyNotFound
                         }
-                    if (!current.isCurrentOwner(sessionId)) {
+                    if (!current.isCurrentOwner(sessionId, userId)) {
                         conn.rollback()
                         return@withContext RelinquishOutcome.NotOwner
                     }
@@ -228,8 +229,10 @@ class PostgresLobbyRepository(
                         .prepareStatement(
                             "DELETE FROM lobby_players WHERE lobby_id = ? AND session_id = ?",
                         ).use { ps ->
+                            // The owner may quit from another device than the one their seat was last joined with.
+                            val seat = current.players[PlayerId.of(current.ownerUserId, sessionId)]
                             ps.setString(1, id.value)
-                            ps.setObject(2, UUID.fromString(sessionId.value))
+                            ps.setObject(2, UUID.fromString((seat?.sessionId ?: sessionId).value))
                             ps.executeUpdate()
                         }
                     val reloaded = loadLobby(conn, id)!!

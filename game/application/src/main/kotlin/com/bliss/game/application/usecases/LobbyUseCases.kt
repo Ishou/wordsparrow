@@ -112,14 +112,15 @@ class RotateLobbyCodeUseCase(
     suspend operator fun invoke(
         lobbyId: LobbyId,
         sessionId: SessionId,
+        userId: UserId? = null,
     ): UseCaseOutcome<Lobby> {
         val current = repo.findById(lobbyId) ?: return failure(UseCaseError.LobbyNotFound)
-        if (!current.isCurrentOwner(sessionId)) return failure(UseCaseError.NotOwner)
+        if (!current.isCurrentOwner(sessionId, userId)) return failure(UseCaseError.NotOwner)
         val newCode = mintUniqueCode(repo)
         var rotated = false
         val updated =
             repo.mutate(lobbyId) { lobby ->
-                if (!lobby.isCurrentOwner(sessionId)) return@mutate lobby
+                if (!lobby.isCurrentOwner(sessionId, userId)) return@mutate lobby
                 rotated = true
                 lobby.copy(code = newCode, lastActivityAt = clock.now())
             } ?: return failure(UseCaseError.LobbyNotFound)
@@ -187,8 +188,8 @@ class JoinLobbyUseCase(
                             players = lobby.players + (pid to lobby.players.getValue(pid).copy(sessionId = sessionId)),
                             lastActivityAt = clock.now(),
                         )
-                    // Owner re-entry bypass (ADR-0039): auth by ownerSessionId match. Seat under the owner's account identity (ownerUserId) so an authed owner's cookieless reconnect maps to their existing seat, not a duplicate.
-                    lobby.isOwner(sessionId) -> seat(lobby, seatUserId = lobby.ownerUserId, rebindOwner = false)
+                    // Owner re-entry without a code (ADR-0039), only for a lobby no account owns: an account owner re-enters through the arm above.
+                    lobby.isOwnerless() && lobby.isOwner(sessionId) -> seat(lobby, seatUserId = null, rebindOwner = false)
                     code != lobby.code.value -> {
                         wrongCode = true
                         lobby
@@ -247,20 +248,21 @@ class SetGridConfigUseCase(
         lobbyId: LobbyId,
         sessionId: SessionId,
         config: GridConfig,
+        userId: UserId? = null,
     ): UseCaseOutcome<Lobby> {
         val current = repo.findById(lobbyId) ?: return failure(UseCaseError.LobbyNotFound)
-        if (!current.isCurrentOwner(sessionId)) return failure(UseCaseError.NotOwner)
+        if (!current.isCurrentOwner(sessionId, userId)) return failure(UseCaseError.NotOwner)
         if (current.state != LobbyLifecycleState.WAITING) return failure(UseCaseError.InvalidState)
         var changed = false
         val updated =
             repo.mutate(lobbyId) { lobby ->
                 // Re-verify inside the lock: a concurrent startGame may have transitioned the lobby.
-                if (!lobby.isCurrentOwner(sessionId) || lobby.state != LobbyLifecycleState.WAITING) return@mutate lobby
+                if (!lobby.isCurrentOwner(sessionId, userId) || lobby.state != LobbyLifecycleState.WAITING) return@mutate lobby
                 changed = true
                 lobby.copy(gridConfig = config, lastActivityAt = clock.now())
             } ?: return failure(UseCaseError.LobbyNotFound)
         if (!changed) {
-            return if (!updated.isCurrentOwner(sessionId)) failure(UseCaseError.NotOwner) else failure(UseCaseError.InvalidState)
+            return if (!updated.isCurrentOwner(sessionId, userId)) failure(UseCaseError.NotOwner) else failure(UseCaseError.InvalidState)
         }
         return success(updated, listOf(LobbyEvent.GridConfigChanged(config)))
     }
@@ -276,9 +278,10 @@ class StartGameUseCase(
     suspend operator fun invoke(
         lobbyId: LobbyId,
         sessionId: SessionId,
+        userId: UserId? = null,
     ): UseCaseOutcome<Lobby> {
         val current = repo.findById(lobbyId) ?: return failure(UseCaseError.LobbyNotFound)
-        if (!current.isCurrentOwner(sessionId)) return failure(UseCaseError.NotOwner)
+        if (!current.isCurrentOwner(sessionId, userId)) return failure(UseCaseError.NotOwner)
         if (current.state != LobbyLifecycleState.WAITING) return failure(UseCaseError.InvalidState)
         // Fetch outside the lock — IO must not stall other lobbies' mutators.
         val puzzle = puzzleProvider.fetch(current.gridConfig.width, current.gridConfig.height, sessionId)
@@ -287,7 +290,7 @@ class StartGameUseCase(
         var session: GameSession? = null
         val updated =
             repo.mutate(lobbyId) { lobby ->
-                if (!lobby.isCurrentOwner(sessionId) || lobby.state != LobbyLifecycleState.WAITING) return@mutate lobby
+                if (!lobby.isCurrentOwner(sessionId, userId) || lobby.state != LobbyLifecycleState.WAITING) return@mutate lobby
                 val now = clock.now()
                 val s = GameSession(puzzle, emptyMap(), now, null)
                 session = s
@@ -313,16 +316,17 @@ class RematchUseCase(
         lobbyId: LobbyId,
         sessionId: SessionId,
         expectedCompletedAt: Instant? = null,
+        userId: UserId? = null,
     ): UseCaseOutcome<Lobby> {
         val current = repo.findById(lobbyId) ?: return failure(UseCaseError.LobbyNotFound)
-        if (!current.isCurrentOwner(sessionId)) return failure(UseCaseError.NotOwner)
+        if (!current.isCurrentOwner(sessionId, userId)) return failure(UseCaseError.NotOwner)
         if (current.state != LobbyLifecycleState.COMPLETED) return failure(UseCaseError.InvalidState)
         // Fetch outside the lock — IO must not stall other lobbies' mutators.
         val puzzle = puzzleProvider.fetch(current.gridConfig.width, current.gridConfig.height, sessionId)
         var session: GameSession? = null
         val updated =
             repo.mutate(lobbyId) { lobby ->
-                if (!lobby.isCurrentOwner(sessionId) || lobby.state != LobbyLifecycleState.COMPLETED) return@mutate lobby
+                if (!lobby.isCurrentOwner(sessionId, userId) || lobby.state != LobbyLifecycleState.COMPLETED) return@mutate lobby
                 // Staleness guard (ADR-0113): a timer from a prior game must not restart a newer one.
                 if (expectedCompletedAt != null && lobby.game?.completedAt != expectedCompletedAt) return@mutate lobby
                 val now = clock.now()
@@ -332,7 +336,7 @@ class RematchUseCase(
             } ?: return failure(UseCaseError.LobbyNotFound)
         // session stays null when a guard short-circuited the mutator (not owner / not COMPLETED / stale).
         val started =
-            session ?: return if (!updated.isCurrentOwner(sessionId)) {
+            session ?: return if (!updated.isCurrentOwner(sessionId, userId)) {
                 failure(UseCaseError.NotOwner)
             } else {
                 failure(UseCaseError.InvalidState)
@@ -354,19 +358,20 @@ class ReturnToSalonUseCase(
     suspend operator fun invoke(
         lobbyId: LobbyId,
         sessionId: SessionId,
+        userId: UserId? = null,
     ): UseCaseOutcome<Lobby> {
         val current = repo.findById(lobbyId) ?: return failure(UseCaseError.LobbyNotFound)
-        if (!current.isCurrentOwner(sessionId)) return failure(UseCaseError.NotOwner)
+        if (!current.isCurrentOwner(sessionId, userId)) return failure(UseCaseError.NotOwner)
         if (current.state != LobbyLifecycleState.COMPLETED) return failure(UseCaseError.InvalidState)
         var returned = false
         val updated =
             repo.mutate(lobbyId) { lobby ->
-                if (!lobby.isCurrentOwner(sessionId) || lobby.state != LobbyLifecycleState.COMPLETED) return@mutate lobby
+                if (!lobby.isCurrentOwner(sessionId, userId) || lobby.state != LobbyLifecycleState.COMPLETED) return@mutate lobby
                 returned = true
                 lobby.copy(state = LobbyLifecycleState.WAITING, game = null, lastActivityAt = clock.now())
             } ?: return failure(UseCaseError.LobbyNotFound)
         if (!returned) {
-            return if (!updated.isCurrentOwner(sessionId)) failure(UseCaseError.NotOwner) else failure(UseCaseError.InvalidState)
+            return if (!updated.isCurrentOwner(sessionId, userId)) failure(UseCaseError.NotOwner) else failure(UseCaseError.InvalidState)
         }
         return success(updated, listOf(LobbyEvent.ReturnedToSalon))
     }
@@ -443,10 +448,11 @@ class RelinquishOwnershipUseCase(
     suspend operator fun invoke(
         lobbyId: LobbyId,
         sessionId: SessionId,
+        userId: UserId? = null,
     ): UseCaseOutcome<Lobby?> {
         val current = repo.findById(lobbyId) ?: return failure(UseCaseError.LobbyNotFound)
-        if (!current.isCurrentOwner(sessionId)) return failure(UseCaseError.NotOwner)
-        return when (val outcome = repo.relinquishOwnership(lobbyId, sessionId, clock.now())) {
+        if (!current.isCurrentOwner(sessionId, userId)) return failure(UseCaseError.NotOwner)
+        return when (val outcome = repo.relinquishOwnership(lobbyId, sessionId, userId, clock.now())) {
             is RelinquishOutcome.Relinquished ->
                 success(outcome.lobby, listOf(LobbyEvent.PlayerLeft(sessionId, PlayerId.of(current.ownerUserId, sessionId))))
             RelinquishOutcome.NotOwner -> failure(UseCaseError.NotOwner)

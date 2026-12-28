@@ -699,7 +699,7 @@ class InMemoryLobbyRepositoryTest {
             repo.save(withOther)
 
             val now = baseInstant.plusSeconds(120)
-            val outcome = repo.relinquishOwnership(withOther.id, sessionA, now)
+            val outcome = repo.relinquishOwnership(withOther.id, sessionA, userA, now)
 
             assertThat(outcome).isInstanceOf(RelinquishOutcome.Relinquished::class)
             val after = repo.findById(withOther.id)!!
@@ -753,7 +753,7 @@ class InMemoryLobbyRepositoryTest {
             val solo = inProgressLobbyAt(LobbyId.generate(), ownerUserId = userA)
             repo.save(solo)
 
-            val outcome = repo.relinquishOwnership(solo.id, sessionA, baseInstant.plusSeconds(120))
+            val outcome = repo.relinquishOwnership(solo.id, sessionA, userA, baseInstant.plusSeconds(120))
 
             assertThat(outcome).isInstanceOf(RelinquishOutcome.Relinquished::class)
             assertThat(repo.findById(solo.id)).isNull()
