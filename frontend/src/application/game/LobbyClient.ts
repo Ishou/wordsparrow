@@ -133,6 +133,10 @@ export interface LobbySummary {
   readonly title?: string;
   // ADR-0098: true when the lobby is ownerless — the "Reprendre" row claims it rather than plain-navigating. Absent ⇒ owned.
   readonly ownerless?: boolean;
+  // In join order, the player included; absent when the server does not say.
+  readonly players?: ReadonlyArray<{ readonly pseudonym: string; readonly self: boolean }>;
+  // True when the player owns the game now; absent ⇒ false or unknown.
+  readonly owned?: boolean;
 }
 
 export interface LobbyProgress {

@@ -1,0 +1,47 @@
+import type { LobbySummary } from '@/application/game';
+import { t } from '@/ui/i18n';
+
+const DAY_MS = 86_400_000;
+const WEEKDAY = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric' });
+const DAY_MONTH = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' });
+
+const dayStart = (date: Date): number => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+
+/** "aujourd’hui", "hier", "lundi 21" within the week, then "28 juin". */
+export function gameDay(iso: string, now: Date): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const days = Math.round((dayStart(now) - dayStart(date)) / DAY_MS);
+  if (days <= 0) return t('grids.games.today');
+  if (days === 1) return t('grids.games.yesterday');
+  return (days < 7 ? WEEKDAY : DAY_MONTH).format(date);
+}
+
+export function gameName(game: LobbySummary): string {
+  if (game.title) return game.title;
+  // Absent from an older server: unknown, not empty.
+  if (!game.players) return t('grids.games.untitled', { count: game.playerCount });
+  const others = game.players.filter(({ self }) => !self).map(({ pseudonym }) => pseudonym);
+  if (others.length === 0) return t('grids.games.alone');
+  if (others.length > 3) return t('grids.games.withMore', { names: others.slice(0, 2).join(', '), count: others.length - 2 });
+  return t('grids.games.with', { names: others.length === 1 ? others[0] : `${others.slice(0, -1).join(', ')} et ${others.at(-1)}` });
+}
+
+export function gameDetail(game: LobbySummary, now: Date): string {
+  const day = gameDay(game.lastActivityAt, now);
+  if (game.state === 'COMPLETED') return day;
+  const { solvedCells, totalCells } = game.progress;
+  const pct = totalCells > 0 ? Math.round((solvedCells / totalCells) * 100) : 0;
+  return [game.state === 'WAITING' ? t('grids.games.waiting') : `${pct} %`, game.ownerless ? t('grids.games.ownerless') : day].join(', ');
+}
+
+export interface SortedGames {
+  readonly current: ReadonlyArray<LobbySummary>;
+  readonly finished: ReadonlyArray<LobbySummary>;
+}
+
+/** Both lists last played first. */
+export function sortGames(games: ReadonlyArray<LobbySummary>): SortedGames {
+  const latest = [...games].sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt));
+  return { current: latest.filter((g) => g.state !== 'COMPLETED'), finished: latest.filter((g) => g.state === 'COMPLETED') };
+}
