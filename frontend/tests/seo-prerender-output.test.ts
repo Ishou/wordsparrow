@@ -284,7 +284,7 @@ describe.skipIf(!existsSync(resolve(DIST, 'index.html')))(
     });
 
     // The build does not know the player: a waiting card here would change height as soon as the app starts.
-    it.each(['reglages', 'compte', 'abonnement'])('leaves what depends on the player out of dist/%s.html', (name) => {
+    it.each(['reglages', 'compte', 'abonnement', 'abonnement/succes', 'abonnement/annule', 'signalements', 'signalements/historique'])('leaves what depends on the player out of dist/%s.html', (name) => {
       const html = readFileSync(resolve(DIST, `${name}.html`), 'utf8');
       const main = new DOMParser().parseFromString(html, 'text/html').querySelector('main')!;
       expect(main.querySelector('a[href]')).not.toBeNull();
