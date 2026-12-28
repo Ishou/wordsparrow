@@ -15,6 +15,7 @@ import { GateLoadingScreen } from './GateLoadingScreen';
 import { useBillingGate } from './useBillingGate';
 
 const card = cx(plainCard, css({ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', padding: '26px 20px 20px', textAlign: 'center' }));
+const underSky = css({ marginTop: '26px' });
 const title = css({ margin: '6px 0 0', fontFamily: 'wsDisplay', fontSize: '27px', fontWeight: 'semibold', lineHeight: '1.15' });
 const text = css({ margin: 0, fontSize: '16px', lineHeight: '24px', textWrap: 'balance' });
 const action = css({ marginTop: '8px' });
@@ -31,7 +32,7 @@ type ConfirmPhase = 'confirming' | 'active' | 'timeout';
 function Welcome({ hasEmail }: { readonly hasEmail: boolean }) {
   return (
     <SkyPage backTo="/reglages">
-      <div className={card}>
+      <div className={cx(card, underSky)}>
         <Bird width={110} />
         <h1 className={title}>{t('v2.abonnement.succes.title')}</h1>
         <p className={text}>{t('v2.abonnement.succes.body')}</p>

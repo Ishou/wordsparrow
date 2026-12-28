@@ -4,7 +4,7 @@ import { Check } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import { NOOP_ANALYTICS, trackCheckoutStarted, trackOfferViewed } from '@/application/analytics';
 import { BillingError, type BillingCadence, type BillingClient } from '@/application/billing';
-import { useOptionalAuth } from '@/ui/components/auth';
+import { useOptionalAuth, type AuthState } from '@/ui/components/auth';
 import { useSubscriber } from '@/ui/components/billing';
 import { t, type MessageKey } from '@/ui/i18n';
 import { Bird } from '@/ui/page/Bird';
@@ -38,13 +38,14 @@ function messageFor(error: unknown): string {
   return t('v2.abonnement.error.generic');
 }
 
-const heading = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '29px', fontWeight: 'semibold', lineHeight: '1.12', color: 'ws.skyText', textAlign: 'center', lg: { marginLeft: '3px', fontSize: '36px', textAlign: 'left' } });
+// On a phone the title stays clear of the sun.
+const heading = css({ margin: '18px 0 0', fontFamily: 'wsDisplay', fontSize: '29px', fontWeight: 'semibold', lineHeight: '1.12', color: 'ws.skyText', textAlign: 'center', lg: { margin: '0 0 0 3px', fontSize: '36px', textAlign: 'left' } });
 const lead = css({ margin: '6px 0 20px', fontSize: '15px', fontWeight: 'bold', lineHeight: '20px', color: 'ws.skyText', textAlign: 'center', lg: { margin: '6px 3px 34px', fontSize: '17px', textAlign: 'left' } });
 const columns = css({ display: 'grid', gap: '18px', lg: { gridTemplateColumns: '1fr 1fr', gap: '28px', alignItems: 'start' } });
 const card = cx(plainCard, css({ display: 'flex', flexDirection: 'column', gap: '18px', padding: '20px' }));
 const planName = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '22px', fontWeight: 'semibold', lineHeight: '27px' });
 const freeName = css({ margin: 0, fontSize: '17px', fontWeight: 'black', lineHeight: '23px' });
-const features = css({ display: 'flex', flexDirection: 'column', gap: '10px', margin: 0, padding: 0, listStyle: 'none', '& li': { display: 'flex', alignItems: 'center', gap: '12px', fontSize: '15.5px', fontWeight: 'bold', lineHeight: '21px' } });
+const features = css({ display: 'flex', flexDirection: 'column', gap: '10px', margin: 0, padding: 0, listStyle: 'none', '& li': { display: 'flex', alignItems: 'center', gap: '12px', fontSize: '15.5px', fontWeight: 'bold', lineHeight: '21px', textWrap: 'pretty' } });
 const tick = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '26px', height: '26px', flex: 'none', borderRadius: '50%', bg: 'ws.jade', color: 'ws.jadeInk' });
 const small = css({ margin: '14px 0 0', fontSize: '14px', fontWeight: 'bold', lineHeight: '20px', color: 'ws.textMuted', textAlign: 'center', textWrap: 'balance' });
 const bird = css({ display: 'none', lg: { display: 'flex', justifyContent: 'center', marginTop: '56px' } });
@@ -54,6 +55,9 @@ function Features({ keys }: { readonly keys: ReadonlyArray<MessageKey> }) {
   return <ul className={features}>{keys.map((key) => <li key={key}><span className={tick}><Check size={15} weight="bold" aria-hidden="true" /></span>{t(key)}</li>)}</ul>;
 }
 
+// A browser that last saw a guest shows them the offer at once, without waiting for the server.
+const isGuestAsFarAsKnown = (state?: AuthState) => state?.status === 'loading' && state.lastName === null;
+
 export function AbonnementOffer({ client }: { readonly client: BillingClient }) {
   const [cadence, setCadence] = useState<Cadence>('mensuel');
   const [sheet, setSheet] = useState<'order' | 'signIn' | null>(null);
@@ -62,8 +66,7 @@ export function AbonnementOffer({ client }: { readonly client: BillingClient }) 
 
   const auth = useOptionalAuth();
   const { authClient, analytics = NOOP_ANALYTICS } = useRouteContext({ from: '__root__' });
-  // Only a confirmed-anon visitor is a guest (loading shows the normal flow, no flicker).
-  const isGuest = auth?.state.status === 'anon';
+  const isGuest = auth?.state.status === 'anon' || isGuestAsFarAsKnown(auth?.state);
 
   const offerReportedRef = useRef(false);
   useEffect(() => {
@@ -131,7 +134,7 @@ export function AbonnementScreen() {
   const { billingClient } = useRouteContext({ from: '__root__' });
   const subscribed = useSubscriber();
   // Visible to everyone; checkout stays auth- + capability-gated server-side (ADR-0078).
-  if (auth?.state.status === 'loading') return <GateLoadingScreen />;
+  if (auth?.state.status === 'loading' && !(billingClient && isGuestAsFarAsKnown(auth.state))) return <GateLoadingScreen />;
   if (billingClient && !subscribed) return <SkyPage wide backTo="/reglages"><AbonnementOffer client={billingClient} /></SkyPage>;
   return (
     <SkyPage title={t('v2.abonnement.page.title')} backTo="/reglages">

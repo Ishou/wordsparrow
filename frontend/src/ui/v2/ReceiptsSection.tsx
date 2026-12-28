@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { css, cx } from 'styled-system/css';
+import { Skeleton } from '@/design-system';
 import { focusable } from '@/ui/home/homeStyles';
 import { cardTitle, plainCard } from '@/ui/player/SettingsRow';
 import { pill, pillBad, pillGood, pillMuted, pillWait } from './statusPill';
@@ -7,15 +8,13 @@ import { t, type MessageKey } from '@/ui/i18n';
 import type { BillingClient, Receipt } from '@/application/billing';
 import { useBillingGate } from './useBillingGate';
 
-
 const card = cx(plainCard, css({ padding: '4px 18px' }));
 const list = css({ listStyle: 'none', margin: 0, padding: 0, '& > :not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' } });
 const row = css({ display: 'flex', alignItems: 'center', gap: '12px', minHeight: '52px' });
 const dateText = css({ flex: 1, minWidth: 0, fontSize: '15.5px', fontWeight: 'bold' });
 const amountText = css({ flex: 'none', fontSize: '15.5px', fontWeight: 'black', fontVariantNumeric: 'tabular-nums' });
-
-
 const more = css({ width: '100%', minHeight: '52px', padding: 0, border: 0, borderTop: '1px solid token(colors.ws.line)', bg: 'transparent', color: 'inherit', fontFamily: 'inherit', fontSize: '15.5px', fontWeight: 'black', cursor: 'pointer', _disabled: { opacity: 0.6 } });
+const srOnly = css({ srOnly: true });
 const failed = css({ color: 'ws.danger' });
 const message = css({ margin: 0, padding: '14px 0', fontSize: '15px', fontWeight: 'bold', lineHeight: '22px', color: 'ws.textMuted' });
 
@@ -62,6 +61,7 @@ function ReceiptsPanel({ client }: { readonly client: BillingClient }) {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [state, setState] = useState<LoadState>('loading');
   const [loadingMore, setLoadingMore] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -78,7 +78,7 @@ function ReceiptsPanel({ client }: { readonly client: BillingClient }) {
         if (!cancelled) setState('error');
       });
     return () => { cancelled = true; };
-  }, [client]);
+  }, [client, attempt]);
 
   async function loadMore() {
     if (nextCursor === null || loadingMore) return;
@@ -99,11 +99,17 @@ function ReceiptsPanel({ client }: { readonly client: BillingClient }) {
       <h2 className={cardTitle}>{t('v2.abonnement.receipt.section.title')}</h2>
       <div className={card}>
         {state === 'loading' ? (
-          <div className={message} role="status" aria-busy="true">
-            {t('v2.abonnement.receipt.loading')}
-          </div>
+          <>
+            <p className={srOnly} role="status" aria-busy="true">{t('v2.abonnement.receipt.loading')}</p>
+            <div className={list}>
+              {[136, 124, 130].map((width) => <div key={width} className={row}><span className={dateText}><Skeleton tone="onCard" width={width} height={11} radius={6} /></span><Skeleton tone="onCard" width={96} height={11} radius={6} /></div>)}
+            </div>
+          </>
         ) : state === 'error' ? (
-          <p className={cx(message, failed)} role="status">{t('v2.abonnement.receipt.loadError')}</p>
+          <>
+            <p className={cx(message, failed)} role="status">{t('v2.abonnement.receipt.loadError')}</p>
+            <button type="button" className={cx(more, focusable)} onClick={() => setAttempt((n) => n + 1)}>{t('common.retry')}</button>
+          </>
         ) : receipts.length === 0 ? (
           <p className={message}>{t('v2.abonnement.receipt.empty')}</p>
         ) : (

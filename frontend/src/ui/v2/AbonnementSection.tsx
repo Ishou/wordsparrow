@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { css, cx } from 'styled-system/css';
+import { Skeleton } from '@/design-system';
 import { button, errorText, primary, quiet } from '@/ui/page/pageStyles';
 import { Sheet } from '@/ui/page/Sheet';
 import { cardTitle, plainCard } from '@/ui/player/SettingsRow';
 import { pill, pillGood, pillMuted, pillWait } from './statusPill';
 import { t, type MessageKey } from '@/ui/i18n';
 import { BillingError, type BillingClient, type SubscriptionView } from '@/application/billing';
-import { useSubscription } from '@/ui/components/billing';
+import { useSubscriber, useSubscription } from '@/ui/components/billing';
 import { useBillingGate } from './useBillingGate';
 
 type Etat = 'free' | 'actif' | 'pending' | 'expire' | 'past_due';
@@ -18,7 +19,9 @@ const tierName = css({ fontFamily: 'wsDisplay', fontWeight: 'semibold', fontSize
 const periodLine = css({ display: 'block', marginTop: '2px', fontSize: '14.5px', fontWeight: 'bold', lineHeight: '20px', color: 'ws.textMuted' });
 const note = css({ margin: 0, fontSize: '15px', lineHeight: '22px' });
 const contactLink = css({ color: 'inherit', fontWeight: 'black', textDecoration: 'underline', textUnderlineOffset: '2px' });
-const loadingRow = css({ fontSize: '15px', fontWeight: 'bold', color: 'ws.textMuted' });
+const srOnly = css({ srOnly: true });
+const waitingPeriod = css({ margin: '6px 0 5px' });
+const failure = css({ margin: 0, fontSize: '15px', fontWeight: 'bold', lineHeight: '20px', color: 'ws.danger' });
 
 function etatFor(subscription: SubscriptionView | null): Etat {
   if (!subscription) return 'free';
@@ -88,6 +91,7 @@ interface AbonnementSectionProps {
 
 function AbonnementPanel({ client, bare }: AbonnementSectionProps) {
   const { subscription, loading, error, refetch } = useSubscription(client);
+  const subscriber = useSubscriber();
   const [confirming, setConfirming] = useState(false);
   const [canceling, setCanceling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
@@ -135,15 +139,20 @@ function AbonnementPanel({ client, bare }: AbonnementSectionProps) {
     <nav aria-label={t('v2.abonnement.section.title')}>
       {bare ? null : <h2 className={cardTitle}>{t('v2.abonnement.section.title')}</h2>}
       <div className={card}>
-        {loading ? (
-          <div className={loadingRow} role="status" aria-busy="true">
-            {t('v2.abonnement.loading')}
-          </div>
+        {loading && subscription === null ? (
+          <>
+            <p className={srOnly} role="status" aria-busy="true">{t('v2.abonnement.loading')}</p>
+            <div>
+              <span className={tierName}>{subscriber ? t('v2.abonnement.tier.complet') : t('v2.abonnement.tier.gratuite')}</span>
+              {subscriber ? <Skeleton tone="onCard" width={210} height={11} radius={6} className={waitingPeriod} /> : null}
+            </div>
+            {subscriber ? null : <Skeleton tone="onCard" height={44} radius={12} />}
+            <Skeleton tone="onCard" height={54} radius={18} />
+          </>
         ) : loadFailed ? (
           <>
-            <p className={errorText} role="status">
-              {t('v2.abonnement.loadError')}
-            </p>
+            <p className={failure} role="status">{t('v2.abonnement.loadError')}</p>
+            <button type="button" className={cx(button, quiet)} onClick={refetch}>{t('common.retry')}</button>
           </>
         ) : (
           <>
