@@ -13,9 +13,10 @@ const cutClues = (page: Page) =>
   page.locator('[data-lines]').evaluateAll((spans) =>
     spans
       .filter((span) => {
+        // A pixel of slack on every edge: glyph widths come from a precomputed table, not the browser's own metrics.
         const text = span.getBoundingClientRect();
         const part = span.parentElement!.getBoundingClientRect();
-        return text.top < part.top - 1 || text.bottom > part.bottom + 1 || text.left < part.left || text.right > part.right;
+        return text.top < part.top - 1 || text.bottom > part.bottom + 1 || text.left < part.left - 1 || text.right > part.right + 1;
       })
       .map((span) => span.getAttribute('data-lines')));
 
