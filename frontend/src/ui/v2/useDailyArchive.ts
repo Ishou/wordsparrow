@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { fetchAllDailySummaries, type DailySummary, type PuzzleRepository } from '@/application';
 
 export interface DailyArchive {
-  // Newest first; partial while `loading` is true.
+  // Newest first; partial while `loading` is true. A known list is shown as complete while it is asked for again.
   readonly summaries: ReadonlyArray<DailySummary>;
   readonly loading: boolean;
 }
@@ -14,7 +14,7 @@ const lastArchives = new WeakMap<PuzzleRepository, ReadonlyArray<DailySummary>>(
 export function useDailyArchive(repository: PuzzleRepository, todayIso: string): DailyArchive {
   const [archive, setArchive] = useState<DailyArchive>(() => ({
     summaries: lastArchives.get(repository) ?? [],
-    loading: true,
+    loading: !lastArchives.has(repository),
   }));
 
   useEffect(() => {

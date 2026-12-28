@@ -20,6 +20,7 @@ const wide = css({ gridColumn: '1 / -1' });
 const side = css({ display: 'flex', flexDirection: 'column', gap: '18px', minWidth: 0, lg: { gap: '20px' } });
 const install = css({ lg: { order: 1 } });
 const srOnly = css({ srOnly: true });
+const waiting = css({ marginBlock: '3.5px' });
 
 function Ambience({ themeStore }: { readonly themeStore: ThemeStore }) {
   const [pref, setPref] = useState<ThemePreference>(() => themeStore.load());
@@ -33,26 +34,28 @@ function Ambience({ themeStore }: { readonly themeStore: ThemeStore }) {
 /** The player's page: who they are, their settings, and every text of the site. */
 export function PlayerScreen() {
   const { state } = useAuth();
-  const subscriber = useSubscriber();
+  const subscribed = useSubscriber();
   const { canInstall, promptInstall } = useInstallPrompt();
   const { themeStore, soundStore, skipFilledStore, puzzleRepository, soloEntriesStore, customPuzzles, progressSyncService } = useRouteContext({ from: '__root__' });
-  const authed = state.status === 'authed';
+  const loading = state.status === 'loading';
+  const subscriber = loading ? undefined : subscribed;
+  const name = state.status === 'authed' ? state.whoami.displayName : loading ? state.lastName : null;
   return (
     <SkyPage backTo="/" wide>
       <div className={page}>
-        {authed ? <div className={wide}><PlayerName displayName={state.whoami.displayName} subscriber={subscriber} level={1} /></div> : null}
+        {name ? <div className={wide}><PlayerName displayName={name} subscriber={subscriber} level={1} /></div> : null}
         <div className={side}>
-          {state.status === 'loading' ? (
+          {name ? (
+            <PlayerStats {...{ puzzleRepository, soloEntriesStore, customPuzzles, progressSyncService }} />
+          ) : name === undefined ? (
             <>
               <h1 className={srOnly}>{t('v2.reglages.title')}</h1>
               <div role="status" aria-busy="true" aria-label={t('v2.reglages.account.loading')}><Skeleton tone="onCard" height={162} radius={22} /></div>
             </>
-          ) : authed ? (
-            <PlayerStats {...{ puzzleRepository, soloEntriesStore, customPuzzles, progressSyncService }} />
           ) : <GuestCard level={1} />}
           <ul className={settingsCard}>
-            {authed ? <SettingsRow icon={User} tone="rose" to="/compte" label={t('player.account')} sub={t('player.account.sub')} /> : null}
-            <SettingsRow icon={Star} tone="or" to="/abonnement" label={t('player.subscription')} sub={subscriber ? t('player.subscription.manage') : t('player.subscription.offer')} />
+            {name ? <SettingsRow icon={User} tone="rose" to="/compte" label={t('player.account')} sub={t('player.account.sub')} /> : null}
+            <SettingsRow icon={Star} tone="or" to="/abonnement" label={t('player.subscription')} sub={subscriber === undefined && name !== null ? <Skeleton tone="onCard" width={130} height={11} radius={6} className={waiting} /> : subscriber ? t('player.subscription.manage') : t('player.subscription.offer')} />
           </ul>
           <section>
             <h2 className={cardTitle}>{t('v2.reglages.title')}</h2>

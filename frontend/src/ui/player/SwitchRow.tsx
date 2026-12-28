@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Switch } from '@ark-ui/react/switch';
 import { Check } from '@phosphor-icons/react';
-import { css } from 'styled-system/css';
+import { css, cx } from 'styled-system/css';
+import { lineVeil, veil } from '@/ui/home/homeStyles';
 import { RowFace, type RowFaceProps } from './SettingsRow';
 
 const row = css({ display: 'flex', alignItems: 'center', gap: '14px', minHeight: '64px', padding: '8px 0', cursor: 'pointer' });
@@ -26,7 +27,7 @@ export function SwitchRow({ store, label, ...face }: SwitchRowProps) {
     setOn(next);
   };
   return (
-    <Switch.Root checked={on} onCheckedChange={({ checked }) => change(checked)} className={row}>
+    <Switch.Root checked={on} onCheckedChange={({ checked }) => change(checked)} className={cx(row, veil, lineVeil)}>
       <RowFace {...face} label={<Switch.Label>{label}</Switch.Label>} />
       <Switch.Control className={track}>
         <Switch.Thumb className={thumb}><Check size={14} weight="bold" aria-hidden="true" /></Switch.Thumb>

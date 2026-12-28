@@ -12,8 +12,13 @@ const RECAP: Readonly<Record<Cadence, { readonly price: string; readonly periodK
 };
 
 const lines = css({ display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: '16px', rowGap: '8px', margin: 0, padding: '14px 16px', borderRadius: '18px', bg: 'ws.surfaceSoft', fontSize: '15px', lineHeight: '20px', '& dt': { fontWeight: 'bold', color: 'ws.textMuted' }, '& dd': { margin: 0, fontWeight: 'black', textAlign: 'right' } });
-const consent = css({ display: 'flex', alignItems: 'flex-start', gap: '12px', padding: '6px 0', fontSize: '15px', lineHeight: '21px', cursor: 'pointer', '& a': { color: 'inherit', fontWeight: 'black', textDecoration: 'underline', textUnderlineOffset: '3px' } });
-const box = css({ flex: 'none', width: '24px', height: '24px', margin: 0, accentColor: 'token(colors.ws.action)', cursor: 'pointer', _focusVisible: { outline: '3px solid token(colors.ws.focus)', outlineOffset: '2px' } });
+const consent = css({ display: 'flex', alignItems: 'flex-start', gap: '12px', padding: '6px 0', fontSize: '15px', lineHeight: '21px', cursor: 'pointer', textWrap: 'pretty', '& a': { color: 'inherit', fontWeight: 'black', textDecoration: 'underline', textUnderlineOffset: '3px' } });
+// Drawn here, for the browser's own box stays white at night.
+const box = css({
+  appearance: 'none', display: 'grid', placeItems: 'center', flex: 'none', width: '26px', height: '26px', margin: '-2px 0 0', border: '2px solid token(colors.ws.textMuted)', borderRadius: '8px', bg: 'transparent', cursor: 'pointer',
+  _checked: { borderColor: 'ws.action', bg: 'ws.action', _before: { content: '""', width: '14px', height: '14px', bg: 'ws.onAction', clipPath: 'polygon(12% 46%, 0 60%, 38% 94%, 100% 20%, 87% 8%, 37% 68%)' } },
+  _focusVisible: { outline: '3px solid token(colors.ws.focus)', outlineOffset: '2px' }, '@media (forced-colors: active)': { appearance: 'auto' },
+});
 
 export interface OrderSheetProps {
   readonly open: boolean;

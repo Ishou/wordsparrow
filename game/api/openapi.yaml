@@ -799,6 +799,21 @@ components:
           $ref: '#/components/schemas/Pseudonym'
         joinedAt:
           $ref: '#/components/schemas/Instant'
+        seat:
+          $ref: '#/components/schemas/Seat'
+
+    Seat:
+      type: integer
+      minimum: 0
+      maximum: 7
+      description: |
+        The player's place in the lobby, which gives them their colour
+        (ADR-0129 §7). Kept for as long as the player stays: someone else
+        leaving never changes it, and the next player to join takes the
+        lowest free seat. Optional so that older servers stay compatible;
+        absent, a client falls back to the position in the list. Mirrors
+        `Seat` in `game/api/asyncapi.yaml`; keep in sync.
+      example: 0
 
     GamePuzzle:
       type: object
@@ -1300,6 +1315,8 @@ components:
             True for the caller's own seat. No entry is marked when the
             caller owns the lobby but no longer holds a seat in it.
           example: false
+        seat:
+          $ref: '#/components/schemas/Seat'
 
     LobbyProgress:
       type: object

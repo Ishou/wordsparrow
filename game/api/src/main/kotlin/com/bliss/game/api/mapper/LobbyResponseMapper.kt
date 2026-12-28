@@ -59,7 +59,7 @@ fun Lobby.toResponseDto(presence: Map<String, PresencePosition> = emptyMap()): L
         code = code.value,
     )
 
-private fun Player.toDto() = PlayerDto(playerId.value, sessionId.value, pseudonym.value, ISO.format(joinedAt))
+private fun Player.toDto() = PlayerDto(playerId.value, sessionId.value, pseudonym.value, ISO.format(joinedAt), seat)
 
 private fun GridConfig.toDto() = GridConfigDto(width, height)
 
@@ -165,7 +165,7 @@ fun com.bliss.game.application.usecases.LobbySummary.toDto(): com.bliss.game.api
         players =
             players.map {
                 com.bliss.game.api.dto
-                    .LobbySummaryPlayerDto(it.pseudonym.value, it.self)
+                    .LobbySummaryPlayerDto(it.pseudonym.value, it.self, it.seat)
             },
         owned = owned,
     )

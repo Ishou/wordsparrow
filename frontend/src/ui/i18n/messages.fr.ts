@@ -494,14 +494,14 @@ export const fr = {
     'Le service est momentanément indisponible. Réessaie dans un instant.',
   'v2.abonnement.reactivate.error.generic': 'La reprise a échoué. Réessaie dans un instant.',
   'v2.abonnement.pastDue.note':
-    'Paiement en attente — ton dernier prélèvement a échoué. On réessaie automatiquement, et tu gardes ton accès en attendant. Si le problème persiste, écris-nous à',
+    'Ton dernier prélèvement a échoué. On réessaie automatiquement, et tu gardes ton accès en attendant. Si le problème persiste, écris-nous à',
   'v2.abonnement.cancel.trigger': 'Résilier mon abonnement',
   'v2.abonnement.pending.note':
     "Tu gardes l’accès jusqu’à la fin de la période. Rien ne te sera plus prélevé ensuite. Tu reprends là où tu t’étais arrêté, sans nouveau paiement.",
   'v2.abonnement.reactivate.pending': 'Reprise…',
   'v2.abonnement.reactivate.cta': 'Reprendre mon abonnement',
   'v2.abonnement.expire.note':
-    "Ton abonnement s’est terminé — la grille du jour, les 7 derniers jours et tes grilles commencées restent à toi. Reviens quand tu veux, sans pression.",
+    "Ton abonnement s’est terminé. La grille du jour, les 7 derniers jours et tes grilles commencées restent à toi. Reviens quand tu veux, sans pression.",
   'v2.abonnement.expire.cta': 'Me réabonner',
   'v2.abonnement.free.note':
     "Tu joues avec la version gratuite. L’abonnement débloque toutes les grilles et la génération.",

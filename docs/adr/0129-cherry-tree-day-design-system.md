@@ -97,6 +97,33 @@ inside clue cells. Spacing 4, 8, 12, 16, 24, 32, 48. Radii 10 (cell, key),
 `prefers-reduced-motion` everything appears without moving. Icons are Phosphor:
 filled for a mode, outlined for a tool.
 
+### Words
+
+The site speaks to the player as « tu »: titles, sentences, windows. The label
+of a button is what the player asks for, so it says « je »: the button
+« Résilier mon abonnement » opens the window « Résilier ton abonnement ? ». The
+change of person is intended.
+
+### Controls that stay while a page scrolls
+
+The way back, the logo and the player's button stay in view, each on its own
+ground, with no band behind them: a band of sky over the green page cuts it in
+two. The page dissolves under them, blurred and in its own colour, so that the
+words passing by never compete with the controls. Nothing else stays: the title
+of a page leaves. At the top of the page the controls lie on the sky. `floating.ts`
+holds the three styles; a new page takes them from `SkyPage`.
+
+### What answers the pointer
+
+Everything that can be pressed answers the same way. A veil fades in between its
+ground and what is drawn on it, a little stronger while pressed; a card's shadow
+deepens too. Nothing moves: an element that lifts makes its words tremble and its
+edge flicker under the pointer. The veil is rose on a surface, dark on a strong
+button by day, light at night. A picture to choose gets a ring instead, and a
+link inside a text an underline. Only a real pointer hovers, so a tap leaves
+nothing behind. `focusable` in `homeStyles.ts` brings the veil and the focus ring
+together.
+
 ### 6. The home page is the hub
 
 There is no navigation bar in the target design. Home leads everywhere; other

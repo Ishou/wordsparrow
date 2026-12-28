@@ -166,7 +166,7 @@ class JoinLobbyUseCase(
                     lobby.players + (seatPid to existing.copy(sessionId = sessionId))
                 } else {
                     // An authed socket seats under its server-verified account name, never the client frame (ADR-0066 (b) 2026-07-14 amendment); anon joins keep the client pseudonym.
-                    val player = Player(sessionId, verifiedPseudonym ?: pseudonym, now, userId = seatUserId)
+                    val player = Player(sessionId, verifiedPseudonym ?: pseudonym, now, userId = seatUserId, seat = lobby.firstFreeSeat())
                     emitted = LobbyEvent.PlayerJoined(player)
                     lobby.players + (seatPid to player)
                 }

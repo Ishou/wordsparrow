@@ -280,6 +280,19 @@ describe('AbonnementScreen', () => {
     expect(screen.getByRole('button', { name: /S’abonner/ })).toBeInTheDocument();
   });
 
+  it('shows the offer at once in a browser that last saw a guest', () => {
+    const authClient = fakeAuthClient(null);
+    authClient.whoami = vi.fn().mockReturnValue(new Promise<WhoAmIResult | null>(() => {}));
+    routeContext = { billingClient: fakeBillingClient() };
+    render(
+      <AuthProvider authClient={authClient} getPseudonym={() => 'Renard 423'} signInMemory={{ load: () => null, remember: () => {} }}>
+        <AbonnementScreen />
+      </AuthProvider>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Se connecter pour s’abonner' })).toBeInTheDocument();
+  });
+
   it('shows a neutral loading state with no page title while the session resolves', async () => {
     const authClient = fakeAuthClient(null);
     authClient.whoami = vi.fn().mockReturnValue(new Promise<WhoAmIResult | null>(() => {}));

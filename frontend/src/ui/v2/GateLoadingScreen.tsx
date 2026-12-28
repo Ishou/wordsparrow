@@ -4,7 +4,7 @@ import { t } from '@/ui/i18n';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { plainCard } from '@/ui/player/SettingsRow';
 
-const card = cx(plainCard, css({ padding: '18px', fontSize: '16px', fontWeight: 'bold' }));
+const card = cx(plainCard, css({ marginTop: '26px', padding: '18px', fontSize: '16px', fontWeight: 'bold' }));
 
 // No page <h1>: a `denied` resolve flips this to the 404, so showing the page title here would flash the page identity to a non-eligible visitor.
 export function GateLoadingScreen({ backTo = '/reglages' }: { readonly backTo?: LinkProps['to'] } = {}) {

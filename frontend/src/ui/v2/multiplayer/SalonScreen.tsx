@@ -83,7 +83,7 @@ export function SalonScreen({
   const host = lobby.players.find((p) => p.sessionId === lobby.ownerSessionId);
   const free = MAX_PLAYERS - lobby.players.length;
   const me = lobby.players.find((p) => p.playerId === currentPlayerId);
-  // The icon and the label always say what the click does (ADR-0018).
+  // The icon and the label always say what the click does.
   const canShare = useCanNativeShare();
 
   const [justCopied, setJustCopied] = useState(false);
@@ -160,7 +160,7 @@ export function SalonScreen({
       <div className={page}>
         {isHost ? invitation : (
           <section className={cx(card, waiting)}>
-            <PlayerFace pseudonym={host?.pseudonym ?? ''} seat={host ? lobby.players.indexOf(host) : 0} size={56} />
+            <PlayerFace pseudonym={host?.pseudonym ?? ''} seat={host ? (host.seat ?? lobby.players.indexOf(host)) : 0} size={56} />
             <div>
               <h2 className={waitingTitle}>{host ? t('v2.multiplayer.salon.hostStarts', { name: host.pseudonym }) : t('v2.multiplayer.salon.someHostStarts')}</h2>
               <p className={detail}>{t('v2.multiplayer.salon.size', { width: lobby.gridConfig.width, height: lobby.gridConfig.height })}</p>
@@ -175,7 +175,7 @@ export function SalonScreen({
               const isSelf = p.playerId === currentPlayerId;
               return (
                 <li key={p.playerId} className={row}>
-                  <PlayerFace pseudonym={p.pseudonym} seat={seat} size={40} />
+                  <PlayerFace pseudonym={p.pseudonym} seat={p.seat ?? seat} size={40} />
                   <span className={words}>
                     {isSelf && editing ? rename : <span className={name}>{p.pseudonym}</span>}
                     {isSelf && pseudonymError != null ? <span className={errorText} role="alert">{pseudonymError}</span> : null}

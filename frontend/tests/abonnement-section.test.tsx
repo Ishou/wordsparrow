@@ -124,7 +124,7 @@ describe('AbonnementSection états', () => {
 
     expect(await screen.findByText('Accès complet')).toBeInTheDocument();
     expect(screen.getByText('Paiement en attente')).toBeInTheDocument();
-    expect(screen.getByText(/ton dernier prélèvement a échoué/)).toBeInTheDocument();
+    expect(screen.getByText(/Ton dernier prélèvement a échoué/)).toBeInTheDocument();
     expect(screen.getByText(/on réessaie\s+automatiquement/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'contact@wordsparrow.io' }).getAttribute('href')).toBe('mailto:contact@wordsparrow.io');
     // never silently "Version gratuite" — a paying-but-failed customer keeps the subscriber framing.
@@ -137,12 +137,30 @@ describe('AbonnementSection états', () => {
     const reject = vi.fn().mockRejectedValue(new BillingError('no-active-subscription', 404));
     render(<AbonnementSection client={fakeBillingClient(reject)} />, { wrapper: withAuth(SUBSCRIBER) });
 
-    expect(await screen.findByText('Version gratuite')).toBeInTheDocument();
+    expect((await screen.findByRole('link', { name: /Découvre l’abonnement/ })).getAttribute('href')).toBe('/abonnement');
+    expect(screen.getByText('Version gratuite')).toBeInTheDocument();
     // never-subscribed shows no ended badge; "Terminé" is reserved for a genuinely lapsed subscription.
     expect(screen.queryByText('Terminé')).toBeNull();
     expect(screen.queryByText('Sans abonnement')).toBeNull();
-    expect(screen.getByRole('link', { name: /Découvre l’abonnement/ }).getAttribute('href')).toBe('/abonnement');
     expect(screen.queryByRole('button', { name: 'Reprendre mon abonnement' })).toBeNull();
+  });
+});
+
+describe('AbonnementSection waiting and failing', () => {
+  it('names a subscriber’s plan before their subscription is known', async () => {
+    const client = fakeBillingClient(vi.fn().mockReturnValue(new Promise(() => {})));
+    render(<AbonnementSection client={client} />, { wrapper: withAuth({ ...SUBSCRIBER, capabilities: ['billing:subscribe', 'grilles:all'] }) });
+
+    expect(await screen.findByText('Accès complet')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Chargement de ton abonnement');
+  });
+
+  it('asks again after a failure', async () => {
+    const getSubscription = vi.fn<BillingClient['getSubscription']>().mockRejectedValueOnce(new Error('boom')).mockResolvedValue(ACTIVE_VIEW);
+    render(<AbonnementSection client={fakeBillingClient(getSubscription)} />, { wrapper: withAuth(SUBSCRIBER) });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Réessayer' }));
+    expect(await screen.findByText('Actif')).toBeInTheDocument();
   });
 });
 

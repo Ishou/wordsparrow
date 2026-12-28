@@ -15,6 +15,8 @@ data class Player(
     val pseudonym: Pseudonym,
     val joinedAt: Instant,
     val userId: UserId? = null,
+    /** Place in the lobby, hence the player's colour (ADR-0129 §7); it never moves while they stay. */
+    val seat: Int = 0,
 ) {
     // Account-scoped identity (ADR-0066 (e)): authed seats key on userId, anon on the device session; sessionId stays for transport correlation.
     val playerId: PlayerId get() = PlayerId.of(userId, sessionId)
@@ -150,6 +152,9 @@ data class Lobby(
 
     fun isFull(): Boolean = players.size >= MAX_PLAYERS
 
+    /** The seat the next player to join takes. */
+    fun firstFreeSeat(): Int = firstFreeSeat(players.values.map { it.seat })
+
     fun hasJoined(playerId: PlayerId): Boolean = players.containsKey(playerId)
 
     /** Resolve a seat from a device [SessionId] (the transport key). Anon and single-device authed callers only carry their session. */
@@ -173,5 +178,7 @@ data class Lobby(
 
     companion object {
         const val MAX_PLAYERS = 8
+
+        fun firstFreeSeat(taken: Collection<Int>): Int = (0 until MAX_PLAYERS).first { it !in taken }
     }
 }

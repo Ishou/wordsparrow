@@ -13,7 +13,7 @@ const title = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '24px', fontWe
 const text = css({ margin: '6px 0 20px', fontSize: '15px', fontWeight: 'bold', lineHeight: '21px', color: 'ws.textMuted' });
 const buttons = css({ display: 'flex', gap: '10px' });
 const button = css({ flex: 1, minHeight: '54px', border: 0, borderRadius: '18px', fontFamily: 'wsUi', fontSize: '17px', fontWeight: 'black', cursor: 'pointer', _disabled: { cursor: 'progress', opacity: 0.8 } });
-const cancel = css({ bg: 'ws.surfaceSoft', color: 'ws.text' });
+const cancel = css({ bg: 'ws.surfaceSoft', color: 'ws.text', '--veil': 'token(colors.ws.action)' });
 const confirm = css({ bg: 'ws.action', color: 'ws.onAction' });
 
 /** Asks before leaving a game; the server deletes one that its last player leaves. */
