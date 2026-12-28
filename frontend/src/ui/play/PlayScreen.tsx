@@ -18,6 +18,7 @@ import { posKey } from '@/ui/components/grid/playLayout';
 import type { BoardView } from './PanZoom';
 import { PuzzleBoard, type PuzzleBoardHandle } from '@/ui/components/grid/PuzzleBoard';
 import { useAdvanceOnValidation, inputAt } from '@/ui/components/grid/useAdvanceOnValidation';
+import { useTypingAhead, type NoteRefused } from '@/ui/components/grid/useTypingAhead';
 import { useTouchPrimary, useResumeBlurOnPwa } from '@/ui/components/keyboard';
 import { usePuzzleValidation } from '@/ui/components/grid/usePuzzleValidation';
 import { useHintRequest } from '@/ui/components/grid/useHintRequest';
@@ -210,11 +211,13 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
     [soloEntriesStore, puzzle.id, checkGrid],
   );
 
+  const refusedRef = useRef<NoteRefused>(() => {});
   const confirmation = useWordConfirmation({
     puzzle,
     customPuzzles,
     lockedPositions: validatedPositions,
     onCorrect: handleVerifyCorrect,
+    onRefused: (cells) => refusedRef.current(cells),
   });
   confirmWordsAtRef.current = confirmation.confirmWordsAt;
 
@@ -242,7 +245,8 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   const activeFocusRef = useRef<Position | null>(null);
   const activeDirectionRef = useRef<Direction>('across');
 
-  const nav = useGridNavigation(puzzle, {
+  const skipFilled = useCallback(() => skipFilledStore?.load() ?? true, [skipFilledStore]);
+  const grid = useGridNavigation(puzzle, {
     onCellChange: handleCellChange,
     onFocusChange: (position, direction) => {
       if (!position) return;
@@ -254,8 +258,9 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
     isCellValidated: (row, col) => validatedRef.current.has(posKey(row, col)),
     // Freeze input while the whole-grid verdict is in flight so a late keystroke can't overwrite the last letter or void a winning validation (ADR-0076).
     isInputLocked: () => validation.pending,
-    skipFilledOnAdvance: () => skipFilledStore?.load() ?? true,
+    skipFilledOnAdvance: skipFilled,
   });
+  const nav = useTypingAhead(grid, { enabled: puzzle.custom?.confirmWords === true, skipFilled, refusedRef });
 
   const { applyRemoteCellUpdate } = nav;
   // Solo resume: seed the live per-cell mirror from persisted entries, mirroring LiveCoopScreen's rejoin resync — otherwise a resumed cell's keycap tier reads `empty` until the player retypes it.
@@ -284,7 +289,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   const won = letterCount > 0 && validatedPositions.size >= letterCount;
 
   // Shared focus-advance firewall: after a word validates, move the cursor to the next word.
-  const advance = useAdvanceOnValidation({ puzzle, nav, validatedPositions, currentClue: nav.currentClue, completed: won });
+  const advance = useAdvanceOnValidation({ puzzle, nav: grid, validatedPositions, currentClue: nav.currentClue, completed: won });
 
   useGridSounds({ validatedCount: validatedPositions.size, won, userActedRef, soundPlayer, suppressWordCueRef });
 
