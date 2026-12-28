@@ -275,7 +275,7 @@ export function LiveCoopScreen({
       onInvite={onInvite}
       soundStore={soundStore}
       report={{ client: surveyClient, surface: 'multiplayer', puzzleId: puzzle.id }}
-      clue={displayClue ? clueCard(displayClue, nav, () => nav.cycleClue(-1), () => nav.cycleClue(1)) : undefined}
+      clue={displayClue ? clueCard(displayClue, nav, () => nav.cycleClue(-1), () => nav.cycleClue(1), seatAt) : undefined}
       zoom={{ whole, onToggle: () => displayClue && boardRef.current?.toggleZoom(nav.localCursor?.position ?? displayClue.cells[0]) }}
       players={
         <PlayerStrip

@@ -45,6 +45,15 @@ describe('ClueCard', () => {
     fireEvent.click(free);
     expect(grid.goTo).toHaveBeenCalledExactlyOnceWith({ row: 2, col: 0 }, 'down');
   });
+
+  it('gives a confirmed letter the colour of the player who found it, and no other', () => {
+    onComputer();
+    const seats = new Map([['1,0', 2], ['2,0', 3]]);
+    render(<ClueCard {...clueCard(clue, nav(null), vi.fn(), vi.fn(), seats)} />);
+    const [confirmed, free] = within(screen.getByRole('group', { name: 'Définition' })).getAllByRole('button', { hidden: true });
+    expect(confirmed.style.getPropertyValue('--player-color')).toBe('var(--colors-ws-seat2)');
+    expect(free.style.getPropertyValue('--player-color')).toBe('');
+  });
 });
 
 describe('AssistButton', () => {
