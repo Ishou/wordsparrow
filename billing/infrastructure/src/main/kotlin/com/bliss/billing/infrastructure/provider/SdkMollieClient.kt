@@ -307,6 +307,8 @@ class SdkMollieClient(
                     LocalDate.parse(it).atStartOfDay(ZoneOffset.UTC).toInstant()
                 },
             metadata = metadata().orElse(null)?.toStringMap() ?: emptyMap(),
+            startDate = LocalDate.parse(startDate()),
+            canceledAt = canceledAt().toNullable()?.let { OffsetDateTime.parse(it).toInstant() },
         )
 
     private fun ListSubscriptionResponse.toDto(): MollieSubscription =
@@ -319,6 +321,8 @@ class SdkMollieClient(
                     LocalDate.parse(it).atStartOfDay(ZoneOffset.UTC).toInstant()
                 },
             metadata = metadata().orElse(null)?.toStringMap() ?: emptyMap(),
+            startDate = LocalDate.parse(startDate()),
+            canceledAt = canceledAt().toNullable()?.let { OffsetDateTime.parse(it).toInstant() },
         )
 
     private fun ListPaymentResponse.toRecord(): MolliePaymentRecord =

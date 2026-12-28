@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { answerWith, signedIn } from './lib/api';
-import { boxOf, clueCard, key, letters, openGrid, PHONE, tapCell, zoomIn } from './lib/play';
+import { boxOf, clueCard, key, letters, openGrid, PHONE, tapCell } from './lib/play';
 
 const SCREENS = [['small phone', 320, 568], ['phone', 390, 664], ['tablet', 820, 1180], ['computer', 1440, 900]] as const;
 
@@ -89,9 +89,8 @@ test.describe('on a phone', () => {
     expect(y + height).toBeLessThanOrEqual((await boxOf(clueCard(page))).y - before);
   });
 
-  test('moving through the clues of a zoomed grid never scrolls it out of its frame', async ({ page }) => {
+  test('moving through the clues of a grid seen close never scrolls it out of its frame', async ({ page }) => {
     await openGrid(page);
-    await zoomIn(page);
     for (let step = 0; step < 6; step++) await stepClue(page);
     // The grid is placed by transform: a browser scroll on focus would shift it under its own edges.
     await expect.poll(() => page.locator('input:focus').evaluate((cell) => {

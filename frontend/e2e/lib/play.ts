@@ -27,12 +27,31 @@ export async function openGrid(page: Page): Promise<void> {
 export const letters = (page: Page): Locator => page.getByRole('textbox', { name: /^Ligne \d+, colonne \d+$/ });
 export const letterAt = (page: Page, row: number, column: number): Locator => page.getByRole('textbox', { name: `Ligne ${row}, colonne ${column}`, exact: true });
 export const clueCard = (page: Page): Locator => page.getByRole('group', { name: 'Définition', exact: true });
-/** The one button that goes close to the cell in hand, then back to the whole grid. */
+/** The one button that goes close to the cell in hand, then back to the whole grid; absent when the whole grid is readable. */
 export const zoomIn = (page: Page): Promise<void> => page.getByRole('button', { name: 'Voir la grille de près' }).click();
 export const zoomOut = (page: Page): Promise<void> => page.getByRole('button', { name: 'Voir toute la grille' }).click();
 export const key = (page: Page, label: string): Locator => page.getByRole('button', { name: label, exact: true });
-/** The letter itself lets clicks through to its cell. */
-export const tapCell = (cell: Locator): Promise<void> => cell.locator('..').click();
+/** Presses a cell; one out of the close view is reached from the whole grid, as a player would. */
+export async function tapCell(cell: Locator): Promise<void> {
+  const page = cell.page();
+  const { x, y, width: size, height } = await boxOf(cell);
+  const view = await boxOf(gridView(page));
+  const [cx, cy] = [x + size / 2, y + height / 2];
+  if (cx < view.x || cx > view.x + view.width || cy < view.y || cy > view.y + view.height) {
+    await zoomOut(page);
+    await still(page);
+  }
+  // The letter itself lets clicks through to its cell.
+  await cell.locator('..').click();
+  await still(page);
+}
+
+/** What the grid shows through. */
+export const gridView = (page: Page): Locator => page.locator('div:has(> div[style*="scale("])');
+
+/** Waits for the grid to stop gliding. */
+export const still = (page: Page): Promise<unknown> =>
+  gridView(page).evaluate((view) => Promise.allSettled(view.firstElementChild!.getAnimations().map((a) => a.finished)));
 
 export async function boxOf(target: Locator): Promise<{ x: number; y: number; width: number; height: number }> {
   const box = await target.boundingBox();
@@ -58,8 +77,10 @@ interface Answer {
 
 // The grid the mocked API serves; rows and columns count from 0, as in the API.
 const GRID = JSON.parse(readFileSync(new URL('../../src/infrastructure/mocks/fixtures/puzzle.json', import.meta.url), 'utf-8')) as {
+  readonly id: string;
   readonly cells: ReadonlyArray<{ readonly kind: string; readonly position: { readonly row: number; readonly column: number }; readonly letter?: string }>;
 };
+export const GRID_ID = GRID.id;
 export const ANSWERS: ReadonlyArray<Answer> = GRID.cells.flatMap(({ kind, position, letter }) =>
   kind === 'letter' && letter ? [{ row: position.row, col: position.column, letter: letter.toUpperCase().normalize('NFD').replace(/\p{M}/gu, '') }] : []);
 
