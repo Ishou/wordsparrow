@@ -52,9 +52,7 @@ async function measure(browser: Browser): Promise<Measures> {
   return result;
 }
 
-test('def-cell clue rendering is identical between Chromium and WebKit', async ({}, testInfo) => {
-  // Launches both engines itself, so run once — not per project in the matrix.
-  test.skip(testInfo.project.name !== 'chromium', 'cross-engine spec runs under the chromium project only');
+test('def-cell clue rendering is identical between Chromium and WebKit', async () => {
   test.slow();
   let chrome: Browser | undefined;
   let safari: Browser | undefined;

@@ -7,8 +7,13 @@ const { viewport, deviceScaleFactor, isMobile, hasTouch } = devices['iPhone 13']
 export const PHONE = { viewport, deviceScaleFactor, isMobile, hasTouch };
 
 export async function settled(page: Page): Promise<void> {
+  // The built site shows a prerendered page first, and drops the clicks and keys it gets before React replaces it.
+  await page.waitForFunction(() => Object.keys(document.querySelector('#root > *') ?? {}).some((key) => key.startsWith('__reactFiber$')));
   await page.evaluate(async () => {
     await document.fonts.ready;
+    // Text is half transparent until its entrance ends; scroll-driven and endless animations never finish.
+    const entrances = document.getAnimations().filter((a) => a.timeline === document.timeline && a.effect?.getComputedTiming().endTime !== Infinity);
+    await Promise.allSettled(entrances.map((a) => a.finished));
     await new Promise((painted) => requestAnimationFrame(() => requestAnimationFrame(painted)));
   });
 }

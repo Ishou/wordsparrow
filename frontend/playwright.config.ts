@@ -7,15 +7,24 @@ import { defineConfig, devices } from '@playwright/test';
 // intercepts every Grid + Game REST/WS call, so the suite needs no
 // live API and never touches production — per ADR-0007 §5.
 //
+// `E2E_BUILT_SITE=1` runs the same tests on `dist/`, served by the asset
+// server production uses: build it first with `pnpm build:preview`.
+//
 // `frontend/e2e/` is intentionally separate from `frontend/tests/`
 // (vitest) to keep the runners' globs disjoint. eslint-plugin-boundaries
 // only scans `src/**`, so e2e tests don't trip the layer rules.
+const builtSite = Boolean(process.env.E2E_BUILT_SITE);
+const TWO_ENGINES = '**/grid-clue-cross-engine-parity.spec.ts';
+// A call the mocks do not answer has to fail here instead of reaching production.
+const NO_PRODUCTION = { launchOptions: { args: ['--host-resolver-rules=MAP *.wordsparrow.io ~NOTFOUND'] } };
+
 export default defineConfig({
   testDir: './e2e',
-  fullyParallel: false,
+  testIgnore: TWO_ENGINES,
+  fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 1 : 0,
-  workers: 1,
+  retries: 0,
+  workers: 3,
   reporter: [['list']],
   use: {
     // 5174, not 5173: `make dev` runs `pnpm dev` on 5173 with
@@ -27,7 +36,7 @@ export default defineConfig({
     baseURL: 'http://localhost:5174',
     // The site turns dark at 22:00; a fixed ambience keeps colour checks independent of the hour CI runs at.
     storageState: { cookies: [], origins: [{ origin: 'http://localhost:5174', localStorage: [{ name: 'wordsparrow.theme', value: 'apresMidi' }] }] },
-    trace: 'on-first-retry',
+    screenshot: 'only-on-failure',
   },
   // Browser/device matrix:
   //   chromium  — desktop Chrome on the developer machine (default)
@@ -38,15 +47,18 @@ export default defineConfig({
   //   iphone-14 — WebKit + iOS UA, viewport, and touch defaults.
   //               Catches Safari iOS rendering and pointer-events branches;
   //               same IME caveat as pixel-7.
-  // Adding webkit/mobile projects roughly triples e2e wall time. Run a
-  // single project in dev with `pnpm e2e --project=chromium`; CI runs all.
+  //   engines   — compares Chromium with WebKit, so it needs both.
+  // CI runs `chromium` only (frontend-e2e.yml); the others run by hand,
+  // e.g. `pnpm e2e --project=iphone-14`, and WebKit has to be installed.
   projects: [
-    { name: 'chromium',  use: { ...devices['Desktop Chrome'] } },
-    { name: 'pixel-7',   use: { ...devices['Pixel 7'] } },
+    { name: 'chromium',  use: { ...devices['Desktop Chrome'], ...NO_PRODUCTION } },
+    { name: 'pixel-7',   use: { ...devices['Pixel 7'], ...NO_PRODUCTION } },
     { name: 'iphone-14', use: { ...devices['iPhone 14'] } },
+    { name: 'engines', testMatch: TWO_ENGINES, testIgnore: [] },
   ],
   webServer: {
-    command: 'pnpm dev:preview --port 5174 --strictPort',
+    command: builtSite ? 'pnpm exec wrangler dev --port 5174 --show-interactive-dev-session=false' : 'pnpm dev:preview --port 5174 --strictPort',
+    env: { WRANGLER_SEND_METRICS: 'false' },
     url: 'http://localhost:5174',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

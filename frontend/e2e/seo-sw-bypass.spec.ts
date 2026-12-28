@@ -20,19 +20,9 @@ test.describe('static SEO files served correctly', () => {
   });
 
   test('GET /sitemap.xml returns XML when built into public/', async ({ request }) => {
-    // sitemap.xml is generated at build time (scripts/seo/build-sitemap.ts)
-    // and lives in dist/, not public/. The dev server (vite --mode preview)
-    // does not have it on disk and falls through to the SPA shell. This
-    // assertion only makes sense against a built deploy, so we skip in dev.
-    //
-    // The build-time correctness of sitemap.xml (well-formed XML, urlset
-    // root, contains every indexable route) is covered by Task 11's
-    // post-build SEO check in CI, plus tests/seo-prerender-output.test.ts.
-    //
-    // To run this assertion against a real preview, set
-    // SEO_E2E_AGAINST_DIST=1 + PLAYWRIGHT_BASE_URL=<built-preview-url>.
+    // Generated at build time, so the dev server does not have it.
     test.skip(
-      !process.env.SEO_E2E_AGAINST_DIST,
+      !process.env.E2E_BUILT_SITE,
       'sitemap.xml is build-generated; assertion only valid against built dist/',
     );
     const response = await request.get('/sitemap.xml');

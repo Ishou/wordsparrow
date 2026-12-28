@@ -30,6 +30,7 @@ export default tseslint.config(
   {
     ignores: [
       'dist/**',
+      '.wrangler/**',
       'styled-system/**',
       'node_modules/**',
       'coverage/**',

@@ -31,5 +31,6 @@ test('email → code → authed happy path, axe-clean on both steps', async ({ p
 
   // Verified → refresh flips to authed → navigate to returnTo (/compte).
   await page.waitForURL('**/compte');
-  await expect(page.getByRole('button', { name: 'Se déconnecter', exact: true })).toBeVisible();
+  await expect(page.getByRole('main')).toContainText('mesange@exemple.fr');
+  await expect(page.getByRole('button', { name: /^Se déconnecter partout/ })).toBeVisible();
 });

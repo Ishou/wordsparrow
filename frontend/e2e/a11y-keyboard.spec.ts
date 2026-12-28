@@ -8,6 +8,8 @@ for (const route of ['/', '/grilles', '/reglages', '/abonnement']) {
     await page.goto(route);
     await expect(page.getByRole('main')).toBeVisible();
     await settled(page);
+    // Only a loaded page has its title, and the focus does not survive the end of the loading.
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await page.keyboard.press('Tab');
     const skip = page.getByRole('link', { name: 'Aller au contenu' });
     await expect(skip).toBeFocused();
