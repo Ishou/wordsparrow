@@ -199,6 +199,9 @@ them and never writes its own.
   keep still. What was waited for fades in at the same place; what was there at
   once, or before its shape could be seen, does not move.
 - A short message rises from the bottom, and goes away faster than it came.
+- When the player picks an ambience, the sun or the moon sets, the other rises
+  and the light changes under them. A press made meanwhile ends the change and
+  counts. The sky never changes this way on its own.
 
 ### 6. The home page is the hub
 
