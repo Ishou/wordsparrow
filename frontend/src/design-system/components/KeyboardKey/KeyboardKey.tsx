@@ -1,6 +1,7 @@
 import { type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { Check, Backspace } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
+import { touchRoom } from '../../touchRoom';
 
 const base = css({
   display: 'inline-flex',
@@ -14,8 +15,6 @@ const base = css({
   fontWeight: 'medium',
   fontSize: '20px',
   cursor: 'pointer',
-  // Tap fires on pointerdown without stealing focus from the grid cell; manipulation kills the double-tap delay.
-  touchAction: 'manipulation',
   boxShadow: '0 2px 0 rgba(33,75,64,0.24)',
   _dark: { boxShadow: '0 2px 0 rgba(0,0,0,0.35)' },
   _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' },
@@ -61,8 +60,9 @@ export function KeyboardKey(props: KeyboardKeyProps) {
   return (
     <button
       type="button"
+      data-key={type}
       aria-label={ARIA[type] ?? label}
-      className={cx(base, byType[type])}
+      className={cx(touchRoom, base, byType[type])}
       onPointerDown={handlePointerDown}
       onKeyDown={handleKeyDown}
       onContextMenu={handleContextMenu}

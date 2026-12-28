@@ -117,6 +117,8 @@ export function useToast(): { readonly show: (o: ToastOptions) => void; readonly
 
 const containerStyles = css({
   position: 'fixed',
+  // It lies over keys and buttons: a finger goes through its words.
+  '@media (pointer: coarse)': { pointerEvents: 'none' },
   // Bottom-right is the conventional toast slot — out of the way of
   // the page's primary CTAs (which live in the upper half of the card
   // grid on Accueil and at the centre of the WaitingRoom).
@@ -142,6 +144,7 @@ const infoStyles = css({ bg: 'ws.surface', color: 'ws.text' });
 const errorStyles = css({ bg: 'ws.dangerSoft', color: 'ws.danger' });
 
 const dismissButtonStyles = css({
+  pointerEvents: 'auto',
   marginInlineStart: 'auto',
   flex: 'none',
   minWidth: '44px',
