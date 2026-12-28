@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-import { boxOf, clueCard, key, letterAt, openGrid, PHONE, tapCell, wordStart } from './lib/play';
+import { boxOf, clueCard, key, letterAt, letters, openGrid, PHONE, tapCell, wordStart } from './lib/play';
 
 test.describe('on a phone', () => {
   test.use(PHONE);
@@ -26,6 +26,38 @@ test.describe('on a phone', () => {
     await key(page, 'Effacer').click();
     await expect(page.getByLabel(name!, { exact: true })).toHaveValue('');
     await expect(first).toHaveValue('B');
+  });
+
+  test.describe('before any cell is in hand', () => {
+    test.use({ viewport: { width: 390, height: 664 } });
+
+    /** Taps the keys and reads the letters back in the tiles of the clue card, whose clue must not change. */
+    async function writeOnTheClue(page: Page): Promise<void> {
+      const clue = clueCard(page).locator('p').first();
+      const text = await clue.textContent();
+      const before = await letters(page).evaluateAll((cells) => cells.filter((c) => (c as HTMLInputElement).value).length);
+      for (const letter of 'ABC') await key(page, letter).tap();
+      await expect(clueCard(page).locator('[aria-hidden="true"] button').filter({ hasText: /./ })).toHaveText(['A', 'B', 'C']);
+      await expect(clue).toHaveText(text!);
+      expect(await letters(page).evaluateAll((cells) => cells.filter((c) => (c as HTMLInputElement).value).length)).toBe(before + 3);
+      // Read-only, so that the phone's own keyboard stays away.
+      await expect(page.locator('input:focus')).toHaveAttribute('readonly');
+    }
+
+    test('the keys write the clue on show', async ({ page }) => {
+      await openGrid(page);
+      await key(page, 'Effacer').tap();
+      await expect(page.locator('input:focus')).toHaveCount(0);
+      await writeOnTheClue(page);
+    });
+
+    for (const [arrow, presses] of [['Définition suivante', 1], ['Définition suivante', 2], ['Définition précédente', 1]] as const) {
+      test(`« ${arrow} » × ${presses}, then the keys write that clue`, async ({ page }) => {
+        await openGrid(page);
+        for (let i = 0; i < presses; i++) await clueCard(page).getByRole('button', { name: arrow }).tap();
+        await writeOnTheClue(page);
+      });
+    }
   });
 
   test('every key is big enough for a thumb', async ({ page }) => {

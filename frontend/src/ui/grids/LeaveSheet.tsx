@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { css, cx } from 'styled-system/css';
 import { useToast } from '@/ui/components/primitives';
-import { focusable } from '@/ui/home/homeStyles';
+import { focusable, sinks } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
 import { rowPastWords } from '@/ui/page/pageStyles';
 import { Sheet } from '@/ui/page/Sheet';
@@ -35,8 +35,8 @@ export function LeaveSheet({ open, alone, onClose, onConfirm }: {
       description={t(alone ? 'lobby.leave.confirm.deleteBody' : 'lobby.leave.confirm.leaveBody')}
     >
       <div className={buttons}>
-        <button type="button" className={cx(button, cancel, focusable)} onClick={onClose} disabled={pending}>{t('lobby.leave.confirm.cancel')}</button>
-        <button type="button" className={cx(button, confirm, focusable)} onClick={leave} disabled={pending} aria-busy={pending || undefined}>
+        <button type="button" className={cx(button, cancel, focusable, sinks)} onClick={onClose} disabled={pending}>{t('lobby.leave.confirm.cancel')}</button>
+        <button type="button" className={cx(button, confirm, focusable, sinks)} onClick={leave} disabled={pending} aria-busy={pending || undefined}>
           {pending ? t('lobby.leave.processing') : t(alone ? 'lobby.leave.confirm.delete' : 'lobby.leave.confirm.leave')}
         </button>
       </div>

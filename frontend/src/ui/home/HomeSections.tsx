@@ -2,7 +2,10 @@ import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { CaretRight, UserCircle } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
+import { breathes } from '@/design-system';
 import { t } from '@/ui/i18n';
+import { useWaited } from '@/ui/lib/useWaited';
+import { appears } from '@/ui/page/pageStyles';
 import { WeekStrip } from './WeekStrip';
 import type { StartedGrid } from './homeModel';
 import { focusable, raised, sectionHead, sectionLink, sectionTitle, veil } from './homeStyles';
@@ -20,7 +23,7 @@ const account = css({ display: 'flex', lg: { gridColumn: '1 / -1', '&[data-besid
 const cards = css({ listStyle: 'none', margin: 0, padding: 0, lg: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '14px 24px' } });
 // A phone shows the latest grid only; the link above leads to the others.
 const cardItem = css({ '&:not(:first-child)': { display: 'none' }, lg: { '&:not(:first-child)': { display: 'block' } } });
-const placeholder = css({ height: '77px', borderRadius: '18px', bg: 'ws.surface', opacity: 0.5, lg: { height: '99px' } });
+const placeholder = css({ height: '77px', borderRadius: '18px', bg: 'ws.surface', opacity: 0.5, '--breath': '0.3', lg: { height: '99px' } });
 const accountCard = css({ display: 'flex', alignItems: 'center', gap: '14px', width: '100%', padding: '18px 20px', border: 0, borderRadius: '22px', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', textAlign: 'left', cursor: 'pointer', boxShadow: 'wsCard' });
 const accountTile = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '46px', height: '46px', flex: 'none', borderRadius: '15px', bg: 'ws.actionSoft', color: 'ws.onAvatar', _dark: { bg: 'ws.avatar' } });
 const accountTitle = css({ display: 'block', fontSize: '16px', fontWeight: 'black', lineHeight: '22px' });
@@ -59,6 +62,7 @@ export interface PlayerSectionsProps {
 export function PlayerSections({ model, games, onSignIn }: PlayerSectionsProps) {
   const { title, grids, total, more } = gridList(model);
   const waiting = model.listsLoading && grids.length === 0;
+  const waited = useWaited(waiting);
   return (
     <div className={rows}>
       <section className={week} aria-busy={model.listsLoading || undefined}>
@@ -76,9 +80,9 @@ export function PlayerSections({ model, games, onSignIn }: PlayerSectionsProps) 
             {more > 1 ? <SeeAllLink to="/grilles/a-finir" count={total} state={model.count} className={cx(more <= SHOWN && phoneOnly)} /> : null}
           </div>
           {waiting ? (
-            <div className={placeholder} />
+            <div className={cx(placeholder, breathes)} />
           ) : (
-            <ul className={cards}>
+            <ul className={cx(cards, waited && appears)}>
               {grids.map((grid) => (
                 <li key={grid.kind === 'daily' ? grid.date : grid.puzzleId} className={cardItem}><StartedGridCard grid={grid} /></li>
               ))}
