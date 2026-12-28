@@ -26,6 +26,8 @@ export interface CreateHttpSessionClientOptions {
    * game-api isn't reachable. The grid-api call still runs.
    */
   readonly gameBaseUrl?: string;
+  /** Sent to game-api only: grid-api has no use for it. */
+  readonly getSessionSecret: () => string;
   readonly fetch?: typeof fetch;
 }
 
@@ -50,7 +52,7 @@ export function createHttpSessionClient(
       });
       const gamePromise = gameClient
         ? gameClient.DELETE('/v1/sessions/{sessionId}', {
-            params: { path: { sessionId } },
+            params: { path: { sessionId }, header: { 'X-Session-Secret': options.getSessionSecret() } },
           })
         : Promise.resolve(null);
       const [gridResult, gameResult] = await Promise.all([gridPromise, gamePromise]);

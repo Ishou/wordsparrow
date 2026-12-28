@@ -26,6 +26,7 @@ adressée à cette adresse.
 | Donnée | Pourquoi | Combien de temps |
 |---|---|---|
 | Identifiant de session (UUID v7) dans `localStorage` | Identifier votre session, compter vos demandes d'indices et varier les libellés affichés d'une grille à la suivante | Jusqu'à effacement |
+| Clé de session aléatoire dans `localStorage` ; le serveur n'en garde qu'une empreinte (SHA-256) | Vérifier qu'une demande faite au nom de votre session vient bien de votre navigateur (parties à plusieurs) | Clé : jusqu'à effacement. Empreinte : jusqu'à effacement, ou 30 jours au plus après votre dernière partie |
 | Pseudonyme | Affichage en multijoueur | Jusqu'à effacement |
 | Indices demandés par grille | Limiter le nombre d'indices par grille | 90 jours après la dernière demande |
 | Lettres saisies et cases validées par grille, indexées par identifiant de session, dans `localStorage` | Reprendre une grille en cours et afficher votre progression dans « Anciennes grilles » | Jusqu'à effacement |
@@ -205,6 +206,7 @@ WordSparrow is operated by Colin Auberger, contact: `contact@wordsparrow.io`.
 | Data | Purpose | Retention |
 |---|---|---|
 | Session id (UUID v7) in `localStorage` | Identify your session, count your hint requests, and vary the clue text shown across consecutive grids | Until erased |
+| Random session key in `localStorage`; the server only keeps a fingerprint of it (SHA-256) | Check that a request made for your session comes from your browser (multiplayer games) | Key: until erased. Fingerprint: until erased, or at most 30 days after your last game |
 | Pseudonym | Multiplayer display | Until erased |
 | Hints used per puzzle | Cap hints per puzzle | 90 days from last request |
 | Letters entered and validated cells per puzzle, keyed by session id, in `localStorage` | Resume an in-progress puzzle and show progress on "Past puzzles" | Until erased |

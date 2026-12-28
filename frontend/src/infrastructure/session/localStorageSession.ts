@@ -26,6 +26,7 @@ import { uuidv7 } from 'uuidv7';
 
 const SESSION_ID_KEY = 'bliss.session.id';
 const PSEUDONYM_KEY = 'bliss.session.pseudonym';
+const SESSION_SECRET_KEY = 'wordsparrow.session.secret';
 
 const PSEUDONYM_MIN_LENGTH = 1;
 const PSEUDONYM_MAX_LENGTH = 32;
@@ -35,6 +36,7 @@ const PSEUDONYM_MAX_LENGTH = 32;
 // edit) is still acceptable — we only regenerate on absent/malformed.
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SESSION_SECRET_REGEX = /^[0-9a-f]{64}$/;
 
 const memoryFallback = new Map<string, string>();
 
@@ -110,6 +112,16 @@ export function getOrCreateSessionId(): string {
   return fresh;
 }
 
+/** 256 random bits only game-api receives, to recognise the browser behind a session id. */
+export function getOrCreateSessionSecret(): string {
+  const existing = readKey(SESSION_SECRET_KEY);
+  if (existing && SESSION_SECRET_REGEX.test(existing)) return existing;
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(32));
+  const fresh = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  writeKey(SESSION_SECRET_KEY, fresh);
+  return fresh;
+}
+
 /**
  * Returns the persisted pseudonym, or generates and persists a default
  * `<AnimalName> ${random3digits}` (e.g. `Renard 423`) on first call.
@@ -143,10 +155,11 @@ export function setPseudonym(name: string): string {
 }
 
 /**
- * Removes both keys from `localStorage` (and the in-memory fallback).
+ * Removes the session keys from `localStorage` (and the in-memory fallback).
  * Used by the future "leave & forget" flow.
  */
 export function clearSession(): void {
   removeKey(SESSION_ID_KEY);
   removeKey(PSEUDONYM_KEY);
+  removeKey(SESSION_SECRET_KEY);
 }

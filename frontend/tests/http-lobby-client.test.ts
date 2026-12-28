@@ -44,7 +44,8 @@ beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
-const makeClient = () => createHttpLobbyClient({ baseUrl: BASE_URL });
+const SESSION_SECRET = 'a'.repeat(64);
+const makeClient = () => createHttpLobbyClient({ baseUrl: BASE_URL, getSessionSecret: () => SESSION_SECRET });
 
 const expectError = async (
   promise: Promise<unknown>,
@@ -262,6 +263,26 @@ describe('HttpLobbyClient.listMyLobbies', () => {
     title: 'Mardi soir',
     ownerless: false,
   };
+
+  it('sends the session secret when listing and rebinding a guest session', async () => {
+    const secrets: (string | null)[] = [];
+    server.use(
+      http.get(`${BASE_URL}/v1/sessions/:id/lobbies`, ({ request }) => {
+        secrets.push(request.headers.get('X-Session-Secret'));
+        return HttpResponse.json([]);
+      }),
+      http.post(`${BASE_URL}/v1/lobbies/players/rebind`, ({ request }) => {
+        secrets.push(request.headers.get('X-Session-Secret'));
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    const anon = '0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b' as SessionId;
+    await makeClient().listMyLobbies(anon);
+    await makeClient().rebindLobbySessions(anon);
+
+    expect(secrets).toEqual([SESSION_SECRET, SESSION_SECRET]);
+  });
 
   it('GETs the user-scoped lobbies at /v1/users/me/lobbies and maps the body (ADR-0066)', async () => {
     let calledUrl: string | null = null;

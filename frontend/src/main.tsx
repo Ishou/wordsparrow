@@ -41,6 +41,7 @@ import {
 import {
   clearSession,
   getOrCreateSessionId,
+  getOrCreateSessionSecret,
   getPseudonym,
   setPseudonym,
 } from '@/infrastructure/session/localStorageSession';
@@ -225,6 +226,7 @@ enableMocks()
       ...createHttpSessionClient({
         gridBaseUrl: gridApiBaseUrl,
         gameBaseUrl: multiplayerForErase ? import.meta.env.VITE_GAME_API_BASE_URL : undefined,
+        getSessionSecret: getOrCreateSessionSecret,
       }),
       getSessionId: getOrCreateSessionId,
       clearLocalSession: () => {
@@ -332,13 +334,16 @@ enableMocks()
     const context = multiplayer
       ? (() => {
           const gameApiBaseUrl = import.meta.env.VITE_GAME_API_BASE_URL;
-          const lobbyClient = createHttpLobbyClient({ baseUrl: gameApiBaseUrl });
+          const lobbyClient = createHttpLobbyClient({
+            baseUrl: gameApiBaseUrl,
+            getSessionSecret: getOrCreateSessionSecret,
+          });
           // WebSocket URL derives from the same host: swap http(s) for
           // ws(s) so a single env var configures both adapters.
           const wsBaseUrl = gameApiBaseUrl.replace(/^http/, 'ws');
           // Backoff-driven reconnect wrapper over the bare WS adapter — same `GameClient` port, retried indefinitely while the tab is open.
           const gameClient = createReconnectingGameClient({
-            inner: createWebSocketGameClient({ wsBaseUrl }),
+            inner: createWebSocketGameClient({ wsBaseUrl, getSessionSecret: getOrCreateSessionSecret }),
             // A JVM restart outlasts any finite budget; the delay cap (10 s ± jitter) bounds server load.
             maxAttempts: Number.POSITIVE_INFINITY,
           });

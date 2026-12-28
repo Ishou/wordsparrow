@@ -371,7 +371,7 @@ describe('useLobbyConnection error + connection seams', () => {
     expect(result.current.pseudonymError).toBeNull();
   });
 
-  it('routes a pre-join wrong-code error to onJoinDenied', () => {
+  it.each(['wrong-code', 'session-secret-mismatch'])('routes a pre-join %s error to onJoinDenied', (error) => {
     const gameClient = makeFakeGameClient();
     const onJoinDenied = vi.fn();
     const lobbyWithoutSelf: Lobby = {
@@ -381,7 +381,7 @@ describe('useLobbyConnection error + connection seams', () => {
     };
     renderHook(() => useLobbyConnection(makeArgs(gameClient, { onJoinDenied, initialLobby: lobbyWithoutSelf })));
     act(() => {
-      gameClient.dispatch({ type: 'error', errorType: 'https://bliss.example/errors/wrong-code', title: 'Refusé', detail: 'Code invalide' });
+      gameClient.dispatch({ type: 'error', errorType: `https://bliss.example/errors/${error}`, title: 'Refusé', detail: 'Code invalide' });
     });
     expect(onJoinDenied).toHaveBeenCalledWith('Code invalide');
   });

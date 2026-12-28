@@ -150,6 +150,20 @@ describe('localStorageSession', () => {
     });
   });
 
+  describe('getOrCreateSessionSecret', () => {
+    it('keeps one 256-bit secret until the session is cleared', async () => {
+      const { getOrCreateSessionSecret, clearSession } = await loadFresh();
+
+      const first = getOrCreateSessionSecret();
+      expect(first).toMatch(/^[0-9a-f]{64}$/);
+      expect(getOrCreateSessionSecret()).toBe(first);
+
+      clearSession();
+      expect(window.localStorage.getItem('wordsparrow.session.secret')).toBeNull();
+      expect(getOrCreateSessionSecret()).not.toBe(first);
+    });
+  });
+
   describe('clearSession', () => {
     it('removes both session id and pseudonym from storage', async () => {
       const { getOrCreateSessionId, getPseudonym, clearSession } =

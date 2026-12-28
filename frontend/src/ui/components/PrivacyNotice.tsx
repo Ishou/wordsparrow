@@ -208,6 +208,20 @@ function FrenchContent() {
             <td>Jusqu’à effacement</td>
           </tr>
           <tr>
+            <td>
+              Clé de session aléatoire dans <code>localStorage</code> ; le serveur n’en garde
+              qu’une empreinte (SHA-256)
+            </td>
+            <td>
+              Vérifier qu’une demande faite au nom de votre session vient bien de votre navigateur
+              (parties à plusieurs)
+            </td>
+            <td>
+              Clé : jusqu’à effacement. Empreinte : jusqu’à effacement, ou 30 jours au plus après
+              votre dernière partie
+            </td>
+          </tr>
+          <tr>
             <td>Pseudonyme</td>
             <td>Affichage en multijoueur</td>
             <td>Jusqu’à effacement</td>
@@ -437,6 +451,18 @@ function EnglishContent() {
               clue text shown across consecutive grids
             </td>
             <td>Until erased</td>
+          </tr>
+          <tr>
+            <td>
+              Random session key in <code>localStorage</code>; the server only keeps a fingerprint of
+              it (SHA-256)
+            </td>
+            <td>
+              Check that a request made for your session comes from your browser (multiplayer games)
+            </td>
+            <td>
+              Key: until erased. Fingerprint: until erased, or at most 30 days after your last game
+            </td>
           </tr>
           <tr>
             <td>Pseudonym</td>
