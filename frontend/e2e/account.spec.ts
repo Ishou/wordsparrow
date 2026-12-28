@@ -34,7 +34,6 @@ test('a new pseudonym shows on the account and on the home page', async ({ page 
   await answerWith(page, [...signedIn(), { method: 'patch', path: '/v1/users/me', status: 204, then: signedIn({ displayName: 'Zèbre' }) }]);
   await page.goto('/');
   await space(page, 'Mésange 12').click();
-  await page.getByRole('main').getByRole('link', { name: /^Compte/ }).click();
 
   await page.getByRole('button', { name: 'Modifier le pseudo' }).click();
   const field = page.getByRole('textbox', { name: 'Pseudo' });
@@ -51,7 +50,7 @@ test('a new pseudonym shows on the account and on the home page', async ({ page 
 
 test('a refused pseudonym says so and keeps what was typed', async ({ page }) => {
   await answerWith(page, [...signedIn(), { method: 'patch', path: '/v1/users/me', status: 400, body: { type: 'about:blank', title: 'invalid-display-name', status: 400 } }]);
-  await page.goto('/compte');
+  await page.goto('/reglages');
   await page.getByRole('button', { name: 'Modifier le pseudo' }).click();
   const field = page.getByRole('textbox', { name: 'Pseudo' });
   await field.fill('x'.repeat(40));
@@ -62,7 +61,7 @@ test('a refused pseudonym says so and keeps what was typed', async ({ page }) =>
 
 test('signing out gives the guest page back', async ({ page }) => {
   await answerWith(page, [...signedIn(), signedOut('post', '/v1/auth/logout')]);
-  await page.goto('/compte');
+  await page.goto('/reglages');
   await page.getByRole('button', { name: 'Se déconnecter', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Se connecter' })).toBeVisible();
 });
