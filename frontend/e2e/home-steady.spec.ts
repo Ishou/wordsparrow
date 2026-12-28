@@ -13,9 +13,10 @@ async function movedWhileLoading(page: Page): Promise<ReadonlyArray<string>> {
   await page.addInitScript(() => {
     const first = new Map<Element, { readonly top: number; readonly left: number; readonly right: number }>();
     const moved = new Set<string>();
-    Object.assign(window, { __moved: moved });
+    Object.assign(window, { __moved: moved, __watched: first });
     const look = () => {
-      if (document.querySelector('main h2')) {
+      // Until its font is in, the text is laid out but not painted.
+      if (document.querySelector('main h2') && document.fonts.check('16px "Nunito Variable"')) {
         for (const el of document.querySelectorAll('main a[href], main button')) {
           const { top, left, right, width } = el.getBoundingClientRect();
           if (width === 0 || top >= innerHeight) continue;
@@ -36,6 +37,7 @@ async function movedWhileLoading(page: Page): Promise<ReadonlyArray<string>> {
   await expect(page.locator('main a[href^="/lobby/"], main button:has-text("Partie")').first()).toBeAttached();
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   await settled(page);
+  expect(await page.evaluate(() => (window as unknown as { __watched: Map<Element, unknown> }).__watched.size)).toBeGreaterThan(5);
   return page.evaluate(() => [...(window as unknown as { __moved: Set<string> }).__moved]);
 }
 
