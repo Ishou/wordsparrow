@@ -1,5 +1,5 @@
 export { Grid } from './Grid';
-export { AssistCooldown, formatMmSs, type AssistCooldownProps } from './AssistCooldown';
+export { AssistCooldown, minutesLeft, type AssistCooldownProps } from './AssistCooldown';
 export { useCountdownTicker } from './useCountdownTicker';
 export {
   usePuzzleValidation,

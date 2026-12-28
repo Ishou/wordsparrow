@@ -62,15 +62,15 @@ describe('ClueCard', () => {
 
 describe('AssistButton', () => {
   const props = { icon: null, label: 'Vérifier', info: 'Vérifie les lettres', disabled: false, onActivate: vi.fn() };
-  const cooldown = { visible: true, intervalSeconds: 1800, label: 'Vérifier dans 12:04', availableAnnouncement: 'De nouveau disponible.' };
+  const cooldown = { visible: true, intervalSeconds: 1800, label: 'Dans 13 min', availableAnnouncement: 'De nouveau disponible.' };
 
   it('puts the time left in place of the button, then gives the button back', () => {
     const { rerender } = render(<AssistButton {...props} cooling cooldown={{ ...cooldown, secondsRemaining: 724 }} />);
     expect(screen.queryByRole('button')).toBeNull();
-    expect(screen.getByText('Vérifier dans 12:04')).toBeInTheDocument();
+    expect(screen.getByText('Dans 13 min')).toBeInTheDocument();
     rerender(<AssistButton {...props} cooling={false} cooldown={{ ...cooldown, secondsRemaining: 0 }} />);
     expect(screen.getByRole('button', { name: 'Vérifier' })).toBeInTheDocument();
-    expect(screen.queryByText('Vérifier dans 12:04')).toBeNull();
+    expect(screen.queryByText('Dans 13 min')).toBeNull();
     expect(screen.getByRole('status')).toHaveTextContent('De nouveau disponible.');
   });
 });

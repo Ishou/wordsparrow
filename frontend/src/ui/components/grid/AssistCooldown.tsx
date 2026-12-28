@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { css } from 'styled-system/css';
+import { play } from '@/ui/lib/motion';
 
-// Discreet regen cooldown ring for the active solo assist affordance (hint's token-bucket regen or verify's 30-min cooldown).
+// A flower gains its petals while the active solo assist affordance (hint's token-bucket regen or verify's 30-min cooldown) rests.
 
 const containerStyles = css({
   display: 'inline-flex',
@@ -12,22 +13,16 @@ const containerStyles = css({
   fontSize: '13px',
   lineHeight: '15px',
   color: 'ws.text',
-  fontVariantNumeric: 'tabular-nums',
   userSelect: 'none',
-  // As narrow as its longest word, so the label stands on two short lines in the phone's header.
-  '& > [data-label]': { width: 'min-content', textAlign: 'center' },
-  '@media (min-width: 1024px) and (pointer: fine)': { fontSize: '15px', lineHeight: 'inherit', whiteSpace: 'nowrap' },
+  whiteSpace: 'nowrap',
+  '@media (min-width: 1024px) and (pointer: fine)': { fontSize: '15px', lineHeight: 'inherit' },
 });
 
-const ringStyles = css({
-  width: '14px',
-  height: '14px',
-  borderRadius: '999px',
-  flexShrink: 0,
-  '@media (max-width: 359px)': { display: 'none' },
-  background:
-    'conic-gradient(token(colors.ws.or) calc(var(--cooldown-progress, 0) * 360deg), color-mix(in srgb, token(colors.ws.or) 16%, transparent) 0)',
-});
+const flower = css({ width: '22px', height: '22px', flexShrink: 0, overflow: 'visible', '@media (max-width: 359px)': { display: 'none' } });
+const bare = css({ fill: 'color-mix(in srgb, currentColor 18%, transparent)' });
+const grown = css({ fill: 'ws.sakura' });
+const heart = css({ fill: 'ws.or' });
+const PETALS = [0, 72, 144, 216, 288];
 
 // Visually hidden but announced; carries only transition-level text, never the per-second countdown.
 const srOnlyStyles = css({
@@ -43,32 +38,31 @@ const srOnlyStyles = css({
 });
 
 export interface AssistCooldownProps {
-  // Caller decides whether the ring should be shown at all — hint keys this on remaining budget, verify on "a cooldown has been seeded".
+  // Caller decides whether the flower should be shown at all — hint keys this on remaining budget, verify on "a cooldown has been seeded".
   readonly visible: boolean;
   /** Live seconds until the next allowed action. */
   readonly secondsRemaining: number | null;
-  /** Cooldown duration in seconds; drives the ring fill fraction. */
+  /** Cooldown duration in seconds; shared out between the petals. */
   readonly intervalSeconds: number;
-  /** Fully-formatted visible text, e.g. "+1 dans 4:32" (hint) or a bare "12:04" (verify). */
+  /** The time left, e.g. "Dans 12 min". */
   readonly label: string;
+  /** What comes back then, for those who do not see the button go. */
+  readonly what?: string;
   /** SR announcement once `secondsRemaining` reaches 0. */
   readonly availableAnnouncement: string;
   /** SR announcement while still cooling; omit to stay silent until the transition to available (ADR-0050: no per-tick spam). */
   readonly progressAnnouncement?: string;
 }
 
-export function formatMmSs(totalSeconds: number): string {
-  const safe = Math.max(0, Math.floor(totalSeconds));
-  const minutes = Math.floor(safe / 60);
-  const seconds = safe % 60;
-  return `${minutes}:${seconds.toString().padStart(2, '0')}`;
-}
+/** Minutes still to wait: a clock that runs would call for the eye for half an hour. */
+export const minutesLeft = (seconds: number | null): number => Math.max(1, Math.ceil((seconds ?? 0) / 60));
 
 export function AssistCooldown({
   visible,
   secondsRemaining,
   intervalSeconds,
   label,
+  what,
   availableAnnouncement,
   progressAnnouncement,
 }: AssistCooldownProps) {
@@ -84,21 +78,31 @@ export function AssistCooldown({
     setAnnouncement(available ? availableAnnouncement : (progressAnnouncement ?? ''));
   }, [visible, available, availableAnnouncement, progressAnnouncement]);
 
-  if (!visible) return null;
+  const waited = Math.min(1, Math.max(0, 1 - (secondsRemaining ?? 0) / intervalSeconds));
+  const petals = Math.floor(waited * PETALS.length);
+  const lastPetal = useRef<SVGCircleElement>(null);
+  const shown = useRef(petals);
+  useEffect(() => {
+    if (petals > shown.current) play(lastPetal.current, 'grow', [{ transform: 'scale(0)' }, { transform: 'none' }], { duration: 'eclosion', easing: 'rebond' });
+    shown.current = petals;
+  }, [petals]);
 
-  const remaining = Math.max(0, secondsRemaining ?? 0);
-  const progress = Math.min(1, Math.max(0, (intervalSeconds - remaining) / intervalSeconds));
+  if (!visible) return null;
 
   return (
     <span className={containerStyles} data-testid="assist-cooldown">
       {available ? null : (
         <>
-          <span
-            className={ringStyles}
-            style={{ '--cooldown-progress': progress } as React.CSSProperties}
-            aria-hidden="true"
-          />
-          <span data-label>{label}</span>
+          <svg className={flower} viewBox="-20 -20 40 40" aria-hidden="true">
+            {PETALS.map((angle, i) => (
+              <g key={angle} transform={`rotate(${angle})`}>
+                <circle className={bare} cy="-9.4" r="8.6" />
+                {i < petals ? <circle ref={i === petals - 1 ? lastPetal : undefined} data-petal="" className={grown} cy="-9.4" r="9" /> : null}
+              </g>
+            ))}
+            <circle className={heart} r="4.6" />
+          </svg>
+          <span>{what ? <span className={srOnlyStyles}>{what} </span> : null}{label}</span>
         </>
       )}
       <span
