@@ -47,7 +47,11 @@ export interface HomeModel {
   readonly isNewPlayer: boolean | null;
 }
 
-type DailyAnswer = { readonly iso: string; readonly result: Puzzle | 'unavailable' | 'error' };
+// Only what is the same for every player: a puzzle also carries the hints left to one of them.
+type DailyFacts = Pick<Puzzle, 'id'> & { readonly total: number };
+type DailyAnswer = { readonly iso: string; readonly result: DailyFacts | 'unavailable' | 'error' };
+
+const factsOf = ({ id, cells }: Puzzle): DailyFacts => ({ id, total: cells.filter((cell) => cell.kind === 'letter').length });
 
 // Survives unmounts, so that coming back to the home shows today's state at once.
 const lastDailies = new WeakMap<PuzzleRepository, DailyAnswer>();
@@ -89,8 +93,9 @@ export function useHomeModel({ puzzleRepository, soloEntriesStore, customPuzzles
     };
     puzzleRepository.fetchDaily().then(
       (puzzle) => {
-        if (puzzle) lastDailies.set(puzzleRepository, { iso: todayIso, result: puzzle });
-        settle(puzzle ?? 'unavailable');
+        const result = puzzle ? factsOf(puzzle) : 'unavailable';
+        if (puzzle) lastDailies.set(puzzleRepository, { iso: todayIso, result });
+        settle(result);
       },
       // A failed refresh leaves the grid already shown.
       () => { if (!lastDailyOf(puzzleRepository, todayIso)) settle('error'); },
@@ -106,8 +111,7 @@ export function useHomeModel({ puzzleRepository, soloEntriesStore, customPuzzles
   const today = useMemo((): TodayGrid => {
     if (answer?.iso !== todayIso) return { status: 'loading' };
     if (typeof answer.result === 'string') return { status: answer.result };
-    const { id, cells } = answer.result;
-    const total = cells.filter((cell) => cell.kind === 'letter').length;
+    const { id, total } = answer.result;
     return deriveToday(total, progressOf(soloEntriesStore, id), soloEntriesStore.loadElapsed(id));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- progressRevision stands for the stored progress read here
   }, [answer, todayIso, soloEntriesStore, progressRevision]);
