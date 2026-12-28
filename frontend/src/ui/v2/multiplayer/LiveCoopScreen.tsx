@@ -10,11 +10,12 @@ import type { SkipFilledStore } from '@/application/session/SkipFilledStore';
 import type { SurveyClient } from '@/application/survey';
 import { t } from '@/ui/i18n';
 import { useGridNavigation } from '@/ui/components/grid/useGridNavigation';
-import { orderClues } from '@/ui/components/grid/orderClues';
+import { openingClue, orderClues } from '@/ui/components/grid/orderClues';
 import { CELL, GAP, posKey } from '@/ui/components/grid/playLayout';
 import { PuzzleBoard, type PuzzleBoardHandle } from '@/ui/components/grid/PuzzleBoard';
 import { useAdvanceOnValidation } from '@/ui/components/grid/useAdvanceOnValidation';
 import { useTypingAhead, type NoteRefused } from '@/ui/components/grid/useTypingAhead';
+import type { BoardView } from '@/ui/play/PanZoom';
 import { useGridSounds } from '@/ui/play/useGridSounds';
 import { clueCard } from '@/ui/play/clueCardModel';
 import { foundBy } from '@/ui/play/foundBy';
@@ -95,7 +96,7 @@ export function LiveCoopScreen({
 }: LiveCoopScreenProps) {
   const boardRef = useRef<PuzzleBoardHandle>(null);
   const isDesktop = useIsDesktop();
-  const [whole, setWhole] = useState(true);
+  const [view, setView] = useState<BoardView>({ whole: false, single: false, far: false });
 
   const entryAt = useMemo(() => {
     const m = new Map<string, string>();
@@ -147,6 +148,7 @@ export function LiveCoopScreen({
   const handleLocalCellChange = useCallback(
     (row: number, col: number, letter: string | null) => {
       unconfirmedLocalWritesRef.current.set(posKey(row, col), letter);
+      boardRef.current?.keepUp();
       onCellChange(row, col, letter);
       if (letter) noteLocalFill(row, col);
     },
@@ -157,7 +159,7 @@ export function LiveCoopScreen({
   const grid = useGridNavigation(puzzle, {
     onCellChange: isCompleted ? undefined : handleLocalCellChange,
     onFocusChange: isCompleted ? undefined : onLocalFocusChange,
-    // Suppress the hook's keyboard-avoidance auto-scroll — the grid never moves the view on its own.
+    // Suppress the hook's keyboard-avoidance auto-scroll — the board keeps the cell in hand in view itself.
     getZoomScale: () => 2,
     isCellValidated: (row, col) => validatedRef.current.has(posKey(row, col)),
     skipFilledOnAdvance: skipFilled,
@@ -255,10 +257,7 @@ export function LiveCoopScreen({
   }, [clue, orderedClues]);
 
   // Rail stays mounted from init (before any focus) so the board fit reserves its height and never shifts when it later appears — same sticky-fallback as solo PlayScreen. Shows the live clue on focus, the last clue on blur, the first unfilled clue on load.
-  const [lastOrdinal, setLastOrdinal] = useState(() => {
-    const i = orderedClues.findIndex((c) => c.cells.some((p) => !entryAt.has(posKey(p.row, p.col))));
-    return i < 0 ? 0 : i;
-  });
+  const [lastOrdinal, setLastOrdinal] = useState(() => openingClue(orderedClues, ({ row, col }) => entryAt.has(posKey(row, col))));
   useEffect(() => {
     if (clueOrdinal >= 0) setLastOrdinal(clueOrdinal);
   }, [clueOrdinal]);
@@ -285,7 +284,7 @@ export function LiveCoopScreen({
       soundStore={soundStore}
       report={{ client: surveyClient, surface: 'multiplayer', puzzleId: puzzle.id }}
       clue={card && { ...card, foundBy: foundBy(card, players, currentPlayerId) }}
-      zoom={{ whole, onToggle: () => displayClue && boardRef.current?.toggleZoom(nav.localCursor?.position ?? displayClue.cells[0]) }}
+      zoom={view.single ? undefined : { whole: view.whole, onToggle: () => boardRef.current?.toggleZoom() }}
       players={
         <PlayerStrip
           players={players}
@@ -316,15 +315,17 @@ export function LiveCoopScreen({
           nav={nav}
           validatedPositions={validatedPositions}
           seatAt={seatAt}
+          movedByOther={advance.movedByOther}
           validatingPositions={validating}
           rejectingPositions={rejecting}
           entryAt={entryAt}
           className={viewportFill}
           // Room to bring the first row out from under the claim banner.
-          padTop={isDesktop ? 6 : onClaim && isOwnerless ? 50 : 10}
-          padBottom={isDesktop ? 6 : 14}
-          padX={isDesktop ? 8 : 14}
-          onWholeChange={setWhole}
+          padTop={!isDesktop && onClaim && isOwnerless ? 50 : 6}
+          padBottom={isDesktop ? 6 : 8}
+          padX={isDesktop ? 8 : 4}
+          onViewChange={setView}
+          clueKey={displayClue?.key}
           edgeFade
           onKeyDown={handleKeyDown}
           ownLocks={ownLocks}

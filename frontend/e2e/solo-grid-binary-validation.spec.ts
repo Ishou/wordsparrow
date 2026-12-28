@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { ANSWERS, fillCells } from './lib/play';
+import { ANSWERS, fillCells, still } from './lib/play';
 import { fr } from '../src/ui/i18n/messages.fr';
 
 // Solo validation (ADR-0076 §§7–9): no per-word verdict — one whole-grid binary check, only once every cell is filled.
@@ -20,8 +20,9 @@ async function gotoPlay(page: Page): Promise<void> {
   await page.waitForTimeout(120);
 }
 
-function clickCell(page: Page, row: number, col: number): Promise<void> {
-  return page.locator(`div[data-row="${row}"][data-col="${col}"]`).click();
+async function clickCell(page: Page, row: number, col: number): Promise<void> {
+  await page.locator(`div[data-row="${row}"][data-col="${col}"]`).click();
+  await still(page);
 }
 
 function tapKey(page: Page, letter: string): Promise<void> {
