@@ -102,3 +102,11 @@ binary oracle and its solo posture (ADR-0076 §9) are untouched.
   sentence in `game/api/asyncapi.yaml` (written under ADR-0084's rollout) for
   the co-op path only. ADR-0076 §9 (grid's `/validate` binary oracle) is a
   separate, untouched decision.
+
+## Amendments
+
+- **2026-12-28 (ADR-0129 §12).** The shake of §2 is replaced: the letters of the
+  wrong word lean once, for the player who wrote its last letter only, who also
+  reads « Pas encore ce mot-là ». This takes the refinement named under
+  « Different ». The client no longer feeds `rejectingPositions`; the event, its
+  broadcast and the silent safety-clear do not change.

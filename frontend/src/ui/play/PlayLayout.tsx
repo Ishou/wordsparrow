@@ -67,8 +67,7 @@ export function PlayLayout({ title, progress, time, onBack, onInvite, soundStore
       <div className={area}>
         {board}
         <div className={side}>
-          {isDesktop ? <div className={above}>{messages}</div> : null}
-          {notice}
+          {isDesktop ? <div className={above}>{messages}{notice}</div> : notice}
           {clue ? <ClueCard {...clue} /> : null}
           {isDesktop ? (
             <GameCard title={title} progress={progress} time={time} soundStore={soundStore} onReport={onReport} zoom={zoomToggle}>
