@@ -17,8 +17,6 @@ import { useToast } from '@/ui/components/primitives';
 import { useAnnouncer } from '@/ui/components/a11y/Announcer';
 import { playingWith } from '@/ui/grids/gamesModel';
 import { PlayWaiting } from '@/ui/play/PlayWaiting';
-import { AppShell } from '@/ui/v2/AppShell';
-import { BackHeader } from '@/ui/v2/BackHeader';
 import { SalonScreen } from '@/ui/v2/multiplayer/SalonScreen';
 import { LiveCoopScreen } from '@/ui/v2/multiplayer/LiveCoopScreen';
 import { useCoopWinCue } from '@/ui/v2/multiplayer/useCoopWinCue';
@@ -248,19 +246,20 @@ function V2LobbyPage() {
   // COMPLETED co-op finish — the frozen grid is left behind; Résultats is the destination.
   if (lobby.state === 'COMPLETED') {
     return (
-      <AppShell variant="flow" topBar={<BackHeader to="/" />}>
-        <ResultatsScreen
-          durationMs={view.durationMs ?? 0}
-          players={rosterPlayers}
-          ownerSessionId={lobby.ownerSessionId}
-          lockedPositions={lobby.game?.lockedPositions ?? []}
-          secondsUntilRematch={secondsUntilRematch}
-          isHost={isHost}
-          onRematchNow={actions.rematch}
-          onCancelRematch={actions.returnToSalon}
-          onHome={handleHome}
-        />
-      </AppShell>
+      <ResultatsScreen
+        durationMs={view.durationMs}
+        puzzle={gridPuzzle}
+        entries={initialEntries}
+        players={rosterPlayers}
+        currentPlayerId={currentPlayerId}
+        ownerSessionId={lobby.ownerSessionId}
+        lockedPositions={lobby.game?.lockedPositions ?? []}
+        secondsUntilRematch={secondsUntilRematch}
+        isHost={isHost}
+        onRematchNow={actions.rematch}
+        onCancelRematch={actions.returnToSalon}
+        onHome={handleHome}
+      />
     );
   }
   return <PlayWaiting text={t('route.lobby.placeholder.inProgress')} title={title} />;

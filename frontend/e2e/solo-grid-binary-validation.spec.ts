@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 // Solo validation (ADR-0076 §§7–9): no per-word verdict — one whole-grid binary check, only once every cell is filled.
 
 const NOT_SOLVED = "Pas encore — ta grille n'est pas tout à fait juste";
-const WIN_HEADING = 'Grille terminée !';
+const WIN_HEADING = 'Ta grille a fleuri';
 
 interface FixtureCell {
   readonly kind: string;

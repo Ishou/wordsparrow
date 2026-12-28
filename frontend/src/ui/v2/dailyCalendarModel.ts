@@ -84,11 +84,12 @@ function daysSince(iso: string, todayIso: string): number {
 }
 
 // Newest grid the player can open and has not finished; the calendar's own statuses decide what is open.
-export function pickNextDaily(days: Iterable<DayInfo>, currentPuzzleId: string): DailySummary | null {
-  let next: DailySummary | null = null;
-  for (const { summary, status } of days) {
+export function pickNextDaily(days: Iterable<DayInfo>, currentPuzzleId: string): DayInfo | null {
+  let next: DayInfo | null = null;
+  for (const day of days) {
+    const { summary, status } = day;
     if (summary.id === currentPuzzleId || status === 'done' || status === 'paywalled') continue;
-    if (next === null || summary.date > next.date) next = summary;
+    if (next === null || summary.date > next.summary.date) next = day;
   }
   return next;
 }
