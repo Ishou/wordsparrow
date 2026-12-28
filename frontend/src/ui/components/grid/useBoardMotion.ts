@@ -8,6 +8,7 @@ const FADE_IN: Frame[] = [{ opacity: 0 }, { opacity: 1 }];
 const FADE_OUT: Frame[] = [{ opacity: 1 }, { opacity: 0 }];
 const LIFT: Frame[] = [{ transform: 'none' }, { transform: 'translateY(-6px)', offset: 0.45, easing: 'part' }, { transform: 'none' }];
 const LEAF: Frame[] = [{ transform: 'scale(0) rotate(-40deg)' }, { transform: 'none' }];
+const LEAN: Frame[] = [{ transform: 'none' }, { transform: 'rotate(-8deg) translateY(1px)', offset: 0.35 }, { transform: 'none' }];
 // Under this many letters, a word unfolds at the pace of a longer one instead of dragging.
 const PACE_OF = 8;
 
@@ -41,6 +42,8 @@ export interface BoardMotion {
   readonly chose: (clue: Clue, cursor: string) => void;
   /** These cells have just been confirmed; true when one letter of the player completed two words. */
   readonly found: (added: ReadonlySet<string>, validated: ReadonlySet<string>, mine: boolean) => boolean;
+  /** The letters of a wrong word lean once. */
+  readonly leaned: (cells: ReadonlyArray<{ readonly row: number; readonly column: number }>) => void;
 }
 
 /** What moves on the grid when the player writes, erases or changes word; the grid itself never waits for it. */
@@ -132,5 +135,9 @@ export function useBoardMotion(boardRef: RefObject<HTMLElement | null>, { allClu
     return two;
   }, [allClues, currentClue, inputOf]);
 
-  return { wrote, chose, found };
+  const leaned = useCallback<BoardMotion['leaned']>((cells) => {
+    for (const { row, column } of cells) if (!isCellValidated(row, column)) play(inputOf(row, column), 'letter', LEAN, { duration: 'eclosion' });
+  }, [inputOf, isCellValidated]);
+
+  return { wrote, chose, found, leaned };
 }

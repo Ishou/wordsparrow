@@ -24,7 +24,7 @@ import { CELL, GAP, STRIDE, posKey, exitsRight } from './playLayout';
 import { PanZoom, type BoardView, type PanZoomHandle } from '@/ui/play/PanZoom';
 import type { Word } from '@/ui/play/camera';
 import { SeparatorOverlay } from './SeparatorOverlay';
-import { useBoardMotion } from './useBoardMotion';
+import { useBoardMotion, type BoardMotion } from './useBoardMotion';
 
 const boardWrap = css({ position: 'relative', width: 'max-content' });
 const srOnly = css({ srOnly: true });
@@ -164,6 +164,8 @@ export interface PuzzleBoardHandle {
   readonly toggleZoom: () => void;
   // The player wrote or erased a letter: their cell comes back into view, wherever they had dragged the grid.
   readonly wrote: (row: number, col: number, letter: string | null) => void;
+  // The word the player completed is wrong.
+  readonly leaned: BoardMotion['leaned'];
 }
 
 export interface PuzzleBoardProps {
@@ -258,7 +260,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
   }, [nav.allClues]);
 
   const boardRef = useRef<HTMLDivElement>(null);
-  const { wrote: moveLetter, chose, found } = useBoardMotion(boardRef, nav, seatAt);
+  const { wrote: moveLetter, chose, found, leaned } = useBoardMotion(boardRef, nav, seatAt);
 
   // Seeds prev with the hydration set so an in-progress board (coop rejoin / solo resume) never celebrates already-solved cells.
   const prevValidatedRef = useRef<ReadonlySet<string>>(validatedPositions);
@@ -382,8 +384,9 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
         wrote.current = true;
         moveLetter(...cell);
       },
+      leaned,
     }),
-    [moveLetter],
+    [moveLetter, leaned],
   );
 
   return (

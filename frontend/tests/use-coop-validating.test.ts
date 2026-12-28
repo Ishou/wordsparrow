@@ -79,7 +79,7 @@ describe('useCoopValidating', () => {
     expect(result.current.validating.size).toBe(0);
   });
 
-  it('the safety timeout only clears the pulse — never shakes (ADR-0085)', () => {
+  it('the safety timeout clears the pulse (ADR-0085)', () => {
     vi.useFakeTimers();
     fillWord();
     const { result } = renderHook(
@@ -93,21 +93,6 @@ describe('useCoopValidating', () => {
 
     act(() => vi.advanceTimersByTime(3500)); // MAX_MS elapses with no lock and no reject
     expect(result.current.validating.size).toBe(0);
-    expect(result.current.rejecting.size).toBe(0);
-  });
-
-  it('shakes the cells on a server wordRejected, then clears after the window', () => {
-    vi.useFakeTimers();
-    const { result } = renderHook(
-      ({ validated }: { validated: ReadonlySet<string> }) => useCoopValidating(puzzle, validated),
-      { initialProps: { validated: new Set<string>() } },
-    );
-
-    act(() => result.current.noteServerReject(WORD_POSITIONS));
-    for (const k of WORD_KEYS) expect(result.current.rejecting.has(k)).toBe(true);
-
-    act(() => vi.advanceTimersByTime(600));
-    expect(result.current.rejecting.size).toBe(0);
   });
 
   it('noteServerReject clears any pending pulse on the rejected cells', () => {
@@ -123,56 +108,6 @@ describe('useCoopValidating', () => {
     expect(result.current.validating.has('0,1')).toBe(true);
 
     act(() => result.current.noteServerReject(WORD_POSITIONS));
-    expect(result.current.validating.size).toBe(0);
-    for (const k of WORD_KEYS) expect(result.current.rejecting.has(k)).toBe(true);
-
-    act(() => vi.advanceTimersByTime(600));
-    expect(result.current.rejecting.size).toBe(0);
-  });
-
-  it('cancels an in-progress reject shake when a lock arrives for the same cells', () => {
-    vi.useFakeTimers();
-    const { result, rerender } = renderHook(
-      ({ validated }: { validated: ReadonlySet<string> }) => useCoopValidating(puzzle, validated),
-      { initialProps: { validated: new Set<string>() } },
-    );
-
-    act(() => result.current.noteServerReject(WORD_POSITIONS));
-    for (const k of WORD_KEYS) expect(result.current.rejecting.has(k)).toBe(true);
-
-    // A `wordLocked` broadcast lands after the reject shake already started.
-    act(() => rerender({ validated: new Set<string>(WORD_KEYS) }));
-
-    expect(result.current.rejecting.size).toBe(0);
-  });
-
-  it('never shakes a cell already locked by a different, earlier word', () => {
-    vi.useFakeTimers();
-    const { result } = renderHook(
-      ({ validated }: { validated: ReadonlySet<string> }) => useCoopValidating(puzzle, validated),
-      { initialProps: { validated: new Set<string>(['0,1']) } }, // '0,1' locked by a crossing word
-    );
-
-    act(() => result.current.noteServerReject(WORD_POSITIONS)); // '0,1' shared with the rejected word
-
-    expect(result.current.rejecting.has('0,1')).toBe(false);
-    for (const k of WORD_KEYS.slice(1)) expect(result.current.rejecting.has(k)).toBe(true);
-  });
-
-  it('a word locked before the safety window never rejects', () => {
-    vi.useFakeTimers();
-    fillWord();
-    const { result, rerender } = renderHook(
-      ({ validated }: { validated: ReadonlySet<string> }) => useCoopValidating(puzzle, validated),
-      { initialProps: { validated: new Set<string>() } },
-    );
-
-    act(() => result.current.noteLocalFill(0, 4));
-    act(() => vi.advanceTimersByTime(200));
-    act(() => rerender({ validated: new Set<string>(WORD_KEYS) })); // server `wordLocked`
-    act(() => vi.advanceTimersByTime(4100)); // past MAX_MS + the reject window
-
-    expect(result.current.rejecting.size).toBe(0);
     expect(result.current.validating.size).toBe(0);
   });
 });

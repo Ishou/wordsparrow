@@ -120,6 +120,7 @@ export const fr = {
   'play.clue.me': 'toi',
   'play.hint.aria.remaining': 'Indice — {{remaining}} restants',
   'play.hint.label': 'Indice · {{remaining}}',
+  'play.word.wrong': 'Pas encore ce mot-là',
   'play.verify.label': 'Vérifier',
   'play.verify.label.wide': 'Vérifier la grille',
   'play.verify.info':

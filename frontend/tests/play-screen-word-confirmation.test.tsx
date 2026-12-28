@@ -99,6 +99,17 @@ describe('PlayScreen — letters typed before the server answers', () => {
     expect([row(0), row(1)]).toEqual(['ABC', 'D']);
   });
 
+  it('says so when the word is wrong, for as long as it takes to read', async () => {
+    const { answer } = await openWaiting();
+    press([...'ABX']);
+    vi.useFakeTimers();
+    await answer(false);
+    expect(screen.getByText('Pas encore ce mot-là')).toBeTruthy();
+    expect(row(0)).toBe('ABX');
+    act(() => { vi.advanceTimersByTime(3000); });
+    expect(screen.queryByText('Pas encore ce mot-là')).toBeNull();
+  });
+
   it('corrects the last cell with them when the check fails', async () => {
     const { answer } = await openWaiting();
     press([...'ABXC']);

@@ -272,6 +272,7 @@ keeps the next one waiting: the cursor moves first, the animation follows.
 | Letter erased | shrinks and fades, `geste`; its cell is already free |
 | Word confirmed | rises letter by letter and turns green, a leaf grows on each cell, `passage`; the cursor is already in the next word |
 | Two words from one letter | the same from that letter outwards, and a flower opens there, `eclosion` |
+| Wrong word | its letters lean once, `eclosion`, and a few words say so; nothing is erased |
 | Another word | its pink unfolds in reading order, and the clue comes from the side of the word just left, `geste` |
 
 - Only `transform` and `opacity` move. A cell that changes colour takes its new

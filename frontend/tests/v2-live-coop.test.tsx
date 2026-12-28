@@ -278,6 +278,15 @@ describe('v2 LiveCoopScreen', () => {
       expect(word(0)).toBe('AB');
     });
 
+    it('tell only the player who completed the word that it is wrong', () => {
+      const { cellStream } = start();
+      cellStream.dispatch(reject(cellsOf(1)));
+      expect(screen.queryByText('Pas encore ce mot-là')).toBeNull();
+      press('AX');
+      cellStream.dispatch(reject(cellsOf(0)));
+      expect(screen.getByText('Pas encore ce mot-là')).toBeTruthy();
+    });
+
     it('keep waiting when only a word that crosses it is rejected', () => {
       const { cellStream } = start();
       press('ABC');
