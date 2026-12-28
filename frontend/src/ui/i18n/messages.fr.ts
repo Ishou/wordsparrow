@@ -482,7 +482,7 @@ export const fr = {
   'v2.abonnement.reactivate.error.generic': 'La reprise a échoué. Réessaie dans un instant.',
   'v2.abonnement.pastDue.note':
     'Paiement en attente — ton dernier prélèvement a échoué. On réessaie automatiquement, et tu gardes ton accès en attendant. Si le problème persiste, écris-nous à',
-  'v2.abonnement.cancel.trigger': 'Résilier mon abonnement',
+  'v2.abonnement.cancel.trigger': 'Résilier ton abonnement',
   'v2.abonnement.pending.note':
     "Tu gardes l’accès jusqu’à la fin de la période. Rien ne te sera plus prélevé ensuite. Tu reprends là où tu t’étais arrêté, sans nouveau paiement.",
   'v2.abonnement.reactivate.pending': 'Reprise…',
