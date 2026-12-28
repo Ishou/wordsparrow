@@ -3,14 +3,19 @@ import type { GridNavigation } from '@/ui/components/grid/useGridNavigation';
 
 type Nav = Pick<GridNavigation, 'localCursor' | 'getEntryAt' | 'isCellValidated' | 'goTo' | 'cycleClue' | 'enterLetter'>;
 
+/** The cell to write next in this word: the first empty one, or the first open one once the word is full. */
+export function nextCell(nav: Pick<Nav, 'getEntryAt' | 'isCellValidated'>, { cells }: OrderedClue) {
+  const open = cells.filter((p) => !nav.isCellValidated(p.row, p.col));
+  return open.find((p) => nav.getEntryAt(p.row, p.col) === '') ?? open[0];
+}
+
 /** The arrows and the on-screen letters, which start from the clue on show while no cell is in hand. */
 export function clueOnShow(nav: Nav, clues: ReadonlyArray<OrderedClue>, shown: number) {
   /** Takes the cell to write next in this word, and says whether it is empty. */
-  const take = ({ cells, across }: OrderedClue): boolean => {
-    const open = cells.filter((p) => !nav.isCellValidated(p.row, p.col));
-    const empty = open.find((p) => nav.getEntryAt(p.row, p.col) === '');
-    nav.goTo(empty ?? open[0] ?? cells[0]!, across ? 'across' : 'down');
-    return empty !== undefined;
+  const take = (clue: OrderedClue): boolean => {
+    const cell = nextCell(nav, clue) ?? clue.cells[0]!;
+    nav.goTo(cell, clue.across ? 'across' : 'down');
+    return nav.getEntryAt(cell.row, cell.col) === '';
   };
   return {
     stepClue: (dir: 1 | -1) => {

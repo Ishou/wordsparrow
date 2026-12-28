@@ -34,7 +34,7 @@ import { useSoloGridAnalytics } from './useSoloGridAnalytics';
 import { useGridSounds } from './useGridSounds';
 import { AssistButton } from './AssistButton';
 import { clueCard } from './clueCardModel';
-import { clueOnShow } from './clueOnShow';
+import { clueOnShow, nextCell } from './clueOnShow';
 import { PlayLayout } from './PlayLayout';
 import { TimeLabel } from './TimeLabel';
 import { formatClock } from '@/ui/lib/formatClock';
@@ -368,14 +368,14 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   const didAutoFocusRef = useRef(false);
   useEffect(() => {
     if (didAutoFocusRef.current || won || !lockedLoaded || touchPrimary) return;
-    const cl = [displayClue, ...orderedClues].find((c) => c?.cells.some((p) => !validatedPositions.has(posKey(p.row, p.col))));
-    const target = cl?.cells.find((p) => !validatedPositions.has(posKey(p.row, p.col)));
+    const cl = [displayClue, ...orderedClues].find((c) => c && nextCell(nav, c));
+    const target = cl && nextCell(nav, cl);
     if (!cl || !target) return;
     didAutoFocusRef.current = true;
     inputAt(target.row, target.col)?.focus();
     // Toggle direction when the auto-focused clue is vertical (hook starts at 'across').
     if (!cl.across) nav.toggleDirection();
-  }, [displayClue, orderedClues, validatedPositions, won, lockedLoaded, nav, touchPrimary]);
+  }, [displayClue, orderedClues, won, lockedLoaded, nav, touchPrimary]);
 
   const timeLabel = formatClock(seconds);
 

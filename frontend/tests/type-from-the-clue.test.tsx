@@ -116,3 +116,14 @@ describe.each([['alone', solo], ['together', together]])('On a phone, before any
     expect(document.querySelector('input:focus')).toBeNull();
   });
 });
+
+describe('With a keyboard, on a grid already begun', () => {
+  it('the cursor starts on the first empty cell of the clue on show', async () => {
+    await open(solo([{ row: 1, column: 1, letter: 'X' }]));
+    const cell = document.activeElement as HTMLInputElement;
+    expect([cell.dataset.row, cell.dataset.col]).toEqual(['2', '1']);
+    fireEvent.keyDown(cell, { key: 'A' });
+    fireEvent.keyDown(document.activeElement!, { key: 'B' });
+    expect(column(1)).toBe('XAB');
+  });
+});
