@@ -1,5 +1,6 @@
 # Build output
 dist/
+live-site/
 dist-ssr/
 
 # Generated Panda CSS output

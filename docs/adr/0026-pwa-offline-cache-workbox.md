@@ -231,12 +231,11 @@ stylesheet or the entry script is the missing file.
 
 Considered:
 
-- **Keep the previous versions' files in each deploy.** Covers an old page only: a
-  server still on the old version cannot have the new files. It also needs the
-  previous build in CI and eats into the 100 header rules (ADR-0090).
-- **Deploy in two steps, files then pages.** Covers both directions if the first
-  step has fully spread, which nothing tells us; it needs the previous build too,
-  and doubles each deploy.
+- **Reloading alone.** A page can still show bare when the files stay missing for
+  longer than the reloads last, or for a tab opened before the deploy. Main deploys
+  therefore also go out in two steps and keep the replaced files (ADR-0090, amendment
+  "a deploy never takes files away from a page"). Nothing tells when the first step
+  has fully spread, so these reloads remain for the servers that are later than that.
 - **Put the CSS in the HTML.** Repeats it in every page and leaves the entry script
   uncovered.
 

@@ -274,6 +274,7 @@ ADR-0090  frontend/public/_headers                   No /assets/* rule: it would
 ADR-0090  frontend/public/_redirects                 No SPA fallback: every client-side route needs a prerendered file or a rule here
 ADR-0090  frontend/src/ui/routes/**                  No SPA fallback: a new route needs a routeManifest entry (prerendered) or a _redirects rule, else a hard load is a 404
 ADR-0090  .github/workflows/deploy-frontend.yml      Publish via cloudflare/wrangler-action: `deploy` on main-push, `versions upload` + PR comment on PRs; build steps byte-for-byte; CI is the only path to production
+ADR-0090  frontend/scripts/spread-deploy.ts             Main deploys in two steps: new assets under the live pages, then the new pages with replaced assets kept 3 days
 ADR-0090  terraform/cloudflare-pages*.tf             TF keeps zone-level resources + the Pages project (grace-period 301 to wordsparrow.io) until T+1-month decommission; cutover removes only the cloudflare_pages_domain attachments
 # ADR-0090: amends ADR-0004 (hosting: Cloudflare Pages → Workers static assets); deploy/promotion/rollback shape of ADR-0004 stands, only the hosting product changes
 ADR-0091  identity/domain/**/auth/**                 Email-OTP domain: OtpCode, ChallengeSecret, EmailOtpChallenge; TTL + 5-attempt-cap + single-use invariants
