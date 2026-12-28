@@ -4,9 +4,11 @@ import { css, cx } from 'styled-system/css';
 import { Lockup } from '@/design-system';
 import { t } from '@/ui/i18n';
 import { floatingBar, floatingItem } from '@/ui/page/floating';
-import { column, focusable } from './homeStyles';
+import { backdrop, column, focusable } from './homeStyles';
 
-const bar = css({ top: '-14px', flex: 'none', paddingTop: 'calc(env(safe-area-inset-top) + 22px)', bg: 'ws.skyTop', color: 'ws.skyText', '&[data-scrolled=true]': { bg: 'transparent' } });
+const bar = css({ top: '-14px', flex: 'none', paddingTop: 'calc(env(safe-area-inset-top) + 22px)', color: 'ws.skyText' });
+// The same sky once more over the content: words vanish into it instead of passing behind the buttons.
+const sameSky = css({ position: 'absolute', insetInline: 0, top: 0, bottom: '-18px', zIndex: -1, overflow: 'hidden', opacity: 0, transition: 'opacity 160ms', _motionReduce: { transition: 'none' }, maskImage: 'linear-gradient(#000 55%, transparent)', '[data-scrolled=true] > &': { opacity: 1 }, '& > div': { top: '14px', height: '1160px' } });
 const row = css({ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' });
 const brand = css({ display: 'inline-flex', alignItems: 'center', minHeight: '44px', marginLeft: '-12px', paddingInline: '10px 14px', textDecoration: 'none', borderRadius: '22px' });
 const account = css({ display: 'inline-flex', alignItems: 'center', gap: '12px', minHeight: '44px', color: 'inherit', textDecoration: 'none', fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'black', borderRadius: '22px', lg: { paddingLeft: '18px' } });
@@ -18,6 +20,7 @@ const guest = css({ display: 'flex', alignItems: 'center', justifyContent: 'cent
 export function HomeBar({ playerName, scrolled = false }: { readonly playerName?: string; readonly scrolled?: boolean }) {
   return (
     <header className={cx(floatingBar, bar)} data-scrolled={scrolled}>
+      <div className={sameSky} aria-hidden="true"><div className={backdrop} /></div>
       <div className={cx(column, row)}>
         <Link to="/" className={cx(brand, floatingItem, focusable)} aria-label={t('home.sky.brandAria')}>
           <Lockup tone="sky" iconSize={33} textSize={20} gap={7} />

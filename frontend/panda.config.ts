@@ -306,7 +306,7 @@ export default defineConfig({
           // Sky and page background, by ambience; the afternoon is the base.
           skyTop: { value: { base: '#8CC1E8', _matin: '#FBE3C4', _soir: '#E79C6E', _dark: '#1F3550' } },
           skyMid: { value: { base: '#B4D9EF', _matin: '#FCEFD8', _soir: '#D98A8E', _dark: '#252E49' } },
-          skyBottom: { value: { base: '#DDEFF2', _matin: '#DCEFE1', _soir: '#665688', _dark: '#2B2742' } },
+          skyBottom: { value: { base: '#DDEFF2', _matin: '#DCEFE1', _soir: '#C7A9C4', _dark: '#2B2742' } },
           skyText: { value: { base: '#214B40', _soir: '#0F2A22', _dark: '#FBF6E9' } },
           skyAction: { value: { base: '#BE4970', _soir: '#FFFFFF', _dark: '#FFFFFF' } },
           onSkyAction: { value: { base: '#FFFFFF', _soir: '#A83A60', _dark: '#A83A60' } },
@@ -441,8 +441,9 @@ export default defineConfig({
         from: { transform: 'translateY(100%)' },
         to: { transform: 'translateY(0)' },
       },
-      wsSkyBody: { to: { transform: 'translateY(180px)' } },
-      wsSkyStars: { to: { transform: 'translateY(240px)' } },
+      wsBackdrop: { to: { transform: 'translateY(-360px)' } },
+      // The sun is gone before the first words reach it.
+      wsFarAway: { '3%': { opacity: '1' }, '14%': { opacity: '0' }, '100%': { opacity: '0', transform: 'translateY(-140px)' } },
       // Bottom sheet exit: slides back down to the bottom edge (mirror of wsSheetUp).
       wsSheetDown: {
         from: { transform: 'translateY(0)', opacity: '1' },
