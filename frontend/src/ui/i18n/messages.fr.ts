@@ -683,6 +683,7 @@ export const fr = {
   'v2.aide.keyboard.previous': "mot précédent",
   'v2.aide.keyboard.leave': "sortir de la grille",
   'v2.aide.kbd.echap': "Échap",
+  'v2.aide.kbd.entree': "Entrée",
   'v2.aide.kbd.espace': "Espace",
   'v2.aide.kbd.maj': "Maj",
   'v2.aide.kbd.retour': "Retour arrière",
