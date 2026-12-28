@@ -1,26 +1,4 @@
-/**
- * Lobby WAITING-phase footer-overlap regression probe.
- *
- * ADR-0036 §Rollout (PR 3): the lobby route uses <ContentPage> while
- * lobby.state === 'WAITING'. This prevents the WaitingRoom content from
- * visually intruding into the footer below — the original mobile bug
- * catalogued as ADR-0036 §Context finding #5.
- *
- * Root cause: when ViewportPage is used during WAITING, <main> gets
- * `flex: 1 1 0; minHeight: 0`, which caps its height to the remaining
- * viewport space. The WaitingRoom content (player list + grid-size
- * selector + start button) exceeds that cap on narrow mobile viewports
- * and visually overflows <main>'s box, painting over the footer below.
- *
- * Regression assertion: after ContentPage is applied, <main>'s
- * scrollHeight must equal its clientHeight — meaning <main> grew to
- * accommodate its children and no content escapes the element's box.
- * If ViewportPage were (re)introduced for WAITING, scrollHeight would
- * exceed clientHeight and this test would fail.
- *
- * The probe runs at 375 px wide (iPhone SE / narrow Android) where the
- * WaitingRoom content is tall enough to trigger the original overflow.
- */
+// Lobby WAITING-phase overflow probe: AppShell's <main> is the single scroll container (ADR-0036 §Context finding #5).
 import { expect, test } from '@playwright/test';
 
 import { startMultiplayerGame } from './lib/multiHelpers';
@@ -32,7 +10,7 @@ test('lobby WAITING phase: WaitingRoom content does not overflow <main> at 375 p
   await page.setViewportSize({ width: 375, height: 667 });
 
   // Seeds a WAITING-phase lobby via the MSW WebSocket mock and stops
-  // before clicking "Démarrer la partie". The helper waits for the
+  // before clicking "Jouer". The helper waits for the
   // button to be enabled, so the WaitingRoom is fully rendered when
   // this returns.
   await startMultiplayerGame(page, { stopBeforeStart: true });
@@ -41,21 +19,30 @@ test('lobby WAITING phase: WaitingRoom content does not overflow <main> at 375 p
   // post-hydration style mutations before we measure.
   await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => r())));
 
-  const overflow = await page.evaluate(() => {
-    const main = document.getElementById('main-content');
-    if (!main) return null;
-    return {
-      scrollHeight: main.scrollHeight,
-      clientHeight: main.clientHeight,
-    };
-  });
+  const main = page.locator('#main-content');
+  const box = await main.evaluate((el) => ({
+    scrollHeight: el.scrollHeight,
+    clientHeight: el.clientHeight,
+    scrollWidth: el.scrollWidth,
+    clientWidth: el.clientWidth,
+    overflowY: getComputedStyle(el).overflowY,
+    top: el.getBoundingClientRect().top,
+    bottom: el.getBoundingClientRect().bottom,
+    pageScrollHeight: document.documentElement.scrollHeight,
+  }));
 
-  expect(overflow, '<main id="main-content"> not found in DOM').not.toBeNull();
+  expect(box.scrollHeight, 'salon must be taller than <main> for this probe to mean anything')
+    .toBeGreaterThan(box.clientHeight);
+  // Clipped and scrollable: nothing paints outside <main>, and <main> itself stays on screen.
+  expect(box.overflowY).toBe('auto');
+  expect(box.bottom).toBeLessThanOrEqual(667);
+  expect(box.pageScrollHeight).toBeLessThanOrEqual(667);
+  expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
 
-  // With ContentPage (flex: 1 0 auto): <main> grows to fit its
-  // children → scrollHeight ≈ clientHeight, delta ≤ 1 px (sub-pixel).
-  // With ViewportPage (flex: 1 1 0; minHeight: 0): <main> is capped by
-  // the remaining viewport height → scrollHeight > clientHeight when
-  // WaitingRoom content is taller than that cap.
-  expect(overflow!.scrollHeight).toBeLessThanOrEqual(overflow!.clientHeight + 1);
+  // Scrolled to the end, the last control sits entirely inside <main>.
+  await main.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  const last = await main.getByRole('button', { name: 'Quitter' }).boundingBox();
+  expect(last).not.toBeNull();
+  expect(last!.y).toBeGreaterThanOrEqual(box.top);
+  expect(last!.y + last!.height).toBeLessThanOrEqual(box.bottom);
 });

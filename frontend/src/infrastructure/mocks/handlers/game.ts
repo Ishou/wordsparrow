@@ -14,11 +14,12 @@
 // ADR-0003 §6 and ADR-0020 (LobbyId is base58 nanoid, sessions are
 // UUID v7); errors are RFC 7807.
 
-import { isMockAuthed } from './auth';
 import { http, HttpResponse, ws } from 'msw';
 
 import type { components } from '@/infrastructure/api/game/types';
+import type { components as identityComponents } from '@/infrastructure/api/identity/types';
 
+import { identityHandlers } from './identity';
 import {
   BOT_PSEUDONYM,
   BOT_SESSION_ID,
@@ -30,6 +31,7 @@ import {
   getLobby,
   getLobbyByCode,
   putLobby,
+  rekeySeats,
   updateLobby,
   type Lobby,
   type Player,
@@ -38,6 +40,24 @@ import {
 type CreateLobbyRequest = components['schemas']['CreateLobbyRequest'];
 type Problem = components['schemas']['Problem'];
 type WireLobbySummary = components['schemas']['LobbySummary'];
+type WhoAmI = identityComponents['schemas']['WhoAmIResponse'];
+
+// Same base URL as the composition root; answered by `identityHandlers`, registered below into `gameHandlers`.
+const WHOAMI_URL = `${import.meta.env.VITE_IDENTITY_API_BASE_URL ?? 'https://auth.wordsparrow.io'}/v1/auth/whoami`;
+
+// Asks identity like the server's CookieVerifier, so a spec that overrides `whoami` changes both sides; any failure means guest.
+async function verifyCaller(): Promise<WhoAmI | null> {
+  try {
+    const response = await fetch(WHOAMI_URL, { credentials: 'include' });
+    return response.ok ? ((await response.json()) as WhoAmI) : null;
+  } catch {
+    return null;
+  }
+}
+
+// ADR-0066 (e): the account id when signed in, else the device session id.
+const playerIdOf = (caller: WhoAmI | null, sessionId: string): string =>
+  caller?.userId ?? sessionId;
 
 // LobbyId per ADR-0020: 8 chars from the URL-safe base58 alphabet.
 const LOBBY_ID_PATTERN = /^[1-9A-HJ-NP-Za-km-z]{8}$/;
@@ -78,6 +98,10 @@ const gameWsTestApi = {
       players: current.players.filter((p) => p.sessionId !== sessionId),
     }));
   },
+  // A lobby owner is always let back in (ADR-0066 (b)), so only a non-owner can end up evicted.
+  giveOwnershipToBot(lobbyId: string) {
+    updateLobby(lobbyId, (current) => ({ ...current, ownerSessionId: BOT_SESSION_ID }));
+  },
   deleteLobby,
   getLobby,
 };
@@ -107,7 +131,18 @@ function problem(status: number, type: string, title: string, detail: string): R
   });
 }
 
+const authRequired = (): Response =>
+  problem(
+    401,
+    'https://bliss.example/errors/auth-required',
+    'Authentification requise',
+    'Cette action nécessite une connexion.',
+  );
+
 export const gameHandlers = [
+  // Identity-api endpoints verifyCaller() reads — shared with survey.ts's /contribuer auth gate.
+  ...identityHandlers,
+
   // POST /v1/lobbies — owner creates a lobby; server mints LobbyId and
   // returns the full resource. Persists in the in-memory store so the
   // subsequent route loader's `GET /v1/lobbies/:id` resolves the body.
@@ -132,11 +167,15 @@ export const gameHandlers = [
       );
     }
 
+    // ADR-0083: guests cannot host.
+    const caller = await verifyCaller();
+    if (!caller) return authRequired();
+
     const id = generateLobbyId();
     const player: Player = {
-      playerId: body.ownerSessionId,
+      playerId: caller.userId,
       sessionId: body.ownerSessionId,
-      pseudonym: body.ownerPseudonym,
+      pseudonym: caller.displayName,
       joinedAt: nowIso(),
     };
     const lobby: Lobby = {
@@ -163,6 +202,8 @@ export const gameHandlers = [
 
   // preview→prod leak guard: anon→authed hook fires rebind on first paint (ADR-0007 §5).
   http.post('*/v1/lobbies/players/rebind', async ({ request }) => {
+    const caller = await verifyCaller();
+    if (!caller) return authRequired();
     let body: { anonSessionId?: string };
     try {
       body = (await request.json()) as { anonSessionId?: string };
@@ -177,11 +218,19 @@ export const gameHandlers = [
         '`anonSessionId` is required.',
       );
     }
+    const { anonSessionId } = body;
+    // A guest seat is one still keyed on its device session.
+    rekeySeats(
+      (seat) => seat.sessionId === anonSessionId && seat.playerId === anonSessionId,
+      (seat) => ({ ...seat, playerId: caller.userId, pseudonym: caller.displayName }),
+    );
     return new HttpResponse(null, { status: 204 });
   }),
 
   // symmetric pre-logout path; same prod-leak class as rebind (ADR-0007 §5).
   http.post('*/v1/lobbies/players/unbind', async ({ request }) => {
+    const caller = await verifyCaller();
+    if (!caller) return authRequired();
     let body: { anonPseudonym?: string };
     try {
       body = (await request.json()) as { anonPseudonym?: string };
@@ -196,6 +245,11 @@ export const gameHandlers = [
         '`anonPseudonym` is required.',
       );
     }
+    const { anonPseudonym } = body;
+    rekeySeats(
+      (seat) => seat.playerId === caller.userId,
+      (seat) => ({ ...seat, playerId: seat.sessionId, pseudonym: anonPseudonym }),
+    );
     return new HttpResponse(null, { status: 204 });
   }),
 
@@ -232,8 +286,8 @@ export const gameHandlers = [
   http.get('*/v1/sessions/:sessionId/lobbies', () => HttpResponse.json([])),
 
   // GET /v1/users/me/lobbies — cross-device authed list (ADR-0066); 401 anon, [] authed. Tests override for data.
-  http.get('*/v1/users/me/lobbies', () =>
-    isMockAuthed()
+  http.get('*/v1/users/me/lobbies', async () =>
+    (await verifyCaller())
       ? HttpResponse.json([])
       : problem(
           401,
@@ -246,7 +300,7 @@ export const gameHandlers = [
   // (ADR-0098 §2). Cookie-authed; no body. Returns the Lobby snapshot with
   // the caller as owner. Must be registered before the `:lobbyId` GET so the
   // `/ownership` suffix does not fall through to the snapshot handler.
-  http.post('*/v1/lobbies/:lobbyId/ownership', ({ params }) => {
+  http.post('*/v1/lobbies/:lobbyId/ownership', async ({ params }) => {
     const lobbyId = String(params.lobbyId);
     if (!LOBBY_ID_PATTERN.test(lobbyId)) {
       return problem(
@@ -256,6 +310,7 @@ export const gameHandlers = [
         `\`${lobbyId}\` does not match the base58 nanoid pattern.`,
       );
     }
+    if (!(await verifyCaller())) return authRequired();
     const lobby = getLobby(lobbyId);
     if (!lobby) {
       return problem(
@@ -274,7 +329,7 @@ export const gameHandlers = [
   // Synchronous REST write: nulls owner_user_id server-side and returns the
   // now-ownerless snapshot, so the "Démarrer une nouvelle partie" flow can
   // create without racing a WS frame.
-  http.delete('*/v1/lobbies/:lobbyId/ownership', ({ params }) => {
+  http.delete('*/v1/lobbies/:lobbyId/ownership', async ({ params }) => {
     const lobbyId = String(params.lobbyId);
     if (!LOBBY_ID_PATTERN.test(lobbyId)) {
       return problem(
@@ -284,6 +339,7 @@ export const gameHandlers = [
         `\`${lobbyId}\` does not match the base58 nanoid pattern.`,
       );
     }
+    if (!(await verifyCaller())) return authRequired();
     const lobby = getLobby(lobbyId);
     if (!lobby) {
       return problem(
@@ -302,7 +358,7 @@ export const gameHandlers = [
   // destroys the lobby when it ends up ownerless-and-empty. Preview mirrors
   // that by removing the lobby from the store so the refetched list drops the
   // row. Must precede the `:lobbyId` GET so `/membership` never falls through.
-  http.delete('*/v1/lobbies/:lobbyId/membership', ({ params }) => {
+  http.delete('*/v1/lobbies/:lobbyId/membership', async ({ params }) => {
     const lobbyId = String(params.lobbyId);
     if (!LOBBY_ID_PATTERN.test(lobbyId)) {
       return problem(
@@ -312,6 +368,7 @@ export const gameHandlers = [
         `\`${lobbyId}\` does not match the base58 nanoid pattern.`,
       );
     }
+    if (!(await verifyCaller())) return authRequired();
     if (!getLobby(lobbyId)) {
       return problem(
         404,
@@ -368,6 +425,12 @@ const lobbyWsHandler = lobbyWs.addEventListener('connection', ({ client, params 
   let tickTimer: ReturnType<typeof setTimeout> | null = null;
   let presenceTimer: ReturnType<typeof setTimeout> | null = null;
   let botJoined = false;
+  // Verified once at connect, like the server's cookie check; the message handler waits for it.
+  const callerPromise = verifyCaller();
+  let joinedSessionId: string | null = null;
+  // Frames sent before any joinLobby are attributed to the owner, the local player in a preview.
+  const callerSessionId = (): string =>
+    joinedSessionId ?? getLobby(lobbyId)?.ownerSessionId ?? '00000000-0000-0000-0000-000000000000';
   // CellKey → latest letter, used for the relaxed "all cells filled"
   // gameSolved trigger.
   const cellEntries = new Map<string, string>();
@@ -619,7 +682,9 @@ const lobbyWsHandler = lobbyWs.addEventListener('connection', ({ client, params 
 
   // 3. Inbound message handler. Top-level `type` discriminates per
   //    AsyncAPI; unknown frames are silently dropped (forward-compat).
-  client.addEventListener('message', (event) => {
+  client.addEventListener('message', async (event) => {
+    // Every frame awaits the same promise, so frames are still handled in the order they came.
+    const caller = await callerPromise;
     const raw = typeof event.data === 'string' ? event.data : null;
     if (!raw) return;
     let parsed: unknown;
@@ -638,11 +703,12 @@ const lobbyWsHandler = lobbyWs.addEventListener('connection', ({ client, params 
           pseudonym: string;
           code?: string;
         };
-        // ADR-0027: code-gate for new joiners; reconnects (sessionId
-        // already a member) bypass the check by construction.
         const lobbyNow = getLobby(lobbyId);
-        const isReconnect = lobbyNow?.players.some((p) => p.sessionId === join.sessionId) ?? false;
-        if (!isReconnect && (join.code == null || join.code !== lobbyNow?.code)) {
+        const playerId = playerIdOf(caller, join.sessionId);
+        const isSeated = lobbyNow?.players.some((p) => p.playerId === playerId) ?? false;
+        const isOwner = lobbyNow?.ownerSessionId === join.sessionId;
+        // ADR-0027: only newcomers need the code; a seated player and the owner get back in without it.
+        if (!isSeated && !isOwner && (join.code == null || join.code !== lobbyNow?.code)) {
           client.send(
             JSON.stringify({
               type: 'error',
@@ -654,27 +720,26 @@ const lobbyWsHandler = lobbyWs.addEventListener('connection', ({ client, params 
           );
           return;
         }
-        const joinedAt = nowIso();
-        updateLobby(lobbyId, (current) =>
-          current.players.some((p) => p.sessionId === join.sessionId)
-            ? current
-            : {
-                ...current,
-                players: [
-                  ...current.players,
-                  { playerId: join.sessionId, sessionId: join.sessionId, pseudonym: join.pseudonym, joinedAt },
-                ],
-              },
-        );
-        client.send(
-          JSON.stringify({
-            type: 'playerJoined',
-            playerId: join.sessionId,
-            sessionId: join.sessionId,
-            pseudonym: join.pseudonym,
-            joinedAt,
-          }),
-        );
+        joinedSessionId = join.sessionId;
+        if (isSeated) {
+          // Not a new arrival: the server announces nothing and sends this socket a fresh snapshot.
+          updateLobby(lobbyId, (current) => ({
+            ...current,
+            players: current.players.map((p) =>
+              p.playerId === playerId ? { ...p, sessionId: join.sessionId } : p,
+            ),
+          }));
+          sendSnapshot();
+          return;
+        }
+        const player: Player = {
+          playerId,
+          sessionId: join.sessionId,
+          pseudonym: caller?.displayName ?? join.pseudonym,
+          joinedAt: nowIso(),
+        };
+        updateLobby(lobbyId, (current) => ({ ...current, players: [...current.players, player] }));
+        client.send(JSON.stringify({ type: 'playerJoined', ...player }));
         return;
       }
 
@@ -719,13 +784,12 @@ const lobbyWsHandler = lobbyWs.addEventListener('connection', ({ client, params 
         // when `position in session.lockedPositions`.
         if (lockedKeys.has(key)) return;
         const lobby = getLobby(lobbyId);
-        const ownerSessionId =
-          lobby?.ownerSessionId ?? '00000000-0000-0000-0000-000000000000';
+        const sessionId = callerSessionId();
         // Echo via canonical broadcast — last-write-wins, server-stamped.
         client.send(
           JSON.stringify({
             type: 'cellUpdated',
-            sessionId: ownerSessionId,
+            sessionId,
             row: upd.row,
             column: upd.column,
             letter: upd.letter,
@@ -748,7 +812,7 @@ const lobbyWsHandler = lobbyWs.addEventListener('connection', ({ client, params 
                     ...(upd.letter == null
                       ? []
                       : [{
-                          sessionId: ownerSessionId,
+                          sessionId,
                           row: upd.row,
                           column: upd.column,
                           letter: upd.letter,
@@ -759,8 +823,7 @@ const lobbyWsHandler = lobbyWs.addEventListener('connection', ({ client, params 
               }
             : current,
         );
-        // Preview attributes the lock to the caller (the owner-stamped write above).
-        if (lobby) maybeFireWordLocked(lobby, upd.row, upd.column, ownerSessionId);
+        if (lobby) maybeFireWordLocked(lobby, upd.row, upd.column, playerIdOf(caller, sessionId));
         maybeFireGameSolved();
         return;
       }
@@ -793,21 +856,19 @@ const lobbyWsHandler = lobbyWs.addEventListener('connection', ({ client, params 
 
       case 'renameSelf': {
         const rn = parsed as unknown as { newPseudonym: string };
-        // No per-connection sessionId stash; fall back to owner — the
-        // most common rename target in a preview demo.
-        const ownerSessionId = getLobby(lobbyId)?.ownerSessionId;
-        if (!ownerSessionId) return;
+        const sessionId = callerSessionId();
+        const playerId = playerIdOf(caller, sessionId);
         updateLobby(lobbyId, (current) => ({
           ...current,
           players: current.players.map((p) =>
-            p.sessionId === ownerSessionId ? { ...p, pseudonym: rn.newPseudonym } : p,
+            p.playerId === playerId ? { ...p, pseudonym: rn.newPseudonym } : p,
           ),
         }));
         client.send(
           JSON.stringify({
             type: 'playerRenamed',
-            playerId: ownerSessionId,
-            sessionId: ownerSessionId,
+            playerId,
+            sessionId,
             newPseudonym: rn.newPseudonym,
           }),
         );
