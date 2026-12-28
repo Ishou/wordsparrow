@@ -12,13 +12,13 @@ import type {
   LobbyId,
   Player,
   PlayerId,
-  PresenceEntry,
   Pseudonym,
   SessionId,
 } from '@/domain/game';
 import type { ToastOptions } from '@/ui/components/primitives';
 import { t } from '@/ui/i18n';
 import { type LobbyView, deriveDurationMs, reduceLobby } from './lobbyView';
+import { presenceEvents } from './presenceEvents';
 import {
   type MultiAnnounceContext,
   gamePuzzleToPuzzle,
@@ -454,39 +454,23 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
     [gameClient],
   );
 
-  // Snapshot presence ref. The reducer overwrites this on every
-  // `lobbyState` event; the registrar below reads the latest value at
-  // subscription time so the overlay receives a one-shot replay of
-  // current cursors. Avoids re-subscribing when the snapshot changes
-  // (which would tear down + re-mount the overlay's listener every time
-  // a peer joined/left).
-  const snapshotPresenceRef = useRef<readonly PresenceEntry[]>(
-    initialLobby.game?.presence ?? [],
-  );
+  const snapshotRef = useRef<Lobby>(initialLobby);
   useEffect(() => {
-    snapshotPresenceRef.current = view.lobby.game?.presence ?? [];
-  }, [view.lobby.game?.presence]);
+    snapshotRef.current = view.lobby;
+  }, [view.lobby]);
 
-  // Stable subscribe registrar for `Grid`'s `subscribeToRemotePresence`
-  // prop. On every fresh subscription: replay the current snapshot as
-  // synthetic `presenceUpdated` events so a freshly-mounted overlay
-  // paints immediately, then forward the raw stream (the overlay filters
-  // to `presenceUpdated` internally). The replay fires synchronously so
-  // the overlay's reducer sees the snapshot before any other render.
+  // Replays the snapshot to each new subscriber, then after every fresh one, so a late overlay starts from the current state.
   const subscribeToRemotePresence = useCallback(
     (handler: (event: GameEvent) => void) => {
-      for (const entry of snapshotPresenceRef.current) {
-        handler({
-          type: 'presenceUpdated',
-          sessionId: entry.sessionId,
-          row: entry.row,
-          column: entry.column,
-          direction: entry.direction,
-        });
-      }
-      return gameClient.subscribe(handler);
+      const replay = (players: Lobby['players'], game: Lobby['game']) =>
+        presenceEvents(players, game?.presence ?? [], sessionId).forEach(handler);
+      replay(snapshotRef.current.players, snapshotRef.current.game);
+      return gameClient.subscribe((event) => {
+        handler(event);
+        if (event.type === 'lobbyState') replay(event.players, event.game);
+      });
     },
-    [gameClient],
+    [gameClient, sessionId],
   );
 
   const closeModal = useCallback(() => {

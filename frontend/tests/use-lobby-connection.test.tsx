@@ -562,4 +562,26 @@ describe('useLobbyConnection error + connection seams', () => {
     });
     expect(announce).toHaveBeenCalledWith('Joueur a rejoint la partie');
   });
+
+  it('tells a presence subscriber who is away, at subscription and on each snapshot', () => {
+    const gameClient = makeFakeGameClient();
+    const seat = (id: SessionId) => ({ ...baseLobby.players[0]!, playerId: id as unknown as PlayerId, sessionId: id });
+    const players = [seat(sessionId), seat(otherSessionId)];
+    const here = (id: SessionId) => ({ sessionId: id, row: null, column: null, direction: null });
+    const game = { puzzle, entries: [], lockedPositions: [], startedAt: '2026-05-02T15:31:00Z' as Instant, completedAt: null };
+    const initialLobby: Lobby = { ...baseLobby, players, state: 'IN_PROGRESS', game: { ...game, presence: [here(sessionId)] } };
+    const { result } = renderHook(() => useLobbyConnection(makeArgs(gameClient, { initialLobby })));
+    const seen: GameEvent[] = [];
+    act(() => { result.current.actions.subscribeToRemotePresence((event) => { seen.push(event); }); });
+    expect(seen).toContainEqual({ type: 'connectionLost', sessionId: otherSessionId });
+
+    seen.length = 0;
+    act(() => {
+      gameClient.dispatch({
+        type: 'lobbyState', players, ownerSessionId: sessionId, state: 'IN_PROGRESS', gridConfig: baseLobby.gridConfig,
+        code: 'A2B3C4', game: { ...game, presence: [here(sessionId), here(otherSessionId)] },
+      });
+    });
+    expect(seen.map((event) => event.type)).toEqual(['lobbyState', 'presenceUpdated', 'presenceUpdated']);
+  });
 });
