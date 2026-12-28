@@ -1,39 +1,15 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import path from 'node:path';
-
 import { expect, test, type Page } from '@playwright/test';
+
+import { answerWith, GUEST, signedIn } from './lib/api';
+import { ANSWERS, fillCells } from './lib/play';
+import { fr } from '../src/ui/i18n/messages.fr';
 
 // Solo grid verification (ADR-0099): Vérifier checks filled, not-yet-locked cells — correct ones lock, wrong ones stay editable.
 
-const WIN_HEADING = 'Ta grille a fleuri';
-
-interface FixtureCell {
-  readonly kind: string;
-  readonly position: { readonly row: number; readonly column: number };
-  readonly letter?: string;
-}
-interface Answer {
-  readonly row: number;
-  readonly col: number;
-  readonly letter: string;
-}
-
-const FIXTURE_PATH = path.join(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '..', 'src', 'infrastructure', 'mocks', 'fixtures', 'puzzle.json',
-);
-const FIXTURE = JSON.parse(readFileSync(FIXTURE_PATH, 'utf-8')) as { cells: FixtureCell[] };
-
-const normalize = (raw: string): string =>
-  raw.toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-
-const ANSWERS: readonly Answer[] = FIXTURE.cells
-  .filter((c) => c.kind === 'letter' && c.letter)
-  .map((c) => ({ row: c.position.row, col: c.position.column, letter: normalize(c.letter!) }));
+const WIN_HEADING = fr['play.win.headline'];
 
 // Vertically-isolated across word (row 11, cols 8–14): its start cell has no down clue, so one click selects 'across'.
-const WORD: readonly Answer[] = ANSWERS.filter((a) => a.row === 11 && a.col >= 8).slice().sort((x, y) => x.col - y.col);
+const WORD = ANSWERS.filter((a) => a.row === 11 && a.col >= 8).slice().sort((x, y) => x.col - y.col);
 
 async function gotoPlay(page: Page): Promise<void> {
   await page.addInitScript(() => window.localStorage.clear());
@@ -44,65 +20,40 @@ async function gotoPlay(page: Page): Promise<void> {
   await page.waitForTimeout(120);
 }
 
-function verifyButton(page: Page) {
-  return page.getByRole('button', { name: 'Vérifier' });
-}
+const verifyButton = (page: Page) => page.getByRole('button', { name: 'Vérifier' });
+const slot = (page: Page, { row, col }: { readonly row: number; readonly col: number }) => page.locator(`input[data-row="${row}"][data-col="${col}"]`);
 
-async function lockedCells(page: Page): Promise<Array<{ row: number; col: number; value: string }>> {
-  return page.locator('input[aria-readonly="true"]').evaluateAll((els) =>
-    els
-      .map((e) => ({
-        row: Number((e as HTMLElement).dataset.row),
-        col: Number((e as HTMLElement).dataset.col),
-        value: (e as HTMLInputElement).value,
-      }))
-      .sort((a, b) => a.row - b.row || a.col - b.col),
-  );
-}
-
-async function fillCells(page: Page, cells: readonly Answer[]): Promise<void> {
-  await page.evaluate((cs) => {
-    for (const { row, col, letter } of cs) {
-      const el = document.querySelector<HTMLInputElement>(
-        `input[data-cell-kind="letter"][data-row="${row}"][data-col="${col}"]`,
-      );
-      if (el) el.value = letter;
-    }
-  }, cells as Answer[]);
-}
-
-test('Vérifier locks the correct cells, leaves the wrong one editable, and starts the cooldown ring', async ({ page }) => {
+test('Vérifier keeps the right letters, leaves the wrong one editable, and rests for a while', async ({ page }) => {
+  await answerWith(page, signedIn());
   await gotoPlay(page);
-  // Fill the isolated across word: every cell correct except the last one.
-  const submitted = WORD.map((c, i) =>
-    i === WORD.length - 1 ? { ...c, letter: c.letter === 'Z' ? 'Q' : 'Z' } : c,
-  );
-  await fillCells(page, submitted);
+  const last = WORD.at(-1)!;
+  await fillCells(page, [...WORD.slice(0, -1), { ...last, letter: last.letter === 'Z' ? 'Q' : 'Z' }]);
 
-  await expect(verifyButton(page)).toBeVisible();
+  await expect(verifyButton(page)).toBeEnabled();
   await verifyButton(page).click();
 
-  const locked = await lockedCells(page);
-  expect(locked).toEqual(WORD.slice(0, -1).map((c) => ({ row: c.row, col: c.col, value: c.letter })));
-
-  // The wrong cell stays editable — no whole-word lock on a partial match.
-  const last = WORD[WORD.length - 1];
-  await expect(
-    page.locator(`input[data-row="${last.row}"][data-col="${last.col}"]`),
-  ).not.toHaveAttribute('aria-readonly', 'true');
-
-  // A successful call — right or wrong per cell — starts the 30-min cooldown ring, announced via a separate live region.
-  await expect(page.getByTestId('assist-cooldown')).toBeVisible();
-  const cooldownStatus = page.getByTestId('assist-cooldown-status');
-  await expect(cooldownStatus).toHaveAttribute('role', 'status');
-  await expect(cooldownStatus).toHaveAttribute('aria-live', 'polite');
+  for (const cell of WORD.slice(0, -1)) {
+    await expect(slot(page, cell)).toHaveAttribute('aria-readonly', 'true');
+    await expect(slot(page, cell)).toHaveValue(cell.letter);
+  }
+  await expect(page.locator('input[aria-readonly="true"]')).toHaveCount(WORD.length - 1);
+  await expect(slot(page, last)).not.toHaveAttribute('aria-readonly', 'true');
+  // Right or wrong, a check starts the 30 minutes of rest.
+  await expect(verifyButton(page)).toBeDisabled();
 });
 
-test('a fully-correct verify locks every cell and triggers the whole-grid binary check', async ({ page }) => {
+test('checking a fully right grid wins it', async ({ page }) => {
+  await answerWith(page, signedIn());
   await gotoPlay(page);
   await fillCells(page, ANSWERS);
-
+  await expect(verifyButton(page)).toBeEnabled();
   await verifyButton(page).click();
-
   await expect(page.getByRole('heading', { name: WIN_HEADING })).toBeVisible();
+});
+
+test('a guest is told why Vérifier does not answer', async ({ page }) => {
+  await answerWith(page, GUEST);
+  await gotoPlay(page);
+  await expect(verifyButton(page)).toBeDisabled();
+  await expect(verifyButton(page)).toHaveAccessibleDescription('Connecte-toi pour vérifier ta grille.');
 });

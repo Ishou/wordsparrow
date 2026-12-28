@@ -5,6 +5,8 @@ export interface DailyArchive {
   // Newest first; partial while `loading` is true. A known list is shown as complete while it is asked for again.
   readonly summaries: ReadonlyArray<DailySummary>;
   readonly loading: boolean;
+  // True when the list stops where the server stopped answering.
+  readonly failed?: boolean;
 }
 
 // Survives unmounts so coming back from a grid shows the calendar at once; keyed by repository to stay test- and session-scoped.
@@ -33,7 +35,7 @@ export function useDailyArchive(repository: PuzzleRepository, todayIso: string):
         if (!cancelled) setArchive({ summaries, loading: false });
       })
       .catch(() => {
-        if (!cancelled) setArchive((shown) => ({ ...shown, loading: false }));
+        if (!cancelled) setArchive((shown) => ({ ...shown, loading: false, failed: true }));
       });
     return () => {
       cancelled = true;

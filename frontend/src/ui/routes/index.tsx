@@ -5,7 +5,7 @@ import { INDEXABLE_ROUTES, SITE_BASE_URL, indexableHead, organizationJsonLd } fr
 import { Route as AppLayoutRoute } from './app-layout';
 
 function HomeRouteComponent() {
-  const { puzzleRepository, soloEntriesStore, customPuzzles, lobbyClient, getSession, progressSyncService } =
+  const { puzzleRepository, soloEntriesStore, customPuzzles, lobbyClient, getSession, progressSyncService, homeMemory } =
     Route.useRouteContext();
   return (
     <HomeScreen
@@ -15,6 +15,7 @@ function HomeRouteComponent() {
       lobbyClient={lobbyClient}
       getSession={getSession}
       progressSyncService={progressSyncService}
+      homeMemory={homeMemory}
     />
   );
 }

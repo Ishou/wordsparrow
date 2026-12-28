@@ -12,6 +12,7 @@ import type { SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
 import type { SurveyAnonStore, SurveyClient } from '@/application/survey';
 import type { CorrectionClient } from '@/application/correction';
 import type { TourSeenStore } from '@/application/tour/TourSeenStore';
+import type { HomeMemory } from '@/application/session/HomeMemory';
 import type { ThemeStore } from '@/application/session/ThemeStore';
 import type { SoundStore } from '@/application/session/SoundStore';
 import type { SkipFilledStore } from '@/application/session/SkipFilledStore';
@@ -56,6 +57,8 @@ export interface AppRouterContext {
   readonly soloEntriesStore: SoloEntriesStore;
   // Solo-progress sync side-channel (ADR-0075); optional so Vitest fixtures can omit it.
   readonly progressSyncService?: ProgressSyncService;
+  // What the home last showed; optional so Vitest fixtures can omit it.
+  readonly homeMemory?: HomeMemory;
   readonly tourSeenStore: TourSeenStore;
   // Theme preference port (ADR-0088); optional so route-level Vitest fixtures can omit it.
   readonly themeStore?: ThemeStore;

@@ -19,6 +19,7 @@ function stubService(getLastChange: ProgressSyncService['getLastChange']): Progr
     schedulePush: vi.fn(),
     flushPending: vi.fn(),
     subscribe: () => () => {},
+    hasCaughtUp: () => true,
     getRevision: () => 0,
     getLastChange,
   };
