@@ -7,6 +7,7 @@ import assertk.assertions.doesNotContain
 import assertk.assertions.hasSize
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNotNull
+import assertk.assertions.isNull
 import assertk.assertions.startsWith
 import com.bliss.game.api.auth.CookieNames
 import com.bliss.game.api.dto.DeleteSessionResponseDto
@@ -16,6 +17,7 @@ import com.bliss.game.application.auth.CookieVerifier
 import com.bliss.game.application.auth.WhoAmI
 import com.bliss.game.application.usecases.EraseSessionUseCase
 import com.bliss.game.application.usecases.ListLobbiesForSession
+import com.bliss.game.application.usecases.SessionSecrets
 import com.bliss.game.domain.GamePuzzle
 import com.bliss.game.domain.GameSession
 import com.bliss.game.domain.GridConfig
@@ -29,14 +31,18 @@ import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
 import com.bliss.game.infrastructure.InMemoryLobbyRepository
+import com.bliss.game.infrastructure.InMemorySessionSecretRepository
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.cookie
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.install
+import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.server.response.respond
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
@@ -316,6 +322,46 @@ class SessionsRouteTest {
             assertThat(repo.findById(held.id)).isNotNull()
         }
 
+    @Test
+    fun `a guest session with a secret is listed and erased only with it`() =
+        testApplication {
+            val repo = InMemoryLobbyRepository()
+            val held = lobby(id = LobbyId.generate(), owner = SessionId(sessionId))
+            repo.save(held)
+            setupApp(repo)
+            val client = jsonClient()
+            val mine = "a".repeat(64)
+
+            suspend fun list(secret: String?) = client.get("/v1/sessions/$sessionId/lobbies") { header("X-Session-Secret", secret) }.status
+
+            suspend fun erase(secret: String?) = client.delete("/v1/sessions/$sessionId") { header("X-Session-Secret", secret) }.status
+
+            assertThat(list(null)).isEqualTo(HttpStatusCode.OK)
+            assertThat(list(mine)).isEqualTo(HttpStatusCode.OK)
+            for (other in listOf("b".repeat(64), null)) {
+                assertThat(list(other)).isEqualTo(HttpStatusCode.Forbidden)
+                assertThat(erase(other)).isEqualTo(HttpStatusCode.Forbidden)
+            }
+            assertThat(list("short")).isEqualTo(HttpStatusCode.BadRequest)
+            assertThat(repo.findById(held.id)).isNotNull()
+
+            assertThat(erase(mine)).isEqualTo(HttpStatusCode.OK)
+            assertThat(repo.findById(held.id)).isNull()
+            assertThat(list(null)).isEqualTo(HttpStatusCode.OK)
+        }
+
+    @Test
+    fun `listing remembers nothing for a session without a seat`() =
+        testApplication {
+            setupApp(InMemoryLobbyRepository())
+            val client = jsonClient()
+
+            client.get("/v1/sessions/$sessionId/lobbies") { header("X-Session-Secret", "a".repeat(64)) }
+
+            val other = client.get("/v1/sessions/$sessionId/lobbies") { header("X-Session-Secret", "b".repeat(64)) }
+            assertThat(other.status).isEqualTo(HttpStatusCode.OK)
+        }
+
     private val revokedButCached =
         object : CookieVerifier {
             override suspend fun verify(rawCookieValue: String?): WhoAmI? = WhoAmI(account, Pseudonym("Alice"))
@@ -334,11 +380,15 @@ class SessionsRouteTest {
     private fun ApplicationTestBuilder.setupApp(
         repo: InMemoryLobbyRepository,
         cookies: CookieVerifier = verifier,
+        secrets: SessionSecrets = SessionSecrets(InMemorySessionSecretRepository()),
     ) {
         application {
             install(ServerContentNegotiation) { json(JSON) }
+            install(StatusPages) {
+                exception<IllegalArgumentException> { call, _ -> call.respond(HttpStatusCode.BadRequest) }
+            }
             routing {
-                sessions(ListLobbiesForSession(repo), EraseSessionUseCase(repo), cookies)
+                sessions(ListLobbiesForSession(repo), EraseSessionUseCase(repo), cookies, secrets)
             }
         }
     }

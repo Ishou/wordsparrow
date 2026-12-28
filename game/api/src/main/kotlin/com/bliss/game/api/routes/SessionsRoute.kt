@@ -17,6 +17,7 @@ import com.bliss.game.api.mapper.toDto
 import com.bliss.game.application.auth.CookieVerifier
 import com.bliss.game.application.usecases.EraseSessionUseCase
 import com.bliss.game.application.usecases.ListLobbiesForSession
+import com.bliss.game.application.usecases.SessionSecrets
 import com.bliss.game.domain.SessionId
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
@@ -36,6 +37,7 @@ fun Route.sessions(
     listLobbies: ListLobbiesForSession,
     erase: EraseSessionUseCase,
     verifier: CookieVerifier,
+    secrets: SessionSecrets,
 ) {
     route("/v1/sessions") {
         get("{sessionId}/lobbies") {
@@ -48,7 +50,13 @@ fun Route.sessions(
                         INVALID_SESSION_ID_TYPE,
                         "sessionId doit être un UUID v7",
                     )
+            val secret = call.sessionSecret()
+            if (!secrets.accepts(sessionId, secret)) return@get call.respondSessionSecretMismatch()
             val summaries = listLobbies(sessionId)
+            // Remembered only for a session that holds a seat, so that a plain visit stores nothing.
+            if (summaries.isNotEmpty() && !secrets.acceptsAndRemembers(sessionId, secret)) {
+                return@get call.respondSessionSecretMismatch()
+            }
             call.respond(summaries.map { it.toDto() })
         }
         delete("{sessionId}") {
@@ -61,8 +69,10 @@ fun Route.sessions(
                         INVALID_SESSION_ID_TYPE,
                         "sessionId doit être un UUID v7",
                     )
+            if (!secrets.accepts(sessionId, call.sessionSecret())) return@delete call.respondSessionSecretMismatch()
             val userId = verifier.verifyFresh(call.request.cookies[CookieNames.SESSION])?.userId
             val result = erase(sessionId, userId)
+            secrets.forget(sessionId)
             call.respond(
                 DeleteSessionResponseDto(
                     deletedLobbies = result.deletedLobbies,

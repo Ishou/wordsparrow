@@ -36,6 +36,7 @@ sealed class ClientToServerFrame {
         // optional / ignored for already-joined sessions on the reconnect
         // path (server bypasses the check when sessionId is already a member).
         val code: String? = null,
+        val sessionSecret: String? = null,
     ) : ClientToServerFrame()
 
     @Serializable

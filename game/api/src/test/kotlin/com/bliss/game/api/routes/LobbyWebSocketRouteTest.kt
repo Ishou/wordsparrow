@@ -28,6 +28,7 @@ import com.bliss.game.application.usecases.RematchUseCase
 import com.bliss.game.application.usecases.RenameSelfUseCase
 import com.bliss.game.application.usecases.ReturnToSalonUseCase
 import com.bliss.game.application.usecases.RotateLobbyCodeUseCase
+import com.bliss.game.application.usecases.SessionSecrets
 import com.bliss.game.application.usecases.SetGridConfigUseCase
 import com.bliss.game.application.usecases.StartGameUseCase
 import com.bliss.game.application.usecases.UpdateCellUseCase
@@ -46,6 +47,7 @@ import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
 import com.bliss.game.infrastructure.InMemoryLobbyRepository
+import com.bliss.game.infrastructure.InMemorySessionSecretRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.WebSockets
@@ -267,6 +269,7 @@ class LobbyWebSocketRouteTest {
                         sessionManager,
                         useCases,
                         repo,
+                        SessionSecrets(InMemorySessionSecretRepository()),
                         backgroundScope = CoroutineScope(backgroundJob + Dispatchers.Default),
                         reconnectGrace = Duration.ZERO,
                         cookieVerifier = FixedCookieVerifier("owner-cookie", ownerUser),
@@ -325,6 +328,7 @@ class LobbyWebSocketRouteTest {
                         sessionManager,
                         useCases,
                         repo,
+                        SessionSecrets(InMemorySessionSecretRepository()),
                         backgroundScope = CoroutineScope(backgroundJob + Dispatchers.Default),
                         reconnectGrace = Duration.ZERO,
                         cookieVerifier = FixedCookieVerifier("owner-cookie", ownerUser),
@@ -976,6 +980,38 @@ class LobbyWebSocketRouteTest {
             }
         }
 
+    @Test
+    fun `joinLobby with another secret than the first one is refused`() =
+        runWith { harness ->
+            val lobbyId = harness.seedLobby()
+            val code = harness.codeFor(lobbyId)
+            val url = "/v1/lobbies/${lobbyId.value}/ws"
+
+            fun join(secret: String?): String {
+                val field = secret?.let { ""","sessionSecret":"$it"""" }.orEmpty()
+                return """{"type":"joinLobby","sessionId":"$sessionB","pseudonym":"$pseudoB","code":"$code"$field}"""
+            }
+            harness.client.webSocket(url) {
+                receiveText() // snapshot
+                sendText(join("a".repeat(64)))
+                assertThat(receiveUntil("playerJoined")).doesNotContain("aaaa")
+            }
+            for (secret in listOf("b".repeat(64), null)) {
+                harness.client.webSocket(url) {
+                    receiveText() // snapshot
+                    sendText(join(secret))
+                    assertThat(receiveUntil("error")).contains("errors/session-secret-mismatch")
+                    sendText("""{"type":"leaveLobby"}""")
+                    receiveUntil("error")
+                }
+            }
+            harness.client.webSocket(url) {
+                receiveText() // snapshot
+                sendText(join("a".repeat(64)))
+                receiveUntil("lobbyState")
+            }
+        }
+
     // ADR-0055 amendment 2026-12-28: once the game has started, only an explicit leave frees a seat.
     @Test
     fun `disconnect from a started game keeps the seat and the game in the player's list`() =
@@ -1412,6 +1448,7 @@ class LobbyWebSocketRouteTest {
                     sessionManager,
                     useCases,
                     repo,
+                    SessionSecrets(InMemorySessionSecretRepository()),
                     backgroundScope = backgroundScope,
                     reconnectGrace = reconnectGrace,
                     rematchDelay = rematchDelay,
@@ -1477,6 +1514,7 @@ class LobbyWebSocketRouteTest {
                         sessionManager,
                         useCases,
                         repo,
+                        SessionSecrets(InMemorySessionSecretRepository()),
                         presenceAggregator = presenceAggregator,
                         backgroundScope = backgroundScope,
                         // 30s grace: keeps lobby alive across parts; cancelled by backgroundJob.cancel().
