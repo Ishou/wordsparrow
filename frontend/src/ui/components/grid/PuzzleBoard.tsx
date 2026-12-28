@@ -1,6 +1,5 @@
 import {
   forwardRef,
-  useCallback,
   useEffect,
   useId,
   useImperativeHandle,
@@ -162,8 +161,6 @@ function LetterSlot({
 export interface PuzzleBoardHandle {
   // From the whole grid to a close view of this cell, or back.
   readonly toggleZoom: (cell: Position) => void;
-  // Aborts an in-flight solve beat — a user tap / rail step during the beat skips it.
-  readonly cancelBeat: () => void;
 }
 
 export interface PuzzleBoardProps {
@@ -195,7 +192,9 @@ export interface PuzzleBoardProps {
   readonly onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void;
   // Guards against celebrating async-restored cells on mount (solo resume); omit to always celebrate.
   readonly celebrateGuard?: () => boolean;
-  // Called after the solve-beat halo completes; solo uses it to advance to the next word.
+  // Coop: the locked cells this player completed, the only ones to vibrate; omit when every word is the player's own.
+  readonly ownLocks?: ReadonlySet<string>;
+  // Called after the solve-beat halo completes.
   readonly onBeatComplete?: (positions: ReadonlyArray<Position>) => void;
   // Overlay rendered over the board grid inside the same pan/zoom stage (coop presence).
   readonly overlay?: ReactNode;
@@ -220,6 +219,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     onWholeChange,
     onKeyDown,
     celebrateGuard,
+    ownLocks,
     onBeatComplete,
     overlay,
   },
@@ -249,7 +249,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     return m;
   }, [nav.allClues]);
 
-  // Solve beat: sakura halo + flatten ripple + haptic when cells newly validate; interruptible; reduced-motion skips the visuals.
+  // Solve beat: sakura halo + flatten ripple + haptic when cells newly validate; reduced-motion skips the visuals.
   const [celebrating, setCelebrating] = useState<ReadonlyMap<string, number>>(() => new Map());
   const [solveDelays, setSolveDelays] = useState<ReadonlyMap<string, number>>(() => new Map());
   const solveBeatRef = useRef<number | null>(null);
@@ -262,12 +262,8 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
   const celebrateGuardRef = useRef(celebrateGuard);
   celebrateGuardRef.current = celebrateGuard;
 
-  const cancelBeat = useCallback(() => {
-    if (solveBeatRef.current === null) return;
-    window.clearTimeout(solveBeatRef.current);
-    solveBeatRef.current = null;
-    setCelebrating(new Map());
-  }, []);
+  const ownLocksRef = useRef(ownLocks);
+  ownLocksRef.current = ownLocks;
 
   useEffect(() => () => {
     if (solveBeatRef.current) window.clearTimeout(solveBeatRef.current);
@@ -299,7 +295,8 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
       const [r, c] = k.split(',').map(Number);
       return { row: r, col: c };
     });
-    if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(14);
+    const own = ownLocksRef.current;
+    if ((!own || added.some((k) => own.has(k))) && typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(14);
     // Flatten ripple: drop the keycaps on the shared accelerando cadence (solvePulse.ts),
     // locked to the audio pulse, then clear.
     const delays = solvePulseCellDelaysMs(added.length);
@@ -327,8 +324,8 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
 
   useImperativeHandle(
     ref,
-    () => ({ toggleZoom: ({ row, col }) => pzRef.current?.toggle(col * STRIDE + CELL / 2, row * STRIDE + CELL / 2), cancelBeat }),
-    [cancelBeat],
+    () => ({ toggleZoom: ({ row, col }) => pzRef.current?.toggle(col * STRIDE + CELL / 2, row * STRIDE + CELL / 2) }),
+    [],
   );
 
   return (

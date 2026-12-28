@@ -8,12 +8,22 @@ import { PlayerFace } from '@/ui/page/PlayerFace';
 
 const strip = css({ display: 'flex', alignItems: 'center' });
 const pills = css({ gap: '6px' });
-// One low row whatever the number of players: the grid starts right under it.
-const crowdStrip = css({ bg: 'ws.glass', backdropFilter: 'blur(10px)', borderRadius: '999px', padding: '4px', boxShadow: '0 2px 12px rgba(33,75,64,0.14)', '@media (min-width: 1024px) and (pointer: fine)': { marginInline: '-14px', padding: '4px 2px' } });
+const crowdStrip = css({ bg: 'ws.glass', backdropFilter: 'blur(10px)', borderRadius: '999px', marginInline: '-14px', padding: '4px 2px', boxShadow: '0 2px 12px rgba(33,75,64,0.14)' });
 const chip = css({ minWidth: 0, display: 'inline-flex', alignItems: 'center' });
 const pill = css({ gap: '6px', bg: 'ws.glass', backdropFilter: 'blur(10px)', border: '0.5px solid token(colors.ws.glassBorder)', borderRadius: '999px', padding: '3px 9px 3px 3px', boxShadow: '0 2px 12px rgba(33,75,64,0.14)' });
-const crowdChip = css({ flex: 1, justifyContent: 'center', position: 'relative', gap: '3px', '@media (min-width: 1024px) and (pointer: fine)': { gap: '1px' } });
+const crowdChip = css({ flex: 1, justifyContent: 'center', position: 'relative', gap: '1px' });
 const crowdDot = css({ position: 'absolute', left: 'calc(50% - 3px)', bottom: 0, boxShadow: '0 0 0 1.5px token(colors.ws.surface)' });
+// On a phone they share the header's row: face and score side by side, or one under the other when there are many or the screen is narrow.
+const headerStrip = css({ gap: '6px' });
+const headerCrowd = css({ gap: '2px' });
+const stacked = { flexDirection: 'column', gap: 0, height: '44px', padding: 0, bg: 'transparent' } as const;
+const headerPill = css({ position: 'relative', gap: '5px', height: '32px', padding: '0 9px 0 3px', borderRadius: '16px', bg: 'color-mix(in srgb, token(colors.ws.surface) 72%, transparent)', _dark: { bg: 'color-mix(in srgb, token(colors.ws.text) 18%, transparent)' }, color: 'ws.text', '@media (max-width: 359px)': { ...stacked, _dark: { bg: 'transparent' } } });
+const headerStack = css({ ...stacked, position: 'relative', justifyContent: 'center' });
+const headerScore = css({ flex: 'none', fontFamily: 'wsUi', fontSize: '14px', fontWeight: 'black', lineHeight: '18px', fontVariantNumeric: 'tabular-nums' });
+const headerStackScore = css({ flex: 'none', fontFamily: 'wsUi', fontSize: '12px', fontWeight: 'black', lineHeight: '14px', fontVariantNumeric: 'tabular-nums', '@media (max-width: 359px)': { fontSize: '11px' } });
+// On the corner of the face, whose size gives the place.
+const headerDot = css({ position: 'absolute', left: '22px', top: '21px', boxShadow: '0 0 0 1.5px token(colors.ws.surface)', '@media (max-width: 359px)': { left: 'calc(50% + 5px)' } });
+const headerStackDot = css({ position: 'absolute', left: 'calc(50% + 4px)', top: '20px', boxShadow: '0 0 0 1.5px token(colors.ws.surface)' });
 const name = css({ minWidth: 0, fontFamily: 'wsUi', fontSize: '12.5px', fontWeight: 'bold', color: 'ws.jadeInk', maxWidth: '88px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' });
 const crowdName = css({ srOnly: true });
 const dot = css({
@@ -70,8 +80,11 @@ export function PlayerStrip({
 }: PlayerStripProps) {
   const crowd = players.length > 3;
   const isDesktop = useIsDesktop();
+  const look = isDesktop
+    ? { list: crowd ? crowdStrip : pills, item: crowd ? crowdChip : pill, face: crowd ? 22 : 24, name: crowd ? crowdName : name, score: count, dot: crowd && crowdDot }
+    : { list: crowd ? headerCrowd : headerStrip, item: crowd ? headerStack : headerPill, face: crowd ? 'clamp(18px, 6vw, 24px)' : 26, name: crowdName, score: crowd ? headerStackScore : headerScore, dot: crowd ? headerStackDot : headerDot };
   return (
-    <ul className={cx(strip, crowd ? crowdStrip : pills)} aria-label={t('v2.multiplayer.presence.aria.players')}>
+    <ul className={cx(strip, look.list)} aria-label={t('v2.multiplayer.presence.aria.players')}>
       {players.map((p) => {
         const isSelf = p.playerId === currentPlayerId;
         // Self always reads "en ligne" — peer presence sets exclude the local session.
@@ -80,18 +93,18 @@ export function PlayerStrip({
           : statusFor(p.sessionId, typingSessionIds, idleSessionIds, disconnectingSessionIds);
         const score = scoresByPlayerId?.get(p.playerId) ?? 0;
         return (
-          <li key={p.playerId} className={cx(chip, crowd ? crowdChip : pill)}>
-            <PlayerFace seat={seatOf(players, p)} pseudonym={p.pseudonym} size={crowd && isDesktop ? 22 : 24} />
-            <span className={crowd ? crowdName : name}>{isSelf ? t('v2.multiplayer.salon.you') : p.pseudonym}</span>
+          <li key={p.playerId} className={cx(chip, look.item)}>
+            <PlayerFace seat={seatOf(players, p)} pseudonym={p.pseudonym} size={look.face} />
+            <span className={look.name}>{isSelf ? t('v2.multiplayer.salon.you') : p.pseudonym}</span>
             <span
-              className={count}
+              className={look.score}
               role="img"
               aria-label={t('v2.multiplayer.presence.aria.score', { name: p.pseudonym, count: score })}
             >
               <span aria-hidden="true">{score}</span>
             </span>
             <span
-              className={cx(dot, status.cls, crowd && crowdDot)}
+              className={cx(dot, status.cls, look.dot)}
               role="img"
               aria-label={t('v2.multiplayer.presence.aria.status', { name: p.pseudonym, status: status.label })}
             />
