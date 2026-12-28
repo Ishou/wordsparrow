@@ -1,14 +1,15 @@
-import { css, cx } from 'styled-system/css';
+import { css } from 'styled-system/css';
 import { t } from '@/ui/i18n';
+import { ChoiceTile, tiles } from '@/ui/page/ChoiceTile';
 
-// Four squares + two landscape options, the same for a party and for a custom solo grid.
+// Four squares + two landscape options, the same for a party and for a custom solo grid; the drawing gives the shape, not the exact cells.
 const GRID_SIZES = [
-  { width: 5, height: 5 },
-  { width: 7, height: 7 },
-  { width: 9, height: 9 },
-  { width: 11, height: 11 },
-  { width: 15, height: 12 },
-  { width: 28, height: 20 },
+  { width: 5, height: 5, rows: ['#.', '..'] },
+  { width: 7, height: 7, rows: ['#.#', '...', '.#.'] },
+  { width: 9, height: 9, rows: ['#.#.', '....', '#...', '...#'] },
+  { width: 11, height: 11, rows: ['.#.#.', '.....', '#....', '...#.', '.#...'] },
+  { width: 15, height: 12, rows: ['#.#.#.', '......', '...#..', '#.....', '.....#'] },
+  { width: 28, height: 20, rows: ['#.#..#..', '........', '...#...#', '#.......', '.....#..', '..#.....'] },
 ] as const;
 
 export interface GridSize {
@@ -16,38 +17,32 @@ export interface GridSize {
   readonly height: number;
 }
 
-const sizeGroup = css({ display: 'flex', flexWrap: 'wrap', gap: '8px' });
-const sizeOption = css({
-  fontFamily: 'wsUi',
-  fontSize: '15px',
-  fontWeight: 'bold',
-  color: 'ws.jadeInk',
-  bg: 'ws.card',
-  border: '1.6px solid token(colors.ws.jade)',
-  borderRadius: '12px',
-  padding: '9px 13px',
-  cursor: 'pointer',
-  _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' },
-});
-const sizeOptionActive = css({ bg: 'ws.jadeInk', color: 'ws.onJadeInk', borderColor: 'ws.jadeInk' });
+const name = css({ fontFamily: 'wsDisplay', fontSize: '17px', fontWeight: 'semibold' });
+const cell = css({ fill: 'white', _dark: { fill: 'ws.text' } });
+const clue = css({ fill: '#4F6E5C', _dark: { fill: '#5E8FA0' }, '[aria-pressed=true] &': { fill: 'ws.action' } });
+const word = css({ '[aria-pressed=true] &': { fill: '#F0A3BB' } });
+const STEP = 8;
+
+function Drawing({ rows }: { readonly rows: readonly string[] }) {
+  const width = rows[0].length * STEP;
+  const height = rows.length * STEP;
+  return (
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+      {rows.map((row, y) => [...row].map((kind, x) => (
+        <rect key={`${x}-${y}`} x={x * STEP + 0.6} y={y * STEP + 0.6} width="6.8" height="6.8" rx="1.9" className={kind === '#' ? clue : y === 1 ? `${cell} ${word}` : cell} />
+      )))}
+    </svg>
+  );
+}
 
 export function GridSizePicker({ value, onChange }: { readonly value: GridSize; readonly onChange: (size: GridSize) => void }) {
   return (
-    <div className={sizeGroup} role="group" aria-label={t('lobby.waitingRoom.gridSizeLabel')}>
-      {GRID_SIZES.map((size) => {
-        const active = size.width === value.width && size.height === value.height;
-        return (
-          <button
-            key={`${size.width}x${size.height}`}
-            type="button"
-            className={cx(sizeOption, active ? sizeOptionActive : undefined)}
-            aria-pressed={active}
-            onClick={() => onChange(size)}
-          >
-            {size.width}×{size.height}
-          </button>
-        );
-      })}
+    <div className={tiles} role="group" aria-label={t('lobby.waitingRoom.gridSizeLabel')}>
+      {GRID_SIZES.map(({ width, height, rows }) => (
+        <ChoiceTile key={`${width}x${height}`} on={width === value.width && height === value.height} onChoose={() => onChange({ width, height })} label={<span className={name}>{width} × {height}</span>}>
+          <Drawing rows={rows} />
+        </ChoiceTile>
+      ))}
     </div>
   );
 }
