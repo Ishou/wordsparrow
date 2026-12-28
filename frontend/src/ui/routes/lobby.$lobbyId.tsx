@@ -274,19 +274,20 @@ function V2LobbyPage() {
   // COMPLETED co-op finish — the frozen grid is left behind; Résultats is the destination.
   if (lobby.state === 'COMPLETED') {
     return (
-      <AppShell variant="flow" topBar={<BackHeader to="/" />}>
-        <ResultatsScreen
-          durationMs={view.durationMs ?? 0}
-          players={rosterPlayers}
-          ownerSessionId={lobby.ownerSessionId}
-          lockedPositions={lobby.game?.lockedPositions ?? []}
-          secondsUntilRematch={secondsUntilRematch}
-          isHost={isHost}
-          onRematchNow={actions.rematch}
-          onCancelRematch={actions.returnToSalon}
-          onHome={handleHome}
-        />
-      </AppShell>
+      <ResultatsScreen
+        durationMs={view.durationMs}
+        puzzle={gridPuzzle}
+        entries={initialEntries}
+        players={rosterPlayers}
+        currentPlayerId={currentPlayerId}
+        ownerSessionId={lobby.ownerSessionId}
+        lockedPositions={lobby.game?.lockedPositions ?? []}
+        secondsUntilRematch={secondsUntilRematch}
+        isHost={isHost}
+        onRematchNow={actions.rematch}
+        onCancelRematch={actions.returnToSalon}
+        onHome={handleHome}
+      />
     );
   }
   return <V2LobbyPlaceholder text={t('route.lobby.placeholder.inProgress')} />;
