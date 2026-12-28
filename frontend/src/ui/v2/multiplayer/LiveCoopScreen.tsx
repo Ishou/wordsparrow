@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { css } from 'styled-system/css';
+import { css, cx } from 'styled-system/css';
+import { touchRoom } from '@/design-system/touchRoom';
 import type { Position, Puzzle } from '@/domain';
 import type { GameEvent, Unsubscribe } from '@/application/game';
 import { tallyValidatedLetters } from '@/application/game';
@@ -18,6 +19,7 @@ import { useTypingAhead, type NoteRefused } from '@/ui/components/grid/useTyping
 import type { BoardView } from '@/ui/play/PanZoom';
 import { useGridSounds } from '@/ui/play/useGridSounds';
 import { clueCard } from '@/ui/play/clueCardModel';
+import { clueOnShow } from '@/ui/play/clueOnShow';
 import { foundBy } from '@/ui/play/foundBy';
 import { PlayLayout } from '@/ui/play/PlayLayout';
 import { playingWith } from '@/ui/grids/gamesModel';
@@ -34,9 +36,9 @@ import { useIsDesktop } from '@/ui/lib/useIsDesktop';
 
 const GUTTER = '14px';
 // ADR-0098 §6: claim affordance for an ownerless game, non-invasive banner.
-const claimBanner = css({ position: 'absolute', top: '64px', left: 0, right: 0, zIndex: 5, display: 'flex', justifyContent: 'center', paddingInline: GUTTER, lg: { top: '14px' } });
+const claimBanner = css({ '@media (pointer: coarse)': { pointerEvents: 'none' }, position: 'absolute', top: '64px', left: 0, right: 0, zIndex: 5, display: 'flex', justifyContent: 'center', paddingInline: GUTTER, lg: { top: '14px' } });
 const claimPill = css({ display: 'inline-flex', alignItems: 'center', gap: '10px', bg: 'ws.card', border: '0.5px solid token(colors.ws.glassBorder)', borderRadius: '999px', padding: '6px 8px 6px 14px', boxShadow: '0 2px 12px rgba(33,75,64,0.16)', fontFamily: 'wsUi', fontSize: '13px', fontWeight: 'bold', color: 'ws.jadeInk' });
-const claimBtn = css({ display: 'inline-flex', alignItems: 'center', gap: '6px', border: 'none', borderRadius: '999px', bg: 'ws.jadeInk', color: 'ws.onJadeInk', fontFamily: 'wsUi', fontWeight: 'black', fontSize: '13px', padding: '7px 14px', cursor: 'pointer', _disabled: { opacity: 0.6, cursor: 'default' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' } });
+const claimBtn = cx(touchRoom, css({ '--under': '12px', pointerEvents: 'auto', display: 'inline-flex', alignItems: 'center', gap: '6px', border: 'none', borderRadius: '999px', bg: 'ws.jadeInk', color: 'ws.onJadeInk', fontFamily: 'wsUi', fontWeight: 'black', fontSize: '13px', padding: '7px 14px', cursor: 'pointer', _disabled: { opacity: 0.6, cursor: 'default' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' } }));
 // On a computer the arrows and shadows of the last cells need a little room past the page's margin.
 const viewportFill = css({ flex: '1', minHeight: 0, minWidth: 0, '@media (min-width: 1024px) and (pointer: fine)': { marginInline: '-8px' } });
 
@@ -264,7 +266,8 @@ export function LiveCoopScreen({
   const displayOrdinal = clueOrdinal >= 0 ? clueOrdinal : lastOrdinal;
   const displayClue = orderedClues[displayOrdinal];
 
-  const card = displayClue ? clueCard(displayClue, nav, () => nav.cycleClue(-1), () => nav.cycleClue(1), seatAt) : undefined;
+  const { stepClue, typeLetter } = clueOnShow(nav, orderedClues, displayOrdinal);
+  const card = displayClue ? clueCard(displayClue, nav, () => stepClue(-1), () => stepClue(1), seatAt) : undefined;
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLInputElement>) => {
@@ -295,7 +298,7 @@ export function LiveCoopScreen({
           scoresByPlayerId={scoresByPlayerId}
         />
       }
-      keys={isCompleted ? undefined : { onLetter: (l) => nav.enterLetter(l), onBackspace: () => nav.eraseLetter() }}
+      keys={isCompleted ? undefined : { onLetter: typeLetter, onBackspace: () => nav.eraseLetter() }}
       over={
         onClaim && isOwnerless ? (
           <div className={claimBanner}>
