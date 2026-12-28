@@ -98,7 +98,8 @@ export function CheckoutSuccessScreen() {
       <div className={card}>
         {late ? null : <CircleNotch size={28} weight="bold" aria-hidden="true" className={spin} />}
         <p className={text} role="status">{late ? t('v2.abonnement.succes.timeout') : t('v2.abonnement.succes.confirming')}</p>
-        <Link to={late ? '/compte' : '/abonnement'} className={cx(button, quiet, action)}>{late ? t('v2.abonnement.succes.backCompte') : t('v2.abonnement.annule.back')}</Link>
+        {/* No way to the offer while a payment is being confirmed: it would invite to pay twice. */}
+        {late ? <Link to="/compte" className={cx(button, quiet, action)}>{t('v2.abonnement.succes.backCompte')}</Link> : null}
       </div>
     </SkyPage>
   );

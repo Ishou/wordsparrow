@@ -512,7 +512,6 @@ export const fr = {
   'v2.abonnement.annule.lede':
     "WordSparrow reste gratuit. Si tu changes d’avis, tu peux relancer l’abonnement quand tu veux.",
   'v2.abonnement.annule.offer': 'Revoir l’offre',
-  'v2.abonnement.annule.back': 'Revenir à mon abonnement',
   'v2.abonnement.sheet.grid.title': 'Une grille réservée aux abonnés',
   'v2.abonnement.sheet.grid.text':
     "Abonne-toi pour jouer toutes les grilles et tout l’historique. La grille du jour et les 7 derniers jours restent gratuits.",
