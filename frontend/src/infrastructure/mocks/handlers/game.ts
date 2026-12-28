@@ -41,7 +41,7 @@ type Problem = components['schemas']['Problem'];
 type WireLobbySummary = components['schemas']['LobbySummary'];
 type WhoAmI = identityComponents['schemas']['WhoAmIResponse'];
 
-// Same base URL as the composition root, so the mock and the app always agree on who is signed in.
+// Same base URL as the composition root; answered in preview/tests by survey.ts's wildcard `*/v1/auth/whoami` handler, not a lobby-owned fixture.
 const WHOAMI_URL = `${import.meta.env.VITE_IDENTITY_API_BASE_URL ?? 'https://auth.wordsparrow.io'}/v1/auth/whoami`;
 
 // Asks identity like the server's CookieVerifier, so a spec that overrides `whoami` changes both sides; any failure means guest.

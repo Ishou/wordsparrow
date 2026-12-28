@@ -1,15 +1,4 @@
-/**
- * Lobby WAITING-phase overflow probe (ADR-0036 §Context finding #5).
- *
- * On a narrow phone the salon (player list + grid-size picker + buttons)
- * is taller than the space left for <main>. The original bug let that
- * content paint outside <main>'s box, over what sits below it.
- *
- * AppShell's <main> is the page's single scroll container: it is capped
- * to the viewport and must scroll its content. The probe checks that the
- * content is taller than <main> (else it proves nothing), that <main>
- * clips it, and that the last control can be scrolled fully into view.
- */
+// Lobby WAITING-phase overflow probe: AppShell's <main> is the single scroll container (ADR-0036 §Context finding #5).
 import { expect, test } from '@playwright/test';
 
 import { startMultiplayerGame } from './lib/multiHelpers';
