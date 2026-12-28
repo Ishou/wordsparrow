@@ -4,7 +4,7 @@ import { css, cx } from 'styled-system/css';
 import { t } from '@/ui/i18n';
 import { useToast } from '@/ui/components/primitives';
 import { focusable, veil } from '@/ui/home/homeStyles';
-import { button, field, fieldLabel, primary, quiet, rowPastWords } from '@/ui/page/pageStyles';
+import { button, errorText, field, fieldLabel, primary, quiet, rowPastWords } from '@/ui/page/pageStyles';
 import { Sheet } from '@/ui/page/Sheet';
 import { useLastCell } from './useLastCell';
 import { useReportClue } from './useReportClue';
@@ -35,7 +35,7 @@ const reasonLabelKey = {
   autre: 'signalement.reason.autre',
 } as const;
 
-const fieldset = css({ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column' });
+const fieldset = css({ '--under': '0px', border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column' });
 const legend = css({ padding: 0, marginBottom: '6px', fontSize: '15px', fontWeight: 'black' });
 const reasonRow = cx(veil, css({
   '--veil': 'token(colors.ws.action)', display: 'flex', alignItems: 'center', gap: '12px', minHeight: '44px', marginInline: '-12px', paddingInline: '12px', borderRadius: '14px', cursor: 'pointer', fontSize: '16px', lineHeight: '20px',
@@ -64,11 +64,13 @@ export function ReportClueSheet({ surveyClient, surface, clueText, puzzleId, ope
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [note, setNote] = useState('');
+  const [failure, setFailure] = useState<string | null>(null);
 
   const change = (next: boolean) => {
     if (!next) {
       setReason(null);
       setNote('');
+      setFailure(null);
     }
     onOpenChange(next);
   };
@@ -77,6 +79,7 @@ export function ReportClueSheet({ surveyClient, surface, clueText, puzzleId, ope
   const submit = async () => {
     if (!reason || submitting) return;
     setSubmitting(true);
+    setFailure(null);
     try {
       await report({
         clueText,
@@ -88,15 +91,14 @@ export function ReportClueSheet({ surveyClient, surface, clueText, puzzleId, ope
       show({ text: t('signalement.success'), tone: 'info' });
       close();
     } catch (err) {
-      const messageKey = err instanceof ReportRateLimitedError ? 'signalement.error.rateLimited' : 'signalement.error';
-      show({ text: t(messageKey), tone: 'error' });
+      setFailure(t(err instanceof ReportRateLimitedError ? 'signalement.error.rateLimited' : 'signalement.error'));
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <Sheet open={open} onClose={close} title={t('signalement.title')} description={clueText} finalFocusEl={lastCell} testId="report-clue-sheet" backdropTestId="report-clue-backdrop">
+    <Sheet open={open} onClose={() => { if (!submitting) close(); }} title={t('signalement.title')} description={clueText} finalFocusEl={lastCell} testId="report-clue-sheet" backdropTestId="report-clue-backdrop">
       <fieldset className={fieldset}>
         <legend className={legend}>{t('signalement.reason.legend')}</legend>
         {REASONS.map((r) => (
@@ -114,8 +116,9 @@ export function ReportClueSheet({ surveyClient, surface, clueText, puzzleId, ope
         {t('signalement.notice.pre')}
         <Link to="/confidentialite" className={noticeLink}>{t('signalement.notice.link')}</Link>
       </p>
+      {failure ? <p className={errorText} role="alert">{failure}</p> : null}
       <div className={actions}>
-        <button type="button" className={cx(button, quiet)} onClick={close}>{t('signalement.cancel')}</button>
+        <button type="button" className={cx(button, quiet)} onClick={close} disabled={submitting}>{t('signalement.cancel')}</button>
         <button type="button" className={cx(button, primary)} onClick={() => { void submit(); }} disabled={!reason || submitting}>{t('signalement.submit')}</button>
       </div>
     </Sheet>
