@@ -31,7 +31,7 @@ const mark = css({ position: 'absolute', right: '-5px', top: '-5px', width: '22p
 const SKIES: Readonly<Record<DayBucket, ReadonlyArray<readonly [string, string]>>> = {
   matin: [['0', '#FBE3C4'], ['.56', '#FCEFD8'], ['1', '#DCEFE1']],
   apresMidi: [['0', '#8CC1E8'], ['.54', '#B4D9EF'], ['1', '#DDEFF2']],
-  soir: [['0', '#E79C6E'], ['.55', '#D98A8E'], ['.86', '#665688']],
+  soir: [['0', '#E79C6E'], ['.55', '#D98A8E'], ['.86', '#C7A9C4']],
   nuit: [['0', '#1F3550'], ['1', '#2B2742']],
 };
 

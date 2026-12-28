@@ -9,8 +9,7 @@ export const floatingBar = css({
   position: 'sticky', zIndex: 10, pointerEvents: 'none', '& a': { pointerEvents: 'auto' },
   _before: {
     content: '""', position: 'absolute', insetInline: 0, top: 0, bottom: '-18px', zIndex: -1, opacity: 0, transition: 'opacity 160ms', _motionReduce: { transition: 'none' },
-    bgImage: 'linear-gradient(color-mix(in srgb, token(colors.ws.pageTop) 88%, transparent), color-mix(in srgb, token(colors.ws.pageTop) 55%, transparent))',
-    backdropFilter: 'blur(8px)', maskImage: 'linear-gradient(#000 45%, transparent)',
+    backdropFilter: 'blur(12px)', maskImage: 'linear-gradient(#000 45%, transparent)',
   },
   '&[data-scrolled=true]::before': { opacity: 1 },
 });

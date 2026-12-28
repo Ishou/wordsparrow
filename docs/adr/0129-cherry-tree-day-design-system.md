@@ -65,7 +65,7 @@ this table.
 |---|---|---|---|---|
 | Matin | 5–12 | `#FBE3C4 #FCEFD8 #DCEFE1` | `#F6F0DC #D3E8D6` | day |
 | Après-midi | 12–18 | `#8CC1E8 #B4D9EF #DDEFF2` | `#CDE9DA #BBE0CD` | day |
-| Soir | 18–22 | `#E79C6E #D98A8E #665688` | `#F0E0E0 #DAD2E4` | day |
+| Soir | 18–22 | `#E79C6E #D98A8E #C7A9C4` | `#F0E0E0 #DAD2E4` | day |
 | Nuit | 22–5 | `#1F3550 #252E49 #2B2742` | `#1F3550 #221D3B` | night |
 
 An ambience changes only the sky, what sits on it, and the background, so
@@ -79,6 +79,15 @@ dark for the day action colour and too warm for the day text:
 |---|---|---|---|
 | sky text | `#214B40` | `#0F2A22` | `#FBF6E9` |
 | sky action / on sky action | `#BE4970` / `#FFFFFF` | `#FFFFFF` / `#A83A60` | `#FFFFFF` / `#A83A60` |
+
+On the home page the sky is not a block but the background of the whole page: one
+gradient from the top of the sky down to the ground, with no edge, at the back.
+Three distances show while it scrolls: the content, with the branch and the
+bird, at full speed; the sky at about a third of it; the sun, the moon and the
+stars almost still, gone before the first title reaches them. CSS moves them
+(scroll timelines); without that, or with reduced motion, they stand still.
+Titles and links laid directly on this background take the sky text colour,
+which reads on every part of the gradient in the four ambiences.
 
 - The setting is « Selon l'heure » (default) or one fixed ambience, stored under
   `wordsparrow.theme`; without it, the former `bliss.theme` is read.
@@ -108,8 +117,9 @@ change of person is intended.
 
 The way back, the logo and the player's button stay in view, each on its own
 ground, with no band behind them: a band of sky over the green page cuts it in
-two. The page dissolves under them, blurred and in its own colour, so that the
-words passing by never compete with the controls. Nothing else stays: the title
+two. The page dissolves under them, blurred and never tinted: a tint shows as a
+band wherever the background has another colour. On the home page the words
+vanish into the same sky, drawn once more above them. Nothing else stays: the title
 of a page leaves. At the top of the page the controls lie on the sky. `floating.ts`
 holds the three styles; a new page takes them from `SkyPage`.
 

@@ -15,6 +15,7 @@ import { SignInSheet } from '@/ui/v2/SignInSheet';
 import { SkipLink } from '@/ui/v2/SkipLink';
 import { useCapabilityGate } from '@/ui/v2/useCapabilityGate';
 import { useScrolled } from '@/ui/page/floating';
+import { HomeBackdrop } from './HomeBackdrop';
 import { HomeBar } from './HomeBar';
 import { HomeFooterLinks } from './HomeFooterLinks';
 import { HomeGames } from './HomeGames';
@@ -22,19 +23,19 @@ import { PlayerSections, VisitorSections } from './HomeSections';
 import { HomeSky } from './HomeSky';
 import { skyText } from './homeSkyText';
 import { HostSignInSheet } from './HostSignInSheet';
-import { column, homeTimeline } from './homeStyles';
+import { column, homeTimeline, homeTimelineScope } from './homeStyles';
 import { ModeCards } from './ModeCards';
 import { useHomeModel } from './useHomeModel';
 
 type HomeSession = { readonly sessionId: SessionId; readonly pseudonym: Pseudonym };
 
-const shell = css({ height: '100%', minHeight: 0, bgImage: 'linear-gradient(token(colors.ws.pageTop), token(colors.ws.pageBottom))', fontFamily: 'wsUi' });
+const shell = css({ position: 'relative', height: '100%', minHeight: 0, overflow: 'hidden', bg: 'ws.pageBottom', fontFamily: 'wsUi' });
 // The page's only scroller: the document itself never scrolls.
-const scroller = css({ height: '100%', overflowY: 'auto', scrollPaddingTop: '72px', display: 'flex', flexDirection: 'column', paddingBottom: 'env(safe-area-inset-bottom)', outline: 'none' });
+const scroller = css({ position: 'relative', height: '100%', overflowY: 'auto', scrollPaddingTop: '72px', display: 'flex', flexDirection: 'column', paddingBottom: 'env(safe-area-inset-bottom)', outline: 'none' });
 // A returning player's prerendered page is a newcomer's: index.html hides its words, never the sky, until the real ones are drawn.
 const heldBack = css({ '& > div, & > header > div, & > section > div:not([aria-hidden])': { '[data-returning] &': { visibility: 'hidden' } } });
 // Cards run 3 px past the titles on both sides: with the same edge, their rounded corners make them look set back.
-const below = css({ display: 'flex', flexDirection: 'column', gap: '20px', paddingTop: '20px', paddingBottom: '16px', '& > *': { marginInline: '-3px' }, lg: { paddingTop: '26px' } });
+const below = css({ position: 'relative', display: 'flex', flexDirection: 'column', gap: '20px', paddingTop: '20px', paddingBottom: '16px', '& > *': { marginInline: '-3px' }, lg: { paddingTop: '26px' } });
 const footer = css({ marginTop: '-4px', order: 2, lg: { marginTop: 0 } });
 const srOnly = css({ srOnly: true });
 
@@ -83,11 +84,12 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
   const playerName = auth?.state.status === 'authed' ? auth.state.whoami.displayName : auth?.state.status === 'loading' ? auth.state.lastName ?? undefined : undefined;
 
   return (
-    <div className={shell} lang="fr">
+    <div className={cx(shell, homeTimelineScope)} lang="fr">
+      <HomeBackdrop now={now} scrolled={scrolled} />
       <SkipLink />
       <main id="main-content" tabIndex={-1} className={cx(scroller, homeTimeline, heldBack)} onScroll={onScroll}>
         <HomeBar playerName={playerName} scrolled={scrolled} />
-        <HomeSky now={now} week={isPlayer ? model.week.map((d) => d.status) : []} {...skyText(model, now)} />
+        <HomeSky week={isPlayer ? model.week.map((d) => d.status) : []} {...skyText(model, now)} />
         {model.today.status === 'loading' ? <p role="status" className={srOnly}>{t('home.daily.aria.loading')}</p> : null}
         <div className={cx(column, below)}>
           {isPlayer ? (
