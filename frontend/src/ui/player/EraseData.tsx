@@ -62,7 +62,7 @@ export function EraseData() {
   return (
     <>
       <button type="button" className={cx(button, danger)} onClick={() => setOpen(true)}>
-        {t('v2.erase.heading')}
+        {t('v2.erase.title')}
       </button>
       <Dialog.Root open={open} onOpenChange={(d) => { if (!d.open) close(); }} modal closeOnEscape closeOnInteractOutside preventScroll>
         <Portal>
