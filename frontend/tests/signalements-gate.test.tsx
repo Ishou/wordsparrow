@@ -160,7 +160,7 @@ describe('/signalements capability gate (no flash of the page identity)', () => 
   it('renders the 404 (never the signalements heading) for an unauthorized user', async () => {
     render(renderGate(authClientFor(PLAYER)));
 
-    await waitFor(() => expect(screen.getByText("Cette page s'est envolée")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Cette page s’est envolée")).toBeInTheDocument());
     expect(screen.queryByRole('heading', { name: 'Signalements' })).toBeNull();
   });
 

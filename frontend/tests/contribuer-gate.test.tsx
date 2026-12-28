@@ -122,13 +122,13 @@ describe('Contribuer capability gate', () => {
     await waitFor(() =>
       expect(screen.getByRole('heading', { name: 'Campagne de qualité des indices' })).toBeInTheDocument(),
     );
-    expect(screen.queryByText("Cette page s'est envolée")).toBeNull();
+    expect(screen.queryByText("Cette page s’est envolée")).toBeNull();
   });
 
   it('renders the 404 screen for a player lacking the contribuer capability', async () => {
     render(renderGate(authClientFor(PLAYER)));
     await waitFor(() =>
-      expect(screen.getByText("Cette page s'est envolée")).toBeInTheDocument(),
+      expect(screen.getByText("Cette page s’est envolée")).toBeInTheDocument(),
     );
     expect(screen.queryByRole('heading', { name: 'Campagne de qualité des indices' })).toBeNull();
   });
@@ -136,7 +136,7 @@ describe('Contribuer capability gate', () => {
   it('renders the 404 screen for an anonymous visitor', async () => {
     render(renderGate(authClientFor(null)));
     await waitFor(() =>
-      expect(screen.getByText("Cette page s'est envolée")).toBeInTheDocument(),
+      expect(screen.getByText("Cette page s’est envolée")).toBeInTheDocument(),
     );
   });
 
@@ -144,7 +144,7 @@ describe('Contribuer capability gate', () => {
     const latch = new Promise<void>(() => {});
     render(renderGate(authClientFor(MAINTAINER, latch)));
     expect(await screen.findByRole('status')).toHaveTextContent('Chargement…');
-    expect(screen.queryByText("Cette page s'est envolée")).toBeNull();
+    expect(screen.queryByText("Cette page s’est envolée")).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Campagne de qualité des indices' })).toBeNull();
   });
 });
@@ -200,7 +200,7 @@ describe('Contribuer pairs capability gate', () => {
 
   it('renders the 404 screen for a player lacking the contribuer capability', async () => {
     render(renderPairsGate(authClientFor(PLAYER)));
-    await waitFor(() => expect(screen.getByText("Cette page s'est envolée")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Cette page s’est envolée")).toBeInTheDocument());
   });
 
   it('renders the pairs screen for a maintainer', async () => {
@@ -209,7 +209,7 @@ describe('Contribuer pairs capability gate', () => {
     await waitFor(() =>
       expect(screen.getByRole('heading', { name: 'Campagne de qualité des indices' })).toBeInTheDocument(),
     );
-    expect(screen.queryByText("Cette page s'est envolée")).toBeNull();
+    expect(screen.queryByText("Cette page s’est envolée")).toBeNull();
   });
 
   it('sets the document title on the 404 gate screen (WCAG 2.4.2)', async () => {

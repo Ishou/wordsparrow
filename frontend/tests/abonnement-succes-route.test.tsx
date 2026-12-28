@@ -252,7 +252,7 @@ describe('AbonnementSuccesScreen capability gate', () => {
       wrapper: withAuth(fakeAuthClient(vi.fn().mockResolvedValue(null))),
     });
 
-    expect(await screen.findByText("Cette page s'est envolée")).toBeInTheDocument();
+    expect(await screen.findByText("Cette page s’est envolée")).toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 1, name: 'Abonnement' })).toBeNull();
   });
 

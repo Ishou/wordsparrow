@@ -49,7 +49,7 @@ const row = css({ display: 'flex', alignItems: 'center', gap: '13px', minHeight:
 const words = css({ flex: 1, minWidth: 0 });
 const name = css({ display: 'block', fontSize: '16px', fontWeight: 'black', lineHeight: '22px', overflowWrap: 'anywhere' });
 const detail = css({ display: 'block', margin: 0, fontSize: '14px', fontWeight: 'bold', lineHeight: '19px', color: 'ws.textMuted' });
-const hostBadge = css({ flex: 'none', padding: '4px 10px', borderRadius: '9px', bg: '#FAEBBE', color: '#4A3D0C', fontSize: '13.5px', fontWeight: 'black' });
+const hostBadge = css({ flex: 'none', padding: '4px 10px', borderRadius: '9px', bg: 'ws.markerSoft', color: 'ws.onMarkerSoft', fontSize: '13.5px', fontWeight: 'black' });
 const freeSeat = css({ width: '40px', height: '40px', flex: 'none', borderRadius: '50%', border: '2px dashed token(colors.ws.textMuted)' });
 const leave = css({ alignSelf: 'center', minHeight: '44px', padding: '0 10px', border: 0, borderRadius: '12px', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'black', textDecoration: 'underline', textUnderlineOffset: '4px', cursor: 'pointer' });
 

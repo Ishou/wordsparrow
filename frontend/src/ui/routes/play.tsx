@@ -3,64 +3,23 @@ import { type Puzzle } from '@/domain';
 // Sanctioned app→module bridge (ADR-0072).
 import { PlayScreen } from '@/ui/play/PlayScreen';
 import { dayTitle } from '@/ui/home/homeModel';
+import { NoticePage } from '@/ui/page/NoticePage';
 import { PlayWaiting } from '@/ui/play/PlayWaiting';
-import { SkyPage } from '@/ui/page/SkyPage';
 import { isoUtcDate } from '@/ui/v2/dailyCalendarModel';
-import { SparrowState } from '@/ui/v2/SparrowState';
-import { sparrowFlightScene } from '@/ui/v2/SparrowScenes';
 import { INDEXABLE_ROUTES, SITE_BASE_URL, breadcrumbJsonLd, gameJsonLd, indexableHead } from '@/ui/seo';
 import { t } from '@/ui/i18n';
 import { Route as AppLayoutRoute } from './app-layout';
 
-// Rising sun on the horizon with a sparrow above — the daily "bientôt" state.
-const sunriseScene = (
-  <svg width="150" height="120" viewBox="0 0 150 120" role="img" aria-label={t('route.play.unavailable.sceneAria')}>
-    <defs>
-      <symbol id="puBird" viewBox="0 0 64 64">
-        <path d="M9 30 L24 33 L20 44 Z" fill="#214B40" />
-        <path d="M22 44 C16 41 16 30 21 24 C26 18 35 17 42 21 C46 23 49 27 49 31 L57 29 L49 34 C49 41 43 47 35 47 C30 47 25 46 22 44 Z" fill="#D45D83" />
-        <path d="M28 30 C35 29 41 33 42 40 C35 41 29 38 28 30 Z" fill="#BE4970" />
-        <path d="M24 42 C27 45 32 45 36 44 C33 47 27 47 24 42 Z" fill="#F6C9D7" />
-        <path d="M49 30 L58 31.5 L49 33.5 Z" fill="#D8C77A" />
-        <circle cx="44.5" cy="29.5" r="2.4" fill="#fff" />
-        <circle cx="45" cy="29.7" r="1.3" fill="#214B40" />
-      </symbol>
-    </defs>
-    <path d="M33 82 A42 42 0 0 1 117 82 Z" fill="#F6C98C" opacity="0.18" />
-    <path d="M51 82 A24 24 0 0 1 99 82 Z" fill="#F6C98C" />
-    <line x1="8" y1="82" x2="142" y2="82" stroke="#C4E5D3" strokeWidth="3" strokeLinecap="round" />
-    <use href="#puBird" x="90" y="28" width="40" height="40" transform="rotate(-8 110 48)" />
-  </svg>
-);
-
 // No puzzle: the daily isn't generated yet (ADR-0042 → 404), or plain `pnpm dev` has no grid-api (run `pnpm dev:preview` for MSW).
 function PlayUnavailable() {
   const navigate = useNavigate();
-  return (
-    <SkyPage backTo="/" wide>
-      <SparrowState
-        scene={sunriseScene}
-        title={t('route.play.unavailable.title')}
-        body={t('route.play.unavailable.body')}
-        cta={{ label: t('route.play.unavailable.cta'), onClick: () => void navigate({ to: '/grilles' }) }}
-      />
-    </SkyPage>
-  );
+  return <NoticePage title={t('route.play.unavailable.title')} text={t('route.play.unavailable.body')} action={{ label: t('route.play.unavailable.cta'), onClick: () => void navigate({ to: '/grilles' }) }} />;
 }
 
 // Thrown = transient failure (network/5xx/SW status-0), not the worker-not-ready 404 that maps to null.
 function PlayLoadError() {
   const router = useRouter();
-  return (
-    <SkyPage backTo="/" wide>
-      <SparrowState
-        scene={sparrowFlightScene()}
-        title={t('route.play.loadError.title')}
-        body={t('route.play.loadError.body')}
-        cta={{ label: t('common.retry'), onClick: () => void router.invalidate() }}
-      />
-    </SkyPage>
-  );
+  return <NoticePage title={t('route.play.loadError.title')} text={t('route.play.loadError.body')} action={{ label: t('common.retry'), onClick: () => void router.invalidate() }} />;
 }
 
 function PlayRouteComponent() {

@@ -18,9 +18,8 @@ import type { SoundStore } from '@/application/session/SoundStore';
 import type { SkipFilledStore } from '@/application/session/SkipFilledStore';
 import type { SoundPlayer } from '@/application/session/SoundPlayer';
 import type { Pseudonym, SessionId } from '@/domain/game';
-import { SparrowState } from '@/ui/v2/SparrowState';
-import { NOT_FOUND_COPY, useNotFoundDocumentTitle } from '@/ui/v2/NotFoundScreen';
-import { sparrowFlightScene } from '@/ui/v2/SparrowScenes';
+import { NotFoundScreen } from '@/ui/v2/NotFoundScreen';
+import { NoticeCard } from '@/ui/page/NoticePage';
 import { AnnouncerProvider } from '@/ui/components/a11y/Announcer';
 import { Toast, ToastProvider } from '@/ui/components/primitives';
 import { t } from '@/ui/i18n';
@@ -98,40 +97,20 @@ export interface AppRouterContext {
   readonly lobbyJoinCodeStash?: LobbyJoinCodeStash;
 }
 
-// v2 jade surround; self-contained (no router/auth hooks) so it renders even when the route tree fails.
+// Self-contained (no router/auth hooks) so it renders even when the route tree fails.
 const errorPageStyles = css({
   minHeight: '100dvh',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  bgImage: 'linear-gradient(180deg, var(--colors-ws-hero-top) 0%, var(--colors-ws-hero-bottom) 100%)',
+  bgImage: 'linear-gradient(token(colors.ws.pageTop), token(colors.ws.pageBottom))',
   padding: '24px',
 });
 
 function RootErrorBoundary() {
   return (
     <main id="main-content" tabIndex={-1} className={errorPageStyles} lang="fr">
-      <SparrowState
-        scene={sparrowFlightScene()}
-        title={t('route.rootError.title')}
-        body={t('route.rootError.body')}
-        cta={{ label: t('route.rootError.cta'), onClick: () => window.location.reload() }}
-      />
-    </main>
-  );
-}
-
-// Mirrors NotFoundScreen's copy/title, but hard-navigates and skips the AppShell chrome since the route tree itself may be broken.
-function RootNotFound() {
-  useNotFoundDocumentTitle();
-  return (
-    <main id="main-content" tabIndex={-1} className={errorPageStyles} lang="fr">
-      <SparrowState
-        scene={sparrowFlightScene('404')}
-        title={NOT_FOUND_COPY.title}
-        body={NOT_FOUND_COPY.body}
-        cta={{ label: NOT_FOUND_COPY.cta, onClick: () => { window.location.href = '/'; } }}
-      />
+      <NoticeCard title={t('route.rootError.title')} text={t('route.rootError.body')} action={{ label: t('route.rootError.cta'), onClick: () => window.location.reload() }} />
     </main>
   );
 }
@@ -149,5 +128,5 @@ export const Route = createRootRouteWithContext<AppRouterContext>()({
     </>
   ),
   errorComponent: RootErrorBoundary,
-  notFoundComponent: RootNotFound,
+  notFoundComponent: NotFoundScreen,
 });
