@@ -1,229 +1,122 @@
-import { useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Dialog } from '@ark-ui/react/dialog';
-import { X } from '@phosphor-icons/react';
-import { css } from 'styled-system/css';
-import { Button } from '@/design-system';
-import { shareOrCopyInviteUrl } from '@/ui/lib/shareInvite';
+import { ShareNetwork } from '@phosphor-icons/react';
+import { Link } from '@tanstack/react-router';
+import { css, cx } from 'styled-system/css';
+import type { PuzzleRepository } from '@/application';
+import type { SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
+import { Skeleton } from '@/design-system';
+import type { Puzzle } from '@/domain';
+import { useSubscriber } from '@/ui/components/billing';
+import { focusable } from '@/ui/home/homeStyles';
+import { playTime } from '@/ui/home/homeText';
+import { WeekStrip } from '@/ui/home/WeekStrip';
 import { t } from '@/ui/i18n';
+import { shareOrCopyInviteUrl } from '@/ui/lib/shareInvite';
+import { GridPicture } from '@/ui/page/GridPicture';
+import { button, onSky, primary, textButton } from '@/ui/page/pageStyles';
+import { ResultLayout, ResultLine } from '@/ui/page/ResultLayout';
+import { SkyPage } from '@/ui/page/SkyPage';
+import { plainCard } from '@/ui/player/SettingsRow';
+import { useNextDaily } from './useNextDaily';
+import { finishedDay, nextGridLabel, shareText } from './winText';
 
-const screen = css({
-  position: 'absolute',
-  inset: 0,
-  // Above the sticky desktop app bar (zIndex 50) so the celebration fully covers the play field.
-  zIndex: 60,
-  overflow: 'hidden',
-  background:
-    'radial-gradient(125% 78% at 50% 24%, rgba(247,222,231,0.95) 0%, rgba(247,222,231,0) 56%), linear-gradient(168deg, #CDE9DA 0%, #DEE7DD 46%, #F7DEE7 100%)',
-  _dark: {
-    background:
-      'radial-gradient(125% 78% at 50% 24%, rgba(239,163,186,0.24) 0%, rgba(239,163,186,0) 56%), linear-gradient(168deg, #1F3550 0%, #252E49 46%, #3B2A4A 100%)',
-  },
-  animation: 'wsFade 0.4s ease both',
-});
-
-const closeBtn = css({
-  position: 'absolute',
-  top: '18px',
-  right: '18px',
-  zIndex: 3,
-  width: '38px',
-  height: '38px',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  borderRadius: '999px',
-  border: 'none',
-  bg: 'rgba(255,255,255,0.5)',
-  _dark: { bg: 'ws.glass', _hover: { bg: 'ws.glassHover' } },
-  color: 'ws.jadeInk',
-  fontSize: '19px',
-  cursor: 'pointer',
-  boxShadow: '0 2px 6px rgba(33,75,64,0.12)',
-  _hover: { bg: 'rgba(255,255,255,0.8)' },
-});
-
-const petalLayer = css({ position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 1, pointerEvents: 'none' });
-const petalEl = css({
-  position: 'absolute',
-  top: '-34px',
-  borderRadius: '62% 0 62% 62%',
-  animationName: 'wsPetalFall',
-  animationTimingFunction: 'linear',
-  animationIterationCount: 'infinite',
-  '@media (prefers-reduced-motion: reduce)': { animation: 'none', opacity: 0 },
-});
-
-const content = css({
-  position: 'relative',
-  zIndex: 2,
-  height: '100%',
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  justifyContent: 'center',
-  gap: '20px',
-  padding: '70px 28px 44px',
-  textAlign: 'center',
-});
-
-const flower = css({
-  position: 'relative',
-  width: '62px',
-  height: '62px',
-  animation: 'wsBloomGlow 3.4s ease-in-out infinite',
-  '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
-});
-const bloomPetal = css({ position: 'absolute', left: '50%', top: '50%', width: '17px', height: '25px', bg: 'ws.sakuraRose', borderRadius: '50%' });
-const bloomCenter = css({ position: 'absolute', left: '50%', top: '50%', width: '16px', height: '16px', bg: 'ws.or', borderRadius: '50%', transform: 'translate(-50%, -50%)', boxShadow: '0 0 0 3px rgba(255,255,255,0.45)' });
-
-const headline = css({ fontFamily: 'wsDisplay', fontWeight: 'semibold', fontSize: '37px', lineHeight: '1.04', margin: 0, color: 'ws.jadeInk', letterSpacing: '-0.015em', whiteSpace: 'nowrap' });
-
-const gridCard = css({ '@media (max-height: 680px)': { display: 'none' }, bg: 'rgba(255,255,255,0.42)', border: '0.5px solid rgba(255,255,255,0.6)', _dark: { bg: 'ws.glassSoft', borderColor: 'ws.glassBorder' }, borderRadius: '16px', padding: '12px', boxShadow: '0 8px 22px rgba(33,75,64,0.10)' });
-const miniGrid = css({ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '3px', width: '154px' });
-const miniCell = css({ aspectRatio: '1', borderRadius: '3px' });
-
-const statsBar = css({
-  width: '100%',
-  maxWidth: '296px',
-  display: 'flex',
-  alignItems: 'center',
-  bg: 'rgba(255,255,255,0.55)',
-  backdropFilter: 'blur(8px)',
-  border: '0.5px solid rgba(255,255,255,0.7)',
-  _dark: { bg: 'ws.glass', borderColor: 'ws.glassBorder' },
-  borderRadius: '16px',
-  padding: '13px 6px',
-  boxShadow: '0 6px 18px rgba(33,75,64,0.08)',
-});
-const statCol = css({ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' });
-const statLabel = css({ fontFamily: 'wsUi', fontSize: '10px', fontWeight: 'bold', letterSpacing: '0.14em', textTransform: 'uppercase', color: 'ws.khaki', opacity: 0.7 });
-const statValue = css({ fontFamily: 'wsDisplay', fontWeight: 'semibold', fontSize: '26px', color: 'ws.jadeInk', lineHeight: '1', whiteSpace: 'nowrap' });
-
-const actions = css({ width: '100%', maxWidth: '296px', display: 'flex', flexDirection: 'column', gap: '11px', marginTop: '2px' });
-const fullBtn = css({ width: '100%', height: '52px' });
-
-const shareStatus = css({ fontFamily: 'wsUi', fontSize: '13px', fontWeight: 'semibold', color: 'ws.jadeInk', _empty: { display: 'none' } });
-const replayLink = css({
-  alignSelf: 'center',
-  minHeight: '32px',
-  padding: '4px 10px',
-  border: 'none',
-  borderRadius: '8px',
-  bg: 'transparent',
-  fontFamily: 'wsUi',
-  fontSize: '14px',
-  fontWeight: 'semibold',
-  color: 'ws.jadeInk',
-  textDecoration: 'underline',
-  cursor: 'pointer',
-  _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' },
-});
-
-const quiet = css({ fontFamily: 'wsUi', fontSize: '13px', fontWeight: 'semibold', color: 'ws.khaki', opacity: 0.6, marginTop: '2px' });
-
-const PETAL_COLORS = ['#F7DEE7', '#E586A4', '#FBEFF2', '#F7DEE7', '#EBA7BD', '#F7DEE7'] as const;
-const PETAL_LEFTS = [4, 12, 21, 31, 41, 52, 62, 71, 80, 88, 95, 8, 27, 46, 66, 85] as const;
-const PETALS = PETAL_LEFTS.map((left, i) => ({
-  left: `${left}%`,
-  size: `${8 + (i % 4) * 3}px`,
-  color: PETAL_COLORS[i % PETAL_COLORS.length],
-  opacity: 0.5 + (i % 3) * 0.17,
-  dur: `${(7 + (i % 5) * 1.4).toFixed(1)}s`,
-  delay: `-${((i * 1.7) % 9).toFixed(1)}s`,
-}));
-
-// Decorative "bloomed grid" motif (7×6): jade def-cells with a gold edge, the rest blushed.
-const CELL = {
-  D: { bg: '#214B40', sh: 'inset -2px 0 0 0 #D8C77A' },
-  B: { bg: '#F7DEE7', sh: 'none' },
-  R: { bg: '#E586A4', sh: 'none' },
-  S: { bg: '#D45D83', sh: 'none' },
-  G: { bg: '#D8C77A', sh: 'none' },
-} as const;
-const GRID = [
-  'D', 'R', 'B', 'S', 'D', 'B', 'R',
-  'B', 'S', 'D', 'R', 'B', 'S', 'D',
-  'D', 'B', 'R', 'B', 'D', 'R', 'S',
-  'S', 'D', 'B', 'S', 'R', 'B', 'B',
-  'D', 'R', 'S', 'D', 'B', 'R', 'S',
-  'B', 'S', 'R', 'B', 'D', 'S', 'G',
-] as const;
+// Over the whole window, whatever frame the grid was played in.
+const screen = css({ position: 'fixed', inset: 0, zIndex: 60, outline: 'none' });
+const fadesIn = css({ animation: 'wsFade 0.4s ease both', _motionReduce: { animation: 'none' } });
+const weekCard = cx(plainCard, css({ '--day-disc': 'color-mix(in srgb, token(colors.ws.line) 50%, token(colors.ws.surface))', padding: '10px 14px 12px', '@media (max-width: 343px)': { paddingInline: '4px' } }));
+const weekTitle = css({ margin: '0 0 6px', fontSize: '15px', fontWeight: 'black', lineHeight: '20px', textAlign: 'center' });
+const inline = css({ verticalAlign: '-3px' });
+const status = css({ margin: 0, fontSize: '15px', fontWeight: 'bold', textAlign: 'center', _empty: { display: 'none' } });
+const later = css({ margin: '4px 0 0', fontSize: '15px', fontWeight: 'bold', textAlign: 'center' });
+const links = css({ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', columnGap: '20px' });
 
 export interface WinScreenProps {
-  readonly time: string;
-  // Label and action of the main button: another grid when one is open, the calendar otherwise.
-  readonly nextLabel: string;
-  readonly onNext: () => void;
-  readonly share?: { readonly url: string; readonly text: string };
-  // Off for a grid that has nothing to do with the daily.
-  readonly showTomorrow?: boolean;
+  readonly puzzle: Puzzle;
+  // Time played, 0 when none was recorded.
+  readonly seconds: number;
+  /** The grid was finished just now, rather than opened again. */
+  readonly celebrate: boolean;
+  readonly puzzleRepository: PuzzleRepository;
+  readonly soloEntriesStore: SoloEntriesStore;
   readonly onReplay: () => void;
-  // Dismiss the celebration to reveal the completed grid (without replaying).
+  // Shows the finished grid itself.
   readonly onDismiss: () => void;
 }
 
-export function WinScreen({ time, nextLabel, onNext, share, showTomorrow = true, onReplay, onDismiss }: WinScreenProps) {
+/** What a finished grid shows, once solved and each time it is opened again. */
+export function WinScreen(props: WinScreenProps) {
+  return props.puzzle.custom ? <CustomWin {...props} /> : <DailyWin {...props} />;
+}
+
+function CustomWin(props: WinScreenProps) {
+  const { width, height } = props.puzzle;
+  return (
+    <Win {...props} day={t('play.win.size', { width, height })}>
+      <Link to="/sur-mesure" className={cx(button, primary)}>{t('play.win.newCustom')}</Link>
+    </Win>
+  );
+}
+
+function DailyWin(props: WinScreenProps) {
+  const { puzzle, seconds, puzzleRepository, soloEntriesStore } = props;
+  const { todayIso, date, next, week, loading } = useNextDaily({ puzzleId: puzzle.id, isSubscriber: useSubscriber(), puzzleRepository, soloEntriesStore });
   const [copied, setCopied] = useState(false);
-  const handleShare = () => {
-    if (!share) return;
-    shareOrCopyInviteUrl(share.url, share.text)
+  const share = () => {
+    if (date === null) return;
+    shareOrCopyInviteUrl(`${window.location.origin}/play?date=${date}`, shareText(date, seconds))
       .then((result) => setCopied(result === 'copied'))
       .catch(() => setCopied(false));
   };
-
+  const day = date !== null ? finishedDay(date, todayIso) : loading ? <Skeleton width={104} height={16} className={inline} style={{ display: 'inline-block' }} /> : null;
   return (
-    <Dialog.Root open modal>
-      <Dialog.Content className={screen} aria-label={t('play.win.aria.dialog')}>
-      <button type="button" className={closeBtn} onClick={onDismiss} aria-label={t('play.win.aria.dismiss')}>
-        <X aria-hidden="true" weight="bold" />
-      </button>
-      <div className={petalLayer} aria-hidden="true">
-        {PETALS.map((p, i) => (
-          <div
-            key={i}
-            className={petalEl}
-            style={{ left: p.left, width: p.size, height: p.size, background: p.color, opacity: p.opacity, animationDuration: p.dur, animationDelay: p.delay }}
-          />
-        ))}
-      </div>
+    <Win {...props} day={day}>
+      {week.length > 0 ? (
+        <section className={weekCard} aria-busy={loading || undefined}>
+          <h2 className={weekTitle}>{t('home.week.title')}</h2>
+          <WeekStrip days={week} />
+        </section>
+      ) : null}
+      {next !== null ? (
+        <Link to="/play" search={next.today ? {} : { date: next.summary.date }} preload="intent" className={cx(button, primary)}>{nextGridLabel(next, todayIso)}</Link>
+      ) : loading ? (
+        <button type="button" className={cx(button, primary)} disabled aria-label={t('common.loading')}><Skeleton width={150} height={18} style={{ background: 'color-mix(in srgb, currentColor 45%, transparent)' }} /></button>
+      ) : (
+        <Link to="/grilles" className={cx(button, primary)}>{t('play.win.browse')}</Link>
+      )}
+      {date !== null || loading ? (
+        <button type="button" className={cx(button, onSky)} onClick={share} disabled={date === null}>
+          <ShareNetwork size={19} weight="bold" aria-hidden="true" />
+          {t(seconds > 0 ? 'play.win.share' : 'play.win.share.grid')}
+        </button>
+      ) : null}
+      <p role="status" className={status}>{copied ? t('play.win.share.copied') : ''}</p>
+      <p className={later}>{t('play.win.tomorrow')}</p>
+    </Win>
+  );
+}
 
-      <div className={content}>
-        <div className={flower} aria-hidden="true">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <div key={i} className={bloomPetal} style={{ transform: `translate(-50%, -50%) rotate(${i * 72}deg) translateY(-15px)` }} />
-          ))}
-          <div className={bloomCenter} />
-        </div>
-
-        <h1 className={headline}>{t('play.win.headline')}</h1>
-
-        <div className={gridCard} aria-hidden="true">
-          <div className={miniGrid}>
-            {GRID.map((code, i) => {
-              const c = CELL[code];
-              return <div key={i} className={miniCell} style={{ background: c.bg, boxShadow: c.sh }} />;
-            })}
-          </div>
-        </div>
-
-        <div className={statsBar}>
-          <div className={statCol}>
-            <span className={statLabel}>{t('play.win.stat.time')}</span>
-            <span className={statValue}>{time}</span>
-          </div>
-        </div>
-
-        <div className={actions}>
-          <Button variant="primary" className={fullBtn} onClick={onNext}>{nextLabel}</Button>
-          {share ? (
-            <Button variant="secondary" className={fullBtn} onClick={handleShare}>{t('play.win.share')}</Button>
-          ) : null}
-          <span role="status" className={shareStatus}>{copied ? t('play.win.share.copied') : ''}</span>
-          <button type="button" className={replayLink} onClick={onReplay}>{t('play.win.replay')}</button>
-        </div>
-
-        {showTomorrow ? <div className={quiet}>{t('play.win.tomorrow')}</div> : null}
-      </div>
+function Win({ puzzle, seconds, celebrate, soloEntriesStore, onReplay, onDismiss, day, children }: WinScreenProps & { readonly day: ReactNode; readonly children: ReactNode }) {
+  const time = seconds > 0 ? playTime(seconds) : null;
+  const dialog = useRef<HTMLDivElement>(null);
+  const [letters] = useState(() => soloEntriesStore.load(puzzle.id));
+  return (
+    <Dialog.Root open modal closeOnInteractOutside={false} initialFocusEl={() => dialog.current} onOpenChange={({ open }) => { if (!open) onDismiss(); }}>
+      <Dialog.Content ref={dialog} className={cx(screen, celebrate && fadesIn)} aria-label={t('play.win.aria.dialog')}>
+        <SkyPage backTo="/" wide inDialog>
+          <ResultLayout
+            title={t('play.win.headline')}
+            facts={day === null && time === null ? null : <ResultLine>{day}{time === null ? null : t(day === null ? 'play.win.time' : 'play.win.inTime', { time })}</ResultLine>}
+            picture={<GridPicture puzzle={puzzle} letters={letters} opens={celebrate} />}
+            prominent
+          >
+            {children}
+            <div className={links}>
+              <button type="button" className={cx(textButton, focusable)} onClick={onDismiss}>{t('play.win.look')}</button>
+              <button type="button" className={cx(textButton, focusable)} onClick={onReplay}>{t('play.win.replay')}</button>
+            </div>
+          </ResultLayout>
+        </SkyPage>
       </Dialog.Content>
     </Dialog.Root>
   );

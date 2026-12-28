@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 // Solo grid verification (ADR-0099): Vérifier checks filled, not-yet-locked cells — correct ones lock, wrong ones stay editable.
 
-const WIN_HEADING = 'Grille terminée !';
+const WIN_HEADING = 'Ta grille a fleuri';
 
 interface FixtureCell {
   readonly kind: string;
