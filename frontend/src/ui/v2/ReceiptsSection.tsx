@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { css, cx } from 'styled-system/css';
 import { Skeleton } from '@/design-system';
 import { focusable, lineVeil } from '@/ui/home/homeStyles';
+import { useWaited } from '@/ui/lib/useWaited';
+import { appears } from '@/ui/page/pageStyles';
 import { cardTitle, plainCard } from '@/ui/player/SettingsRow';
 import { pill, pillBad, pillGood, pillMuted, pillWait } from './statusPill';
 import { t, type MessageKey } from '@/ui/i18n';
@@ -68,6 +70,7 @@ function ReceiptsPanel({ client, onlyIfAny = false }: ReceiptsSectionProps) {
   const [state, setState] = useState<LoadState>('loading');
   const [loadingMore, setLoadingMore] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const waited = useWaited(state === 'loading');
 
   useEffect(() => {
     let cancelled = false;
@@ -109,7 +112,7 @@ function ReceiptsPanel({ client, onlyIfAny = false }: ReceiptsSectionProps) {
           <>
             <p className={srOnly} role="status" aria-busy="true">{t('v2.abonnement.receipt.loading')}</p>
             <div className={list}>
-              {[136, 124, 130].map((width) => <div key={width} className={row}><span className={dateText}><Skeleton tone="onCard" width={width} height={11} radius={6} /></span><Skeleton tone="onCard" width={96} height={11} radius={6} /></div>)}
+              {[136, 124, 130].map((width) => <div key={width} className={row}><span className={dateText}><Skeleton tone="onCard" width={width} height={11} radius={6} /></span><Skeleton tone="onCard" width={44} height={11} radius={6} /><Skeleton tone="onCard" width={47} height={26} radius={9} /></div>)}
             </div>
           </>
         ) : state === 'error' ? (
@@ -121,7 +124,7 @@ function ReceiptsPanel({ client, onlyIfAny = false }: ReceiptsSectionProps) {
           <p className={message}>{t('v2.abonnement.receipt.empty')}</p>
         ) : (
           <>
-            <ul className={list}>
+            <ul className={cx(list, waited && appears)}>
               {receipts.map((receipt) => (
                 <li key={receipt.paidAt} className={row}>
                   <span className={dateText}>{receiptDateFr(receipt.paidAt)}</span>

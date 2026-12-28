@@ -21,23 +21,9 @@ const TONE_BG: Record<SkeletonTone, string> = {
   onCard: 'var(--colors-ws-skeleton-on-card)',
 };
 
-const base = css({
-  position: 'relative',
-  overflow: 'hidden',
-  borderRadius: '8px',
-  _after: {
-    content: '""',
-    position: 'absolute',
-    inset: 0,
-    transform: 'translateX(-100%)',
-    backgroundImage: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.65), transparent)',
-    animation: 'wsShimmer 1.5s infinite',
-  },
-  // The bright white sweep flashes on night surfaces; dim it to a gentle sheen.
-  _dark: { _after: { backgroundImage: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.09), transparent)' } },
-  // display:none removes the band entirely; animation:none alone leaves a static artifact.
-  '@media (prefers-reduced-motion: reduce)': { _after: { animation: 'none', display: 'none' } },
-});
+// Five breaths, eight seconds: past that the page says that nothing came.
+export const breathes = css({ animation: 'wsBreathe token(durations.fete) ease-in-out 5', _motionReduce: { animation: 'none' } });
+const base = cx(breathes, css({ borderRadius: '8px' }));
 
 function toLen(v: number | string | undefined): string | undefined {
   return typeof v === 'number' ? `${v}px` : v;

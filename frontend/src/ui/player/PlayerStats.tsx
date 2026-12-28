@@ -1,8 +1,10 @@
-import { css } from 'styled-system/css';
+import { css, cx } from 'styled-system/css';
 import { Skeleton } from '@/design-system';
 import { useGridLists, type GridListsDeps } from '@/ui/grids/useGridLists';
 import { playTime } from '@/ui/home/homeText';
 import { t } from '@/ui/i18n';
+import { useWaited } from '@/ui/lib/useWaited';
+import { appears } from '@/ui/page/pageStyles';
 import { plainCard } from './SettingsRow';
 
 const card = css({ display: 'flex', margin: 0, padding: '16px 10px', textAlign: 'center' });
@@ -22,6 +24,7 @@ export function averageTime(times: ReadonlyArray<number>): string | null {
 /** What the player has done, from the progress kept on this device. */
 export function PlayerStats(deps: GridListsDeps) {
   const { started, finished, startedLoading } = useGridLists(deps);
+  const waited = useWaited(startedLoading);
   if (started.length + finished.length === 0 && !(startedLoading && deps.soloEntriesStore.hasAnyProgress?.())) return null;
   const figures = [
     [t('player.stats.finished', { count: startedLoading ? 2 : finished.length }), finished.length],
@@ -35,7 +38,7 @@ export function PlayerStats(deps: GridListsDeps) {
         {figures.map(([name, figureValue]) => (
           <div key={name} className={figure}>
             <dt className={label}>{name}</dt>
-            <dd className={value}>{startedLoading ? <Skeleton tone="onCard" width={38} height={22} radius={8} className={waiting} /> : figureValue}</dd>
+            <dd className={value}>{startedLoading ? <Skeleton tone="onCard" width={38} height={22} radius={8} className={waiting} /> : <span className={cx(waited && appears)}>{figureValue}</span>}</dd>
           </div>
         ))}
       </dl>

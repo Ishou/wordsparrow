@@ -4,7 +4,7 @@ import { css, cx } from 'styled-system/css';
 import { Lockup } from '@/design-system';
 import { t } from '@/ui/i18n';
 import { floatingBar, floatingItem } from '@/ui/page/floating';
-import { backdrop, column, focusable } from './homeStyles';
+import { backdrop, column, focusable, sinks } from './homeStyles';
 
 const bar = css({ top: '-14px', flex: 'none', paddingTop: 'calc(env(safe-area-inset-top) + 22px)', color: 'ws.skyText' });
 // The same sky once more over the content: words vanish into it instead of passing behind the buttons.
@@ -26,7 +26,7 @@ export function HomeBar({ playerName, scrolled = false }: { readonly playerName?
         <Link to="/" className={cx(brand, floatingItem, focusable)} aria-label={t('home.sky.brandAria')}>
           <Lockup tone="sky" iconSize={33} textSize={20} gap={7} />
         </Link>
-        <Link to="/reglages" className={cx(account, playerName !== undefined && named, floatingItem, focusable)} aria-label={playerName ? t('home.sky.accountNamed', { name: playerName }) : t('home.sky.account')}>
+        <Link to="/reglages" className={cx(account, playerName !== undefined && named, floatingItem, focusable, sinks)} aria-label={playerName ? t('home.sky.accountNamed', { name: playerName }) : t('home.sky.account')}>
           {playerName ? (
             <>
               <span className={accountName}>{playerName}</span>

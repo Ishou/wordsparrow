@@ -4,7 +4,7 @@ import { css, cx } from 'styled-system/css';
 import { Skeleton } from '@/design-system';
 import { t } from '@/ui/i18n';
 import { Bird } from '@/ui/page/Bird';
-import { button, primary } from '@/ui/page/pageStyles';
+import { appears, button, primary } from '@/ui/page/pageStyles';
 import { SignInSheet } from '@/ui/v2/SignInSheet';
 import { plainCard } from './SettingsRow';
 
@@ -30,18 +30,20 @@ export interface PlayerNameProps {
   readonly displayName: string;
   /** Absent while the server has not answered yet. */
   readonly subscriber?: boolean;
+  /** Its placeholder was on screen first. */
+  readonly waited?: boolean;
   /** 1 where the player's name is the title of the page. */
   readonly level: 1 | 2;
 }
 
-export function PlayerName({ displayName, subscriber, level }: PlayerNameProps) {
+export function PlayerName({ displayName, subscriber, waited, level }: PlayerNameProps) {
   const Heading = `h${level}` as const;
   return (
     <div className={line}>
       <Portrait />
       <div>
         <Heading className={name}>{displayName}</Heading>
-        {subscriber === undefined ? <Skeleton tone="onCard" width={112} height={11} radius={6} className={waiting} /> : <p className={detail}>{subscriber ? t('player.subscriber') : t('player.free')}</p>}
+        {subscriber === undefined ? <Skeleton tone="onCard" width={112} height={11} radius={6} className={waiting} /> : <p className={cx(detail, waited && appears)}>{subscriber ? t('player.subscriber') : t('player.free')}</p>}
       </div>
     </div>
   );

@@ -139,6 +139,13 @@ link inside a text an underline. Only a real pointer hovers, so a tap leaves
 nothing behind. `focusable` in `homeStyles.ts` brings the veil and the focus ring
 together.
 
+"Nothing moves" is about the pointer; a press amends it. The veil is there at once, since a short tap would be
+over before one that fades in, and what has its own ground (`sinks`: a button, a
+card, a tile to choose) goes in to 97 % of its size. A line inside a card, a word
+that leads somewhere, the keys and the cells of a grid keep still. The finger
+does not lose what it holds: the touch area keeps its size. Under reduced motion
+only the veil answers.
+
 ### Rounded shapes under words
 
 With the same edge, a shape with rounded corners looks set back from the title
@@ -184,6 +191,14 @@ them and never writes its own.
   their own move to it. The finger pulls it down by its head, and it leaves from
   where the finger let it go; its words scroll without moving it. On a computer
   it is a window in the middle.
+- A page gone on to comes in lightly: its words slide in by 28 px on a sky that
+  is already there. On the way back, by the button, the browser or the phone's
+  own gesture, nothing moves and the page is at the height it was left. The first
+  page of a visit, the home and the grid never slide in.
+- The shapes kept for what is still to come breathe together, five times, then
+  keep still. What was waited for fades in at the same place; what was there at
+  once, or before its shape could be seen, does not move.
+- A short message rises from the bottom, and goes away faster than it came.
 
 ### 6. The home page is the hub
 
@@ -209,6 +224,10 @@ grid.
   a ring, a confirmed letter carries a leaf, a wrong one a cross.
 - In a multiplayer grid a found letter shows its author by colour; the clue panel
   names the author when the word is selected.
+- On a touch screen, what can be pressed answers around its shape too (`touchRoom`),
+  up to half the way to its neighbour, so no two rooms run into each other.
+  Neighbours closer than 8 px have their container set the gap. A message lying
+  over controls lets the finger through its words.
 
 ### 9. Order of release
 

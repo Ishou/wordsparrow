@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { css, cx } from 'styled-system/css';
 import { Skeleton } from '@/design-system';
-import { button, errorText, pastWords, primary, quiet, rowPastWords } from '@/ui/page/pageStyles';
+import { useWaited } from '@/ui/lib/useWaited';
+import { button, errorText, partsAppear, pastWords, primary, quiet, rowPastWords } from '@/ui/page/pageStyles';
 import { Sheet } from '@/ui/page/Sheet';
 import { cardTitle, plainCard } from '@/ui/player/SettingsRow';
 import { pill, pillGood, pillMuted, pillWait } from './statusPill';
@@ -92,6 +93,7 @@ interface AbonnementSectionProps {
 function AbonnementPanel({ client, bare }: AbonnementSectionProps) {
   const { subscription, loading, error, refetch } = useSubscription(client);
   const subscriber = useSubscriber();
+  const waited = useWaited(loading && subscription === null);
   const [confirming, setConfirming] = useState(false);
   const [canceling, setCanceling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
@@ -138,12 +140,15 @@ function AbonnementPanel({ client, bare }: AbonnementSectionProps) {
   return (
     <nav aria-label={t('v2.abonnement.section.title')}>
       {bare ? null : <h2 className={cardTitle}>{t('v2.abonnement.section.title')}</h2>}
-      <div className={card}>
+      <div className={cx(card, waited && partsAppear)}>
         {loading && subscription === null ? (
           <>
             <p className={srOnly} role="status" aria-busy="true">{t('v2.abonnement.loading')}</p>
             <div>
-              <span className={tierName}>{subscriber ? t('v2.abonnement.tier.complet') : t('v2.abonnement.tier.gratuite')}</span>
+              <span className={tierLine}>
+                <span className={tierName}>{subscriber ? t('v2.abonnement.tier.complet') : t('v2.abonnement.tier.gratuite')}</span>
+                {subscriber ? <Skeleton tone="onCard" width={48} height={26} radius={9} /> : null}
+              </span>
               {subscriber ? <Skeleton tone="onCard" width={210} height={11} radius={6} className={waitingPeriod} /> : null}
             </div>
             {subscriber ? null : <Skeleton tone="onCard" height={44} radius={12} />}

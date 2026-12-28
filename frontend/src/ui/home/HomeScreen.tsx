@@ -53,7 +53,7 @@ export interface HomeScreenProps {
 
 export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, lobbyClient, getSession, progressSyncService, homeMemory }: HomeScreenProps) {
   const [sheet, setSheet] = useState<'host' | 'account' | 'offer' | null>(null);
-  const { scrolled, onScroll } = useScrolled();
+  const { scroller: main, scrolled, onScroll } = useScrolled();
   const closeSheet = () => setSheet(null);
   const auth = useOptionalAuth();
   const { authClient } = useRouteContext({ from: '__root__' });
@@ -92,7 +92,7 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
     <div className={cx(shell, homeTimelineScope)} lang="fr">
       <HomeBackdrop now={now} scrolled={scrolled} />
       <SkipLink />
-      <main id="main-content" tabIndex={-1} className={cx(scroller, homeTimeline, heldBack)} onScroll={onScroll}>
+      <main ref={main} id="main-content" tabIndex={-1} className={cx(scroller, homeTimeline, heldBack)} onScroll={onScroll}>
         <HomeBar playerName={playerName} scrolled={scrolled} />
         <HomeSky week={isPlayer ? model.week.map((d) => d.status) : []} {...skyText(model, now)} />
         {model.today.status === 'loading' ? <p role="status" className={srOnly}>{t('home.daily.aria.loading')}</p> : null}
