@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { css } from 'styled-system/css';
-import type { HomeMemory } from '@/application/session/HomeMemory';
 import { Skeleton } from '@/design-system';
 import { GameActions } from '@/ui/grids/GameActions';
 import { GameRow, gameList } from '@/ui/grids/GameRow';
@@ -22,7 +21,8 @@ const SHOWN = 2;
 const ROW_HEIGHT = 60;
 
 /** The latest games, those under way first; the room they took last time is kept for them until they arrive. */
-export function HomeGames({ homeMemory, ...deps }: GamesDeps & { readonly homeMemory?: HomeMemory }) {
+export function HomeGames(deps: GamesDeps) {
+  const { homeMemory } = deps;
   const games = useGames(deps);
   const [kept] = useState(() => homeMemory?.load()?.games);
   const late = useLate(games.loading);

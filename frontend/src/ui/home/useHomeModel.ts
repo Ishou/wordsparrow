@@ -152,7 +152,7 @@ export function useHomeModel({ puzzleRepository, soloEntriesStore, customPuzzles
 
   const { infos, week, started, catchUp } = lists;
   const played = lists.played || today.status === 'started' || today.status === 'solved';
-  const isNewPlayer = played || presumedIn || authStatus === 'authed' ? false : authStatus === 'loading' ? null : true;
+  const isNewPlayer = played || kept?.playedTogether || presumedIn || authStatus === 'authed' ? false : authStatus === 'loading' ? null : true;
 
   const settled = !waiting && !archiveFailed && !customFailed && !presumedIn && isNewPlayer === false;
   useEffect(() => {

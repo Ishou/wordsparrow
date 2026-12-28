@@ -1,15 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { localStorageHome } from '@/infrastructure/session/localStorageHome';
 
 const html = readFileSync(resolve(__dirname, '../index.html'), 'utf8');
 const scripts = [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('script:not([src])')];
 const script = scripts.find((node) => node.textContent.includes('returning'))?.textContent ?? '';
 const held = () => 'returning' in document.documentElement.dataset;
 
-function open(path: string, key?: string) {
+function open(path: string, key?: string, value = '{}') {
   window.history.replaceState(null, '', path);
-  if (key) window.localStorage.setItem(key, '{}');
+  if (key) window.localStorage.setItem(key, value);
   window.eval(script);
 }
 
@@ -35,6 +36,17 @@ describe('entry script for a returning player', () => {
     window.localStorage.setItem('wordsparrow.signedInAs', 'Mésange');
     open('/');
     expect(held()).toBe(true);
+  });
+
+  it('holds the page back for a guest who played a shared game', () => {
+    localStorageHome.remember({ playedTogether: true });
+    open('/');
+    expect(held()).toBe(true);
+  });
+
+  it.each(['{}', 'null', '{', '{"dailies":[]}'])('leaves the page alone when the kept home is %s', (kept) => {
+    open('/', 'wordsparrow.home', kept);
+    expect(held()).toBe(false);
   });
 
   it('leaves a newcomer and the other pages alone', () => {

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CustomPuzzles, CustomPuzzleSummary, DailySummary, PuzzleRepository } from '@/application';
 import type { AuthClient } from '@/application/auth';
 import type { LobbyClient, LobbySummary } from '@/application/game';
-import type { HomeMemory, KeptHome } from '@/application/session/HomeMemory';
+import { rememberSharedGame, type HomeMemory, type KeptHome } from '@/application/session/HomeMemory';
 import type { Puzzle } from '@/domain';
 import type { Pseudonym, SessionId } from '@/domain/game';
 import { AuthProvider } from '@/ui/components/auth';
@@ -38,7 +38,7 @@ function memory(kept: KeptHome | null = null): HomeMemory & { kept: KeptHome | n
 }
 
 /** The home of a subscriber with three grids to finish on this device, every source answering when told to. */
-function open(homeMemory: HomeMemory, signedInAs: string | null | undefined = 'Mésange') {
+function open(homeMemory: HomeMemory, signedInAs: string | null | undefined = 'Mésange', solo: ReadonlyArray<number> = [26, 5, 4]) {
   const whoami = gate<Awaited<ReturnType<AuthClient['whoami']>>>();
   const newest = gate<null>();
   const oldest = gate<null>();
@@ -46,7 +46,7 @@ function open(homeMemory: HomeMemory, signedInAs: string | null | undefined = 'M
   const games = gate<ReadonlyArray<LobbySummary>>();
   const fetchDaily = gate<Puzzle>();
   const store = createInMemorySoloEntriesStore();
-  for (const day of [26, 5, 4]) store.save(`d-${day}`, 0, 0, 'A');
+  for (const day of solo) store.save(`d-${day}`, 0, 0, 'A');
   const sync = fakeProgressSync();
   sync.hasCaughtUp.mockReturnValue(false);
   const repo: PuzzleRepository = {
@@ -175,6 +175,37 @@ describe('the home while its sources answer one after the other', () => {
     expect(screen.getByRole('link', { name: 'Jouer la grille du jour' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ton espace, Mésange' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Garde tes grilles/ })).toBeNull();
+  });
+
+  it('shows a guest who only played shared games their games, from the first frame', async () => {
+    const kept = memory();
+    rememberSharedGame(kept);
+    const home = open(kept, null, []);
+    const shape = () => [...document.querySelectorAll('h1, h2')].map((title) => title.textContent);
+    await screen.findByRole('heading', { name: 'Tes parties' });
+    expect(screen.queryByRole('link', { name: 'Comment on joue' })).toBeNull();
+    const first = shape();
+    await home.whoami.answer(null);
+    expect(shape()).toEqual(first);
+    await home.games.answer([game('a')]);
+    expect(shape()).toEqual(first);
+    expect(within(section('Tes parties')!).getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: /Garde tes grilles/ })).toBeInTheDocument();
+  });
+
+  it('keeps the player’s home for a guest whose games are all gone', async () => {
+    const kept = memory();
+    rememberSharedGame(kept);
+    for (const visit of ['first', 'next']) {
+      const home = open(kept, null, []);
+      await screen.findByRole('heading', { name: 'Cette semaine' });
+      expect(section('Tes parties') !== null).toBe(visit === 'first');
+      await home.whoami.answer(null);
+      await home.games.answer([]);
+      expect(section('Tes parties')).toBeNull();
+      expect(section('Cette semaine')).not.toBeNull();
+      home.unmount();
+    }
   });
 
   it('keeps nothing for a visitor', async () => {

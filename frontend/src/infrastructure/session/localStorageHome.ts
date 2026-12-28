@@ -26,6 +26,7 @@ function read(): KeptHome | null {
       customs: listOf(kept.customs, isCustom),
       ...(isToday(kept.today) && { today: kept.today }),
       ...(isGames(kept.games) && { games: kept.games }),
+      ...(kept.playedTogether === true && { playedTogether: true }),
     };
   } catch {
     return null;
