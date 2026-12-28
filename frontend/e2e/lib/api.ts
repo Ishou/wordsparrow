@@ -8,6 +8,8 @@ export interface Answer {
   readonly body?: unknown;
   /** Never answers, to hold the page in its loading state. */
   readonly pending?: true;
+  /** Answers after this many milliseconds. */
+  readonly late?: number;
   /** Answers in force once this one was given, e.g. a session that ends with a sign-out. */
   readonly then?: ReadonlyArray<Answer>;
 }
@@ -27,8 +29,9 @@ export async function answerWith(page: Page, answers: ReadonlyArray<Answer>): Pr
         if (!w.__msw__) return void setTimeout(install, 10);
         const { worker, http, HttpResponse } = w.__msw__;
         const use = (some: ReadonlyArray<Answer>) =>
-          worker.use(...some.map((answer) => http[answer.method ?? 'get'](`*${answer.path}`, () => {
+          worker.use(...some.map((answer) => http[answer.method ?? 'get'](`*${answer.path}`, async () => {
             if (answer.pending) return new Promise(() => {});
+            if (answer.late) await new Promise((later) => { setTimeout(later, answer.late); });
             if (answer.then) use(answer.then);
             const status = answer.status ?? 200;
             return new HttpResponse(status === 204 ? null : JSON.stringify(answer.body ?? {}), { status, headers: { 'content-type': status < 400 ? 'application/json' : 'application/problem+json' } });

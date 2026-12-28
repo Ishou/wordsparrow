@@ -195,6 +195,10 @@ them and never writes its own.
   is already there. On the way back, by the button, the browser or the phone's
   own gesture, nothing moves and the page is at the height it was left. The first
   page of a visit, the home and the grid never slide in.
+- The shapes kept for what is still to come breathe together, five times, then
+  keep still. What was waited for fades in at the same place; what was there at
+  once, or before its shape could be seen, does not move.
+- A short message rises from the bottom, and goes away faster than it came.
 
 ### 6. The home page is the hub
 

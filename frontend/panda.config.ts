@@ -463,10 +463,11 @@ export default defineConfig({
         from: { transform: 'translateY(var(--pull-from, 0px))', opacity: '1' },
         to: { transform: 'translateY(100%)', opacity: '0' },
       },
-      wsShimmer: {
-        '0%': { transform: 'translateX(-100%)' },
-        '100%': { transform: 'translateX(100%)' },
-      },
+      // A shape kept for what is still to come; it goes back to its own opacity at both ends.
+      wsBreathe: { '50%': { opacity: 'var(--breath, 0.55)' } },
+      wsAppear: { from: { opacity: '0' } },
+      wsMessageUp: { from: { transform: 'translateY(16px)', opacity: '0' } },
+      wsMessageDown: { to: { transform: 'translateY(16px)', opacity: '0' } },
       // Typing-presence dot: a soft opacity pulse while a peer is typing.
       wsPulse: {
         '0%, 100%': { opacity: '1' },

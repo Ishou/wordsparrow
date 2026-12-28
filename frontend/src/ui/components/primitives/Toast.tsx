@@ -8,7 +8,9 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { Presence } from '@ark-ui/react/presence';
 import { css, cx } from 'styled-system/css';
+import { focusable } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
 
 // Toast primitive — single-slot, imperative API. `show()` replaces the
@@ -23,12 +25,10 @@ import { t } from '@/ui/i18n';
 // Tone choices:
 //   * info — neutral status (e.g. "Reconnexion…"). `role="status"` +
 //     `aria-live="polite"` so screen readers announce after the user's
-//     current task. Visual: `surface` bg + `fg` text, same posture as
-//     the connecting state on `ConnectionBanner`.
+//     current task.
 //   * error — failure (e.g. failed startGame). `role="alert"` +
 //     `aria-live="assertive"` so SR clients interrupt the current
-//     reading. Visual: `errorBg` + `errorText`, matching the
-//     disconnected variant on `ConnectionBanner` for consistency.
+//     reading.
 //
 // Duration `null` = sticky (no auto-dismiss). Default 6000 ms —
 // long enough to read a short French message, short enough that
@@ -125,71 +125,72 @@ const containerStyles = css({
   zIndex: 110,
   maxWidth: 'min(420px, calc(100vw - 2 * token(spacing.md)))',
   display: 'flex',
-  alignItems: 'flex-start',
-  gap: 'sm',
-  paddingBlock: 'sm',
-  paddingInline: 'md',
+  alignItems: 'center',
+  gap: '8px',
+  padding: '4px 6px 4px 16px',
   fontFamily: 'wsUi',
-  fontSize: 'body',
-  borderRadius: 'md',
+  fontSize: '16px',
+  fontWeight: 'bold',
+  lineHeight: '22px',
+  borderRadius: '16px',
+  animation: 'wsMessageUp token(durations.passage) token(easings.arrive)',
+  '&[data-state="closed"]': { animation: 'wsMessageDown token(durations.geste) token(easings.part) forwards' },
   boxShadow: 'floating',
-  border: '1px solid token(colors.border)',
 });
 
-const infoStyles = css({ bg: 'surface', color: 'fg' });
-
-const errorStyles = css({
-  bg: 'errorBg',
-  color: 'errorText',
-  borderColor: 'error',
-});
+const infoStyles = css({ bg: 'ws.surface', color: 'ws.text' });
+const errorStyles = css({ bg: 'ws.dangerSoft', color: 'ws.danger' });
 
 const dismissButtonStyles = css({
   marginInlineStart: 'auto',
-  paddingInline: 'xs',
-  paddingBlock: '2px',
-  fontFamily: 'wsUi',
-  fontSize: 'sm',
-  fontWeight: 'semibold',
-  color: 'inherit',
+  flex: 'none',
+  minWidth: '44px',
+  minHeight: '44px',
+  paddingInline: '10px',
+  border: 0,
+  borderRadius: '12px',
   bg: 'transparent',
-  border: 'none',
+  color: 'inherit',
+  fontFamily: 'inherit',
+  fontSize: '14px',
+  fontWeight: 'black',
   cursor: 'pointer',
-  flexShrink: 0,
-  borderRadius: 'sm',
-  _hover: { opacity: 0.8 },
-  _focusVisible: {
-    outline: '2px solid token(colors.focusRing)',
-    outlineOffset: '2px',
-  },
 });
 
-const textStyles = css({ margin: 0, lineHeight: 1.4 });
+const textStyles = css({ margin: 0, paddingBlock: '8px' });
 
 // Renders the active toast (or nothing). Consumers mount this inside
 // the provider tree, typically once at the top of the app shell.
 export function Toast() {
   const ctx = useContext(ToastContext);
-  if (ctx == null || ctx.active == null) return null;
-  const { text, tone } = ctx.active;
-  const isError = tone === 'error';
+  const active = ctx?.active ?? null;
+  // Keeps its last words while it goes away.
+  const [last, setLast] = useState(active);
+  if (active !== null && active !== last) setLast(active);
+  const shown = active ?? last;
+  if (ctx == null || shown === null) return null;
+  const isError = shown.tone === 'error';
   return (
-    <div
+    <Presence
+      key={shown.id}
+      present={active !== null}
+      lazyMount
+      unmountOnExit
       className={cx(containerStyles, isError ? errorStyles : infoStyles)}
       role={isError ? 'alert' : 'status'}
       aria-live={isError ? 'assertive' : 'polite'}
       data-testid="toast"
-      data-tone={tone}
+      data-tone={shown.tone}
     >
-      <p className={textStyles}>{text}</p>
+      <p className={textStyles}>{shown.text}</p>
       <button
         type="button"
-        className={dismissButtonStyles}
+        className={cx(dismissButtonStyles, focusable)}
         onClick={ctx.dismiss}
         aria-label={t('common.close')}
       >
         {t('common.close')}
       </button>
-    </div>
+    </Presence>
   );
 }

@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { useRouteContext } from '@tanstack/react-router';
 import { DownloadSimple, EnvelopeSimple, FileText, Info, LockSimple, Question, SignOut, SkipForward, SpeakerHigh, Star, User } from '@phosphor-icons/react';
-import { css } from 'styled-system/css';
+import { css, cx } from 'styled-system/css';
 import { Skeleton } from '@/design-system';
 import type { ThemePreference, ThemeStore } from '@/application/session/ThemeStore';
 import { t } from '@/ui/i18n';
 import { useInstallPrompt } from '@/ui/lib/useInstallPrompt';
+import { useWaited } from '@/ui/lib/useWaited';
+import { appears } from '@/ui/page/pageStyles';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { useAuth } from '@/ui/components/auth';
 import { useSubscriber } from '@/ui/components/billing';
@@ -46,12 +48,13 @@ export function PlayerScreen() {
   });
   const loading = state.status === 'loading';
   const subscriber = loading ? undefined : subscribed;
+  const waited = useWaited(subscriber === undefined);
   const name = state.status === 'authed' ? state.whoami.displayName : loading ? state.lastName : null;
   return (
     <SkyPage backTo="/" wide>
       {/* Left out of the prerendered page, which cannot know the player and would show a card of another height first. */}
       <div className={page} data-live>
-        {name ? <div className={wide}>{loading || !rename ? <PlayerName displayName={name} subscriber={subscriber} level={1} /> : <PseudonymCard displayName={name} subscriber={subscriber} level={1} onSave={rename} />}</div> : null}
+        {name ? <div className={wide}>{loading || !rename ? <PlayerName displayName={name} subscriber={subscriber} waited={waited} level={1} /> : <PseudonymCard displayName={name} subscriber={subscriber} waited={waited} level={1} onSave={rename} />}</div> : null}
         <div className={side}>
           {name ? (
             <PlayerStats {...{ puzzleRepository, soloEntriesStore, customPuzzles, progressSyncService }} />
@@ -63,7 +66,7 @@ export function PlayerScreen() {
           ) : <GuestCard level={1} />}
           <ul className={settingsCard}>
             {name ? <SettingsRow icon={User} tone="rose" to="/compte" label={t('player.account')} sub={t('player.account.sub')} /> : null}
-            <SettingsRow icon={Star} tone="or" to="/abonnement" label={t('player.subscription')} sub={subscriber === undefined && name !== null ? <Skeleton tone="onCard" width={130} height={11} radius={6} className={waiting} /> : subscriber ? t('player.subscription.manage') : t('player.subscription.offer')} />
+            <SettingsRow icon={Star} tone="or" to="/abonnement" label={t('player.subscription')} sub={subscriber === undefined && name !== null ? <Skeleton tone="onCard" width={130} height={11} radius={6} className={waiting} /> : <span className={cx(waited && appears)}>{subscriber ? t('player.subscription.manage') : t('player.subscription.offer')}</span>} />
             {name ? <SettingsRow icon={SignOut} tone="sable" onClick={() => void signOut(false)} label={t('common.logout')} chevron={false} /> : null}
           </ul>
           <section>
