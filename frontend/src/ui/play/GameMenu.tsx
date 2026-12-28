@@ -19,12 +19,19 @@ export function GameMenu({ soundStore, onReport }: { readonly soundStore?: Sound
   const [open, setOpen] = useState(false);
   const lastCell = useLastCell();
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const reports = useRef(false);
   const report = () => {
+    reports.current = true;
     setOpen(false);
+  };
+  // Two open dialogs fight over the focus, so the report waits for the menu to be gone.
+  const afterClosing = () => {
+    if (!reports.current) return;
+    reports.current = false;
     onReport?.();
   };
   return (
-    <Popover.Root open={open} onOpenChange={(d) => setOpen(d.open)} modal lazyMount unmountOnExit positioning={{ placement: 'bottom-end', gutter: 6 }} finalFocusEl={() => lastCell() ?? triggerRef.current}>
+    <Popover.Root open={open} onOpenChange={(d) => setOpen(d.open)} onExitComplete={afterClosing} modal lazyMount unmountOnExit positioning={{ placement: 'bottom-end', gutter: 6 }} finalFocusEl={() => lastCell() ?? triggerRef.current}>
       <Popover.Trigger ref={triggerRef} type="button" className={cx(roundButton, focusable)} aria-label={t('play.menu')}>
         <DotsThree size={24} weight="bold" aria-hidden="true" />
       </Popover.Trigger>
