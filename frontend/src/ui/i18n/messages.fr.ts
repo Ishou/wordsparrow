@@ -584,7 +584,7 @@ export const fr = {
   'player.stats.average': 'en moyenne',
   'player.stats.started': 'à finir',
   'player.account': 'Compte',
-  'player.account.sub': 'Pseudo, connexion, données',
+  'player.account.sub': 'Connexion, appareils, données',
   'player.subscription': 'Abonnement',
   'player.subscription.manage': 'Reçus et résiliation',
   'player.subscription.offer': 'Toutes les grilles, sans limite',

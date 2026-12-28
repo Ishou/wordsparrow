@@ -56,7 +56,13 @@ type LoadState = 'loading' | 'loaded' | 'error';
 // Receipts load a page at a time; "Voir plus" fetches the next page (ADR-0003 §6 cursor pagination).
 const PAGE_SIZE = 5;
 
-function ReceiptsPanel({ client }: { readonly client: BillingClient }) {
+interface ReceiptsSectionProps {
+  readonly client: BillingClient;
+  /** Shows nothing until a first receipt is found, where most visitors never paid. */
+  readonly onlyIfAny?: boolean;
+}
+
+function ReceiptsPanel({ client, onlyIfAny = false }: ReceiptsSectionProps) {
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [state, setState] = useState<LoadState>('loading');
@@ -94,6 +100,7 @@ function ReceiptsPanel({ client }: { readonly client: BillingClient }) {
     }
   }
 
+  if (onlyIfAny && receipts.length === 0) return null;
   return (
     <nav aria-label={t('v2.abonnement.receipt.section.title')}>
       <h2 className={cardTitle}>{t('v2.abonnement.receipt.section.title')}</h2>
@@ -136,8 +143,8 @@ function ReceiptsPanel({ client }: { readonly client: BillingClient }) {
 }
 
 // "Tes reçus" payment history; gated like the abonnement surfaces (cosmetic — server enforces, ADR-0078).
-export function ReceiptsSection({ client }: { readonly client: BillingClient }) {
+export function ReceiptsSection(props: ReceiptsSectionProps) {
   const gate = useBillingGate();
   if (gate !== 'allowed') return null;
-  return <ReceiptsPanel client={client} />;
+  return <ReceiptsPanel {...props} />;
 }

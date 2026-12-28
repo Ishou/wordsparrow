@@ -259,6 +259,25 @@ describe('AbonnementScreen', () => {
     expect(screen.queryByRole('button', { name: /S’abonner/ })).toBeNull();
   });
 
+  it('keeps the past receipts of a former subscriber under the offer', async () => {
+    const receipt = { paidAt: '2026-05-01T00:00:00Z', amountMinorUnits: 200, currency: 'EUR', status: 'paid' };
+    routeContext = { billingClient: fakeBillingClient({ listReceipts: vi.fn().mockResolvedValue({ receipts: [receipt], nextCursor: null }) }) };
+    render(<AbonnementScreen />, { wrapper: withAuth(ELIGIBLE) });
+
+    expect(await screen.findByRole('navigation', { name: 'Tes reçus' })).toHaveTextContent('1 mai 2026');
+    expect(screen.getByRole('button', { name: /S’abonner/ })).toBeInTheDocument();
+  });
+
+  it('says nothing about receipts to a player who never paid', async () => {
+    const listReceipts = vi.fn().mockResolvedValue({ receipts: [], nextCursor: null });
+    routeContext = { billingClient: fakeBillingClient({ listReceipts }) };
+    render(<AbonnementScreen />, { wrapper: withAuth(ELIGIBLE) });
+
+    await waitFor(() => expect(listReceipts).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.queryByRole('navigation', { name: 'Tes reçus' })).toBeNull();
+  });
+
   it('renders the offer with a sign-in CTA for an anonymous visitor', async () => {
     routeContext = { billingClient: fakeBillingClient() };
     render(<AbonnementScreen />, { wrapper: withAuth(null) });
