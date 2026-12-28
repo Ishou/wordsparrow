@@ -134,6 +134,38 @@ Considered:
 - **A zone-level response header rule in Terraform.** It would leave previews
   uncovered and could not be tested before deploy.
 
+## Amendment (2026-12-28): a deploy never takes files away from a page
+
+A deploy swaps the whole site: the files of the version before are gone at once,
+and the new version reaches Cloudflare's servers one after the other. A page and
+its stylesheet can then come from two versions, and the stylesheet is a 404. The
+reloads of ADR-0026 shorten this, but a player can still meet a bare page when it
+lasts longer than they do.
+
+A push to `main` therefore deploys twice:
+
+1. **The pages now online, plus the new assets.** The new files reach every
+   server while no page names them yet. The workflow then waits 60 seconds.
+2. **The new pages, plus the assets they replace.** An open tab, or a server still
+   on the old page, keeps finding its files. They stay 3 days after their
+   replacement (`scripts/spread-deploy.ts`), without source maps.
+
+- **The site online comes from the `live-site` artifact** of the last main deploy,
+  kept 14 days; the daily deploy renews it. Without it, the deploy goes out in one
+  step.
+- **Replaced assets get no immutable rule**, so the 100-rule limit only counts the
+  files of the build.
+- **The service worker still stores one version only**: its list is written at build
+  time, before replaced assets are added.
+- A main deploy takes about 70 seconds more.
+
+Considered:
+
+- **Cloudflare gradual deployments with version affinity.** It ties a visitor to a
+  version, but the old files are still gone at the end, and it needs a zone rule.
+- **The stylesheet inside each page.** It would repeat it in every prerendered page
+  and leave the entry script exposed.
+
 ## Consequences
 
 ### Easier
