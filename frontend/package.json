@@ -16,6 +16,7 @@
     "test:post-build": "vitest run seo-prerender-output theme-output static-hosting-output",
     "test:watch": "vitest",
     "e2e": "playwright test",
+    "personas": "playwright test --config playwright.personas.config.ts",
     "a11y": "playwright test e2e/a11y.spec.ts",
     "lhci": "lhci autorun",
     "typecheck": "pnpm panda:codegen && tsc -b",

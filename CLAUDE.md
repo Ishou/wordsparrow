@@ -63,6 +63,7 @@ pnpm dev          # Vite + Panda codegen
 pnpm test         # vitest
 pnpm e2e          # Playwright
 pnpm a11y         # axe-core via Playwright (ADR-0050 a11y baseline)
+pnpm personas     # screenshots of a screen as each player of docs/design/personas.md
 pnpm typecheck    # tsc -b (panda codegen runs first)
 pnpm api:check    # regenerate OpenAPI types and fail on drift — run after schema edits
 ```
@@ -227,6 +228,12 @@ Full rationale is in MANIFESTO.md.
   has pre-existing legitimate multi-line blocks (ASCII diagrams,
   non-obvious CSS reasoning, fixture audits) — leave those alone
   unless you're already editing the surrounding code.
+- **Design for the seven players, not for a full account.** Before proposing or
+  changing a screen, read [`docs/design/personas.md`](./docs/design/personas.md),
+  name the screen's main player, and look at it as each of the seven with
+  `pnpm personas`. A proposal shows at least `beginner` and the main player.
+  **Tell** you're about to make this mistake: your mockup has a full history,
+  several games and no lock on it.
 - **Migrations are expand-and-contract**, backward-compatible.
 - **Feature flags** deploy dark, release bright; flags carry expiry
   dates.
