@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Lightbulb, MagnifyingGlass, Trophy } from '@phosphor-icons/react';
-import { useNavigate } from '@tanstack/react-router';
 import { css, cx } from 'styled-system/css';
 import type { ProgressSyncService } from '@/application/progress';
 import type { Position, Puzzle } from '@/domain';
@@ -26,11 +25,9 @@ import { useGridVerification } from '@/ui/components/grid/useGridVerification';
 import { ACTIVE_ASSIST_MODE } from '@/ui/components/grid/assistMode';
 import { formatMmSs } from '@/ui/components/grid/AssistCooldown';
 import { useAssistGate } from '@/ui/components/auth';
-import { useSubscriber } from '@/ui/components/billing';
-import { dayMonthFr, isoUtcDate } from '@/ui/v2/dailyCalendarModel';
+import { isoUtcDate } from '@/ui/v2/dailyCalendarModel';
 import { WinScreen } from './WinScreen';
 import { useStoredProgress } from './useStoredProgress';
-import { useNextDaily } from './useNextDaily';
 import { useWordConfirmation } from './useWordConfirmation';
 import { useSoloGridAnalytics } from './useSoloGridAnalytics';
 import { useGridSounds } from './useGridSounds';
@@ -84,7 +81,6 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   // Resume from the persisted elapsed time (synced across devices via the progress blob) instead of restarting at 0.
   const [seconds, setSeconds] = useState(() => soloEntriesStore.loadElapsed(puzzle.id));
   const [winDismissed, setWinDismissed] = useState(false);
-  const navigate = useNavigate();
   const goBack = useGoBack();
   // Read once: midnight must not rename an open grid.
   const [title] = useState(() => (puzzle.custom ? `${puzzle.width} × ${puzzle.height}` : dayTitle(date ?? isoUtcDate(new Date()))));
@@ -367,21 +363,10 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
     [nav, playBackspace, advance],
   );
 
-  // userActedRef gates out the mount-time validation of persisted entries, so reviewing a done grid never celebrates.
+  // userActedRef gates out the mount-time validation of persisted entries, so reviewing a done grid is not counted as finishing it.
   useEffect(() => {
     if (won && userActedRef.current) setWonLive(true);
   }, [won]);
-
-  const daily = useNextDaily({
-    puzzleId: puzzle.id,
-    finished: wonLive && !puzzle.custom,
-    isSubscriber: useSubscriber(),
-    puzzleRepository,
-    soloEntriesStore,
-  });
-  const nextDate = daily.next?.date;
-  const handleNext = () =>
-    void (puzzle.custom ? navigate({ to: '/sur-mesure' }) : nextDate === undefined ? navigate({ to: '/grilles' }) : navigate({ to: '/play', search: { date: nextDate } }));
 
   // Desktop only: touch devices pop the native keyboard on programmatic focus despite inputMode="none".
   const didAutoFocusRef = useRef(false);
@@ -512,7 +497,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
       }
       keys={
         won ? (
-          <Button variant="secondary" className={resultsBtn} onClick={() => { setWonLive(true); setWinDismissed(false); }}>
+          <Button variant="secondary" className={resultsBtn} onClick={() => setWinDismissed(false)}>
             <Trophy aria-hidden="true" weight="fill" />
             {t('play.results.cta')}
           </Button>
@@ -542,20 +527,13 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
         />
       }
       over={
-        wonLive && !winDismissed ? (
+        won && !winDismissed ? (
           <WinScreen
-            time={timeLabel}
-            nextLabel={puzzle.custom ? t('play.win.newCustom') : nextDate === undefined ? t('play.win.browse') : t('play.win.next', { date: dayMonthFr(nextDate) })}
-            onNext={handleNext}
-            share={
-              daily.date === null
-                ? undefined
-                : {
-                    url: `${window.location.origin}/play?date=${daily.date}`,
-                    text: t('play.win.share.text', { date: dayMonthFr(daily.date), time: timeLabel }),
-                  }
-            }
-            showTomorrow={!puzzle.custom}
+            puzzle={puzzle}
+            seconds={seconds}
+            celebrate={userActedRef.current}
+            puzzleRepository={puzzleRepository}
+            soloEntriesStore={soloEntriesStore}
             onReplay={handleReplay}
             onDismiss={() => setWinDismissed(true)}
           />

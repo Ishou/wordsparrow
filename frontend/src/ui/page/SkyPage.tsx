@@ -20,6 +20,8 @@ const page = css({
 });
 const column = css({ position: 'relative', width: '100%', maxWidth: '600px', marginInline: 'auto', paddingInline: '20px' });
 const body = css({ position: 'absolute', top: 'calc(env(safe-area-inset-top) + 1px)', right: '3px', width: '98px', height: '98px' });
+// The sun leaves with the page: under the veil of the bar, it would blur as soon as the page moves.
+const overVeil = css({ zIndex: 11, pointerEvents: 'none' });
 const stars = css({ position: 'absolute', top: 0, left: 0, width: '100%', height: '120px' });
 const bar = css({ top: '-10px', paddingTop: 'calc(env(safe-area-inset-top) + 20px)', paddingBottom: '8px' });
 const row = css({ display: 'flex', alignItems: 'center', gap: '12px', minHeight: '44px' });
@@ -36,24 +38,27 @@ const heading = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '29px', font
 const STARS = [['38%', 14, 1.4], ['59%', 9, 2], ['67%', 30, 1.4], ['73%', 64, 2], ['49%', 71, 1.4], ['95%', 24, 1.4], ['4%', 90, 1.4]] as const;
 
 /** A page away from the home: a strip of sky, a way back and a title. */
-export function SkyPage({ title, backTo, wide = false, children }: {
+export function SkyPage({ title, backTo, wide = false, inDialog = false, children }: {
   /** Absent where the page's own content holds the title. */
   readonly title?: string;
   /** Two columns on a computer, with the logo beside the way back. */
   readonly wide?: boolean;
+  /** The screen under it already holds the page's landmark. */
+  readonly inDialog?: boolean;
   readonly backTo: LinkProps['to'];
   readonly children: ReactNode;
 }) {
   const { scrolled, onScroll } = useScrolled();
+  const Scroller = inDialog ? 'div' : 'main';
   return (
     <div className={shell} lang="fr">
-      <SkipLink />
-      <main id="main-content" tabIndex={-1} className={scroller} onScroll={onScroll}>
+      {inDialog ? null : <SkipLink />}
+      <Scroller {...(inDialog ? {} : { id: 'main-content', tabIndex: -1 })} className={scroller} onScroll={onScroll}>
         <div className={page}>
           <svg className={cx(stars, nightOnly)} aria-hidden="true">
             {STARS.map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r} fill="#E9E2BD" />)}
           </svg>
-          <div className={cx(column, wide && wideColumn)}><SkyBody now={new Date()} className={body} /></div>
+          <div className={cx(column, wide && wideColumn, overVeil)}><SkyBody now={new Date()} className={body} /></div>
           <header className={cx(floatingBar, bar, title === undefined ? underBack : underTitle)} data-scrolled={scrolled}>
             <div className={cx(column, wide && wideColumn, row, besideBody)}>
               <BackLink to={backTo} className={cx(roundButton, floatingItem, focusable)}>
@@ -68,7 +73,7 @@ export function SkyPage({ title, backTo, wide = false, children }: {
             {children}
           </div>
         </div>
-      </main>
+      </Scroller>
     </div>
   );
 }

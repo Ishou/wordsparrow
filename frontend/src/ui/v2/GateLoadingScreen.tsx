@@ -10,7 +10,7 @@ const card = cx(plainCard, css({ marginTop: '26px', padding: '18px', fontSize: '
 export function GateLoadingScreen({ backTo = '/reglages' }: { readonly backTo?: LinkProps['to'] } = {}) {
   return (
     <SkyPage backTo={backTo}>
-      <p className={card} role="status">{t('common.loading')}</p>
+      <p className={card} data-live role="status">{t('common.loading')}</p>
     </SkyPage>
   );
 }
