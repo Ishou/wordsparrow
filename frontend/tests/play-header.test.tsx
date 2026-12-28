@@ -11,7 +11,7 @@ async function open() {
   const rootRoute = createRootRoute({
     component: () => (
       <main>
-        <PlayHeader title="Dimanche 27" progress={52} time={<TimeLabel label="08:42" />} onBack={onBack} soundStore={soundStore} />
+        <PlayHeader title="Dimanche 27" progress={52} time={<TimeLabel label="08:42" />} onBack={onBack} soundStore={soundStore} onReport={vi.fn()} />
         <input aria-label="Case" data-cell-kind="letter" />
       </main>
     ),
@@ -32,7 +32,7 @@ describe('PlayHeader', () => {
     await expectAxeClean(container);
   });
 
-  it('keeps sounds and help in the menu, and gives the cell its cursor back', async () => {
+  it('keeps sounds, the report and help in the menu, and gives the cell its cursor back', async () => {
     const { soundStore } = await open();
     const cell = screen.getByRole('textbox', { name: 'Case' });
     cell.focus();
@@ -42,6 +42,7 @@ describe('PlayHeader', () => {
     fireEvent.click(await screen.findByRole('switch', { name: 'Sons' }));
     await waitFor(() => expect(soundStore.set).toHaveBeenCalledWith(false));
     expect(screen.getByRole('link', { name: 'Aide' })).toHaveAttribute('href', '/aide');
+    expect(screen.getByRole('button', { name: /^Signaler/ })).toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole('dialog', { name: 'Options de la grille' }), { key: 'Escape' });
     await waitFor(() => expect(cell).toHaveFocus());
   });

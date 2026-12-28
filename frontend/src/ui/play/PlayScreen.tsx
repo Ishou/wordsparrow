@@ -129,6 +129,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   }, []);
 
   const isDesktop = useIsDesktop();
+  const [reporting, setReporting] = useState(false);
 
   // Persisted letters: seed the uncontrolled inputs and the auto-validation rehydration.
   const initialEntries = useMemo(() => soloEntriesStore.load(puzzle.id), [soloEntriesStore, puzzle.id]);
@@ -480,7 +481,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   return (
     <AppShell
       variant="overlay"
-      topBar={<PlayHeader title={title} progress={progress} time={<TimeLabel label={timeLabel} />} onBack={goBack} soundStore={soundStore} />}
+      topBar={<PlayHeader title={title} progress={progress} time={<TimeLabel label={timeLabel} />} onBack={goBack} soundStore={soundStore} onReport={surveyClient && displayClue ? () => setReporting(true) : undefined} />}
       bottomBar={
         <div className={bottomBar} ref={bottomRef}>
           <div className={railWrap}>
@@ -520,16 +521,6 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
                 onNext={() => stepClue(1)}
                 onZoomIn={() => boardRef.current?.panZoom?.zoomIn()}
                 onZoomOut={() => boardRef.current?.panZoom?.zoomOut()}
-                report={
-                  surveyClient ? (
-                    <ReportClueSheet
-                      surveyClient={surveyClient}
-                      surface={reportSurface}
-                      clueText={displayClue.text}
-                      puzzleId={puzzle.id}
-                    />
-                  ) : undefined
-                }
                 trailing={
                   won ? undefined : ACTIVE_ASSIST_MODE === 'verify' ? (
                     <span className={hintTrailing}>
@@ -605,6 +596,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
         </div>
       }
     >
+      {surveyClient && displayClue ? <ReportClueSheet open={reporting} onOpenChange={setReporting} surveyClient={surveyClient} surface={reportSurface} clueText={displayClue.text} puzzleId={puzzle.id} /> : null}
       <PuzzleBoard
         ref={boardRef}
         puzzle={puzzle}

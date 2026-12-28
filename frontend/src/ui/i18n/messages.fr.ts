@@ -109,6 +109,7 @@ export const fr = {
   'play.aria.progress': 'Avancement',
   'play.menu': 'Options de la grille',
   'play.menu.help': 'Aide',
+  'play.menu.report.sub': 'La définition affichée',
   'play.hint.aria.remaining': 'Indice — {{remaining}} restants',
   'play.hint.label': 'Indice · {{remaining}}',
   'play.verify.label': 'Vérifier',
