@@ -1,6 +1,5 @@
 import {
   forwardRef,
-  useCallback,
   useEffect,
   useId,
   useImperativeHandle,
@@ -12,7 +11,7 @@ import {
 } from 'react';
 import { css, cx } from 'styled-system/css';
 import type { Cell as DomainCell, Position, Puzzle } from '@/domain';
-import { Cell, DefCell, type CellState } from '@/design-system';
+import { Cell, DefCell, type AnswerDirection, type CellState } from '@/design-system';
 import { seatColorVars } from '@/ui/lib/playerColor';
 import { type CellHighlight, type GridNavigation } from './useGridNavigation';
 import { t } from '@/ui/i18n';
@@ -26,14 +25,14 @@ import { SeparatorOverlay } from './SeparatorOverlay';
 const boardWrap = css({ position: 'relative', width: 'max-content' });
 const srOnly = css({ srOnly: true });
 const boardGrid = css({ display: 'grid', position: 'relative', zIndex: 1 });
-const spacer = css({ borderRadius: '9px' });
+const spacer = css({ borderRadius: '8px' });
 
 // Keycap (state visuals) + transparent uncontrolled input on top; cell values in the DOM (ADR-0002 §4).
 const cellWrap = css({ position: 'relative', cursor: 'pointer' });
 // Sakura halo bloomed around a freshly-solved word's cells during the solve beat.
 const cellGlow = css({ borderRadius: '13px', zIndex: 1, animation: 'wsSolveGlow 0.45s ease-out both' });
 // Discreet "checking with the server" ring on a completed word awaiting its verdict; outline (not box-shadow) so it never clobbers the cell's state ring.
-const cellValidating = css({ borderRadius: '9px', outline: '2px solid', outlineOffset: '-2px', animation: 'wsValidating 1.1s ease-in-out infinite' });
+const cellValidating = css({ borderRadius: '8px', outline: '2px solid', outlineOffset: '-2px', animation: 'wsValidating 1.1s ease-in-out infinite' });
 // Quick rotational wobble on a completed-but-wrong word's cells ("not quite"); reduced motion swaps to a static outline (ADR-0050).
 const cellShake = css({
   zIndex: 1,
@@ -54,21 +53,22 @@ const letterInput = css({
   border: 'none',
   outline: 'none',
   background: 'transparent',
-  padding: 0,
+  // Centres the letter on the face, above the edge.
+  padding: '0 0 2px',
   margin: 0,
   textAlign: 'center',
-  fontFamily: 'wsMono',
+  fontFamily: 'wsDisplay',
   fontWeight: 'semibold',
-  fontSize: '1.5em',
+  fontSize: '1.95em',
   caretColor: 'transparent',
-  borderRadius: '9px',
+  borderRadius: '8px',
   cursor: 'pointer',
   '&::-webkit-search-cancel-button, &::-webkit-search-decoration': { WebkitAppearance: 'none', display: 'none' },
   '&::selection': { background: 'transparent' },
   '&:read-only': { cursor: 'default' },
 });
 // Exclusive classes: two `color` utilities on one element would race on stylesheet order.
-const letterInputIdle = css({ color: 'ws.khaki', _dark: { color: 'ws.text' } });
+const letterInputIdle = css({ color: 'ws.text' });
 const letterInputOnActive = css({ color: 'ws.onAction' });
 const letterInputOnSeat = css({ color: 'ws.onSeat' });
 
@@ -87,6 +87,7 @@ function LetterSlot({
   celebrateDelay,
   rejectShake,
   seat,
+  arrows,
 }: {
   readonly row: number;
   readonly col: number;
@@ -107,6 +108,7 @@ function LetterSlot({
   readonly celebrateDelay?: number;
   // true while this cell's word wobbles after a wrong completion.
   readonly rejectShake?: boolean;
+  readonly arrows?: readonly AnswerDirection[];
 }) {
   // Live per-cell mirror (not the frozen `entry` seed prop) — updates the tier as the player types. Callers must seed the mirror at mount for resumed cells (see LiveCoopScreen/PlayScreen's rejoin-resync effect).
   const liveEntry = nav.getEntryAt(row, col);
@@ -134,7 +136,7 @@ function LetterSlot({
       onClick={nav.handleClick}
       onMouseDown={(e) => e.preventDefault()}
     >
-      <Cell state={state} solveDelay={solveDelay} tinted={tinted} selected={highlight.focused || highlight.currentWord} />
+      <Cell state={state} solveDelay={solveDelay} tinted={tinted} selected={highlight.focused || highlight.currentWord} arrows={arrows} />
       <input
         ref={nav.registerCellRef}
         {...GRID_INPUT_GUARDS}
@@ -159,8 +161,6 @@ function LetterSlot({
 export interface PuzzleBoardHandle {
   // From the whole grid to a close view of this cell, or back.
   readonly toggleZoom: (cell: Position) => void;
-  // Aborts an in-flight solve beat — a user tap / rail step during the beat skips it.
-  readonly cancelBeat: () => void;
 }
 
 export interface PuzzleBoardProps {
@@ -192,7 +192,9 @@ export interface PuzzleBoardProps {
   readonly onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void;
   // Guards against celebrating async-restored cells on mount (solo resume); omit to always celebrate.
   readonly celebrateGuard?: () => boolean;
-  // Called after the solve-beat halo completes; solo uses it to advance to the next word.
+  // Coop: the locked cells this player completed, the only ones to vibrate; omit when every word is the player's own.
+  readonly ownLocks?: ReadonlySet<string>;
+  // Called after the solve-beat halo completes.
   readonly onBeatComplete?: (positions: ReadonlyArray<Position>) => void;
   // Overlay rendered over the board grid inside the same pan/zoom stage (coop presence).
   readonly overlay?: ReactNode;
@@ -217,6 +219,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     onWholeChange,
     onKeyDown,
     celebrateGuard,
+    ownLocks,
     onBeatComplete,
     overlay,
   },
@@ -235,7 +238,18 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     return m;
   }, [puzzle]);
 
-  // Solve beat: sakura halo + flatten ripple + haptic when cells newly validate; interruptible; reduced-motion skips the visuals.
+  const arrowsAt = useMemo(() => {
+    const m = new Map<string, AnswerDirection[]>();
+    for (const { cells, clue } of nav.allClues) {
+      const first = cells[0]?.position;
+      if (!first) continue;
+      const key = posKey(first.row, first.col);
+      m.set(key, [...(m.get(key) ?? []), clue.arrow]);
+    }
+    return m;
+  }, [nav.allClues]);
+
+  // Solve beat: sakura halo + flatten ripple + haptic when cells newly validate; reduced-motion skips the visuals.
   const [celebrating, setCelebrating] = useState<ReadonlyMap<string, number>>(() => new Map());
   const [solveDelays, setSolveDelays] = useState<ReadonlyMap<string, number>>(() => new Map());
   const solveBeatRef = useRef<number | null>(null);
@@ -248,12 +262,8 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
   const celebrateGuardRef = useRef(celebrateGuard);
   celebrateGuardRef.current = celebrateGuard;
 
-  const cancelBeat = useCallback(() => {
-    if (solveBeatRef.current === null) return;
-    window.clearTimeout(solveBeatRef.current);
-    solveBeatRef.current = null;
-    setCelebrating(new Map());
-  }, []);
+  const ownLocksRef = useRef(ownLocks);
+  ownLocksRef.current = ownLocks;
 
   useEffect(() => () => {
     if (solveBeatRef.current) window.clearTimeout(solveBeatRef.current);
@@ -285,7 +295,8 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
       const [r, c] = k.split(',').map(Number);
       return { row: r, col: c };
     });
-    if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(14);
+    const own = ownLocksRef.current;
+    if ((!own || added.some((k) => own.has(k))) && typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(14);
     // Flatten ripple: drop the keycaps on the shared accelerando cadence (solvePulse.ts),
     // locked to the audio pulse, then clear.
     const delays = solvePulseCellDelaysMs(added.length);
@@ -313,8 +324,8 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
 
   useImperativeHandle(
     ref,
-    () => ({ toggleZoom: ({ row, col }) => pzRef.current?.toggle(col * STRIDE + CELL / 2, row * STRIDE + CELL / 2), cancelBeat }),
-    [cancelBeat],
+    () => ({ toggleZoom: ({ row, col }) => pzRef.current?.toggle(col * STRIDE + CELL / 2, row * STRIDE + CELL / 2) }),
+    [],
   );
 
   return (
@@ -340,14 +351,13 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
             const cell = byPos.get(posKey(row, col));
             if (cell?.kind === 'definition') {
               const sorted = [...cell.clues].sort((x, y) => Number(!exitsRight(x.arrow)) - Number(!exitsRight(y.arrow)));
-              const active = nav.highlightFor({ row, col }).currentArrow !== null;
+              const { currentArrow } = nav.highlightFor({ row, col });
               return (
                 <DefCell
                   key={i}
                   clues={sorted.map((c) => c.text)}
-                  arrows={sorted.map((c) => c.arrow)}
                   compoundClues={sorted.map((c) => (c.separators?.length ?? 0) > 0)}
-                  active={active}
+                  activeClue={currentArrow === null ? undefined : sorted.findIndex((c) => c.arrow === currentArrow)}
                   validated={solvedDefCells?.has(posKey(row, col))}
                   onClick={() => nav.handleDefinitionClick({ row, col })}
                 />
@@ -371,6 +381,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
                   celebrateDelay={celebrating.get(k)}
                   rejectShake={rejectingPositions?.has(k)}
                   seat={seatAt?.get(k)}
+                  arrows={arrowsAt.get(k)}
                 />
               );
             }

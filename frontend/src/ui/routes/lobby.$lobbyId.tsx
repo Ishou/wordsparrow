@@ -19,6 +19,7 @@ import { useAnnouncer } from '@/ui/components/a11y/Announcer';
 import { playingWith } from '@/ui/grids/gamesModel';
 import { PlayWaiting } from '@/ui/play/PlayWaiting';
 import { SalonScreen } from '@/ui/v2/multiplayer/SalonScreen';
+import { loadClueFont } from '@/ui/components/grid/loadClueFont';
 import { LiveCoopScreen } from '@/ui/v2/multiplayer/LiveCoopScreen';
 import { useCoopWinCue } from '@/ui/v2/multiplayer/useCoopWinCue';
 import { ResultatsScreen } from '@/ui/v2/multiplayer/ResultatsScreen';
@@ -275,9 +276,11 @@ export const Route = createRoute({
   // `blocking` staleReloadMode: on re-entry the router must re-fetch and show the pendingComponent, not paint a cached WAITING snapshot before revalidating to IN_PROGRESS (resume flash).
   loader: {
     staleReloadMode: 'blocking',
-    handler: ({ context, params }): Promise<Lobby> =>
+    handler: ({ context, params }): Promise<Lobby> => {
+      loadClueFont();
       // Asserted non-null: registered only when the multiplayer flag is on, so the composition root guarantees `lobbyClient`.
-      context.lobbyClient!.getLobby(params.lobbyId as LobbyId),
+      return context.lobbyClient!.getLobby(params.lobbyId as LobbyId);
+    },
   },
   component: V2LobbyPage,
   pendingComponent: () => <PlayWaiting text={t('route.lobby.placeholder.loading')} />,

@@ -54,15 +54,6 @@ export function AProposScreen() {
           >
             Nunito
           </a>
-          {', '}
-          <a
-           
-            href="https://fonts.google.com/specimen/Hanken+Grotesk"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Hanken Grotesk
-          </a>
           {t('v2.apropos.letters.p2.et')}
           <a
            

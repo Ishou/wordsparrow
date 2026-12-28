@@ -9,13 +9,13 @@ import { useAdvanceOnValidation } from '@/ui/components/grid/useAdvanceOnValidat
 
 const L = (row: number, col: number): Cell => ({ kind: 'letter', position: { row, col }, entry: '' });
 
-// Two stacked across words: A = (0,1)(0,2), B = (1,1)(1,2).
+// Three stacked across words: A = (0,1)(0,2), B = (1,1)(1,2), C = (2,1)(2,2).
 const PUZZLE: Puzzle = {
   id: 'test',
   title: 'test',
   language: 'fr',
   width: 3,
-  height: 2,
+  height: 3,
   hintsAllowed: 0,
   hintsRemaining: 0,
   cells: [
@@ -25,18 +25,23 @@ const PUZZLE: Puzzle = {
     { kind: 'definition', position: { row: 1, col: 0 }, clues: [{ text: 'mot-B', arrow: 'right' }] },
     L(1, 1),
     L(1, 2),
+    { kind: 'definition', position: { row: 2, col: 0 }, clues: [{ text: 'mot-C', arrow: 'right' }] },
+    L(2, 1),
+    L(2, 2),
   ],
 };
 
 const WORD_A = [posKey(0, 1), posKey(0, 2)];
+const WORD_B = [posKey(1, 1), posKey(1, 2)];
 
 interface Handles {
   readonly validate: (keys: string[]) => void;
   readonly runBeat: () => void;
+  readonly markJump: (dir: 1 | -1) => void;
 }
 
 // Real nav + DOM inputs; validatedPositions driven imperatively; board beat simulated via onBeatComplete.
-function Harness({ completed = false, onReady }: { completed?: boolean; onReady: (h: Handles) => void }) {
+function Harness({ completed = false, ownLocks, onReady }: { completed?: boolean; ownLocks?: ReadonlySet<string>; onReady: (h: Handles) => void }) {
   const [validated, setValidated] = useState<ReadonlySet<string>>(() => new Set());
   const nav = useGridNavigation(PUZZLE, {
     isCellValidated: (row, col) => validated.has(posKey(row, col)),
@@ -47,10 +52,12 @@ function Harness({ completed = false, onReady }: { completed?: boolean; onReady:
     validatedPositions: validated,
     currentClue: nav.currentClue,
     completed,
+    ownLocks,
   });
   onReady({
     validate: (keys) => act(() => setValidated((prev) => new Set([...prev, ...keys]))),
     runBeat: () => act(() => advance.onBeatComplete()),
+    markJump: advance.markJump,
   });
   const letters = PUZZLE.cells.filter((c) => c.kind === 'letter');
   return (
@@ -75,31 +82,77 @@ function Harness({ completed = false, onReady }: { completed?: boolean; onReady:
 const inputAt = (root: HTMLElement, row: number, col: number) =>
   root.querySelector<HTMLInputElement>(`[data-cell-kind="letter"][data-row="${row}"][data-col="${col}"]`);
 
-function renderHarness(completed = false) {
+function renderHarness(completed = false, ownLocks?: ReadonlySet<string>) {
   let handles!: Handles;
   const { container } = render(
     <AnnouncerProvider>
-      <Harness completed={completed} onReady={(h) => { handles = h; }} />
+      <Harness completed={completed} ownLocks={ownLocks} onReady={(h) => { handles = h; }} />
     </AnnouncerProvider>,
   );
   return { container, ...handles };
 }
 
 describe('useAdvanceOnValidation', () => {
-  it('advances to the next clue after the focused word fully validates (post-beat)', () => {
+  it('advances to the next clue as soon as the focused word validates, without waiting for the solve beat', () => {
     const { container, validate, runBeat } = renderHarness();
-    // Focus the last cell of word A, then validate the whole word this tick.
-    const lastA = inputAt(container, 0, 2)!;
-    act(() => lastA.focus());
-    expect(document.activeElement).toBe(lastA);
+    act(() => inputAt(container, 0, 2)!.focus());
 
     validate(WORD_A);
-    // Celebration is queued: focus has NOT advanced until the board's beat completes.
-    expect(document.activeElement).toBe(lastA);
+    expect(document.activeElement).toBe(inputAt(container, 1, 1));
 
     runBeat();
-    // After the beat the cursor jumps to word B's first cell (1,1).
     expect(document.activeElement).toBe(inputAt(container, 1, 1));
+  });
+
+  it('advances backwards after Shift+Tab', () => {
+    const { container, validate, markJump } = renderHarness();
+    markJump(-1);
+    act(() => inputAt(container, 2, 1)!.focus());
+    act(() => inputAt(container, 2, 2)!.focus());
+
+    validate([posKey(2, 1), posKey(2, 2)]);
+    expect(document.activeElement).toBe(inputAt(container, 1, 1));
+  });
+
+  it('goes past the next word when it validates at the same time', () => {
+    const { container, validate } = renderHarness();
+    act(() => inputAt(container, 0, 2)!.focus());
+
+    validate([...WORD_A, ...WORD_B]);
+    expect(document.activeElement).toBe(inputAt(container, 2, 1));
+  });
+
+  it('leaves the player where they went when the validation comes late', () => {
+    const { container, validate, runBeat } = renderHarness();
+    act(() => inputAt(container, 0, 2)!.focus());
+    act(() => inputAt(container, 2, 2)!.focus());
+
+    validate(WORD_A);
+    runBeat();
+    expect(document.activeElement).toBe(inputAt(container, 2, 2));
+  });
+
+  it('keeps the cursor on a cell that a crossing word locks under it', () => {
+    const { container, validate, runBeat } = renderHarness();
+    act(() => inputAt(container, 0, 1)!.focus());
+
+    validate([posKey(0, 1)]);
+    runBeat();
+    expect(document.activeElement).toBe(inputAt(container, 0, 1));
+  });
+
+  it("waits for the beat when another player completes the focused word, and forgets it if the player moves", () => {
+    const { container, validate, runBeat } = renderHarness(false, new Set());
+    act(() => inputAt(container, 0, 2)!.focus());
+    validate(WORD_A);
+    expect(document.activeElement).toBe(inputAt(container, 0, 2));
+    runBeat();
+    expect(document.activeElement).toBe(inputAt(container, 1, 1));
+
+    validate(WORD_B);
+    act(() => inputAt(container, 2, 2)!.focus());
+    runBeat();
+    expect(document.activeElement).toBe(inputAt(container, 2, 2));
   });
 
   it('does NOT advance when only part of the word has validated', () => {
@@ -127,6 +180,16 @@ describe('useAdvanceOnValidation', () => {
     // Focus must STAY on the tapped validated word so its clue can be reported —
     // the firewall must not bounce the cursor to the next unsolved word.
     expect(document.activeElement).toBe(firstA);
+  });
+
+  it('stays on the last word when it locks before the game is declared over', () => {
+    const { container, validate } = renderHarness();
+    validate([...WORD_A, ...WORD_B]);
+    act(() => inputAt(container, 2, 1)!.focus());
+    act(() => inputAt(container, 2, 2)!.focus());
+
+    validate([posKey(2, 1), posKey(2, 2)]);
+    expect(document.activeElement).toBe(inputAt(container, 2, 2));
   });
 
   it('suppresses advancing once the whole grid is completed', () => {
