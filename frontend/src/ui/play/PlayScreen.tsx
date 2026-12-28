@@ -13,8 +13,9 @@ import type { SkipFilledStore } from '@/application/session/SkipFilledStore';
 import { Button } from '@/design-system';
 import { t } from '@/ui/i18n';
 import { useGridNavigation, type Direction } from '@/ui/components/grid/useGridNavigation';
-import { orderClues } from '@/ui/components/grid/orderClues';
+import { openingClue, orderClues } from '@/ui/components/grid/orderClues';
 import { posKey } from '@/ui/components/grid/playLayout';
+import type { BoardView } from './PanZoom';
 import { PuzzleBoard, type PuzzleBoardHandle } from '@/ui/components/grid/PuzzleBoard';
 import { useAdvanceOnValidation, inputAt } from '@/ui/components/grid/useAdvanceOnValidation';
 import { useTypingAhead, type NoteRefused } from '@/ui/components/grid/useTypingAhead';
@@ -91,7 +92,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   // Pre-emptive blur on hide so reopening the PWA doesn't re-pop the OS keyboard (inputMode="none" is ignored on resume).
   useResumeBlurOnPwa(touchPrimary);
   const isDesktop = useIsDesktop();
-  const [whole, setWhole] = useState(true);
+  const [view, setView] = useState<BoardView>({ whole: false, single: false, far: false });
 
   // Persisted letters: seed the uncontrolled inputs and the auto-validation rehydration.
   const initialEntries = useMemo(() => soloEntriesStore.load(puzzle.id), [soloEntriesStore, puzzle.id]);
@@ -145,6 +146,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   const handleCellChange = useCallback(
     (row: number, col: number, letter: string | null) => {
       userActedRef.current = true;
+      boardRef.current?.keepUp();
       reportPlayerAction();
       soloEntriesStore.save(puzzle.id, row, col, letter);
       checkGrid();
@@ -252,7 +254,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
       activeFocusRef.current = position;
       if (direction) activeDirectionRef.current = direction;
     },
-    // Suppress the hook's keyboard-avoidance auto-scroll — the grid never moves the view on its own.
+    // Suppress the hook's keyboard-avoidance auto-scroll — the board keeps the cell in hand in view itself.
     getZoomScale: () => 2,
     isCellValidated: (row, col) => validatedRef.current.has(posKey(row, col)),
     // Freeze input while the whole-grid verdict is in flight so a late keystroke can't overwrite the last letter or void a winning validation (ADR-0076).
@@ -319,10 +321,11 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
     return orderedClues.findIndex((c) => c.key === k);
   }, [clue, orderedClues]);
 
-  // Rail stays mounted: shows live clue on focus, last clue on blur, first unfilled on load.
+  // Rail stays mounted: shows live clue on focus, last clue on blur, where the player left off on load.
   const [lastOrdinal, setLastOrdinal] = useState(() => {
-    const i = orderedClues.findIndex((c) => c.cells.some((p) => !entryAt.has(posKey(p.row, p.col))));
-    return i < 0 ? 0 : i;
+    // The store keeps the letters in the order they were written.
+    const last = initialEntries[initialEntries.length - 1];
+    return openingClue(orderedClues, ({ row, col }) => entryAt.has(posKey(row, col)), last && { row: last.row, col: last.column });
   });
   useEffect(() => {
     if (clueOrdinal >= 0) setLastOrdinal(clueOrdinal);
@@ -365,14 +368,14 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   const didAutoFocusRef = useRef(false);
   useEffect(() => {
     if (didAutoFocusRef.current || won || !lockedLoaded || touchPrimary) return;
-    const cl = orderedClues.find((c) => c.cells.some((p) => !validatedPositions.has(posKey(p.row, p.col))));
+    const cl = [displayClue, ...orderedClues].find((c) => c?.cells.some((p) => !validatedPositions.has(posKey(p.row, p.col))));
     const target = cl?.cells.find((p) => !validatedPositions.has(posKey(p.row, p.col)));
     if (!cl || !target) return;
     didAutoFocusRef.current = true;
     inputAt(target.row, target.col)?.focus();
     // Toggle direction when the auto-focused clue is vertical (hook starts at 'across').
     if (!cl.across) nav.toggleDirection();
-  }, [orderedClues, validatedPositions, won, lockedLoaded, nav, touchPrimary]);
+  }, [displayClue, orderedClues, validatedPositions, won, lockedLoaded, nav, touchPrimary]);
 
   const timeLabel = formatClock(seconds);
 
@@ -479,7 +482,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
       report={{ client: surveyClient, surface: reportSurface, puzzleId: puzzle.id }}
       clue={displayClue ? clueCard(displayClue, nav, () => jumpToClue(-1), () => jumpToClue(1)) : undefined}
       assist={assist}
-      zoom={{ whole, onToggle: () => displayClue && boardRef.current?.toggleZoom(nav.localCursor?.position ?? displayClue.cells[0]) }}
+      zoom={view.single ? undefined : { whole: view.whole, onToggle: () => boardRef.current?.toggleZoom() }}
       messages={
         // A header-sized slot: an assist error needs action, so it takes precedence over the generic whole-grid failure.
         won ? null : assistError ? (
@@ -508,10 +511,11 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
           entryAt={entryAt}
           solvedDefCells={solvedDefCells}
           className={viewportFill}
-          padTop={isDesktop ? 6 : 14}
-          padBottom={isDesktop ? 6 : 14}
-          padX={isDesktop ? 8 : 14}
-          onWholeChange={setWhole}
+          padTop={6}
+          padBottom={isDesktop ? 6 : 8}
+          padX={isDesktop ? 8 : 4}
+          onViewChange={setView}
+          clueKey={displayClue?.key}
           edgeFade
           onKeyDown={handleKeyDown}
           celebrateGuard={() => userActedRef.current}

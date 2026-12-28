@@ -62,7 +62,7 @@ test.describe('on a phone', () => {
 
   test('every key is big enough for a thumb', async ({ page }) => {
     await openGrid(page);
-    for (const label of [...'AZERTYUIOPQSDFGHJKLMWXCVBN', 'Effacer', 'Voir la grille de près']) {
+    for (const label of [...'AZERTYUIOPQSDFGHJKLMWXCVBN', 'Effacer', 'Voir toute la grille']) {
       const { width, height } = await boxOf(key(page, label));
       expect(height, label).toBeGreaterThanOrEqual(44);
       expect(width, label).toBeGreaterThanOrEqual(24);
