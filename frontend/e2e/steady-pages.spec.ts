@@ -32,16 +32,31 @@ for (const [device, use] of [['a phone', PHONE], ['a computer', {}]] as const) {
   test.describe(`on ${device}`, () => {
     test.use(use);
 
-    for (const route of ['/reglages', '/compte', '/abonnement', '/grilles', '/grilles/multijoueur']) {
+    for (const route of ['/reglages', '/compte', '/abonnement', '/grilles', '/grilles/a-finir', '/grilles/multijoueur']) {
       test(`${route}: what arrives takes the place kept for it`, async ({ page }) => {
         await page.addInitScript(() => localStorage.setItem('wordsparrow.signedInAs', 'Mésange'));
         await become(page, PERSONAS.subscriber, 'apresMidi');
         const shifts = await slowAndWatched(page);
         await page.goto(route);
         await page.waitForTimeout(2600);
+        await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
         await settled(page);
         expect(await shifts()).toEqual([]);
       });
     }
+
+    test('/: games expected since the last visit take the place kept for them', async ({ page }) => {
+      await page.addInitScript(() => {
+        localStorage.setItem('wordsparrow.signedInAs', 'Mésange');
+        localStorage.setItem('wordsparrow.home', JSON.stringify({ games: { width: 0, rows: [60, 60], seeAll: true } }));
+      });
+      await become(page, PERSONAS.subscriber, 'apresMidi');
+      const shifts = await slowAndWatched(page);
+      await page.goto('/');
+      await expect(page.getByRole('link', { name: /^Avec Léa et Tom/ })).toBeVisible();
+      await page.waitForTimeout(1200);
+      await settled(page);
+      expect(await shifts()).toEqual([]);
+    });
   });
 }

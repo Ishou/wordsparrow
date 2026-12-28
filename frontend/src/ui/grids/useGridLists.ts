@@ -3,7 +3,9 @@ import type { CustomPuzzles, PuzzleRepository } from '@/application';
 import type { ProgressSyncService } from '@/application/progress';
 import { countFilledCells, type SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
 import { useCanSubscribe } from '@/ui/components/billing';
+import { useOptionalAuth } from '@/ui/components/auth';
 import { deriveStarted, type StartedGrid } from '@/ui/home/homeModel';
+import { useCaughtUp } from '@/ui/lib/useCaughtUp';
 import { useProgressRevision } from '@/ui/lib/useProgressRevision';
 import { deriveDayInfos, monthOf, type DayInfo } from '@/ui/v2/dailyCalendarModel';
 import { useCustomGrids } from '@/ui/v2/useCustomGrids';
@@ -28,12 +30,16 @@ export interface GridLists {
   readonly archiveLoading: boolean;
   /** True while `started` and `finished` may still grow. */
   readonly startedLoading: boolean;
+  /** True once the progress made on other devices is counted in. */
+  readonly caughtUp: boolean;
 }
 
 /** The player's daily and custom grids with the progress stored on this device. */
 export function useGridLists({ puzzleRepository, soloEntriesStore, customPuzzles, progressSyncService }: GridListsDeps): GridLists {
   const todayIso = useTodayIso();
   const canSubscribe = useCanSubscribe();
+  const auth = useOptionalAuth()?.state;
+  const caughtUp = useCaughtUp(progressSyncService, auth?.status === 'authed' ? auth.whoami.userId : null);
   const progressRevision = useProgressRevision(progressSyncService);
   const { summaries, loading: archiveLoading } = useDailyArchive(puzzleRepository, todayIso);
   const { grids: customGrids, loading: customLoading } = useCustomGrids(customPuzzles);
@@ -56,5 +62,6 @@ export function useGridLists({ puzzleRepository, soloEntriesStore, customPuzzles
     earliestMonth: monthOf(summaries.at(-1)?.date ?? todayIso),
     archiveLoading,
     startedLoading: archiveLoading || customLoading,
+    caughtUp,
   };
 }
