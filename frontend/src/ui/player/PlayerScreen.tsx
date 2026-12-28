@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useRouteContext } from '@tanstack/react-router';
-import { DownloadSimple, EnvelopeSimple, FileText, Info, LockSimple, Question, SkipForward, SpeakerHigh, Star, User } from '@phosphor-icons/react';
+import { DownloadSimple, EnvelopeSimple, FileText, Info, LockSimple, Question, SignOut, SkipForward, SpeakerHigh, Star, User } from '@phosphor-icons/react';
 import { css } from 'styled-system/css';
 import { Skeleton } from '@/design-system';
 import type { ThemePreference, ThemeStore } from '@/application/session/ThemeStore';
@@ -14,6 +14,7 @@ import { GuestCard, PlayerName } from './PlayerCard';
 import { PlayerStats } from './PlayerStats';
 import { cardTitle, settingsCard, SettingsRow } from './SettingsRow';
 import { SwitchRow } from './SwitchRow';
+import { useSignOut } from './useSignOut';
 
 const page = css({ display: 'flex', flexDirection: 'column', gap: '18px', lg: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', columnGap: '28px', rowGap: '20px', alignItems: 'start' } });
 const wide = css({ gridColumn: '1 / -1' });
@@ -35,6 +36,7 @@ function Ambience({ themeStore }: { readonly themeStore: ThemeStore }) {
 export function PlayerScreen() {
   const { state } = useAuth();
   const subscribed = useSubscriber();
+  const signOut = useSignOut();
   const { canInstall, promptInstall } = useInstallPrompt();
   const { themeStore, soundStore, skipFilledStore, puzzleRepository, soloEntriesStore, customPuzzles, progressSyncService } = useRouteContext({ from: '__root__' });
   const loading = state.status === 'loading';
@@ -57,6 +59,7 @@ export function PlayerScreen() {
           <ul className={settingsCard}>
             {name ? <SettingsRow icon={User} tone="rose" to="/compte" label={t('player.account')} sub={t('player.account.sub')} /> : null}
             <SettingsRow icon={Star} tone="or" to="/abonnement" label={t('player.subscription')} sub={subscriber === undefined && name !== null ? <Skeleton tone="onCard" width={130} height={11} radius={6} className={waiting} /> : subscriber ? t('player.subscription.manage') : t('player.subscription.offer')} />
+            {name ? <SettingsRow icon={SignOut} tone="sable" onClick={() => void signOut(false)} label={t('common.logout')} chevron={false} /> : null}
           </ul>
           <section>
             <h2 className={cardTitle}>{t('v2.reglages.title')}</h2>

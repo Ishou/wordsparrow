@@ -107,6 +107,24 @@ describe('v2 réglages screen', () => {
     expect(localStorage.getItem('wordsparrow.signedInAs')).toBe('');
   });
 
+  it('signs a player out from their page', async () => {
+    const whoami = vi.fn().mockResolvedValue({ userId: USER_ID, displayName: 'Mésange' });
+    const logout = vi.fn(async () => { whoami.mockResolvedValue(null); });
+    renderReglages(stubAuth({ whoami, logout }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Se déconnecter' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Garde ta progression' })).toBeTruthy();
+    expect(logout).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('button', { name: 'Se déconnecter' })).toBeNull();
+    expect(await screen.findByText('Déconnecté·e de cet appareil.')).toBeTruthy();
+  });
+
+  it('keeps the player signed in, and says so, when signing out fails', async () => {
+    renderReglages(stubAuth({ whoami: vi.fn().mockResolvedValue({ userId: USER_ID, displayName: 'Mésange' }), logout: vi.fn().mockRejectedValue(new Error('offline')) }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Se déconnecter' }));
+    expect(await screen.findByText('La déconnexion a échoué. Réessaie.')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Mésange' })).toBeTruthy();
+  });
+
   it('offers the ambiences as one radio group and persists a change', async () => {
     const themeStore: ThemeStore = { load: vi.fn().mockReturnValue('heure'), set: vi.fn() };
     const { container } = renderReglages(stubAuth(), themeStore);
