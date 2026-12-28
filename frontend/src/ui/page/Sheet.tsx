@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { Dialog } from '@ark-ui/react/dialog';
 import { Portal } from '@ark-ui/react/portal';
-import { css } from 'styled-system/css';
+import { css, cx } from 'styled-system/css';
+import { pastWords } from './pageStyles';
 
 const scrim = css({ position: 'fixed', inset: 0, zIndex: 1000, bg: 'ws.scrim', animation: 'wsFade 180ms ease-out', '&[data-state="closed"]': { animation: 'wsFadeOut 180ms ease-out forwards' } });
 const positioner = css({ position: 'fixed', inset: 0, zIndex: 1001, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', lg: { alignItems: 'center', padding: '24px' } });
@@ -35,7 +36,7 @@ export function Sheet({ open, onClose, title, description, children, backdropTes
             <span aria-hidden="true" className={grab} />
             <Dialog.Title className={heading}>{title}</Dialog.Title>
             <Dialog.Description className={text}>{description}</Dialog.Description>
-            <div className={content}>{children}</div>
+            <div className={cx(content, pastWords)}>{children}</div>
           </Dialog.Content>
         </Dialog.Positioner>
       </Portal>

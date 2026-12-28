@@ -10,10 +10,10 @@ import { textCard, TextSection } from './TextPage';
 
 const stack = css({ display: 'flex', flexDirection: 'column', gap: '18px' });
 const line = css({ display: 'flex', alignItems: 'center', gap: '14px', fontWeight: 'bold', lineHeight: '22px', '& + &': { marginTop: '12px' } });
-const cells = css({ display: 'flex', flex: 'none', gap: '2px' });
+const cells = css({ display: 'flex', flex: 'none', gap: '2px', marginLeft: '-1px' });
 const clue = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '46px', height: '46px', borderRadius: '8px', bg: 'ws.jadeInk', color: 'ws.onJadeInk', fontSize: '12px', fontWeight: 'black' });
 const letter = css({ display: 'flex', alignItems: 'center', width: '46px', height: '46px', paddingLeft: '3px', borderRadius: '8px', border: '1px solid token(colors.ws.line)', bg: 'ws.surfaceSoft', '& svg': { width: '19px', height: '19px' } });
-const keys = css({ display: 'grid', gridTemplateColumns: 'auto 1fr', alignItems: 'center', columnGap: '18px', rowGap: '10px', margin: 0, '& dt': { display: 'flex', alignItems: 'center', gap: '4px' }, '& dd': { margin: 0, fontWeight: 'bold' } });
+const keys = css({ display: 'grid', gridTemplateColumns: 'auto 1fr', alignItems: 'center', columnGap: '18px', rowGap: '10px', margin: 0, '& dt': { display: 'flex', alignItems: 'center', gap: '4px', marginLeft: '-1px' }, '& dd': { margin: 0, fontWeight: 'bold' } });
 const kbd = css({ minWidth: '32px', padding: '3px 9px', borderRadius: '9px', bg: 'ws.surfaceSoft', boxShadow: '0 2px 0 token(colors.ws.line)', fontFamily: 'inherit', fontSize: '14.5px', fontWeight: 'black', textAlign: 'center', whiteSpace: 'nowrap' });
 
 function Arrow({ arrow, children }: { readonly arrow: ArrowDirection; readonly children: ReactNode }) {

@@ -26,11 +26,15 @@ const stars = css({ position: 'absolute', top: 0, left: 0, width: '100%', height
 const bar = css({ top: '-10px', paddingTop: 'calc(env(safe-area-inset-top) + 20px)', paddingBottom: '8px' });
 const row = css({ display: 'flex', alignItems: 'center', gap: '12px', minHeight: '44px' });
 const besideBody = css({ paddingRight: '104px' });
+// Its white ground would melt into the card under it: it stands in the margin as soon as there is one, 12 px from the content.
+const back = css({ marginLeft: '-4px', '@media (min-width: 740px)': { marginLeft: '-56px' } });
+const wideBack = css({ marginLeft: '-4px', '@media (min-width: 740px) and (max-width: 1023px), (min-width: 1220px)': { marginLeft: '-56px' } });
+const besideBack = css({ '@media (min-width: 740px)': { marginLeft: 'calc(3px - 0.04em)' } });
 const underTitle = css({ marginBottom: '32px' });
 const underBack = css({ marginBottom: '6px' });
 const wideColumn = css({ lg: { maxWidth: '1088px', paddingInline: '24px' } });
 // On a computer the title of a wide page goes under the logo, out of the bar; on a phone the bar shows it.
-const wideTitle = css({ srOnly: true, lg: { srOnly: false, '& > h1': { margin: '-10px 0 24px -0.04em', fontSize: '36px' } } });
+const wideTitle = css({ srOnly: true, lg: { srOnly: false, '& > h1': { margin: '-10px 0 24px calc(3px - 0.04em)', fontSize: '36px' } } });
 const phoneOnly = css({ lg: { display: 'none' } });
 const brand = css({ display: 'none', lg: { display: 'inline-flex', alignItems: 'center', minHeight: '44px', marginLeft: '-8px', paddingInline: '8px 13px', borderRadius: '22px', textDecoration: 'none' } });
 const heading = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '29px', fontWeight: 'semibold', lineHeight: '1.12', color: 'ws.skyText' });
@@ -61,10 +65,10 @@ export function SkyPage({ title, backTo, wide = false, inDialog = false, childre
           <div className={cx(column, wide && wideColumn, overVeil)}><SkyBody now={new Date()} className={body} /></div>
           <header className={cx(floatingBar, bar, title === undefined ? underBack : underTitle)} data-scrolled={scrolled}>
             <div className={cx(column, wide && wideColumn, row, besideBody)}>
-              <BackLink to={backTo} className={cx(roundButton, floatingItem, focusable)}>
+              <BackLink to={backTo} className={cx(roundButton, wide ? wideBack : back, floatingItem, focusable)}>
                 <ArrowLeft size={21} weight="bold" role="img" aria-label={t('common.back')} />
               </BackLink>
-              {title === undefined ? null : wide ? <span className={cx(heading, phoneOnly, leavesOnScroll)} aria-hidden="true">{title}</span> : <h1 className={cx(heading, leavesOnScroll)}>{title}</h1>}
+              {title === undefined ? null : wide ? <span className={cx(heading, besideBack, phoneOnly, leavesOnScroll)} aria-hidden="true">{title}</span> : <h1 className={cx(heading, besideBack, leavesOnScroll)}>{title}</h1>}
               {wide ? <Link to="/" className={cx(brand, leavesOnScroll, focusable)} aria-label={t('home.sky.brandAria')}><Lockup tone="sky" iconSize={33} textSize={20} gap={7} /></Link> : null}
             </div>
           </header>

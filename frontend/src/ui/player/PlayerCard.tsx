@@ -9,7 +9,8 @@ import { SignInSheet } from '@/ui/v2/SignInSheet';
 import { plainCard } from './SettingsRow';
 
 const line = css({ display: 'flex', alignItems: 'center', gap: '16px', color: 'ws.text', fontFamily: 'wsUi' });
-const portrait = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '68px', height: '68px', flex: 'none', borderRadius: '50%', bg: '#F9DCE5' });
+// 5 px past the words under it, which start about 2 px in; on a phone the page title stands beside the back button, not above.
+const portrait = css({ marginLeft: '-3px', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '68px', height: '68px', flex: 'none', borderRadius: '50%', bg: '#F9DCE5' });
 const name = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '26px', fontWeight: 'semibold', lineHeight: '1.2', overflowWrap: 'anywhere' });
 const detail = css({ margin: 0, fontSize: '14px', fontWeight: 'bold', lineHeight: '19px', color: 'ws.textMuted' });
 const waiting = css({ marginBlock: '4px' });

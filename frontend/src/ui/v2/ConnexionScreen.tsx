@@ -6,11 +6,12 @@ import { t } from '@/ui/i18n';
 import { useAuth } from '@/ui/components/auth';
 import { useAnnouncer } from '@/ui/components/a11y/Announcer';
 import { OtpCodeInput } from '@/ui/components/primitives/OtpCodeInput';
-import { button, errorText, field, fieldLabel, primary, textButton } from '@/ui/page/pageStyles';
+import { button, errorText, field, fieldLabel, pastWords, primary, textButton } from '@/ui/page/pageStyles';
 import { SkyPage } from '@/ui/page/SkyPage';
+import { cardPastWords } from '@/ui/home/homeStyles';
 import { plainCard } from '@/ui/player/SettingsRow';
 
-const card = cx(plainCard, css({ display: 'flex', flexDirection: 'column', gap: '18px', padding: '20px' }));
+const card = cx(plainCard, pastWords, css({ display: 'flex', flexDirection: 'column', gap: '18px', padding: '20px' }));
 const text = css({ margin: 0, fontSize: '16.5px', lineHeight: '25px', overflowWrap: 'anywhere' });
 const links = css({ display: 'flex', flexDirection: 'column', gap: '4px' });
 const spin = css({ animation: 'wsSpin 0.7s linear infinite' });
@@ -134,16 +135,18 @@ export function ConnexionScreen({ onSignedIn }: ConnexionScreenProps) {
         <div className={card}>
           <p className={text}>{t('v2.connexion.code.ledePre')}<strong>{email.trim()}</strong>{t('v2.connexion.code.ledePost')}</p>
           {/* A new key per refusal: the slots were disabled while checking, so the focus is given back to the first. */}
-          <OtpCodeInput
-            key={refused}
-            autoFocus
-            label={t('v2.connexion.otpLabel')}
-            value={code}
-            onValueChange={onCodeChange}
-            disabled={verifying}
-            invalid={codeError != null}
-            errorText={codeError ?? undefined}
-          />
+          <div className={cardPastWords}>
+            <OtpCodeInput
+              key={refused}
+              autoFocus
+              label={t('v2.connexion.otpLabel')}
+              value={code}
+              onValueChange={onCodeChange}
+              disabled={verifying}
+              invalid={codeError != null}
+              errorText={codeError ?? undefined}
+            />
+          </div>
           <div className={links}>
             <button type="button" className={textButton} onClick={() => void sendCode()} disabled={sending}>{t('v2.connexion.resend')}</button>
             <button type="button" className={textButton} onClick={() => { setStep('email'); setCode(''); setCodeError(null); }} disabled={verifying}>{t('v2.connexion.editEmail')}</button>
