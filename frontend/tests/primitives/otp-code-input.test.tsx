@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { OtpCodeInput } from '@/ui/components/primitives/OtpCodeInput';
@@ -38,6 +38,21 @@ function ControlledOtp({
 }
 
 describe('OtpCodeInput', () => {
+  it('lets the phone suggest the received code and spreads it over the slots', async () => {
+    const onValueChange = vi.fn();
+    render(<ControlledOtp onValueChange={onValueChange} />);
+    const [first] = screen.getAllByRole<HTMLInputElement>('textbox', { name: 'Code de connexion' });
+
+    expect(first.autocomplete).toBe('one-time-code');
+    // -1: a limit of one character would cut the suggested code.
+    expect(first.maxLength).toBe(-1);
+    await act(async () => first.focus());
+    await act(async () => {
+      fireEvent.change(first, { target: { value: '482913' } });
+    });
+    await waitFor(() => expect(onValueChange).toHaveBeenLastCalledWith('482913'));
+  });
+
   it('renders six numeric-inputmode slots wired to the supplied label', () => {
     const { container } = render(<ControlledOtp />);
     const slots = container.querySelectorAll<HTMLInputElement>('input[data-part="input"]');
