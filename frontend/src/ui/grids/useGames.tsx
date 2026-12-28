@@ -22,6 +22,9 @@ export interface GamesDeps {
 export interface Games {
   readonly list: ReadonlyArray<LobbySummary>;
   readonly loading: boolean;
+  /** True when the server did not answer and nothing was known. */
+  readonly failed: boolean;
+  readonly retry: () => void;
   readonly newGame: NewGameProps;
   readonly claim: (id: LobbyId) => void;
   /** Rejects on failure, so that the confirmation can offer a retry. */
@@ -32,6 +35,7 @@ export interface Games {
 interface GamesAnswer {
   readonly player: string;
   readonly list: ReadonlyArray<LobbySummary>;
+  readonly failed?: boolean;
 }
 
 // Survives unmounts, so that coming back to the home shows the games at once; kept with the player they belong to.
@@ -49,7 +53,7 @@ export function useGames({ lobbyClient, getSession, authClient }: GamesDeps): Ga
   const [answer, setAnswer] = useState(() => lastGames.get(lobbyClient));
   const known = answer !== undefined && answer.player === player;
   const list = known ? answer.list : NONE;
-  const [left, setLeft] = useState(0);
+  const [asked, setAsked] = useState(0);
   const [signInOpen, setSignInOpen] = useState(false);
   const coop = useCreateOrResume({
     lobbyClient,
@@ -72,10 +76,10 @@ export function useGames({ lobbyClient, getSession, authClient }: GamesDeps): Ga
         lastGames.set(lobbyClient, next);
         if (!cancelled) setAnswer(next);
       },
-      () => { if (!cancelled) setAnswer((shown) => (shown?.player === player ? shown : { player, list: NONE })); },
+      () => { if (!cancelled) setAnswer((shown) => (shown?.player === player ? shown : { player, list: NONE, failed: true })); },
     );
     return () => { cancelled = true; };
-  }, [lobbyClient, getSession, authStatus, player, pseudonym, left]);
+  }, [lobbyClient, getSession, authStatus, player, pseudonym, asked]);
 
   const claim = useCallback((id: LobbyId) => {
     // Taking a game over needs an account (ADR-0083, ADR-0098).
@@ -86,12 +90,18 @@ export function useGames({ lobbyClient, getSession, authClient }: GamesDeps): Ga
     );
   }, [lobbyClient, authStatus, navigate, showToast]);
 
-  const leave = useCallback((id: LobbyId) => lobbyClient.leaveLobby(id).then(() => setLeft((n) => n + 1)), [lobbyClient]);
+  const leave = useCallback((id: LobbyId) => lobbyClient.leaveLobby(id).then(() => setAsked((n) => n + 1)), [lobbyClient]);
+  const retry = useCallback(() => {
+    setAnswer(undefined);
+    setAsked((n) => n + 1);
+  }, []);
 
   const ownsOne = list.some((game) => game.owned && game.state !== 'COMPLETED');
   return {
     list,
     loading: !known,
+    failed: known && answer.failed === true,
+    retry,
     claim,
     leave,
     newGame: {

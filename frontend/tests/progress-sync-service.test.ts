@@ -244,6 +244,31 @@ describe('sync — afterwards', () => {
   });
 });
 
+describe('catching up', () => {
+  it('is said once the changes are read, before the uploads, and only for that account', async () => {
+    const server = account();
+    const { service, type } = device(server.client);
+    type(0, 'A');
+    service.setAccount(USER);
+    const heard: Array<{ caughtUp: boolean; uploaded: number }> = [];
+    service.subscribe(() => heard.push({ caughtUp: service.hasCaughtUp(USER), uploaded: server.rows.size }));
+    expect(service.hasCaughtUp(USER)).toBe(false);
+    await service.sync();
+    expect(heard).toEqual([{ caughtUp: true, uploaded: 0 }]);
+    expect(service.hasCaughtUp('user-2')).toBe(false);
+    expect(service.getRevision()).toBe(0);
+  });
+
+  it('does not wait for an account out of reach', async () => {
+    const server = account();
+    server.offline = true;
+    const { service } = device(server.client);
+    service.setAccount(USER);
+    await service.sync().catch(() => {});
+    expect(service.hasCaughtUp(USER)).toBe(true);
+  });
+});
+
 describe('uploads', () => {
   function signedIn(server = account()) {
     const phone = device(server.client);

@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CustomPuzzles, PuzzleRepository } from '@/application';
 import type { ProgressSyncService } from '@/application/progress';
+import type { HomeMemory } from '@/application/session/HomeMemory';
 import { countFilledCells, type SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
 import type { Puzzle } from '@/domain';
 import { useOptionalAuth } from '@/ui/components/auth';
 import { useCanSubscribe } from '@/ui/components/billing';
+import { useCaughtUp } from '@/ui/lib/useCaughtUp';
+import { useLate } from '@/ui/lib/useLate';
 import { useProgressRevision } from '@/ui/lib/useProgressRevision';
 import { deriveDayInfos, isoUtcDate } from '@/ui/v2/dailyCalendarModel';
 import { useCustomGrids } from '@/ui/v2/useCustomGrids';
@@ -28,6 +31,7 @@ export interface HomeModelDeps {
   readonly soloEntriesStore: SoloEntriesStore;
   readonly customPuzzles?: CustomPuzzles;
   readonly progressSyncService?: ProgressSyncService;
+  readonly homeMemory?: HomeMemory;
 }
 
 export interface HomeModel {
@@ -39,8 +43,10 @@ export interface HomeModel {
   readonly started: ReadonlyArray<StartedGrid>;
   // Newest first, never a date kept for subscribers.
   readonly catchUp: ReadonlyArray<CatchUpGrid>;
-  // True while `week`, `started` and `catchUp` may still grow.
+  // True while the lists are waited for and nothing tells what they will hold.
   readonly listsLoading: boolean;
+  // `known` once every source has answered or failed, `late` when one of them takes too long.
+  readonly count: 'waiting' | 'known' | 'late';
   readonly action: HomeAction;
   readonly minutesUntilNextGrid: number;
   // Null until the session is known, for a device without any trace of play.
@@ -49,6 +55,8 @@ export interface HomeModel {
 
 // Only what is the same for every player: a puzzle also carries the hints left to one of them.
 type DailyFacts = Pick<Puzzle, 'id'> & { readonly total: number };
+// The missed days on screen, and the one the main button may offer.
+const KEPT_CATCH_UP = 4;
 type DailyAnswer = { readonly iso: string; readonly result: DailyFacts | 'unavailable' | 'error' };
 
 const factsOf = ({ id, cells }: Puzzle): DailyFacts => ({ id, total: cells.filter((cell) => cell.kind === 'letter').length });
@@ -73,14 +81,20 @@ function useMinuteClock(): Date {
 }
 
 /** Everything the home shows, from the device's progress first and the published lists as they arrive. */
-export function useHomeModel({ puzzleRepository, soloEntriesStore, customPuzzles, progressSyncService }: HomeModelDeps): HomeModel {
+export function useHomeModel({ puzzleRepository, soloEntriesStore, customPuzzles, progressSyncService, homeMemory }: HomeModelDeps): HomeModel {
   const now = useMinuteClock();
   const todayIso = isoUtcDate(now);
-  const canSubscribe = useCanSubscribe();
-  const authStatus = useOptionalAuth()?.state.status ?? 'anon';
+  const [kept] = useState(() => homeMemory?.load() ?? null);
+  const auth = useOptionalAuth()?.state;
+  const authStatus = auth?.status ?? 'anon';
+  const userId = auth?.status === 'authed' ? auth.whoami.userId : null;
+  // Signed in last time, and nothing says otherwise yet.
+  const presumedIn = auth !== undefined && auth.status !== 'authed' && typeof auth.lastName === 'string';
+  const mayBeOffered = useCanSubscribe();
+  const canSubscribe = presumedIn && kept?.subscriber ? false : mayBeOffered;
   const progressRevision = useProgressRevision(progressSyncService);
 
-  const [answer, setAnswer] = useState<DailyAnswer | null>(() => lastDailyOf(puzzleRepository, todayIso) ?? null);
+  const [answer, setAnswer] = useState<DailyAnswer | null>(() => lastDailyOf(puzzleRepository, todayIso) ?? (kept?.today?.iso === todayIso ? { iso: todayIso, result: kept.today } : null));
   const [attempt, setAttempt] = useState(0);
   const retryToday = useCallback(() => {
     setAnswer(null);
@@ -98,15 +112,22 @@ export function useHomeModel({ puzzleRepository, soloEntriesStore, customPuzzles
         settle(result);
       },
       // A failed refresh leaves the grid already shown.
-      () => { if (!lastDailyOf(puzzleRepository, todayIso)) settle('error'); },
+      () => { if (!cancelled) setAnswer((shown) => (shown?.iso === todayIso ? shown : { iso: todayIso, result: 'error' })); },
     );
     return () => {
       cancelled = true;
     };
   }, [puzzleRepository, todayIso, attempt]);
 
-  const { summaries, loading: archiveLoading } = useDailyArchive(puzzleRepository, todayIso);
-  const { grids: customGrids, loading: customLoading } = useCustomGrids(customPuzzles);
+  const { summaries: archive, loading: archiveLoading, failed: archiveFailed } = useDailyArchive(puzzleRepository, todayIso);
+  // A published grid does not change, so the kept ones stand in for the pages still to come.
+  const summaries = useMemo(() => (kept && (archiveLoading || archiveFailed) ? [...kept.dailies, ...archive] : archive), [kept, archive, archiveLoading, archiveFailed]);
+  const { grids: listedCustoms, loading: customLoading, failed: customFailed } = useCustomGrids(customPuzzles);
+  const keptAreTheirs = kept !== null && (presumedIn || (userId !== null && kept.player === userId));
+  const customGrids = keptAreTheirs && (presumedIn || customLoading || customFailed) ? kept.customs : listedCustoms;
+  const caughtUp = useCaughtUp(progressSyncService, userId);
+  const waiting = authStatus === 'loading' || archiveLoading || customLoading || !caughtUp;
+  const late = useLate(waiting);
 
   const today = useMemo((): TodayGrid => {
     if (answer?.iso !== todayIso) return { status: 'loading' };
@@ -120,6 +141,7 @@ export function useHomeModel({ puzzleRepository, soloEntriesStore, customPuzzles
     const infos = deriveDayInfos(summaries, (id) => progressOf(soloEntriesStore, id), todayIso, canSubscribe);
     const customs = customGrids.map((grid) => ({ grid, ...progressOf(soloEntriesStore, grid.id) }));
     return {
+      infos,
       week: deriveWeek(infos, todayIso),
       started: deriveStarted(infos.values(), customs, todayIso, (id) => soloEntriesStore.loadLastPlayed?.(id) ?? null).filter((grid) => grid.kind === 'custom' || !grid.today),
       catchUp: deriveCatchUp(infos.values(), todayIso),
@@ -128,9 +150,24 @@ export function useHomeModel({ puzzleRepository, soloEntriesStore, customPuzzles
     // eslint-disable-next-line react-hooks/exhaustive-deps -- progressRevision stands for the stored progress read here
   }, [summaries, customGrids, soloEntriesStore, todayIso, canSubscribe, progressRevision]);
 
-  const { week, started, catchUp } = lists;
+  const { infos, week, started, catchUp } = lists;
   const played = lists.played || today.status === 'started' || today.status === 'solved';
-  const isNewPlayer = played || authStatus === 'authed' ? false : authStatus === 'loading' ? null : true;
+  const isNewPlayer = played || presumedIn || authStatus === 'authed' ? false : authStatus === 'loading' ? null : true;
+
+  const settled = !waiting && !archiveFailed && !customFailed && !presumedIn && isNewPlayer === false;
+  useEffect(() => {
+    if (!settled || !homeMemory) return;
+    const dates = new Set([...week.map((day) => day.iso), ...started.flatMap((grid) => (grid.kind === 'daily' ? [grid.date] : [])), ...catchUp.slice(0, KEPT_CATCH_UP).map((grid) => grid.date)]);
+    homeMemory.remember({
+      player: userId,
+      subscriber: !canSubscribe,
+      dailies: [...dates].flatMap((date) => infos.get(date)?.summary ?? []),
+      customs: customGrids,
+    });
+  }, [settled, homeMemory, userId, canSubscribe, infos, week, started, catchUp, customGrids]);
+  useEffect(() => {
+    if (homeMemory && isNewPlayer === false && answer !== null && typeof answer.result === 'object') homeMemory.remember({ today: { iso: answer.iso, id: answer.result.id, total: answer.result.total } });
+  }, [homeMemory, isNewPlayer, answer]);
 
   return {
     todayIso,
@@ -139,7 +176,8 @@ export function useHomeModel({ puzzleRepository, soloEntriesStore, customPuzzles
     week,
     started,
     catchUp,
-    listsLoading: archiveLoading || customLoading,
+    listsLoading: waiting && !late && !kept?.dailies.length,
+    count: late ? 'late' : waiting ? 'waiting' : 'known',
     action: deriveAction(today, started),
     minutesUntilNextGrid: minutesUntilNextGrid(now),
     isNewPlayer,

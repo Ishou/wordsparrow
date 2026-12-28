@@ -38,6 +38,8 @@ export interface ProgressSyncService {
   subscribe(listener: GridChangeListener): () => void;
   // Counts those changes — the useSyncExternalStore snapshot.
   getRevision(): number;
+  // Whether this account's changes were read since the page opened, or could not be; its listeners are told when it turns true.
+  hasCaughtUp(userId: string): boolean;
   // The most recent change notified for one grid, so a caller that missed the notification (mounted after it fired) can still read what happened — in particular whether it was a restart.
   getLastChange(puzzleId: string): GridChange | undefined;
 }
@@ -81,12 +83,18 @@ export function createProgressSyncService(deps: ProgressSyncServiceDeps): Progre
   const listeners = new Set<GridChangeListener>();
   let revision = 0;
   const lastChangeByPuzzle = new Map<string, GridChange>();
+  const caughtUp = new Set<string>();
 
   function notify(changes: ReadonlyArray<GridChange>): void {
     if (changes.length === 0) return;
     revision += 1;
     for (const change of changes) lastChangeByPuzzle.set(change.puzzleId, change);
     for (const listener of listeners) listener(changes);
+  }
+  function markCaughtUp(userId: string): void {
+    if (caughtUp.has(userId)) return;
+    caughtUp.add(userId);
+    for (const listener of listeners) listener([]);
   }
   deps.watchOtherTabs?.((change) => notify([change]));
 
@@ -230,7 +238,7 @@ export function createProgressSyncService(deps: ProgressSyncServiceDeps): Progre
         .then(async () => {
           if (!isCurrent(userId, sessionId)) return;
           if (options?.full) startOver(userId, sessionId);
-          await download(userId, sessionId);
+          await download(userId, sessionId).finally(() => markCaughtUp(userId));
           if (isCurrent(userId, sessionId)) await upload(userId, sessionId);
         })
         .finally(() => {
@@ -270,6 +278,8 @@ export function createProgressSyncService(deps: ProgressSyncServiceDeps): Progre
     },
 
     getRevision: () => revision,
+
+    hasCaughtUp: (userId) => caughtUp.has(userId),
 
     getLastChange: (puzzleId) => lastChangeByPuzzle.get(puzzleId),
   };

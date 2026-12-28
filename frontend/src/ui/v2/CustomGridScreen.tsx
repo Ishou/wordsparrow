@@ -10,6 +10,7 @@ import { cardTitle, plainCard } from '@/ui/player/SettingsRow';
 import { AbonnementSheet } from './AbonnementSheet';
 import { GridSizePicker } from './GridSizePicker';
 import { useCapabilityGate } from './useCapabilityGate';
+import { forgetCustomGrids } from './useCustomGrids';
 
 const section = css({ marginBottom: '20px' });
 const card = cx(plainCard, css({ padding: '16px' }));
@@ -65,6 +66,7 @@ export function CustomGridScreen({ customPuzzles }: { readonly customPuzzles?: C
     setError(null);
     try {
       const { id } = await customPuzzles.create(settings);
+      forgetCustomGrids(customPuzzles);
       // Someone who went elsewhere meanwhile finds the grid under "À finir".
       if (!leftRef.current) await navigate({ to: '/play', search: { grille: id } });
     } catch (e) {

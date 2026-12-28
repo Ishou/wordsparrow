@@ -28,6 +28,15 @@ describe('entry script for a returning player', () => {
     expect(held()).toBe(true);
   });
 
+  it('holds the page back for a known account, not for a known guest', () => {
+    window.localStorage.setItem('wordsparrow.signedInAs', '');
+    open('/');
+    expect(held()).toBe(false);
+    window.localStorage.setItem('wordsparrow.signedInAs', 'Mésange');
+    open('/');
+    expect(held()).toBe(true);
+  });
+
   it('leaves a newcomer and the other pages alone', () => {
     open('/', 'bliss.session.id');
     expect(held()).toBe(false);

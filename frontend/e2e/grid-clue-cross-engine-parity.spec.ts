@@ -1,18 +1,10 @@
 // Cross-engine gate: def-cell clue container height + FitText font-size must match between Chromium and WebKit (regression guard for the aspect-ratio % -height divergence).
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import path from 'node:path';
-
 import { chromium, webkit, expect, test, type Browser } from '@playwright/test';
+
+import { letters, settled } from './lib/play';
 
 // 5174 mirrors playwright.config.ts's preview webServer port.
 const BASE_URL = process.env.PW_BASE_URL ?? 'http://localhost:5174';
-
-const STRESS_FIXTURE_PATH = path.join(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '..', 'src', 'infrastructure', 'mocks', 'fixtures', 'puzzle.json',
-);
-const STRESS_FIXTURE = readFileSync(STRESS_FIXTURE_PATH, 'utf-8');
 
 // FitText quantises, so identical boxes can land one bisection step apart between engines; the box height is the crisp root-cause signal.
 const CONTAINER_H_TOLERANCE_PX = 1;
@@ -30,24 +22,15 @@ type Measures = Record<string, CellMeasure>;
 async function measure(browser: Browser): Promise<Measures> {
   const ctx = await browser.newContext({ viewport: VIEWPORT });
   const page = await ctx.newPage();
-  await page.addInitScript(() => {
-    window.localStorage.setItem('wordsparrow.tour.seen', 'true');
-  });
-  await page.route(/\/v1\/puzzles\//, (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: STRESS_FIXTURE }),
-  );
-  await page.goto(`${BASE_URL}/grille`);
-  await page.waitForSelector('[role="grid"]', { state: 'visible' });
-  await page.evaluate(() => document.fonts.ready);
-  await page.evaluate(
-    () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null)))),
-  );
+  await page.goto(`${BASE_URL}/play`);
+  await expect(letters(page).first()).toBeVisible();
+  await settled(page);
 
   const result = await page.evaluate((): Record<string, CellMeasure> => {
     const round = (n: number, d = 3) => Math.round(n * 10 ** d) / 10 ** d;
     const out: Record<string, CellMeasure> = {};
-    const cells = document.querySelectorAll('[data-cell-kind="definition"]');
-    for (const cell of cells) {
+    const cells = document.querySelectorAll('[data-defcell]');
+    for (const [index, cell] of cells.entries()) {
       const spans = cell.querySelectorAll('span[style*="font-size"]');
       if (!spans.length) continue;
       // The clue spans sit inside the cell's direct-child flex column — the element whose height diverged between engines.
@@ -55,7 +38,7 @@ async function measure(browser: Browser): Promise<Measures> {
       while (container.parentElement && container.parentElement !== cell) {
         container = container.parentElement;
       }
-      const key = `r${cell.getAttribute('data-row')}c${cell.getAttribute('data-col')}`;
+      const key = `#${index}`;
       out[key] = {
         containerH: round(container.getBoundingClientRect().height),
         fonts: Array.from(spans, (s) => round(parseFloat(getComputedStyle(s).fontSize))),

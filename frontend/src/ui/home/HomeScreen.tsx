@@ -4,6 +4,7 @@ import { css, cx } from 'styled-system/css';
 import type { CustomPuzzles, PuzzleRepository } from '@/application';
 import { LobbyClientError, type LobbyClient } from '@/application/game';
 import type { ProgressSyncService } from '@/application/progress';
+import type { HomeMemory } from '@/application/session/HomeMemory';
 import type { SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
 import type { Pseudonym, SessionId } from '@/domain/game';
 import { useOptionalAuth } from '@/ui/components/auth';
@@ -47,15 +48,16 @@ export interface HomeScreenProps {
   readonly lobbyClient?: LobbyClient;
   readonly getSession?: () => HomeSession;
   readonly progressSyncService?: ProgressSyncService;
+  readonly homeMemory?: HomeMemory;
 }
 
-export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, lobbyClient, getSession, progressSyncService }: HomeScreenProps) {
+export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, lobbyClient, getSession, progressSyncService, homeMemory }: HomeScreenProps) {
   const [sheet, setSheet] = useState<'host' | 'account' | 'offer' | null>(null);
   const { scrolled, onScroll } = useScrolled();
   const closeSheet = () => setSheet(null);
   const auth = useOptionalAuth();
   const { authClient } = useRouteContext({ from: '__root__' });
-  const model = useHomeModel({ puzzleRepository, soloEntriesStore, customPuzzles, progressSyncService });
+  const model = useHomeModel({ puzzleRepository, soloEntriesStore, customPuzzles, progressSyncService, homeMemory });
   const customGate = useCapabilityGate('grilles:generate');
   const now = new Date();
 
@@ -81,7 +83,10 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
   }, [model.isNewPlayer]);
   // The prerendered page shows a guest's lock, so an unknown session keeps it until it is known.
   const customLocked = customGate === 'denied' || (customGate === 'loading' && !isPlayer);
-  const playerName = auth?.state.status === 'authed' ? auth.state.whoami.displayName : auth?.state.status === 'loading' ? auth.state.lastName ?? undefined : undefined;
+  const lastName = auth && auth.state.status !== 'authed' ? auth.state.lastName : undefined;
+  const playerName = auth?.state.status === 'authed' ? auth.state.whoami.displayName : lastName ?? undefined;
+  // A guest last time keeps the card's place while the server answers.
+  const isGuest = !playerName && (auth?.state.status === 'anon' || lastName === null);
 
   return (
     <div className={cx(shell, homeTimelineScope)} lang="fr">
@@ -95,8 +100,8 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
           {isPlayer ? (
             <PlayerSections
               model={model}
-              games={multiplayerOn ? <HomeGames lobbyClient={lobbyClient} getSession={getSession} authClient={authClient} /> : undefined}
-              onSignIn={auth?.state.status === 'anon' ? () => setSheet('account') : undefined}
+              games={multiplayerOn ? <HomeGames lobbyClient={lobbyClient} getSession={getSession} authClient={authClient} homeMemory={homeMemory} /> : undefined}
+              onSignIn={isGuest ? () => setSheet('account') : undefined}
             />
           ) : <VisitorSections onSignIn={() => setSheet('account')} />}
           <ModeCards
