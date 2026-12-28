@@ -181,6 +181,8 @@ export interface GameSession {
   readonly presence?: readonly PresenceEntry[];
 }
 
+export const MAX_PLAYERS = 8;
+
 export interface Lobby {
   readonly players: readonly Player[];
   readonly ownerSessionId: SessionId;
