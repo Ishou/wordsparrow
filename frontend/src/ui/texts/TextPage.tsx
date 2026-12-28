@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { css, cx } from 'styled-system/css';
+import { touchRoom } from '@/design-system/touchRoom';
 import { focusRing } from '@/ui/home/homeStyles';
 import { t, type MessageKey } from '@/ui/i18n';
 import { SkyPage } from '@/ui/page/SkyPage';
@@ -16,7 +17,7 @@ export const textCard = cx(plainCard, css({
   '& a': { fontWeight: 'bold', color: 'inherit', textDecoration: 'underline', textUnderlineOffset: '3px', borderRadius: '3px', _focusVisible: { outline: '3px solid token(colors.ws.focus)', outlineOffset: '2px' } },
 }));
 const below = css({ marginTop: '18px', _empty: { display: 'none' } });
-const others = css({ display: 'flex', flexWrap: 'wrap', columnGap: '18px', marginTop: '12px' });
+const others = css({ '--under': '0px', display: 'flex', flexWrap: 'wrap', columnGap: '18px', marginTop: '12px' });
 const other = css({ display: 'flex', alignItems: 'center', minHeight: '44px', marginLeft: '2px', fontSize: '15px', fontWeight: 'bold', color: 'inherit', textDecoration: 'underline', textUnderlineOffset: '3px', borderRadius: '8px' });
 
 const TEXTS = [
@@ -40,7 +41,7 @@ export function TextPage({ path, title, lede, after, children }: {
       <article className={textCard}>{children}</article>
       {after ? <div className={below}>{after}</div> : null}
       <nav className={others} aria-label={t('home.legalNav.aria.label')}>
-        {TEXTS.filter(([to]) => to !== path).map(([to, label]) => <Link key={to} to={to} className={cx(other, focusRing)}>{t(label)}</Link>)}
+        {TEXTS.filter(([to]) => to !== path).map(([to, label]) => <Link key={to} to={to} className={cx(touchRoom, other, focusRing)}>{t(label)}</Link>)}
       </nav>
     </SkyPage>
   );

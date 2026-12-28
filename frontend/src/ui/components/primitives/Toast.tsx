@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { css, cx } from 'styled-system/css';
+import { touchRoom } from '@/design-system/touchRoom';
 import { t } from '@/ui/i18n';
 
 // Toast primitive — single-slot, imperative API. `show()` replaces the
@@ -117,6 +118,8 @@ export function useToast(): { readonly show: (o: ToastOptions) => void; readonly
 
 const containerStyles = css({
   position: 'fixed',
+  // It lies over keys and buttons: a finger goes through its words.
+  pointerEvents: 'none',
   // Bottom-right is the conventional toast slot — out of the way of
   // the page's primary CTAs (which live in the upper half of the card
   // grid on Accueil and at the centre of the WaitingRoom).
@@ -144,7 +147,9 @@ const errorStyles = css({
   borderColor: 'error',
 });
 
-const dismissButtonStyles = css({
+const dismissButtonStyles = cx(touchRoom, css({
+  '--under': '22px',
+  pointerEvents: 'auto',
   marginInlineStart: 'auto',
   paddingInline: 'xs',
   paddingBlock: '2px',
@@ -162,7 +167,7 @@ const dismissButtonStyles = css({
     outline: '2px solid token(colors.focusRing)',
     outlineOffset: '2px',
   },
-});
+}));
 
 const textStyles = css({ margin: 0, lineHeight: 1.4 });
 

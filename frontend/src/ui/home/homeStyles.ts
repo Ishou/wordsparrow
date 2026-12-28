@@ -1,13 +1,14 @@
 import { css, cx } from 'styled-system/css';
+import { touchRoom } from '@/design-system/touchRoom';
 
 // A veil between the ground of whatever can be pressed and what is drawn on it: nothing moves, so the edge under the pointer never flickers, and nothing drawn turns grey.
-export const veil = css({
-  position: 'relative', isolation: 'isolate', WebkitTapHighlightColor: 'transparent',
+export const veil = cx(touchRoom, css({
+  WebkitTapHighlightColor: 'transparent',
   _after: { content: '""', position: 'absolute', zIndex: -1, inset: 'var(--veil-inset, 0px)', borderRadius: 'var(--veil-radius, inherit)', bg: 'var(--veil, var(--colors-ws-jade-ink))', opacity: 0, pointerEvents: 'none', transition: 'opacity 140ms ease-out', _motionReduce: { transition: 'none' } },
   // Only a real pointer hovers; after a tap, a phone would keep the veil on.
   '@media (hover: hover) and (pointer: fine)': { '&:hover:not(:disabled)::after': { opacity: 0.08 } },
   '&:active:not(:disabled)::after': { opacity: 0.14 },
-});
+}));
 /** Words that lead somewhere, underlined on hover: no veil, they have no ground of their own. */
 export const focusRing = css({ _focusVisible: { outline: '3px solid token(colors.ws.focus)', outlineOffset: '2px' } });
 /** Everything else that can be pressed. */
@@ -48,4 +49,4 @@ export const skyAction = cx(veil, css({
 
 export const sectionHead = css({ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: '44px', marginInline: '3px' });
 export const sectionTitle = css({ margin: '0 0 0 -0.02em', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', color: 'ws.skyText', lg: { fontSize: '17px' } });
-export const sectionLink = css({ display: 'inline-flex', alignItems: 'center', gap: '4px', minHeight: '44px', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', color: 'ws.skyText', textDecoration: 'none', borderRadius: '10px', '& > svg': { marginRight: '-4px' }, _hover: { textDecoration: 'underline' }, _focusVisible: { outline: '3px solid token(colors.ws.focus)', outlineOffset: '2px' } });
+export const sectionLink = cx(touchRoom, css({ '--under': '0px', display: 'inline-flex', alignItems: 'center', gap: '4px', minHeight: '44px', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', color: 'ws.skyText', textDecoration: 'none', borderRadius: '10px', '& > svg': { marginRight: '-4px' }, _hover: { textDecoration: 'underline' }, _focusVisible: { outline: '3px solid token(colors.ws.focus)', outlineOffset: '2px' } }));

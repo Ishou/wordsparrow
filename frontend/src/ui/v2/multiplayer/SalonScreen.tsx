@@ -35,9 +35,9 @@ const COPY_FEEDBACK_MS = 2000;
 
 const page = css({ display: 'flex', flexDirection: 'column', gap: '20px' });
 const card = cx(plainCard, css({ padding: '18px' }));
-const cardHead = css({ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: '44px', margin: '-8px 0 0', '& > h2': { margin: 0, fontSize: '15px', fontWeight: 'black' } });
+const cardHead = css({ '--under': '0px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: '44px', margin: '-8px 0 0', '& > h2': { margin: 0, fontSize: '15px', fontWeight: 'black' } });
 const headAction = css({ display: 'inline-flex', alignItems: 'center', gap: '7px', minHeight: '44px', padding: 0, border: 0, borderRadius: '10px', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', cursor: 'pointer', _disabled: { opacity: 0.55, cursor: 'not-allowed' } });
-const codeRow = css({ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', margin: '0 -4px 14px 0' });
+const codeRow = css({ '--under': '0px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', margin: '0 -4px 14px 0' });
 const code = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '36px', fontWeight: 'semibold', lineHeight: '44px', letterSpacing: '0.12em' });
 const iconButton = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '44px', height: '44px', flex: 'none', padding: 0, border: 0, borderRadius: '50%', bg: 'ws.surfaceSoft', color: 'ws.text', cursor: 'pointer' });
 const share = css({ bg: 'ws.modeMulti', color: 'white' });
