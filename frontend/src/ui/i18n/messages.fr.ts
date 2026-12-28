@@ -636,7 +636,7 @@ export const fr = {
   'v2.apropos.ia.heading': "L’intelligence artificielle",
   'v2.apropos.ia.p1': "Autant être clair sur la fabrication des définitions : elles sont rédigées par un modèle de langage, que j’entraîne et affine au fil du temps. Le résultat n’est pas encore parfait — il reste des définitions maladroites — et je continue de le peaufiner.",
   'v2.apropos.ia.p2': "L’IA me permet de faire vivre le projet à moindre coût, le temps qu’il trouve son public. Le jour où WordSparrow gagnera de l’argent, je veux le consacrer à de vraies plumes : des auteurs payés pour écrire les définitions.",
-  'v2.apropos.ia.p3': "Tout ça a un coût pour l’environnement — de l’énergie, de l’eau. Je n’ai pas de chiffres à te vendre, mais les définitions sont générées une fois, par lots, puis figées.",
+  'v2.apropos.ia.p3': 'Les définitions sont générées une seule fois, par lots, puis enregistrées : jouer une grille, même sur mesure, ne fait appel à aucune IA.',
   'v2.apropos.thanks.heading': "Remerciements",
   'v2.apropos.thanks.p1': "WordSparrow ne tient pas debout tout seul. Il repose sur des logiciels libres et sur des polices d’écriture offertes à tous.",
   'v2.apropos.thanks.p2': "Rien de tout cela ne nous appartient vraiment : on en hérite, et on essaie d’en prendre soin. Voici celles et ceux à qui l’on doit un grand merci.",
