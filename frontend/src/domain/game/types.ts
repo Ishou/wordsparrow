@@ -59,8 +59,7 @@ export interface Player {
   readonly sessionId: SessionId;
   readonly pseudonym: Pseudonym;
   readonly joinedAt: Instant;
-  // The seat gives the player their colour (ADR-0129 §7) and outlives other players leaving.
-  // Optional for older-server compatibility; absent, callers fall back to roster position.
+  // Colours the seat (ADR-0129 §7); absent on older servers — callers fall back to roster position.
   readonly seat?: number;
 }
 
