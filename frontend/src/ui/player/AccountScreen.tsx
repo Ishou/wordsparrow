@@ -4,7 +4,6 @@ import { Devices, EnvelopeSimple, GoogleLogo, SignOut } from '@phosphor-icons/re
 import { css, cx } from 'styled-system/css';
 import { Skeleton } from '@/design-system';
 import type { AuthClient, GetMeResult } from '@/application/auth';
-import { useAnnouncer } from '@/ui/components/a11y/Announcer';
 import { useAuth } from '@/ui/components/auth';
 import { useSubscriber } from '@/ui/components/billing';
 import { useToast } from '@/ui/components/primitives';
@@ -17,6 +16,7 @@ import { GuestCard } from './PlayerCard';
 import { PseudonymCard } from './PseudonymCard';
 import { cardTitle, settingsCard, SettingsRow } from './SettingsRow';
 import { SyncRow } from './SyncRow';
+import { useSignOut } from './useSignOut';
 
 const page = css({ lg: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', columnGap: '28px', alignItems: 'start' } });
 const side = css({ display: 'flex', flexDirection: 'column', gap: '18px', minWidth: 0, lg: { gap: '20px' } });
@@ -32,7 +32,7 @@ function Account({ authClient, displayName }: { readonly authClient: AuthClient;
   const { refresh } = useAuth();
   const { progressSyncService, billingClient } = useRouteContext({ from: '__root__' });
   const subscriber = useSubscriber();
-  const announcer = useAnnouncer();
+  const signOut = useSignOut();
   const { show: showToast } = useToast();
   const [me, setMe] = useState<GetMeResult | null>(null);
 
@@ -48,15 +48,6 @@ function Account({ authClient, displayName }: { readonly authClient: AuthClient;
   const rename = async (pseudonym: string) => {
     await authClient.updateMe(pseudonym);
     await refresh();
-  };
-  const signOut = async (everywhere: boolean) => {
-    try {
-      await (everywhere ? authClient.logoutAll() : authClient.logout());
-      await refresh();
-      if (everywhere) announcer.say(t('v2.compte.logoutAllDone'));
-    } catch {
-      showToast({ text: t('v2.compte.logoutFailed'), tone: 'error' });
-    }
   };
   const google = me?.providers.some(({ provider }) => provider === 'google');
   const waiting = (width: number) => <Skeleton tone="onCard" width={width} height={11} radius={6} />;
