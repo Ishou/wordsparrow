@@ -92,7 +92,7 @@ export function useBoardMotion(boardRef: RefObject<HTMLElement | null>, { allClu
       const look = currentClue && has(currentClue, key) ? former.word : former.plain;
       const duration = mine ? 'geste' : 'passage';
       playAndRemove(face, decoration(cx(over, look)), FADE_OUT, { duration, delayMs, easing: 'linear' });
-      play(face.querySelector('[data-leaf]'), 'leaf', mine ? LEAF : FADE_IN, { duration: 'passage', delayMs, easing: mine ? 'rebond' : 'linear' });
+      play(face.querySelector('[data-leaf]'), 'leaf', mine ? LEAF : FADE_IN, { duration: 'passage', delayMs, easing: mine ? 'arrive' : 'linear' });
     };
     if (!mine) {
       added.forEach((key) => turn(key, 0));
