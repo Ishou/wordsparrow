@@ -189,22 +189,17 @@ describe('archive paywall markers (ADR-0080 W5a)', () => {
   });
 });
 
-describe('home upsell teaser (ADR-0080 W5a)', () => {
-  it('renders the teaser for a subscribe-eligible player', async () => {
-    renderHome(CAN_SUBSCRIBE);
-    expect(await screen.findByText('Débloque toutes les grilles')).toBeTruthy();
-    expect(screen.getByText('Abonne-toi et joue sans limite')).toBeTruthy();
+describe('home custom grid card (ADR-0080)', () => {
+  it.each([['subscribe-eligible', CAN_SUBSCRIBE], ['free', FREE]] as const)('shows a lock and opens the offer for a %s player', async (_, whoami) => {
+    renderHome(whoami);
+    fireEvent.click(await screen.findByRole('button', { name: /Sur mesure.*réservé aux abonnés/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('link', { name: /Voir l’abonnement/i })).toHaveAttribute('href', '/abonnement');
   });
 
-  it('renders the teaser for a free player without billing:subscribe', async () => {
-    renderHome(FREE);
-    expect(await screen.findByText('Débloque toutes les grilles')).toBeTruthy();
-    expect(screen.getByText('Abonne-toi et joue sans limite')).toBeTruthy();
-  });
-
-  it('hides the teaser for a subscriber', async () => {
-    renderHome(SUBSCRIBER);
-    await screen.findByRole('button', { name: /Bientôt disponible|Jouer|Chargement/i });
-    await waitFor(() => expect(screen.queryByText('Débloque toutes les grilles')).toBeNull());
+  it('leads a subscriber straight to it', async () => {
+    renderHome({ ...SUBSCRIBER, capabilities: ['grilles:all', 'grilles:generate'] });
+    expect(await screen.findByRole('link', { name: /Sur mesure/ })).toHaveAttribute('href', '/sur-mesure');
+    expect(screen.queryByText(/réservé/)).toBeNull();
   });
 });
