@@ -21,7 +21,7 @@ interface Msw {
 /** Replaces answers of the mocked API before the page asks anything; `page.route` never sees what the mock worker answers. */
 export async function answerWith(page: Page, answers: ReadonlyArray<Answer>): Promise<void> {
   await page.addInitScript((list) => {
-    const w = window as unknown as { __msw__?: Msw; __mswReady__?: Promise<void> };
+    const w = window as unknown as { __msw__?: Msw; __mswReady__?: Promise<void>; __answer__?: (some: ReadonlyArray<Answer>) => void };
     w.__mswReady__ = new Promise<void>((ready) => {
       const install = () => {
         if (!w.__msw__) return void setTimeout(install, 10);
@@ -33,12 +33,18 @@ export async function answerWith(page: Page, answers: ReadonlyArray<Answer>): Pr
             const status = answer.status ?? 200;
             return new HttpResponse(status === 204 ? null : JSON.stringify(answer.body ?? {}), { status, headers: { 'content-type': status < 400 ? 'application/json' : 'application/problem+json' } });
           })));
+        w.__answer__ = use;
         use(list);
         ready();
       };
       install();
     });
   }, answers);
+}
+
+/** Changes answers while the page is open; `answerWith` comes first. */
+export async function answerNow(page: Page, answers: ReadonlyArray<Answer>): Promise<void> {
+  await page.evaluate((list) => (window as unknown as { __answer__: (some: ReadonlyArray<Answer>) => void }).__answer__(list), answers);
 }
 
 export const PLAYER = { userId: '0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b', displayName: 'Mésange 12' };
