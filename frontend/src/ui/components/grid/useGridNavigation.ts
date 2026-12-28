@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ArrowDirection, Cell, DefinitionCell, DefinitionClue, LetterCell, Position, Puzzle } from '@/domain';
 import { useAnnouncer } from '@/ui/components/a11y/Announcer';
 import { t } from '@/ui/i18n';
+import { leaveGrid } from './leaveGrid';
 import { wordRange } from './wordRange';
 
 // 'across' === ArrowDirection 'right'; 'down' === 'down'.
@@ -783,6 +784,21 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
     [firstLandingCell, focusCell, lookup],
   );
 
+  const clearCell = useCallback((at: Position): boolean => {
+    const el = refs.current.get(key(at));
+    if (!el || el.value === '' || isCellValidatedRef.current?.(at.row, at.col)) return false;
+    el.value = '';
+    cellValuesRef.current.delete(key(at));
+    bumpEntries();
+    onCellChangeRef.current?.(at.row, at.col, null);
+    return true;
+  }, [bumpEntries]);
+
+  const eraseInPlace = useCallback(() => {
+    const { focused: f } = stateRef.current;
+    if (f && !isInputLockedRef.current?.()) clearCell(f);
+  }, [clearCell]);
+
   const eraseLetter = useCallback(() => {
     if (isInputLockedRef.current?.()) return;
     const { focused: f, direction: dir } = stateRef.current;
@@ -790,29 +806,12 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
     const clue = lookup.clueAt(f.row, f.col, dir);
     const idx = clue ? clue.cells.findIndex((c) => same(c.position, f)) : -1;
     const prev = clue && idx > 0 ? clue.cells[idx - 1].position : null;
-    const el = refs.current.get(key(f));
-    // Always step back after erasing so filled and empty cells behave identically.
-    if (el && el.value !== '' && !isCellValidatedRef.current?.(f.row, f.col)) {
-      el.value = '';
-      cellValuesRef.current.delete(key(f));
-      bumpEntries();
-      onCellChangeRef.current?.(f.row, f.col, null);
-      if (prev) focusCell(prev);
-      return;
-    }
+    const erased = clearCell(f);
     if (!prev) return;
-    const prevEl = refs.current.get(key(prev));
-    if (prevEl && !isCellValidatedRef.current?.(prev.row, prev.col)) {
-      const before = prevEl.value;
-      prevEl.value = '';
-      if (before !== '') {
-        cellValuesRef.current.delete(key(prev));
-        bumpEntries();
-        onCellChangeRef.current?.(prev.row, prev.col, null);
-      }
-    }
+    // Always step back after erasing so filled and empty cells behave identically.
+    if (!erased) clearCell(prev);
     focusCell(prev);
-  }, [bumpEntries, focusCell, lookup]);
+  }, [clearCell, focusCell, lookup]);
 
   // Flip to the pressed axis only when this cell has a word there; otherwise step straight.
   const moveCursor = useCallback(
@@ -851,6 +850,12 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
       if (k === 'Tab' || k === 'Enter') {
         event.preventDefault();
         cycleClue(event.shiftKey ? -1 : 1);
+        return;
+      }
+      // Tab never leaves the grid, so Escape is the way out (WCAG 2.1.2).
+      if (k === 'Escape') {
+        event.preventDefault();
+        leaveGrid();
         return;
       }
       if (!f) return;
@@ -906,9 +911,14 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
           eraseLetter();
           return;
         }
+        case 'Delete': {
+          event.preventDefault();
+          eraseInPlace();
+          return;
+        }
       }
     },
-    [cycleClue, enterLetter, eraseLetter, focusCell, lookup, moveCursor],
+    [cycleClue, enterLetter, eraseInPlace, eraseLetter, focusCell, lookup, moveCursor],
   );
 
   const handleInput = useCallback(
