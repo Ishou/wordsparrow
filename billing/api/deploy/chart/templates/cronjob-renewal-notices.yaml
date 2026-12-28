@@ -8,6 +8,8 @@ Reuses the CNPG-issued `<cluster>-app` Secret for the DB connection and
 the MOLLIE_API_KEY envFromSecret + Mollie URLs the api Deployment uses
 (the provider is system-of-record for cadence + échéance). Stays dark
 while email.enabled=false: the worker runs and the notifier no-ops.
+The same pass first fills any live subscription that has no period end,
+ahead of the expiry sweep (which has no provider access).
 */}}
 apiVersion: batch/v1
 kind: CronJob

@@ -12,6 +12,7 @@ import com.bliss.billing.domain.Subscription
 import com.bliss.billing.domain.SubscriptionStatus
 import com.bliss.billing.domain.SubscriptionStatusView
 import org.slf4j.LoggerFactory
+import java.time.Instant
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -45,12 +46,10 @@ class CancelSubscription(
         val subscription = repository.findByUserId(userId) ?: return CancelSubscriptionOutcome.NoActiveSubscription
         if (subscription.status !in CANCELLABLE) return CancelSubscriptionOutcome.NoActiveSubscription
 
-        val pending =
-            if (subscription.status == SubscriptionStatus.PENDING_CANCELLATION) {
-                subscription
-            } else {
-                subscription.requestCancellation().also { repository.save(it) }
-            }
+        // Read before the provider cancel: once cancelled, the provider no longer reports a next charge date.
+        val dated = subscription.copy(periodEnd = subscription.periodEnd ?: providerPeriodEnd(subscription))
+        val pending = if (dated.status == SubscriptionStatus.PENDING_CANCELLATION) dated else dated.requestCancellation()
+        if (pending != subscription) repository.save(pending)
 
         try {
             provider.cancel(pending.externalRef)
@@ -75,6 +74,17 @@ class CancelSubscription(
         notifyCancellation(pending)
         return CancelSubscriptionOutcome.Cancelled(pending.statusView())
     }
+
+    // Best-effort: an unreadable date must not block a résiliation, and RestoreMissingPeriodEnds fills it later.
+    private suspend fun providerPeriodEnd(subscription: Subscription): Instant? =
+        try {
+            provider.fetchByReference(subscription.externalRef)?.periodEnd
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log.warn("event=billing_period_end_unreadable user_id={}", subscription.userId, e)
+            null
+        }
 
     // Best-effort (ADR-0094, CGV Art. 14.1): the durable-medium confirmation must never turn a completed résiliation into a failure, so send errors are logged and swallowed.
     private suspend fun notifyCancellation(pending: Subscription) {

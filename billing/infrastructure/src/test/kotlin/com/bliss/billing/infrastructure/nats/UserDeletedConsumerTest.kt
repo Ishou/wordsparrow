@@ -307,6 +307,8 @@ class UserDeletedConsumerTest {
             return true
         }
 
+        override suspend fun fillMissingPeriodEnd(dated: Subscription): Boolean = error("unused")
+
         override suspend fun delete(userId: UUID) {
             byUser.remove(userId)
         }

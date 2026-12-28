@@ -86,6 +86,8 @@ export interface GridNavigation {
     readonly position: Position;
     readonly direction: Direction;
   } | null;
+  // The cell and the word in hand at this very moment, ahead of the render when the cursor has just moved.
+  readonly inHandNow: () => { readonly position: Position; readonly clue: Clue } | null;
   // Inbound multiplayer write — apply a remote `cellUpdated` event to the
   // uncontrolled <input> at (row, col). Writes `letter ?? ''` directly to
   // `el.value` (per ADR-0002 §4: cell values live in the DOM), updates
@@ -634,6 +636,12 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
     [focused, direction, lookup],
   );
 
+  const inHandNow = useCallback(() => {
+    const { focused: position, direction: dir } = stateRef.current;
+    const clue = position && lookup.clueAt(position.row, position.col, dir);
+    return position && clue ? { position, clue } : null;
+  }, [lookup]);
+
   // Cell-within-word index for the panel's "X / N" progress count.
   const currentClueIndex = useMemo<number | null>(() => {
     if (!focused || !currentClue) return null;
@@ -789,6 +797,8 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
 
   const goTo = useCallback((position: Position, next: Direction) => {
     setDirection(next);
+    // Ahead of the render, like the cell: a letter may follow in the same tick.
+    stateRef.current = { ...stateRef.current, direction: next };
     focusCell(position);
   }, [focusCell]);
 
@@ -1101,6 +1111,7 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
     isCellValidated,
     getEntryAt,
     localCursor,
+    inHandNow,
     applyRemoteCellUpdate,
     allClues: lookup.orderedClues,
   };

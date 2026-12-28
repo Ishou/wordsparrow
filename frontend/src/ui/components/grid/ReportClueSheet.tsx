@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Dialog } from '@ark-ui/react/dialog';
-import { Portal } from '@ark-ui/react/portal';
 import { Link } from '@tanstack/react-router';
-import { css } from 'styled-system/css';
+import { css, cx } from 'styled-system/css';
 import { t } from '@/ui/i18n';
 import { useToast } from '@/ui/components/primitives';
+import { focusable, veil } from '@/ui/home/homeStyles';
+import { button, errorText, field, fieldLabel, primary, quiet, rowPastWords } from '@/ui/page/pageStyles';
+import { Sheet } from '@/ui/page/Sheet';
 import { useLastCell } from './useLastCell';
 import { useReportClue } from './useReportClue';
 import { ReportRateLimitedError } from '@/application/survey';
@@ -34,79 +35,18 @@ const reasonLabelKey = {
   autre: 'signalement.reason.autre',
 } as const;
 
-const scrim = css({
-  position: 'fixed',
-  inset: 0,
-  zIndex: 1000,
-  bg: 'ws.scrim',
-  animation: 'wsFade 180ms ease-out',
-});
-const positioner = css({
-  position: 'fixed',
-  inset: 0,
-  zIndex: 1001,
-  display: 'flex',
-  alignItems: 'flex-end',
-  justifyContent: 'center',
-  lg: { alignItems: 'center' },
-});
-const sheet = css({
-  width: '100%',
-  maxWidth: '460px',
-  maxHeight: '90dvh',
-  overflowY: 'auto',
-  bg: 'ws.card',
-  borderTopLeftRadius: '22px',
-  borderTopRightRadius: '22px',
-  padding: '18px 18px calc(20px + env(safe-area-inset-bottom))',
-  boxShadow: '0 -8px 30px rgba(20,40,34,0.22)',
-  fontFamily: 'wsUi',
-  animation: 'wsSheetUp 260ms cubic-bezier(0.32,0.72,0,1)',
-  outline: 'none',
-  lg: { borderRadius: '22px', animation: 'wsFade 150ms ease-out' },
-});
-const grab = css({ display: 'block', width: '42px', height: '5px', borderRadius: '999px', bg: 'ws.hairline', margin: '0 auto 14px', lg: { display: 'none' } });
-const title = css({ fontFamily: 'wsDisplay', fontWeight: 'semibold', fontSize: '19px', color: 'ws.jadeInk', margin: '0 0 4px' });
-const clueEcho = css({ fontSize: '13px', color: 'ws.khaki', margin: '0 0 14px', lineHeight: '1.4' });
-const fieldset = css({ border: 'none', padding: 0, margin: '0 0 12px', display: 'flex', flexDirection: 'column', gap: '4px' });
-const legend = css({ fontFamily: 'wsUi', fontSize: '12px', fontWeight: 'black', letterSpacing: '0.04em', textTransform: 'uppercase', color: 'ws.eyebrow', padding: 0, marginBottom: '4px' });
-const reasonRow = css({
-  display: 'flex',
-  alignItems: 'center',
-  gap: '12px',
-  minHeight: '44px',
-  paddingInline: '10px',
-  borderRadius: '12px',
-  cursor: 'pointer',
-  color: 'ws.jadeInk',
-  fontSize: '15px',
-  lineHeight: '1.3',
-  transition: 'background-color 120ms',
-  _hover: { bg: 'ws.sable' },
-  '&:has(input:focus-visible)': { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' },
-  '&:has(input:checked)': { bg: 'ws.sakuraBlush', fontWeight: 'bold' },
-});
-const radioInput = css({ flex: 'none', width: '20px', height: '20px', accentColor: 'token(colors.ws.sakuraDark)' });
-const noteLabel = css({ display: 'block', fontFamily: 'wsUi', fontSize: '13px', fontWeight: 'bold', color: 'ws.jadeInk', marginBottom: '6px' });
-const noteField = css({
-  width: '100%',
-  minHeight: '64px',
-  resize: 'vertical',
-  padding: '10px 12px',
-  borderRadius: '12px',
-  border: '1px solid token(colors.ws.hairline)',
-  bg: 'ws.sable',
-  color: 'ws.jadeInk',
-  fontFamily: 'wsUi',
-  fontSize: '14px',
-  _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '1px' },
-});
-const notice = css({ fontSize: '12px', color: 'ws.khaki', margin: '14px 0', lineHeight: '1.5' });
-const noticeLink = css({ color: 'ws.sakuraDark', fontWeight: 'bold', textDecoration: 'underline' });
-const actions = css({ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '4px' });
-const btnBase = { minHeight: '44px', paddingInline: '18px', borderRadius: '13px', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'bold', cursor: 'pointer', border: 'none' } as const;
-const cancelBtn = css({ ...btnBase, bg: 'transparent', color: 'ws.khaki', _hover: { bg: 'ws.sable' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' } });
-const submitBtn = css({ ...btnBase, bg: 'ws.sakuraDark', color: 'ws.onAction', _hover: { filter: 'brightness(0.96)' }, _disabled: { opacity: 0.45, cursor: 'not-allowed' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' } });
+const fieldset = css({ '--under': '0px', border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column' });
+const legend = css({ padding: 0, marginBottom: '6px', fontSize: '15px', fontWeight: 'black' });
+const reasonRow = cx(veil, css({
+  '--veil': 'token(colors.ws.action)', display: 'flex', alignItems: 'center', gap: '12px', minHeight: '44px', marginInline: '-12px', paddingInline: '12px', borderRadius: '14px', cursor: 'pointer', fontSize: '16px', lineHeight: '20px',
+  '&:has(input:focus-visible)': { outline: '3px solid token(colors.ws.focus)', outlineOffset: '-2px' },
+  '&:has(input:checked)': { bg: 'ws.surfaceSoft', fontWeight: 'bold' },
+}));
+const radioInput = css({ flex: 'none', width: '20px', height: '20px', margin: 0, accentColor: 'token(colors.ws.action)', outline: 'none' });
+const noteField = css({ minHeight: '84px', paddingBlock: '12px', resize: 'vertical', lineHeight: '24px' });
+const notice = css({ margin: 0, fontSize: '14px', lineHeight: '20px', color: 'ws.textMuted' });
+const noticeLink = cx(focusable, css({ color: 'ws.text', fontWeight: 'black', textDecoration: 'underline', borderRadius: '6px' }));
+const actions = cx(rowPastWords, css({ display: 'flex', gap: '10px' }));
 
 export interface ReportClueSheetProps {
   readonly surveyClient?: SurveyClient | null;
@@ -124,11 +64,13 @@ export function ReportClueSheet({ surveyClient, surface, clueText, puzzleId, ope
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [note, setNote] = useState('');
+  const [failure, setFailure] = useState<string | null>(null);
 
   const change = (next: boolean) => {
     if (!next) {
       setReason(null);
       setNote('');
+      setFailure(null);
     }
     onOpenChange(next);
   };
@@ -137,6 +79,7 @@ export function ReportClueSheet({ surveyClient, surface, clueText, puzzleId, ope
   const submit = async () => {
     if (!reason || submitting) return;
     setSubmitting(true);
+    setFailure(null);
     try {
       await report({
         clueText,
@@ -148,69 +91,36 @@ export function ReportClueSheet({ surveyClient, surface, clueText, puzzleId, ope
       show({ text: t('signalement.success'), tone: 'info' });
       close();
     } catch (err) {
-      const messageKey = err instanceof ReportRateLimitedError ? 'signalement.error.rateLimited' : 'signalement.error';
-      show({ text: t(messageKey), tone: 'error' });
+      setFailure(t(err instanceof ReportRateLimitedError ? 'signalement.error.rateLimited' : 'signalement.error'));
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <Dialog.Root open={open} onOpenChange={(d) => change(d.open)} finalFocusEl={lastCell} modal closeOnInteractOutside closeOnEscape preventScroll>
-      <Portal>
-        <Dialog.Backdrop className={scrim} data-testid="report-clue-backdrop" />
-        <Dialog.Positioner className={positioner}>
-          <Dialog.Content className={sheet} data-testid="report-clue-sheet">
-            <span aria-hidden="true" className={grab} />
-            <Dialog.Title className={title}>{t('signalement.title')}</Dialog.Title>
-            <Dialog.Description className={clueEcho}>{clueText}</Dialog.Description>
-
-            <fieldset className={fieldset}>
-              <legend className={legend}>{t('signalement.reason.legend')}</legend>
-              {REASONS.map((r) => (
-                <label key={r} className={reasonRow}>
-                  <input
-                    type="radio"
-                    name="signalement-reason"
-                    className={radioInput}
-                    value={r}
-                    checked={reason === r}
-                    onChange={() => setReason(r)}
-                  />
-                  <span>{t(reasonLabelKey[r])}</span>
-                </label>
-              ))}
-            </fieldset>
-
-            <label className={noteLabel} htmlFor="signalement-note">{t('signalement.note.label')}</label>
-            <textarea
-              id="signalement-note"
-              className={noteField}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              maxLength={500}
-              placeholder={t('signalement.note.placeholder')}
-            />
-
-            <p className={notice}>
-              {t('signalement.notice.pre')}
-              <Link to="/confidentialite" className={noticeLink}>{t('signalement.notice.link')}</Link>
-            </p>
-
-            <div className={actions}>
-              <button type="button" className={cancelBtn} onClick={close}>{t('signalement.cancel')}</button>
-              <button
-                type="button"
-                className={submitBtn}
-                onClick={() => { void submit(); }}
-                disabled={!reason || submitting}
-              >
-                {t('signalement.submit')}
-              </button>
-            </div>
-          </Dialog.Content>
-        </Dialog.Positioner>
-      </Portal>
-    </Dialog.Root>
+    <Sheet open={open} onClose={() => { if (!submitting) close(); }} title={t('signalement.title')} description={clueText} finalFocusEl={lastCell} testId="report-clue-sheet" backdropTestId="report-clue-backdrop">
+      <fieldset className={fieldset}>
+        <legend className={legend}>{t('signalement.reason.legend')}</legend>
+        {REASONS.map((r) => (
+          <label key={r} className={reasonRow}>
+            <input type="radio" name="signalement-reason" className={radioInput} value={r} checked={reason === r} onChange={() => setReason(r)} />
+            <span>{t(reasonLabelKey[r])}</span>
+          </label>
+        ))}
+      </fieldset>
+      <div>
+        <label className={fieldLabel} htmlFor="signalement-note">{t('signalement.note.label')}</label>
+        <textarea id="signalement-note" className={cx(field, noteField)} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder={t('signalement.note.placeholder')} />
+      </div>
+      <p className={notice}>
+        {t('signalement.notice.pre')}
+        <Link to="/confidentialite" className={noticeLink}>{t('signalement.notice.link')}</Link>
+      </p>
+      {failure ? <p className={errorText} role="alert">{failure}</p> : null}
+      <div className={actions}>
+        <button type="button" className={cx(button, quiet)} onClick={close} disabled={submitting}>{t('signalement.cancel')}</button>
+        <button type="button" className={cx(button, primary)} onClick={() => { void submit(); }} disabled={!reason || submitting}>{t('signalement.submit')}</button>
+      </div>
+    </Sheet>
   );
 }
