@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { Puzzle } from '@/domain';
 import { AnnouncerProvider } from '@/ui/components/a11y/Announcer';
@@ -31,7 +31,7 @@ function Screen({ after }: { readonly after: boolean }) {
 const open = (after = true) => {
   render(<AnnouncerProvider><Screen after={after} /></AnnouncerProvider>);
   const cell = screen.getByRole('textbox', { name: 'Ligne 1, colonne 2' });
-  cell.focus();
+  act(() => cell.focus());
   return cell;
 };
 
