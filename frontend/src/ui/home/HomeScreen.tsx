@@ -80,7 +80,7 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
   }, [model.isNewPlayer]);
   // The prerendered page shows a guest's lock, so an unknown session keeps it until it is known.
   const customLocked = customGate === 'denied' || (customGate === 'loading' && !isPlayer);
-  const playerName = auth?.state.status === 'authed' ? auth.state.whoami.displayName : undefined;
+  const playerName = auth?.state.status === 'authed' ? auth.state.whoami.displayName : auth?.state.status === 'loading' ? auth.state.lastName ?? undefined : undefined;
 
   return (
     <div className={shell} lang="fr">
