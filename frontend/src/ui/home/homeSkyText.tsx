@@ -37,6 +37,12 @@ function mainAction({ today, action, catchUp, retryToday }: HomeModel): ReactNod
   return <PlayToday label={t('home.play.cta.today')} />;
 }
 
+function timeChip(seconds: number | null): SkyChip[] {
+  if (seconds === null) return [];
+  const time = playTime(seconds);
+  return [{ key: 'time', icon: <Timer size={17} weight="bold" aria-hidden="true" />, text: time, label: t('home.chip.time', { time }) }];
+}
+
 /** What the sky says, and the one thing its button does. */
 export function skyText(model: HomeModel, now: Date): SkyText {
   const { today, action } = model;
@@ -46,14 +52,15 @@ export function skyText(model: HomeModel, now: Date): SkyText {
     return { title: t('home.title.first'), lead: t('home.lead.first'), action: playable ? <PlayToday label={t('home.play.cta.first')} /> : mainAction(model) };
   }
   if (today.status === 'solved') {
-    const chips: SkyChip[] = [{ key: 'next', text: t('home.chip.next', { wait: waitTime(model.minutesUntilNextGrid) }) }];
-    if (today.seconds !== null) {
-      const time = playTime(today.seconds);
-      chips.unshift({ key: 'time', icon: <Timer size={17} weight="bold" aria-hidden="true" />, text: time, label: t('home.chip.time', { time }) });
-    }
+    const chips = [...timeChip(today.seconds), { key: 'next', text: t('home.chip.next', { wait: waitTime(model.minutesUntilNextGrid) }) }];
     return { hello, title: t('home.title.done'), chips, action: mainAction(model) };
   }
   if (today.status === 'error') return { hello, title: t('home.title.error'), action: mainAction(model) };
+  if (today.status === 'started') {
+    const pct = `${today.pct} %`;
+    const chips = [{ key: 'filled', text: pct, label: t('home.chip.filled', { pct }) }, ...timeChip(today.seconds)];
+    return { hello, title: twoLineDate(model.todayIso), chips, action: mainAction(model) };
+  }
   const chips = today.status === 'unavailable' && action.kind === 'finish-other' ? [{ key: 'soon', text: t('home.chip.soon') }] : [];
   return { hello, title: twoLineDate(model.todayIso), chips, action: mainAction(model) };
 }

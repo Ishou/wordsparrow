@@ -39,7 +39,7 @@ describe('skyText', () => {
   const none = { kind: 'none' } as const;
   it.each<[string, Partial<HomeModel>, string, string]>([
     ['a grid to play', {}, 'Jouer la grille du jour', '/play'],
-    ['a started grid', { today: { status: 'started', pct: 40 }, action: { kind: 'resume' } }, 'Reprendre ma grille', '/play'],
+    ['a started grid', { today: { status: 'started', pct: 40, seconds: null }, action: { kind: 'resume' } }, 'Reprendre ma grille', '/play'],
     ['another daily to finish', { today: done, action: { kind: 'finish-other', grid: daily(25) } }, 'Finir jour 25', '/play?date=2026-12-25'],
     ['a custom grid to finish', { today: done, action: { kind: 'finish-other', grid: { kind: 'custom', puzzleId: 'p1', title: '11 × 11', pct: 10 } } }, 'Finir 11 × 11', '/play?grille=p1'],
     ['a missed day', { today: done, action: none, catchUp: [missed(24)] }, 'Jouer jour 24', '/play?date=2026-12-24'],
@@ -53,6 +53,12 @@ describe('skyText', () => {
     const chips = (seconds: number | null) => skyText(model({ today: { status: 'solved', seconds }, action: none }), EVENING).chips?.map(({ text }) => text);
     expect(chips(125)).toEqual(['2 min 05', 'Prochaine dans 3 h']);
     expect(chips(null)).toEqual(['Prochaine dans 3 h']);
+  });
+
+  it('says how far a started grid is, and the time already spent on it', () => {
+    const chips = (seconds: number | null) => skyText(model({ today: { status: 'started', pct: 40, seconds }, action: { kind: 'resume' } }), EVENING).chips?.map(({ text }) => text);
+    expect(chips(125)).toEqual(['40 %', '2 min 05']);
+    expect(chips(null)).toEqual(['40 %']);
   });
 
   it('retries after a failed load', async () => {
@@ -91,7 +97,7 @@ describe('PlayerSections', () => {
   });
 
   it('counts the grid of the day among those of the full list once started', async () => {
-    await list({ started, today: { status: 'started', pct: 40 } });
+    await list({ started, today: { status: 'started', pct: 40, seconds: null } });
     expect(screen.getByRole('link', { name: 'Voir les 6' })).toBeInTheDocument();
   });
 
