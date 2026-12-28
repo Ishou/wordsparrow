@@ -47,7 +47,7 @@ const WEEKDAY = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', timeZone: 'U
 const DAY_MS = 86_400_000;
 
 const utcMidnight = (iso: string): Date => new Date(`${iso}T00:00:00Z`);
-const percent = (filled: number, total: number): number => (total > 0 ? Math.round((filled / total) * 100) : 0);
+export const percent = (filled: number, total: number): number => (total > 0 ? Math.round((filled / total) * 100) : 0);
 
 /** "Samedi 26" from a UTC ISO date. */
 export function dayTitle(iso: string): string {

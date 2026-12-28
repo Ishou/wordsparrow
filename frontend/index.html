@@ -19,6 +19,57 @@
         document.querySelector('meta[name="theme-color"]').content = sky[ambience];
       })();
     </script>
+    <script>
+      // ADR-0026: while a deploy spreads, this page can name assets its server does not have yet, or no longer has. Runs before every asset tag.
+      (function () {
+        var delays = [500, 1000, 2000, 3000, 4000];
+        var giveUpAfter = 30000;
+        // window.name outlives a reload, even where storage is blocked.
+        var saved = /^wordsparrow-reload:(\d+):(\d+)$/.exec(window.name);
+        var tries = saved ? Number(saved[1]) : 0;
+        var since = saved ? Number(saved[2]) : Date.now();
+        var failed = false;
+        var waiting = false;
+        var cover = document.createElement('style');
+        var forget = function () { if (saved) window.name = ''; saved = null; };
+        var show = function () { waiting = false; cover.remove(); };
+        var hide = function () {
+          var night = document.documentElement.dataset.theme === 'dark';
+          cover.textContent = 'body{display:none!important}html{background:' + document.querySelector('meta[name="theme-color"]').content + '!important}'
+            + 'html::after{content:"Un instant…";position:fixed;inset:0;display:grid;place-content:center;font:600 18px system-ui,sans-serif;color:' + (night ? '#fff' : '#1F3550') + '}';
+          document.head.appendChild(cover);
+        };
+        var ours = function (url) { return url.indexOf(location.origin + '/assets/') === 0; };
+        var isSheet = function (el) { return el.rel === 'stylesheet' && ours(el.href); };
+        var isEntry = function (el) { return el.type === 'module' && ours(el.src || ''); };
+        var onLoad = function (event) {
+          if (failed || !isEntry(event.target)) return;
+          forget();
+          // From here on, the app handles its own missing chunks (pwa.ts).
+          document.removeEventListener('load', onLoad, true);
+          document.removeEventListener('error', onError, true);
+        };
+        var onError = function (event) {
+          var sheet = isSheet(event.target);
+          if (!sheet && !isEntry(event.target)) return;
+          if (!failed) {
+            failed = true;
+            if (!navigator.onLine) addEventListener('online', function () { location.reload(); }, { once: true });
+            if (!navigator.onLine || tries >= delays.length || Date.now() - since > giveUpAfter) return forget();
+            waiting = true;
+            setTimeout(function () {
+              window.name = 'wordsparrow-reload:' + (tries + 1) + ':' + since;
+              location.reload();
+            }, delays[tries]);
+            // A reload that gets no answer must not keep the page hidden.
+            setTimeout(show, delays[tries] + 10000);
+          }
+          if (sheet && waiting) hide();
+        };
+        document.addEventListener('load', onLoad, true);
+        document.addEventListener('error', onError, true);
+      })();
+    </script>
     <!-- ADR-0089: warm DNS+TCP+TLS to the two critical API origins; auth pool is credentialed. -->
     <link rel="preconnect" href="https://api.wordsparrow.io" crossorigin />
     <link rel="preconnect" href="https://auth.wordsparrow.io" crossorigin="use-credentials" />

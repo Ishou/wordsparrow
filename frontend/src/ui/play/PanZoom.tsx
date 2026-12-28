@@ -18,7 +18,7 @@ export interface PanZoomProps {
   readonly padTop?: number;
   readonly padBottom?: number;
   readonly padX?: number;
-  // Soft jade vignette so bleeding edge cells dissolve into the field (fenêtré).
+  // Soft vignette so bleeding edge cells dissolve into the field (fenêtré).
   readonly edgeFade?: boolean;
   readonly className?: string;
   readonly children: ReactNode;
@@ -68,7 +68,6 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
     if (stRef.current) stRef.current.style.transform = `translate(${tx.current}px, ${ty.current}px) scale(${scale.current})`;
     const vp = vpRef.current;
     if (!edgeFade || !fadeRef.current || !vp) return;
-    // Mask overlay uses the jade gradient so it blends on both flat and gradient board backgrounds.
     const vw = vp.clientWidth;
     const vh = vp.clientHeight;
     const cw = contentWidth * scale.current;
@@ -82,7 +81,8 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
     const el = fadeRef.current;
     if (masks.length) {
       const m = masks.join(', ');
-      el.style.background = 'linear-gradient(180deg, var(--colors-ws-hero-top) 0%, var(--colors-ws-hero-bottom) 100%)';
+      // The page's own sky, lined up with it, so the edges dissolve into what is behind.
+      el.style.background = `var(--play-sky) 0 ${-vp.getBoundingClientRect().top}px / 100% ${window.innerHeight}px`;
       el.style.setProperty('mask-image', m);
       el.style.setProperty('-webkit-mask-image', m);
       el.style.setProperty('mask-composite', 'add');

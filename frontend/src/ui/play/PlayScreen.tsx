@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { CaretLeft, DotsThreeVertical, Lightbulb, MagnifyingGlass, Timer, Trophy } from '@phosphor-icons/react';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Lightbulb, MagnifyingGlass, Trophy } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import type { ProgressSyncService } from '@/application/progress';
 import type { Position, Puzzle } from '@/domain';
@@ -11,11 +10,9 @@ import type { SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
 import type { SoundPlayer } from '@/application/session/SoundPlayer';
 import type { SoundStore } from '@/application/session/SoundStore';
 import type { SkipFilledStore } from '@/application/session/SkipFilledStore';
-import { Button, ClueRail, Lockup } from '@/design-system';
+import { Button, ClueRail } from '@/design-system';
 import { t } from '@/ui/i18n';
 import { AppShell } from '@/ui/v2/AppShell';
-import { DesktopAppBar } from '@/ui/v2/DesktopAppBar';
-import { MenuSheet } from '@/ui/v2/MenuSheet';
 import { useGridNavigation, type Direction } from '@/ui/components/grid/useGridNavigation';
 import { orderClues } from '@/ui/components/grid/orderClues';
 import { BOARD_BOTTOM_GAP, posKey } from '@/ui/components/grid/playLayout';
@@ -31,55 +28,20 @@ import { ACTIVE_ASSIST_MODE } from '@/ui/components/grid/assistMode';
 import { AssistCooldown, formatMmSs } from '@/ui/components/grid/AssistCooldown';
 import { useAssistGate } from '@/ui/components/auth';
 import { InfoPopover } from '@/ui/components/primitives/InfoPopover';
+import { isoUtcDate } from '@/ui/v2/dailyCalendarModel';
 import { WinScreen } from './WinScreen';
 import { useStoredProgress } from './useStoredProgress';
 import { useWordConfirmation } from './useWordConfirmation';
 import { useSoloGridAnalytics } from './useSoloGridAnalytics';
 import { useGridSounds } from './useGridSounds';
-import { GridSoundToggle } from './GridSoundToggle';
+import { PlayHeader } from './PlayHeader';
+import { TimeLabel } from './TimeLabel';
 import { formatClock } from '@/ui/lib/formatClock';
+import { useGoBack } from '@/ui/lib/useBackNavigation';
 import { useIsDesktop } from '@/ui/lib/useIsDesktop';
+import { dayTitle, percent } from '@/ui/home/homeModel';
 
 const GUTTER = '14px';
-// Overlay region: the grid bleeds behind it; pan-inset keeps the top reachable.
-const header = css({ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 3, padding: `12px ${GUTTER} 0`, lg: { position: 'static', width: '100%', paddingTop: '24px', paddingInline: '36px' } });
-// Frosted pill holds exit · brand · timer · settings, legible over the bleeding grid.
-const headerBar = css({
-  display: 'flex',
-  alignItems: 'center',
-  gap: '8px',
-  bg: 'ws.glass',
-  backdropFilter: 'blur(10px)',
-  border: '0.5px solid token(colors.ws.glassBorder)',
-  borderRadius: '999px',
-  padding: '5px 8px',
-  boxShadow: '0 2px 12px rgba(33,75,64,0.14)',
-  // Desktop: a plain transparent bar (matching the home top bar), not a frosted floating pill.
-  lg: { bg: 'transparent', backdropFilter: 'none', border: 'none', borderRadius: 0, boxShadow: 'none', padding: '0', gap: '14px' },
-});
-const iconBtn = css({
-  width: '32px',
-  height: '32px',
-  borderRadius: '50%',
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  border: 'none',
-  background: 'transparent',
-  color: 'ws.jadeInk',
-  fontSize: '18px',
-  cursor: 'pointer',
-  flex: 'none',
-  _active: { background: 'rgba(33,75,64,0.08)' },
-  _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' },
-  // Desktop: frosted circle button matching the home top bar's menu button.
-  lg: { width: '44px', height: '44px', background: 'ws.glass', boxShadow: '0 1px 2px rgba(33,75,64,0.08)', fontSize: '20px', _hover: { background: 'ws.glassHover' } },
-});
-const headerSpacer = css({ flex: 1 });
-const brandLink = css({ display: 'inline-flex', alignItems: 'center', textDecoration: 'none', borderRadius: '12px', _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '4px' } });
-const headerTimer = css({ display: 'inline-flex', alignItems: 'center', gap: '4px', fontFamily: 'wsMono', fontWeight: 'semibold', fontSize: '13.5px', color: 'ws.jadeInk', flex: 'none', fontVariantNumeric: 'tabular-nums', letterSpacing: '0.02em', paddingInline: '2px' });
-const headerTimerIcon = css({ fontSize: '14px', opacity: 0.55, flex: 'none' });
-// Mobile bleeds full-field behind floating bars; desktop is a flex-flow row under the app bar (the AppShell frame already reserves the bar), with the clue rail as a static sibling below.
 const viewportFill = css({ flex: '1', minHeight: 0, lg: { width: '100%' } });
 
 // Overlay bar (padBottom drives focus-reveal); mobile keeps no top-pad so the board bleeds under it. Desktop flows as the bottom row with an 8px gutter above the clue rail.
@@ -128,6 +90,8 @@ const resultsBtn = css({ width: '100%', gap: '9px' });
 
 export interface PlayScreenProps {
   readonly puzzle: Puzzle;
+  /** The day of a daily grid; today's when absent. */
+  readonly date?: string;
   readonly puzzleSolver: PuzzleSolver;
   readonly soloEntriesStore: SoloEntriesStore;
   readonly puzzleRepository: PuzzleRepository;
@@ -141,12 +105,13 @@ export interface PlayScreenProps {
   readonly progressSyncService?: ProgressSyncService;
 }
 
-export function PlayScreen({ puzzle, puzzleSolver, soloEntriesStore, puzzleRepository, customPuzzles, soundPlayer, soundStore, skipFilledStore, surveyClient, reportSurface = 'daily', analytics, progressSyncService }: PlayScreenProps) {
+export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzleRepository, customPuzzles, soundPlayer, soundStore, skipFilledStore, surveyClient, reportSurface = 'daily', analytics, progressSyncService }: PlayScreenProps) {
   // Resume from the persisted elapsed time (synced across devices via the progress blob) instead of restarting at 0.
   const [seconds, setSeconds] = useState(() => soloEntriesStore.loadElapsed(puzzle.id));
   const [winDismissed, setWinDismissed] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const navigate = useNavigate();
+  const goBack = useGoBack();
+  // Read once: midnight must not rename an open grid.
+  const [title] = useState(() => (puzzle.custom ? `${puzzle.width} × ${puzzle.height}` : dayTitle(date ?? isoUtcDate(new Date()))));
   const boardRef = useRef<PuzzleBoardHandle>(null);
   const touchPrimary = useTouchPrimary();
   // Pre-emptive blur on hide so reopening the PWA doesn't re-pop the OS keyboard (inputMode="none" is ignored on resume).
@@ -351,7 +316,9 @@ export function PlayScreen({ puzzle, puzzleSolver, soloEntriesStore, puzzleRepos
     verification.verify();
   }, [verification, validation.pending]);
 
-  const letterCount = useMemo(() => puzzle.cells.filter((c) => c.kind === 'letter').length, [puzzle]);
+  const letterCells = useMemo(() => puzzle.cells.filter((c) => c.kind === 'letter').map((c) => c.position), [puzzle]);
+  const letterCount = letterCells.length;
+  const progress = percent(letterCells.filter(({ row, col }) => nav.getEntryAt(row, col) !== '' || validatedPositions.has(posKey(row, col))).length, letterCount);
   const won = letterCount > 0 && validatedPositions.size >= letterCount;
 
   // Shared focus-advance firewall: after a word validates, move the cursor to the next word.
@@ -513,44 +480,7 @@ export function PlayScreen({ puzzle, puzzleSolver, soloEntriesStore, puzzleRepos
   return (
     <AppShell
       variant="overlay"
-      desktopBar={
-        isDesktop ? (
-          <DesktopAppBar
-            trailing={
-              <>
-                <span className={headerTimer} aria-label={t('play.aria.timer', { time: timeLabel })}>
-                  <Timer aria-hidden="true" weight="bold" className={headerTimerIcon} />
-                  {timeLabel}
-                </span>
-                {soundStore ? <GridSoundToggle soundStore={soundStore} className={iconBtn} /> : null}
-              </>
-            }
-          />
-        ) : null
-      }
-      topBar={
-        isDesktop ? undefined : (
-          <header className={header}>
-            <div className={headerBar}>
-              <button type="button" className={iconBtn} onClick={() => navigate({ to: '/' })} aria-label={t('play.aria.exit')}>
-                <CaretLeft aria-hidden="true" weight="bold" />
-              </button>
-              <Link to="/" className={brandLink} aria-label={t('play.aria.home')}>
-                <Lockup orientation="horizontal" tone="jade" iconSize={26} textSize={17} gap={8} />
-              </Link>
-              <span className={headerSpacer} />
-              <span className={headerTimer} aria-label={t('play.aria.timer', { time: timeLabel })}>
-                <Timer aria-hidden="true" weight="bold" className={headerTimerIcon} />
-                {timeLabel}
-              </span>
-              {soundStore ? <GridSoundToggle soundStore={soundStore} className={iconBtn} /> : null}
-              <button type="button" className={iconBtn} onClick={() => setMenuOpen(true)} aria-label={t('play.aria.settings')}>
-                <DotsThreeVertical aria-hidden="true" weight="bold" />
-              </button>
-            </div>
-          </header>
-        )
-      }
+      topBar={<PlayHeader title={title} progress={progress} time={<TimeLabel label={timeLabel} />} onBack={goBack} soundStore={soundStore} />}
       bottomBar={
         <div className={bottomBar} ref={bottomRef}>
           <div className={railWrap}>
@@ -685,7 +615,7 @@ export function PlayScreen({ puzzle, puzzleSolver, soloEntriesStore, puzzleRepos
         entryAt={entryAt}
         solvedDefCells={solvedDefCells}
         className={viewportFill}
-        padTop={isDesktop ? 18 : 68}
+        padTop={isDesktop ? 18 : 14}
         padBottom={isDesktop ? 12 : bottomInset + BOARD_BOTTOM_GAP}
         padX={isDesktop ? 24 : 14}
         edgeFade
@@ -705,8 +635,6 @@ export function PlayScreen({ puzzle, puzzleSolver, soloEntriesStore, puzzleRepos
           onDismiss={() => setWinDismissed(true)}
         />
       ) : null}
-
-      <MenuSheet open={menuOpen} onClose={() => setMenuOpen(false)} />
     </AppShell>
   );
 }
