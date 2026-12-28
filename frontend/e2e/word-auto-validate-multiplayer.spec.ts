@@ -32,31 +32,8 @@ async function typeWordAcross(
   startCol: number,
   letters: readonly string[],
 ): Promise<void> {
-  // Focus the first cell ONCE, then dispatch each InputEvent against
-  // `document.activeElement` so the grid's auto-advance carries focus
-  // forward and React's focus state ref always matches the cell we
-  // target. Re-focusing an explicit selector per keystroke caused a
-  // shift bug: el.focus() does not synchronously flush React's
-  // setFocused, so handleInput read a stale `stateRef.current.focused`
-  // and emitted cellUpdate frames against the previous column.
-  await page.evaluate(({ row, col }) => {
-    const sel = `input[data-cell-kind="letter"][data-row="${row}"][data-col="${col}"]`;
-    document.querySelector<HTMLInputElement>(sel)?.focus();
-  }, { row, col: startCol });
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(null))));
-  for (const letter of letters) {
-    await page.evaluate((letter) => {
-      const el = document.activeElement as HTMLInputElement | null;
-      if (!el || el.getAttribute('data-cell-kind') !== 'letter') return;
-      el.value = letter;
-      el.dispatchEvent(new InputEvent('input', {
-        inputType: 'insertText',
-        data: letter,
-        bubbles: true,
-      }));
-    }, letter);
-    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(null))));
-  }
+  await letterInput(page, row, startCol).locator('..').click();
+  for (const letter of letters) await page.keyboard.press(letter);
 }
 
 test('completing a correct word broadcasts wordLocked and locks the cells for the local client', async ({ page }) => {
@@ -67,12 +44,10 @@ test('completing a correct word broadcasts wordLocked and locks the cells for th
   // and emits a single `wordLocked` once the 4th letter is correct.
   await typeWordAcross(page, 0, 1, ['D', 'E', 'M', 'O']);
 
-  // `readonly` is the user-facing lock signal — the sage tint is
-  // controlled by `data-validated="true"` on the wrapping <div>, but
-  // assert against `readonly` since that's what stops further input.
+  // A phone's inputs are always `readonly` to keep its keyboard away; only this one says locked.
   for (let col = 1; col <= 4; col++) {
     const cell = letterInput(page, 0, col);
-    await expect(cell).toHaveAttribute('readonly', '');
+    await expect(cell).toHaveAttribute('aria-readonly', 'true');
   }
 });
 
@@ -86,7 +61,7 @@ test('typing a wrong last letter does not lock anything', async ({ page }) => {
 
   for (let col = 1; col <= 4; col++) {
     const cell = letterInput(page, 0, col);
-    await expect(cell).toBeEditable();
+    await expect(cell).not.toHaveAttribute('aria-readonly', 'true');
   }
 });
 
@@ -95,23 +70,10 @@ test('writes to a locked cell are silently ignored by the server', async ({ page
   await typeWordAcross(page, 0, 1, ['D', 'E', 'M', 'O']);
 
   const first = letterInput(page, 0, 1);
-  await expect(first).toHaveAttribute('readonly', '');
+  await expect(first).toHaveAttribute('aria-readonly', 'true');
 
-  // Try to overwrite the locked cell. `useGridNavigation.handleInput`
-  // bails on `target.readOnly` before mutating state, AND the MSW WS
-  // handler tracks lockedKeys server-side so even if the client
-  // somehow sent a cellUpdate, no cellUpdated would echo back.
-  await page.evaluate(() => {
-    const sel = 'input[data-cell-kind="letter"][data-row="0"][data-col="1"]';
-    const el = document.querySelector<HTMLInputElement>(sel);
-    if (!el) return;
-    el.focus();
-    el.dispatchEvent(new InputEvent('input', {
-      inputType: 'insertText',
-      data: 'Z',
-      bubbles: true,
-    }));
-  });
+  await first.locator('..').click();
+  await page.keyboard.press('Z');
   await expect(first).toHaveValue('D');
 });
 

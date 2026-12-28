@@ -1,40 +1,15 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import path from 'node:path';
-
 import { expect, test, type Page } from '@playwright/test';
+
+import { ANSWERS, fillCells } from './lib/play';
+import { fr } from '../src/ui/i18n/messages.fr';
 
 // Solo validation (ADR-0076 §§7–9): no per-word verdict — one whole-grid binary check, only once every cell is filled.
 
 const NOT_SOLVED = "Pas encore — ta grille n'est pas tout à fait juste";
-const WIN_HEADING = 'Grille terminée !';
-
-interface FixtureCell {
-  readonly kind: string;
-  readonly position: { readonly row: number; readonly column: number };
-  readonly letter?: string;
-}
-interface Answer {
-  readonly row: number;
-  readonly col: number;
-  readonly letter: string;
-}
-
-const FIXTURE_PATH = path.join(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '..', 'src', 'infrastructure', 'mocks', 'fixtures', 'puzzle.json',
-);
-const FIXTURE = JSON.parse(readFileSync(FIXTURE_PATH, 'utf-8')) as { cells: FixtureCell[] };
-
-const normalize = (raw: string): string =>
-  raw.toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-
-const ANSWERS: readonly Answer[] = FIXTURE.cells
-  .filter((c) => c.kind === 'letter' && c.letter)
-  .map((c) => ({ row: c.position.row, col: c.position.column, letter: normalize(c.letter!) }));
+const WIN_HEADING = fr['play.win.headline'];
 
 // Vertically-isolated across word (row 11, cols 8–14): its start cell has no down clue, so one click selects 'across'.
-const WORD: readonly Answer[] = ANSWERS.filter((a) => a.row === 11 && a.col >= 8).slice().sort((x, y) => x.col - y.col);
+const WORD = ANSWERS.filter((a) => a.row === 11 && a.col >= 8).slice().sort((x, y) => x.col - y.col);
 
 async function gotoPlay(page: Page): Promise<void> {
   await page.addInitScript(() => window.localStorage.clear());
@@ -55,17 +30,6 @@ function tapKey(page: Page, letter: string): Promise<void> {
 
 async function typeWord(page: Page, letters: readonly string[]): Promise<void> {
   for (const ch of letters) await tapKey(page, ch);
-}
-
-async function fillCells(page: Page, cells: readonly Answer[]): Promise<void> {
-  await page.evaluate((cs) => {
-    for (const { row, col, letter } of cs) {
-      const el = document.querySelector<HTMLInputElement>(
-        `input[data-cell-kind="letter"][data-row="${row}"][data-col="${col}"]`,
-      );
-      if (el) el.value = letter;
-    }
-  }, cells as Answer[]);
 }
 
 const lockedCount = (page: Page) => page.locator('input[aria-readonly="true"]').count();
