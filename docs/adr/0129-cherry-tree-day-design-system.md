@@ -148,6 +148,7 @@ above it. It therefore goes past the words, never the other way:
 |---|---|
 | card, picture tile, icon in a rounded square, switch | 3 px |
 | wide button, field in the same column | 4 px |
+| large circle, like the portrait | 5 px |
 | row of days, small key or cell | 1 px |
 
 A shape that takes the whole width goes past on both sides; one held by an edge
