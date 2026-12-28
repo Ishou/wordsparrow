@@ -49,6 +49,7 @@ ADR-0019  */api/asyncapi.yaml                      AsyncAPI 2.6, not 3.x
 ADR-0025  frontend/src/**/analytics/**             Matomo + RGPD posture
 ADR-0026  frontend/**/sw.*                         PWA offline cache via Workbox; injectManifest hand-authored SW owns precache + navigateFallback denylist + NetworkFirst (2026-07-11 amendment)
 ADR-0026  frontend/src/infrastructure/pwa.*         PWA transparent update — look for a version on every return to the app; switch before the first touch, on a screen change or while hidden, never during play or while the page unloads (2026-12-26 amendment)
+ADR-0026  frontend/index.html                      Inline recovery: reload, a bounded number of times, when the stylesheet or entry script is missing during a deploy (2026-12-28 amendment)
 ADR-0027  infra/observability/**                   SigNoz on ClickHouse
 ADR-0038  infra/observability/**                   k8s-infra subchart for per-pod/node metrics; OTLP exporter preset pins
 ADR-0030  infra/observability/templates/oauth2-proxy.yaml   oauth2-proxy htpasswd-only; session cookie for SigNoz SPA; no OIDC
@@ -364,6 +365,7 @@ ADR-0129  frontend/index.html                            Pre-paint sets data-the
 ADR-0129  frontend/src/infrastructure/session/localStorageTheme.ts  Setting = « Selon l'heure » (default) or a fixed ambience; sombre reads as Nuit, clair as Après-midi
 ADR-0129  frontend/src/ui/i18n/messages.fr.ts             Words: the site says « tu », the label of a button says « je »
 ADR-0129  frontend/src/ui/home/**                        Home is the hub, no navigation bar; branch, flowers and bird are decoration only; legal links stay visible
+ADR-0129  frontend/src/ui/home/homeStyles.ts             What can be pressed takes `focusable` (veil on hover, focus ring); nothing moves under the pointer
 ADR-0129  frontend/src/ui/page/**                        Controls float over a page that dissolves under them; no band behind them
 ADR-0129  frontend/src/ui/v2/**                          Design system « une journée dans le cerisier »: roles, shapes, motion, 44 px targets
 ADR-0129  frontend/src/ui/lib/playerColor.ts             Eight fixed player colours, one per seat; pink reserved for the current word (amends ADR-0086)

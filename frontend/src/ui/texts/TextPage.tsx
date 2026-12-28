@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { css, cx } from 'styled-system/css';
-import { focusable } from '@/ui/home/homeStyles';
+import { focusRing } from '@/ui/home/homeStyles';
 import { t, type MessageKey } from '@/ui/i18n';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { plainCard } from '@/ui/player/SettingsRow';
@@ -40,7 +40,7 @@ export function TextPage({ path, title, lede, after, children }: {
       <article className={textCard}>{children}</article>
       {after ? <div className={below}>{after}</div> : null}
       <nav className={others} aria-label={t('home.legalNav.aria.label')}>
-        {TEXTS.filter(([to]) => to !== path).map(([to, label]) => <Link key={to} to={to} className={cx(other, focusable)}>{t(label)}</Link>)}
+        {TEXTS.filter(([to]) => to !== path).map(([to, label]) => <Link key={to} to={to} className={cx(other, focusRing)}>{t(label)}</Link>)}
       </nav>
     </SkyPage>
   );

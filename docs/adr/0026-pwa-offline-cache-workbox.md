@@ -210,6 +210,36 @@ through.
 A forced "minimum version" sent by the server was considered and left out: a
 session in one grid is short, and leaving it is already a safe moment.
 
+## Amendment (2026-12-28): pages survive a deploy that is still spreading
+
+Each deploy replaces every hashed file (ADR-0090). While it reaches Cloudflare's
+servers, a page and its files can come from two versions: old page and new
+server, or new page and old server. The missing file is a 404. The
+`vite:preloadError` recovery lives in the app, so it cannot help when the main
+stylesheet or the entry script is the missing file.
+
+- **An inline script in `index.html`** listens for those two failures and
+  reloads after 0.5, 1, 2, 3 then 4 seconds. Without its stylesheet the page is
+  replaced by a plain sky and "Un instant…"; without its script it stays visible.
+- **It always ends.** After 5 reloads or 30 seconds the page is shown as it is.
+  The count is kept in `window.name`, which survives a reload even where storage
+  is blocked. Offline, nothing reloads until the network is back.
+- **The service worker refuses an `index.html` from another version.** Stored, it
+  would name files that no longer exist, on every visit until the next deploy.
+  The install fails, and the browser tries again at the next check.
+- `tests/asset-recovery-output.test.ts` checks this on each build.
+
+Considered:
+
+- **Keep the previous versions' files in each deploy.** Covers an old page only: a
+  server still on the old version cannot have the new files. It also needs the
+  previous build in CI and eats into the 100 header rules (ADR-0090).
+- **Deploy in two steps, files then pages.** Covers both directions if the first
+  step has fully spread, which nothing tells us; it needs the previous build too,
+  and doubles each deploy.
+- **Put the CSS in the HTML.** Repeats it in every page and leaves the entry script
+  uncovered.
+
 ## Consequences
 
 ### Easier

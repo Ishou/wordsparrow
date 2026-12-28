@@ -99,10 +99,8 @@ describe('CheckoutSuccessScreen polling', () => {
     });
     expect(screen.getByText(/confirmation en cours/i)).toBeInTheDocument();
     expect(trackEvent).not.toHaveBeenCalled();
-    expect(screen.getByRole('link', { name: /revenir à mon abonnement/i })).toHaveAttribute(
-      'href',
-      '/abonnement',
-    );
+    // The offer would invite to pay a second time.
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).not.toContain('/abonnement');
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2000);

@@ -113,6 +113,17 @@ words passing by never compete with the controls. Nothing else stays: the title
 of a page leaves. At the top of the page the controls lie on the sky. `floating.ts`
 holds the three styles; a new page takes them from `SkyPage`.
 
+### What answers the pointer
+
+Everything that can be pressed answers the same way. A veil fades in between its
+ground and what is drawn on it, a little stronger while pressed; a card's shadow
+deepens too. Nothing moves: an element that lifts makes its words tremble and its
+edge flicker under the pointer. The veil is rose on a surface, dark on a strong
+button by day, light at night. A picture to choose gets a ring instead, and a
+link inside a text an underline. Only a real pointer hovers, so a tap leaves
+nothing behind. `focusable` in `homeStyles.ts` brings the veil and the focus ring
+together.
+
 ### 6. The home page is the hub
 
 There is no navigation bar in the target design. Home leads everywhere; other

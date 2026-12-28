@@ -13,7 +13,7 @@
     "seo:postbuild": "node --experimental-strip-types scripts/generate-sitemap.ts && node --experimental-strip-types scripts/prerender.ts",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:post-build": "vitest run seo-prerender-output theme-output static-hosting-output",
+    "test:post-build": "vitest run seo-prerender-output theme-output static-hosting-output asset-recovery-output",
     "test:watch": "vitest",
     "e2e": "playwright test",
     "personas": "playwright test --config playwright.personas.config.ts",
