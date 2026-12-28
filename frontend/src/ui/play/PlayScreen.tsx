@@ -287,7 +287,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
 
   useGridSounds({ validatedCount: validatedPositions.size, won, userActedRef, soundPlayer, suppressWordCueRef });
 
-  // Clues ordered across-then-down; drives the ClueRail counter and the focus firewall.
+  // Clues ordered across-then-down; drives the clue card and the focus firewall.
   const orderedClues = useMemo(() => orderClues(puzzle), [puzzle]);
 
   // Definition cells whose every clue word is fully solved → lit "done" surface.

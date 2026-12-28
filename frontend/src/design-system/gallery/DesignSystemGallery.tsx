@@ -5,7 +5,6 @@ import { Cell } from '../components/Cell/Cell';
 import { DefCell } from '../components/DefCell/DefCell';
 import { Grid } from '../components/Grid/Grid';
 import { PlayGrid } from '../components/PlayGrid/PlayGrid';
-import { ClueRail } from '../components/ClueRail/ClueRail';
 import { Button } from '../components/Button/Button';
 import { KeyboardKey } from '../components/KeyboardKey/KeyboardKey';
 import { StatCard } from '../components/StatCard/StatCard';
@@ -142,26 +141,6 @@ export function DesignSystemGallery() {
           <div className={css({ bg: 'ws.jade', borderRadius: '13px', padding: '20px', display: 'flex', justifyContent: 'center' })}>
             <div style={{ width: 360, height: 380, overflow: 'hidden', borderRadius: 14, boxShadow: 'inset 0 0 0 1px rgba(33,75,64,0.06)' }}>
               <div style={{ transform: 'translate(-44px,-32px)' }}><PlayGrid ariaLabel="Grille de mots fléchés en cours" /></div>
-            </div>
-          </div>
-        </Card>
-
-        <Card name="ClueRail" desc="Label · indice actif · stepper ‹ › · compteur · zoom − +.">
-          <div className={css({ bg: 'ws.jade', borderRadius: '13px', padding: '18px' })}>
-            <div style={{ maxWidth: 340 }}>
-              <ClueRail
-                direction="horizontal"
-                directionLabel="HORIZONTAL"
-                clue="Capitale de la France"
-                index={4}
-                total={18}
-                groupLabel="Indice actif"
-                counterLabel="Indice 4 sur 18"
-                prevLabel="Indice précédent"
-                nextLabel="Indice suivant"
-                zoomInLabel="Zoomer"
-                zoomOutLabel="Dézoomer"
-              />
             </div>
           </div>
         </Card>
