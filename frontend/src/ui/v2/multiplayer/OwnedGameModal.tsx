@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { CaretRight, LockSimple } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
-import type { Lobby, LobbyId } from '@/domain/game';
+import { seatOf, type Lobby, type LobbyId } from '@/domain/game';
 import { gameDay } from '@/ui/grids/gamesModel';
 import { focusable } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
@@ -42,7 +42,7 @@ export function OwnedGameModal({
       description={[friends.length > 0 ? t('v2.multiplayer.owned.with', { names }) : t('v2.multiplayer.owned.alone'), day ? t(/^\d/.test(day) ? 'v2.multiplayer.owned.sinceDate' : 'v2.multiplayer.owned.since', { day }) : null].filter(Boolean).join(', ')}
       backdropTestId="owned-game-modal-backdrop"
     >
-      {friends.length > 0 ? <div className={faces}>{lobby?.players.map((p, seat) => <PlayerFace key={p.playerId} pseudonym={p.pseudonym} seat={p.seat ?? seat} size={lobby.players.length > 7 ? 34 : 40} />)}</div> : null}
+      {friends.length > 0 ? <div className={faces}>{lobby?.players.map((p) => <PlayerFace key={p.playerId} pseudonym={p.pseudonym} seat={seatOf(lobby.players, p)} size={lobby.players.length > 7 ? 34 : 40} />)}</div> : null}
       <button type="button" className={cx(button, primary)} onClick={onRejoindre} disabled={startingNew}>{t('v2.multiplayer.owned.rejoin')}</button>
       {canSubscribe ? (
         <Link to="/abonnement" className={cx(offer, focusable)} onClick={onClose}>
