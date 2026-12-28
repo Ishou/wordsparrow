@@ -183,8 +183,8 @@ export interface PuzzleBoardProps {
   readonly validatedPositions: ReadonlySet<string>;
   // ADR-0086: per-cell locking session keyed `row,col`; tints solved co-op cells. Solo omits.
   readonly seatAt?: ReadonlyMap<string, number>;
-  // Seat of this player, whose finds alone move their view.
-  readonly ownSeat?: number;
+  // Whether the cursor is leaving a word another player completed, which must not move this player's view.
+  readonly movedByOther?: () => boolean;
   // Key of the clue on show (see orderClues), which the grid opens on before any cell is in hand.
   readonly clueKey?: string;
   // Delay-gated upstream; solo uses the auto-validation hook, coop uses locally-completed-not-yet-locked.
@@ -222,7 +222,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     nav,
     validatedPositions,
     seatAt,
-    ownSeat,
+    movedByOther,
     clueKey,
     validatingPositions,
     entryAt,
@@ -351,7 +351,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
   const wrote = useRef(false);
   // The cell last pressed, until the cursor gets there.
   const pressed = useRef<string | null>(null);
-  const last = useRef<{ readonly clue: Clue; readonly cell: string; readonly at: number; readonly locked: boolean } | null>(null);
+  const last = useRef<{ readonly clue: Clue; readonly cell: string; readonly at: number } | null>(null);
   const cell = cursor && posKey(cursor.row, cursor.col);
   // True while a click or a key of this player is being handled.
   const acting = useRef(false);
@@ -387,12 +387,10 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     // The word the page opens on has not been chosen, so it does not unfold.
     if (!sameWord && (before || acting.current)) choseRef.current(currentClue, cell);
     pressed.current = null;
-    last.current = { clue: currentClue, cell, at: word.at, locked: validatedPositions.has(cell) };
-    // Another player's find sends the cursor on to another word: their move, so the view stays.
-    const finder = before && !before.locked && validatedPositions.has(before.cell) ? seatAt?.get(before.cell) : undefined;
-    if (finder !== undefined && finder !== ownSeat && !acting.current && !byWriting) return;
+    last.current = { clue: currentClue, cell, at: word.at };
+    if (movedByOther?.() && !byWriting) return;
     pzRef.current?.follow(word, byPress ? 'tap' : !sameWord ? 'choose' : word.at < before.at ? 'back' : 'write');
-  }, [currentClue, cell, getEntryAt, validatedPositions, seatAt, ownSeat]);
+  }, [currentClue, cell, getEntryAt, movedByOther]);
 
   // On the whole view, a press only says where to look closer; the cell already in hand must not turn to its other word.
   const onPress = (e: MouseEvent<HTMLDivElement>) => {

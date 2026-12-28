@@ -85,6 +85,20 @@ test.describe('on a phone', () => {
     expect(places.length).toBeLessThanOrEqual(3);
   });
 
+  test('erasing back to the first letter shows the clue again', async ({ page }) => {
+    await openGrid(page);
+    await tapCell(wordStart(page));
+    for (const letter of 'ICIBAS') await key(page, letter).click();
+    const clue = page.getByRole('group', { name: 'Grille' }).getByText('Adverbe de lieu').first();
+    await still(page);
+    const view = await boxOf(gridView(page));
+    expect((await boxOf(clue)).x).toBeLessThan(view.x);
+    for (let erased = 0; erased < 7; erased++) await key(page, 'Effacer').click();
+    await expect(wordStart(page)).toBeFocused();
+    await expectInHandShown(page);
+    expect((await boxOf(clue)).x).toBeGreaterThanOrEqual(view.x);
+  });
+
   test('a grid dragged away stays there until the player writes', async ({ page }) => {
     await openGrid(page);
     await tapCell(wordStart(page));
