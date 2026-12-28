@@ -7,6 +7,7 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isNotNull
 import assertk.assertions.isNull
 import com.bliss.game.application.ports.LobbyRepository
+import com.bliss.game.application.ports.SessionSecretRepository
 import com.bliss.game.application.usecases.Samples.alice
 import com.bliss.game.application.usecases.Samples.bob
 import com.bliss.game.application.usecases.Samples.sessionA
@@ -48,6 +49,16 @@ class LobbyGarbageCollectorTest {
     private val sweepInterval: Duration = Duration.ofMinutes(5)
 
     private fun harness(): GcHarness = GcHarness(waitingTtl, completedTtl, ownerlessTtl, inProgressTtl, sweepInterval)
+
+    @Test
+    fun `sweepOnce forgets the unseated session secrets older than 30 days`() =
+        runTest {
+            val h = harness()
+
+            h.gc.sweepOnce()
+
+            assertThat(h.secrets.cutoff).isEqualTo(h.clock.now().minus(Duration.ofDays(30)))
+        }
 
     @Test
     fun `sweepOnce evicts a WAITING lobby older than the waiting TTL`() =
@@ -272,6 +283,7 @@ class LobbyGarbageCollectorTest {
             val gc =
                 LobbyGarbageCollector(
                     repo = racingRepo,
+                    secrets = h.secrets,
                     clock = h.clock,
                     waitingTtl = waitingTtl,
                     completedTtl = completedTtl,
@@ -421,6 +433,7 @@ internal class GcHarness(
 ) {
     val clock = FakeClock()
     val repo = InMemoryLobbyRepository()
+    val secrets = PurgeRecorder()
     val provider = FakePuzzleProvider(Samples.puzzle())
     val create = CreateLobbyUseCase(repo, clock)
     val join = JoinLobbyUseCase(repo, clock)
@@ -428,6 +441,7 @@ internal class GcHarness(
     val gc =
         LobbyGarbageCollector(
             repo = repo,
+            secrets = secrets,
             clock = clock,
             waitingTtl = waitingTtl,
             completedTtl = completedTtl,
@@ -451,4 +465,23 @@ internal class GcHarness(
         l: LobbyId,
         s: SessionId,
     ) = start.invoke(l, s)
+}
+
+/** Remembers nothing but the cutoff of the last purge. */
+internal class PurgeRecorder : SessionSecretRepository {
+    var cutoff: Instant? = null
+
+    override suspend fun find(sessionId: SessionId): String? = null
+
+    override suspend fun remember(
+        sessionId: SessionId,
+        hash: String,
+    ): String = hash
+
+    override suspend fun forget(sessionId: SessionId) = Unit
+
+    override suspend fun forgetUnseated(cutoff: Instant): Int {
+        this.cutoff = cutoff
+        return 0
+    }
 }

@@ -5,6 +5,8 @@ import com.bliss.game.domain.SessionId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.sql.Connection
+import java.sql.Timestamp
+import java.time.Instant
 import java.util.UUID
 import javax.sql.DataSource
 
@@ -41,6 +43,16 @@ class PostgresSessionSecretRepository(
         }
     }
 
+    override suspend fun forgetUnseated(cutoff: Instant): Int =
+        withContext(Dispatchers.IO) {
+            dataSource.connection.use { conn ->
+                conn.prepareStatement(FORGET_UNSEATED_SQL).use { stmt ->
+                    stmt.setTimestamp(1, Timestamp.from(cutoff))
+                    stmt.executeUpdate()
+                }
+            }
+        }
+
     private fun select(
         conn: Connection,
         sessionId: SessionId,
@@ -52,5 +64,12 @@ class PostgresSessionSecretRepository(
 
     private companion object {
         const val INSERT_SQL = "INSERT INTO session_secrets (session_id, secret_hash) VALUES (?, ?) ON CONFLICT (session_id) DO NOTHING"
+
+        const val FORGET_UNSEATED_SQL =
+            """
+            DELETE FROM session_secrets s
+             WHERE s.created_at < ?
+               AND NOT EXISTS (SELECT 1 FROM lobby_players p WHERE p.session_id = s.session_id)
+            """
     }
 }

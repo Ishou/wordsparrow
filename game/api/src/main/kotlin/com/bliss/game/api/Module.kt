@@ -11,6 +11,7 @@ import com.bliss.game.application.auth.CookieVerifier
 import com.bliss.game.application.lobby.LobbyWriteCoordinator
 import com.bliss.game.application.ports.AnalyticsEventSink
 import com.bliss.game.application.ports.LobbyRepository
+import com.bliss.game.application.ports.SessionSecretRepository
 import com.bliss.game.application.usecases.ClaimLobbyOwnershipUseCase
 import com.bliss.game.application.usecases.CreateLobbyUseCase
 import com.bliss.game.application.usecases.EraseSessionUseCase
@@ -238,10 +239,9 @@ fun Application.module() {
         } else {
             InMemoryLobbyWriteCoordinator()
         }
-    val sessionSecrets =
-        SessionSecrets(
-            if (pgDataSource != null) PostgresSessionSecretRepository(pgDataSource) else InMemorySessionSecretRepository(),
-        )
+    val sessionSecretRepository: SessionSecretRepository =
+        if (pgDataSource != null) PostgresSessionSecretRepository(pgDataSource) else InMemorySessionSecretRepository()
+    val sessionSecrets = SessionSecrets(sessionSecretRepository)
     moduleLog.info(
         "game-api LobbyRepository backend: {}",
         if (pgDataSource != null) "postgres" else "in-memory",
@@ -334,6 +334,7 @@ fun Application.module() {
     val gc =
         LobbyGarbageCollector(
             repo = lobbyRepository,
+            secrets = sessionSecretRepository,
             clock = SystemClock,
             waitingTtl = Duration.ofHours(24),
             completedTtl = Duration.ofDays(7),

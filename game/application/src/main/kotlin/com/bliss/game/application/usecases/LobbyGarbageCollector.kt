@@ -2,6 +2,7 @@ package com.bliss.game.application.usecases
 
 import com.bliss.game.application.ports.Clock
 import com.bliss.game.application.ports.LobbyRepository
+import com.bliss.game.application.ports.SessionSecretRepository
 import com.bliss.game.domain.LobbyLifecycleState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -37,14 +38,18 @@ import java.time.Duration
  *                  An actively-played game keeps touching `lastActivityAt` and never expires;
  *                  this closes the abandoned-owned-in-progress immortal-ghost gap under sticky
  *                  ownership (ADR-0055 amendment 2026-07-09, ADR-0066).
+ *
+ * Also forgets the secrets of guest sessions left without a seat, after [secretTtl] (default 30d).
  */
 class LobbyGarbageCollector(
     private val repo: LobbyRepository,
+    private val secrets: SessionSecretRepository,
     private val clock: Clock,
     val waitingTtl: Duration = Duration.ofHours(24),
     val completedTtl: Duration = Duration.ofDays(7),
     val ownerlessTtl: Duration = Duration.ofDays(7),
     val inProgressTtl: Duration = Duration.ofDays(30),
+    val secretTtl: Duration = Duration.ofDays(30),
     val sweepInterval: Duration = Duration.ofMinutes(5),
     private val log: Logger = LoggerFactory.getLogger(LobbyGarbageCollector::class.java),
 ) {
@@ -101,6 +106,8 @@ class LobbyGarbageCollector(
                 inProgressTtl.toDays(),
             )
         }
+        val forgotten = secrets.forgetUnseated(now.minus(secretTtl))
+        if (forgotten > 0) log.info("session_secret.gc.forgotten count={} secretTtlDays={}", forgotten, secretTtl.toDays())
         return evicted
     }
 

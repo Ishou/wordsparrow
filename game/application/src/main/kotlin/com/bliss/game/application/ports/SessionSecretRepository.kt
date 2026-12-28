@@ -1,6 +1,7 @@
 package com.bliss.game.application.ports
 
 import com.bliss.game.domain.SessionId
+import java.time.Instant
 
 interface SessionSecretRepository {
     /** Hash remembered for [sessionId], null when it never sent a secret. */
@@ -13,4 +14,7 @@ interface SessionSecretRepository {
     ): String
 
     suspend fun forget(sessionId: SessionId)
+
+    /** Forgets every session remembered before [cutoff] that holds no seat; returns how many. */
+    suspend fun forgetUnseated(cutoff: Instant): Int
 }
