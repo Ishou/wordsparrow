@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from '@tanstack/react-router';
 import { describe, expect, it, vi } from 'vitest';
 import type { GameEvent, Unsubscribe } from '@/application/game';
 import type { Instant, Player, PlayerId, Pseudonym, SessionId } from '@/domain/game';
@@ -71,17 +72,16 @@ function renderScreen(overrides: Partial<LiveCoopScreenProps> = {}) {
     onLeave: vi.fn(),
     ...overrides,
   };
-  const utils = render(
-    <AnnouncerProvider>
-      <LiveCoopScreen {...props} />
-    </AnnouncerProvider>,
-  );
-  const rerenderScreen = (next: Partial<LiveCoopScreenProps>) =>
-    utils.rerender(
+  const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() });
+  const at = (next: Partial<LiveCoopScreenProps>) => (
+    <RouterContextProvider router={router}>
       <AnnouncerProvider>
         <LiveCoopScreen {...props} {...next} />
-      </AnnouncerProvider>,
-    );
+      </AnnouncerProvider>
+    </RouterContextProvider>
+  );
+  const utils = render(at({}));
+  const rerenderScreen = (next: Partial<LiveCoopScreenProps>) => utils.rerender(at(next));
   return { props, cellStream, presenceStream, rerenderScreen, ...utils };
 }
 
@@ -129,14 +129,29 @@ describe('v2 LiveCoopScreen', () => {
     expect(soundPlayer.playPuzzleSolved).not.toHaveBeenCalled();
   });
 
-  it('names the other players and offers to invite while a seat is free', () => {
+  it('names the other players and keeps an invitation in the menu while a seat is free', async () => {
     const onInvite = vi.fn();
     const { rerenderScreen } = renderScreen({ onInvite });
     expect(screen.getByRole('heading', { level: 1, name: 'Avec Amie' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Inviter' }));
+    const openMenu = () => fireEvent.click(screen.getByRole('button', { name: 'Options de la grille' }));
+    openMenu();
+    fireEvent.click(await screen.findByRole('button', { name: 'Inviter' }));
     expect(onInvite).toHaveBeenCalledOnce();
     act(() => rerenderScreen({ onInvite: undefined }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    openMenu();
+    expect(await screen.findByRole('link', { name: 'Aide' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Inviter' })).toBeNull();
+  });
+
+  it('says who found the word on show, once all of it is found', () => {
+    const lock = (column: number, lockedBy = peerPlayerId) => ({ row: 0, column, lockedBy });
+    const { rerenderScreen } = renderScreen({ lockedPositions: [lock(1)] });
+    expect(screen.queryByText(/^Trouvé par/)).toBeNull();
+    act(() => rerenderScreen({ lockedPositions: [lock(1), lock(2)] }));
+    expect(within(screen.getByRole('group', { name: 'Définition' })).getByText('Trouvé par Amie')).toBeInTheDocument();
+    act(() => rerenderScreen({ lockedPositions: [lock(1, selfPlayerId), lock(2)] }));
+    expect(screen.getByText('Trouvé par Amie et toi')).toBeInTheDocument();
   });
 
   it('counts the found letters as progress', () => {
@@ -209,6 +224,21 @@ describe('v2 LiveCoopScreen', () => {
       rerenderScreen({ lockedPositions: [{ row: 0, column: 1, lockedBy: peerPlayerId }] });
     });
     expect(cellWrap(0, 1).style.animationDelay).not.toBe('');
+  });
+
+  it('vibrates for the words of the player, not for those of the others', () => {
+    const vibrate = vi.fn();
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator) as Navigator, { vibrate }));
+    try {
+      const { rerenderScreen } = renderScreen();
+      const theirs = { row: 0, column: 1, lockedBy: peerPlayerId };
+      act(() => rerenderScreen({ lockedPositions: [theirs] }));
+      expect(vibrate).not.toHaveBeenCalled();
+      act(() => rerenderScreen({ lockedPositions: [theirs, { row: 0, column: 2, lockedBy: selfPlayerId }] }));
+      expect(vibrate).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('does not celebrate already-locked cells on initial hydration (rejoin)', () => {

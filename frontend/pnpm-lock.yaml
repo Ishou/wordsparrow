@@ -24,9 +24,6 @@ importers:
       '@fontsource-variable/fredoka':
         specifier: ^5.2.10
         version: 5.2.10
-      '@fontsource-variable/hanken-grotesk':
-        specifier: ^5.2.8
-        version: 5.2.8
       '@fontsource-variable/nunito':
         specifier: ^5.2.7
         version: 5.2.7
@@ -1194,9 +1191,6 @@ packages:
 
   '@fontsource-variable/fredoka@5.2.10':
     resolution: {integrity: sha512-W25a41EivYh8111C9x34ShRg+2kKGXnefg1Z9Zax5E0jOgOtGXn7UhoqVBvNLrJnWGv3hy8New0UiKDc/cYzPg==}
-
-  '@fontsource-variable/hanken-grotesk@5.2.8':
-    resolution: {integrity: sha512-K7hu09ZKReBc7EifRLeM4K94NZBrxFEg0nGcISmVwlFQOJo4EmYkLXTWEwr5JcNW4z2hr5zy8vLS2sxC8JDmrQ==}
 
   '@fontsource-variable/nunito@5.2.7':
     resolution: {integrity: sha512-2N8QhatkyKgSUbAGZO2FYLioxA32+RyI1EplVLawbpkGjUeui9Qg9VMrpkCaik1ydjFjfLV+kzQ0cGEsMrMenQ==}
@@ -7295,8 +7289,6 @@ snapshots:
   '@floating-ui/utils@0.2.11': {}
 
   '@fontsource-variable/fredoka@5.2.10': {}
-
-  '@fontsource-variable/hanken-grotesk@5.2.8': {}
 
   '@fontsource-variable/nunito@5.2.7': {}
 
