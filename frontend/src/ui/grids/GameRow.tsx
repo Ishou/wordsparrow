@@ -24,7 +24,7 @@ const FACES = 3;
 function Faces({ game }: { readonly game: LobbySummary }) {
   if (!game.players?.length) return <span className={faces} aria-hidden="true"><span className={cx(face, unknownFace)}><UsersThree size={19} weight="fill" /></span></span>;
   // The colour goes with the seat; the player comes first in their own list.
-  const seats = game.players.map((player, seat) => ({ ...player, seat })).sort((a, b) => Number(b.self) - Number(a.self));
+  const seats = game.players.map((player, index) => ({ ...player, seat: player.seat ?? index })).sort((a, b) => Number(b.self) - Number(a.self));
   return (
     <span className={faces} aria-hidden="true">
       {seats.slice(0, seats.length > 4 ? FACES : 4).map(({ pseudonym, seat }) => (
