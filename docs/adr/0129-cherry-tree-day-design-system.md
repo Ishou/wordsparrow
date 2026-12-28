@@ -99,10 +99,8 @@ which reads on every part of the gradient in the four ambiences.
 
 ### 5. Type, shape, motion
 
-Fredoka for titles and grid letters, Nunito for the interface, Fredoka at
-weight 500 with tight letter-spacing (-0.02em) inside clue cells — the shipped
-variable font exposes a weight axis only, no width axis to narrow against.
-Spacing 4, 8, 12, 16, 24, 32, 48. Radii 10 (cell, key),
+Fredoka for titles and grid letters, Nunito for the interface, Hanken Grotesk
+inside clue cells. Spacing 4, 8, 12, 16, 24, 32, 48. Radii 10 (cell, key),
 16 (button), 22 (card), 30 (sky). Motion 120 ms (press), 220 ms (page, sheet),
 420 ms (a flower opens), 1.6 s once (a finished grid). Under
 `prefers-reduced-motion` everything appears without moving. Icons are Phosphor:
@@ -202,7 +200,7 @@ about 3 px: no drawing makes them readable. So the two views have two jobs.
   long as the cells are at least 44 px.
 
 This section is the target, not a description of the code of 28 December 2026. It
-replaces the 5 px gap, the arrow tabs drawn on clue cells, Hanken Grotesk and its
+replaces the 5 px gap, the arrow tabs drawn on clue cells, the
 unequal split of a cell, the monospaced grid letters, the tool row above the clue
 panel, and the opening on the whole view.
 
