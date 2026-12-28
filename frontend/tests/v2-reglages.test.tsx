@@ -163,7 +163,7 @@ describe('v2 réglages screen', () => {
     await screen.findByRole('heading', { level: 1, name: 'Garde ta progression' });
     fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }));
 
-    const signIn = await screen.findByRole('link', { name: 'Se connecter avec Google' });
+    const signIn = await screen.findByRole('link', { name: 'Continuer avec Google' });
     await waitFor(() =>
       expect(signIn.getAttribute('href')).toContain('https://auth.test/google?return='),
     );

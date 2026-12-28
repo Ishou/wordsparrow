@@ -1,4 +1,3 @@
-import { UsersThree } from '@phosphor-icons/react';
 import { render, screen, waitFor } from '@testing-library/react';
 import {
   RouterProvider,
@@ -34,7 +33,6 @@ function renderSheetAt(path: string, onClose = vi.fn()) {
         open
         authClient={stubAuthClient()}
         onClose={onClose}
-        icon={UsersThree}
         title="Garde ta progression"
         description="Connecte-toi pour retrouver tes grilles."
       />

@@ -1,6 +1,5 @@
 import { useLayoutEffect, useState } from 'react';
 import { useRouteContext } from '@tanstack/react-router';
-import { UserCircle } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import type { CustomPuzzles, PuzzleRepository } from '@/application';
 import { LobbyClientError, type LobbyClient } from '@/application/game';
@@ -107,7 +106,7 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
       </main>
 
       <HostSignInSheet open={sheet === 'host'} authClient={authClient} onClose={closeSheet} />
-      <SignInSheet open={sheet === 'account'} authClient={authClient} onClose={closeSheet} icon={UserCircle} title={t('home.account.title')} description={t('home.account.text')} />
+      <SignInSheet open={sheet === 'account'} authClient={authClient} onClose={closeSheet} title={t('home.account.title')} description={t('home.account.text')} />
       <AbonnementSheet open={sheet === 'offer'} context="generate" onClose={closeSheet} />
       <OwnedGameModal lobby={coop.ownedGame} onRejoindre={coop.rejoindre} onStartNew={coop.startNewGame} onClose={coop.dismiss} startingNew={coop.startingNew} />
     </div>
