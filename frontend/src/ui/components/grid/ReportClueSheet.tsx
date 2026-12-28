@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Dialog } from '@ark-ui/react/dialog';
 import { Portal } from '@ark-ui/react/portal';
 import { Link } from '@tanstack/react-router';
@@ -123,10 +123,13 @@ export function ReportClueSheet({ surveyClient, surface, clueText, puzzleId, ope
   const lastCell = useLastCell();
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const noteRef = useRef<HTMLTextAreaElement>(null);
+  const [note, setNote] = useState('');
 
   const change = (next: boolean) => {
-    if (!next) setReason(null);
+    if (!next) {
+      setReason(null);
+      setNote('');
+    }
     onOpenChange(next);
   };
   const close = () => change(false);
@@ -139,7 +142,7 @@ export function ReportClueSheet({ surveyClient, surface, clueText, puzzleId, ope
         clueText,
         reason,
         surface,
-        note: noteRef.current?.value.trim() || undefined,
+        note: note.trim() || undefined,
         puzzleId,
       });
       show({ text: t('signalement.success'), tone: 'info' });
@@ -182,9 +185,9 @@ export function ReportClueSheet({ surveyClient, surface, clueText, puzzleId, ope
             <label className={noteLabel} htmlFor="signalement-note">{t('signalement.note.label')}</label>
             <textarea
               id="signalement-note"
-              ref={noteRef}
               className={noteField}
-              defaultValue=""
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
               maxLength={500}
               placeholder={t('signalement.note.placeholder')}
             />
