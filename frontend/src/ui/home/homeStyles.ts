@@ -3,7 +3,7 @@ import { css, cx } from 'styled-system/css';
 // A veil between the ground of whatever can be pressed and what is drawn on it: nothing moves, so the edge under the pointer never flickers, and nothing drawn turns grey.
 export const veil = css({
   position: 'relative', isolation: 'isolate', WebkitTapHighlightColor: 'transparent',
-  _after: { content: '""', position: 'absolute', zIndex: -1, inset: 'var(--veil-inset, 0px)', borderRadius: 'var(--veil-radius, inherit)', bg: 'var(--veil, #12332A)', opacity: 0, pointerEvents: 'none', transition: 'opacity 140ms ease-out', _dark: { bg: 'var(--veil, #FFFFFF)' }, _motionReduce: { transition: 'none' } },
+  _after: { content: '""', position: 'absolute', zIndex: -1, inset: 'var(--veil-inset, 0px)', borderRadius: 'var(--veil-radius, inherit)', bg: 'var(--veil, var(--colors-ws-jade-ink))', opacity: 0, pointerEvents: 'none', transition: 'opacity 140ms ease-out', _motionReduce: { transition: 'none' } },
   // Only a real pointer hovers; after a tap, a phone would keep the veil on.
   '@media (hover: hover) and (pointer: fine)': { '&:hover:not(:disabled)::after': { opacity: 0.08 } },
   '&:active:not(:disabled)::after': { opacity: 0.14 },

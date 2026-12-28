@@ -13,8 +13,8 @@ export const button = cx(veil, css({
   _focusVisible: { outline: '3px solid token(colors.ws.focus)', outlineOffset: '2px' }, _disabled: { opacity: 0.55, cursor: 'not-allowed' },
 }));
 export const primary = css({ bg: 'ws.action', color: 'ws.onAction' });
-export const quiet = css({ bg: 'ws.surfaceSoft', color: 'ws.text' });
-export const danger = css({ bg: 'ws.dangerSoft', color: 'ws.danger' });
+export const quiet = css({ '--veil': 'token(colors.ws.action)', bg: 'ws.surfaceSoft', color: 'ws.text' });
+export const danger = css({ '--veil': 'token(colors.ws.action)', bg: 'ws.dangerSoft', color: 'ws.danger' });
 
 export const fieldLabel = css({ display: 'block', marginBottom: '6px', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', color: 'ws.text' });
 export const field = css({
