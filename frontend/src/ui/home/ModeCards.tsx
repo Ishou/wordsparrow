@@ -65,7 +65,7 @@ export function ModeCards({ multiplayer, onCustomLocked }: ModeCardsProps) {
       <div className={list}>
         {multiplayer ? (
           <>
-            <button type="button" className={cls} onClick={multiplayer.onCreate} disabled={multiplayer.pending} aria-busy={multiplayer.pending || undefined}>
+            <button type="button" data-early="new-game" className={cls} onClick={multiplayer.onCreate} disabled={multiplayer.pending} aria-busy={multiplayer.pending || undefined}>
               <Face hue="multi" icon={UsersThree} title={multiplayer.pending ? t('home.coop.cta.creating') : t('home.modes.multi')} short={t('home.modes.multi.short')} long={t('home.modes.multi.long')} />
             </button>
             <Link to={multiplayer.joinTo} className={cls}>
@@ -74,9 +74,9 @@ export function ModeCards({ multiplayer, onCustomLocked }: ModeCardsProps) {
           </>
         ) : null}
         {onCustomLocked ? (
-          <button type="button" className={cls} onClick={onCustomLocked}>{custom}</button>
+          <button type="button" data-early="custom" className={cls} onClick={onCustomLocked}>{custom}</button>
         ) : (
-          <Link to="/sur-mesure" className={cls}>{custom}</Link>
+          <Link to="/sur-mesure" data-early="custom" className={cls}>{custom}</Link>
         )}
       </div>
     </section>

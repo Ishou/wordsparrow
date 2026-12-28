@@ -29,6 +29,11 @@ html, body {
 #root {
   height: 100%;
 }
+/* Pressed before the app has started: the press is kept (index.html). */
+[data-pressed] {
+  opacity: 0.6;
+  cursor: progress;
+}
 
 /* Paper-grain texture — ADR-0043 §5. An SVG `feTurbulence` noise filter
  * tinted with a forest-warm colour matrix and baked at ~22% intensity

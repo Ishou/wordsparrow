@@ -93,7 +93,7 @@ export function PlayerSections({ model, games, onSignIn }: PlayerSectionsProps) 
 
 function AccountCard({ onSignIn }: { readonly onSignIn: () => void }) {
   return (
-    <button type="button" className={cx(accountCard, focusable, raised)} onClick={onSignIn}>
+    <button type="button" data-early="account" className={cx(accountCard, focusable, raised)} onClick={onSignIn}>
       <span className={accountTile}><UserCircle size={25} weight="fill" aria-hidden="true" /></span>
       <span className={css({ flex: 1 })}>
         <span className={accountTitle}>{t('home.account.title')}</span>

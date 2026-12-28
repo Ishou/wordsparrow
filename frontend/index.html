@@ -88,6 +88,28 @@
         addEventListener('error', function (event) { if (event.target.type === 'module') show(); }, true);
       })();
     </script>
+    <script>
+      // Keeps the last press on a [data-early] control until the app starts and repeats it (earlyPress.ts); a click anywhere else forgets it.
+      (function () {
+        var button = null;
+        var timer;
+        var forget = function () {
+          clearTimeout(timer);
+          if (button) { button.removeAttribute('aria-busy'); delete button.dataset.pressed; }
+          button = null;
+        };
+        var onClick = function (event) {
+          forget();
+          button = event.target.closest('[data-early]');
+          if (!button) return;
+          button.dataset.pressed = Date.now();
+          button.setAttribute('aria-busy', 'true');
+          timer = setTimeout(forget, 10000);
+        };
+        addEventListener('click', onClick, true);
+        addEventListener('wordsparrow:start', function () { clearTimeout(timer); removeEventListener('click', onClick, true); }, { once: true });
+      })();
+    </script>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/icon-180.png" />

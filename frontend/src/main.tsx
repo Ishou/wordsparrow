@@ -12,6 +12,7 @@ import type { SoundPlayer } from '@/application/session/SoundPlayer';
 // place where the ui and infrastructure layers are wired together; it is
 // excluded from the layered architecture rules in eslint.config.js.
 import { StrictMode } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { App } from '@/ui/App';
 import { createAppRouter } from '@/ui/router';
@@ -86,6 +87,7 @@ import {
 import type { TourSeenStore } from '@/application/tour/TourSeenStore';
 import type { SessionClient } from '@/application/session/SessionClient';
 import { registerServiceWorker } from '@/infrastructure/pwa';
+import { takeEarlyPress } from '@/infrastructure/earlyPress';
 import { sessionStorageLobbyJoinCodeStash } from '@/infrastructure/session/sessionStorageLobbyJoinCode';
 import type { Pseudonym, SessionId } from '@/domain/game';
 // v2 (ADR-0072) faces, declared inline with font-display: block — see the file header.
@@ -413,8 +415,8 @@ enableMocks()
     refreshThemeOnReturn();
 
     // onCaughtError only: onUncaughtError would double-emit via the window.error handler.
-    const mount = () =>
-      createRoot(container, {
+    const mount = () => {
+      const root = createRoot(container, {
         onCaughtError: (error, errorInfo) => {
           if (import.meta.env.DEV) {
             // dev-only: React's default console.error firehose.
@@ -423,7 +425,10 @@ enableMocks()
           reportCaughtError(error, 'react-caught');
           appUpdates.screenCrashed();
         },
-      }).render(
+      });
+      const repeatEarlyPress = takeEarlyPress(container);
+      // At once: a press between the two would reach neither the old page nor the new one.
+      flushSync(() => root.render(
         <StrictMode>
           <AuthProvider
             authClient={authClient}
@@ -433,10 +438,11 @@ enableMocks()
             progressSyncService={progressSyncService}
             signInMemory={localStorageSignIn}
           >
-            <App router={router} />
+            <App router={router} onReady={repeatEarlyPress} />
           </AuthProvider>
         </StrictMode>,
-      );
+      ));
+    };
 
     // The prerender bakes Ark dialog/menu portals at body level; createRoot only owns #root, so they survive as inert, duplicate-id overlays whose aria-controls shadow the real React portals and swallow menu/dialog clicks. Drop them before mounting.
     document.querySelectorAll('[data-scope]').forEach((el) => {
