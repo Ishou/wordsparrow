@@ -17,11 +17,20 @@ export const lineVeil = css({ '--veil-inset': '2px -10px', '--veil-radius': '14p
 /** For a card on the page: its shadow deepens too. */
 export const raised = css({ '--veil': 'token(colors.ws.action)', transition: 'box-shadow 160ms ease-out', '@media (hover: hover) and (pointer: fine)': { '&:hover:not(:disabled)': { boxShadow: '0 12px 28px -10px rgba(33, 75, 64, 0.42)' } }, _motionReduce: { transition: 'none' } });
 
-// The far sky follows the page more slowly than the ground; browsers without scroll timelines keep it still.
-const behindScroll = { animationTimeline: '--home', animationRange: '0 400px', animationTimingFunction: 'linear', animationFillMode: 'both', _motionReduce: { animationName: 'none' } } as const;
-export const homeTimeline = css({ '@supports (animation-timeline: scroll())': { scrollTimelineName: '--home' } });
-export const farBody = css({ '@supports (animation-timeline: scroll())': { animationName: 'wsSkyBody', ...behindScroll } });
-export const farStars = css({ '@supports (animation-timeline: scroll())': { animationName: 'wsSkyStars', ...behindScroll } });
+// Three distances: the content scrolls, the sky follows from afar, the sun and stars hardly move. Without scroll timelines both stay still.
+const MOVES = '@supports (timeline-scope: --home)';
+const fromAfar = { animationTimeline: '--home', animationRange: '0 1200px', animationTimingFunction: 'linear', animationFillMode: 'both', _motionReduce: { animationName: 'none' } } as const;
+export const homeTimeline = css({ [MOVES]: { scrollTimelineName: '--home' } });
+export const homeTimelineScope = css({ [MOVES]: { timelineScope: '--home' } });
+/** From the top of the sky down to the ground, behind the whole page. */
+export const backdrop = css({
+  position: 'absolute', insetInline: 0, top: 0, height: 'calc(100% + 360px)', pointerEvents: 'none',
+  bgImage: 'linear-gradient(token(colors.ws.skyTop), token(colors.ws.skyMid) 230px, token(colors.ws.skyBottom) 440px, token(colors.ws.pageTop) 680px, token(colors.ws.pageBottom))',
+  [MOVES]: { animationName: 'wsBackdrop', ...fromAfar },
+});
+// Standing still, the sun would stay behind the words: it fades out once the page leaves the top.
+const away = { transition: 'opacity 400ms', '&[data-scrolled=true]': { opacity: 0 } } as const;
+export const farAway = css({ [MOVES]: { animationName: 'wsFarAway', ...fromAfar }, '@supports not (timeline-scope: --home)': away, '@media (prefers-reduced-motion: reduce)': away });
 
 // Tablets keep the phone layout in one centred column; computers get the wide one.
 export const column = css({ width: '100%', marginInline: 'auto', paddingInline: '22px', maxWidth: '604px', lg: { maxWidth: '1088px', paddingInline: '24px' } });
@@ -36,5 +45,5 @@ export const skyAction = cx(veil, css({
 }));
 
 export const sectionHead = css({ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: '44px', marginInline: '3px' });
-export const sectionTitle = css({ margin: '0 0 0 -0.02em', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', color: 'ws.text', lg: { fontSize: '17px' } });
-export const sectionLink = css({ display: 'inline-flex', alignItems: 'center', gap: '4px', minHeight: '44px', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', color: 'ws.text', textDecoration: 'none', borderRadius: '10px', '& > svg': { marginRight: '-4px' }, _hover: { textDecoration: 'underline' }, _focusVisible: { outline: '3px solid token(colors.ws.focus)', outlineOffset: '2px' } });
+export const sectionTitle = css({ margin: '0 0 0 -0.02em', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', color: 'ws.skyText', lg: { fontSize: '17px' } });
+export const sectionLink = css({ display: 'inline-flex', alignItems: 'center', gap: '4px', minHeight: '44px', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', color: 'ws.skyText', textDecoration: 'none', borderRadius: '10px', '& > svg': { marginRight: '-4px' }, _hover: { textDecoration: 'underline' }, _focusVisible: { outline: '3px solid token(colors.ws.focus)', outlineOffset: '2px' } });
