@@ -34,3 +34,8 @@ export const textButton = cx(veil, css({
 export const deep = css({ '--veil': 'token(colors.ws.onJadeInk)', _dark: { '--veil': 'token(colors.ws.action)' }, bg: 'ws.jadeInk', color: 'ws.onJadeInk' });
 // A second action straight on the page, outside any card.
 export const onSky = css({ '--veil': 'token(colors.ws.action)', bg: 'color-mix(in srgb, token(colors.ws.surface) 72%, transparent)', color: 'ws.text' });
+
+/** What was waited for comes in where its placeholder stood. Behind `useWaited`, so that what was there at once does not move. */
+export const appears = css({ animation: 'wsAppear token(durations.passage) token(easings.arrive)' });
+/** The same for each part of a card that is already on screen. */
+export const partsAppear = css({ '& > *': { animation: 'wsAppear token(durations.passage) token(easings.arrive)' } });

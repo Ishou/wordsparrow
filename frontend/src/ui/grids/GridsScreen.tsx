@@ -4,6 +4,8 @@ import { css, cx } from 'styled-system/css';
 import { Skeleton } from '@/design-system';
 import { StartedGridCard, startedKind } from '@/ui/home/StartedGridCard';
 import { t } from '@/ui/i18n';
+import { useWaited } from '@/ui/lib/useWaited';
+import { appears } from '@/ui/page/pageStyles';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { AbonnementSheet } from '@/ui/v2/AbonnementSheet';
 import { dayMonthFr, derivePrefetchDates, monthOf, nextMonth, prevMonth } from '@/ui/v2/dailyCalendarModel';
@@ -38,6 +40,7 @@ function CalendarView({ lists, month, onBrowse }: CalendarProps) {
   const [offerOpen, setOfferOpen] = useState(false);
   const currentMonth = monthOf(todayIso);
   const known = infos.size > 0;
+  const waited = useWaited(!known && archiveLoading);
   return (
     <SkyPage title={t('grids.title')} backTo="/">
       {!known && archiveLoading ? <MonthCalendarLoading /> : (
@@ -45,6 +48,7 @@ function CalendarView({ lists, month, onBrowse }: CalendarProps) {
           month={month}
           todayIso={todayIso}
           infos={infos}
+          waited={waited}
           onPrev={month > earliestMonth ? () => onBrowse(prevMonth(month)) : undefined}
           onNext={month < currentMonth ? () => onBrowse(nextMonth(month)) : undefined}
           onLocked={() => setOfferOpen(true)}
@@ -66,10 +70,11 @@ function ListLoading({ label }: { readonly label: string }) {
 
 function UnfinishedView({ lists: { started, startedLoading, todayIso } }: { readonly lists: GridLists }) {
   const navigate = useNavigate();
+  const waited = useWaited(startedLoading && started.length === 0);
   return (
     <SkyPage title={t('home.list.started')} backTo="/">
       {started.length > 0 ? (
-        <ul className={cards}>
+        <ul className={cx(cards, waited && appears)}>
           {started.map((grid) => (
             <li key={grid.kind === 'daily' ? grid.date : grid.puzzleId}>
               {grid.kind === 'daily' ? (
@@ -91,10 +96,11 @@ function UnfinishedView({ lists: { started, startedLoading, todayIso } }: { read
 
 function GamesView(deps: GamesDeps) {
   const games = useGames(deps);
+  const waited = useWaited(games.loading);
   const now = new Date();
   const { current, finished } = sortGames(games.list, now);
   const section = (title: string, list: typeof current) => (list.length === 0 ? null : (
-    <section>
+    <section className={cx(waited && appears)}>
       <h2 className={cx(sectionTitle, overCard)}>{title}</h2>
       <div className={listCard}>
         <ul className={gameList}>
