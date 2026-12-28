@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CustomPuzzles, CustomPuzzleSummary, DailySummary, PuzzleRepository } from '@/application';
 import type { AuthClient } from '@/application/auth';
 import type { LobbyClient, LobbySummary } from '@/application/game';
-import { rememberSharedGame, type HomeMemory, type KeptHome } from '@/application/session/HomeMemory';
+import { keptGames, rememberSharedGame, type HomeMemory, type KeptHome } from '@/application/session/HomeMemory';
 import type { Puzzle } from '@/domain';
 import type { Pseudonym, SessionId } from '@/domain/game';
 import { AuthProvider } from '@/ui/components/auth';
@@ -155,6 +155,29 @@ describe('the home while its sources answer one after the other', () => {
     await home.customs.fail();
     await home.catchUp();
     expect(seeAll()).toBe('Voir les 3');
+  });
+
+  it('gives games no more room than was kept, and remembers how many to expect and until when', async () => {
+    const kept = memory({ player: 'u-1', subscriber: true, dailies: DAYS.slice(0, 7), customs: [], games: { width: 0, rows: [60], seeAll: false } });
+    const home = open(kept);
+    await home.whoami.answer(player);
+    const over = { ...game('b'), state: 'COMPLETED' } as LobbySummary;
+    await home.games.answer([game('a'), over]);
+    expect(within(section('Tes parties')!).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(section('Tes parties')!).getByRole('link', { name: 'Voir les 2' })).toBeInTheDocument();
+    expect(kept.kept?.games).toMatchObject({ seeAll: false, until: [null, Date.parse('2027-01-02T10:00:00Z')] });
+    expect(kept.kept?.games?.rows).toHaveLength(2);
+    home.unmount();
+
+    vi.setSystemTime(new Date('2027-01-02T10:00:00Z'));
+    expect(keptGames(kept, Date.now())?.rows).toHaveLength(1);
+  });
+
+  it('puts games nobody expected under the rest', async () => {
+    const home = open(memory());
+    await settle(home);
+    const titles = [...document.querySelectorAll('h2')].map((title) => title.textContent);
+    expect(titles.at(-1)).toBe('Tes parties');
   });
 
   it('says that the games are out of reach where they were expected', async () => {

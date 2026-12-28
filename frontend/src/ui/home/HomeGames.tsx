@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { css, cx } from 'styled-system/css';
+import type { LobbySummary } from '@/application/game';
+import { keptGames } from '@/application/session/HomeMemory';
 import { Skeleton } from '@/design-system';
 import { GameActions } from '@/ui/grids/GameActions';
 import { GameRow, gameList } from '@/ui/grids/GameRow';
-import { gameName, sortGames } from '@/ui/grids/gamesModel';
+import { gameName, goesAt, sortGames } from '@/ui/grids/gamesModel';
 import { useGames, type GamesDeps } from '@/ui/grids/useGames';
 import { t } from '@/ui/i18n';
 import { useLate } from '@/ui/lib/useLate';
@@ -13,6 +15,8 @@ import { sectionHead, sectionTitle } from './homeStyles';
 import { SeeAllLink } from './SeeAllLink';
 
 const section = css({ minWidth: 0, display: 'flex', flexDirection: 'column' });
+// Under all the rest but the small links of the foot.
+const below = css({ order: 1 });
 const card = css({ padding: '4px 18px', borderRadius: '22px', bg: 'ws.surface', boxShadow: 'wsCard', lg: { paddingInline: '20px' } });
 const row = css({ display: 'flex', alignItems: 'center', gap: '12px', '&:not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' } });
 const lines = css({ display: 'grid', gap: '8px' });
@@ -21,31 +25,44 @@ const unreachable = css({ display: 'flex', flexDirection: 'column', alignItems: 
 const SHOWN = 2;
 const ROW_HEIGHT = 60;
 
-/** The latest games, those under way first; the room they took last time is kept for them until they arrive. */
-export function HomeGames(deps: GamesDeps) {
+function inOrder(list: ReadonlyArray<LobbySummary>, now: Date): ReadonlyArray<LobbySummary> {
+  const { current, finished } = sortGames(list, now);
+  return [...current, ...finished];
+}
+
+export interface HomeGamesProps extends GamesDeps {
+  /** No place was kept for them higher up. */
+  readonly unexpected?: boolean;
+}
+
+/** The latest games, those under way first; the room they took last time is kept for them until they arrive, and they take no more of it for this visit. */
+export function HomeGames({ unexpected = false, ...deps }: HomeGamesProps) {
   const { homeMemory } = deps;
   const games = useGames(deps);
-  const [kept] = useState(() => homeMemory?.load()?.games);
+  const [kept] = useState(() => keptGames(homeMemory, Date.now()));
+  const [room] = useState(() => (unexpected ? SHOWN : Math.min(SHOWN, games.loading ? kept?.rows.length ?? SHOWN : games.list.length)));
   const late = useLate(games.loading);
   const waited = useWaited(games.loading);
   const listRef = useRef<HTMLUListElement>(null);
   const now = new Date();
-  const { current, finished } = sortGames(games.list, now);
-  const all = [...current, ...finished];
+  const all = inOrder(games.list, now);
   const missing = games.loading || games.failed;
-  const seeAll = all.length > SHOWN;
+  const shown = all.slice(0, Math.max(1, room));
+  const seeAll = all.length > shown.length;
 
   useEffect(() => {
     if (missing) return;
     const rows = [...(listRef.current?.children ?? [])].map((row) => (row as HTMLElement).offsetHeight);
-    homeMemory?.remember({ games: { width: window.innerWidth, rows, seeAll } });
-  }, [missing, games.list, seeAll, homeMemory]);
+    const all = inOrder(games.list, new Date());
+    const next = all.slice(0, SHOWN);
+    homeMemory?.remember({ games: { width: window.innerWidth, rows: next.map((_, i) => rows[i] ?? ROW_HEIGHT), seeAll: all.length > SHOWN, until: next.map(goesAt) } });
+  }, [missing, games.list, homeMemory]);
 
   if (missing ? !kept?.rows.length : all.length === 0) return games.dialogs;
   const rows = kept?.width === window.innerWidth ? kept.rows : (kept?.rows ?? []).map(() => ROW_HEIGHT);
   const waiting = games.loading && !late;
   return (
-    <section className={section} data-beside="" aria-busy={waiting || undefined}>
+    <section className={cx(section, unexpected && below)} data-beside={unexpected ? undefined : ''} aria-busy={waiting || undefined}>
       <div className={sectionHead}>
         <h2 className={sectionTitle}>{t('home.games.title')}</h2>
         {(missing ? kept?.seeAll : seeAll) ? <SeeAllLink to="/grilles/multijoueur" count={all.length} state={!missing ? 'known' : waiting ? 'waiting' : 'late'} /> : null}
@@ -53,7 +70,7 @@ export function HomeGames(deps: GamesDeps) {
       <div className={card}>
         {!missing ? (
           <ul className={cx(gameList, waited && appears)} ref={listRef}>
-            {all.slice(0, SHOWN).map((game) => (
+            {shown.map((game) => (
               <GameRow key={game.id} game={game} now={now} onClaim={games.claim} actions={<GameActions game={game} name={gameName(game)} onLeave={games.leave} />} />
             ))}
           </ul>
