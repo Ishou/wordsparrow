@@ -200,7 +200,7 @@ describe('AbonnementSection résiliation flow', () => {
     render(<AbonnementSection client={client} />, { wrapper: withAuth(SUBSCRIBER) });
 
     fireEvent.click(await screen.findByRole('button', { name: /Résilier mon abonnement/ }));
-    expect(screen.getByRole('dialog', { name: 'Résilier ton abonnement ?' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Résilier ton abonnement ?' })).toHaveTextContent(/Tu gardes l’accès jusqu’au \d/);
 
     fireEvent.click(screen.getByRole('button', { name: 'Oui, résilier' }));
 
@@ -218,7 +218,7 @@ describe('AbonnementSection résiliation flow', () => {
     render(<AbonnementSection client={client} />, { wrapper: withAuth(SUBSCRIBER) });
 
     fireEvent.click(await screen.findByRole('button', { name: /Résilier mon abonnement/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Oui, résilier' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Oui, résilier' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/pas d’abonnement actif/);
   });

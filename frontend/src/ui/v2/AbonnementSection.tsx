@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { css, cx } from 'styled-system/css';
-import { button, danger, errorText, primary, quiet } from '@/ui/page/pageStyles';
+import { button, errorText, primary, quiet } from '@/ui/page/pageStyles';
+import { Sheet } from '@/ui/page/Sheet';
 import { cardTitle, plainCard } from '@/ui/player/SettingsRow';
 import { pill, pillGood, pillMuted, pillWait } from './statusPill';
 import { t, type MessageKey } from '@/ui/i18n';
 import { BillingError, type BillingClient, type SubscriptionView } from '@/application/billing';
 import { useSubscription } from '@/ui/components/billing';
-import { Dialog, DialogDescription } from '@/ui/components/primitives';
 import { useBillingGate } from './useBillingGate';
 
 type Etat = 'free' | 'actif' | 'pending' | 'expire' | 'past_due';
@@ -16,13 +16,9 @@ const card = cx(plainCard, css({ display: 'flex', flexDirection: 'column', gap: 
 const tierLine = css({ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' });
 const tierName = css({ fontFamily: 'wsDisplay', fontWeight: 'semibold', fontSize: '20px', lineHeight: '26px' });
 const periodLine = css({ display: 'block', marginTop: '2px', fontSize: '14.5px', fontWeight: 'bold', lineHeight: '20px', color: 'ws.textMuted' });
-
-
-
 const note = css({ margin: 0, fontSize: '15px', lineHeight: '22px' });
 const contactLink = css({ color: 'inherit', fontWeight: 'black', textDecoration: 'underline', textUnderlineOffset: '2px' });
 const loadingRow = css({ fontSize: '15px', fontWeight: 'bold', color: 'ws.textMuted' });
-
 
 function etatFor(subscription: SubscriptionView | null): Etat {
   if (!subscription) return 'free';
@@ -84,7 +80,13 @@ function reactivateErrorMessage(error: unknown): string {
   return t('v2.abonnement.reactivate.error.generic');
 }
 
-function AbonnementPanel({ client }: { readonly client: BillingClient }) {
+interface AbonnementSectionProps {
+  readonly client: BillingClient;
+  /** Without its heading, where the page's title already says it. */
+  readonly bare?: boolean;
+}
+
+function AbonnementPanel({ client, bare }: AbonnementSectionProps) {
   const { subscription, loading, error, refetch } = useSubscription(client);
   const [confirming, setConfirming] = useState(false);
   const [canceling, setCanceling] = useState(false);
@@ -131,7 +133,7 @@ function AbonnementPanel({ client }: { readonly client: BillingClient }) {
 
   return (
     <nav aria-label={t('v2.abonnement.section.title')}>
-      <h2 className={cardTitle}>{t('v2.abonnement.section.title')}</h2>
+      {bare ? null : <h2 className={cardTitle}>{t('v2.abonnement.section.title')}</h2>}
       <div className={card}>
         {loading ? (
           <div className={loadingRow} role="status" aria-busy="true">
@@ -211,29 +213,20 @@ function AbonnementPanel({ client }: { readonly client: BillingClient }) {
         )}
       </div>
 
-      {confirming ? (
-        <Dialog open onClose={() => setConfirming(false)} title={t('v2.abonnement.cancelDialog.title')}>
-          <DialogDescription>{t('v2.abonnement.cancelDialog.body')}</DialogDescription>
-          {cancelError !== null ? (
-            <p className={errorText} role="alert">
-              {cancelError}
-            </p>
-          ) : null}
-          <button type="button" className={cx(button, danger)} disabled={canceling} onClick={() => void confirmCancel()}>
-            {canceling ? t('v2.abonnement.cancelDialog.confirming') : t('v2.abonnement.cancelDialog.confirm')}
-          </button>
-          <button type="button" className={cx(button, quiet)} onClick={() => setConfirming(false)}>
-            {t('v2.abonnement.cancelDialog.keep')}
-          </button>
-        </Dialog>
-      ) : null}
+      <Sheet open={confirming} onClose={() => setConfirming(false)} title={t('v2.abonnement.cancelDialog.title')} description={subscription?.periodEnd ? t('v2.abonnement.cancelDialog.bodyUntil', { date: periodDateFr(subscription.periodEnd) }) : t('v2.abonnement.cancelDialog.body')}>
+        {cancelError !== null ? <p className={errorText} role="alert">{cancelError}</p> : null}
+        <button type="button" className={cx(button, primary)} disabled={canceling} onClick={() => void confirmCancel()}>
+          {canceling ? t('v2.abonnement.cancelDialog.confirming') : t('v2.abonnement.cancelDialog.confirm')}
+        </button>
+        <button type="button" className={cx(button, quiet)} onClick={() => setConfirming(false)}>{t('v2.abonnement.cancelDialog.keep')}</button>
+      </Sheet>
     </nav>
   );
 }
 
 // "Ton abonnement" manage section; gated like the other abonnement surfaces (cosmetic — server enforces, ADR-0078).
-export function AbonnementSection({ client }: { readonly client: BillingClient }) {
+export function AbonnementSection(props: AbonnementSectionProps) {
   const gate = useBillingGate();
   if (gate !== 'allowed') return null;
-  return <AbonnementPanel client={client} />;
+  return <AbonnementPanel {...props} />;
 }
