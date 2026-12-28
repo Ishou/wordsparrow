@@ -56,6 +56,122 @@ function type(row: number, word: string, col = 1) {
 
 let store: ReturnType<typeof createInMemorySoloEntriesStore>;
 
+const row = (r: number) => [1, 2, 3].map((col) => cell(r, col).value).join('');
+const press = (keys: ReadonlyArray<string>) => keys.forEach((key) => fireEvent.keyDown(document.activeElement!, { key }));
+
+/** A grid whose server answers, in order, when the test says so. */
+async function openWaiting(custom: Puzzle['custom'] = { confirmWords: true }) {
+  const waiting: Array<{ resolve: (correct: boolean) => void; reject: (e: Error) => void }> = [];
+  const checkWord = vi.fn(() => new Promise<boolean>((resolve, reject) => { waiting.push({ resolve, reject }); }));
+  await open(custom, checkWord as never);
+  const answer = (correct: boolean | Error) => act(async () => {
+    const next = waiting.shift()!;
+    if (correct instanceof Error) next.reject(correct);
+    else next.resolve(correct);
+  });
+  act(() => cell(0, 1).focus());
+  return { checkWord, answer };
+}
+
+describe('PlayScreen — letters typed before the server answers', () => {
+  beforeEach(() => {
+    store = createInMemorySoloEntriesStore();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('puts them in the next word, in order, once the word is right', async () => {
+    const { answer } = await openWaiting();
+    press([...'ABCDE']);
+    expect([row(0), row(1)]).toEqual(['ABC', '']);
+    await answer(true);
+    expect([row(0), row(1)]).toEqual(['ABC', 'DE']);
+    press(['F']);
+    await answer(true);
+    expect(lockedCount()).toBe(6);
+  });
+
+  it('corrects the last cell with them once the word is wrong, each with its own answer', async () => {
+    const { answer } = await openWaiting();
+    press([...'ABXCD']);
+    await answer(false);
+    expect([row(0), row(1)]).toEqual(['ABC', '']);
+    await answer(true);
+    expect([row(0), row(1)]).toEqual(['ABC', 'D']);
+  });
+
+  it('corrects the last cell with them when the check fails', async () => {
+    const { answer } = await openWaiting();
+    press([...'ABXC']);
+    await answer(new Error('offline'));
+    expect(row(0)).toBe('ABC');
+  });
+
+  it('gives up after two seconds without an answer', async () => {
+    await openWaiting();
+    vi.useFakeTimers();
+    press([...'ABXYC']);
+    act(() => { vi.advanceTimersByTime(1999); });
+    expect(row(0)).toBe('ABX');
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(row(0)).toBe('ABC');
+  });
+
+  it.each([['Backspace', 'AB', [0, 2]], ['ArrowLeft', 'ABD', [0, 2]], ['Tab', 'ABD', [1, 1]]] as const)('gives the hand back at once on %s', async (key, word, [r, c]) => {
+    const { answer } = await openWaiting();
+    press([...'ABCD', key]);
+    expect(row(0)).toBe(word);
+    expect(document.activeElement).toBe(cell(r, c));
+    await answer(true);
+    expect(document.activeElement).toBe(cell(r, c));
+    expect(lockedCount()).toBe(0);
+  });
+
+  it('gives the hand back at once when another cell is touched', async () => {
+    const { answer } = await openWaiting();
+    press([...'ABC']);
+    fireEvent.click(cell(1, 2).parentElement!);
+    press(['E']);
+    expect(row(1)).toBe('E');
+    await answer(true);
+    expect(document.activeElement).toBe(cell(1, 3));
+  });
+
+  it('keeps waiting while a capital is being typed', async () => {
+    const { answer } = await openWaiting();
+    press([...'ABC', 'Shift', 'D']);
+    await answer(true);
+    expect([row(0), row(1)]).toEqual(['ABC', 'D']);
+  });
+
+  it('holds the letters of a phone keyboard that only sends input events', async () => {
+    const { answer } = await openWaiting();
+    const input = (value: string, init: InputEventInit) => {
+      const target = document.activeElement as HTMLInputElement;
+      target.value = value;
+      fireEvent(target, new InputEvent('input', { bubbles: true, ...init }));
+    };
+    for (const data of 'ABCD') input(data, { data, inputType: 'insertText' });
+    expect(row(0)).toBe('ABC');
+    await answer(true);
+    expect([row(0), row(1)]).toEqual(['ABC', 'D']);
+  });
+
+  it('lets such a keyboard erase at once', async () => {
+    await openWaiting();
+    press([...'ABCD']);
+    const target = document.activeElement as HTMLInputElement;
+    target.value = '';
+    fireEvent(target, new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' }));
+    expect(row(0)).toBe('AB');
+  });
+
+  it('writes every letter at once on a grid that confirms nothing', async () => {
+    await openWaiting({ confirmWords: false });
+    press([...'ABCD']);
+    expect(row(0)).toBe('ABD');
+  });
+});
+
 describe('PlayScreen — a custom grid (ADR-0128)', () => {
   beforeEach(() => {
     store = createInMemorySoloEntriesStore();
@@ -98,7 +214,7 @@ describe('PlayScreen — a custom grid (ADR-0128)', () => {
     type(0, 'ABC');
     await waitFor(() => expect(checkWord).toHaveBeenCalled());
     const first = answer;
-    type(0, 'X', 3);
+    type(0, 'X', 1);
     await act(async () => first(true));
     expect(lockedCount()).toBe(0);
   });

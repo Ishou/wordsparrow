@@ -23,7 +23,7 @@ const GRIDS = {
 };
 
 test('what was waited for comes in where its placeholder breathed', async ({ page }) => {
-  await answerWith(page, [who, { ...account, late: 800 }]);
+  await answerWith(page, [who, { ...account, lateMs: 800 }]);
   const started = await watchAnimations(page);
   await page.goto('/compte');
   const mail = page.getByText('mesange@exemple.fr');
@@ -34,7 +34,7 @@ test('what was waited for comes in where its placeholder breathed', async ({ pag
 
 test('the home is there at once when come back to', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-05-11T10:00:00'));
-  await answerWith(page, [who, account, { path: '/v1/puzzles/daily/list', body: GRIDS, late: 800 }]);
+  await answerWith(page, [who, account, { path: '/v1/puzzles/daily/list', body: GRIDS, lateMs: 800 }]);
   const started = await watchAnimations(page);
   await page.goto('/');
   await expect.poll(() => started('wsAppear')).toBeGreaterThan(0);
@@ -48,7 +48,7 @@ test('the home is there at once when come back to', async ({ page }) => {
 });
 
 test('a card waiting for its words keeps the ones it has', async ({ page }) => {
-  await answerWith(page, [...signedIn({ capabilities: ['billing:subscribe', 'grilles:all'] }), { path: '/v1/subscription', body: { tier: 'subscriber', status: 'active', periodEnd: '2026-08-01T00:00:00Z' }, late: 1500 }, { path: '/v1/receipts', pending: true }]);
+  await answerWith(page, [...signedIn({ capabilities: ['billing:subscribe', 'grilles:all'] }), { path: '/v1/subscription', body: { tier: 'subscriber', status: 'active', periodEnd: '2026-08-01T00:00:00Z' }, lateMs: 1500 }, { path: '/v1/receipts', pending: true }]);
   const started = await watchAnimations(page);
   await page.goto('/abonnement');
   await expect.poll(() => started('wsBreathe')).toBeGreaterThan(0);
@@ -59,7 +59,7 @@ test('a card waiting for its words keeps the ones it has', async ({ page }) => {
 
 test('nothing moves on the settings of a guest already known', async ({ page }) => {
   await page.addInitScript(() => window.localStorage.setItem('wordsparrow.signedInAs', ''));
-  await answerWith(page, GUEST.map((answer) => ({ ...answer, late: 600 })));
+  await answerWith(page, GUEST.map((answer) => ({ ...answer, lateMs: 600 })));
   const started = await watchAnimations(page);
   await page.goto('/reglages');
   await settled(page);

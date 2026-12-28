@@ -6,10 +6,10 @@ export interface Answer {
   readonly path: string;
   readonly status?: number;
   readonly body?: unknown;
+  /** Waits that long, then leaves the answer to the mocked API's own handler for this path. */
+  readonly lateMs?: number;
   /** Never answers, to hold the page in its loading state. */
   readonly pending?: true;
-  /** Answers after this many milliseconds. */
-  readonly late?: number;
   /** Answers in force once this one was given, e.g. a session that ends with a sign-out. */
   readonly then?: ReadonlyArray<Answer>;
 }
@@ -31,8 +31,10 @@ export async function answerWith(page: Page, answers: ReadonlyArray<Answer>): Pr
         const use = (some: ReadonlyArray<Answer>) =>
           worker.use(...some.map((answer) => http[answer.method ?? 'get'](`*${answer.path}`, async () => {
             if (answer.pending) return new Promise(() => {});
-            if (answer.late) await new Promise((later) => { setTimeout(later, answer.late); });
+            if (answer.lateMs) await new Promise((next) => setTimeout(next, answer.lateMs));
             if (answer.then) use(answer.then);
+            // Neither given: the real handler answers as usual, just delayed by lateMs above.
+            if (answer.status === undefined && answer.body === undefined) return;
             const status = answer.status ?? 200;
             return new HttpResponse(status === 204 ? null : JSON.stringify(answer.body ?? {}), { status, headers: { 'content-type': status < 400 ? 'application/json' : 'application/problem+json' } });
           })));
