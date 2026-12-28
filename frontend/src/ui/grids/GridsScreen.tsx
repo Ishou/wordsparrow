@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { css } from 'styled-system/css';
+import { css, cx } from 'styled-system/css';
 import { Skeleton } from '@/design-system';
 import { StartedGridCard, startedKind } from '@/ui/home/StartedGridCard';
 import { t } from '@/ui/i18n';
+import { SkyPage } from '@/ui/page/SkyPage';
 import { AbonnementSheet } from '@/ui/v2/AbonnementSheet';
 import { dayMonthFr, derivePrefetchDates, monthOf, nextMonth, prevMonth } from '@/ui/v2/dailyCalendarModel';
 import { GrillesEmptyState } from '@/ui/v2/GrillesEmptyState';
@@ -11,8 +12,7 @@ import { usePrefetchDailies } from '@/ui/v2/usePrefetchDailies';
 import { GameActions } from './GameActions';
 import { GameRow, gameList } from './GameRow';
 import { gameName, sortGames } from './gamesModel';
-import { GridsPage } from './GridsPage';
-import { sectionTitle } from './gridsStyles';
+import { overCard, sectionTitle } from './gridsStyles';
 import { fullDay } from './gridsText';
 import { MonthCalendar, MonthCalendarLoading } from './MonthCalendar';
 import { NewGameButtons } from './NewGameButtons';
@@ -39,7 +39,7 @@ function CalendarView({ lists, month, onBrowse }: CalendarProps) {
   const currentMonth = monthOf(todayIso);
   const known = infos.size > 0;
   return (
-    <GridsPage title={t('grids.title')} backTo="/">
+    <SkyPage title={t('grids.title')} backTo="/">
       {!known && archiveLoading ? <MonthCalendarLoading /> : (
         <MonthCalendar
           month={month}
@@ -52,7 +52,7 @@ function CalendarView({ lists, month, onBrowse }: CalendarProps) {
       )}
       {!known && !archiveLoading ? <p role="status" className={message}>{t('grids.unavailable')}</p> : null}
       <AbonnementSheet open={offerOpen} context="grid" onClose={() => setOfferOpen(false)} />
-    </GridsPage>
+    </SkyPage>
   );
 }
 
@@ -67,7 +67,7 @@ function ListLoading({ label }: { readonly label: string }) {
 function UnfinishedView({ lists: { started, startedLoading, todayIso } }: { readonly lists: GridLists }) {
   const navigate = useNavigate();
   return (
-    <GridsPage title={t('home.list.started')} backTo="/">
+    <SkyPage title={t('home.list.started')} backTo="/">
       {started.length > 0 ? (
         <ul className={cards}>
           {started.map((grid) => (
@@ -85,7 +85,7 @@ function UnfinishedView({ lists: { started, startedLoading, todayIso } }: { read
       ) : (
         <GrillesEmptyState onPlay={() => navigate({ to: '/play' })} />
       )}
-    </GridsPage>
+    </SkyPage>
   );
 }
 
@@ -95,7 +95,7 @@ function GamesView(deps: GamesDeps) {
   const { current, finished } = sortGames(games.list, now);
   const section = (title: string, list: typeof current) => (list.length === 0 ? null : (
     <section>
-      <h2 className={sectionTitle}>{title}</h2>
+      <h2 className={cx(sectionTitle, overCard)}>{title}</h2>
       <div className={listCard}>
         <ul className={gameList}>
           {list.map((game) => (
@@ -106,7 +106,7 @@ function GamesView(deps: GamesDeps) {
     </section>
   ));
   return (
-    <GridsPage title={t('home.games.title')} backTo="/">
+    <SkyPage title={t('home.games.title')} backTo="/">
       <div className={sections}>
         <NewGameButtons {...games.newGame} />
         {current.length + finished.length > 0 ? (
@@ -118,7 +118,7 @@ function GamesView(deps: GamesDeps) {
         ) : games.loading ? <ListLoading label={t('v2.grilles.plusieurs.loading')} /> : <p className={message}>{t('grids.games.intro')}</p>}
       </div>
       {games.dialogs}
-    </GridsPage>
+    </SkyPage>
   );
 }
 
