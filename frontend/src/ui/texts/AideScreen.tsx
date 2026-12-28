@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { EnvelopeSimple } from '@phosphor-icons/react';
 import { css } from 'styled-system/css';
 import type { ArrowDirection } from '@/domain';
@@ -13,8 +13,8 @@ const line = css({ display: 'flex', alignItems: 'center', gap: '14px', fontWeigh
 const cells = css({ display: 'flex', flex: 'none', gap: '2px', marginLeft: '-1px' });
 const clue = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '46px', height: '46px', borderRadius: '8px', bg: 'ws.jadeInk', color: 'ws.onJadeInk', fontSize: '12px', fontWeight: 'black' });
 const letter = css({ display: 'flex', alignItems: 'center', width: '46px', height: '46px', paddingLeft: '3px', borderRadius: '8px', border: '1px solid token(colors.ws.line)', bg: 'ws.surfaceSoft', '& svg': { width: '19px', height: '19px' } });
-const keys = css({ display: 'grid', gridTemplateColumns: 'auto 1fr', alignItems: 'center', columnGap: '18px', rowGap: '10px', margin: 0, '& dt': { display: 'flex', gap: '4px', marginLeft: '-1px' }, '& dd': { margin: 0, fontWeight: 'bold' } });
-const kbd = css({ minWidth: '32px', padding: '3px 9px', borderRadius: '9px', bg: 'ws.surfaceSoft', boxShadow: '0 2px 0 token(colors.ws.line)', fontFamily: 'inherit', fontSize: '14.5px', fontWeight: 'black', textAlign: 'center' });
+const keys = css({ display: 'grid', gridTemplateColumns: 'auto 1fr', alignItems: 'center', columnGap: '18px', rowGap: '10px', margin: 0, '& dt': { display: 'flex', alignItems: 'center', gap: '4px', marginLeft: '-1px' }, '& dd': { margin: 0, fontWeight: 'bold' } });
+const kbd = css({ minWidth: '32px', padding: '3px 9px', borderRadius: '9px', bg: 'ws.surfaceSoft', boxShadow: '0 2px 0 token(colors.ws.line)', fontFamily: 'inherit', fontSize: '14.5px', fontWeight: 'black', textAlign: 'center', whiteSpace: 'nowrap' });
 
 function Arrow({ arrow, children }: { readonly arrow: ArrowDirection; readonly children: ReactNode }) {
   return (
@@ -25,8 +25,9 @@ function Arrow({ arrow, children }: { readonly arrow: ArrowDirection; readonly c
   );
 }
 
-function Key({ names, children }: { readonly names: ReadonlyArray<string>; readonly children: ReactNode }) {
-  return <><dt>{names.map((name) => <kbd key={name} className={kbd}>{name}</kbd>)}</dt><dd>{children}</dd></>;
+/** Keys to choose from, or to press `together`. */
+function Key({ names, together = false, children }: { readonly names: ReadonlyArray<string>; readonly together?: boolean; readonly children: ReactNode }) {
+  return <><dt>{names.map((name, i) => <Fragment key={name}>{together && i > 0 ? <span> + </span> : null}<kbd className={kbd}>{name}</kbd></Fragment>)}</dt><dd>{children}</dd></>;
 }
 
 export function AideScreen() {
@@ -49,8 +50,11 @@ export function AideScreen() {
             <dl className={keys}>
               <Key names={['←', '↑', '↓', '→']}>{t('v2.aide.keyboard.move')}</Key>
               <Key names={[t('v2.aide.kbd.espace')]}>{t('v2.aide.keyboard.turn')}</Key>
+              <Key names={['Tab', t('v2.aide.kbd.entree')]}>{t('v2.aide.keyboard.next')}</Key>
+              <Key names={[t('v2.aide.kbd.maj'), 'Tab']} together>{t('v2.aide.keyboard.previous')}</Key>
               <Key names={[t('v2.aide.kbd.retour')]}>{t('v2.aide.keyboard.erase')}</Key>
-              <Key names={['Tab']}>{t('v2.aide.keyboard.next')}</Key>
+              <Key names={[t('v2.aide.kbd.suppr')]}>{t('v2.aide.keyboard.eraseInPlace')}</Key>
+              <Key names={[t('v2.aide.kbd.echap')]}>{t('v2.aide.keyboard.leave')}</Key>
             </dl>
           </TextSection>
         </div>
