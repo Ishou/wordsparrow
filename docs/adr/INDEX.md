@@ -365,6 +365,13 @@ ADR-0129  frontend/src/infrastructure/session/localStorageTheme.ts  Setting = «
 ADR-0129  frontend/src/ui/home/**                        Home is the hub, no navigation bar; branch, flowers and bird are decoration only; legal links stay visible
 ADR-0129  frontend/src/ui/v2/**                          Design system « une journée dans le cerisier »: roles, shapes, motion, 44 px targets
 ADR-0129  frontend/src/ui/lib/playerColor.ts             Eight fixed player colours, one per seat; pink reserved for the current word (amends ADR-0086)
+ADR-0130  game/application/src/main/kotlin/com/bliss/game/application/usecases/SessionSecrets.kt   First secret of a guest session is remembered as SHA-256, then required (amends ADR-0018 §6, §7)
+ADR-0130  game/api/src/main/kotlin/com/bliss/game/api/routes/SessionsRoute.kt   Listing and erasing a guest session check X-Session-Secret
+ADR-0130  game/api/src/main/kotlin/com/bliss/game/api/routes/LobbyRebindRoute.kt   Rebinding a guest session to an account checks X-Session-Secret
+ADR-0130  game/api/src/main/kotlin/com/bliss/game/api/routes/LobbyWebSocketRoute.kt   joinLobby checks and remembers sessionSecret; never broadcast
+ADR-0130  game/application/src/main/kotlin/com/bliss/game/application/usecases/LobbyGarbageCollector.kt   Sweeps the hashes of sessions without a seat, 30 days after they were first seen
+ADR-0130  game/infrastructure/**/persistence/PostgresSessionSecretRepository.kt   session_secrets: hash only; forgotten 30 days after first seen once the session holds no seat
+ADR-0130  frontend/src/infrastructure/session/localStorageSession.ts   Secret kept and cleared together with the session id; sent to game-api only
 ADR-0106  terraform/k8s/providers/hetzner/server.tf              `fip_holder = count.index == 0` gates the DNAT + `bliss.io/fip-holder` label to worker[0]. (The "non-holders must alias NO FIP" rule is amended by ADR-0112: each non-holder now aliases its OWN assigned egress FIP — safe because the black hole only happened when the SHARED ingress FIP was aliased on a non-assigned node. DNAT/label stay holder-only.)
 ADR-0106  terraform/k8s/providers/hetzner/cloud-init/worker.yaml.tftpl  `bliss.io/fip-holder=true` node-label set only when `fip_holder` is true
 ADR-0106  terraform/k8s/providers/hetzner/floating-ip.tf          FIP assignment is worker[0] specifically, not "the worker node" — worker_count can be >1 (ADR-0101 R1)

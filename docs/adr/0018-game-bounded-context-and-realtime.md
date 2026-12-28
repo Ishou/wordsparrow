@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — Implemented 2026-05-02
+Accepted — Implemented 2026-05-02. §6 and §7 amended by [ADR-0130](./0130-guest-session-secret.md).
 
 ## Context
 
@@ -126,7 +126,9 @@ Each browser generates a UUID v7 `sessionId` on first visit and stores
 it in `localStorage` alongside an editable pseudonym (default:
 `Joueur 1234` with a random suffix). The `sessionId` is sent on every
 WebSocket frame; the server uses it to track reconnects within the
-30 s window. No accounts, no auth in v1.
+30 s window. No accounts, no auth in v1. (Amended by
+[ADR-0130](./0130-guest-session-secret.md): guest sessions now also draw
+a secret and present it alongside `sessionId`; see that ADR.)
 
 Pseudonym uniqueness is **not** enforced. Two players named "Alice"
 coexist; the UI differentiates them with a `sessionId`-derived hue on
@@ -147,7 +149,10 @@ A STRIDE pass over the v1 design:
   stored owner `sessionId` are rejected. Accepted residual risk: no
   cryptographic challenge is performed — if a `sessionId` leaks on a
   plain-HTTP path, spoofing is possible. Fully mitigated in production
-  by mandatory HTTPS/WSS.
+  by mandatory HTTPS/WSS. (Amended by
+  [ADR-0130](./0130-guest-session-secret.md): a guest session now also
+  presents a secret the server hashes and checks, closing this gap for
+  guest-session operations it covers; see that ADR's threat model.)
 - **Reconnect-window ownership takeover** *(Elevation of Privilege)*:
   During the 30-second reconnect window the owner's slot is reserved;
   a reconnecting client must present the same `sessionId` to reclaim
