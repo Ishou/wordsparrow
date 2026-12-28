@@ -19,7 +19,7 @@ const advance = css({ display: 'flex', alignItems: 'center', gap: '8px', minHeig
 const track = css({ flex: '0 1 52px', height: '6px', borderRadius: '3px', overflow: 'hidden', bg: 'rgba(255,255,255,0.7)', _dark: { bg: 'rgba(255,255,255,0.2)' } });
 const done = css({ display: 'block', height: '100%', borderRadius: '3px', bg: 'ws.action' });
 // In place of the title: over the grid a message could hide the cell in hand, and in the flow it would resize the grid.
-const instead = css({ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', '&:not(:empty) ~ *': { opacity: 0 }, '& > :not(:first-child)': { display: 'none' } });
+const instead = css({ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', pointerEvents: 'none', '&:not(:empty) ~ *': { opacity: 0 } });
 
 const wideSky = css({ position: 'absolute', top: '4px', right: '44px', width: '130px', height: '130px', pointerEvents: 'none' });
 
