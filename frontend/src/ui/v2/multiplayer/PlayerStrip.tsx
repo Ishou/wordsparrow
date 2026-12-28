@@ -1,7 +1,7 @@
 import { css, cx } from 'styled-system/css';
-import type { Player, PlayerId, SessionId } from '@/domain/game';
+import { seatOf, type Player, type PlayerId, type SessionId } from '@/domain/game';
 import { t } from '@/ui/i18n';
-import { PlayerAvatar } from './PlayerAvatar';
+import { PlayerFace } from '@/ui/page/PlayerFace';
 
 // ADR-0072 compact co-op roster: dumb — takes the player list + derived presence sets, renders an avatar + status dot per peer.
 
@@ -9,9 +9,15 @@ const strip = css({
   display: 'flex',
   alignItems: 'center',
   gap: '6px',
-  flexWrap: 'wrap',
+  lg: { flexWrap: 'wrap' },
 });
+// One low row whatever the number of players: on a phone the grid starts right under it.
+const crowdStrip = css({ lgDown: { gap: 0, bg: 'ws.glass', backdropFilter: 'blur(10px)', borderRadius: '999px', padding: '4px', boxShadow: '0 2px 12px rgba(33,75,64,0.14)' } });
+const crowdChip = css({ lgDown: { flex: 1, justifyContent: 'center', position: 'relative', gap: '3px', padding: 0, bg: 'transparent', backdropFilter: 'none', border: 'none', boxShadow: 'none' } });
+const crowdName = css({ lgDown: { srOnly: true } });
+const crowdDot = css({ lgDown: { position: 'absolute', left: 'calc(50% - 3px)', bottom: 0, boxShadow: '0 0 0 1.5px token(colors.ws.surface)' } });
 const chip = css({
+  minWidth: 0,
   display: 'inline-flex',
   alignItems: 'center',
   gap: '6px',
@@ -23,6 +29,7 @@ const chip = css({
   boxShadow: '0 2px 12px rgba(33,75,64,0.14)',
 });
 const name = css({
+  minWidth: 0,
   fontFamily: 'wsUi',
   fontSize: '12.5px',
   fontWeight: 'bold',
@@ -84,8 +91,9 @@ export function PlayerStrip({
   disconnectingSessionIds,
   scoresByPlayerId,
 }: PlayerStripProps) {
+  const crowd = players.length > 3;
   return (
-    <ul className={strip} aria-label={t('v2.multiplayer.presence.aria.players')}>
+    <ul className={cx(strip, crowd && crowdStrip)} aria-label={t('v2.multiplayer.presence.aria.players')}>
       {players.map((p) => {
         const isSelf = p.playerId === currentPlayerId;
         // Self always reads "en ligne" — peer presence sets exclude the local session.
@@ -94,12 +102,9 @@ export function PlayerStrip({
           : statusFor(p.sessionId, typingSessionIds, idleSessionIds, disconnectingSessionIds);
         const score = scoresByPlayerId?.get(p.playerId) ?? 0;
         return (
-          <li key={p.playerId} className={chip}>
-            <PlayerAvatar colorId={p.playerId} pseudonym={p.pseudonym} size={24} />
-            <span className={name}>
-              {p.pseudonym}
-              {isSelf ? t('v2.multiplayer.presence.youSuffix') : ''}
-            </span>
+          <li key={p.playerId} className={cx(chip, crowd && crowdChip)}>
+            <PlayerFace seat={seatOf(players, p)} pseudonym={p.pseudonym} size={24} />
+            <span className={cx(name, crowd && crowdName)}>{isSelf ? t('v2.multiplayer.salon.you') : p.pseudonym}</span>
             <span
               className={count}
               role="img"
@@ -108,7 +113,7 @@ export function PlayerStrip({
               <span aria-hidden="true">{score}</span>
             </span>
             <span
-              className={cx(dot, status.cls)}
+              className={cx(dot, status.cls, crowd && crowdDot)}
               role="img"
               aria-label={t('v2.multiplayer.presence.aria.status', { name: p.pseudonym, status: status.label })}
             />

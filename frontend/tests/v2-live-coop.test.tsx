@@ -109,7 +109,7 @@ describe('v2 LiveCoopScreen', () => {
     expect(screen.getByRole('timer')).toBeTruthy();
     expect(letterInput(0, 1)).toBeTruthy();
     const roster = screen.getByRole('list', { name: 'Joueurs' });
-    expect(within(roster).getByText('Moi (toi)')).toBeTruthy();
+    expect(within(roster).getByText('Toi')).toBeTruthy();
     expect(within(roster).getByText('Amie')).toBeTruthy();
   });
 
@@ -181,7 +181,7 @@ describe('v2 LiveCoopScreen', () => {
   it('tints an owned solved cell with the finder colour and leaves no-owner cells untinted (ADR-0086)', () => {
     renderScreen({ lockedPositions: [{ row: 0, column: 1, lockedBy: peerPlayerId }] });
     // The finder's --player-color is wired onto the owned solved cell's wrapper.
-    expect(cellWrap(0, 1).style.getPropertyValue('--player-color')).not.toBe('');
+    expect(cellWrap(0, 1).style.getPropertyValue('--player-color')).toBe('var(--colors-ws-seat1)');
     expect(cellWrap(0, 1).querySelector('[data-cell-state="solved"]')).toBeTruthy();
     // An unlocked cell carries no owner tint.
     expect(cellWrap(0, 2).style.getPropertyValue('--player-color')).toBe('');

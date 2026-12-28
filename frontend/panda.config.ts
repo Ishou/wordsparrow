@@ -303,6 +303,8 @@ export default defineConfig({
           seat6: { value: '#B0B6C6' },
           seat7: { value: '#CDBB93' },
           onSeat: { value: '#214B40' },
+          // Deeper than the action rose, which stays under 3:1 on six of the eight seats.
+          seatRing: { value: '#A83A60' },
           // Sky and page background, by ambience; the afternoon is the base.
           skyTop: { value: { base: '#8CC1E8', _matin: '#FBE3C4', _soir: '#E79C6E', _dark: '#1F3550' } },
           skyMid: { value: { base: '#B4D9EF', _matin: '#FCEFD8', _soir: '#D98A8E', _dark: '#252E49' } },

@@ -59,8 +59,13 @@ export interface Player {
   readonly sessionId: SessionId;
   readonly pseudonym: Pseudonym;
   readonly joinedAt: Instant;
-  // Colours the seat (ADR-0129 §7); absent on older servers — callers fall back to roster position.
+  // Place in the lobby, hence the colour; absent from an older server.
   readonly seat?: number;
+}
+
+/** A player's seat, or their position in the list when the server does not say. */
+export function seatOf(players: ReadonlyArray<Player>, player: Player): number {
+  return player.seat ?? Math.max(0, players.indexOf(player));
 }
 
 // A single placed letter. Used by both `gameSolved.finalEntries` and

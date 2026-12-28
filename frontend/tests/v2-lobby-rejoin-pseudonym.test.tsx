@@ -250,14 +250,14 @@ describe('v2 /lobby/$lobbyId — local pseudonym survives a seatless rejoin snap
     expect(screen.queryByText(/Renard 777/)).toBeNull();
   });
 
-  it('keeps « (toi) » in the live co-op roster when the connect snapshot drops the local seat', async () => {
+  it('keeps « Toi » in the live co-op roster when the connect snapshot drops the local seat', async () => {
     const gameClient = makeGameClient();
     const getLobby = vi.fn<LobbyClient['getLobby']>().mockResolvedValue(inProgressLobby);
     const router = makeRouter(getLobby, gameClient);
     renderRouter(router);
 
     await act(async () => { await goLobby(router); });
-    expect(await screen.findByText('Renard 777 (toi)')).toBeTruthy();
+    expect(await screen.findByText('Toi')).toBeTruthy();
 
     act(() => {
       gameClient.dispatch({
@@ -278,7 +278,7 @@ describe('v2 /lobby/$lobbyId — local pseudonym survives a seatless rejoin snap
       } as unknown as GameEvent);
     });
 
-    expect(screen.getByText('Renard 777 (toi)')).toBeTruthy();
+    expect(screen.getByText('Toi')).toBeTruthy();
   });
 
   it('keeps the local pseudonym on the Résultats roster when the connect snapshot drops the local seat', async () => {

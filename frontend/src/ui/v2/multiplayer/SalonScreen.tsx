@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowsClockwise, Copy, Eye, EyeSlash, PencilSimple, ShareNetwork } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import type { ConnectionState } from '@/application/game';
-import { MAX_PSEUDONYM_LENGTH, type Lobby, type PlayerId, type Pseudonym, type SessionId } from '@/domain/game';
+import { MAX_PSEUDONYM_LENGTH, seatOf, type Lobby, type PlayerId, type Pseudonym, type SessionId } from '@/domain/game';
 import { focusable } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
 import { useCanNativeShare, type ShareInviteResult } from '@/ui/lib/shareInvite';
@@ -160,7 +160,7 @@ export function SalonScreen({
       <div className={page}>
         {isHost ? invitation : (
           <section className={cx(card, waiting)}>
-            <PlayerFace pseudonym={host?.pseudonym ?? ''} seat={host ? (host.seat ?? lobby.players.indexOf(host)) : 0} size={56} />
+            <PlayerFace pseudonym={host?.pseudonym ?? ''} seat={host ? seatOf(lobby.players, host) : 0} size={56} />
             <div>
               <h2 className={waitingTitle}>{host ? t('v2.multiplayer.salon.hostStarts', { name: host.pseudonym }) : t('v2.multiplayer.salon.someHostStarts')}</h2>
               <p className={detail}>{t('v2.multiplayer.salon.size', { width: lobby.gridConfig.width, height: lobby.gridConfig.height })}</p>
@@ -171,11 +171,11 @@ export function SalonScreen({
         <section aria-label={t('v2.multiplayer.presence.aria.players')}>
           <h2 className={cardTitle}>{t('lobby.waitingRoom.playersHeading', { current: lobby.players.length, max: MAX_PLAYERS })}</h2>
           <ul className={list}>
-            {lobby.players.map((p, seat) => {
+            {lobby.players.map((p) => {
               const isSelf = p.playerId === currentPlayerId;
               return (
                 <li key={p.playerId} className={row}>
-                  <PlayerFace pseudonym={p.pseudonym} seat={p.seat ?? seat} size={40} />
+                  <PlayerFace pseudonym={p.pseudonym} seat={seatOf(lobby.players, p)} size={40} />
                   <span className={words}>
                     {isSelf && editing ? rename : <span className={name}>{p.pseudonym}</span>}
                     {isSelf && pseudonymError != null ? <span className={errorText} role="alert">{pseudonymError}</span> : null}
