@@ -7,7 +7,7 @@ import {
   createRouter,
 } from '@tanstack/react-router';
 import { describe, expect, it } from 'vitest';
-import { ConfidentialiteScreen } from '@/ui/v2/ConfidentialiteScreen';
+import { ConfidentialiteScreen } from '@/ui/texts/ConfidentialiteScreen';
 import { AuthProvider } from '@/ui/components/auth';
 import { signedOutAuthClient } from '@/test/auth';
 import { expectAxeClean } from '@/test/a11y';
