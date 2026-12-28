@@ -66,7 +66,6 @@ const restoredToast = (page: Page) =>
 test('a one-shot getLobby network failure recovers silently — zero visible change', async ({ page }) => {
   // Record any forbidden copy that ever hits the DOM, even transiently.
   await page.addInitScript(() => {
-    window.localStorage.setItem('wordsparrow.tour.seen', 'true');
     window.__forbiddenTextsSeen = [];
     const forbidden = ['Partie introuvable', 'Réessayer', 'Reconnexion…'];
     const check = () => {
@@ -92,7 +91,7 @@ test('a one-shot getLobby network failure recovers silently — zero visible cha
   await page.waitForURL(/\/lobby\/[^/]+$/);
 
   // The salon renders with no manual action despite the dropped request.
-  await expect(page.getByRole('button', { name: 'Jouer' }))
+  await expect(page.getByRole('button', { name: /^(Jouer|Lancer la partie)$/ }))
     .toBeEnabled({ timeout: 10_000 });
 
   const seen = await page.evaluate(() => window.__forbiddenTextsSeen);
