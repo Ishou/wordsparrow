@@ -99,9 +99,10 @@ which reads on every part of the gradient in the four ambiences.
 
 ### 5. Type, shape, motion
 
-Fredoka for titles and grid letters, Nunito for the interface, a narrow Fredoka
-(width 80 %, weight 500) inside clue cells. Fredoka has a width axis: it is in the
-`standard` files of `@fontsource-variable/fredoka`, not in the `wght` ones. Spacing 4, 8, 12, 16, 24, 32, 48. Radii 10 (cell, key),
+Fredoka for titles and grid letters, Nunito for the interface, Fredoka at
+weight 500 with tight letter-spacing (-0.02em) inside clue cells — the shipped
+variable font exposes a weight axis only, no width axis to narrow against.
+Spacing 4, 8, 12, 16, 24, 32, 48. Radii 10 (cell, key),
 16 (button), 22 (card), 30 (sky). Motion 120 ms (press), 220 ms (page, sheet),
 420 ms (a flower opens), 1.6 s once (a finished grid). Under
 `prefers-reduced-motion` everything appears without moving. Icons are Phosphor:
