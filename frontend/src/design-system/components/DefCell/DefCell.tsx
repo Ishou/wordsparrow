@@ -26,6 +26,8 @@ const spoken = css({ position: 'absolute', inset: 0, overflow: 'hidden', opacity
 const drawn = css({
   fontFamily: 'wsClue',
   fontWeight: 'medium',
+  // Without it some browsers round each letter to a whole pixel, and a line outgrows the widths it was laid out with.
+  textRendering: 'geometricPrecision',
   textAlign: 'center',
   whiteSpace: 'pre',
   userSelect: 'none',

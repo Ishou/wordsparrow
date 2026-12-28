@@ -13,16 +13,21 @@ const cutClues = (page: Page) =>
   page.locator('[data-lines]').evaluateAll((spans) =>
     spans
       .filter((span) => {
-        // A pixel of slack on every edge: glyph widths come from a precomputed table, not the browser's own metrics.
+        // No slack across: `textRendering` on the clue holds each letter to the width it was laid out with.
         const text = span.getBoundingClientRect();
         const part = span.parentElement!.getBoundingClientRect();
-        return text.top < part.top - 1 || text.bottom > part.bottom + 1 || text.left < part.left - 1 || text.right > part.right + 1;
+        return text.top < part.top - 1 || text.bottom > part.bottom + 1 || text.left < part.left || text.right > part.right;
       })
       .map((span) => {
         const [text, part] = [span.getBoundingClientRect(), span.parentElement!.getBoundingClientRect()];
         const shares = `${(text.width / part.width).toFixed(3)} × ${(text.height / part.height).toFixed(3)}`;
+        const advances = [...(span.getAttribute('data-lines') ?? '')].map((letter) => {
+          const pen = document.createElement('canvas').getContext('2d')!;
+          pen.font = '500 13px "Fredoka Clue"';
+          return pen.measureText(letter).width.toFixed(1);
+        }).join(' ');
         const font = [...document.fonts].filter(({ family }) => family.includes('Clue')).map(({ status }) => status);
-        return `${span.getAttribute('data-lines')}: ${shares} of ${part.width} × ${part.height}, ${getComputedStyle(span).fontSize}, font ${font}`;
+        return `${span.getAttribute('data-lines')}: ${shares} of ${part.width} × ${part.height}, ${getComputedStyle(span).fontSize}, font ${font}, letters ${advances}`;
       }));
 
 /** Letter size of the smallest clue, as a share of its cell. */
