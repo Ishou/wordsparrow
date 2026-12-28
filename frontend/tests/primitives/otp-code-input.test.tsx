@@ -87,12 +87,12 @@ describe('OtpCodeInput', () => {
     expect(screen.queryByText('Code incorrect')).not.toBeInTheDocument();
   });
 
-  it('defaults the empty-slot placeholder to an underscore', () => {
+  it('defaults the empty-slot slots empty of any placeholder', () => {
     const { container } = render(<ControlledOtp />);
     const slots = container.querySelectorAll<HTMLInputElement>('input[data-part="input"]');
     expect(slots.length).toBe(6);
     for (const slot of slots) {
-      expect(slot.getAttribute('placeholder')).toBe('_');
+      expect(slot.getAttribute('placeholder')).toBeFalsy();
     }
   });
 
