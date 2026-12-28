@@ -119,21 +119,20 @@ function wanted({ across, line, from, to, at, clue }: Word, move: Move, { scale,
   const ahead = cells >= 6 ? 2 : cells >= 2 ? 1 : 0;
   const behind = cells >= 5 ? 1 : 0;
   const start = (across ? clue.row : clue.col) === line ? from - 1 : from;
-  const near = move === 'back' ? { lo: Math.max(from, at - ahead), hi: at } : { lo: at, hi: Math.min(to, at + ahead) };
-  if (to - from < cells) {
-    return { goal: { lo: to - start < cells ? start : from, hi: to }, near };
-  }
+  const near = move === 'back' ? { lo: Math.max(start, at - ahead), hi: at } : { lo: move === 'tap' && at === from && cells > 1 ? start : at, hi: Math.min(to, at + ahead) };
+  if (to - start < cells) return { goal: { lo: start, hi: to }, near };
   if (move === 'back') {
     const hi = Math.min(to, at + behind);
-    return { goal: { lo: Math.max(from, hi - cells + 1), hi }, near };
+    return { goal: { lo: Math.max(start, hi - cells + 1), hi }, near };
   }
+  if (to - from < cells) return { goal: { lo: from, hi: to }, near };
   const lo = Math.max(start, at - behind);
   return { goal: { lo, hi: Math.min(to, lo + cells - 1) }, near };
 }
 
-function besides({ across, line, from, clue }: Word, move: Move, goal: Span): Span {
+function besides({ across, line, from, at, clue }: Word, move: Move, goal: Span): Span {
   const clueLine = across ? clue.row : clue.col;
-  const withClue = move === 'choose' && goal.lo <= from;
+  const withClue = move === 'choose' ? goal.lo <= from : move !== 'write' && at === from;
   return withClue ? { lo: Math.min(line, clueLine), hi: Math.max(line, clueLine) } : { lo: line, hi: line };
 }
 
