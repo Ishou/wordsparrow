@@ -74,12 +74,15 @@ describe('PanZoom, first view', () => {
     expect(camera(container).y).toBe(y - 100);
   });
 
-  it('opens again for another grid', () => {
+  it('opens again for another grid, on the word of that grid', () => {
     const { ref, container, update } = open();
     act(() => ref.current!.toggle(WORD));
     expect(camera(container).scale).toBeCloseTo(WHOLE);
-    update({ board: { ...BOARD, columns: 13 } });
-    expect(camera(container).scale).toBe(1);
+    update({ board: { ...BOARD, columns: 13 }, openOn: { ...WORD, line: 4 } });
+    const { scale, x, y } = camera(container);
+    expect(scale).toBe(1);
+    expect(x).toBe(200 - (4 * 60 + 8 * 60 + 56) / 2);
+    expect(y).toBe(250 - (4 * 60 + 28));
   });
 });
 
