@@ -106,7 +106,7 @@ export function useHomeModel({ puzzleRepository, soloEntriesStore, customPuzzles
     const customs = customGrids.map((grid) => ({ grid, ...progressOf(soloEntriesStore, grid.id) }));
     return {
       week: deriveWeek(infos, todayIso),
-      started: deriveStarted(infos.values(), customs, todayIso, (id) => soloEntriesStore.loadLastPlayed?.(id) ?? null),
+      started: deriveStarted(infos.values(), customs, todayIso, (id) => soloEntriesStore.loadLastPlayed?.(id) ?? null).filter((grid) => grid.kind === 'custom' || !grid.today),
       catchUp: deriveCatchUp(infos.values(), todayIso),
       played: soloEntriesStore.hasAnyProgress?.() === true || [...infos.values()].some(({ filled }) => filled > 0),
     };

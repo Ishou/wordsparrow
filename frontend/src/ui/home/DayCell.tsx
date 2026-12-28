@@ -1,0 +1,70 @@
+import { Link } from '@tanstack/react-router';
+import { LockSimple } from '@phosphor-icons/react';
+import { css, cx } from 'styled-system/css';
+import { t } from '@/ui/i18n';
+import type { WeekDay } from './homeModel';
+import { focusable } from './homeStyles';
+
+const cell = css({ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '44px', height: '44px', padding: 0, border: 0, borderRadius: '50%', bg: 'transparent', '&:is(a, button)': { cursor: 'pointer' }, color: 'ws.text', fontFamily: 'wsUi', fontSize: '14px', fontWeight: 'black', textDecoration: 'none' });
+const roomyCell = css({ lg: { width: '60px', height: '60px', fontSize: '16px' } });
+const disc = css({ position: 'absolute', inset: '3px', borderRadius: '50%', bg: 'ws.surface', lg: { bg: 'color-mix(in srgb, token(colors.ws.line) 50%, token(colors.ws.surface))' } });
+const todayRing = css({ boxShadow: 'inset 0 0 0 2.5px token(colors.ws.action)' });
+const ring = css({ position: 'absolute', inset: '2px', borderRadius: '50%' });
+const ringHole = css({ position: 'absolute', inset: '6px', borderRadius: '50%', bg: 'ws.surface' });
+const petals = css({ position: 'absolute', inset: 0, width: '100%', height: '100%', fill: 'ws.action' });
+const num = css({ position: 'relative' });
+const onFlower = css({ position: 'relative', color: 'ws.onAction' });
+const lockedDisc = css({ position: 'absolute', inset: '3px', borderRadius: '50%', bg: 'color-mix(in srgb, token(colors.ws.marker) 45%, white)', _dark: { bg: 'ws.surface' } });
+const lockedNum = css({ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1px', lineHeight: '1', color: 'ws.onMarker', _dark: { color: 'ws.marker' } });
+
+function Shape({ day }: { readonly day: WeekDay }) {
+  if (day.status === 'solved') {
+    return (
+      <svg className={petals} viewBox="-21 -21 42 42" aria-hidden="true">
+        {[0, 72, 144, 216, 288].map((a) => <circle key={a} cy="-9.4" r="9.6" transform={`rotate(${a})`} />)}
+        <circle r="11" />
+      </svg>
+    );
+  }
+  if (day.status === 'started') {
+    return (
+      <>
+        <span className={ring} style={{ background: `conic-gradient(var(--colors-ws-action) ${day.pct}%, var(--colors-ws-action-soft) 0)` }} />
+        <span className={ringHole} />
+      </>
+    );
+  }
+  return <span className={cx(disc, day.today && todayRing)} />;
+}
+
+function stateOf(day: WeekDay): string {
+  if (day.status === 'solved') return t('home.cell.aria.solved');
+  return day.status === 'started' ? t('home.cell.aria.started', { pct: day.pct }) : t('home.cell.aria.todo');
+}
+
+/** One day's grid: a flower once finished, a ring while started, a plain disc before. */
+export function DayCell({ day, roomy, onLocked }: {
+  readonly day: WeekDay;
+  /** Larger on a wide screen. */
+  readonly roomy?: boolean;
+  /** Set for a day kept for subscribers: choosing it opens the offer instead of the grid. */
+  readonly onLocked?: () => void;
+}) {
+  const size = cx(cell, roomy && roomyCell);
+  const named = `${day.label}${day.today ? t('home.cell.aria.today') : ''}`;
+  if (onLocked) {
+    return (
+      <button type="button" className={cx(size, focusable)} aria-label={`${named}${t('home.cell.aria.locked')}`} onClick={onLocked}>
+        <span className={lockedDisc} />
+        <span className={lockedNum}><LockSimple size={12} weight="bold" aria-hidden="true" />{day.num}</span>
+      </button>
+    );
+  }
+  const face = <><Shape day={day} /><span className={day.status === 'solved' ? onFlower : num}>{day.num}</span></>;
+  if (!day.available) return <span className={size}>{face}</span>;
+  return (
+    <Link to="/play" search={day.today ? {} : { date: day.iso }} preload="intent" className={cx(size, focusable)} aria-label={`${named}${stateOf(day)}`}>
+      {face}
+    </Link>
+  );
+}

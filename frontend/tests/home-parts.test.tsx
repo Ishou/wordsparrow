@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { RouterProvider, createMemoryHistory, createRootRoute, createRouter } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { DayCell } from '@/ui/home/DayCell';
 import { HomeFooterLinks } from '@/ui/home/HomeFooterLinks';
 import { ModeCards } from '@/ui/home/ModeCards';
 import { StartedGridCard } from '@/ui/home/StartedGridCard';
@@ -42,18 +43,21 @@ describe('WeekStrip', () => {
     expect(screen.queryByRole('link', { name: /24/ })).toBeNull();
     expect(screen.getByText('24')).toBeInTheDocument();
   });
+});
 
+describe('DayCell', () => {
   it('opens the offer for a day kept for subscribers', async () => {
-    const onLockedDay = vi.fn();
-    await show(<WeekStrip days={days} lockedDays={new Set(['2026-12-23'])} onLockedDay={onLockedDay} />);
+    const onLocked = vi.fn();
+    await show(<DayCell day={day(23)} onLocked={onLocked} />);
     fireEvent.click(screen.getByRole('button', { name: 'Jour 23 décembre — réservée aux abonnés' }));
-    expect(onLockedDay).toHaveBeenCalledWith('2026-12-23');
+    expect(onLocked).toHaveBeenCalledOnce();
   });
 });
 
 describe('StartedGridCard', () => {
   it.each([
     [{ kind: 'daily', date: '2026-12-26', title: 'Samedi 26', pct: 62 }, 'Samedi 26, grille du jour, 62 %', '/play?date=2026-12-26'],
+    [{ kind: 'daily', date: '2026-12-27', today: true, title: 'Dimanche 27', pct: 5 }, 'Dimanche 27, grille du jour, 5 %', '/play'],
     [{ kind: 'custom', puzzleId: 'abc', title: '11 × 11', pct: 35 }, '11 × 11, sur mesure, 35 %', '/play?grille=abc'],
     [{ kind: 'daily', date: '2026-12-25', title: 'Vendredi 25', pct: 0 }, 'Vendredi 25, grille du jour, À jouer', '/play?date=2026-12-25'],
   ] as const)('names the grid and leads to it (%#)', async (grid, name, href) => {

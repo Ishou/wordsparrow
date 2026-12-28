@@ -31,10 +31,10 @@ function Caret() {
   return <CaretRight size={16} weight="bold" aria-hidden="true" />;
 }
 
-/** Unfinished grids, or grids to catch up on; the one the main button opens is not repeated. */
+/** Unfinished grids, or grids to catch up on; the one the main button opens is not repeated, but counts in the full list. */
 function gridList({ started, catchUp, action, today }: HomeModel) {
   const unfinished = action.kind === 'finish-other' ? started.slice(1) : started;
-  if (unfinished.length > 0) return { title: t('home.list.started'), grids: unfinished.slice(0, SHOWN), total: started.length, more: unfinished.length };
+  if (unfinished.length > 0) return { title: t('home.list.started'), grids: unfinished.slice(0, SHOWN), total: started.length + (today.status === 'started' ? 1 : 0), more: unfinished.length };
   const offered = today.status === 'solved' && started.length === 0 ? 1 : 0;
   const grids = catchUp.slice(offered, offered + SHOWN).map(({ date, title }): StartedGrid => ({ kind: 'daily', date, title, pct: 0 }));
   return { title: t('home.list.catchUp'), grids, total: 0, more: 0 };

@@ -1,6 +1,7 @@
 // Pure string→string so the catalog can become locales/fr.json if a library is adopted.
 export const fr = {
   'common.close': 'Fermer',
+  'common.back': 'Retour',
   'common.retry': 'Réessayer',
   'common.loading': 'Chargement…',
   'time.relative.now': "à l'instant",
@@ -883,6 +884,14 @@ export const fr = {
   'v2.custom.error.failed': 'La grille n’a pas pu être préparée. Réessaie.',
   'v2.custom.error.alreadyGenerating': 'Une autre de tes grilles est en préparation. Réessaie dans un instant.',
   'v2.custom.error.signedOut': 'Reconnecte-toi pour commencer une grille.',
+  'grids.title': 'Tes grilles',
+  'grids.unavailable': 'Les grilles ne s’affichent pas pour l’instant. Réessaie un peu plus tard.',
+  'grids.month.none': 'Pas encore de fleur',
+  'grids.month.one': '1 grille fleurie',
+  'grids.month.many': '{{count}} grilles fleuries',
+  'grids.offer.before': 'Les grilles d’avant le {{date}}',
+  'grids.offer.tag': 'Abonnés',
+  'grids.unfinished.custom': 'Sur mesure du {{date}}',
   'v2.grilles.title': 'Grilles',
   'v2.grilles.onglet.quotidiennes': 'Quotidiennes',
   'v2.grilles.onglet.aFinir': 'À finir',
