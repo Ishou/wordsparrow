@@ -9,8 +9,8 @@ import { SignInSheet } from '@/ui/v2/SignInSheet';
 import { plainCard } from './SettingsRow';
 
 const line = css({ display: 'flex', alignItems: 'center', gap: '16px', color: 'ws.text', fontFamily: 'wsUi' });
-// 5 px past the first stroke of a title above it, which `SkyPage` already sets in by about 2 px.
-const portrait = css({ marginLeft: '-3px', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '68px', height: '68px', flex: 'none', borderRadius: '50%', bg: '#F9DCE5' });
+// 5 px past the first stroke of a title above it: below 740 px `SkyPage`'s title has no inset of its own, at 740 px+ it gains about 2 px via `besideBack`.
+const portrait = css({ marginLeft: '-5px', '@media (min-width: 740px)': { marginLeft: '-3px' }, display: 'flex', alignItems: 'center', justifyContent: 'center', width: '68px', height: '68px', flex: 'none', borderRadius: '50%', bg: '#F9DCE5' });
 const name = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '26px', fontWeight: 'semibold', lineHeight: '1.2', overflowWrap: 'anywhere' });
 const detail = css({ margin: 0, fontSize: '14px', fontWeight: 'bold', lineHeight: '19px', color: 'ws.textMuted' });
 const waiting = css({ marginBlock: '4px' });
