@@ -64,6 +64,7 @@ const letterInput = css({
   borderRadius: '9px',
   cursor: 'pointer',
   '&::-webkit-search-cancel-button, &::-webkit-search-decoration': { WebkitAppearance: 'none', display: 'none' },
+  '&::selection': { background: 'transparent' },
   '&:read-only': { cursor: 'default' },
 });
 // Exclusive classes: two `color` utilities on one element would race on stylesheet order.
