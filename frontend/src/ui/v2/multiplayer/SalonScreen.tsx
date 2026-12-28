@@ -83,7 +83,7 @@ export function SalonScreen({
   const host = lobby.players.find((p) => p.sessionId === lobby.ownerSessionId);
   const free = MAX_PLAYERS - lobby.players.length;
   const me = lobby.players.find((p) => p.playerId === currentPlayerId);
-  // The icon and the label always say what the click does (ADR-0018).
+  // The icon and the label always say what the click does.
   const canShare = useCanNativeShare();
 
   const [justCopied, setJustCopied] = useState(false);

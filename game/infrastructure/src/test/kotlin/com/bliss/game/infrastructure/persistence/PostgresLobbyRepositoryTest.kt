@@ -131,6 +131,26 @@ class PostgresLobbyRepositoryTest {
         }
 
     @Test
+    fun `seats survive a round-trip, and a row written without one gets the lowest free seat`() =
+        runTest {
+            val lobby = waitingLobby(id = LobbyId.generate())
+            val bob = Player(sessionB, Pseudonym("Bob"), baseInstant.plusSeconds(1), seat = 1)
+            val carol = Player(sessionC, Pseudonym("Carol"), baseInstant.plusSeconds(2), seat = 2)
+            repo.save(lobby.copy(players = lobby.players + (bob.playerId to bob) + (carol.playerId to carol)))
+            dataSource.connection.use { conn ->
+                conn.prepareStatement("UPDATE lobby_players SET seat = NULL WHERE session_id = ?").use { ps ->
+                    ps.setObject(1, UUID.fromString(sessionB.value))
+                    ps.executeUpdate()
+                }
+            }
+
+            val seats = repo.findById(lobby.id)!!.players.mapValues { it.value.seat }
+
+            assertThat(seats[bob.playerId]).isEqualTo(1)
+            assertThat(seats[carol.playerId]).isEqualTo(2)
+        }
+
+    @Test
     fun `save then findById round-trips an IN_PROGRESS lobby including game and entries`() =
         runTest {
             val lobby = inProgressLobby(id = LobbyId.generate())

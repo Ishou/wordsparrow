@@ -815,8 +815,8 @@ class PostgresLobbyRepository(
         val out = LinkedHashMap<PlayerId, Player>()
         conn
             .prepareStatement(
-                "SELECT session_id, pseudonym, joined_at, user_id FROM lobby_players " +
-                    "WHERE lobby_id = ? ORDER BY joined_at ASC",
+                "SELECT session_id, pseudonym, joined_at, user_id, seat FROM lobby_players " +
+                    "WHERE lobby_id = ? ORDER BY seat ASC NULLS LAST, joined_at ASC, session_id ASC",
             ).use { ps ->
                 ps.setString(1, id.value)
                 ps.executeQuery().use { rs ->
@@ -829,6 +829,8 @@ class PostgresLobbyRepository(
                                 pseudonym = Pseudonym(rs.getString("pseudonym")),
                                 joinedAt = rs.getTimestamp("joined_at").toInstant(),
                                 userId = rawUserId?.let { UserId(it.toString()) },
+                                // No seat: written by the previous version while both were running.
+                                seat = rs.getObject("seat") as Int? ?: Lobby.firstFreeSeat(out.values.map { it.seat }),
                             )
                         out[player.playerId] = player
                     }
@@ -924,8 +926,8 @@ class PostgresLobbyRepository(
         if (lobby.players.isNotEmpty()) {
             conn
                 .prepareStatement(
-                    "INSERT INTO lobby_players (lobby_id, session_id, pseudonym, joined_at, user_id) " +
-                        "VALUES (?, ?, ?, ?, ?)",
+                    "INSERT INTO lobby_players (lobby_id, session_id, pseudonym, joined_at, user_id, seat) " +
+                        "VALUES (?, ?, ?, ?, ?, ?)",
                 ).use { ps ->
                     for (p in lobby.players.values) {
                         ps.setString(1, lobby.id.value)
@@ -938,6 +940,7 @@ class PostgresLobbyRepository(
                         } else {
                             ps.setNull(5, java.sql.Types.OTHER)
                         }
+                        ps.setInt(6, p.seat)
                         ps.addBatch()
                     }
                     ps.executeBatch()

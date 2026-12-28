@@ -43,6 +43,7 @@ data class LobbySummary(
 data class LobbySummaryPlayer(
     val pseudonym: Pseudonym,
     val self: Boolean,
+    val seat: Int = 0,
 )
 
 data class LobbyProgress(
@@ -107,7 +108,7 @@ private fun Lobby.toSummary(
         progress = game!!.toProgress(),
         ownerless = isOwnerless(),
         title = title,
-        players = playersInJoinOrder().map { LobbySummaryPlayer(it.pseudonym, isSelf(it)) },
+        players = playersInJoinOrder().map { LobbySummaryPlayer(it.pseudonym, isSelf(it), it.seat) },
         owned = owned,
     )
 

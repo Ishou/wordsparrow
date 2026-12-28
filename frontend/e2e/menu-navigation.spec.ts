@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('menu → Réglages lands on /reglages, not back on the page it was opened from', async ({ page }) => {
-  await page.goto('/aide');
+  await page.goto('/abonnement');
   await page.getByRole('button', { name: 'Ouvrir le menu' }).click();
   await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Réglages' }).click();
   await expect(page).toHaveURL(/\/reglages$/);
@@ -17,19 +17,19 @@ test('menu → Réglages lands on /reglages, not back on the page it was opened 
 });
 
 test('menu → Mon compte lands on /compte, not back on the page it was opened from', async ({ page }) => {
-  await page.goto('/aide');
+  await page.goto('/abonnement');
   await page.getByRole('button', { name: 'Ouvrir le menu' }).click();
   await page.getByRole('dialog', { name: 'Menu' }).getByRole('link').first().click();
   await expect(page).toHaveURL(/\/compte$/);
 });
 
 test('browser Back closes the menu without leaving the page', async ({ page }) => {
-  await page.goto('/aide');
+  await page.goto('/abonnement');
   await page.getByRole('button', { name: 'Ouvrir le menu' }).click();
   const menu = page.getByRole('dialog', { name: 'Menu' });
   await expect(menu).toBeVisible();
   await page.goBack();
-  await expect(page).toHaveURL(/\/aide$/);
+  await expect(page).toHaveURL(/\/abonnement$/);
   await expect(menu).toBeHidden();
 });
 
@@ -42,7 +42,7 @@ test('the guest header lines up with the other menu rows', async ({ page }) => {
         ? Promise.resolve(new Response(null, { status: 401 }))
         : realFetch(input, init);
   });
-  await page.goto('/aide');
+  await page.goto('/abonnement');
   await page.getByRole('button', { name: 'Ouvrir le menu' }).click();
   const menu = page.getByRole('dialog', { name: 'Menu' });
   const guest = menu.getByRole('button', { name: 'Invité' });

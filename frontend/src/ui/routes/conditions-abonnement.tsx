@@ -1,6 +1,6 @@
 import { createRoute } from '@tanstack/react-router';
 // Sanctioned app→module bridge (ADR-0072).
-import { ConditionsAbonnementScreen } from '@/ui/v2/ConditionsAbonnementScreen';
+import { ConditionsAbonnementScreen } from '@/ui/texts/ConditionsAbonnementScreen';
 import { indexableHeadWithBreadcrumb } from '@/ui/seo';
 import { Route as AppLayoutRoute } from './app-layout';
 

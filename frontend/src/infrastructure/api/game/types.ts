@@ -413,7 +413,8 @@ export interface components {
          *     (ADR-0129 §7). Kept for as long as the player stays: someone else
          *     leaving never changes it, and the next player to join takes the
          *     lowest free seat. Optional so that older servers stay compatible;
-         *     absent, a client falls back to the position in the list.
+         *     absent, a client falls back to the position in the list. Mirrors
+         *     `Seat` in `game/api/asyncapi.yaml`; keep in sync.
          * @example 0
          */
         Seat: number;

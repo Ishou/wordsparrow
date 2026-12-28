@@ -139,9 +139,9 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.browser, ...globals.es2022, ...globals.node } },
     rules: { 'boundaries/dependencies': 'off', 'boundaries/no-unknown': 'off' },
   },
-  // Sanctioned DEV-only app→module bridges (ADR-0072): gallery, /play, /home, /grids, /page, /player, /v2, and PuzzleBoard all consuming the standalone design-system.
+  // Sanctioned DEV-only app→module bridges (ADR-0072): gallery, /play, /home, /grids, /page, /player, /texts, /v2, and PuzzleBoard all consuming the standalone design-system.
   {
-    files: ['src/ui/routes/design-system.tsx', 'src/ui/play/**', 'src/ui/home/**', 'src/ui/grids/**', 'src/ui/page/**', 'src/ui/player/**', 'src/ui/v2/**', 'src/ui/components/grid/PuzzleBoard.tsx'],
+    files: ['src/ui/routes/design-system.tsx', 'src/ui/play/**', 'src/ui/home/**', 'src/ui/grids/**', 'src/ui/page/**', 'src/ui/player/**', 'src/ui/texts/**', 'src/ui/v2/**', 'src/ui/components/grid/PuzzleBoard.tsx'],
     rules: { 'boundaries/dependencies': 'off' },
   },
   // UI layer must not render raw Error.message — use messageForApiError() or route-level typed-error mapping.
@@ -176,7 +176,7 @@ export default tseslint.config(
   },
   // Deferred bilingual legal prose: exempt from the French-copy guard only — Error.message guard still applies.
   {
-    files: ['src/ui/components/PrivacyNotice.tsx', 'src/ui/v2/ConditionsAbonnementScreen.tsx'],
+    files: ['src/ui/components/PrivacyNotice.tsx', 'src/ui/texts/ConditionsAbonnementScreen.tsx'],
     rules: {
       'no-restricted-syntax': [
         'error',
