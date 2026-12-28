@@ -132,6 +132,31 @@ class CreateCheckoutSessionTest {
         }
 
     @Test
+    fun `a missing period end is read from the provider before offering a payment`() =
+        runTest {
+            val pending = SubscriptionStatus.PENDING_CANCELLATION
+            repository.save(subscription(userId = userId, status = pending, periodEnd = null))
+            val runningUntil = acceptedAt.plusSeconds(86_400)
+            provider.seed(providerState(userId, status = SubscriptionStatus.CANCELED, periodEnd = runningUntil))
+
+            val outcome = useCase.execute(userId, tier, Cadence.MONTHLY, email = null, consent = null)
+
+            assertThat(outcome).isEqualTo(CreateCheckoutSessionOutcome.AlreadySubscribed)
+            // Stored, so that resuming the subscription works right away.
+            assertThat(repository.findByUserId(userId)).isEqualTo(subscription(userId = userId, status = pending, periodEnd = runningUntil))
+        }
+
+    @Test
+    fun `a period end the provider does not know either still allows a fresh subscribe`() =
+        runTest {
+            repository.save(subscription(userId = userId, status = SubscriptionStatus.PENDING_CANCELLATION, periodEnd = null))
+
+            val outcome = useCase.execute(userId, tier, Cadence.MONTHLY, email = null, consent = null)
+
+            assertThat(outcome).isInstanceOf(CreateCheckoutSessionOutcome.Success::class)
+        }
+
+    @Test
     fun `provider failure throws ProviderUnavailable`() =
         runTest {
             provider.failCheckoutOnce = true

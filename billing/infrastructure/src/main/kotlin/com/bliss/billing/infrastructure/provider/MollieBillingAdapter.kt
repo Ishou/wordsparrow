@@ -54,6 +54,7 @@ class MollieBillingAdapter(
         userId: UUID,
         firstPaymentRef: String,
         tier: Tier,
+        paidUntil: Instant?,
     ): ProviderSubscriptionState {
         val ref = MollieReference.decode(firstPaymentRef)
         require(ref is MollieReference.Payment) { "createSubscription expects a first-payment reference: $firstPaymentRef" }
@@ -70,7 +71,7 @@ class MollieBillingAdapter(
                 currency = config.currency,
                 interval = config.subscriptionIntervalFor(cadence),
                 // Defer the first recurring charge by one interval: the paid first payment already covers period one, so charging today would double-bill.
-                startDate = LocalDate.now(clock).plus(config.startOffsetFor(cadence)),
+                startDate = firstDayCovered(paidUntil).plus(config.startOffsetFor(cadence)),
                 description = config.descriptionFor(cadence),
                 webhookUrl = config.webhookUrl,
                 metadata = metadataOf(userId, tier, cadence),
@@ -91,6 +92,9 @@ class MollieBillingAdapter(
             cadence = cadence,
         )
     }
+
+    private fun firstDayCovered(paidUntil: Instant?): LocalDate =
+        listOfNotNull(LocalDate.now(clock), paidUntil?.atOffset(ZoneOffset.UTC)?.toLocalDate()).max()
 
     override suspend fun fetchCustomerEmail(userId: UUID): String? =
         customerStore.findCustomerId(userId)?.let { client.getCustomerEmail(it) }

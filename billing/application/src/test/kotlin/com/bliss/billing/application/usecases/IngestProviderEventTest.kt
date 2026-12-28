@@ -17,6 +17,7 @@ import com.bliss.billing.domain.SubscriptionStatus
 import com.bliss.billing.domain.Tier
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
+import java.time.Instant
 import java.util.UUID
 
 class IngestProviderEventTest {
@@ -175,6 +176,107 @@ class IngestProviderEventTest {
             assertThat(repository.findByUserId(userId)!!.externalRef).isEqualTo(subscriptionRef)
             assertThat(publisher.events).hasSize(1)
             assertThat(notifier.contractConfirmations).hasSize(1)
+        }
+
+    private suspend fun seedPaidAgain(periodEnd: Instant?) {
+        val pending = SubscriptionStatus.PENDING_CANCELLATION
+        repository.save(subscription(userId = userId, externalRef = "cust_x:sub_old", status = pending, periodEnd = periodEnd))
+        seedFirstPayment("tr_2")
+    }
+
+    @Test
+    fun `a payment opens a subscription while the previous one still waits to end`() =
+        runTest {
+            for (previousEnd in listOf(FIXED_NOW.minusSeconds(1), FIXED_NOW.plusSeconds(86_400), null)) {
+                ledger.recorded.clear()
+                seedPaidAgain(previousEnd)
+                val announced = publisher.events.size
+
+                val outcome = useCase.execute("tr_2")
+
+                assertThat(outcome).isInstanceOf(IngestOutcome.Applied::class)
+                val stored = repository.findByUserId(userId)!!
+                assertThat(stored.externalRef).isEqualTo(subscriptionRef)
+                assertThat(stored.status).isEqualTo(SubscriptionStatus.ACTIVE)
+                assertThat(provider.lastPaidUntil).isEqualTo(previousEnd)
+                assertThat(provider.cancelCalls.last()).isEqualTo("cust_x:sub_old")
+                assertThat(publisher.events).hasSize(announced + 1)
+                assertThat(useCase.execute("tr_2")).isEqualTo(IngestOutcome.Unchanged)
+            }
+        }
+
+    @Test
+    fun `a missing previous end is read from the provider so no period is paid twice`() =
+        runTest {
+            seedPaidAgain(periodEnd = null)
+            provider.seed(providerState(userId, externalRef = "cust_x:sub_old", status = SubscriptionStatus.CANCELED))
+
+            useCase.execute("tr_2")
+
+            assertThat(provider.lastPaidUntil).isEqualTo(PERIOD_END)
+        }
+
+    @Test
+    fun `the previous subscription must be stopped before a new one opens`() =
+        runTest {
+            seedPaidAgain(PERIOD_END)
+            provider.failCancelFor("cust_x:sub_old")
+
+            assertThat(runCatching { useCase.execute("tr_2") }.isFailure).isEqualTo(true)
+
+            assertThat(provider.createSubscriptionCalls).isEmpty()
+            assertThat(ledger.recorded).isEmpty()
+        }
+
+    @Test
+    fun `a payment still opens a subscription when the previous one expires meanwhile`() =
+        runTest {
+            seedPaidAgain(FIXED_NOW.minusSeconds(1))
+            repository.beforeCompareAndSet = { repository.save(repository.findByUserId(userId)!!.expire()) }
+
+            assertThat(useCase.execute("tr_2")).isInstanceOf(IngestOutcome.Applied::class)
+
+            assertThat(repository.findByUserId(userId)!!.externalRef).isEqualTo(subscriptionRef)
+        }
+
+    @Test
+    fun `a resume landing meanwhile gives way to the paid subscription`() =
+        runTest {
+            seedPaidAgain(PERIOD_END)
+            repository.beforeCompareAndSet = {
+                repository.save(repository.findByUserId(userId)!!.reactivate("cust_x:sub_resumed", PERIOD_END))
+            }
+
+            assertThat(useCase.execute("tr_2")).isInstanceOf(IngestOutcome.Applied::class)
+
+            assertThat(repository.findByUserId(userId)!!.externalRef).isEqualTo(subscriptionRef)
+            assertThat(provider.cancelCalls).isEqualTo(listOf("cust_x:sub_old", "cust_x:sub_resumed"))
+        }
+
+    @Test
+    fun `overlapping deliveries never cancel the subscription they share`() =
+        runTest {
+            seedPaidAgain(PERIOD_END)
+            provider.duringCreateSubscription = { useCase.execute("tr_2") }
+
+            useCase.execute("tr_2")
+
+            assertThat(repository.findByUserId(userId)!!.externalRef).isEqualTo(subscriptionRef)
+            assertThat(provider.cancelCalls.distinct()).isEqualTo(listOf("cust_x:sub_old"))
+            assertThat(publisher.events).hasSize(1)
+        }
+
+    @Test
+    fun `a late charge of a replaced subscription opens nothing`() =
+        runTest {
+            for (status in listOf(SubscriptionStatus.PENDING_CANCELLATION, SubscriptionStatus.EXPIRED)) {
+                repository.save(subscription(userId = userId, externalRef = subscriptionRef, status = status))
+                provider.seed(providerState(userId, externalRef = "cust_x:sub_old"), ref = "tr_late")
+
+                assertThat(useCase.execute("tr_late")).isEqualTo(IngestOutcome.Ignored)
+
+                assertThat(provider.createSubscriptionCalls).isEmpty()
+            }
         }
 
     @Test
