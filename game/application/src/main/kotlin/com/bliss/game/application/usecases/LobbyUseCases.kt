@@ -394,6 +394,9 @@ class ReturnToSalonUseCase(
  * If an owner clears localStorage without erasing, owner-only actions
  * (start, kick) become unavailable until they rejoin; non-owner play
  * continues. Acceptable until OAuth.
+ *
+ * `onlyWhileWaiting` is for a leave nobody asked for (lost connection): a
+ * started game keeps its seats (ADR-0055 amendment 2026-12-28).
  */
 class LeaveLobbyUseCase(
     private val repo: LobbyRepository,
@@ -404,15 +407,21 @@ class LeaveLobbyUseCase(
         lobbyId: LobbyId,
         sessionId: SessionId,
         playerId: PlayerId,
+        onlyWhileWaiting: Boolean = false,
     ): UseCaseOutcome<Lobby?> {
         val events = mutableListOf<LobbyEvent>(LobbyEvent.PlayerLeft(sessionId, playerId))
         var playerWasPresent = false
+        var seatKept = false
         var destroyed = false
         val updated =
             repo.mutate(lobbyId) { lobby ->
                 // Resolve by playerId, not seatBySession(sessionId): the seat's sessionId field tracks only the most-recently-joined device (ADR-0066 (e)).
                 if (!lobby.hasJoined(playerId)) return@mutate lobby
                 playerWasPresent = true
+                if (onlyWhileWaiting && lobby.state != LobbyLifecycleState.WAITING) {
+                    seatKept = true
+                    return@mutate lobby
+                }
                 // Keep ownerSessionId unchanged; an owned lobby persists when emptied (owner returns via My-games).
                 val next = lobby.copy(players = lobby.players - playerId, lastActivityAt = clock.now())
                 // ADR-0055/0098: the last player leaving an ownerless lobby leaves a ghost -- delete it now.
@@ -430,6 +439,7 @@ class LeaveLobbyUseCase(
         }
         if (updated == null) return failure(UseCaseError.LobbyNotFound)
         if (!playerWasPresent) return failure(UseCaseError.PlayerNotInLobby)
+        if (seatKept) return failure(UseCaseError.InvalidState)
         analyticsEventSink.record(AnalyticsEvent.LobbyLeft, sessionId)
         return success(updated, events)
     }

@@ -16,7 +16,6 @@ import com.bliss.game.domain.GridConfig
 import com.bliss.game.domain.Letter
 import com.bliss.game.domain.Lobby
 import com.bliss.game.domain.LobbyId
-import com.bliss.game.domain.LobbyLifecycleState
 import com.bliss.game.domain.PlayerId
 import com.bliss.game.domain.Position
 import com.bliss.game.domain.Pseudonym
@@ -541,8 +540,6 @@ private fun scheduleReconnectGrace(
         try {
             // Resolve the seat by account when authed (robust to which device closed last), else by this socket's session.
             val lobby = repo.findById(lobbyId)
-            // Once the game has started, only an explicit leave frees a seat (ADR-0055 amendment 2026-12-28).
-            if (lobby != null && lobby.state != LobbyLifecycleState.WAITING) return@launch
             val seat =
                 if (userId !=
                     null
@@ -552,14 +549,14 @@ private fun scheduleReconnectGrace(
                     lobby?.seatBySession(SessionId(sessionId))
                 }
             if (seat != null) {
-                val outcome = useCases.leaveLobby(lobbyId, SessionId(sessionId), seat.playerId)
+                val outcome = useCases.leaveLobby(lobbyId, SessionId(sessionId), seat.playerId, onlyWhileWaiting = true)
                 if (outcome is UseCaseOutcome.Success) {
                     for (event in outcome.result.events) {
                         event.toFrameOrNull()?.let { sessionManager.broadcast(lobbyId, it) }
                     }
                 }
             }
-            // A missing seat (already removed or lobby gone) is the no-op outcome; nothing to broadcast.
+            // A missing seat (already removed or lobby gone), or one kept by a started game, is the no-op outcome; nothing to broadcast.
         } catch (cause: Throwable) {
             log.warn(
                 "ws.reconnect_grace.leave_failed lobbyId={} sessionId={} cause={}",
