@@ -9,7 +9,7 @@ const base = css({
   minWidth: '2.1em',
   height: '48px',
   padding: 0,
-  borderRadius: '11px',
+  borderRadius: '10px',
   fontFamily: 'wsDisplay',
   fontWeight: 'medium',
   fontSize: '20px',

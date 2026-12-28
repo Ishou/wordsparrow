@@ -153,7 +153,7 @@ export function DesignSystemGallery() {
           </div>
         </Card>
 
-        <Card name="KeyboardKey" desc="AZERTY · touches sable, lettre khaki · confirmation sakura.">
+        <Card name="KeyboardKey" desc="AZERTY · touches blanches, lettre sapin · confirmation sakura.">
           <div className={css({ display: 'inline-flex', gap: '18px', bg: 'ws.jade', borderRadius: '13px', padding: '18px' })}>
             <Var label="Letter"><KeyboardKey type="letter" label="A" /></Var>
             <Var label="Confirm"><KeyboardKey type="confirm" /></Var>

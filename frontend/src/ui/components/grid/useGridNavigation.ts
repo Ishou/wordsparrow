@@ -612,6 +612,8 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
     if (!document.hasFocus()) return;
     const next = event.relatedTarget;
     if (next instanceof HTMLElement) {
+      // Whatever a dialog focuses, a radio included, the letters typed next must not reach the grid behind it.
+      if (next.closest('[role="dialog"], [role="alertdialog"]')) return;
       if (next.closest('[data-cell-kind="letter"]')) return;
       if (next instanceof HTMLInputElement) {
         const t = next.type;
