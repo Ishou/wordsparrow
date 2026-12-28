@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import {
   Link,
+  type LinkProps,
   RouterProvider,
   createMemoryHistory,
   createRootRoute,
@@ -62,7 +63,7 @@ describe('useBackNavigation', () => {
 
   it('climbs from a cold entry to the home, without a loop between the two pages', async () => {
     const rootRoute = createRootRoute();
-    const page = (path: string, to: string) => createRoute({ getParentRoute: () => rootRoute, path, component: () => <><h1>{path}</h1><BackLink to={to}>Retour</BackLink></> });
+    const page = (path: string, to: LinkProps['to']) => createRoute({ getParentRoute: () => rootRoute, path, component: () => <><h1>{path}</h1><BackLink to={to}>Retour</BackLink></> });
     const router = createRouter({
       routeTree: rootRoute.addChildren([page('/abonnement', '/reglages'), page('/reglages', '/'), createRoute({ getParentRoute: () => rootRoute, path: '/', component: () => <h1>accueil</h1> })]),
       history: createMemoryHistory({ initialEntries: ['/abonnement'] }),
