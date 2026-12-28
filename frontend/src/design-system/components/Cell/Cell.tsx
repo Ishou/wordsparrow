@@ -57,8 +57,8 @@ const byState = {
 // Opt-in flatten ripple, played once when a cell becomes solved.
 const solveRipple = css({ animation: 'wsFlatten 0.26s ease both' });
 
-// ADR-0086: co-op solved fill tinted with the finder's `--player-color`.
-const solvedTint = css({ bg: 'color-mix(in srgb, var(--player-color) 32%, token(colors.ws.cellSolved))' });
+// ADR-0129 §7: a letter found in a shared game wears its finder's seat colour, the same in every ambience.
+const solvedTint = css({ bg: 'var(--player-color)', color: 'ws.onSeat' });
 
 // Discreet 1px selection ring on a solved/locked cell whose word is currently selected — an outline (not box-shadow) so it never clobbers the solved inset shadow. Rose in dark mode clears WCAG 1.4.11 on the dark solved fill.
 const selectedRing = css({
@@ -66,6 +66,9 @@ const selectedRing = css({
   outlineOffset: '-1px',
   _dark: { outlineColor: 'token(colors.ws.sakuraRose)' },
 });
+
+// A seat colour is as light at night as by day, so its ring does not follow the ambience.
+const selectedRingOnSeat = css({ outline: '2px solid token(colors.ws.seatRing)', outlineOffset: '-2px' });
 
 export type CellState = keyof typeof byState;
 
@@ -87,7 +90,7 @@ export function Cell({ state, letter, solveDelay, tinted, selected }: CellProps)
     <div
       data-cell-state={state}
       data-selected={showSelected ? 'true' : undefined}
-      className={cx(base, byState[state], ripple && solveRipple, state === 'solved' && tinted && solvedTint, showSelected && selectedRing)}
+      className={cx(base, byState[state], ripple && solveRipple, state === 'solved' && tinted && solvedTint, showSelected && (tinted ? selectedRingOnSeat : selectedRing))}
       style={ripple ? { animationDelay: `${solveDelay}ms` } : undefined}
     >
       {state === 'empty' ? '' : letter}

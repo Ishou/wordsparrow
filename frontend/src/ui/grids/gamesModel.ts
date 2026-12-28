@@ -27,6 +27,13 @@ export function gameName(game: LobbySummary): string {
   return t('grids.games.with', { names: others.length === 1 ? others[0] : `${others.slice(0, -1).join(', ')} et ${others.at(-1)}` });
 }
 
+/** The same in one short line, over the grid. */
+export function playingWith(others: ReadonlyArray<string>): string {
+  if (others.length === 0) return t('grids.games.alone');
+  if (others.length > 2) return t('grids.games.withMore', { names: others[0], count: others.length - 1 });
+  return t('grids.games.with', { names: others.join(' et ') });
+}
+
 /** A game everybody left names nobody; the only player to still list it is its owner. */
 export function withOwnerSeated(game: LobbySummary, pseudonym: string): LobbySummary {
   return game.owned && game.players?.length === 0 ? { ...game, players: [{ pseudonym, self: true }] } : game;

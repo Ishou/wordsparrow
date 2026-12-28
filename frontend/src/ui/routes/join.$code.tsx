@@ -6,8 +6,9 @@ import { LobbyClientError } from '@/application/game';
 import type { Lobby, LobbyId } from '@/domain/game';
 import { LOBBY_CODE_PATTERN } from '@/domain/game/lobbyCode';
 import { createLoaderRetryPolicy } from '@/ui/lib/loaderRetryPolicy';
-import { NoticePage, WaitingPage } from '@/ui/page/NoticePage';
+import { NoticePage } from '@/ui/page/NoticePage';
 import { LoaderRetry } from '@/ui/v2/LoaderRetry';
+import { PlayWaiting } from '@/ui/play/PlayWaiting';
 import { noindexHead } from '@/ui/seo';
 import { t } from '@/ui/i18n';
 import { Route as AppLayoutRoute } from './app-layout';
@@ -30,7 +31,7 @@ function V2JoinRedirect() {
     void navigate({ to: '/lobby/$lobbyId', params: { lobbyId: lobby.id }, replace: true });
   }, [code, lobby.id, lobbyJoinCodeStash, navigate]);
 
-  return <WaitingPage text={t('route.join.connecting')} />;
+  return <PlayWaiting text={t('route.join.connecting')} />;
 }
 
 // Tags the parse-time malformed-code reject so the boundary maps it without reading `error.message` (lint-forbidden).
@@ -66,6 +67,6 @@ export const Route = createRoute({
     context.lobbyClient!.findByCode(params.code),
   component: V2JoinRedirect,
   errorComponent: V2JoinError,
-  pendingComponent: () => <WaitingPage text={t('route.join.searching')} />,
+  pendingComponent: () => <PlayWaiting text={t('route.join.searching')} />,
   head: () => noindexHead(t('seo.shell.join.title'), t('seo.shell.join.description')),
 });

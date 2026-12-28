@@ -222,7 +222,7 @@ describe('v2 /lobby/$lobbyId — resuming an in-progress game shows no waiting-r
       deferred!.resolve(inProgressLobby);
       await navPromise;
     });
-    expect(await screen.findByRole('button', { name: 'Quitter la partie' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Options de la grille' })).toBeTruthy();
     expect(screen.queryByText(SALON_MARKER)).toBeNull();
   });
 
@@ -232,7 +232,7 @@ describe('v2 /lobby/$lobbyId — resuming an in-progress game shows no waiting-r
     renderRouter(router);
     await act(async () => { await goLobby(router); });
     await waitFor(() => expect(screen.getByText(SALON_MARKER)).toBeTruthy());
-    expect(screen.queryByRole('button', { name: 'Quitter la partie' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Options de la grille' })).toBeNull();
   });
 });
 

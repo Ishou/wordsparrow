@@ -1,9 +1,12 @@
 import { useRouter } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
+import { cx } from 'styled-system/css';
 import { t } from '@/ui/i18n';
 import type { LoaderRetryPolicy } from '@/ui/lib/loaderRetryPolicy';
 import { useAnnouncer } from '@/ui/components/a11y/Announcer';
-import { NoticePage, WaitingPage } from '@/ui/page/NoticePage';
+import { NoticePage } from '@/ui/page/NoticePage';
+import { button, primary } from '@/ui/page/pageStyles';
+import { PlayWaiting } from '@/ui/play/PlayWaiting';
 
 // Transient-loader-failure boundary body: silent instant retry, then capped backoff, then rests at « Réessayer » — never claims the resource doesn't exist (that's the not-found branch's job).
 
@@ -46,7 +49,10 @@ export function LoaderRetry({ policy, silentText }: LoaderRetryProps) {
     void router.invalidate();
   };
 
-  const retry = { label: t('common.retry'), onClick: retryNow };
-  if (phase === 'exhausted') return <NoticePage title={t('v2.loader.error.title')} text={t('v2.loader.error.body')} action={retry} />;
-  return <WaitingPage announced={false} text={phase === 'silent' ? silentText : t('v2.loader.reconnecting')} action={phase === 'retrying' ? retry : undefined} />;
+  if (phase === 'exhausted') return <NoticePage title={t('v2.loader.error.title')} text={t('v2.loader.error.body')} action={{ label: t('common.retry'), onClick: retryNow }} />;
+  return (
+    <PlayWaiting text={phase === 'silent' ? silentText : t('v2.loader.reconnecting')} announced={false}>
+      {phase === 'retrying' ? <button type="button" className={cx(button, primary)} onClick={retryNow}>{t('common.retry')}</button> : null}
+    </PlayWaiting>
+  );
 }

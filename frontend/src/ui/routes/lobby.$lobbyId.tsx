@@ -3,9 +3,10 @@
 import { createRoute, useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LobbyClientError } from '@/application/game';
-import type { Lobby, LobbyId, PlayerId, Pseudonym } from '@/domain/game';
+import { MAX_PLAYERS, type Lobby, type LobbyId, type PlayerId, type Pseudonym } from '@/domain/game';
+import { useGoBack } from '@/ui/lib/useBackNavigation';
 import { createLoaderRetryPolicy } from '@/ui/lib/loaderRetryPolicy';
-import { NoticePage, WaitingPage } from '@/ui/page/NoticePage';
+import { NoticePage } from '@/ui/page/NoticePage';
 import { LoaderRetry } from '@/ui/v2/LoaderRetry';
 import { useOptionalAuth } from '@/ui/components/auth';
 import { useLobbyConnection } from '@/ui/components/lobby/useLobbyConnection';
@@ -14,6 +15,8 @@ import { useCountdownTicker } from '@/ui/components/grid';
 import { HostSignInSheet } from '@/ui/home/HostSignInSheet';
 import { useToast } from '@/ui/components/primitives';
 import { useAnnouncer } from '@/ui/components/a11y/Announcer';
+import { playingWith } from '@/ui/grids/gamesModel';
+import { PlayWaiting } from '@/ui/play/PlayWaiting';
 import { AppShell } from '@/ui/v2/AppShell';
 import { BackHeader } from '@/ui/v2/BackHeader';
 import { SalonScreen } from '@/ui/v2/multiplayer/SalonScreen';
@@ -133,9 +136,15 @@ function V2LobbyPage() {
   }, [actions, navigate]);
 
   // ADR-0098 §2: navigating away from an in-progress game must NOT relinquish — just leave the view and let unmount `disconnect()` (grace, keeps ownership). Only an explicit Quitter relinquishes.
-  const handleLeaveGame = useCallback(() => {
-    void navigate({ to: '/' });
-  }, [navigate]);
+  const handleLeaveGame = useGoBack();
+
+  const { copyShareUrl } = actions;
+  const handleInvite = useCallback(() => {
+    copyShareUrl().then(
+      (result) => { if (result === 'copied') showToast({ text: t('grids.games.copied'), tone: 'info' }); },
+      () => showToast({ text: t('grids.games.copyFailed'), tone: 'error' }),
+    );
+  }, [copyShareUrl, showToast]);
 
   // ADR-0113: seed the cosmetic countdown once from the server `completedAt`; the ticker counts down 1 Hz while the server-side timer drives the real restart.
   const completedAt = lobby.game?.completedAt ?? null;
@@ -178,8 +187,10 @@ function V2LobbyPage() {
     return <V2LobbyEvicted />;
   }
 
+  const others = rosterPlayers.filter((p) => p.playerId !== currentPlayerId).map((p) => p.pseudonym);
+  const title = lobby.state === 'IN_PROGRESS' ? playingWith(others) : lobby.state === 'WAITING' ? t('v2.multiplayer.salon.title') : undefined;
   if (!joinConfirmed || joinDenied != null) {
-    return <WaitingPage text={t('route.lobby.placeholder.connecting')} />;
+    return <PlayWaiting text={t('route.lobby.placeholder.connecting')} title={title} />;
   }
 
   if (lobby.state === 'WAITING') {
@@ -221,6 +232,7 @@ function V2LobbyPage() {
           subscribeToRemoteCellUpdates={actions.subscribeToRemoteCellUpdates}
           subscribeToRemotePresence={actions.subscribeToRemotePresence}
           onLeave={handleLeaveGame}
+          onInvite={lobby.code != null && rosterPlayers.length < MAX_PLAYERS ? handleInvite : undefined}
           ownerless={lobby.ownerless}
           onClaim={handleClaim}
           soundPlayer={ctx.soundPlayer}
@@ -251,7 +263,7 @@ function V2LobbyPage() {
       </AppShell>
     );
   }
-  return <WaitingPage text={t('route.lobby.placeholder.inProgress')} />;
+  return <PlayWaiting text={t('route.lobby.placeholder.inProgress')} title={title} />;
 }
 
 export const Route = createRoute({
@@ -265,7 +277,7 @@ export const Route = createRoute({
       context.lobbyClient!.getLobby(params.lobbyId as LobbyId),
   },
   component: V2LobbyPage,
-  pendingComponent: () => <WaitingPage text={t('route.lobby.placeholder.loading')} />,
+  pendingComponent: () => <PlayWaiting text={t('route.lobby.placeholder.loading')} />,
   pendingMs: 0,
   errorComponent: V2LobbyError,
   head: () => noindexHead(t('seo.shell.lobby.title'), t('seo.shell.lobby.description')),

@@ -4,9 +4,9 @@ import type {
   PresenceUpdatedEvent,
   Unsubscribe,
 } from '@/application/game';
-import type { Player, SessionId } from '@/domain/game';
+import { seatOf, type Player, type SessionId } from '@/domain/game';
 import type { Position, Puzzle } from '@/domain';
-import { playerColorVars, playerInitial } from '@/ui/lib/playerColor';
+import { seatColorVars, playerInitial } from '@/ui/lib/playerColor';
 import { wordRange } from './wordRange';
 import type { CellPresence } from './Cell';
 
@@ -109,13 +109,14 @@ export function buildCellPresenceMap(args: {
   const cellKey = (p: Position) => `${p.row},${p.col}`;
 
   // Resolve an order-stable list of (sessionId → vars) so we don't
-  // recompute the same hsl strings for every cell.
+  // rebuild the same object for every cell.
   const varsBySession = new Map<SessionId, Record<string, string>>();
   const initialBySession = new Map<SessionId, string>();
   const ensureVars = (sessionId: SessionId) => {
     let vars = varsBySession.get(sessionId);
     if (!vars) {
-      vars = playerColorVars(sessionId);
+      const player = playersBySessionId.get(sessionId);
+      vars = seatColorVars(player ? seatOf([...playersBySessionId.values()], player) : 0);
       varsBySession.set(sessionId, vars);
     }
     return vars;

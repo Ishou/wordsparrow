@@ -1,18 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { CaretLeft, SignOut } from '@phosphor-icons/react';
 import { css } from 'styled-system/css';
 import type { Position, Puzzle } from '@/domain';
 import type { GameEvent, Unsubscribe } from '@/application/game';
 import { tallyValidatedLetters } from '@/application/game';
-import type { Player, PlayerId, SessionId } from '@/domain/game';
+import { seatOf, type Player, type PlayerId, type SessionId } from '@/domain/game';
 import type { SoundPlayer } from '@/application/session/SoundPlayer';
 import type { SoundStore } from '@/application/session/SoundStore';
 import type { SkipFilledStore } from '@/application/session/SkipFilledStore';
 import type { SurveyClient } from '@/application/survey';
-import { ClueRail, Lockup } from '@/design-system';
+import { ClueRail } from '@/design-system';
 import { t } from '@/ui/i18n';
 import { AppShell } from '@/ui/v2/AppShell';
-import { DesktopAppBar } from '@/ui/v2/DesktopAppBar';
 import { useGridNavigation } from '@/ui/components/grid/useGridNavigation';
 import { orderClues } from '@/ui/components/grid/orderClues';
 import { CELL, GAP, BOARD_BOTTOM_GAP, posKey } from '@/ui/components/grid/playLayout';
@@ -21,7 +19,9 @@ import { useAdvanceOnValidation } from '@/ui/components/grid/useAdvanceOnValidat
 import { ReportClueSheet } from '@/ui/components/grid/ReportClueSheet';
 import { Keyboard } from '@/ui/play/Keyboard';
 import { useGridSounds } from '@/ui/play/useGridSounds';
-import { GridSoundToggle } from '@/ui/play/GridSoundToggle';
+import { PlayHeader } from '@/ui/play/PlayHeader';
+import { playingWith } from '@/ui/grids/gamesModel';
+import { percent } from '@/ui/home/homeModel';
 import { usePresenceState } from '@/ui/components/grid/usePresenceState';
 import { useAnnouncer } from '@/ui/components/a11y/Announcer';
 import { useCoopValidating } from './useCoopValidating';
@@ -33,41 +33,8 @@ import { useIsDesktop } from '@/ui/lib/useIsDesktop';
 // ADR-0072 v2 co-op IN_PROGRESS screen: shared grid + presence + timer + roster, wired like prod InGameView.
 
 const GUTTER = '14px';
-const header = css({ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 4, padding: `12px ${GUTTER} 0`, display: 'flex', flexDirection: 'column', gap: '8px', lg: { position: 'static', width: '100%', paddingTop: '24px', paddingInline: '36px' } });
-// Desktop presence row: aligned with the contained board under the shared nav bar.
-const coopPresence = css({ display: 'none', lg: { display: 'block', width: '100%', maxWidth: '760px', marginInline: 'auto', paddingInline: '14px', paddingTop: '10px' } });
-const headerBar = css({
-  display: 'flex',
-  alignItems: 'center',
-  gap: '8px',
-  bg: 'ws.glass',
-  backdropFilter: 'blur(10px)',
-  border: '0.5px solid token(colors.ws.glassBorder)',
-  borderRadius: '999px',
-  padding: '5px 8px',
-  boxShadow: '0 2px 12px rgba(33,75,64,0.14)',
-  // Desktop: a plain transparent bar (matching the home top bar), not a frosted floating pill.
-  lg: { bg: 'transparent', backdropFilter: 'none', border: 'none', borderRadius: 0, boxShadow: 'none', padding: '0', gap: '14px' },
-});
-const iconBtn = css({
-  width: '32px',
-  height: '32px',
-  borderRadius: '50%',
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  border: 'none',
-  background: 'transparent',
-  color: 'ws.jadeInk',
-  fontSize: '18px',
-  cursor: 'pointer',
-  flex: 'none',
-  _active: { background: 'rgba(33,75,64,0.08)' },
-  _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' },
-  // Desktop: frosted circle button matching the home top bar's menu button.
-  lg: { width: '44px', height: '44px', background: 'ws.glass', boxShadow: '0 1px 2px rgba(33,75,64,0.08)', fontSize: '20px', _hover: { background: 'ws.glassHover' } },
-});
-const headerSpacer = css({ flex: 1 });
+// Computers align the players with the contained board under the header.
+const roster = css({ position: 'relative', zIndex: 3, padding: `8px ${GUTTER} 0`, lg: { width: '100%', maxWidth: '760px', marginInline: 'auto', paddingTop: 0 } });
 // ADR-0098 §6: claim affordance for an ownerless game, non-invasive banner.
 const claimBanner = css({ position: 'absolute', top: '64px', left: 0, right: 0, zIndex: 5, display: 'flex', justifyContent: 'center', paddingInline: GUTTER, lg: { position: 'static', paddingTop: '8px' } });
 const claimPill = css({ display: 'inline-flex', alignItems: 'center', gap: '10px', bg: 'ws.card', border: '0.5px solid token(colors.ws.glassBorder)', borderRadius: '999px', padding: '6px 8px 6px 14px', boxShadow: '0 2px 12px rgba(33,75,64,0.16)', fontFamily: 'wsUi', fontSize: '13px', fontWeight: 'bold', color: 'ws.jadeInk' });
@@ -94,6 +61,8 @@ export interface LiveCoopScreenProps {
   readonly subscribeToRemoteCellUpdates: (handler: (event: GameEvent) => void) => Unsubscribe;
   readonly subscribeToRemotePresence: (handler: (event: GameEvent) => void) => Unsubscribe;
   readonly onLeave: () => void;
+  /** Absent once the game is full. */
+  readonly onInvite?: () => void;
   // ADR-0098 §6: snapshot-authoritative ownerless flag (drives the claim banner on reload/re-entry); live `ownershipChanged` is applied on top.
   readonly ownerless?: boolean;
   // ADR-0098 §6: claim ownership of a now-ownerless game.
@@ -120,6 +89,7 @@ export function LiveCoopScreen({
   subscribeToRemoteCellUpdates,
   subscribeToRemotePresence,
   onLeave,
+  onInvite,
   ownerless = false,
   onClaim,
   soundPlayer,
@@ -159,12 +129,17 @@ export function LiveCoopScreen({
     return set;
   }, [isCompleted, lockedPositions, puzzle.cells]);
 
-  // ADR-0086 / ADR-0066 (e): per-cell finder (account-scoped `playerId`) so PuzzleBoard tints each locked cell with the player's colour.
-  const lockedByAt = useMemo<ReadonlyMap<string, PlayerId>>(() => {
-    const m = new Map<string, PlayerId>();
-    for (const p of lockedPositions) m.set(posKey(p.row, p.column), p.lockedBy);
+  const letterCount = useMemo(() => puzzle.cells.filter((c) => c.kind === 'letter').length, [puzzle]);
+
+  const seatAt = useMemo<ReadonlyMap<string, number>>(() => {
+    const seats = new Map(players.map((p) => [p.playerId, seatOf(players, p)]));
+    const m = new Map<string, number>();
+    for (const cell of lockedPositions) {
+      const seat = seats.get(cell.lockedBy);
+      if (seat !== undefined) m.set(posKey(cell.row, cell.column), seat);
+    }
     return m;
-  }, [lockedPositions]);
+  }, [lockedPositions, players]);
 
   const scoresByPlayerId = useMemo(() => tallyValidatedLetters(lockedPositions), [lockedPositions]);
 
@@ -309,45 +284,17 @@ export function LiveCoopScreen({
   return (
     <AppShell
       variant="overlay"
-      desktopBar={
-        isDesktop ? (
-          <>
-            <DesktopAppBar
-              trailing={
-                <>
-                  <LiveTimer startedAt={startedAt} frozenAtMs={frozenAtMs} />
-                  {soundStore ? <GridSoundToggle soundStore={soundStore} className={iconBtn} /> : null}
-                </>
-              }
-            />
-            <div className={coopPresence}>
-              <PlayerStrip
-                players={players}
-                currentPlayerId={currentPlayerId}
-                typingSessionIds={typingSessionIds}
-                idleSessionIds={idleSessionIds}
-                disconnectingSessionIds={disconnectingSessionIds}
-                scoresByPlayerId={scoresByPlayerId}
-              />
-            </div>
-          </>
-        ) : null
-      }
       topBar={
-        isDesktop ? undefined : (
-          <header className={header}>
-            <div className={headerBar}>
-              <button type="button" className={iconBtn} onClick={onLeave} aria-label={t('v2.multiplayer.coop.aria.leaveGame')}>
-                <CaretLeft aria-hidden="true" weight="bold" />
-              </button>
-              <Lockup orientation="horizontal" tone="jade" iconSize={26} textSize={17} gap={8} />
-              <span className={headerSpacer} />
-              <LiveTimer startedAt={startedAt} frozenAtMs={frozenAtMs} />
-              {soundStore ? <GridSoundToggle soundStore={soundStore} className={iconBtn} /> : null}
-              <button type="button" className={iconBtn} onClick={onLeave} aria-label={t('v2.multiplayer.leave')}>
-                <SignOut aria-hidden="true" weight="bold" />
-              </button>
-            </div>
+        <>
+          <PlayHeader
+            title={playingWith(players.filter((p) => p.playerId !== currentPlayerId).map((p) => p.pseudonym))}
+            progress={percent(validatedPositions.size, letterCount)}
+            time={<LiveTimer startedAt={startedAt} frozenAtMs={frozenAtMs} />}
+            onBack={onLeave}
+            onInvite={onInvite}
+            soundStore={soundStore}
+          />
+          <div className={roster}>
             <PlayerStrip
               players={players}
               currentPlayerId={currentPlayerId}
@@ -356,8 +303,8 @@ export function LiveCoopScreen({
               disconnectingSessionIds={disconnectingSessionIds}
               scoresByPlayerId={scoresByPlayerId}
             />
-          </header>
-        )
+          </div>
+        </>
       }
       bottomBar={
         <div className={bottomBar} ref={bottomRef}>
@@ -414,12 +361,12 @@ export function LiveCoopScreen({
         puzzle={puzzle}
         nav={nav}
         validatedPositions={validatedPositions}
-        lockedByAt={lockedByAt}
+        seatAt={seatAt}
         validatingPositions={validating}
         rejectingPositions={rejecting}
         entryAt={entryAt}
         className={viewportFill}
-        padTop={isDesktop ? 12 : 104}
+        padTop={isDesktop ? 12 : 10}
         padBottom={isDesktop ? 12 : bottomInset + BOARD_BOTTOM_GAP}
         padX={14}
         edgeFade

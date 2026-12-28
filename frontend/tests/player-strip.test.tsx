@@ -47,7 +47,13 @@ describe('PlayerStrip score', () => {
   it('does not reorder chips by score', () => {
     renderStrip(new Map([[pa, 1], [pb, 99]]));
     const items = screen.getAllByRole('listitem');
-    expect(items[0].textContent).toContain('Alex');
+    expect(items[0].textContent).toContain('Toi');
     expect(items[1].textContent).toContain('Sam');
+  });
+
+  it('still names every player when there are too many for their names to show on a phone', () => {
+    const crowd = Array.from({ length: 8 }, (_, i) => ({ ...players[0]!, playerId: `${pa}${i}` as PlayerId, sessionId: `${a}${i}` as SessionId, pseudonym: `Joueur ${i}` as Pseudonym }));
+    render(<PlayerStrip players={crowd} currentPlayerId={crowd[0]!.playerId} typingSessionIds={empty} idleSessionIds={empty} disconnectingSessionIds={empty} />);
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent?.replace(/\d$/, ''))).toEqual(['JToi', ...crowd.slice(1).map((p) => `J${p.pseudonym}`)]);
   });
 });
