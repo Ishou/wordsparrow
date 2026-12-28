@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { css, cx } from 'styled-system/css';
 import { t } from '@/ui/i18n';
 import type { StartedGrid } from './homeModel';
-import { focusable, pressable } from './homeStyles';
+import { focusable, raised } from './homeStyles';
 
 const card = css({ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0, padding: '12px 14px', borderRadius: '18px', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', textDecoration: 'none', boxShadow: 'wsCard', lg: { padding: '18px 20px', borderRadius: '22px' } });
 const body = css({ flex: 1, minWidth: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', columnGap: '14px', rowGap: '7px', alignItems: 'center', lg: { gridTemplateColumns: 'minmax(0, 1fr)', rowGap: '3px' } });
@@ -46,7 +46,7 @@ export function StartedGridCard({ grid, kind = startedKind(grid) }: { readonly g
       to="/play"
       search={playSearch(grid)}
       preload="intent"
-      className={cx(card, focusable, pressable)}
+      className={cx(card, focusable, raised)}
       aria-label={t('home.started.aria', { title: grid.title, kind: kind.toLowerCase(), progress: state })}
     >
       <Thumb pct={grid.pct} />
