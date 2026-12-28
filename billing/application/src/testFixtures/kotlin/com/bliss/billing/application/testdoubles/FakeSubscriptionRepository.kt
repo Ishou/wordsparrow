@@ -36,6 +36,13 @@ class FakeSubscriptionRepository : SubscriptionRepository {
         return true
     }
 
+    override suspend fun fillMissingPeriodEnd(dated: Subscription): Boolean {
+        val current = byUserId[dated.userId] ?: return false
+        if (current.externalRef != dated.externalRef || current.periodEnd != null) return false
+        byUserId[dated.userId] = current.copy(periodEnd = dated.periodEnd)
+        return true
+    }
+
     override suspend fun delete(userId: UUID) {
         byUserId.remove(userId)
         updatedAt.remove(userId)
