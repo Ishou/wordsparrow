@@ -104,6 +104,36 @@ final deployment), then the Pages project is deleted — maintainer decision
   only widens, and a later forced migration pays today's cost plus
   accumulated coupling. Rejected — the project is young, migrate now.
 
+## Amendment (2026-12-28): unmatched paths are 404s
+
+`not_found_handling` is `"404-page"`, not `"single-page-application"` as in §1.
+The SPA mode answers every unmatched path with the prerendered homepage and a
+200. For a missing `/assets/*.js`, that is HTML in place of a script, kept for
+a year by the immutable rule. The Pages setup did not do this: its top-level
+`404.html` turned the SPA fallback off.
+
+- **Unknown URLs** get `404.html`, a copy of the empty app shell, with a 404
+  status. The app still starts and shows its own not-found screen.
+- **Every client-side route needs a prerendered file or a `_redirects` rule.**
+  `tests/seo-shell-coverage.test.ts` fails when a new route has neither.
+- **A date without a published page** (ADR-0124) still renders for a visitor,
+  with a 404 status.
+- **The immutable header is set per file.** Cloudflare matches `_headers` on the
+  request path, whatever the status, so a `/assets/*` rule also covers the 404s.
+  The build writes one rule per file in `dist/assets` instead, and fails past
+  Cloudflare's limit of 100 rules. Missing assets keep the platform default,
+  `public, max-age=0, must-revalidate`.
+- `tests/static-hosting-output.test.ts` checks all this on each build, by serving
+  `dist/` with the deployed config through wrangler.
+
+Considered:
+
+- **A Worker script in front of `/assets/*`.** It could set headers by status, but
+  every asset request would run and bill code, and the Worker would no longer be
+  assets-only.
+- **A zone-level response header rule in Terraform.** It would leave previews
+  uncovered and could not be tested before deploy.
+
 ## Consequences
 
 ### Easier

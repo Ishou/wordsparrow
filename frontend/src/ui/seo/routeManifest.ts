@@ -84,6 +84,7 @@ export interface PrerenderRoute {
 // Noindex routes still prerendered so Cloudflare Pages serves the route's own shell, not the home shell.
 export const NOINDEX_PRERENDER_ROUTES: ReadonlyArray<PrerenderRoute> = [
   { path: '/compte', title: fr['seo.noindex.compte.title'] },
+  { path: '/connexion', title: fr['seo.noindex.connexion.title'] },
   { path: '/contribuer', title: fr['seo.noindex.contribuer.title'] },
   { path: '/contribuer/pairs', title: fr['seo.noindex.contribuerPairs.title'] },
   { path: '/signalements', title: fr['seo.noindex.signalements.title'] },

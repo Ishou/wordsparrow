@@ -12,6 +12,7 @@ export const PRERENDERED_ROUTE_PATHS = [
   '/conditions-abonnement',
   '/a-propos',
   '/compte',
+  '/connexion',
   '/reglages',
   '/signalements',
   '/signalements/historique',

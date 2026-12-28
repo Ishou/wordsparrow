@@ -328,7 +328,7 @@ async function main(): Promise<void> {
   // (<title>, og:*, twitter:*, description, canonical) — they'd
   // duplicate in every dumped outerHTML.
   const originalShell = readFileSync(join(DIST, 'index.html'), 'utf8');
-  // 404.html stops Pages SPA-falling-back missing chunks as text/html (ADR-0004)
+  // Clean shell for unknown URLs: the app starts and shows its own 404 screen (ADR-0090).
   writeFileSync(join(DIST, '404.html'), originalShell, 'utf8');
   const { server, port } = await startStaticServer(DIST, originalShell);
   const baseUrl = `http://127.0.0.1:${port}`;
