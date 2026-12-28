@@ -100,7 +100,7 @@ const CROSS: Puzzle = {
 const ACROSS = ['1,1', '1,2', '1,3'];
 const DOWN = ['0,3', '1,3', '2,3'];
 
-const cross: { lock: (keys: ReadonlyArray<string>) => void; leaned: () => void } = { lock: () => {}, leaned: () => {} };
+const cross: { lock: (keys: ReadonlyArray<string>) => void; leaned: () => void; check: (right: ReadonlyArray<string>, wrong: ReadonlyArray<string>) => void } = { lock: () => {}, leaned: () => {}, check: () => {} };
 function Crossing({ own }: { readonly own?: ReadonlySet<string> }) {
   const board = useRef<PuzzleBoardHandle>(null);
   const [locked, setLocked] = useState<ReadonlySet<string>>(() => new Set());
@@ -109,8 +109,14 @@ function Crossing({ own }: { readonly own?: ReadonlySet<string> }) {
     isCellValidated: (row, col) => locked.has(`${row},${col}`),
   });
   cross.lock = (keys) => act(() => setLocked((prev) => new Set([...prev, ...keys])));
+  const [wrong, setWrong] = useState<ReadonlySet<string>>(() => new Set());
+  cross.check = (right, bad) => act(() => {
+    board.current?.checked();
+    setLocked((prev) => new Set([...prev, ...right]));
+    setWrong(new Set(bad));
+  });
   cross.leaned = () => board.current?.leaned([{ row: 1, column: 1 }, { row: 1, column: 2 }]);
-  return <PuzzleBoard ref={board} puzzle={CROSS} nav={nav} validatedPositions={locked} ownLocks={own} entryAt={new Map()} />;
+  return <PuzzleBoard ref={board} puzzle={CROSS} nav={nav} validatedPositions={locked} wrongPositions={wrong} ownLocks={own} entryAt={new Map()} />;
 }
 const lifts = (played: Played[]) => new Map(played.filter(({ element, frames }) => element.tagName === 'INPUT' && frames.some((f) => String(f.transform).includes('translateY'))).map((p) => [placeOf(p), p.options.delay as number]));
 const flowers = (played: Played[]) => played.filter(({ options }) => options.duration === 420);
@@ -158,5 +164,31 @@ describe('a confirmed word', () => {
     const played = writeLast();
     act(() => cross.leaned());
     expect(played.map(placeOf)).toEqual(['1,1', '1,2']);
+  });
+});
+
+describe('« Vérifier »', () => {
+  const startAt = (played: Played[], key: string) => played.find((p) => placeOf(p) === key)?.options.delay as number;
+
+  it('passes over the grid once, lifting nothing, and leaves the wrong letters leaning', () => {
+    const played = recordAnimations();
+    render(<AnnouncerProvider><Crossing /></AnnouncerProvider>);
+    cross.check(ACROSS, ['0,3', '2,3']);
+    expect(lifts(played.filter(({ frames }) => frames.length > 2)).size).toBe(0);
+    expect(startAt(played, '1,1')).toBe(0);
+    expect(startAt(played, '1,2')).toBeGreaterThan(0);
+    expect(startAt(played, '0,3')).toBe(startAt(played, '1,2'));
+    expect(startAt(played, '2,3')).toBeGreaterThan(startAt(played, '1,3'));
+    expect(input(2, 3)).toBeInvalid();
+    expect(input(1, 3)).toBeValid();
+  });
+
+  it('does not take the next word for its answer when nothing was right', () => {
+    const played = recordAnimations();
+    render(<AnnouncerProvider><Crossing /></AnnouncerProvider>);
+    cross.check([], ['0,3']);
+    played.length = 0;
+    cross.lock(ACROSS);
+    expect(lifts(played).size).toBe(3);
   });
 });

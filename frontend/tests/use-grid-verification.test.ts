@@ -89,7 +89,7 @@ describe('useGridVerification', () => {
     expect(solver.verify).not.toHaveBeenCalled();
   });
 
-  it('locks correct:true cells via onCorrect and flags correct:false cells shaking', async () => {
+  it('locks correct:true cells via onCorrect and keeps the wrong ones marked until they are written again', async () => {
     vi.useFakeTimers();
     mountInput(0, 1, 'A');
     mountInput(0, 2, 'X');
@@ -113,12 +113,10 @@ describe('useGridVerification', () => {
     });
 
     expect(onCorrect).toHaveBeenCalledWith([{ row: 0, column: 1 }]);
-    // The wrong cell shakes at its position in the sweep — advance past its stagger delay.
-    await act(async () => {
-      vi.advanceTimersByTime(300);
-    });
-    expect(result.current.shakingPositions.has('0,2')).toBe(true);
-    expect(result.current.shakingPositions.has('0,1')).toBe(false);
+    act(() => { vi.advanceTimersByTime(60_000); });
+    expect([...result.current.wrongPositions]).toEqual(['0,2']);
+    act(() => result.current.noteRewritten(0, 2));
+    expect(result.current.wrongPositions.size).toBe(0);
   });
 
   it('plays the verify sweep in reading order and flags the generic word cue to skip', async () => {
@@ -154,35 +152,6 @@ describe('useGridVerification', () => {
     expect(soundPlayer.playWordValidated).not.toHaveBeenCalled();
     // A lock will fire, so the generic word cue is suppressed once.
     expect(suppressWordCueRef.current).toBe(true);
-  });
-
-  it('clears the shake after the shake window elapses', async () => {
-    vi.useFakeTimers();
-    mountInput(0, 1, 'X');
-    const solver = makeSolver();
-    (solver.verify as ReturnType<typeof vi.fn>).mockResolvedValue({
-      cells: [{ row: 0, column: 1, correct: false }],
-      secondsUntilNextVerify: 1800,
-    } satisfies VerifyResult);
-    const { result } = renderHook(() =>
-      useGridVerification(puzzle, solver, new Set(), vi.fn()),
-    );
-
-    await act(async () => {
-      result.current.verify();
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-    // Staggered shake-add fires on its (zero) delay timer.
-    await act(async () => {
-      vi.advanceTimersByTime(20);
-    });
-    expect(result.current.shakingPositions.has('0,1')).toBe(true);
-
-    await act(async () => {
-      vi.advanceTimersByTime(600);
-    });
-    expect(result.current.shakingPositions.size).toBe(0);
   });
 
   it('seeds the cooldown from secondsUntilNextVerify on success and blocks a repeat call while cooling', async () => {
@@ -240,14 +209,16 @@ describe('useGridVerification', () => {
 
   it('does not call solver.verify when there is nothing filled and unlocked', () => {
     const solver = makeSolver();
+    const onVerdict = vi.fn();
     const { result } = renderHook(() =>
-      useGridVerification(puzzle, solver, new Set(), vi.fn()),
+      useGridVerification(puzzle, solver, new Set(), vi.fn(), undefined, undefined, onVerdict),
     );
 
     act(() => {
       result.current.verify();
     });
     expect(solver.verify).not.toHaveBeenCalled();
+    expect(onVerdict).toHaveBeenCalledWith({ right: 0, wrong: 0 });
   });
 
   it('on 429 (cooldown-active): shows the cooldown pill, seeds the ticker, and makes no grid change', async () => {
@@ -270,7 +241,7 @@ describe('useGridVerification', () => {
     expect(result.current.errorMessage).toBe('Vérification bientôt disponible');
     expect(result.current.secondsUntilNextVerify).toBe(900);
     expect(onCorrect).not.toHaveBeenCalled();
-    expect(result.current.shakingPositions.size).toBe(0);
+    expect(result.current.wrongPositions.size).toBe(0);
   });
 
   it('surfaces the sign-in prompt on VerifyRequestError(auth-required), for a while', async () => {
@@ -295,7 +266,7 @@ describe('useGridVerification', () => {
     expect(result.current.errorMessage).toBeNull();
   });
 
-  it('resets pending/cooldown/shake/error on puzzle change', async () => {
+  it('resets pending/cooldown/wrong letters/error on puzzle change', async () => {
     vi.useFakeTimers();
     mountInput(0, 1, 'X');
     const solver = makeSolver();
@@ -317,12 +288,12 @@ describe('useGridVerification', () => {
       vi.advanceTimersByTime(20);
     });
     expect(result.current.secondsUntilNextVerify).toBe(1800);
-    expect(result.current.shakingPositions.size).toBe(1);
+    expect(result.current.wrongPositions.size).toBe(1);
 
     rerender({ p: { ...puzzle, id: 'other-puzzle' } });
 
     expect(result.current.secondsUntilNextVerify).toBeNull();
-    expect(result.current.shakingPositions.size).toBe(0);
+    expect(result.current.wrongPositions.size).toBe(0);
     expect(result.current.pending).toBe(false);
     expect(result.current.errorMessage).toBeNull();
   });

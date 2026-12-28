@@ -9,6 +9,8 @@ const FADE_OUT: Frame[] = [{ opacity: 1 }, { opacity: 0 }];
 const LIFT: Frame[] = [{ transform: 'none' }, { transform: 'translateY(-6px)', offset: 0.45, easing: 'part' }, { transform: 'none' }];
 const LEAF: Frame[] = [{ transform: 'scale(0) rotate(-40deg)' }, { transform: 'none' }];
 const LEAN: Frame[] = [{ transform: 'none' }, { transform: 'rotate(-8deg) translateY(1px)', offset: 0.35 }, { transform: 'none' }];
+// A wrong letter stays so until it is written again.
+const WRONG_LEAN = 'rotate(-9deg) translateY(1px)';
 // Under this many letters, a word unfolds at the pace of a longer one instead of dragging.
 const PACE_OF = 8;
 
@@ -20,6 +22,8 @@ const former = {
   solved: css({ bg: 'ws.cellSolved', boxShadow: 'inset 0 -2.5px 0 token(colors.ws.cellSolvedEdge)' }),
   seat: css({ bg: 'var(--player-color)', boxShadow: 'inset 0 -2.5px 0 rgba(33,75,64,0.28)' }),
 };
+// A wrong letter keeps its ink until the pass reaches it.
+const INK = 'var(--colors-ws-text)';
 const ghost = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', paddingBottom: '2px', fontFamily: 'wsDisplay', fontWeight: 'semibold', fontSize: '1.95em', lineHeight: 1, color: 'ws.text', zIndex: 1 });
 
 // Over the cells and under the letters, which stay readable; as wide as the cells next to it.
@@ -42,6 +46,8 @@ export interface BoardMotion {
   readonly chose: (clue: Clue, cursor: string) => void;
   /** These cells have just been confirmed; true when one letter of the player completed two words. */
   readonly found: (added: ReadonlySet<string>, validated: ReadonlySet<string>, mine: boolean) => boolean;
+  /** The answer to « Vérifier », in one pass over the grid. */
+  readonly checked: (right: ReadonlySet<string>, wrong: ReadonlySet<string>, wasWrong: ReadonlySet<string>) => void;
   /** The letters of a wrong word lean once. */
   readonly leaned: (cells: ReadonlyArray<{ readonly row: number; readonly column: number }>) => void;
 }
@@ -83,22 +89,26 @@ export function useBoardMotion(boardRef: RefObject<HTMLElement | null>, { allClu
     });
   }, [inputOf, isCellValidated, seatAt]);
 
+  const cellAt = useCallback((key: string) => {
+    const [row, col] = key.split(',').map(Number);
+    const input = inputOf(row!, col!);
+    return { input, face: input?.parentElement?.querySelector<HTMLElement>('[data-cell-state]') };
+  }, [inputOf]);
+  // The cell takes its new face, in place at once under the one it had.
+  const turn = useCallback((key: string, delayMs: number, mine = true) => {
+    const { face } = cellAt(key);
+    // The cell of the cursor keeps its face.
+    if (!face || face.dataset.cellState === 'active') return;
+    const look = currentClue && has(currentClue, key) ? former.word : former.plain;
+    const duration = mine ? 'geste' : 'passage';
+    playAndRemove(face, decoration(cx(over, look)), FADE_OUT, { duration, delayMs, easing: 'linear' });
+    play(face.querySelector('[data-cross]'), 'cross', FADE_IN, { duration, delayMs });
+    play(face.querySelector('[data-leaf]'), 'leaf', mine ? LEAF : FADE_IN, { duration: 'passage', delayMs, easing: mine ? 'rebond' : 'linear' });
+  }, [cellAt, currentClue]);
+
   const found = useCallback((added: ReadonlySet<string>, validated: ReadonlySet<string>, mine: boolean) => {
-    const cellAt = (key: string) => {
-      const [row, col] = key.split(',').map(Number);
-      const input = inputOf(row!, col!);
-      return { input, face: input?.parentElement?.querySelector('[data-cell-state]') };
-    };
-    const turn = (key: string, delayMs: number) => {
-      const { face } = cellAt(key);
-      if (!face) return;
-      const look = currentClue && has(currentClue, key) ? former.word : former.plain;
-      const duration = mine ? 'geste' : 'passage';
-      playAndRemove(face, decoration(cx(over, look)), FADE_OUT, { duration, delayMs, easing: 'linear' });
-      play(face.querySelector('[data-leaf]'), 'leaf', mine ? LEAF : FADE_IN, { duration: 'passage', delayMs, easing: mine ? 'rebond' : 'linear' });
-    };
     if (!mine) {
-      added.forEach((key) => turn(key, 0));
+      added.forEach((key) => turn(key, 0, false));
       return false;
     }
     const keysOf = (clue: Clue) => clue.cells.map(({ position: { row, col } }) => posKey(row, col));
@@ -133,11 +143,26 @@ export function useBoardMotion(boardRef: RefObject<HTMLElement | null>, { allClu
       }
     }
     return two;
-  }, [allClues, currentClue, inputOf]);
+  }, [allClues, cellAt, turn]);
+
+  const checked = useCallback<BoardMotion['checked']>((right, wrong, wasWrong) => {
+    const rank = (key: string) => key.split(',').reduce((sum, n) => sum + Number(n), 0);
+    const first = Math.min(...[...right, ...wrong].map(rank));
+    const step = ms('geste') / 4;
+    for (const key of right) turn(key, (rank(key) - first) * step);
+    for (const key of wrong) {
+      if (wasWrong.has(key)) continue;
+      const delayMs = (rank(key) - first) * step;
+      turn(key, delayMs);
+      const { input } = cellAt(key);
+      play(input, 'letter', [{ transform: 'none' }, { transform: WRONG_LEAN }], { duration: 'passage', easing: 'rebond', delayMs });
+      if (input !== document.activeElement) play(input, 'ink', [{ color: INK }, { color: INK }], { duration: 'geste', delayMs });
+    }
+  }, [cellAt, turn]);
 
   const leaned = useCallback<BoardMotion['leaned']>((cells) => {
     for (const { row, column } of cells) if (!isCellValidated(row, column)) play(inputOf(row, column), 'letter', LEAN, { duration: 'eclosion' });
   }, [inputOf, isCellValidated]);
 
-  return { wrote, chose, found, leaned };
+  return { wrote, chose, found, checked, leaned };
 }

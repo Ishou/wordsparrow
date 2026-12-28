@@ -6,6 +6,8 @@ export type Easing = 'arrive' | 'part' | 'rebond' | 'linear';
 export interface Frame {
   readonly transform?: string;
   readonly opacity?: number;
+  /** Only to hold one still: a colour that changes is repainted at each frame. */
+  readonly color?: string;
   readonly offset?: number;
   readonly easing?: Easing;
 }

@@ -2,12 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { normalizeAnswerLetter, type Puzzle } from '@/domain';
 import { VerifyRequestError, type PuzzleSolver } from '@/application';
 import type { SoundPlayer } from '@/application/session/SoundPlayer';
-import { solvePulseCellDelaysMs } from '@/application/grid/solvePulse';
 import { t } from '@/ui/i18n';
 import { useCountdownTicker } from './useCountdownTicker';
 
-// Shake window for a wrong verify verdict; mirrors useCoopValidating's REJECT_MS for the same visual language.
-const SHAKE_MS = 600;
 const ERROR_MS = 6000;
 
 const posKey = (row: number, col: number): string => `${row},${col}`;
@@ -16,7 +13,9 @@ export interface GridVerificationState {
   readonly pending: boolean;
   /** Live seconds until the next allowed call; `null` before any call has seeded a cooldown this session. */
   readonly secondsUntilNextVerify: number | null;
-  readonly shakingPositions: ReadonlySet<string>;
+  /** Letters found wrong, until they are written again. */
+  readonly wrongPositions: ReadonlySet<string>;
+  readonly noteRewritten: (row: number, col: number) => void;
   readonly errorMessage: string | null;
   // Gathers filled, not-yet-locked cells from the DOM and submits them; no-ops while pending/cooling or with nothing to check.
   readonly verify: () => void;
@@ -32,13 +31,15 @@ export function useGridVerification(
   soundPlayer?: SoundPlayer,
   // Verify plays its own woven sweep; this one-shot flag tells useGridSounds to skip the generic cue for the lock it triggers.
   suppressWordCueRef?: { current: boolean },
+  // How many of the letters were right and wrong; none of either when there was nothing to check.
+  onVerdict?: (verdict: { readonly right: number; readonly wrong: number }) => void,
 ): GridVerificationState {
   const [pending, setPending] = useState(false);
   // Seed from the server-authoritative cooldown on the puzzle so a reload shows the countdown synced from the first paint (ADR-0099), not "available until the first click".
   const [serverSeconds, setServerSeconds] = useState<number | null>(
     () => puzzle.secondsUntilNextVerify ?? null,
   );
-  const [shakingPositions, setShakingPositions] = useState<ReadonlySet<string>>(() => new Set());
+  const [wrongPositions, setWrongPositions] = useState<ReadonlySet<string>>(() => new Set());
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Display-only ticker; the server stays source of truth for the cooldown gate itself.
@@ -49,14 +50,15 @@ export function useGridVerification(
   const lockedRef = useRef(lockedPositions);
   lockedRef.current = lockedPositions;
   const onCorrectRef = useRef(onCorrect);
+  const onVerdictRef = useRef(onVerdict);
   const soundPlayerRef = useRef(soundPlayer);
   useEffect(() => {
     onCorrectRef.current = onCorrect;
+    onVerdictRef.current = onVerdict;
     soundPlayerRef.current = soundPlayer;
-  }, [onCorrect, soundPlayer]);
+  }, [onCorrect, onVerdict, soundPlayer]);
 
   const requestSeqRef = useRef(0);
-  const shakeTimersRef = useRef<number[]>([]);
 
   // On a phone the error stands in place of the title and the time, which must come back.
   useEffect(() => {
@@ -65,38 +67,19 @@ export function useGridVerification(
     return () => window.clearTimeout(id);
   }, [errorMessage]);
 
-  const clearShakeTimers = useCallback(() => {
-    for (const id of shakeTimersRef.current) window.clearTimeout(id);
-    shakeTimersRef.current = [];
-  }, []);
-
   // Reset on puzzle change; re-seed from the new puzzle's server cooldown.
   useEffect(() => {
     setPending(false);
     setServerSeconds(puzzle.secondsUntilNextVerify ?? null);
-    setShakingPositions(new Set());
+    setWrongPositions(new Set());
     setErrorMessage(null);
     requestSeqRef.current += 1;
-    clearShakeTimers();
-  }, [puzzle.id, puzzle.secondsUntilNextVerify, clearShakeTimers]);
+  }, [puzzle.id, puzzle.secondsUntilNextVerify]);
 
-  useEffect(() => () => clearShakeTimers(), [clearShakeTimers]);
-
-  // Strip a shaking cell the moment it locks via a separate path (e.g. a fresh word completed while the shake lingers).
-  useEffect(() => {
-    setShakingPositions((prev) => {
-      if (prev.size === 0) return prev;
-      let changed = false;
-      const next = new Set(prev);
-      for (const k of prev) {
-        if (lockedPositions.has(k)) {
-          next.delete(k);
-          changed = true;
-        }
-      }
-      return changed ? next : prev;
-    });
-  }, [lockedPositions]);
+  const noteRewritten = useCallback((row: number, col: number) => {
+    const key = posKey(row, col);
+    setWrongPositions((prev) => (prev.has(key) ? new Set([...prev].filter((k) => k !== key)) : prev));
+  }, []);
 
   const verify = useCallback(() => {
     if (pending || (liveSecondsRef.current ?? 0) > 0) return;
@@ -113,7 +96,10 @@ export function useGridVerification(
       if (!normalized) continue;
       cells.push({ row: cell.position.row, column: cell.position.col, letter: normalized });
     }
-    if (cells.length === 0) return;
+    if (cells.length === 0) {
+      onVerdictRef.current?.({ right: 0, wrong: 0 });
+      return;
+    }
 
     const seq = ++requestSeqRef.current;
     setPending(true);
@@ -124,7 +110,7 @@ export function useGridVerification(
         if (seq !== requestSeqRef.current) return;
         setServerSeconds(result.secondsUntilNextVerify);
 
-        // Reading-order sweep: correct → rising tick + drop, wrong → thud + shake, each at its position.
+        // Reading-order sound: correct → rising tick, wrong → thud, each at its position.
         const ordered = [...result.cells].sort((a, b) => a.row - b.row || a.column - b.column);
         const verdicts = ordered.map((c) => c.correct);
         const correct = ordered.filter((c) => c.correct).map((c) => ({ row: c.row, column: c.column }));
@@ -135,33 +121,9 @@ export function useGridVerification(
           soundPlayerRef.current.playVerifySweep(verdicts);
         }
 
+        onVerdictRef.current?.({ right: correct.length, wrong: ordered.length - correct.length });
+        setWrongPositions(new Set(ordered.filter((c) => !c.correct).map((c) => posKey(c.row, c.column))));
         if (correct.length > 0) onCorrectRef.current(correct);
-
-        // Stagger each wrong cell's shake to where it sits in the sweep, matching the audio thuds.
-        clearShakeTimers();
-        const delays = solvePulseCellDelaysMs(ordered.length);
-        let maxDelay = 0;
-        let anyWrong = false;
-        ordered.forEach((c, i) => {
-          if (c.correct) return;
-          anyWrong = true;
-          const key = posKey(c.row, c.column);
-          maxDelay = Math.max(maxDelay, delays[i]);
-          shakeTimersRef.current.push(
-            window.setTimeout(() => {
-              setShakingPositions((prev) => {
-                const next = new Set(prev);
-                next.add(key);
-                return next;
-              });
-            }, delays[i]),
-          );
-        });
-        if (anyWrong) {
-          shakeTimersRef.current.push(
-            window.setTimeout(() => setShakingPositions(new Set()), maxDelay + SHAKE_MS),
-          );
-        }
       })
       .catch((err: unknown) => {
         if (seq !== requestSeqRef.current) return;
@@ -182,7 +144,7 @@ export function useGridVerification(
         if (seq !== requestSeqRef.current) return;
         setPending(false);
       });
-  }, [pending, puzzle, solver, clearShakeTimers, suppressWordCueRef]);
+  }, [pending, puzzle, solver, suppressWordCueRef]);
 
-  return { pending, secondsUntilNextVerify, shakingPositions, errorMessage, verify };
+  return { pending, secondsUntilNextVerify, wrongPositions, noteRewritten, errorMessage, verify };
 }
