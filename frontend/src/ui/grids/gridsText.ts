@@ -1,23 +1,9 @@
 import { t } from '@/ui/i18n';
-import { longDateFr, monthLabelFr, monthOf } from '@/ui/v2/dailyCalendarModel';
+import { longDateFr, monthLabelFr } from '@/ui/v2/dailyCalendarModel';
 
 const DAY_MS = 86_400_000;
-const NO_BREAK = '\u00a0';
-const format = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', ...options });
-const SHORT_WEEKDAY = format({ weekday: 'short' });
-const SHORT_MONTH = format({ month: 'short' });
 
 const atMidnight = (iso: string): Date => new Date(`${iso}T00:00:00Z`);
-const capital = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
-const dayNumber = (date: Date): string => (date.getUTCDate() === 1 ? '1er' : String(date.getUTCDate()));
-
-/** "Sam. 26" within the month of today, "30 nov." before it. */
-export function shortDay(iso: string, todayIso: string): string {
-  const date = atMidnight(iso);
-  return monthOf(iso) === monthOf(todayIso)
-    ? `${capital(SHORT_WEEKDAY.format(date))}${NO_BREAK}${dayNumber(date)}`
-    : `${dayNumber(date)}${NO_BREAK}${SHORT_MONTH.format(date)}`;
-}
 
 /** "Samedi 26 décembre", with the year once it is not this one. */
 export function fullDay(iso: string, todayIso: string): string {

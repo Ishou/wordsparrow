@@ -57,7 +57,7 @@ export function DailyGridScreen({ date, today, puzzle }: DailyGridScreenProps) {
   const previous = shiftIsoDate(date, -1);
   const next = shiftIsoDate(date, 1);
   return (
-    <AppShell variant="flow" topBar={<BackHeader to="/grilles" />} backTo="/grilles">
+    <AppShell variant="flow" topBar={<BackHeader to="/" />} backTo="/">
       <article className={stack}>
         <header>
           <h1 className={title}>{t('v2.dailyGrid.title', { date: fullDateFr(date) })}</h1>

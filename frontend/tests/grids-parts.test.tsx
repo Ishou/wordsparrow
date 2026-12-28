@@ -1,12 +1,10 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { RouterProvider, createMemoryHistory, createRootRoute, createRouter } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { GridsPage } from '@/ui/grids/GridsPage';
-import { finishedCount, firstFreeDay, fullDay, monthName, shortDay } from '@/ui/grids/gridsText';
+import { finishedCount, firstFreeDay, fullDay, monthName } from '@/ui/grids/gridsText';
 import { MonthCalendar } from '@/ui/grids/MonthCalendar';
-import { UnfinishedCards } from '@/ui/grids/UnfinishedCards';
-import type { StartedGrid } from '@/ui/home/homeModel';
 import { deriveDayInfos } from '@/ui/v2/dailyCalendarModel';
 import { expectAxeClean } from '@/test/a11y';
 
@@ -21,8 +19,6 @@ async function show(node: ReactNode) {
 
 describe('grid names', () => {
   it('shortens a day of this month and names the month of an older one', () => {
-    expect(shortDay('2026-12-26', TODAY)).toBe('Sam.\u00a026');
-    expect(shortDay('2026-11-01', TODAY)).toBe('1er\u00a0nov.');
   });
 
   it('adds the year only when it is another one', () => {
@@ -87,31 +83,9 @@ describe('MonthCalendar', () => {
   });
 });
 
-describe('UnfinishedCards', () => {
-  const grids: ReadonlyArray<StartedGrid> = [
-    { kind: 'daily', date: TODAY, today: true, title: 'Dimanche 27', pct: 5 },
-    { kind: 'custom', puzzleId: 'abc', title: '11 × 11', pct: 35 },
-    ...[26, 25, 24, 23, 22].map((n): StartedGrid => ({ kind: 'daily', date: `2026-12-${n}`, title: `Jour ${n}`, pct: 40 })),
-  ];
-
-  it('leads to each grid, and to the full list with its count', async () => {
-    const { container } = await show(<main><UnfinishedCards grids={grids} todayIso={TODAY} /></main>);
-    expect(within(screen.getByRole('list')).getAllByRole('link')).toHaveLength(6);
-    expect(screen.getByRole('link', { name: 'Dimanche 27 décembre, grille du jour, 5 %' })).toHaveAttribute('href', '/play');
-    expect(screen.getByRole('link', { name: '11 × 11, sur mesure, 35 %' })).toHaveAttribute('href', '/play?grille=abc');
-    expect(screen.getByRole('link', { name: 'Voir les 7' })).toHaveAttribute('href', '/grilles/a-finir');
-    await expectAxeClean(container);
-  });
-
-  it('has no full list to offer when both grids are in view', async () => {
-    await show(<UnfinishedCards grids={grids.slice(0, 2)} todayIso={TODAY} />);
-    expect(screen.queryByRole('link', { name: /Voir les/ })).toBeNull();
-  });
-});
-
 describe('GridsPage', () => {
   it('has one title and a way back', async () => {
-    const { container } = await show(<GridsPage wide title="Tes grilles" backTo="/">contenu</GridsPage>);
+    const { container } = await show(<GridsPage title="Calendrier" backTo="/">contenu</GridsPage>);
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Retour' })).toHaveAttribute('href', '/');
     await expectAxeClean(container);

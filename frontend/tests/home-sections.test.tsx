@@ -43,7 +43,7 @@ describe('skyText', () => {
     ['another daily to finish', { today: done, action: { kind: 'finish-other', grid: daily(25) } }, 'Finir jour 25', '/play?date=2026-12-25'],
     ['a custom grid to finish', { today: done, action: { kind: 'finish-other', grid: { kind: 'custom', puzzleId: 'p1', title: '11 × 11', pct: 10 } } }, 'Finir 11 × 11', '/play?grille=p1'],
     ['a missed day', { today: done, action: none, catchUp: [missed(24)] }, 'Jouer jour 24', '/play?date=2026-12-24'],
-    ['nothing left', { today: done, action: none }, 'Voir mes grilles', '/grilles'],
+    ['nothing left', { today: done, action: none }, 'Voir le calendrier', '/grilles'],
   ])('opens %s', async (_, over, name, href) => {
     await show(skyText(model(over), EVENING).action);
     expect(screen.getByRole('link', { name })).toHaveAttribute('href', href);

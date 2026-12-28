@@ -10,24 +10,17 @@ import { GrillesEmptyState } from '@/ui/v2/GrillesEmptyState';
 import { usePrefetchDailies } from '@/ui/v2/usePrefetchDailies';
 import { GameActions } from './GameActions';
 import { GameRow, gameList } from './GameRow';
-import { GamesCard } from './GamesCard';
 import { gameName, sortGames } from './gamesModel';
 import { GridsPage } from './GridsPage';
 import { sectionTitle } from './gridsStyles';
 import { fullDay } from './gridsText';
 import { MonthCalendar, MonthCalendarLoading } from './MonthCalendar';
 import { NewGameButtons } from './NewGameButtons';
-import { UnfinishedCards } from './UnfinishedCards';
-import { useGames, type Games, type GamesDeps } from './useGames';
+import { useGames, type GamesDeps } from './useGames';
 import { useGridLists, type GridLists, type GridListsDeps } from './useGridLists';
 
 export type GridsView = 'calendrier' | 'a-finir' | 'multijoueur';
 
-const layout = css({ display: 'flex', flexDirection: 'column', gap: '24px', lg: { display: 'grid', gridTemplateColumns: 'minmax(0, 560fr) minmax(0, 452fr)', gap: '18px 28px', alignItems: 'start' } });
-// A phone shows the grids to finish first; a computer has them beside the calendar.
-const calendarSlot = css({ minWidth: 0, order: 2, lg: { order: 0, gridRow: '1 / span 3' } });
-const unfinishedSlot = css({ minWidth: 0, order: 1 });
-const gamesSlot = css({ minWidth: 0, order: 3 });
 const message = css({ margin: '12px 0 0', fontSize: '15px', fontWeight: 'bold', lineHeight: '21px' });
 const cards = css({ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '12px', lg: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '14px' } });
 const sections = css({ display: 'flex', flexDirection: 'column', gap: '24px' });
@@ -36,35 +29,28 @@ const kept = css({ margin: '10px 4px 0', fontSize: '13px', fontWeight: 'bold' })
 
 interface CalendarProps {
   readonly lists: GridLists;
-  readonly games?: Games;
   readonly month: string;
   readonly onBrowse: (month: string) => void;
 }
 
-function CalendarView({ lists, games, month, onBrowse }: CalendarProps) {
-  const { todayIso, infos, earliestMonth, started, archiveLoading } = lists;
+function CalendarView({ lists, month, onBrowse }: CalendarProps) {
+  const { todayIso, infos, earliestMonth, archiveLoading } = lists;
   const [offerOpen, setOfferOpen] = useState(false);
   const currentMonth = monthOf(todayIso);
   const known = infos.size > 0;
   return (
-    <GridsPage wide title={t('grids.title')} backTo="/">
-      <div className={layout}>
-        <div className={calendarSlot}>
-          {!known && archiveLoading ? <MonthCalendarLoading /> : (
-            <MonthCalendar
-              month={month}
-              todayIso={todayIso}
-              infos={infos}
-              onPrev={month > earliestMonth ? () => onBrowse(prevMonth(month)) : undefined}
-              onNext={month < currentMonth ? () => onBrowse(nextMonth(month)) : undefined}
-              onLocked={() => setOfferOpen(true)}
-            />
-          )}
-          {!known && !archiveLoading ? <p role="status" className={message}>{t('grids.unavailable')}</p> : null}
-        </div>
-        {started.length > 0 ? <div className={unfinishedSlot}><UnfinishedCards grids={started} todayIso={todayIso} /></div> : null}
-        {games ? <div className={gamesSlot}><GamesCard games={games} /></div> : null}
-      </div>
+    <GridsPage title={t('grids.title')} backTo="/">
+      {!known && archiveLoading ? <MonthCalendarLoading /> : (
+        <MonthCalendar
+          month={month}
+          todayIso={todayIso}
+          infos={infos}
+          onPrev={month > earliestMonth ? () => onBrowse(prevMonth(month)) : undefined}
+          onNext={month < currentMonth ? () => onBrowse(nextMonth(month)) : undefined}
+          onLocked={() => setOfferOpen(true)}
+        />
+      )}
+      {!known && !archiveLoading ? <p role="status" className={message}>{t('grids.unavailable')}</p> : null}
       <AbonnementSheet open={offerOpen} context="grid" onClose={() => setOfferOpen(false)} />
     </GridsPage>
   );
@@ -81,7 +67,7 @@ function ListLoading({ label }: { readonly label: string }) {
 function UnfinishedView({ lists: { started, startedLoading, todayIso } }: { readonly lists: GridLists }) {
   const navigate = useNavigate();
   return (
-    <GridsPage title={t('home.list.started')} backTo="/grilles">
+    <GridsPage title={t('home.list.started')} backTo="/">
       {started.length > 0 ? (
         <ul className={cards}>
           {started.map((grid) => (
@@ -103,9 +89,10 @@ function UnfinishedView({ lists: { started, startedLoading, todayIso } }: { read
   );
 }
 
-function GamesView({ games }: { readonly games: Games }) {
-  const { current, finished } = sortGames(games.list);
+function GamesView(deps: GamesDeps) {
+  const games = useGames(deps);
   const now = new Date();
+  const { current, finished } = sortGames(games.list, now);
   const section = (title: string, list: typeof current) => (list.length === 0 ? null : (
     <section>
       <h2 className={sectionTitle}>{title}</h2>
@@ -119,10 +106,10 @@ function GamesView({ games }: { readonly games: Games }) {
     </section>
   ));
   return (
-    <GridsPage title={t('home.modes.multi')} backTo="/grilles">
+    <GridsPage title={t('home.games.title')} backTo="/">
       <div className={sections}>
         <NewGameButtons {...games.newGame} />
-        {games.list.length > 0 ? (
+        {current.length + finished.length > 0 ? (
           <>
             {section(t('grids.games.current'), current)}
             {section(t('grids.games.finished'), finished)}
@@ -130,25 +117,16 @@ function GamesView({ games }: { readonly games: Games }) {
           </>
         ) : games.loading ? <ListLoading label={t('v2.grilles.plusieurs.loading')} /> : <p className={message}>{t('grids.games.intro')}</p>}
       </div>
+      {games.dialogs}
     </GridsPage>
   );
-}
-
-function View({ view, ...calendar }: CalendarProps & { readonly view: GridsView }) {
-  if (view === 'a-finir') return <UnfinishedView lists={calendar.lists} />;
-  return view === 'multijoueur' && calendar.games ? <GamesView games={calendar.games} /> : <CalendarView {...calendar} />;
-}
-
-function WithGames({ deps, ...props }: Omit<CalendarProps, 'games'> & { readonly view: GridsView; readonly deps: Omit<GamesDeps, 'refreshKey'> }) {
-  const games = useGames({ ...deps, refreshKey: props.view });
-  return <><View {...props} games={games} />{games.dialogs}</>;
 }
 
 export interface GridsScreenProps {
   readonly view: GridsView;
   readonly lists: GridListsDeps;
   /** Absent when multiplayer is off (ADR-0018 §10). */
-  readonly multiplayer?: Omit<GamesDeps, 'refreshKey'>;
+  readonly multiplayer?: GamesDeps;
 }
 
 /** The three pages of the player's grids; one screen, so that their lists are read once. */
@@ -160,6 +138,7 @@ export function GridsScreen({ view, lists: deps, multiplayer }: GridsScreenProps
   const month = browsed ?? monthOf(todayIso);
   const prefetchDates = useMemo(() => derivePrefetchDates(infos, month), [infos, month]);
   usePrefetchDailies(deps.puzzleRepository, prefetchDates);
-  const props = { view, lists, month, onBrowse: setBrowsed };
-  return multiplayer ? <WithGames {...props} deps={multiplayer} /> : <View {...props} />;
+  if (view === 'a-finir') return <UnfinishedView lists={lists} />;
+  if (view === 'multijoueur' && multiplayer) return <GamesView {...multiplayer} />;
+  return <CalendarView lists={lists} month={month} onBrowse={setBrowsed} />;
 }

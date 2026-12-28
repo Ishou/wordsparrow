@@ -11,9 +11,7 @@ import { expectAxeClean } from '@/test/a11y';
 import { Toast, ToastProvider } from '@/ui/components/primitives';
 import { GameActions } from '@/ui/grids/GameActions';
 import { GameRow } from '@/ui/grids/GameRow';
-import { GamesCard } from '@/ui/grids/GamesCard';
 import { gameDay, gameDetail, gameName, sortGames } from '@/ui/grids/gamesModel';
-import type { Games } from '@/ui/grids/useGames';
 import { shareOrCopyInviteUrl } from '@/ui/lib/shareInvite';
 
 const NOW = new Date('2026-12-28T15:00:00');
@@ -45,16 +43,6 @@ function show(node: ReactNode) {
   return { router, view: render(<RouterProvider router={router as never} />) };
 }
 
-const games = (over: Partial<Games> = {}): Games => ({
-  list: [],
-  loading: false,
-  newGame: { onCreate: vi.fn(), pending: false, locked: false },
-  claim: vi.fn(),
-  leave: vi.fn(async () => {}),
-  dialogs: null,
-  ...over,
-});
-
 beforeEach(() => vi.setSystemTime(NOW));
 afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); });
 
@@ -82,7 +70,7 @@ describe('the name and detail of a game', () => {
     expect(gameDetail(game(), NOW)).toBe('24 %, hier');
     expect(gameDetail(game({ ownerless: true }), NOW)).toBe('24 %, sans hôte');
     expect(gameDetail(game({ state: 'WAITING' }), NOW)).toBe('pas encore lancée, hier');
-    expect(gameDetail(game({ state: 'COMPLETED' }), NOW)).toBe('hier');
+    expect(gameDetail(game({ state: 'COMPLETED' }), NOW)).toBe('finie, hier');
     expect(gameDetail(game({ progress: { solvedCells: 0, totalCells: 0 } }), NOW)).toBe('0 %, hier');
   });
 
@@ -90,7 +78,14 @@ describe('the name and detail of a game', () => {
     const older = game({ lastActivityAt: at('12-20') });
     const latest = game();
     const done = game({ state: 'COMPLETED' });
-    expect(sortGames([done, older, latest])).toEqual({ current: [latest, older], finished: [done] });
+    expect(sortGames([done, older, latest], NOW)).toEqual({ current: [latest, older], finished: [done] });
+  });
+
+  it('drops a finished game after seven days, never one under way', () => {
+    const recent = game({ state: 'COMPLETED', lastActivityAt: at('12-22') });
+    const old = game({ state: 'COMPLETED', lastActivityAt: at('12-20') });
+    const paused = game({ lastActivityAt: at('06-28') });
+    expect(sortGames([recent, old, paused], NOW)).toEqual({ current: [paused], finished: [recent] });
   });
 });
 
@@ -168,34 +163,5 @@ describe('GameActions', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Avec Léa : inviter ou quitter' }));
     await screen.findByRole('menuitem', { name: 'Quitter' });
     expect(screen.queryByRole('menuitem', { name: 'Inviter' })).toBeNull();
-  });
-});
-
-describe('GamesCard', () => {
-  const many = (n: number) => Array.from({ length: n }, (_, i) => game({ id: `game${i}` as LobbyId }));
-
-  it.each([[3, null], [4, 'Voir l’autre partie'], [6, 'Voir les 3 autres']])('shows three of %i games and counts the others', async (n, more) => {
-    const { view } = show(<GamesCard games={games({ list: many(n) })} />);
-    expect(await screen.findAllByRole('listitem')).toHaveLength(3);
-    if (more) expect(screen.getByRole('link', { name: more })).toHaveAttribute('href', '/grilles/multijoueur');
-    else expect(screen.queryByText(/^Voir/)).toBeNull();
-    await expectAxeClean(view.container);
-  });
-
-  it('invites to a first game once it is known that there is none', async () => {
-    const { view } = show(<GamesCard games={games({ loading: true })} />);
-    await screen.findByRole('heading', { name: 'À plusieurs' });
-    expect(screen.queryByRole('button')).toBeNull();
-    view.unmount();
-    const answered = games();
-    show(<GamesCard games={answered} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Nouvelle partie' }));
-    expect(answered.newGame.onCreate).toHaveBeenCalled();
-    expect(screen.getByRole('link', { name: 'Rejoindre' })).toHaveAttribute('href', '/join');
-  });
-
-  it('says when the one free game is taken', async () => {
-    show(<GamesCard games={games({ list: many(1), newGame: { onCreate: vi.fn(), pending: false, locked: true } })} />);
-    expect(await screen.findByRole('button', { name: 'Nouvelle partie, une seule à la fois sans abonnement' })).toBeInTheDocument();
   });
 });
