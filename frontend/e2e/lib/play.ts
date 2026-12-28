@@ -21,6 +21,10 @@ export async function openGrid(page: Page): Promise<void> {
 
 export const letters = (page: Page): Locator => page.getByRole('textbox', { name: /^Ligne \d+, colonne \d+$/ });
 export const letterAt = (page: Page, row: number, column: number): Locator => page.getByRole('textbox', { name: `Ligne ${row}, colonne ${column}`, exact: true });
+export const clueCard = (page: Page): Locator => page.getByRole('group', { name: 'Définition', exact: true });
+/** The one button that goes close to the cell in hand, then back to the whole grid. */
+export const zoomIn = (page: Page): Promise<void> => page.getByRole('button', { name: 'Voir la grille de près' }).click();
+export const zoomOut = (page: Page): Promise<void> => page.getByRole('button', { name: 'Voir toute la grille' }).click();
 export const key = (page: Page, label: string): Locator => page.getByRole('button', { name: label, exact: true });
 /** The letter itself lets clicks through to its cell. */
 export const tapCell = (cell: Locator): Promise<void> => cell.locator('..').click();
