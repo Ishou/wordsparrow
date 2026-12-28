@@ -29,6 +29,12 @@ Use this when your task lives under `frontend/`. The conventions below are bindi
 | Package manager | pnpm 10 | Lockfile committed; no-new-deps unless justified in PR body |
 | Node version | ≥22 | Pinned in `package.json` engines |
 
+## Before touching a screen
+
+Read [`docs/design/personas.md`](../../../docs/design/personas.md), name the
+screen's main player, then look at it as each of the seven with
+`pnpm personas`.
+
 ## Hexagonal layers
 
 ```
