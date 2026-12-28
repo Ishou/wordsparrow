@@ -43,6 +43,22 @@ describe('useHomeModel', () => {
     expect(repo.listDailySummaries).toHaveBeenCalledTimes(1);
   });
 
+  it('shows what it last knew at once when the player comes back', async () => {
+    const repo = repository();
+    const store = createInMemorySoloEntriesStore();
+    const deps = { puzzleRepository: repo, soloEntriesStore: store };
+    const first = renderHook(() => useHomeModel(deps));
+    await waitFor(() => expect(first.result.current.today).toEqual({ status: 'none' }));
+    await waitFor(() => expect(first.result.current.listsLoading).toBe(false));
+    first.unmount();
+
+    const { result } = renderHook(() => useHomeModel(deps));
+    expect(result.current.today).toEqual({ status: 'none' });
+    expect(result.current.listsLoading).toBe(false);
+    expect(result.current.catchUp).toHaveLength(2);
+    await act(async () => {});
+  });
+
   it('moves to an unfinished grid when a sync brings today solved', async () => {
     const repo = repository();
     const store = createInMemorySoloEntriesStore();

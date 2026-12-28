@@ -49,6 +49,10 @@ export interface HomeModel {
 
 type DailyAnswer = { readonly iso: string; readonly result: Puzzle | 'unavailable' | 'error' };
 
+// Survives unmounts, so that coming back to the home shows today's state at once.
+const lastDailies = new WeakMap<PuzzleRepository, DailyAnswer>();
+const lastDailyOf = (repository: PuzzleRepository, iso: string) => (lastDailies.get(repository)?.iso === iso ? lastDailies.get(repository) : undefined);
+
 function useMinuteClock(): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -72,7 +76,7 @@ export function useHomeModel({ puzzleRepository, soloEntriesStore, customPuzzles
   const authStatus = useOptionalAuth()?.state.status ?? 'anon';
   const progressRevision = useProgressRevision(progressSyncService);
 
-  const [answer, setAnswer] = useState<DailyAnswer | null>(null);
+  const [answer, setAnswer] = useState<DailyAnswer | null>(() => lastDailyOf(puzzleRepository, todayIso) ?? null);
   const [attempt, setAttempt] = useState(0);
   const retryToday = useCallback(() => {
     setAnswer(null);
@@ -83,7 +87,14 @@ export function useHomeModel({ puzzleRepository, soloEntriesStore, customPuzzles
     const settle = (result: DailyAnswer['result']) => {
       if (!cancelled) setAnswer({ iso: todayIso, result });
     };
-    puzzleRepository.fetchDaily().then((puzzle) => settle(puzzle ?? 'unavailable'), () => settle('error'));
+    puzzleRepository.fetchDaily().then(
+      (puzzle) => {
+        if (puzzle) lastDailies.set(puzzleRepository, { iso: todayIso, result: puzzle });
+        settle(puzzle ?? 'unavailable');
+      },
+      // A failed refresh leaves the grid already shown.
+      () => { if (!lastDailyOf(puzzleRepository, todayIso)) settle('error'); },
+    );
     return () => {
       cancelled = true;
     };
