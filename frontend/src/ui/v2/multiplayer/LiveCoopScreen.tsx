@@ -15,6 +15,7 @@ import { CELL, GAP, posKey } from '@/ui/components/grid/playLayout';
 import { PuzzleBoard, type PuzzleBoardHandle } from '@/ui/components/grid/PuzzleBoard';
 import { useAdvanceOnValidation } from '@/ui/components/grid/useAdvanceOnValidation';
 import type { BoardView } from '@/ui/play/PanZoom';
+import { useTypingAhead, type NoteRefused } from '@/ui/components/grid/useTypingAhead';
 import { useGridSounds } from '@/ui/play/useGridSounds';
 import { clueCard } from '@/ui/play/clueCardModel';
 import { foundBy } from '@/ui/play/foundBy';
@@ -156,14 +157,17 @@ export function LiveCoopScreen({
     [onCellChange, noteLocalFill],
   );
 
-  const nav = useGridNavigation(puzzle, {
+  const skipFilled = useCallback(() => skipFilledStore?.load() ?? true, [skipFilledStore]);
+  const grid = useGridNavigation(puzzle, {
     onCellChange: isCompleted ? undefined : handleLocalCellChange,
     onFocusChange: isCompleted ? undefined : onLocalFocusChange,
     // Suppress the hook's keyboard-avoidance auto-scroll — the board keeps the cell in hand in view itself.
     getZoomScale: () => 2,
     isCellValidated: (row, col) => validatedRef.current.has(posKey(row, col)),
-    skipFilledOnAdvance: () => skipFilledStore?.load() ?? true,
+    skipFilledOnAdvance: skipFilled,
   });
+  const refusedRef = useRef<NoteRefused>(() => {});
+  const nav = useTypingAhead(grid, { enabled: !isCompleted, skipFilled, refusedRef });
 
   // Inbound remote writes land directly on the uncontrolled inputs (ADR-0002 §4), never re-emitting onCellChange.
   const { applyRemoteCellUpdate } = nav;
@@ -185,7 +189,10 @@ export function LiveCoopScreen({
       if (event.type === 'cellUpdated') {
         if (event.sessionId === sessionId) unconfirmedLocalWritesRef.current.delete(posKey(event.row, event.column));
         applyRemoteCellUpdate(event.row, event.column, event.letter);
-      } else if (event.type === 'wordRejected') noteServerReject(event.positions);
+      } else if (event.type === 'wordRejected') {
+        noteServerReject(event.positions);
+        refusedRef.current(event.positions);
+      }
     });
     return unsubscribe;
   }, [subscribeToRemoteCellUpdates, applyRemoteCellUpdate, noteServerReject, sessionId]);
@@ -242,7 +249,7 @@ export function LiveCoopScreen({
 
   const clue = nav.currentClue;
   // Shared focus-advance firewall: a server `wordLocked` advances the cursor to the next word, same as solo.
-  const advance = useAdvanceOnValidation({ puzzle, nav, validatedPositions, currentClue: clue, completed: isCompleted, ownLocks });
+  const advance = useAdvanceOnValidation({ puzzle, nav: grid, validatedPositions, currentClue: clue, completed: isCompleted, ownLocks });
   const orderedClues = useMemo(() => orderClues(puzzle), [puzzle]);
   // Clue ordinal among all across-then-down clues — drives the rail counter, same as solo PlayScreen.
   const clueOrdinal = useMemo(() => {
