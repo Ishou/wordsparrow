@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { Dialog } from '@ark-ui/react/dialog';
-import { Portal } from '@ark-ui/react/portal';
 import { css } from 'styled-system/css';
 import { t } from '@/ui/i18n';
+import { Sheet } from '@/ui/page/Sheet';
 import { useToast } from '@/ui/components/primitives';
 import { applyBlocklist, markSignalementHandled, previewBlocklist, SurveyDecisionFailed } from '@/application/correction';
 import type { BlocklistPreview, CorrectionClient } from '@/application/correction';
@@ -31,26 +30,6 @@ const trigger = css({
 });
 const triggerHint = css({ fontSize: '12px', color: 'ws.khaki', fontStyle: 'italic', alignSelf: 'center' });
 
-const scrim = css({ position: 'fixed', inset: 0, zIndex: 1000, bg: 'ws.scrim', animation: 'wsFade 180ms ease-out' });
-const positioner = css({ position: 'fixed', inset: 0, zIndex: 1001, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', lg: { alignItems: 'center' } });
-const sheet = css({
-  width: '100%',
-  maxWidth: '460px',
-  maxHeight: '90dvh',
-  overflowY: 'auto',
-  bg: 'ws.card',
-  borderTopLeftRadius: '22px',
-  borderTopRightRadius: '22px',
-  padding: '18px 18px calc(20px + env(safe-area-inset-bottom))',
-  boxShadow: '0 -8px 30px rgba(20,40,34,0.22)',
-  fontFamily: 'wsUi',
-  animation: 'wsSheetUp 260ms cubic-bezier(0.32,0.72,0,1)',
-  outline: 'none',
-  lg: { borderRadius: '22px', animation: 'wsFade 150ms ease-out' },
-});
-const grab = css({ display: 'block', width: '42px', height: '5px', borderRadius: '999px', bg: 'ws.hairline', margin: '0 auto 14px', lg: { display: 'none' } });
-const title = css({ fontFamily: 'wsDisplay', fontWeight: 'semibold', fontSize: '19px', color: 'ws.jadeInk', margin: '0 0 4px' });
-const wordEcho = css({ fontSize: '13px', color: 'ws.khaki', margin: '0 0 14px', lineHeight: '1.4', fontWeight: 'bold' });
 const warning = css({ fontSize: '13px', color: 'errorText', margin: '0 0 12px', lineHeight: '1.5' });
 const countsText = css({ fontSize: '14px', color: 'ws.jadeInk', margin: '0 0 14px', lineHeight: '1.5' });
 const previewMuted = css({ fontSize: '13px', color: 'ws.khaki', margin: '0 0 14px', lineHeight: '1.5' });
@@ -180,75 +159,66 @@ export function BlocklistWordDialog({
       </button>
       {!target ? <span id={hintId} className={triggerHint}>{t('blocklist.trigger.needWord')}</span> : null}
 
-      <Dialog.Root open={open} onOpenChange={(d) => onOpenChange(d.open)} modal closeOnInteractOutside closeOnEscape preventScroll>
-        <Portal>
-          <Dialog.Backdrop className={scrim} />
-          <Dialog.Positioner className={positioner}>
-            <Dialog.Content className={sheet} data-testid="blocklist-sheet">
-              <span aria-hidden="true" className={grab} />
-              <Dialog.Title className={title}>{t('blocklist.title')}</Dialog.Title>
-              <Dialog.Description className={wordEcho}>{target}</Dialog.Description>
-
-              {settled ? (
-                <>
-                  {progress?.backfillStatus === 'failed' ? (
-                    <p className={rejected} role="status">{t('blocklist.progress.failed')}</p>
-                  ) : progress?.backfillStatus === 'done' ? (
-                    <p className={doneText} role="status">{t('blocklist.progress.done', { patched: progress.gridsPatched })}</p>
-                  ) : progress && progress.gridsMatched !== null ? (
-                    <p className={progressText}>
-                      {t('blocklist.progress.running', { patched: progress.gridsPatched, matched: progress.gridsMatched })}
-                    </p>
-                  ) : (
-                    <p className={progressText}>{t('blocklist.progress.pending')}</p>
-                  )}
-                  <div className={actions}>
-                    <button type="button" className={cancelBtn} onClick={() => onOpenChange(false)}>{t('blocklist.close')}</button>
-                  </div>
-                </>
+      <Sheet open={open} onClose={() => onOpenChange(false)} title={t('blocklist.title')} description={target} testId="blocklist-sheet">
+        <div>
+          {settled ? (
+            <>
+              {progress?.backfillStatus === 'failed' ? (
+                <p className={rejected} role="status">{t('blocklist.progress.failed')}</p>
+              ) : progress?.backfillStatus === 'done' ? (
+                <p className={doneText} role="status">{t('blocklist.progress.done', { patched: progress.gridsPatched })}</p>
+              ) : progress && progress.gridsMatched !== null ? (
+                <p className={progressText}>
+                  {t('blocklist.progress.running', { patched: progress.gridsPatched, matched: progress.gridsMatched })}
+                </p>
               ) : (
-                <>
-                  <p className={warning}>{t('blocklist.warning')}</p>
-
-                  {previewError ? (
-                    <p className={rejected} role="alert">{t('blocklist.preview.error')}</p>
-                  ) : preview === null ? (
-                    <p className={previewMuted} role="status">{t('blocklist.preview.loading')}</p>
-                  ) : (
-                    <p className={countsText}>
-                      {t('blocklist.preview.counts', { dailies: preview.affectedDailies, solo: preview.affectedSolo })}
-                    </p>
-                  )}
-
-                  <div>
-                    <label className={fieldLabel} htmlFor={inputId}>{t('blocklist.confirm.label', { word: target ?? '' })}</label>
-                    <input
-                      id={inputId}
-                      className={textField}
-                      type="text"
-                      value={typed}
-                      placeholder={t('blocklist.confirm.placeholder')}
-                      autoComplete="off"
-                      onChange={(e) => setTyped(e.currentTarget.value)}
-                    />
-                  </div>
-
-                  {decisionFailed ? <p className={rejected} role="alert">{t('blocklist.retryNotice')}</p> : null}
-
-                  <div className={actions}>
-                    <button type="button" className={cancelBtn} onClick={() => onOpenChange(false)}>{t('blocklist.cancel')}</button>
-                    {decisionFailed ? (
-                      <button type="button" className={dangerBtn} onClick={() => void retryDecision()} disabled={submitting}>{t('blocklist.retry')}</button>
-                    ) : (
-                      <button type="button" className={dangerBtn} onClick={() => void submit()} disabled={!canSubmit}>{t('blocklist.submit')}</button>
-                    )}
-                  </div>
-                </>
+                <p className={progressText}>{t('blocklist.progress.pending')}</p>
               )}
-            </Dialog.Content>
-          </Dialog.Positioner>
-        </Portal>
-      </Dialog.Root>
+              <div className={actions}>
+                <button type="button" className={cancelBtn} onClick={() => onOpenChange(false)}>{t('blocklist.close')}</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className={warning}>{t('blocklist.warning')}</p>
+
+              {previewError ? (
+                <p className={rejected} role="alert">{t('blocklist.preview.error')}</p>
+              ) : preview === null ? (
+                <p className={previewMuted} role="status">{t('blocklist.preview.loading')}</p>
+              ) : (
+                <p className={countsText}>
+                  {t('blocklist.preview.counts', { dailies: preview.affectedDailies, solo: preview.affectedSolo })}
+                </p>
+              )}
+
+              <div>
+                <label className={fieldLabel} htmlFor={inputId}>{t('blocklist.confirm.label', { word: target ?? '' })}</label>
+                <input
+                  id={inputId}
+                  className={textField}
+                  type="text"
+                  value={typed}
+                  placeholder={t('blocklist.confirm.placeholder')}
+                  autoComplete="off"
+                  onChange={(e) => setTyped(e.currentTarget.value)}
+                />
+              </div>
+
+              {decisionFailed ? <p className={rejected} role="alert">{t('blocklist.retryNotice')}</p> : null}
+
+              <div className={actions}>
+                <button type="button" className={cancelBtn} onClick={() => onOpenChange(false)}>{t('blocklist.cancel')}</button>
+                {decisionFailed ? (
+                  <button type="button" className={dangerBtn} onClick={() => void retryDecision()} disabled={submitting}>{t('blocklist.retry')}</button>
+                ) : (
+                  <button type="button" className={dangerBtn} onClick={() => void submit()} disabled={!canSubmit}>{t('blocklist.submit')}</button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </Sheet>
     </>
   );
 }
