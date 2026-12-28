@@ -203,7 +203,7 @@ Sizes are for a 56 px cell and scale with it:
 
 | Element | Rule |
 |---|---|
-| Space between cells | 2.5 px |
+| Space between cells | 2.5 px, half of the former 5 px: the room goes to the cells |
 | Clue text | centred, 13, 11.5 or 10 px; 9 px only when nothing else fits |
 | Broken word | only when the whole clue does not fit at 11.5 px |
 | Arrow | a thin stroke inside the first cell of the answer; clue cells carry none |
