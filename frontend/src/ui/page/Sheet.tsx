@@ -1,18 +1,34 @@
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 import { Dialog } from '@ark-ui/react/dialog';
 import { Portal } from '@ark-ui/react/portal';
 import { css, cx } from 'styled-system/css';
 import { pastWords } from './pageStyles';
+import { useSheetDrag } from './useSheetDrag';
 
-const scrim = css({ position: 'fixed', inset: 0, zIndex: 1000, bg: 'ws.scrim', animation: 'wsFade 180ms ease-out', '&[data-state="closed"]': { animation: 'wsFadeOut 180ms ease-out forwards' } });
+const scrim = css({
+  position: 'fixed', inset: 0, zIndex: 1000, bg: 'ws.scrim', opacity: 'var(--lit, 1)', transition: 'opacity {durations.passage} {easings.arrive}',
+  animation: 'wsFade token(durations.passage) token(easings.arrive)',
+  '&[data-state="closed"]': { transition: 'none', animation: 'wsFadeOut token(durations.passage) token(easings.part) forwards' },
+});
 const positioner = css({ position: 'fixed', inset: 0, zIndex: 1001, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', lg: { alignItems: 'center', padding: '24px' } });
 const sheet = css({
-  width: '100%', maxWidth: '520px', maxHeight: '100%', overflowY: 'auto', padding: '12px 22px calc(env(safe-area-inset-bottom) + 24px)', borderRadius: '28px 28px 0 0', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', outline: 'none',
-  animation: 'wsSheetUp 240ms cubic-bezier(0.32,0.72,0,1)', '&[data-state="closed"]': { animation: 'wsSheetDown 240ms cubic-bezier(0.32,0.72,0,1) forwards' },
-  lg: { maxWidth: '440px', padding: '26px', borderRadius: '28px', animation: 'wsFade 150ms ease-out', '&[data-state="closed"]': { animation: 'wsFadeOut 150ms ease-out forwards' } },
+  position: 'relative', display: 'flex', flexDirection: 'column', width: '100%', maxWidth: '520px', maxHeight: 'calc(100% - env(safe-area-inset-top))', borderRadius: '28px 28px 0 0', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', outline: 'none',
+  transform: 'translateY(var(--pull, 0px))', transition: 'transform {durations.passage} {easings.arrive}',
+  animation: 'wsSheetUp token(durations.passage) token(easings.arrive)',
+  '&[data-state="closed"]': { transition: 'none', animation: 'wsSheetDown token(durations.passage) token(easings.part) forwards' },
+  // Keeps the page hidden under a sheet pulled upwards.
+  _after: { content: '""', position: 'absolute', top: '100%', insetInline: 0, height: '40px', bg: 'inherit' },
+  lg: {
+    maxWidth: '440px', maxHeight: '100%', borderRadius: '28px', overflow: 'hidden', _after: { display: 'none' },
+    animation: 'wsFade token(durations.passage) token(easings.arrive)',
+    '&[data-state="closed"]': { animation: 'wsFadeOut token(durations.geste) token(easings.part) forwards' },
+  },
 });
+// `none` keeps the browser from taking the gesture for a scroll.
+const head = css({ flex: 'none', padding: '12px 22px 8px', touchAction: 'none', userSelect: 'none', cursor: 'grab', _active: { cursor: 'grabbing' }, lg: { padding: '26px 26px 8px', touchAction: 'auto', userSelect: 'auto', cursor: 'auto' } });
 const grab = css({ display: 'block', width: '42px', height: '5px', margin: '0 auto 20px', borderRadius: '999px', bg: 'ws.line', lg: { display: 'none' } });
-const heading = css({ margin: '0 0 8px', fontFamily: 'wsDisplay', fontSize: '23px', fontWeight: 'semibold', lineHeight: '28px' });
+const heading = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '23px', fontWeight: 'semibold', lineHeight: '28px' });
+const body = css({ flex: '0 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: '0 22px calc(env(safe-area-inset-bottom) + 24px)', lg: { padding: '0 26px 26px' } });
 const text = css({ margin: 0, fontSize: '16px', lineHeight: '24px' });
 const content = css({ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '18px' });
 
@@ -22,24 +38,42 @@ export interface SheetProps {
   readonly title: string;
   readonly description: ReactNode;
   readonly children: ReactNode;
+  /** `alertdialog` for a question that must be answered before going on. */
+  readonly role?: 'dialog' | 'alertdialog';
   readonly backdropTestId?: string;
 }
 
 /** A question over the page: it comes from the bottom of a phone, and is a window in the middle of a computer. */
-export function Sheet({ open, onClose, title, description, children, backdropTestId }: SheetProps) {
+export function Sheet({ open, onClose, role = 'dialog', backdropTestId, ...words }: SheetProps) {
+  const drag = useSheetDrag(onClose);
   return (
-    <Dialog.Root open={open} onOpenChange={(d) => { if (!d.open) onClose(); }} modal lazyMount unmountOnExit closeOnInteractOutside closeOnEscape preventScroll>
+    <Dialog.Root open={open} role={role} onOpenChange={(d) => { if (!d.open) onClose(); }} modal lazyMount unmountOnExit closeOnInteractOutside closeOnEscape preventScroll>
       <Portal>
-        <Dialog.Backdrop className={scrim} data-testid={backdropTestId} />
+        <Dialog.Backdrop ref={drag.scrim} className={scrim} data-testid={backdropTestId} />
         <Dialog.Positioner className={positioner}>
-          <Dialog.Content className={sheet}>
-            <span aria-hidden="true" className={grab} />
-            <Dialog.Title className={heading}>{title}</Dialog.Title>
-            <Dialog.Description className={text}>{description}</Dialog.Description>
-            <div className={cx(content, pastWords)}>{children}</div>
+          <Dialog.Content ref={drag.sheet} className={sheet}>
+            <Words open={open} head={drag.head} {...words} />
           </Dialog.Content>
         </Dialog.Positioner>
       </Portal>
     </Dialog.Root>
   );
 }
+
+type WordsProps = Pick<SheetProps, 'open' | 'title' | 'description' | 'children'> & { readonly head: ReturnType<typeof useSheetDrag>['head'] };
+
+/** Keeps its last words while the sheet goes away: the screen behind has often forgotten them already. */
+const Words = memo(function Words({ head: gesture, title, description, children }: WordsProps) {
+  return (
+    <>
+      <div className={head} {...gesture}>
+        <span aria-hidden="true" className={grab} />
+        <Dialog.Title className={heading}>{title}</Dialog.Title>
+      </div>
+      <div className={body}>
+        <Dialog.Description className={text}>{description}</Dialog.Description>
+        <div className={cx(content, pastWords)}>{children}</div>
+      </div>
+    </>
+  );
+}, (_, next) => !next.open);
