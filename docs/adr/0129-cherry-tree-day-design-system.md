@@ -200,6 +200,11 @@ about 3 px: no drawing makes them readable. So the two views have two jobs.
   the close view there. On a computer the grid stays whole, with its clues, for as
   long as the cells are at least 44 px.
 
+This section is the target, not a description of the code of 28 December 2026. It
+replaces the 5 px gap, the arrow tabs drawn on clue cells, Hanken Grotesk and its
+unequal split of a cell, the monospaced grid letters, the tool row above the clue
+panel, and the opening on the whole view.
+
 Sizes are for a 56 px cell and scale with it:
 
 | Element | Rule |
