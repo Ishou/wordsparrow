@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PuzzleRepository, PuzzleSolver } from '@/application';
+import type { CustomPuzzles, PuzzleRepository, PuzzleSolver } from '@/application';
 import type { Instant, Player, PlayerId, Pseudonym, SessionId } from '@/domain/game';
 import type { Puzzle } from '@/domain';
 import { AnnouncerProvider } from '@/ui/components/a11y/Announcer';
@@ -20,21 +20,30 @@ const puzzle: Puzzle = {
 };
 type Letters = ReadonlyArray<{ row: number; column: number; letter: string }>;
 
+/** Set by the screen on show: the server finds the first word right. */
+let confirmFirstWord: () => void;
+
 const solo = (written: Letters) => {
   const store = createInMemorySoloEntriesStore();
   for (const { row, column, letter } of written) store.save(puzzle.id, row, column, letter);
-  return <PlayScreen puzzle={puzzle} puzzleRepository={{} as PuzzleRepository} puzzleSolver={{ validate: async () => ({ solved: false }) } as unknown as PuzzleSolver} soloEntriesStore={store} />;
+  const checkWord = () => new Promise<boolean>((resolve) => { confirmFirstWord = () => resolve(true); });
+  return <PlayScreen puzzle={{ ...puzzle, custom: { confirmWords: true } }} customPuzzles={{ checkWord } as unknown as CustomPuzzles} puzzleRepository={{} as PuzzleRepository} puzzleSolver={{ validate: async () => ({ solved: false }) } as unknown as PuzzleSolver} soloEntriesStore={store} />;
 };
 const together = (written: Letters) => {
   const sessionId = 'session-1' as SessionId;
   const me: Player = { playerId: 'player-1' as PlayerId, sessionId, pseudonym: 'Moi' as Pseudonym, joinedAt: '2026-06-27T15:30:00Z' as Instant };
-  return (
-    <LiveCoopScreen
-      puzzle={puzzle} startedAt={me.joinedAt} isCompleted={false} sessionId={sessionId} currentPlayerId={me.playerId} players={[me]}
-      playersBySessionId={new Map([[sessionId, me]])} initialEntries={written} lockedPositions={[]} onCellChange={vi.fn()} onLocalFocusChange={vi.fn()}
-      subscribeToRemoteCellUpdates={() => () => {}} subscribeToRemotePresence={() => () => {}} onLeave={vi.fn()}
-    />
-  );
+  const Together = () => {
+    const [locked, setLocked] = useState<ReadonlyArray<{ row: number; column: number; lockedBy: PlayerId }>>([]);
+    confirmFirstWord = () => setLocked([1, 2, 3].map((row) => ({ row, column: 0, lockedBy: me.playerId })));
+    return (
+      <LiveCoopScreen
+        puzzle={puzzle} startedAt={me.joinedAt} isCompleted={false} sessionId={sessionId} currentPlayerId={me.playerId} players={[me]}
+        playersBySessionId={new Map([[sessionId, me]])} initialEntries={written} lockedPositions={locked} onCellChange={vi.fn()} onLocalFocusChange={vi.fn()}
+        subscribeToRemoteCellUpdates={() => () => {}} subscribeToRemotePresence={() => () => {}} onLeave={vi.fn()}
+      />
+    );
+  };
+  return <Together />;
 };
 
 const column = (col: number) => [1, 2, 3].map((row) => document.querySelector<HTMLInputElement>(`input[data-row="${row}"][data-col="${col}"]`)!.value).join('');
@@ -82,6 +91,14 @@ describe.each([['alone', solo], ['together', together]])('On a phone, before any
     const [a, b] = ['A', 'B'].map((name) => screen.getByRole('button', { name }));
     act(() => [a, b].forEach((key) => key!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))));
     expect(column(0)).toBe('AB');
+  });
+
+  it('letters typed on while the server checks the word go to the next one', async () => {
+    await open(screenOf([1, 2].map((row) => ({ row, column: 0, letter: 'X' }))));
+    press('A', 'B');
+    expect([column(0), column(1)]).toEqual(['XXA', '']);
+    await act(async () => confirmFirstWord());
+    expect([column(0), column(1)]).toEqual(['XXA', 'B']);
   });
 
   it('a full word keeps its letters: the first key only takes its first cell', async () => {
