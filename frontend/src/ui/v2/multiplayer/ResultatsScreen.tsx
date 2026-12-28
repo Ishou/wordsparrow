@@ -1,10 +1,10 @@
 import { css } from 'styled-system/css';
-import type { LockedCell, Player, SessionId } from '@/domain/game';
+import { seatOf, type LockedCell, type Player, type SessionId } from '@/domain/game';
 import { tallyValidatedLetters } from '@/application/game';
 import { t } from '@/ui/i18n';
 import { sparrowCelebrationScene } from '@/ui/v2/SparrowScenes';
 import { formatClock } from '@/ui/lib/formatClock';
-import { PlayerAvatar } from './PlayerAvatar';
+import { PlayerFace } from '@/ui/page/PlayerFace';
 
 // Co-op finish: per-player validated-letter tally ranked as a leaderboard (ADR-0102). Competitive/versus mode still deferred.
 
@@ -155,7 +155,7 @@ export function ResultatsScreen({
         <ul className={list}>
           {ranked.map((p) => (
             <li key={p.playerId} className={playerRow}>
-              <PlayerAvatar colorId={p.playerId} pseudonym={p.pseudonym} size={34} />
+              <PlayerFace seat={seatOf(players, p)} pseudonym={p.pseudonym} size={34} />
               <span className={playerName}>{p.pseudonym}</span>
               <span className={rightGroup}>
                 {p.sessionId === ownerSessionId ? <span className={badge}>{t('v2.multiplayer.host.badge')}</span> : null}

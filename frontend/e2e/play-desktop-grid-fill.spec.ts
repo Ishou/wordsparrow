@@ -18,8 +18,7 @@ test('desktop grid tucks under the app bar and keeps the clue rail in view', asy
     // The board container is the direct child of #main-content that wraps the cells.
     let board = document.querySelector('[data-cell-kind="letter"]');
     while (board && board.parentElement && board.parentElement.id !== 'main-content') board = board.parentElement;
-    const nav = document.querySelector('nav[aria-label="Navigation principale"]');
-    const appbar = nav?.closest('header');
+    const appbar = document.querySelector('#main-content header');
     const rail = document.querySelector('[role="group"][aria-label="Indice actif"]');
     if (!board || board.parentElement?.id !== 'main-content' || !appbar || !rail) {
       throw new Error('board container, app bar, or clue rail not found');

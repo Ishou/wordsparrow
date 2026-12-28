@@ -157,7 +157,11 @@ The privacy, legal, terms and help links stay visible on the home page.
 Eight fixed colours, one per seat, replace the hue derived from the player:
 `#A5CB7C #FBE27F #8FCBEF #E0B3F2 #FBB887 #BDF6DC #B0B6C6 #CDBB93`, with
 `#214B40` as ink. Pink is reserved for the current word. Every player sees the
-same colour for the same seat. It ships with the multiplayer screens.
+same colour for the same seat. It ships with the multiplayer screens. A letter
+found in a shared game takes the plain colour of its finder's seat, in every
+ambience: mixed into the cell, eight colours can no longer be told apart. The
+players stay on one low row on a phone, so that eight of them never cover the
+grid.
 
 ### 8. Accessibility (ADR-0050)
 

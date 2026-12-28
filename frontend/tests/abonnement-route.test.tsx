@@ -30,13 +30,12 @@ const USER_ID = '0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b';
 
 const CONSENT = { cgvAccepted: true, cgvVersion: CGV_VERSION, withdrawalWaiver: true };
 
-// Tick both consent boxes, then run the double-clic (S’abonner → Confirmer et payer).
+// The double clic: S’abonner opens the order, which is read and accepted before Confirmer et payer.
 async function acceptAndConfirm() {
+  fireEvent.click(screen.getByRole('button', { name: "S’abonner" }));
+  await screen.findByRole('dialog', { name: 'Vérifie ta commande' });
   fireEvent.click(screen.getByRole('checkbox', { name: /Conditions de vente/ }));
   fireEvent.click(screen.getByRole('checkbox', { name: /droit de rétractation/ }));
-  await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: "S’abonner" }));
-  });
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer et payer' }));
   });
@@ -122,7 +121,7 @@ describe('AbonnementOffer', () => {
     expect(screen.getByText('2 €')).toBeInTheDocument();
     expect(screen.getByText('20 €')).toBeInTheDocument();
     expect(
-      screen.getByText(/Paiement sécurisé · sans engagement · résiliable à tout moment/),
+      screen.getByText(/Prix TTC. Paiement sécurisé, sans engagement, résiliable à tout moment/),
     ).toBeInTheDocument();
   });
 
@@ -253,7 +252,7 @@ describe('AbonnementScreen', () => {
     render(<AbonnementScreen />, { wrapper: withAuth(SUBSCRIBED) });
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Tu es abonné·e' }),
+      await screen.findByRole('heading', { level: 1, name: 'Abonnement' }),
     ).toBeInTheDocument();
     expect(await screen.findByRole('navigation', { name: 'Ton abonnement' })).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Tes reçus' })).toBeInTheDocument();
@@ -279,6 +278,19 @@ describe('AbonnementScreen', () => {
       await screen.findByRole('heading', { level: 1, name: 'Joue toutes les grilles' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /S’abonner/ })).toBeInTheDocument();
+  });
+
+  it('shows the offer at once in a browser that last saw a guest', () => {
+    const authClient = fakeAuthClient(null);
+    authClient.whoami = vi.fn().mockReturnValue(new Promise<WhoAmIResult | null>(() => {}));
+    routeContext = { billingClient: fakeBillingClient() };
+    render(
+      <AuthProvider authClient={authClient} getPseudonym={() => 'Renard 423'} signInMemory={{ load: () => null, remember: () => {} }}>
+        <AbonnementScreen />
+      </AuthProvider>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Se connecter pour s’abonner' })).toBeInTheDocument();
   });
 
   it('shows a neutral loading state with no page title while the session resolves', async () => {

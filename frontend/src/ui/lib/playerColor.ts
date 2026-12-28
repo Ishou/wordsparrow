@@ -78,6 +78,11 @@ export function playerColorVars(sessionId: ColorSeed): Record<string, string> {
   };
 }
 
+/** The colour of a seat on the grid (ADR-0129 §7), as the variables the cells read. */
+export function seatColorVars(seat: number): Record<string, string> {
+  return { '--player-color': `var(--colors-ws-seat${seat % 8})`, '--player-on': 'var(--colors-ws-on-seat)' };
+}
+
 // Single-uppercase initial for badges and roster avatars. Strips
 // diacritics so "Élodie" → "E" and "Łukasz" → "L". Empty input returns
 // "?" so the badge always has something to render.

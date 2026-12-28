@@ -49,6 +49,7 @@ ADR-0019  */api/asyncapi.yaml                      AsyncAPI 2.6, not 3.x
 ADR-0025  frontend/src/**/analytics/**             Matomo + RGPD posture
 ADR-0026  frontend/**/sw.*                         PWA offline cache via Workbox; injectManifest hand-authored SW owns precache + navigateFallback denylist + NetworkFirst (2026-07-11 amendment)
 ADR-0026  frontend/src/infrastructure/pwa.*         PWA transparent update — look for a version on every return to the app; switch before the first touch, on a screen change or while hidden, never during play or while the page unloads (2026-12-26 amendment)
+ADR-0026  frontend/index.html                      Inline recovery: reload, a bounded number of times, when the stylesheet or entry script is missing during a deploy (2026-12-28 amendment)
 ADR-0027  infra/observability/**                   SigNoz on ClickHouse
 ADR-0038  infra/observability/**                   k8s-infra subchart for per-pod/node metrics; OTLP exporter preset pins
 ADR-0030  infra/observability/templates/oauth2-proxy.yaml   oauth2-proxy htpasswd-only; session cookie for SigNoz SPA; no OIDC
@@ -368,6 +369,7 @@ ADR-0129  frontend/src/ui/home/homeStyles.ts             What can be pressed tak
 ADR-0129  frontend/src/ui/page/**                        Controls float over a page that dissolves under them; no band behind them
 ADR-0129  frontend/src/ui/v2/**                          Design system « une journée dans le cerisier »: roles, shapes, motion, 44 px targets
 ADR-0129  frontend/src/ui/lib/playerColor.ts             Eight fixed player colours, one per seat; pink reserved for the current word (amends ADR-0086)
+ADR-0129  frontend/src/domain/game/types.ts             `seatOf`: a player's seat gives their colour on every screen, letters of a shared grid included
 ADR-0130  game/application/src/main/kotlin/com/bliss/game/application/usecases/SessionSecrets.kt   First secret of a guest session is remembered as SHA-256, then required (amends ADR-0018 §6, §7)
 ADR-0130  game/api/src/main/kotlin/com/bliss/game/api/routes/SessionsRoute.kt   Listing and erasing a guest session check X-Session-Secret
 ADR-0130  game/api/src/main/kotlin/com/bliss/game/api/routes/LobbyRebindRoute.kt   Rebinding a guest session to an account checks X-Session-Secret

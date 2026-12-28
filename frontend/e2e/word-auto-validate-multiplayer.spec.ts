@@ -121,7 +121,7 @@ test('player score reflects locked-cell count', async ({ page }) => {
   // Mock puzzle is 5×5 with one block at (2,2) and one definition at
   // (0,0): 25 − 1 − 1 = 23 letter cells. The score starts empty.
   await expect(page.locator('input[data-cell-kind="letter"]')).toHaveCount(23);
-  const me = page.getByRole('list', { name: 'Joueurs' }).getByRole('listitem').filter({ hasText: '(toi)' });
+  const me = page.getByRole('list', { name: 'Joueurs' }).getByRole('listitem').filter({ hasText: 'Toi' });
   await expect(me).toHaveCount(1);
   await expect(me.getByRole('img', { name: / : 0 lettre validée$/ })).toBeVisible();
 

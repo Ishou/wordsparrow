@@ -3,11 +3,12 @@
 // runtime cache can date-scope the daily key — generateSW cannot express a `cacheKeyWillBeUsed` plugin. See ADR-0026,
 // ADR-0089. Client registration + the update-prompt handshake stay in infrastructure/pwa.ts.
 import { clientsClaim, type WorkboxPlugin } from 'workbox-core';
-import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching';
+import { addPlugins, cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
 import { NetworkFirst } from 'workbox-strategies';
 import { ExpirationPlugin } from 'workbox-expiration';
 import { dailyScopedCacheKey, isStorablePuzzleResponse } from '@/infrastructure/pwa/swCache';
+import { isShellOfThisVersion } from '@/infrastructure/pwa/shellVersion';
 import { navigateFallbackDenylist } from '@/infrastructure/pwa/navigationDenylist';
 
 declare const self: ServiceWorkerGlobalScope &
@@ -15,7 +16,20 @@ declare const self: ServiceWorkerGlobalScope &
     __WB_MANIFEST: Array<import('workbox-precaching').PrecacheEntry | string>;
   };
 
-precacheAndRoute(self.__WB_MANIFEST);
+const manifest = self.__WB_MANIFEST;
+const versionFiles = new Set(manifest.map((entry) => new URL(typeof entry === 'string' ? entry : entry.url, self.location.href).pathname));
+
+// A refused file fails the install, which the browser tries again later; the previous worker stays in place meanwhile.
+addPlugins([
+  {
+    cacheWillUpdate: async ({ request, response }) => {
+      if (response.status >= 400) return null;
+      const isShell = new URL(request.url).pathname === '/index.html';
+      return !isShell || isShellOfThisVersion(await response.clone().text(), versionFiles) ? response : null;
+    },
+  },
+]);
+precacheAndRoute(manifest);
 cleanupOutdatedCaches();
 
 registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), { denylist: navigateFallbackDenylist }));

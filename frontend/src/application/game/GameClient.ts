@@ -133,6 +133,7 @@ export interface PlayerJoinedEvent {
   readonly sessionId: SessionId;
   readonly pseudonym: Pseudonym;
   readonly joinedAt: Instant;
+  readonly seat?: number;
 }
 
 export interface PlayerLeftEvent {

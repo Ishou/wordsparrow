@@ -11,7 +11,7 @@ import { expectAxeClean } from '@/test/a11y';
 import { Toast, ToastProvider } from '@/ui/components/primitives';
 import { GameActions } from '@/ui/grids/GameActions';
 import { GameRow } from '@/ui/grids/GameRow';
-import { gameDay, gameDetail, gameName, sortGames, withOwnerSeated } from '@/ui/grids/gamesModel';
+import { gameDay, gameDetail, gameName, playingWith, sortGames, withOwnerSeated } from '@/ui/grids/gamesModel';
 import { shareOrCopyInviteUrl } from '@/ui/lib/shareInvite';
 
 const NOW = new Date('2026-12-28T15:00:00');
@@ -171,5 +171,16 @@ describe('GameActions', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Avec Léa : inviter ou quitter' }));
     await screen.findByRole('menuitem', { name: 'Quitter' });
     expect(screen.queryByRole('menuitem', { name: 'Inviter' })).toBeNull();
+  });
+});
+
+describe('playingWith', () => {
+  it.each([
+    [[], 'Juste toi'],
+    [['Léa'], 'Avec Léa'],
+    [['Léa', 'Tom'], 'Avec Léa et Tom'],
+    [['Léa', 'Tom', 'Ana'], 'Avec Léa et 2 autres'],
+  ])('names %j in one short line', (others, line) => {
+    expect(playingWith(others)).toBe(line);
   });
 });

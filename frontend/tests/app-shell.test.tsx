@@ -183,7 +183,8 @@ describe('AppShell (overlay)', () => {
   });
 });
 
-describe.each(['flow', 'overlay'] as const)('AppShell (%s) desktopBar slot', (variant) => {
+describe('AppShell (flow) desktopBar slot', () => {
+  const variant = 'flow';
   it('falls back to the default DesktopAppBar when desktopBar is omitted', async () => {
     renderShell(
       <AppShell variant={variant}>

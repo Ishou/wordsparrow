@@ -1,30 +1,25 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useRouteContext } from '@tanstack/react-router';
 import { CircleNotch } from '@phosphor-icons/react';
-import { css } from 'styled-system/css';
-import { SparrowMark } from '@/design-system';
+import { css, cx } from 'styled-system/css';
 import { NOOP_ANALYTICS, trackSubscribed } from '@/application/analytics';
 import { t } from '@/ui/i18n';
 import { useAuth } from '@/ui/components/auth';
 import { useSubscriber } from '@/ui/components/billing';
-import { AppShell } from './AppShell';
-import { BackHeader } from './BackHeader';
+import { Bird } from '@/ui/page/Bird';
+import { button, primary, quiet } from '@/ui/page/pageStyles';
+import { SkyPage } from '@/ui/page/SkyPage';
+import { plainCard } from '@/ui/player/SettingsRow';
 import { NotFoundScreen } from './NotFoundScreen';
 import { GateLoadingScreen } from './GateLoadingScreen';
 import { useBillingGate } from './useBillingGate';
 
-const title = css({ fontFamily: 'wsDisplay', fontWeight: 'semibold', fontSize: '26px', lineHeight: '1.1', color: 'ws.jadeInk', margin: '0 0 16px' });
-const statusCard = css({ display: 'flex', alignItems: 'center', gap: '10px', bg: 'ws.card', borderRadius: '18px', padding: '16px', boxShadow: '0 1px 2px rgba(33,75,64,0.05), 0 10px 22px rgba(33,75,64,0.08)', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'semibold', color: 'ws.jadeInk', margin: '0 0 18px' });
-const spin = css({ flexShrink: 0, animation: 'wsSpin 0.7s linear infinite', color: 'ws.jade' });
-// ws.sakuraDark (not ws.sakura) clears WCAG AA for coloured text — known palette gotcha.
-const linkStyle = css({ fontFamily: 'wsUi', fontSize: '14px', fontWeight: 'bold', color: 'ws.sakuraDark', textDecoration: 'underline' });
-
-const merci = css({ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: '14px', paddingTop: '12px' });
-const merciMark = css({ marginBottom: '2px' });
-const merciKicker = css({ fontFamily: 'wsUi', fontWeight: 'black', fontSize: '11px', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'ws.sakuraDark' });
-const merciTitle = css({ fontFamily: 'wsDisplay', fontWeight: 'semibold', fontSize: '26px', lineHeight: '1.12', color: 'ws.jadeInk', margin: 0 });
-const merciText = css({ fontFamily: 'wsUi', fontSize: '14px', fontWeight: 'bold', color: 'ws.khaki', opacity: 0.9, lineHeight: '1.45', maxWidth: '280px' });
-const merciCta = css({ display: 'block', width: '100%', maxWidth: '300px', textAlign: 'center', textDecoration: 'none', bg: 'ws.sakuraDark', color: 'ws.onAction', fontFamily: 'wsUi', fontWeight: 'black', fontSize: '16px', padding: '14px', borderRadius: '14px', boxShadow: '0 8px 18px rgba(190,73,112,0.34)', marginTop: '4px' });
+const card = cx(plainCard, css({ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', padding: '26px 20px 20px', textAlign: 'center' }));
+const underSky = css({ marginTop: '26px' });
+const title = css({ margin: '6px 0 0', fontFamily: 'wsDisplay', fontSize: '27px', fontWeight: 'semibold', lineHeight: '1.15' });
+const text = css({ margin: 0, fontSize: '16px', lineHeight: '24px', textWrap: 'balance' });
+const action = css({ marginTop: '8px' });
+const spin = css({ flexShrink: 0, animation: 'wsSpin 0.7s linear infinite' });
 
 // Mollie confirms via webhook (ADR-0078); poll whoami until grilles:all lands (fast, then slow background re-check) so the CTA never leads to a stale paywall.
 const POLL_INTERVAL_MS = 2000;
@@ -33,29 +28,18 @@ const TIMEOUT_AFTER_ATTEMPTS = 5;
 
 type ConfirmPhase = 'confirming' | 'active' | 'timeout';
 
-function SuccesShell({ children }: { readonly children: ReactNode }) {
-  return (
-    <AppShell variant="flow" topBar={<BackHeader to="/reglages" />} backTo="/reglages">
-      {children}
-    </AppShell>
-  );
-}
-
 // hasEmail gates the receipt line — pre-W2 sessions may have no email on file (ADR-0082).
-function MerciConfirmation({ hasEmail }: { readonly hasEmail: boolean }) {
+function Welcome({ hasEmail }: { readonly hasEmail: boolean }) {
   return (
-    <div className={merci}>
-      <div className={merciMark}>
-        <SparrowMark size={84} colorway="sakura" tile="dark" />
+    <SkyPage backTo="/reglages">
+      <div className={cx(card, underSky)}>
+        <Bird width={110} />
+        <h1 className={title}>{t('v2.abonnement.succes.title')}</h1>
+        <p className={text}>{t('v2.abonnement.succes.body')}</p>
+        {hasEmail ? <p className={text}>{t('v2.abonnement.succes.receipt')}</p> : null}
+        <Link to="/grilles" className={cx(button, primary, action)}>{t('v2.abonnement.succes.cta')}</Link>
       </div>
-      <span className={merciKicker}>{t('v2.abonnement.succes.kicker')}</span>
-      <h1 className={merciTitle}>{t('v2.abonnement.succes.title')}</h1>
-      <p className={merciText}>{t('v2.abonnement.succes.body')}</p>
-      {hasEmail ? <p className={merciText}>{t('v2.abonnement.succes.receipt')}</p> : null}
-      <Link to="/grilles" className={merciCta}>
-        {t('v2.abonnement.succes.cta')}
-      </Link>
-    </div>
+    </SkyPage>
   );
 }
 
@@ -106,37 +90,18 @@ export function CheckoutSuccessScreen() {
     trackSubscribed(analytics);
   }, [subscriber, analytics]);
 
-  if (phase === 'active') {
-    return (
-      <SuccesShell>
-        <MerciConfirmation hasEmail={hasEmail} />
-      </SuccesShell>
-    );
-  }
+  if (phase === 'active') return <Welcome hasEmail={hasEmail} />;
 
+  const late = phase === 'timeout';
   return (
-    <SuccesShell>
-      <h1 className={title}>{t('v2.abonnement.succes.heading')}</h1>
-      {phase === 'timeout' ? (
-        <p className={statusCard} role="status">
-          {t('v2.abonnement.succes.timeout')}
-        </p>
-      ) : (
-        <p className={statusCard} role="status">
-          <CircleNotch size={20} weight="bold" aria-hidden="true" className={spin} />
-          {t('v2.abonnement.succes.confirming')}
-        </p>
-      )}
-      {phase === 'timeout' ? (
-        <Link to="/compte" className={linkStyle}>
-          {t('v2.abonnement.succes.backCompte')}
-        </Link>
-      ) : (
-        <Link to="/abonnement" className={linkStyle}>
-          {t('v2.abonnement.annule.back')}
-        </Link>
-      )}
-    </SuccesShell>
+    <SkyPage title={t('v2.abonnement.page.title')} backTo="/reglages">
+      <div className={card}>
+        {late ? null : <CircleNotch size={28} weight="bold" aria-hidden="true" className={spin} />}
+        <p className={text} role="status">{late ? t('v2.abonnement.succes.timeout') : t('v2.abonnement.succes.confirming')}</p>
+        {/* No way to the offer while a payment is being confirmed: it would invite to pay twice. */}
+        {late ? <Link to="/compte" className={cx(button, quiet, action)}>{t('v2.abonnement.succes.backCompte')}</Link> : null}
+      </div>
+    </SkyPage>
   );
 }
 
@@ -147,12 +112,9 @@ export function AbonnementSuccesScreen() {
   if (gate === 'denied') return <NotFoundScreen />;
   if (!billingClient) {
     return (
-      <SuccesShell>
-        <h1 className={title}>{t('v2.abonnement.succes.heading')}</h1>
-        <p className={statusCard} role="status">
-          {t('v2.abonnement.unavailable')}
-        </p>
-      </SuccesShell>
+      <SkyPage title={t('v2.abonnement.page.title')} backTo="/reglages">
+        <p className={cx(card, text)} role="status">{t('v2.abonnement.unavailable')}</p>
+      </SkyPage>
     );
   }
   return <CheckoutSuccessScreen />;

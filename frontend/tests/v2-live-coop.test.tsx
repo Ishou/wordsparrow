@@ -109,7 +109,7 @@ describe('v2 LiveCoopScreen', () => {
     expect(screen.getByRole('timer')).toBeTruthy();
     expect(letterInput(0, 1)).toBeTruthy();
     const roster = screen.getByRole('list', { name: 'Joueurs' });
-    expect(within(roster).getByText('Moi (toi)')).toBeTruthy();
+    expect(within(roster).getByText('Toi')).toBeTruthy();
     expect(within(roster).getByText('Amie')).toBeTruthy();
   });
 
@@ -129,13 +129,19 @@ describe('v2 LiveCoopScreen', () => {
     expect(soundPlayer.playPuzzleSolved).not.toHaveBeenCalled();
   });
 
-  it('shows the one-tap mute button when a soundStore is wired, and omits it otherwise', () => {
-    const { rerenderScreen } = renderScreen();
-    expect(screen.queryByRole('button', { name: /les sons/ })).toBeNull();
-    act(() => {
-      rerenderScreen({ soundStore: { load: () => true, set: vi.fn() } });
-    });
-    expect(screen.getByRole('button', { name: 'Couper les sons' })).toBeTruthy();
+  it('names the other players and offers to invite while a seat is free', () => {
+    const onInvite = vi.fn();
+    const { rerenderScreen } = renderScreen({ onInvite });
+    expect(screen.getByRole('heading', { level: 1, name: 'Avec Amie' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Inviter' }));
+    expect(onInvite).toHaveBeenCalledOnce();
+    act(() => rerenderScreen({ onInvite: undefined }));
+    expect(screen.queryByRole('button', { name: 'Inviter' })).toBeNull();
+  });
+
+  it('counts the found letters as progress', () => {
+    renderScreen({ lockedPositions: [{ row: 0, column: 1, lockedBy: peerPlayerId }] });
+    expect(screen.getByRole('progressbar', { name: 'Avancement' }).getAttribute('aria-valuenow')).toBe('50');
   });
 
   it('broadcasts a local edit via onCellChange', () => {
@@ -181,7 +187,7 @@ describe('v2 LiveCoopScreen', () => {
   it('tints an owned solved cell with the finder colour and leaves no-owner cells untinted (ADR-0086)', () => {
     renderScreen({ lockedPositions: [{ row: 0, column: 1, lockedBy: peerPlayerId }] });
     // The finder's --player-color is wired onto the owned solved cell's wrapper.
-    expect(cellWrap(0, 1).style.getPropertyValue('--player-color')).not.toBe('');
+    expect(cellWrap(0, 1).style.getPropertyValue('--player-color')).toBe('var(--colors-ws-seat1)');
     expect(cellWrap(0, 1).querySelector('[data-cell-state="solved"]')).toBeTruthy();
     // An unlocked cell carries no owner tint.
     expect(cellWrap(0, 2).style.getPropertyValue('--player-color')).toBe('');
@@ -248,7 +254,7 @@ describe('v2 LiveCoopScreen', () => {
 
   it('wires the leave control', () => {
     const { props } = renderScreen();
-    fireEvent.click(screen.getByRole('button', { name: 'Quitter la partie' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Retour' }));
     expect(props.onLeave).toHaveBeenCalled();
   });
 

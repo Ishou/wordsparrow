@@ -7,23 +7,14 @@ import type { Lobby, LobbyId } from '@/domain/game';
 import { LOBBY_CODE_PATTERN } from '@/domain/game/lobbyCode';
 import { createLoaderRetryPolicy } from '@/ui/lib/loaderRetryPolicy';
 import { LoaderRetry } from '@/ui/v2/LoaderRetry';
-import { AppShell } from '@/ui/v2/AppShell';
-import { BackHeader } from '@/ui/v2/BackHeader';
+import { SkyPage } from '@/ui/page/SkyPage';
+import { PlayWaiting } from '@/ui/play/PlayWaiting';
 import { SparrowState } from '@/ui/v2/SparrowState';
 import { sparrowFlightScene } from '@/ui/v2/SparrowScenes';
-import { css } from 'styled-system/css';
 import { noindexHead } from '@/ui/seo';
 import { t } from '@/ui/i18n';
 import { Route as AppLayoutRoute } from './app-layout';
 
-const message = css({
-  fontFamily: 'wsUi',
-  fontSize: '17px',
-  fontWeight: 'bold',
-  color: 'ws.jadeInk',
-  textAlign: 'center',
-  marginTop: '40px',
-});
 // Survives the errorComponent's remount-per-attempt so the ladder progresses.
 export const joinLoaderRetryPolicy = createLoaderRetryPolicy();
 
@@ -42,11 +33,7 @@ function V2JoinRedirect() {
     void navigate({ to: '/lobby/$lobbyId', params: { lobbyId: lobby.id }, replace: true });
   }, [code, lobby.id, lobbyJoinCodeStash, navigate]);
 
-  return (
-    <AppShell variant="flow" topBar={<BackHeader to="/" />}>
-      <p className={message} role="status">{t('route.join.connecting')}</p>
-    </AppShell>
-  );
+  return <PlayWaiting text={t('route.join.connecting')} />;
 }
 
 // Tags the parse-time malformed-code reject so the boundary maps it without reading `error.message` (lint-forbidden).
@@ -65,14 +52,14 @@ function V2JoinError({ error }: { readonly error: Error }) {
     return <LoaderRetry policy={joinLoaderRetryPolicy} silentText={t('route.join.searching')} />;
   }
   return (
-    <AppShell variant="flow">
+    <SkyPage backTo="/" wide>
       <SparrowState
         scene={sparrowFlightScene()}
         title={t('route.join.notFound.title')}
         body={t('route.join.notFound.body')}
         cta={{ label: t('route.join.notFound.cta'), onClick: () => void navigate({ to: '/' }) }}
       />
-    </AppShell>
+    </SkyPage>
   );
 }
 
@@ -91,10 +78,6 @@ export const Route = createRoute({
     context.lobbyClient!.findByCode(params.code),
   component: V2JoinRedirect,
   errorComponent: V2JoinError,
-  pendingComponent: () => (
-    <AppShell variant="flow" topBar={<BackHeader to="/" />}>
-      <p className={message} role="status">{t('route.join.searching')}</p>
-    </AppShell>
-  ),
+  pendingComponent: () => <PlayWaiting text={t('route.join.searching')} />,
   head: () => noindexHead(t('seo.shell.join.title'), t('seo.shell.join.description')),
 });
