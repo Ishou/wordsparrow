@@ -38,7 +38,8 @@ export interface PlayLayoutProps {
   readonly assist?: ReactNode;
   readonly players?: ReactNode;
   readonly messages?: ReactNode;
-  readonly zoom: ZoomProps;
+  /** Absent when the whole grid is readable as it is. */
+  readonly zoom?: ZoomProps;
   /** What the on-screen keys do, until the grid is done. */
   readonly keys?: Omit<KeyboardProps, 'zoom'>;
   /** What stands in place of the keys once the grid is done. */
@@ -53,7 +54,7 @@ export function PlayLayout({ title, progress, time, onBack, onInvite, soundStore
   const isDesktop = useIsDesktop();
   const [reporting, setReporting] = useState(false);
   const onReport = report.client && clue ? () => setReporting(true) : undefined;
-  const zoomToggle = <ZoomToggle {...zoom} />;
+  const zoomToggle = zoom ? <ZoomToggle {...zoom} /> : null;
   return (
     <AppShell
       variant="overlay"

@@ -1,27 +1,37 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { css, cx } from 'styled-system/css';
+import { approach, boardSize, bound, closeScale, follow, frameOn, isFar, isSingleView, showsCell, wholeScale, wholeView, type Board, type Camera, type Frame, type Move, type Word } from './camera';
+
+export interface BoardView {
+  /** All the grid is in view. */
+  readonly whole: boolean;
+  /** The whole grid is readable as it is, so there is no close view to go to. */
+  readonly single: boolean;
+  /** The clues are too small to read. */
+  readonly far: boolean;
+}
 
 export interface PanZoomHandle {
-  /** From the whole content to a close view of that point of it, or back. */
-  toggle: (x: number, y: number) => void;
+  /** From the whole grid to a close view of that word, or back. */
+  toggle: (word: Word) => void;
+  /** Keeps the cell in hand in view, moving as little as possible. */
+  follow: (word: Word, move: Move) => void;
+  /** Comes close to that point of the screen; false when the clues are already readable. */
+  approach: (clientX: number, clientY: number) => boolean;
 }
 
 export interface PanZoomProps {
-  readonly contentWidth: number;
-  readonly contentHeight: number;
-  readonly minScale?: number;
+  readonly board: Board;
+  /** What the close view opens on. */
+  readonly openOn?: Word;
   readonly maxScale?: number;
-  // 'cover' fills both axes (bleeds); 'height'/'width' fill one axis; fit scale becomes the zoom floor.
-  readonly fit?: 'cover' | 'contain' | 'height' | 'width';
-  readonly overscan?: number;
-  // Max pan gap (px) past flush: padTop = top-edge gap, padX = left/right-edge gap.
+  // Gap (px) left around the grid once at its edge.
   readonly padTop?: number;
   readonly padBottom?: number;
   readonly padX?: number;
-  // Soft vignette so bleeding edge cells dissolve into the field (fenêtré).
+  // Soft vignette so bleeding edge cells dissolve into the field.
   readonly edgeFade?: boolean;
-  /** Told when all the content comes into view, or no longer is. */
-  readonly onWholeChange?: (whole: boolean) => void;
+  readonly onViewChange?: (view: BoardView) => void;
   readonly className?: string;
   readonly children: ReactNode;
 }
@@ -36,56 +46,75 @@ const viewport = css({
   _active: { cursor: 'grabbing' },
 });
 // No permanent will-change: promote during gesture only so the browser re-paints crisply at rest.
+// Far away the clues are a blur, so only their cells show; opacity leaves their text to screen readers.
 const stage = css({ position: 'absolute', top: 0, left: 0, transformOrigin: '0 0' });
 const fade = css({ position: 'absolute', inset: 0, pointerEvents: 'none', borderRadius: 'inherit', zIndex: 2 });
 // Distance (px) over which a cut-off side edge softens into the field — kept narrow so the fade doesn't eat board width on a phone.
 const EDGE_FADE_PX = 18;
 
 const TAP_SLOP = 6;
-// The close view: comfortable to read, and always clearly closer than the whole.
-const CLOSE_SCALE = 0.77;
-const CLOSER = 1.6;
 const ALMOST_WHOLE = 1.02;
+const GLIDE_MS = 240;
+const GLIDE = `transform ${GLIDE_MS}ms cubic-bezier(0.25, 0.1, 0.25, 1)`;
 // Exponential in normalized scroll distance so mouse notch ≈ trackpad swipe; higher = faster.
 const WHEEL_ZOOM_K = 0.003;
 const WHEEL_ZOOM_MAX = 0.3; // cap one event at ~±30% so a fast flick can't jump
 const PINCH_ZOOM_BOOST = 6; // ctrlKey wheel = trackpad pinch; its deltas are tiny
 
+const prefersStill = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
+/** Where the stage is on screen at this instant, halfway through a glide included. */
+function cameraOnScreen(stage: HTMLElement): Camera | null {
+  const [scale, , , , x, y] = getComputedStyle(stage).transform.match(/^matrix\((.+)\)$/)?.[1]?.split(',').map(Number) ?? [];
+  return scale === undefined || x === undefined || y === undefined ? null : { scale, x, y };
+}
+
 export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
-  { contentWidth, contentHeight, minScale = 0.5, maxScale = 3, fit = 'contain', overscan = 1.08, padTop = 0, padBottom = 0, padX = 0, edgeFade = false, onWholeChange, className, children },
+  { board, openOn, maxScale = 3, padTop = 0, padBottom = 0, padX = 0, edgeFade = false, onViewChange, className, children },
   ref,
 ) {
+  const { width: contentWidth, height: contentHeight } = boardSize(board);
   const vpRef = useRef<HTMLDivElement>(null);
   const stRef = useRef<HTMLDivElement>(null);
   const fadeRef = useRef<HTMLDivElement>(null);
-  const scale = useRef(1);
-  const tx = useRef(0);
-  const ty = useRef(0);
+  // Where the grid is, or is gliding to.
+  const camera = useRef<Camera>({ scale: 1, x: 0, y: 0 });
+  const gliding = useRef(false);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinchDist = useRef(0);
   const moved = useRef(0);
   const idle = useRef(0);
-  // One-time fit: locks on first user interaction, re-arms on a new puzzle (content-size change).
-  const interacted = useRef(false);
-  const lastContent = useRef({ w: contentWidth, h: contentHeight });
+  const view = useRef<BoardView | null>(null);
+  const paintedScale = useRef(0);
+  const word = useRef(openOn);
+  // Until a first move, a change of size opens the grid again; until the player picks a scale, it picks one for them.
+  const touched = useRef(false);
+  const scaleChosen = useRef(false);
+  const lastFrame = useRef<Frame | null>(null);
+  const lastBoard = useRef(board);
+  const fadeShown = useRef('');
+  const onViewChangeRef = useRef(onViewChange);
+  onViewChangeRef.current = onViewChange;
 
-  const apply = useCallback(() => {
-    if (stRef.current) stRef.current.style.transform = `translate(${tx.current}px, ${ty.current}px) scale(${scale.current})`;
-    const vp = vpRef.current;
-    if (!edgeFade || !fadeRef.current || !vp) return;
-    const vw = vp.clientWidth;
-    const vh = vp.clientHeight;
-    const cw = contentWidth * scale.current;
-    const ch = contentHeight * scale.current;
-    const d = EDGE_FADE_PX;
+  const frame = useCallback((): Frame => {
+    const { clientWidth = 0, clientHeight = 0 } = vpRef.current ?? {};
+    return { width: clientWidth, height: clientHeight, side: padX, top: padTop, bottom: padBottom };
+  }, [padX, padTop, padBottom]);
+
+  const drawFade = useCallback(({ width, height }: Frame) => {
+    const [el, vp] = [fadeRef.current, vpRef.current];
+    if (!el || !vp) return;
+    const { scale, x, y } = camera.current;
     const masks: string[] = [];
-    if (tx.current < -1) masks.push(`linear-gradient(to right, #000, transparent ${d}px)`);
-    if (tx.current + cw > vw + 1) masks.push(`linear-gradient(to left, #000, transparent ${d}px)`);
-    if (ty.current < -1) masks.push(`linear-gradient(to bottom, #000, transparent ${d}px)`);
-    if (ty.current + ch > vh + 1) masks.push(`linear-gradient(to top, #000, transparent ${d}px)`);
-    const el = fadeRef.current;
-    if (masks.length) {
-      const m = masks.join(', ');
+    if (x < -1) masks.push(`linear-gradient(to right, #000, transparent ${EDGE_FADE_PX}px)`);
+    if (x + contentWidth * scale > width + 1) masks.push(`linear-gradient(to left, #000, transparent ${EDGE_FADE_PX}px)`);
+    if (y < -1) masks.push(`linear-gradient(to bottom, #000, transparent ${EDGE_FADE_PX}px)`);
+    if (y + contentHeight * scale > height + 1) masks.push(`linear-gradient(to top, #000, transparent ${EDGE_FADE_PX}px)`);
+    const m = masks.join(', ');
+    // Repainting it at each step of a drag would cost more than the drag.
+    if (m === fadeShown.current) return;
+    fadeShown.current = m;
+    if (m) {
       // The page's own sky, lined up with it, so the edges dissolve into what is behind.
       el.style.background = `var(--play-sky) 0 ${-vp.getBoundingClientRect().top}px / 100% ${window.innerHeight}px`;
       el.style.setProperty('mask-image', m);
@@ -97,17 +126,20 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
       el.style.removeProperty('mask-image');
       el.style.removeProperty('-webkit-mask-image');
     }
-  }, [contentWidth, contentHeight, edgeFade]);
+  }, [contentWidth, contentHeight]);
 
   // Promote to a GPU layer while gesturing; drop it on settle to re-paint sharp.
   const promote = useCallback(() => {
     if (stRef.current) stRef.current.style.willChange = 'transform';
   }, []);
-  const settle = useCallback(() => {
+  const settle = useCallback((glideMs = 0) => {
     window.clearTimeout(idle.current);
     idle.current = window.setTimeout(() => {
-      if (stRef.current) stRef.current.style.willChange = 'auto';
-    }, 180);
+      gliding.current = false;
+      // A layer kept across moves costs nothing to move again; only another scale needs a sharp repaint.
+      if (stRef.current && paintedScale.current !== camera.current.scale) stRef.current.style.willChange = 'auto';
+      paintedScale.current = camera.current.scale;
+    }, glideMs + 180);
   }, []);
   useEffect(() => () => window.clearTimeout(idle.current), []);
 
@@ -125,101 +157,81 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
     return () => vp.removeEventListener('scroll', onScroll);
   }, []);
 
-  // fit fills the viewport; padBottom governs pan clamping, not the initial fit.
-  const fitScale = useCallback(() => {
-    const vp = vpRef.current;
-    if (!vp) return 1;
-    const sx = vp.clientWidth / contentWidth;
-    const sy = vp.clientHeight / contentHeight;
-    if (fit === 'cover') return Math.max(sx, sy);
-    if (fit === 'height') return sy;
-    if (fit === 'width') return sx;
-    // contain: fit the whole board inside the clear band (viewport minus the pan-insets) so no edge clips.
-    return Math.min((vp.clientWidth - 2 * padX) / contentWidth, (vp.clientHeight - padTop - padBottom) / contentHeight);
-  }, [contentWidth, contentHeight, fit, padTop, padBottom, padX]);
-  // `fit` sets the initial zoom; the floor lets you unzoom back to the whole board.
-  const containScale = useCallback(() => {
-    const vp = vpRef.current;
-    if (!vp) return minScale;
-    // Floor fits the whole board in the clear band (between header + clue-rail/keyboard) so unzoom shows every row, not the board crammed full-viewport behind the keyboard.
-    return Math.min((vp.clientWidth - 2 * padX) / contentWidth, (vp.clientHeight - padTop - padBottom) / contentHeight);
-  }, [contentWidth, contentHeight, minScale, padX, padTop, padBottom]);
-  // The whole-board fit IS the unzoom floor (interface: "fit scale becomes the zoom floor"); a higher minScale would cram the board past the clear band on small viewports.
-  const lowerBound = useCallback(() => containScale(), [containScale]);
-
-  const whole = useRef(true);
-  const onWholeChangeRef = useRef(onWholeChange);
-  onWholeChangeRef.current = onWholeChange;
-  const noteWhole = useCallback(() => {
-    const now = scale.current <= lowerBound() * ALMOST_WHOLE;
-    if (now === whole.current) return;
-    whole.current = now;
-    onWholeChangeRef.current?.(now);
-  }, [lowerBound]);
-
-  const clamp = useCallback(() => {
-    const vp = vpRef.current;
-    if (!vp) return;
-    const vw = vp.clientWidth;
-    const vh = vp.clientHeight;
-    const cw = contentWidth * scale.current;
-    const ch = contentHeight * scale.current;
-    // pan-insets stop each edge with a gap instead of flush against the viewport.
-    tx.current = cw <= vw ? (vw - cw) / 2 : Math.min(padX, Math.max(vw - cw - padX, tx.current));
-    // Pan bounded to the clear band between overlay bars; centre when board is shorter than the band.
-    const clearTop = padTop;
-    const clearBottom = vh - padBottom;
-    if (ch > clearBottom - clearTop) ty.current = Math.min(clearTop, Math.max(clearBottom - ch, ty.current));
-    else ty.current = clearTop + (clearBottom - clearTop - ch) / 2;
-  }, [contentWidth, contentHeight, padTop, padBottom, padX]);
-
-  const zoomTo = useCallback(
-    (next: number, cx0: number, cy0: number) => {
-      const s = Math.min(maxScale, Math.max(lowerBound(), next));
-      const k = s / scale.current;
-      tx.current = cx0 - (cx0 - tx.current) * k;
-      ty.current = cy0 - (cy0 - ty.current) * k;
-      scale.current = s;
-      clamp();
-      apply();
-      noteWhole();
+  const show = useCallback(
+    (next: Camera, glide = false) => {
+      const st = stRef.current;
+      if (!st) return;
+      const now = frame();
+      camera.current = next;
+      gliding.current = glide && !prefersStill();
+      if (gliding.current) {
+        promote();
+        settle(GLIDE_MS);
+      }
+      st.style.transition = gliding.current ? GLIDE : 'none';
+      // Whole device pixels, or the letters of a kept layer look soft.
+      const snap = (px: number) => Math.round(px * window.devicePixelRatio) / window.devicePixelRatio;
+      st.style.transform = `translate(${snap(next.x)}px, ${snap(next.y)}px) scale(${next.scale})`;
+      drawFade(now);
+      const whole = next.scale <= wholeScale(now, board) * ALMOST_WHOLE;
+      const single = isSingleView(now, board);
+      const far = isFar(next.scale, board, view.current?.far ?? false);
+      if (whole === view.current?.whole && single === view.current.single && far === view.current.far) return;
+      view.current = { whole, single, far };
+      onViewChangeRef.current?.(view.current);
     },
-    [apply, clamp, lowerBound, maxScale, noteWhole],
+    [board, drawFade, frame, promote, settle],
   );
 
-  // Layout effect so the initial fit transform is applied before the browser paints (no unfitted flash).
+  /** Stops a glide where it is, for the finger to take over. */
+  const catchGlide = useCallback(() => {
+    if (!gliding.current || !stRef.current) return;
+    show(cameraOnScreen(stRef.current) ?? camera.current);
+  }, [show]);
+
+  const zoomTo = useCallback(
+    (scale: number, x: number, y: number) => {
+      const now = frame();
+      scaleChosen.current = true;
+      show(approach(camera.current, Math.min(maxScale, Math.max(wholeScale(now, board), scale)), { x, y }, now, board));
+    },
+    [board, frame, maxScale, show],
+  );
+
+  // Layout effect so the first view is in place before the browser paints.
   useLayoutEffect(() => {
     const vp = vpRef.current;
-    if (vp) {
-      // A different puzzle re-arms the one-time fit; a mere pad/viewport change does not.
-      if (lastContent.current.w !== contentWidth || lastContent.current.h !== contentHeight) {
-        lastContent.current = { w: contentWidth, h: contentHeight };
-        interacted.current = false;
-      }
-      if (!interacted.current) {
-        scale.current = fit === 'cover' ? fitScale() * overscan : fitScale();
-        // Centre on both axes so whichever side bleeds does so evenly.
-        tx.current = (vp.clientWidth - contentWidth * scale.current) / 2;
-        ty.current = (vp.clientHeight - contentHeight * scale.current) / 2;
-      } else if (scale.current < lowerBound()) {
-        // Pad reflow can raise the floor; keep the board filling it without re-fitting.
-        scale.current = lowerBound();
-      }
+    if (!vp) return;
+    if (lastBoard.current.columns !== board.columns || lastBoard.current.rows !== board.rows) {
+      touched.current = false;
+      scaleChosen.current = false;
+      word.current = undefined;
     }
-    clamp();
-    apply();
-    noteWhole();
-    if (!vp || typeof ResizeObserver === 'undefined') return;
+    lastBoard.current = board;
+    const fit = () => {
+      const now = frame();
+      const before = lastFrame.current;
+      const held = word.current;
+      lastFrame.current = now;
+      fadeShown.current = '';
+      const single = isSingleView(now, board);
+      if (view.current && single !== view.current.single) scaleChosen.current = false;
+      const scale = scaleChosen.current ? Math.max(camera.current.scale, wholeScale(now, board)) : single ? wholeScale(now, board) : closeScale(board);
+      if (scaleChosen.current ? view.current?.whole : single) return show(wholeView(now, board));
+      const inView = before !== null && held !== undefined && showsCell(camera.current, held, before, board);
+      if (held && (!touched.current || (inView && scale !== camera.current.scale))) return show(frameOn(held, scale, now, board));
+      const kept = approach(camera.current, scale, { x: now.width / 2, y: now.height / 2 }, now, board);
+      show(held && inView ? follow(kept, held, 'write', now, board) : kept);
+    };
+    fit();
+    if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(() => {
-      // Keep the user's zoom on resize; only nudge it back above the floor.
-      if (scale.current < lowerBound()) scale.current = lowerBound();
-      clamp();
-      apply();
-      noteWhole();
+      const { width, height } = frame();
+      if (width !== lastFrame.current?.width || height !== lastFrame.current.height) fit();
     });
     ro.observe(vp);
     return () => ro.disconnect();
-  }, [apply, clamp, contentWidth, contentHeight, fitScale, fit, overscan, lowerBound, noteWhole]);
+  }, [board, frame, show]);
 
   // Wheel must be a non-passive native listener so preventDefault stops page scroll.
   useEffect(() => {
@@ -227,7 +239,8 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
     if (!vp) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      interacted.current = true;
+      touched.current = true;
+      catchGlide();
       promote();
       const rect = vp.getBoundingClientRect();
       // Normalize to pixels: one notch fires one big delta; trackpad fires a stream of tiny ones.
@@ -236,32 +249,42 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
       else if (e.deltaMode === 2) dy *= vp.clientHeight; // pages → px
       const k = e.ctrlKey ? WHEEL_ZOOM_K * PINCH_ZOOM_BOOST : WHEEL_ZOOM_K;
       const factor = Math.exp(Math.max(-WHEEL_ZOOM_MAX, Math.min(WHEEL_ZOOM_MAX, -dy * k)));
-      zoomTo(scale.current * factor, e.clientX - rect.left, e.clientY - rect.top);
+      zoomTo(camera.current.scale * factor, e.clientX - rect.left, e.clientY - rect.top);
       settle();
     };
     vp.addEventListener('wheel', onWheel, { passive: false });
     return () => vp.removeEventListener('wheel', onWheel);
-  }, [promote, settle, zoomTo]);
+  }, [catchGlide, promote, settle, zoomTo]);
 
   useImperativeHandle(
     ref,
     () => ({
-      toggle: (x, y) => {
+      toggle: (held) => {
+        const now = frame();
+        const whole = view.current?.whole;
+        word.current = held;
+        touched.current = true;
+        scaleChosen.current = true;
+        show(whole ? frameOn(held, closeScale(board), now, board) : wholeView(now, board), true);
+      },
+      follow: (held, move) => {
+        const next = follow(camera.current, held, move, frame(), board);
+        word.current = held;
+        const opening = !touched.current;
+        touched.current = true;
+        if (next !== camera.current) show(next, !opening);
+      },
+      approach: (clientX, clientY) => {
         const vp = vpRef.current;
-        if (!vp) return;
-        interacted.current = true;
-        if (!whole.current) {
-          zoomTo(lowerBound(), 0, 0);
-          return;
-        }
-        zoomTo(Math.max(CLOSE_SCALE, lowerBound() * CLOSER), 0, 0);
-        tx.current = vp.clientWidth / 2 - x * scale.current;
-        ty.current = vp.clientHeight / 2 - y * scale.current;
-        clamp();
-        apply();
+        if (!view.current?.far || !vp) return false;
+        const { left, top } = vp.getBoundingClientRect();
+        touched.current = true;
+        scaleChosen.current = true;
+        show(approach(camera.current, closeScale(board), { x: clientX - left, y: clientY - top }, frame(), board), true);
+        return true;
       },
     }),
-    [apply, clamp, lowerBound, zoomTo],
+    [board, frame, show],
   );
 
   // Capture only after a drag starts, so a tap's click still reaches the cell.
@@ -274,8 +297,6 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
   };
 
   const onPointerDown = (e: React.PointerEvent) => {
-    // First touch on the board locks the one-time fit: from here, pad reflows only re-clamp.
-    interacted.current = true;
     // Capture only once a drag exceeds the tap threshold, not on down, so taps still reach the cell.
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.current.size === 1) moved.current = 0;
@@ -291,13 +312,15 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
       const dy = e.clientY - prev.y;
       moved.current += Math.abs(dx) + Math.abs(dy);
       if (moved.current <= TAP_SLOP) return;
-      tx.current += dx;
-      ty.current += dy;
-      clamp();
-      apply();
+      touched.current = true;
+      catchGlide();
+      const { scale, x, y } = camera.current;
+      show(bound({ scale, x: x + dx, y: y + dy }, frame(), board));
       promote();
       grab(e.pointerId);
     } else if (pts.size === 2) {
+      touched.current = true;
+      catchGlide();
       grab(e.pointerId);
       promote();
       const [a, b] = [...pts.values()];
@@ -305,7 +328,7 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
       const rect = vpRef.current!.getBoundingClientRect();
       const cx0 = (a.x + b.x) / 2 - rect.left;
       const cy0 = (a.y + b.y) / 2 - rect.top;
-      if (pinchDist.current) zoomTo(scale.current * (dist / pinchDist.current), cx0, cy0);
+      if (pinchDist.current) zoomTo(camera.current.scale * (dist / pinchDist.current), cx0, cy0);
       pinchDist.current = dist;
       moved.current = TAP_SLOP + 1;
     }
