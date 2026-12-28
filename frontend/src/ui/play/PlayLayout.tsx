@@ -20,8 +20,10 @@ const side = css({
   position: 'relative', zIndex: 3, flex: 'none', display: 'flex', flexDirection: 'column', gap: '12px', width: '100%', maxWidth: '520px', marginInline: 'auto', padding: '0 10px calc(env(safe-area-inset-bottom) + 14px)',
   '@media (min-width: 1024px) and (pointer: fine)': { width: '310px', maxWidth: 'none', marginInline: 0, marginBlock: 'auto', padding: 0, xl: { width: '342px' } },
 });
-const tools = css({ display: 'flex', alignItems: 'center', minHeight: '44px', paddingInline: '4px' });
-// Out of flow so a message never resizes the grid.
+const tools = css({ display: 'flex', alignItems: 'center', gap: '8px', minHeight: '44px', paddingInline: '4px' });
+// Out of flow so a message never resizes the grid; on a phone it stands between the buttons, and grows downwards, off the grid too.
+const between = css({ position: 'relative', flex: 1, alignSelf: 'stretch' });
+const inBetween = css({ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'safe center', gap: '4px', pointerEvents: 'none' });
 const above = css({ position: 'absolute', left: 0, right: 0, bottom: 'calc(100% + 4px)', zIndex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', pointerEvents: 'none' });
 
 export interface PlayLayoutProps {
@@ -64,8 +66,7 @@ export function PlayLayout({ title, progress, time, onBack, onInvite, soundStore
       <div className={area}>
         {board}
         <div className={side}>
-          <div className={above}>{messages}</div>
-          {isDesktop ? null : <div className={tools}>{assist}{zoomToggle}</div>}
+          {isDesktop ? <div className={above}>{messages}</div> : <div className={tools}>{assist}<div className={between}><div className={inBetween}>{messages}</div></div>{zoomToggle}</div>}
           {clue ? <ClueCard {...clue} /> : null}
           {isDesktop ? (
             <GameCard title={title} progress={progress} time={time} soundStore={soundStore} onReport={onReport} zoom={zoomToggle}>

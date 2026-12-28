@@ -100,8 +100,10 @@ for (const [name, width, height] of [['small phone', 360, 640], ['phone', 390, 8
     await page.keyboard.press(last.letter === 'X' ? 'w' : 'x');
     const message = page.getByText(NOT_SOLVED);
     await expect(message).toBeVisible();
-    const top = (await message.boundingBox())!.y;
-    expect(top).toBeGreaterThanOrEqual(Math.floor(before.cell!.y + before.cell!.height));
+    const shown = (await message.boundingBox())!;
+    const grid = (await page.getByRole('group', { name: 'Grille' }).boundingBox())!;
+    const bottom = Math.min(grid.y + grid.height, before.viewport!.y + before.viewport!.height);
+    expect(shown.y >= Math.floor(bottom) || shown.x >= Math.floor(grid.x + grid.width), 'under the grid or beside it').toBe(true);
     expect({ cell: await cell.boundingBox(), viewport: await viewport.boundingBox() }).toEqual(before);
 
     await page.keyboard.press('Backspace');

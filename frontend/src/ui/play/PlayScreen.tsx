@@ -44,12 +44,13 @@ import { dayTitle, percent } from '@/ui/home/homeModel';
 const viewportFill = css({ flex: '1', minHeight: 0, minWidth: 0, '@media (min-width: 1024px) and (pointer: fine)': { marginInline: '-8px' } });
 const message = css({
   textAlign: 'center',
-  padding: '3px 12px',
-  borderRadius: '999px',
+  padding: '3px 10px',
+  borderRadius: '16px',
   fontFamily: 'wsUi',
   fontWeight: 'semibold',
   fontSize: '13px',
-  lineHeight: '18px',
+  lineHeight: '16px',
+  textWrap: 'balance',
   border: '0.5px solid token(colors.ws.glassBorder)',
   boxShadow: '0 2px 10px rgba(33,75,64,0.22)',
 });
