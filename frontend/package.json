@@ -18,7 +18,7 @@
     "a11y": "playwright test e2e/a11y.spec.ts",
     "lhci": "lhci autorun",
     "typecheck": "pnpm panda:codegen && tsc -b",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 0",
     "panda:codegen": "panda codegen --silent",
     "prepare": "pnpm panda:codegen",
     "api:generate": "openapi-typescript ../grid/api/openapi.yaml -o src/infrastructure/api/grid/types.ts && openapi-typescript ../game/api/openapi.yaml -o src/infrastructure/api/game/types.ts && openapi-typescript ../identity/api/openapi.yaml -o src/infrastructure/api/identity/types.ts && openapi-typescript ../survey/api/openapi.yaml -o src/infrastructure/api/survey/types.ts && openapi-typescript ../billing/api/openapi.yaml -o src/infrastructure/api/billing/types.ts",

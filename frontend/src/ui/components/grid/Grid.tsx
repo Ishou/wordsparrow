@@ -475,6 +475,7 @@ export function Grid({
   // on every entry write because nav.getEntryAt's callback identity
   // changes on every write (via the hook's internal version counter —
   // see useGridNavigation.ts:340-347).
+  const { getEntryAt } = nav;
   const filledPositions = useMemo(() => {
     const s = new Set<string>();
     const validated = validatedPositions ?? new Set<string>();
@@ -482,10 +483,10 @@ export function Grid({
       if (cell.kind !== 'letter') continue;
       const k = `${cell.position.row},${cell.position.col}`;
       if (validated.has(k)) continue;
-      if (nav.getEntryAt(cell.position.row, cell.position.col) !== '') s.add(k);
+      if (getEntryAt(cell.position.row, cell.position.col) !== '') s.add(k);
     }
     return s;
-  }, [puzzle.cells, validatedPositions, nav.getEntryAt]);
+  }, [puzzle.cells, validatedPositions, getEntryAt]);
 
   // Zoom in / out centered on the currently-focused cell. When the
   // user has a slot focused, the library's `zoomToElement` keeps that
