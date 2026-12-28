@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { css } from 'styled-system/css';
+import { css, cx } from 'styled-system/css';
 import { Skeleton } from '@/design-system';
 import { GameActions } from '@/ui/grids/GameActions';
 import { GameRow, gameList } from '@/ui/grids/GameRow';
@@ -12,10 +12,12 @@ import { sectionHead, sectionTitle } from './homeStyles';
 import { SeeAllLink } from './SeeAllLink';
 
 const section = css({ minWidth: 0, display: 'flex', flexDirection: 'column' });
-const card = css({ padding: '4px 18px', borderRadius: '22px', bg: 'ws.surface', boxShadow: 'wsCard', lg: { flex: 1, paddingInline: '20px' } });
-const row = css({ display: 'flex', alignItems: 'center', gap: '12px', '&:not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' } });
+const card = css({ padding: '4px 18px', borderRadius: '22px', bg: 'ws.surface', boxShadow: 'wsCard', lg: { flex: 1, display: 'flex', flexDirection: 'column', paddingInline: '20px' } });
+// Beside the week, the games share the height of its card.
+const shared = css({ lg: { flex: 1, display: 'grid', gridAutoRows: '1fr' } });
+const row = css({ display: 'flex', alignItems: 'center', gap: '12px', lg: { flexGrow: 1 }, '&:not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' } });
 const lines = css({ display: 'grid', gap: '8px' });
-const unreachable = css({ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'bold', lineHeight: '20px', textAlign: 'center', color: 'ws.textMuted' });
+const unreachable = css({ display: 'flex', flexGrow: 1, flexDirection: 'column', alignItems: 'center', justifyContent: 'center', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'bold', lineHeight: '20px', textAlign: 'center', color: 'ws.textMuted' });
 
 const SHOWN = 2;
 const ROW_HEIGHT = 60;
@@ -50,7 +52,7 @@ export function HomeGames(deps: GamesDeps) {
       </div>
       <div className={card}>
         {!missing ? (
-          <ul className={gameList} ref={listRef}>
+          <ul className={cx(gameList, shared)} ref={listRef}>
             {all.slice(0, SHOWN).map((game) => (
               <GameRow key={game.id} game={game} now={now} onClaim={games.claim} actions={<GameActions game={game} name={gameName(game)} onLeave={games.leave} />} />
             ))}
