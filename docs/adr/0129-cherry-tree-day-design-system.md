@@ -101,9 +101,10 @@ which reads on every part of the gradient in the four ambiences.
 
 Fredoka for titles and grid letters, Nunito for the interface, a narrow Fredoka
 (width 80 %, weight 500) inside clue cells. `fonts.css` loads the weight axis only
-today. The code of the grid adds `files/fredoka-latin-standard-normal.woff2`, already in
-the installed `@fontsource-variable/fredoka` 5.2.10: axes `wdth` 75 to 125 and `wght` 300
-to 700, declared in its `standard.css`. Spacing 4, 8, 12, 16, 24, 32, 48. Radii 10 (cell, key),
+today. The code of the grid adds one fixed cut, `fredoka-clue.woff2`, made by
+`scripts/fonts/clue_font.py` from the file of the installed
+`@fontsource-variable/fredoka` 5.2.10 that has both axes (its `standard.css`:
+`font-stretch: 75% 125%`, `font-weight: 300 700`). Spacing 4, 8, 12, 16, 24, 32, 48. Radii 10 (cell, key),
 16 (button), 22 (card), 30 (sky). Motion 120 ms (press), 220 ms (page, sheet),
 420 ms (a flower opens), 1.6 s once (a finished grid). Under
 `prefers-reduced-motion` everything appears without moving. Icons are Phosphor:
