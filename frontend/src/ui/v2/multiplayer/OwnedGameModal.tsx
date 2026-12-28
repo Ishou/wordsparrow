@@ -3,7 +3,7 @@ import { CaretRight, LockSimple } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import { seatOf, type Lobby, type LobbyId } from '@/domain/game';
 import { gameDay } from '@/ui/grids/gamesModel';
-import { focusable } from '@/ui/home/homeStyles';
+import { focusable, sinks } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
 import { useCanSubscribe } from '@/ui/components/billing';
 import { button, primary } from '@/ui/page/pageStyles';
@@ -46,7 +46,7 @@ export function OwnedGameModal({
       {friends.length > 0 ? <div className={faces}>{players.map((p) => <PlayerFace key={p.playerId} pseudonym={p.pseudonym} seat={seatOf(players, p)} size={players.length > 7 ? 34 : 40} />)}</div> : null}
       <button type="button" className={cx(button, primary)} onClick={onRejoindre} disabled={startingNew}>{t('v2.multiplayer.owned.rejoin')}</button>
       {canSubscribe ? (
-        <Link to="/abonnement" className={cx(offer, focusable)} onClick={onClose}>
+        <Link to="/abonnement" className={cx(offer, focusable, sinks)} onClick={onClose}>
           <LockSimple size={20} weight="bold" aria-hidden="true" />
           <span className={offerWords}><strong>{t('v2.multiplayer.owned.keepBoth')}</strong> {t('v2.multiplayer.owned.subscriberHint')}</span>
           <CaretRight size={17} weight="bold" aria-hidden="true" />

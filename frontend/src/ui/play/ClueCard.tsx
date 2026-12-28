@@ -9,7 +9,7 @@ import { seatColorVars } from '@/ui/lib/playerColor';
 import { useIsDesktop } from '@/ui/lib/useIsDesktop';
 import { quiet } from '@/ui/page/pageStyles';
 
-const card = css({ position: 'relative', display: 'flex', alignItems: 'center', gap: '8px', height: '84px', padding: '0 10px', borderRadius: '22px', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', boxShadow: '0 10px 26px -14px rgba(20,40,50,0.6)', '@media (max-width: 359px)': { gap: '4px', paddingInline: '4px' } });
+const card = css({ position: 'relative', display: 'flex', alignItems: 'center', gap: '8px', height: '84px', padding: '0 10px', borderRadius: '22px', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', boxShadow: '0 10px 26px -14px rgba(20,40,50,0.6)', '@media (max-width: 359px)': { '--beside': '4px', gap: '4px', paddingInline: '4px' } });
 const wideCard = css({ '&&': { display: 'block', height: 'auto', padding: '22px 20px 20px', borderRadius: '26px', boxShadow: '0 18px 40px -20px rgba(20,40,50,0.5)' } });
 // Room for a clue of two lines, so going from one to the next never moves what is around it.
 const words = css({ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '5px' });
@@ -21,8 +21,8 @@ const detail = css({ margin: 0, display: 'flex', alignItems: 'center', gap: '4px
 const step = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none', width: '44px', height: '44px', padding: 0, border: 0, borderRadius: '50%', cursor: 'pointer', _disabled: { opacity: 0.4, cursor: 'not-allowed' } });
 const wideStep = css({ '&&': { flex: 1, gap: '6px', height: '46px', borderRadius: '15px', fontSize: '15px', fontWeight: 'black' } });
 const steps = css({ display: 'flex', gap: '10px', marginTop: '18px' });
-const tiles = css({ display: 'flex', justifyContent: 'center', gap: '2px', '@media (min-width: 1024px) and (pointer: fine)': { justifyContent: 'flex-start', gap: '4px' } });
-const manyTiles = css({ '&&': { gap: '1px', '--tile-font': 'clamp(10px, 3.3vw, 15px)' } });
+const tiles = css({ '--beside': '2px', '--under': '18px', display: 'flex', justifyContent: 'center', gap: '2px', '@media (min-width: 1024px) and (pointer: fine)': { justifyContent: 'flex-start', gap: '4px' } });
+const manyTiles = css({ '&&': { gap: '1px', '--beside': '1px', '--tile-font': 'clamp(10px, 3.3vw, 15px)' } });
 const tile = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '1 1 0', minWidth: 0, maxWidth: '26px', height: '26px', padding: 0, border: 0, borderRadius: '6px', fontFamily: 'wsDisplay', fontSize: 'var(--tile-font, 15px)', fontWeight: 'semibold', cursor: 'pointer', '@media (min-width: 1024px) and (pointer: fine)': { maxWidth: '29px', height: '33px', borderRadius: '7px', fontSize: '17px', fontWeight: 'medium' }, _disabled: { cursor: 'default' } });
 // The same colours as the cells they stand for; exclusive, since two classes for one property race.
 const written = css({ bg: 'ws.surfaceSoft', color: 'ws.text' });

@@ -16,6 +16,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
     ),
     useNavigate: () => vi.fn(),
     useCanGoBack: () => false,
+    useRouter: () => ({ state: { location: { state: {} } } }),
     useRouteContext: () => ({}),
   };
 });

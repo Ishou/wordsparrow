@@ -1,10 +1,9 @@
 // Read-only handled-report history (ADR-0115); contribuer-gated upstream.
 
 import { useCallback, useEffect, useState } from 'react';
-import { Dialog } from '@ark-ui/react/dialog';
-import { Portal } from '@ark-ui/react/portal';
 import { css } from 'styled-system/css';
 import { t } from '@/ui/i18n';
+import { Sheet } from '@/ui/page/Sheet';
 import { useToast } from '@/ui/components/primitives';
 import { relativeTimeFr } from '@/ui/lib/relativeTimeFr';
 import { reopenSignalement, SurveyUndoFailed } from '@/application/correction';
@@ -69,23 +68,6 @@ const reopenBtn = css({
   _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' },
 });
 
-const scrim = css({ position: 'fixed', inset: 0, zIndex: 1000, bg: 'ws.scrim', animation: 'wsFade 180ms ease-out' });
-const positioner = css({ position: 'fixed', inset: 0, zIndex: 1001, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', lg: { alignItems: 'center' } });
-const confirmSheet = css({
-  width: '100%',
-  maxWidth: '420px',
-  bg: 'ws.card',
-  borderTopLeftRadius: '22px',
-  borderTopRightRadius: '22px',
-  padding: '18px 18px calc(20px + env(safe-area-inset-bottom))',
-  boxShadow: '0 -8px 30px rgba(20,40,34,0.22)',
-  fontFamily: 'wsUi',
-  animation: 'wsSheetUp 260ms cubic-bezier(0.32,0.72,0,1)',
-  outline: 'none',
-  lg: { borderRadius: '22px', animation: 'wsFade 150ms ease-out' },
-});
-const confirmTitle = css({ fontFamily: 'wsDisplay', fontWeight: 'semibold', fontSize: '19px', color: 'ws.jadeInk', margin: '0 0 8px' });
-const confirmBody = css({ fontSize: '14px', color: 'ws.jadeInk', margin: '0 0 16px', lineHeight: '1.5' });
 const confirmActions = css({ display: 'flex', gap: '10px', justifyContent: 'flex-end' });
 const confirmBtnBase = { minHeight: '44px', paddingInline: '18px', borderRadius: '13px', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'bold', cursor: 'pointer', border: 'none' } as const;
 const confirmCancelBtn = css({ ...confirmBtnBase, bg: 'transparent', color: 'ws.khaki', _hover: { bg: 'ws.sable' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' } });
@@ -189,44 +171,30 @@ export function SignalementHistory({ surveyClient, correctionClient }: Signaleme
         </ul>
       ) : null}
 
-      <Dialog.Root
+      <Sheet
         open={confirming !== null}
-        onOpenChange={(d) => { if (!d.open) setConfirming(null); }}
-        modal
-        closeOnInteractOutside
-        closeOnEscape
-        preventScroll
+        onClose={() => setConfirming(null)}
+        title={t('route.signalements.reopen.confirm.title')}
+        description={t(confirming?.decision === 'action' ? 'route.signalements.reopen.confirm.body' : 'route.signalements.reopen.confirm.bodyDismiss')}
+        testId="reopen-confirm-sheet"
       >
-        <Portal>
-          <Dialog.Backdrop className={scrim} />
-          <Dialog.Positioner className={positioner}>
-            <Dialog.Content className={confirmSheet} data-testid="reopen-confirm-sheet">
-              <Dialog.Title className={confirmTitle}>{t('route.signalements.reopen.confirm.title')}</Dialog.Title>
-              <Dialog.Description className={confirmBody}>
-                {confirming?.decision === 'action'
-                  ? t('route.signalements.reopen.confirm.body')
-                  : t('route.signalements.reopen.confirm.bodyDismiss')}
-              </Dialog.Description>
-              <div className={confirmActions}>
-                <button type="button" className={confirmCancelBtn} onClick={() => setConfirming(null)}>
-                  {t('route.signalements.reopen.confirm.cancel')}
-                </button>
-                <button
-                  type="button"
-                  className={confirmConfirmBtn}
-                  onClick={() => {
-                    const h = confirming;
-                    setConfirming(null);
-                    if (h) void handleReopen(h);
-                  }}
-                >
-                  {t('route.signalements.reopen.confirm.confirm')}
-                </button>
-              </div>
-            </Dialog.Content>
-          </Dialog.Positioner>
-        </Portal>
-      </Dialog.Root>
+        <div className={confirmActions}>
+          <button type="button" className={confirmCancelBtn} onClick={() => setConfirming(null)}>
+            {t('route.signalements.reopen.confirm.cancel')}
+          </button>
+          <button
+            type="button"
+            className={confirmConfirmBtn}
+            onClick={() => {
+              const h = confirming;
+              setConfirming(null);
+              if (h) void handleReopen(h);
+            }}
+          >
+            {t('route.signalements.reopen.confirm.confirm')}
+          </button>
+        </div>
+      </Sheet>
     </div>
   );
 }

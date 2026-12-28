@@ -39,6 +39,8 @@ export interface InfoPopoverProps {
   readonly onActivate: () => void;
   readonly children: ReactElement;
   readonly disabled?: boolean;
+  /** Disabled for a moment only, by work under way: there is no reason to give. */
+  readonly busy?: boolean;
   readonly longPressMs?: number;
 }
 
@@ -47,6 +49,7 @@ export function InfoPopover({
   onActivate,
   children,
   disabled = false,
+  busy = false,
   longPressMs = 500,
 }: InfoPopoverProps) {
   const touch = useTouchPrimary();
@@ -61,7 +64,11 @@ export function InfoPopover({
 
   const handleClick = () => {
     const longPressJustFired = longPress.consumeSuppression();
-    if (disabled || longPressJustFired) return;
+    if (longPressJustFired) return;
+    if (disabled) {
+      if (touch && !busy) setOpen(true);
+      return;
+    }
     onActivate();
   };
 
