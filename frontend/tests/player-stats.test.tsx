@@ -1,0 +1,41 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import type { DailySummary, PuzzleRepository } from '@/application';
+import { averageTime, PlayerStats } from '@/ui/player/PlayerStats';
+import { createInMemorySoloEntriesStore } from './fixtures/inMemorySoloEntriesStore';
+
+const summary = (date: string): DailySummary => ({ id: date, date, gridNumber: 1, difficulty: null, totalLetterCells: 1 });
+const puzzleRepository: PuzzleRepository = {
+  fetchById: () => Promise.reject(new Error('unused')),
+  fetchDaily: () => Promise.resolve(null),
+  listDailySummaries: () => Promise.resolve({ items: ['2026-09-26', '2026-09-25', '2026-09-24'].map(summary), hasMore: false }),
+};
+
+describe('PlayerStats', () => {
+  it('counts finished and started grids, and averages the known times', async () => {
+    const store = createInMemorySoloEntriesStore();
+    for (const [id, seconds] of [['2026-09-26', 600], ['2026-09-25', 1200]] as const) {
+      store.lockCell(id, 0, 0);
+      store.saveElapsed(id, seconds);
+    }
+    store.save('2026-09-24', 0, 0, 'A');
+    const { container } = render(<PlayerStats puzzleRepository={puzzleRepository} soloEntriesStore={store} />);
+    await screen.findByText('grilles finies');
+    expect([...container.querySelectorAll('dl > div')].map((figure) => figure.textContent)).toEqual(['grilles finies2', 'en moyenne15 min', 'à finir1']);
+  });
+
+  it('shows nothing to a player without a single grid', async () => {
+    const { container } = render(<PlayerStats puzzleRepository={puzzleRepository} soloEntriesStore={createInMemorySoloEntriesStore()} />);
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
+  });
+
+  it.each([
+    [[], null],
+    [[0, 0], null],
+    [[20], '1 min'],
+    [[0, 960], '16 min'],
+    [[3900], '1 h 05'],
+  ])('averages %j as %s', (times, text) => {
+    expect(averageTime(times)).toBe(text);
+  });
+});

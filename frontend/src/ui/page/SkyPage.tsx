@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { type LinkProps } from '@tanstack/react-router';
+import { Link, type LinkProps } from '@tanstack/react-router';
 import { ArrowLeft } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
+import { Lockup } from '@/design-system';
 import { focusable } from '@/ui/home/homeStyles';
 import { nightOnly, SkyBody } from '@/ui/home/SkyBody';
 import { t } from '@/ui/i18n';
@@ -20,13 +21,19 @@ const column = css({ position: 'relative', width: '100%', maxWidth: '600px', mar
 const body = css({ position: 'absolute', top: 'calc(env(safe-area-inset-top) + 1px)', right: '3px', width: '98px', height: '98px' });
 const stars = css({ position: 'absolute', top: 0, left: 0, width: '100%', height: '120px' });
 const header = css({ display: 'flex', alignItems: 'center', gap: '12px', paddingTop: 'calc(env(safe-area-inset-top) + 20px)', minHeight: '104px', paddingBottom: '40px', paddingRight: '84px' });
+const wideColumn = css({ lg: { maxWidth: '1088px', paddingInline: '24px' } });
+const bareHeader = css({ '&&': { minHeight: '78px', paddingBottom: '14px' } });
+const brand = css({ display: 'none', lg: { display: 'inline-flex', alignItems: 'center', minHeight: '44px', borderRadius: '12px', textDecoration: 'none' } });
 const heading = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '29px', fontWeight: 'semibold', lineHeight: '1.12', color: 'ws.skyText' });
 
 const STARS = [['38%', 14, 1.4], ['59%', 9, 2], ['67%', 30, 1.4], ['73%', 64, 2], ['49%', 71, 1.4], ['95%', 24, 1.4], ['12%', 90, 1.4]] as const;
 
 /** A page away from the home: a strip of sky, a way back and a title. */
-export function SkyPage({ title, backTo, children }: {
-  readonly title: string;
+export function SkyPage({ title, backTo, wide = false, children }: {
+  /** Absent where the page's own content holds the title. */
+  readonly title?: string;
+  /** Two columns on a computer, with the logo beside the way back. */
+  readonly wide?: boolean;
   readonly backTo: LinkProps['to'];
   readonly children: ReactNode;
 }) {
@@ -38,13 +45,14 @@ export function SkyPage({ title, backTo, children }: {
           <svg className={cx(stars, nightOnly)} aria-hidden="true">
             {STARS.map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r} fill="#E9E2BD" />)}
           </svg>
-          <div className={column}>
+          <div className={cx(column, wide && wideColumn)}>
             <SkyBody now={new Date()} className={body} />
-            <header className={header}>
+            <header className={cx(header, title === undefined && bareHeader)}>
               <BackLink to={backTo} className={cx(roundButton, focusable)}>
                 <ArrowLeft size={21} weight="bold" role="img" aria-label={t('common.back')} />
               </BackLink>
-              <h1 className={heading}>{title}</h1>
+              {title === undefined ? null : <h1 className={heading}>{title}</h1>}
+              {wide ? <Link to="/" className={cx(brand, focusable)} aria-label={t('home.sky.brandAria')}><Lockup tone="sky" iconSize={33} textSize={20} gap={7} /></Link> : null}
             </header>
             {children}
           </div>

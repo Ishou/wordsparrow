@@ -80,13 +80,16 @@ function renderReglages(
 }
 
 describe('v2 réglages screen', () => {
-  it('renders the title, the legal and help groups', async () => {
+  it('gives a guest a way to keep their progress, the settings and every text', async () => {
     renderReglages(stubAuth());
-    expect(await screen.findByRole('heading', { level: 1, name: 'Réglages' })).toBeTruthy();
-    expect(screen.getByRole('navigation', { name: 'À propos' })).toBeTruthy();
-    expect(screen.getByRole('navigation', { name: 'Aide' })).toBeTruthy();
-    // Two Retour controls render: the phone BackHeader and the desktop pill, each hidden at the other's breakpoint.
-    expect(screen.getAllByRole('link', { name: /Retour/ })).toHaveLength(2);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Garde ta progression' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /^Compte/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /^Abonnement/ }).getAttribute('href')).toBe('/abonnement');
+    const texts = within(screen.getByRole('navigation', { name: 'Aide et informations' }));
+    expect(texts.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/aide', 'mailto:contact@wordsparrow.io', '/a-propos', '/confidentialite', '/mentions-legales', '/conditions-abonnement',
+    ]);
+    expect(screen.getByRole('link', { name: 'Retour' }).getAttribute('href')).toBe('/');
   });
 
   it('offers the ambiences as one radio group and persists a change', async () => {
@@ -108,7 +111,7 @@ describe('v2 réglages screen', () => {
   it('renders the sound toggle when a soundStore is wired and persists a change', async () => {
     const soundStore: SoundStore = { load: vi.fn().mockReturnValue(true), set: vi.fn() };
     renderReglages(stubAuth(), undefined, soundStore);
-    await screen.findByRole('heading', { level: 1, name: 'Réglages' });
+    await screen.findByRole('heading', { level: 1, name: 'Garde ta progression' });
     const toggle = screen.getByRole('switch', { name: 'Sons' }) as HTMLInputElement;
     expect(toggle.checked).toBe(true);
     toggle.click();
@@ -118,16 +121,16 @@ describe('v2 réglages screen', () => {
 
   it('omits the sound toggle when no soundStore is in context', async () => {
     renderReglages(stubAuth());
-    await screen.findByRole('heading', { level: 1, name: 'Réglages' });
+    await screen.findByRole('heading', { level: 1, name: 'Garde ta progression' });
     expect(screen.queryByRole('switch', { name: 'Sons' })).toBeNull();
   });
 
   it('renders the skip-filled toggle when a skipFilledStore is wired and persists a change', async () => {
     const skipFilledStore: SkipFilledStore = { load: vi.fn().mockReturnValue(true), set: vi.fn() };
     renderReglages(stubAuth(), undefined, undefined, skipFilledStore);
-    await screen.findByRole('heading', { level: 1, name: 'Réglages' });
+    await screen.findByRole('heading', { level: 1, name: 'Garde ta progression' });
     const toggle = screen.getByRole('switch', {
-      name: 'Sauter les cases déjà remplies',
+      name: 'Sauter les cases remplies',
     }) as HTMLInputElement;
     expect(toggle.checked).toBe(true);
     toggle.click();
@@ -137,8 +140,8 @@ describe('v2 réglages screen', () => {
 
   it('omits the skip-filled toggle when no skipFilledStore is in context', async () => {
     renderReglages(stubAuth());
-    await screen.findByRole('heading', { level: 1, name: 'Réglages' });
-    expect(screen.queryByRole('switch', { name: 'Sauter les cases déjà remplies' })).toBeNull();
+    await screen.findByRole('heading', { level: 1, name: 'Garde ta progression' });
+    expect(screen.queryByRole('switch', { name: 'Sauter les cases remplies' })).toBeNull();
   });
 
   it('is axe-clean with the sound toggle present (ADR-0050)', async () => {
@@ -150,31 +153,15 @@ describe('v2 réglages screen', () => {
 
   it('omits the theme control when no themeStore is in context', async () => {
     renderReglages(stubAuth());
-    await screen.findByRole('heading', { level: 1, name: 'Réglages' });
+    await screen.findByRole('heading', { level: 1, name: 'Garde ta progression' });
     expect(screen.queryByRole('radiogroup', { name: 'Ambiance' })).toBeNull();
-  });
-
-  it('links Confidentialité and Mentions légales to their v2 routes', async () => {
-    renderReglages(stubAuth());
-    await screen.findByRole('heading', { level: 1, name: 'Réglages' });
-    expect(screen.getByRole('link', { name: 'Confidentialité' }).getAttribute('href')).toBe(
-      '/confidentialite',
-    );
-    expect(screen.getByRole('link', { name: 'Mentions légales' }).getAttribute('href')).toBe(
-      '/mentions-legales',
-    );
   });
 
   it('opens the sign-in sheet in place for a guest, returning to this page', async () => {
     window.history.pushState({}, '', '/reglages');
     renderReglages(stubAuth());
-    await screen.findByRole('heading', { level: 1, name: 'Réglages' });
-    // The app bar's menu head shows the same guest copy, so scope to the page body.
-    const page = within(screen.getByRole('main'));
-    expect(page.getByText('Invité')).toBeTruthy();
-    expect(page.getByText('Sans compte')).toBeTruthy();
-
-    fireEvent.click(page.getByRole('button', { name: /Invité/ }));
+    await screen.findByRole('heading', { level: 1, name: 'Garde ta progression' });
+    fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }));
 
     const signIn = await screen.findByRole('link', { name: 'Se connecter avec Google' });
     await waitFor(() =>
@@ -185,23 +172,20 @@ describe('v2 réglages screen', () => {
     window.history.pushState({}, '', '/');
   });
 
-  it('shows the display name and a logout button when authed', async () => {
-    const authClient = stubAuth({
-      whoami: vi.fn().mockResolvedValue({ userId: USER_ID, displayName: 'Mésange 7' }),
-    });
-    renderReglages(authClient);
-    await screen.findByRole('heading', { level: 1, name: 'Réglages' });
-    // The name also shows in the app bar's menu, so scope to the profile row.
-    const profile = await screen.findByRole('link', { name: /Mésange 7/ });
-    expect(profile.getAttribute('href')).toBe('/compte');
-    expect(within(profile).getByText('Voir mon compte')).toBeTruthy();
-    // Sign-out lives in the menu and on /compte, not on this screen.
-    expect(screen.queryByRole('link', { name: 'Se connecter avec Google' })).toBeNull();
+  it('names a signed-in player and leads to their account and the offer', async () => {
+    const authClient = stubAuth({ whoami: vi.fn().mockResolvedValue({ userId: USER_ID, displayName: 'Mésange 7' }) });
+    const { container } = renderReglages(authClient);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Mésange 7' })).toBeTruthy();
+    expect(screen.getByText('Compte gratuit')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^Compte/ }).getAttribute('href')).toBe('/compte');
+    expect(screen.getByRole('link', { name: /^Abonnement/ }).textContent).toContain('Toutes les grilles, sans limite');
+    expect(screen.queryByRole('button', { name: 'Se connecter' })).toBeNull();
+    await expectAxeClean(container);
   });
 
   it('is axe-clean (ADR-0050)', async () => {
     const { container } = renderReglages(stubAuth());
-    await screen.findByRole('button', { name: /Invité/ });
+    await screen.findByRole('button', { name: 'Se connecter' });
     await expectAxeClean(container);
   });
 });
