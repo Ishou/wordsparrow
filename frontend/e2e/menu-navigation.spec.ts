@@ -13,7 +13,7 @@ test('menu → Réglages lands on /reglages, not back on the page it was opened 
   await page.getByRole('button', { name: 'Ouvrir le menu' }).click();
   await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Réglages' }).click();
   await expect(page).toHaveURL(/\/reglages$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Réglages' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Réglages' })).toBeVisible();
 });
 
 test('menu → Mon compte lands on /compte, not back on the page it was opened from', async ({ page }) => {
