@@ -56,6 +56,12 @@ export default defineConfig({
   },
   theme: {
     tokens: {
+      // Motion (ADR-0129 §5): the way in slows down, the way out speeds up.
+      easings: {
+        arrive: { value: 'cubic-bezier(0.32,0.72,0,1)' },
+        part: { value: 'cubic-bezier(0.3,0.2,0.9,0.7)' },
+        rebond: { value: 'cubic-bezier(0.34,1.45,0.64,1)' },
+      },
       colors: {
         // WordSparrow v2 (ADR-0072) `ws.*` colors live in semanticTokens (ADR-0088: light/dark pairs).
         // Primary ramp — mousse (moss-green brand + success/validation).
@@ -203,6 +209,13 @@ export default defineConfig({
       },
     },
     semanticTokens: {
+      // Reduced motion is set here only; 1 ms and not 0, so that `transitionend` and `animationend` still fire.
+      durations: {
+        geste: { value: { base: '120ms', _motionReduce: '1ms' } },
+        passage: { value: { base: '220ms', _motionReduce: '1ms' } },
+        eclosion: { value: { base: '420ms', _motionReduce: '1ms' } },
+        fete: { value: { base: '1600ms', _motionReduce: '1ms' } },
+      },
       colors: {
         // WordSparrow v2 chrome (ADR-0072 hues, ADR-0088 night values). Dark values preserve every
         // documented AA pairing; aesthetic re-balancing happens per-surface in the Wave B QA pass.
