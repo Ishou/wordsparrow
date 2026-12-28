@@ -19,17 +19,23 @@ beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
+const SESSION_SECRET = 'a'.repeat(64);
+
 describe('createHttpSessionClient.eraseSession', () => {
   it('fans the DELETE out to both grid-api and game-api', async () => {
     let gridHit = false;
     let gameHit = false;
+    let gridSecret: string | null = null;
+    let gameSecret: string | null = null;
     server.use(
-      http.delete(`${GRID_BASE}/v1/sessions/${sessionId}`, () => {
+      http.delete(`${GRID_BASE}/v1/sessions/${sessionId}`, ({ request }) => {
         gridHit = true;
+        gridSecret = request.headers.get('X-Session-Secret');
         return HttpResponse.json({ deleted: 3 });
       }),
-      http.delete(`${GAME_BASE}/v1/sessions/${sessionId}`, () => {
+      http.delete(`${GAME_BASE}/v1/sessions/${sessionId}`, ({ request }) => {
         gameHit = true;
+        gameSecret = request.headers.get('X-Session-Secret');
         return HttpResponse.json({
           deletedLobbies: 1,
           transferredLobbies: 0,
@@ -40,6 +46,7 @@ describe('createHttpSessionClient.eraseSession', () => {
     );
 
     const client = createHttpSessionClient({
+      getSessionSecret: () => SESSION_SECRET,
       gridBaseUrl: GRID_BASE,
       gameBaseUrl: GAME_BASE,
     });
@@ -47,6 +54,8 @@ describe('createHttpSessionClient.eraseSession', () => {
 
     expect(gridHit).toBe(true);
     expect(gameHit).toBe(true);
+    expect(gameSecret).toBe(SESSION_SECRET);
+    expect(gridSecret).toBeNull();
     expect(result).toEqual({ deleted: 3 });
   });
 
@@ -69,6 +78,7 @@ describe('createHttpSessionClient.eraseSession', () => {
     );
 
     const client = createHttpSessionClient({
+      getSessionSecret: () => SESSION_SECRET,
       gridBaseUrl: GRID_BASE,
       gameBaseUrl: GAME_BASE,
     });
@@ -90,6 +100,7 @@ describe('createHttpSessionClient.eraseSession', () => {
     );
 
     const client = createHttpSessionClient({
+      getSessionSecret: () => SESSION_SECRET,
       gridBaseUrl: GRID_BASE,
       gameBaseUrl: GAME_BASE,
     });
@@ -114,7 +125,7 @@ describe('createHttpSessionClient.eraseSession', () => {
       }),
     );
 
-    const client = createHttpSessionClient({ gridBaseUrl: GRID_BASE });
+    const client = createHttpSessionClient({ gridBaseUrl: GRID_BASE, getSessionSecret: () => SESSION_SECRET });
     const result = await client.eraseSession(sessionId);
 
     expect(gameHit).toBe(false);

@@ -222,7 +222,8 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
         setPersistedPseudonymRef.current?.(event.newPseudonym);
       }
       if (event.type === 'error' &&
-        event.errorType === 'https://bliss.example/errors/wrong-code' &&
+        (event.errorType === 'https://bliss.example/errors/wrong-code' ||
+          event.errorType === 'https://bliss.example/errors/session-secret-mismatch') &&
         !joinConfirmedRef.current) {
         // Pre-join denial: bounce home via the joinDenied effect so the lobby never reaches a non-member's DOM.
         setJoinDenied(event.detail ?? t('lobby.error.joinDenied'));

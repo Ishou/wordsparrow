@@ -59,6 +59,7 @@ export interface WebSocketGameClientOptions {
   // Base WebSocket URL, e.g. `wss://game.wordsparrow.io`. The lobby path
   // (`/v1/lobbies/{lobbyId}/ws`) is appended on `connect`.
   readonly wsBaseUrl: string;
+  readonly getSessionSecret: () => string;
   // Optional ctor injection for tests. Defaults to `globalThis.WebSocket`.
   readonly WebSocketCtor?: WebSocketCtor;
 }
@@ -156,6 +157,7 @@ export function createWebSocketGameClient(
               sessionId: pendingJoin.sessionId,
               pseudonym: pendingJoin.pseudonym,
               ...(pendingJoin.code != null ? { code: pendingJoin.code } : {}),
+              sessionSecret: options.getSessionSecret(),
             } satisfies JoinLobbyFrame));
             pendingJoin = null;
           }
@@ -200,6 +202,7 @@ export function createWebSocketGameClient(
         sessionId: pendingJoin.sessionId,
         pseudonym: pendingJoin.pseudonym,
         ...(pendingJoin.code != null ? { code: pendingJoin.code } : {}),
+        sessionSecret: options.getSessionSecret(),
       });
       pendingJoin = null;
     },
@@ -291,6 +294,7 @@ interface JoinLobbyFrame {
   readonly sessionId: SessionId;
   readonly pseudonym: Pseudonym;
   readonly code?: string;
+  readonly sessionSecret: string;
 }
 interface RenameSelfFrame {
   readonly type: 'renameSelf';

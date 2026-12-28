@@ -44,10 +44,12 @@ class MockWebSocket {
 const lobbyId = '7gQ2xK9p' as LobbyId;
 const sessionId = '0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b' as SessionId;
 const pseudonym = 'Joueur 1234' as Pseudonym;
+const sessionSecret = 'a'.repeat(64);
 
 const makeClient = () =>
   createWebSocketGameClient({
     wsBaseUrl: 'wss://game.test',
+    getSessionSecret: () => sessionSecret,
     WebSocketCtor: MockWebSocket as unknown as new (url: string) => WebSocket,
   });
 
@@ -72,7 +74,7 @@ describe('WebSocketGameClient.connect', () => {
     ws.emitOpen();
     await expect(connected).resolves.toBeUndefined();
 
-    expect(JSON.parse(ws.sent[0]!)).toEqual({ type: 'joinLobby', sessionId, pseudonym });
+    expect(JSON.parse(ws.sent[0]!)).toEqual({ type: 'joinLobby', sessionId, pseudonym, sessionSecret });
   });
 
   it('rejects when the socket errors before opening', async () => {

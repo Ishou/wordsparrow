@@ -34,11 +34,12 @@ type WireProblem = components['schemas']['Problem'];
 
 export interface HttpLobbyClientOptions {
   readonly baseUrl: string;
+  readonly getSessionSecret: () => string;
   readonly fetch?: typeof globalThis.fetch;
 }
 
 export function createHttpLobbyClient(
-  options: HttpLobbyClientOptions | { readonly client: GameApiClient },
+  options: HttpLobbyClientOptions | { readonly client: GameApiClient; readonly getSessionSecret: () => string },
 ): LobbyClient {
   const client =
     'client' in options
@@ -160,7 +161,9 @@ export function createHttpLobbyClient(
     },
     async listMyLobbies(sessionId) {
       const summaries = await safeRequestList(() =>
-        client.GET('/v1/sessions/{sessionId}/lobbies', { params: { path: { sessionId } } }),
+        client.GET('/v1/sessions/{sessionId}/lobbies', {
+          params: { path: { sessionId }, header: { 'X-Session-Secret': options.getSessionSecret() } },
+        }),
       );
       return summaries.map(wireToSummary);
     },
@@ -170,6 +173,7 @@ export function createHttpLobbyClient(
     },
     async rebindLobbySessions(anonSessionId) {
       const { response } = await client.POST('/v1/lobbies/players/rebind', {
+        params: { header: { 'X-Session-Secret': options.getSessionSecret() } },
         body: { anonSessionId },
       });
       if (!response.ok) {
