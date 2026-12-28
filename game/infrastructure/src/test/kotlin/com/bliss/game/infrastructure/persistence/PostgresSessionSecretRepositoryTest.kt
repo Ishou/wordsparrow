@@ -16,6 +16,8 @@ import org.junit.jupiter.api.TestInstance
 import org.testcontainers.DockerClientFactory
 import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.utility.DockerImageName
+import java.time.Duration
+import java.time.Instant
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class PostgresSessionSecretRepositoryTest {
@@ -63,5 +65,30 @@ class PostgresSessionSecretRepositoryTest {
             repo.forget(session)
 
             assertThat(repo.find(session)).isNull()
+        }
+
+    @Test
+    fun `an old session without a seat is forgotten, a seated or recent one is not`() =
+        runBlocking {
+            val (seated, gone, recent) = listOf("a", "b", "c").map { SessionId("0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6$it") }
+            for (session in listOf(seated, gone, recent)) repo.remember(session, "hash")
+            dataSource.connection.use { conn ->
+                conn.createStatement().use {
+                    it.executeUpdate(
+                        """
+                        INSERT INTO lobbies (id, code, owner_session_id, state, grid_width, grid_height, last_activity_at)
+                        VALUES ('7gQ2xK9p', 'A2B3C4', '${seated.value}', 'WAITING', 7, 7, now());
+                        INSERT INTO lobby_players (lobby_id, session_id, pseudonym, joined_at)
+                        VALUES ('7gQ2xK9p', '${seated.value}', 'Ana', now());
+                        UPDATE session_secrets SET created_at = now() - interval '40 days' WHERE session_id <> '${recent.value}';
+                        """.trimIndent(),
+                    )
+                }
+            }
+
+            assertThat(repo.forgetUnseated(Instant.now().minus(Duration.ofDays(30)))).isEqualTo(1)
+
+            assertThat(repo.find(gone)).isNull()
+            assertThat(listOf(repo.find(seated), repo.find(recent))).isEqualTo(listOf("hash", "hash"))
         }
 }
