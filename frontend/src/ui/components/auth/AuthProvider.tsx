@@ -20,7 +20,8 @@ import { useProgressSync } from './useProgressSync';
 export type AuthState =
   // `lastName`: who was signed in here last, for the layout only; `null` a guest, absent when unknown.
   | { readonly status: 'loading'; readonly lastName?: string | null }
-  | { readonly status: 'anon' }
+  // Here `lastName` is only set when the server could not be reached, so nobody is known to have signed out.
+  | { readonly status: 'anon'; readonly lastName?: string | null }
   | { readonly status: 'authed'; readonly whoami: WhoAmIResult };
 
 export interface RefreshOptions {
@@ -105,7 +106,7 @@ export function AuthProvider({
         whoami = await checkSession();
       } catch {
         // Network failure (CORS, offline) — treat as anon unless the caller opted out.
-        if (!opts?.preserveStateOnFailure) setState({ status: 'anon' });
+        if (!opts?.preserveStateOnFailure) setState({ status: 'anon', lastName: signInMemory?.load() });
         return;
       }
       if (!whoami) {
@@ -137,7 +138,7 @@ export function AuthProvider({
     } finally {
       lastRefreshAt.current = Date.now();
     }
-  }, [authClient, checkSession, getPseudonym]);
+  }, [authClient, checkSession, getPseudonym, signInMemory]);
 
   useEffect(() => {
     void refresh();

@@ -2,6 +2,7 @@ import { applyThemePreference, loadThemePreference, refreshThemeOnReturn, saveTh
 import type { ThemeStore } from '@/application/session/ThemeStore';
 import { loadSoundEnabled, saveSoundEnabled } from '@/infrastructure/session/localStorageSound';
 import { loadSkipFilled, saveSkipFilled } from '@/infrastructure/session/localStorageSkipFilled';
+import { clearKeptHome, localStorageHome } from '@/infrastructure/session/localStorageHome';
 import { localStorageSignIn } from '@/infrastructure/session/localStorageSignIn';
 import { createWebAudioSoundPlayer } from '@/infrastructure/session/webAudioSoundPlayer';
 import type { SoundStore } from '@/application/session/SoundStore';
@@ -234,6 +235,7 @@ enableMocks()
         // Sweep all solo-entries keys first; RGPD Art. 17 would orphan per-grid data under the old session id otherwise.
         clearAllSoloEntriesForEverySession();
         clearSession();
+        clearKeptHome();
         clearTourSeen();
       },
     };
@@ -331,7 +333,7 @@ enableMocks()
         tracker.trackEvent(category, action, name, value);
       },
     };
-    const baseContext = { authClient, getPseudonym, surveyClient, correctionClient, surveyAnonStore: surveyAnonRatedStore, analytics, progressSyncService, billingClient, themeStore, soundStore, skipFilledStore, soundPlayer };
+    const baseContext = { authClient, getPseudonym, surveyClient, correctionClient, surveyAnonStore: surveyAnonRatedStore, analytics, progressSyncService, homeMemory: localStorageHome, billingClient, themeStore, soundStore, skipFilledStore, soundPlayer };
     const context = multiplayer
       ? (() => {
           const gameApiBaseUrl = import.meta.env.VITE_GAME_API_BASE_URL;

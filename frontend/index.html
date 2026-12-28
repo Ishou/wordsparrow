@@ -78,7 +78,7 @@
       (function () {
         if (location.pathname !== '/') return;
         var known = false;
-        try { known = Object.keys(localStorage).some(function (key) { return key.indexOf('bliss.solo.') === 0; }); } catch (e) { /* storage blocked: show the page as it is */ }
+        try { known = Boolean(localStorage.getItem('wordsparrow.signedInAs')) || Object.keys(localStorage).some(function (key) { return key.indexOf('bliss.solo.') === 0; }); } catch (e) { /* storage blocked: show the page as it is */ }
         if (!known) return;
         var root = document.documentElement;
         var show = function () { delete root.dataset.returning; };

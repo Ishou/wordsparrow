@@ -6,6 +6,7 @@ import { t } from '@/ui/i18n';
 import { WeekStrip } from './WeekStrip';
 import type { StartedGrid } from './homeModel';
 import { focusable, raised, sectionHead, sectionLink, sectionTitle, veil } from './homeStyles';
+import { SeeAllLink } from './SeeAllLink';
 import { StartedGridCard } from './StartedGridCard';
 import type { HomeModel } from './useHomeModel';
 
@@ -20,7 +21,7 @@ const account = css({ display: 'flex', lg: { gridColumn: '1 / -1', '&[data-besid
 const cards = css({ listStyle: 'none', margin: 0, padding: 0, lg: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '14px' } });
 // A phone shows the latest grid only; the link above leads to the others.
 const cardItem = css({ '&:not(:first-child)': { display: 'none' }, lg: { '&:not(:first-child)': { display: 'block' } } });
-const placeholder = css({ height: '77px', borderRadius: '18px', bg: 'ws.surface', opacity: 0.5, lg: { height: '94px' } });
+const placeholder = css({ height: '77px', borderRadius: '18px', bg: 'ws.surface', opacity: 0.5, lg: { height: '99px' } });
 const accountCard = css({ display: 'flex', alignItems: 'center', gap: '14px', width: '100%', padding: '18px 20px', border: 0, borderRadius: '22px', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', textAlign: 'left', cursor: 'pointer', boxShadow: 'wsCard' });
 const accountTile = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '46px', height: '46px', flex: 'none', borderRadius: '15px', bg: 'ws.actionSoft', color: 'ws.onAvatar', _dark: { bg: 'ws.avatar' } });
 const accountTitle = css({ display: 'block', fontSize: '16px', fontWeight: 'black', lineHeight: '22px' });
@@ -73,7 +74,7 @@ export function PlayerSections({ model, games, onSignIn }: PlayerSectionsProps) 
         <section className={list} aria-busy={waiting || undefined}>
           <div className={sectionHead}>
             <h2 className={sectionTitle}>{waiting ? t('home.list.started') : title}</h2>
-            {more > 1 ? <Link to="/grilles/a-finir" className={cx(sectionLink, more <= SHOWN && phoneOnly)}>{t('home.list.seeAll', { count: total })}<Caret /></Link> : null}
+            {more > 1 ? <SeeAllLink to="/grilles/a-finir" count={total} state={model.count} className={cx(more <= SHOWN && phoneOnly)} /> : null}
           </div>
           {waiting ? (
             <div className={placeholder} />
