@@ -49,3 +49,18 @@ describe('PlayHeader', () => {
     await waitFor(() => expect(cell).toHaveFocus());
   });
 });
+
+describe('PlayHeader of a shared game', () => {
+  it('shows the players in place of the title and the help, and keeps the title for screen readers', async () => {
+    const onInvite = vi.fn();
+    const rootRoute = createRootRoute({ component: () => <main><PlayHeader title="Avec Léa" progress={52} time={<TimeLabel label="08:42" />} players={<ul aria-label="Joueurs"><li>Léa</li></ul>} assist={<button type="button">Vérifier</button>} onBack={vi.fn()} onInvite={onInvite} /></main> });
+    render(<RouterProvider router={createRouter({ routeTree: rootRoute, history: createMemoryHistory() })} />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Avec Léa' })).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Joueurs' })).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Avancement' })).toHaveAttribute('aria-valuenow', '52');
+    expect(screen.queryByRole('button', { name: 'Vérifier' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Options de la grille' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Inviter' }));
+    expect(onInvite).toHaveBeenCalledOnce();
+  });
+});

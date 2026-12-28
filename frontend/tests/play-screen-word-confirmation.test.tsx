@@ -75,6 +75,15 @@ describe('PlayScreen — a custom grid (ADR-0128)', () => {
     expect(store.loadLockedCells('grid-1')).toHaveLength(3);
   });
 
+  it('takes the next letters in the next word while the confirmed one still celebrates', async () => {
+    await open({ confirmWords: true });
+    type(0, 'ABC');
+    await waitFor(() => expect(lockedCount()).toBe(3));
+    for (const letter of 'DE') fireEvent.keyDown(document.activeElement!, { key: letter });
+    expect([cell(1, 1).value, cell(1, 2).value]).toEqual(['D', 'E']);
+    expect(cell(0, 1).parentElement!.style.animationDelay).not.toBe('');
+  });
+
   it.each([[{ confirmWords: false }], [undefined]])('says nothing while typing with %o', async (custom) => {
     const { checkWord } = await open(custom);
     type(0, 'ABC');

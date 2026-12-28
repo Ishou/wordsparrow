@@ -6,7 +6,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 import license from 'rollup-plugin-license';
 
 // Redistribution notice (ADR-0090). rollup-plugin-license only scans JS modules,
-// so fonts embedded through CSS url() (Hanken Grotesk, Spline Sans Mono) are invisible
+// so fonts embedded through CSS url() (Spline Sans Mono) are invisible
 // to it. This file receives the aggregate; the companion plugin below tops it up.
 const LICENSE_OUTPUT_FILE = path.resolve(__dirname, 'dist/third-party-licenses.txt');
 
