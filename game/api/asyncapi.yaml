@@ -273,7 +273,13 @@ components:
       type: integer
       minimum: 0
       maximum: 7
-      description: The player's place in the lobby, which gives them their colour (ADR-0129 §7). Kept for as long as the player stays; the next player to join takes the lowest free one. Optional so that older servers stay compatible; absent, a client falls back to the position in the list.
+      description: |
+        The player's place in the lobby, which gives them their colour
+        (ADR-0129 §7). Kept for as long as the player stays: someone else
+        leaving never changes it, and the next player to join takes the
+        lowest free seat. Optional so that older servers stay compatible;
+        absent, a client falls back to the position in the list. Mirrors
+        `Seat` in `game/api/openapi.yaml`; keep in sync.
       example: 0
     GamePuzzle:
       type: object
