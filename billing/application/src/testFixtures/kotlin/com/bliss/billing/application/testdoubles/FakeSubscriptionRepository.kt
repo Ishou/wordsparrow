@@ -14,6 +14,9 @@ class FakeSubscriptionRepository : SubscriptionRepository {
     /** updated_at stamp applied on the next [save]; tests advance it to age a row past the backstop threshold. */
     var saveStamp: Instant = Instant.EPOCH
 
+    /** When true, the next [save] throws and resets this flag. */
+    var failSaveOnce = false
+
     /** Test seam: run before [compareAndSetFromPendingCancellation] reads the row, letting a test simulate a concurrent writer winning the race. */
     var beforeCompareAndSet: (suspend () -> Unit)? = null
 
@@ -23,6 +26,10 @@ class FakeSubscriptionRepository : SubscriptionRepository {
         byUserId.values.firstOrNull { it.externalRef == externalRef }
 
     override suspend fun save(subscription: Subscription) {
+        if (failSaveOnce) {
+            failSaveOnce = false
+            throw IllegalStateException("save failed (simulated)")
+        }
         byUserId[subscription.userId] = subscription
         updatedAt[subscription.userId] = saveStamp
     }

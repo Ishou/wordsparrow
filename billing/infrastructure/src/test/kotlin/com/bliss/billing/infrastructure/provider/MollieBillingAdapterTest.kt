@@ -210,6 +210,22 @@ class MollieBillingAdapterTest {
         }
 
     @Test
+    fun `createSubscription opens one subscription per first payment`() =
+        runTest {
+            val client = FakeMollieClient()
+            for (id in listOf("tr_1", "tr_2")) {
+                client.payments[id] = MolliePayment(id, "paid", null, "cust_x", null, metadata(), mandateId = "mdt_1")
+            }
+            val adapter = adapter(client, InMemoryMollieCustomerStore())
+
+            repeat(2) { adapter.createSubscription(userId, "tr_1", tier) }
+            assertThat(client.createdSubscriptions.size).isEqualTo(1)
+
+            adapter.createSubscription(userId, "tr_2", tier)
+            assertThat(client.createdSubscriptions.size).isEqualTo(2)
+        }
+
+    @Test
     fun `fetchByReference maps a paid first payment to an active state keyed by the payment id`() =
         runTest {
             val client = FakeMollieClient()

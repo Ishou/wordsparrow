@@ -35,6 +35,9 @@ class FakeBillingProvider : BillingProviderPort {
     /** When true, the next `createSubscription` call throws and resets this flag, simulating a transient Mollie failure. */
     var failCreateSubscriptionOnce = false
 
+    /** Test seam: run inside `createSubscription` before it returns, letting a test overlap a second delivery. */
+    var duringCreateSubscription: (suspend () -> Unit)? = null
+
     fun seed(state: ProviderSubscriptionState) {
         states[state.externalRef] = state
     }
@@ -64,6 +67,7 @@ class FakeBillingProvider : BillingProviderPort {
         tier: Tier,
     ): ProviderSubscriptionState {
         createSubscriptionCalls.add(Triple(userId, firstPaymentRef, tier))
+        duringCreateSubscription?.also { duringCreateSubscription = null }?.invoke()
         if (failCreateSubscriptionOnce) {
             failCreateSubscriptionOnce = false
             throw IllegalStateException("provider create-subscription failed (simulated)")

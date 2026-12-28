@@ -67,6 +67,8 @@ class IngestProviderEvent(
         state: ProviderSubscriptionState,
     ): IngestOutcome {
         if (state.status != SubscriptionStatus.ACTIVE) return IngestOutcome.Ignored
+        // Read-only check: the key is claimed after save, so a provider or save failure can still be retried.
+        if (ledger.contains(eventRef)) return IngestOutcome.Unchanged
         val providerState = provider.createSubscription(state.userId, eventRef, state.tier)
         val created = providerState.toNewSubscription()
         repository.save(created)

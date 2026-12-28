@@ -113,6 +113,71 @@ class IngestProviderEventTest {
         }
 
     @Test
+    fun `a replayed first payment never opens a second subscription once the first one ended`() =
+        runTest {
+            for (ended in listOf(SubscriptionStatus.EXPIRED, SubscriptionStatus.CANCELED, null)) {
+                val paymentRef = "tr_$ended"
+                seedFirstPayment(paymentRef)
+                useCase.execute(paymentRef)
+                val created = provider.createSubscriptionCalls.size
+                repository.delete(userId)
+                ended?.let { repository.save(subscription(userId = userId, externalRef = subscriptionRef, status = it)) }
+
+                val outcome = useCase.execute(paymentRef)
+
+                assertThat(outcome).isEqualTo(IngestOutcome.Unchanged)
+                assertThat(provider.createSubscriptionCalls).hasSize(created)
+                assertThat(repository.findByUserId(userId)?.status).isEqualTo(ended)
+            }
+        }
+
+    @Test
+    fun `a new first payment after the end of a subscription opens a new one`() =
+        runTest {
+            seedFirstPayment("tr_1")
+            useCase.execute("tr_1")
+            repository.save(subscription(userId = userId, externalRef = subscriptionRef, status = SubscriptionStatus.EXPIRED))
+            provider.seed(providerState(userId, externalRef = "tr_2", periodEnd = null))
+            provider.subscriptionToCreate = providerState(userId, externalRef = "cust_x:sub_2")
+
+            val outcome = useCase.execute("tr_2")
+
+            assertThat(outcome).isInstanceOf(IngestOutcome.Applied::class)
+            val stored = repository.findByUserId(userId)!!
+            assertThat(stored.externalRef).isEqualTo("cust_x:sub_2")
+            assertThat(stored.status).isEqualTo(SubscriptionStatus.ACTIVE)
+            assertThat(notifier.contractConfirmations).hasSize(2)
+        }
+
+    @Test
+    fun `a failed save leaves the first payment replayable`() =
+        runTest {
+            seedFirstPayment()
+            repository.failSaveOnce = true
+
+            assertThat(runCatching { useCase.execute("tr_1") }.isFailure).isEqualTo(true)
+            assertThat(useCase.execute("tr_1")).isInstanceOf(IngestOutcome.Applied::class)
+
+            assertThat(repository.findByUserId(userId)!!.externalRef).isEqualTo(subscriptionRef)
+            assertThat(publisher.events).hasSize(1)
+        }
+
+    @Test
+    fun `two overlapping deliveries announce the subscription once`() =
+        runTest {
+            seedFirstPayment()
+            provider.duringCreateSubscription = { useCase.execute("tr_1") }
+
+            useCase.execute("tr_1")
+
+            // Both ask for the same payment; the provider contract returns one subscription for them.
+            assertThat(provider.createSubscriptionCalls.map { it.second }.distinct()).hasSize(1)
+            assertThat(repository.findByUserId(userId)!!.externalRef).isEqualTo(subscriptionRef)
+            assertThat(publisher.events).hasSize(1)
+            assertThat(notifier.contractConfirmations).hasSize(1)
+        }
+
+    @Test
     fun `ignores an unknown reference (forged or stale callback)`() =
         runTest {
             val outcome = useCase.execute("tr_missing")

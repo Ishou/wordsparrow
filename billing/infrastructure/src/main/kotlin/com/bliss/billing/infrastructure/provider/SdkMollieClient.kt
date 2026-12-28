@@ -177,6 +177,7 @@ class SdkMollieClient(
         description: String,
         webhookUrl: String,
         metadata: Map<String, String>,
+        idempotencyKey: String?,
     ): MollieSubscription =
         withContext(Dispatchers.IO) {
             val request =
@@ -199,6 +200,7 @@ class SdkMollieClient(
                 .subscriptions()
                 .create()
                 .customerId(customerId)
+                .apply { idempotencyKey?.let { idempotencyKey(it) } }
                 .subscriptionRequest(request)
                 .call()
                 .subscriptionResponse()
