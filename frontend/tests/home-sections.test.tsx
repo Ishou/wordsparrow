@@ -13,7 +13,7 @@ const missed = (num: number) => ({ date: `2026-12-${num}`, title: `Jour ${num}` 
 
 const model = (over: Partial<HomeModel> = {}): HomeModel => ({
   todayIso: '2026-12-27', today: { status: 'none' }, retryToday: () => {}, week: [], started: [], catchUp: [],
-  listsLoading: false, action: { kind: 'play' }, minutesUntilNextGrid: 185, isNewPlayer: false, ...over,
+  listsLoading: false, count: 'known', action: { kind: 'play' }, minutesUntilNextGrid: 185, isNewPlayer: false, ...over,
 });
 
 async function show(node: ReactNode) {

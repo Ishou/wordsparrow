@@ -8,6 +8,12 @@ const lastGrids = new WeakMap<CustomPuzzles, CustomGrids>();
 interface CustomGrids {
   readonly player: string;
   readonly items: ReadonlyArray<CustomPuzzleSummary>;
+  readonly failed?: boolean;
+}
+
+/** To call when a grid was created: the known list is no longer complete. */
+export function forgetCustomGrids(customPuzzles: CustomPuzzles): void {
+  lastGrids.delete(customPuzzles);
 }
 
 const NONE: ReadonlyArray<CustomPuzzleSummary> = [];
@@ -29,7 +35,7 @@ export function useCustomGrids(customPuzzles: CustomPuzzles | undefined) {
         if (!cancelled) setAnswer(next);
       },
       () => {
-        if (!cancelled) setAnswer((shown) => (shown?.player === player ? shown : { player, items: NONE }));
+        if (!cancelled) setAnswer((shown) => (shown?.player === player ? shown : { player, items: NONE, failed: true }));
       },
     );
     return () => {
@@ -37,6 +43,6 @@ export function useCustomGrids(customPuzzles: CustomPuzzles | undefined) {
     };
   }, [available, customPuzzles, player]);
 
-  const grids = available && answer?.player === player ? answer.items : null;
-  return { grids: grids ?? NONE, loading: auth?.status === 'loading' || (available && grids === null) };
+  const known = available && answer?.player === player ? answer : null;
+  return { grids: known?.items ?? NONE, loading: auth?.status === 'loading' || (available && known === null), failed: known?.failed === true };
 }
