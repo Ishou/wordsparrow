@@ -10,6 +10,7 @@ import { useToast } from '@/ui/components/primitives';
 import { HostSignInSheet } from '@/ui/home/HostSignInSheet';
 import { t } from '@/ui/i18n';
 import { OwnedGameModal } from '@/ui/v2/multiplayer/OwnedGameModal';
+import { withOwnerSeated } from './gamesModel';
 import type { NewGameProps } from './NewGameButtons';
 
 export interface GamesDeps {
@@ -42,6 +43,7 @@ export function useGames({ lobbyClient, getSession, authClient }: GamesDeps): Ga
   const navigate = useNavigate();
   const { state: auth, status: authStatus } = useAuth();
   const player = auth.status === 'loading' ? null : auth.status === 'authed' ? auth.whoami.userId : getSession().sessionId;
+  const pseudonym = auth.status === 'authed' ? auth.whoami.displayName : getSession().pseudonym;
   const canSubscribe = useCanSubscribe();
   const { show: showToast } = useToast();
   const [answer, setAnswer] = useState(() => lastGames.get(lobbyClient));
@@ -66,14 +68,14 @@ export function useGames({ lobbyClient, getSession, authClient }: GamesDeps): Ga
     const games = authStatus === 'authed' ? lobbyClient.listMyLobbiesForUser() : lobbyClient.listMyLobbies(getSession().sessionId);
     games.then(
       (found) => {
-        const next = { player, list: found };
+        const next = { player, list: found.map((game) => withOwnerSeated(game, pseudonym)) };
         lastGames.set(lobbyClient, next);
         if (!cancelled) setAnswer(next);
       },
       () => { if (!cancelled) setAnswer((shown) => (shown?.player === player ? shown : { player, list: NONE })); },
     );
     return () => { cancelled = true; };
-  }, [lobbyClient, getSession, authStatus, player, left]);
+  }, [lobbyClient, getSession, authStatus, player, pseudonym, left]);
 
   const claim = useCallback((id: LobbyId) => {
     // Taking a game over needs an account (ADR-0083, ADR-0098).
