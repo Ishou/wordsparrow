@@ -1,6 +1,6 @@
 import { createRef } from 'react';
 import { render, act } from '@testing-library/react';
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { PanZoom, type PanZoomHandle } from '@/ui/play/PanZoom';
 
 // Regression: a padBottom change after interaction must not reset the user's zoom to fit.
@@ -41,9 +41,9 @@ describe('PanZoom initial-fit lock', () => {
     expect(fit).toBeLessThan(1);
 
     // User takes control of the zoom.
-    act(() => ref.current!.zoomIn());
+    act(() => ref.current!.toggle(500, 1000));
     const zoomed = stageScale(container);
-    expect(zoomed, 'zoomIn should raise the scale above the fit floor').toBeGreaterThan(fit + 0.001);
+    expect(zoomed, 'the close view should raise the scale above the fit floor').toBeGreaterThan(fit + 0.001);
 
     // Bottom bar grows (clue re-wraps) → padBottom prop changes.
     rerender(
@@ -54,6 +54,24 @@ describe('PanZoom initial-fit lock', () => {
 
     const after = stageScale(container);
     expect(after, 'a padBottom change must not reset the user zoom to fit').toBeCloseTo(zoomed, 4);
+  });
+
+  it('goes from the whole to a close view of a point and back, and says which it shows', () => {
+    const ref = createRef<PanZoomHandle>();
+    const onWholeChange = vi.fn();
+    const { container } = render(
+      <PanZoom ref={ref} contentWidth={1000} contentHeight={2000} fit="contain" maxScale={3} onWholeChange={onWholeChange}>
+        <div style={{ width: 1000, height: 2000 }} />
+      </PanZoom>,
+    );
+    const fit = stageScale(container);
+    act(() => ref.current!.toggle(500, 1000));
+    expect(stageScale(container)).toBeGreaterThan(fit * 1.5);
+    // The point asked for is in the middle of the 400 by 800 view.
+    expect(container.innerHTML).toContain(`translate(${200 - 500 * stageScale(container)}px, ${400 - 1000 * stageScale(container)}px)`);
+    act(() => ref.current!.toggle(0, 0));
+    expect(stageScale(container)).toBeCloseTo(fit, 4);
+    expect(onWholeChange.mock.calls).toEqual([[false], [true]]);
   });
 
   it('still re-fits on a pad change before the user interacts (mount settle)', () => {
@@ -81,7 +99,7 @@ describe('PanZoom initial-fit lock', () => {
         <div style={{ width: 1000, height: 2000 }} />
       </PanZoom>,
     );
-    act(() => ref.current!.zoomIn());
+    act(() => ref.current!.toggle(500, 1000));
     const zoomed = stageScale(container);
 
     // A different puzzle: content size changes → the fit is re-armed even though the user zoomed.

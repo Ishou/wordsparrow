@@ -81,7 +81,7 @@ const deskBack = css({
   lg: { display: 'inline-flex', alignItems: 'center', gap: '4px', marginBottom: '18px', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'bold', color: 'ws.jadeInk', textDecoration: 'none', borderRadius: '999px', padding: '8px 14px 8px 10px', bg: 'ws.glass', boxShadow: '0 1px 2px rgba(33,75,64,0.08)', _hover: { bg: 'ws.glassHover' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' } },
 });
 
-// Grid pages: the sky behind everything, the header on it, then the grid down to the edge of the bottom bar.
+// Grid pages: the sky behind everything, the header on it, then the grid and all that goes with it.
 const skyShell = css({ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', fontFamily: 'wsUi', '--play-sky': 'linear-gradient(token(colors.ws.skyTop), token(colors.ws.pageTop) 48%, token(colors.ws.pageBottom))', bgImage: 'var(--play-sky)' });
 const overlayFrame = css({
   width: '100%',
@@ -94,7 +94,6 @@ const overlayFrame = css({
 });
 const overlayMain = css({ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' });
 const overlayTop = css({ flex: 'none', paddingTop: 'env(safe-area-inset-top)' });
-const overlayBottom = css({ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 3, paddingBottom: 'env(safe-area-inset-bottom)', lg: { position: 'static', paddingBottom: 0 } });
 
 export function AppShell({ children, variant = 'flow', topBar, bottomBar, navActive, desktopBar, backTo, headerFlush, fillBody }: AppShellProps) {
   if (variant === 'overlay') {
@@ -105,7 +104,6 @@ export function AppShell({ children, variant = 'flow', topBar, bottomBar, navAct
           <main id="main-content" tabIndex={-1} className={overlayMain}>
             {topBar != null ? <div className={overlayTop}>{topBar}</div> : null}
             {children}
-            {bottomBar != null ? <div className={overlayBottom}>{bottomBar}</div> : null}
           </main>
         </div>
       </div>

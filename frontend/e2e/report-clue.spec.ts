@@ -11,7 +11,7 @@ for (const [device, use] of [['a computer', {}], ['a phone', PHONE]] as const) {
       const cell = wordStart(page);
       await tapCell(cell);
       await expect(cell).toBeFocused();
-      await page.getByRole('button', { name: 'Options de la grille' }).click();
+      if (use === PHONE) await page.getByRole('button', { name: 'Options de la grille' }).click();
       await page.getByRole('button', { name: /^Signaler/ }).click();
       const sheet = page.getByRole('dialog', { name: 'Signaler cette définition' });
       await expect(sheet.locator(':focus')).toHaveCount(1);

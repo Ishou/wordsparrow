@@ -38,8 +38,9 @@ test('Vérifier keeps the right letters, leaves the wrong one editable, and rest
   }
   await expect(page.locator('input[aria-readonly="true"]')).toHaveCount(WORD.length - 1);
   await expect(slot(page, last)).not.toHaveAttribute('aria-readonly', 'true');
-  // Right or wrong, a check starts the 30 minutes of rest.
-  await expect(verifyButton(page)).toBeDisabled();
+  // Right or wrong, a check starts the 30 minutes of rest, counted in place of the button.
+  await expect(verifyButton(page)).toHaveCount(0);
+  await expect(page.getByText(/^Vérifier dans \d+:\d\d$/)).toBeVisible();
 });
 
 test('checking a fully right grid wins it', async ({ page }) => {

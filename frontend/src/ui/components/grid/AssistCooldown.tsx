@@ -8,10 +8,10 @@ const containerStyles = css({
   alignItems: 'center',
   gap: '5px',
   fontFamily: 'wsUi',
-  fontWeight: 'semibold',
-  fontSize: '11px',
-  color: 'ws.jadeInk',
-  opacity: 0.7,
+  fontWeight: 'black',
+  fontSize: '15px',
+  color: 'ws.text',
+  fontVariantNumeric: 'tabular-nums',
   userSelect: 'none',
   // Wrap as one block within the clue rail's trailing slot; never break the label mid-countdown.
   whiteSpace: 'nowrap',
@@ -88,12 +88,16 @@ export function AssistCooldown({
 
   return (
     <span className={containerStyles} data-testid="assist-cooldown">
-      <span
-        className={ringStyles}
-        style={{ '--cooldown-progress': progress } as React.CSSProperties}
-        aria-hidden="true"
-      />
-      <span aria-hidden="true">{label}</span>
+      {available ? null : (
+        <>
+          <span
+            className={ringStyles}
+            style={{ '--cooldown-progress': progress } as React.CSSProperties}
+            aria-hidden="true"
+          />
+          <span>{label}</span>
+        </>
+      )}
       <span
         className={srOnlyStyles}
         data-testid="assist-cooldown-status"

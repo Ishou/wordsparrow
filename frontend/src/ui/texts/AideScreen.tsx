@@ -54,7 +54,6 @@ export function AideScreen() {
               <Key names={[t('v2.aide.kbd.maj'), 'Tab']} together>{t('v2.aide.keyboard.previous')}</Key>
               <Key names={[t('v2.aide.kbd.retour')]}>{t('v2.aide.keyboard.erase')}</Key>
               <Key names={[t('v2.aide.kbd.suppr')]}>{t('v2.aide.keyboard.eraseInPlace')}</Key>
-              <Key names={[t('v2.aide.kbd.echap')]}>{t('v2.aide.keyboard.leave')}</Key>
             </dl>
           </TextSection>
         </div>

@@ -1,12 +1,12 @@
 // What a player must always see on the grid page, whatever its look: every clue whole, the clue in hand, no page to scroll.
 import { expect, test, type Page } from '@playwright/test';
 
-import { boxOf, clueRail, openGrid, PHONE } from './lib/play';
+import { boxOf, clueCard, openGrid, PHONE, zoomIn } from './lib/play';
 
 const SCREENS = [['small phone', 320, 568], ['phone', 390, 664], ['tablet', 820, 1180], ['computer', 1440, 900]] as const;
 
 // Backwards: the sample grid gives two clues to one word, where stepping forward would stay.
-const stepClue = (page: Page) => clueRail(page).getByRole('button', { name: 'Indice précédent' }).click();
+const stepClue = (page: Page) => clueCard(page).getByRole('button', { name: 'Définition précédente' }).click();
 
 /** Clues with letters out of their cell; a pixel of slack, since scroll sizes are rounded up. */
 const cutClues = (page: Page) =>
@@ -33,7 +33,7 @@ for (const [name, width, height] of SCREENS) {
     expect(await cutClues(page)).toEqual([]);
     expect(await smallestClue(page)).toBeGreaterThan(0.1);
 
-    await expect(clueRail(page)).toBeInViewport({ ratio: 1 });
+    await expect(clueCard(page)).toBeInViewport({ ratio: 1 });
     const overflow = await page.evaluate(() => {
       const { scrollWidth, clientWidth, scrollHeight, clientHeight } = document.scrollingElement!;
       return { across: scrollWidth - clientWidth, down: scrollHeight - clientHeight };
@@ -45,12 +45,12 @@ for (const [name, width, height] of SCREENS) {
 test.describe('on a phone', () => {
   test.use(PHONE);
 
-  test('the clue bar keeps its size from one clue to the next', async ({ page }) => {
+  test('the clue card keeps its size from one clue to the next', async ({ page }) => {
     await openGrid(page);
-    const { y, height } = await boxOf(clueRail(page));
+    const { y, height } = await boxOf(clueCard(page));
     for (let step = 0; step < 8; step++) {
       await stepClue(page);
-      const now = await boxOf(clueRail(page));
+      const now = await boxOf(clueCard(page));
       expect(Math.abs(now.y - y)).toBeLessThan(1);
       expect(Math.abs(now.height - height)).toBeLessThan(1);
     }
@@ -58,7 +58,7 @@ test.describe('on a phone', () => {
 
   test('moving through the clues of a zoomed grid never scrolls it out of its frame', async ({ page }) => {
     await openGrid(page);
-    for (let step = 0; step < 3; step++) await clueRail(page).getByRole('button', { name: 'Zoomer', exact: true }).click();
+    await zoomIn(page);
     for (let step = 0; step < 6; step++) await stepClue(page);
     // The grid is placed by transform: a browser scroll on focus would shift it under its own edges.
     await expect.poll(() => page.locator('input:focus').evaluate((cell) => {

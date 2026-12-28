@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { answerWith, signedIn } from './lib/api';
 import { runAxe } from './lib/axeRun';
 import { startMultiplayerGame } from './lib/multiHelpers';
-import { boxOf, clueRail, letters, openGrid, PHONE, settled, tapCell, wordStart } from './lib/play';
+import { boxOf, letters, openGrid, PHONE, settled, tapCell, wordStart, zoomIn } from './lib/play';
 
 const ROUTES = [
   '/', '/grilles', '/grilles/a-finir', '/grilles/multijoueur', '/play', '/reglages', '/compte', '/abonnement', '/connexion', '/sur-mesure', '/join',
@@ -47,8 +47,8 @@ for (const [ambience, theme] of [['apresMidi', 'light'], ['nuit', 'dark']] as co
 
       test('zoomed grid, a cell in hand', async ({ page }) => {
         await openGrid(page);
-        for (let step = 0; step < 2; step++) await clueRail(page).getByRole('button', { name: 'Zoomer', exact: true }).click();
         await tapCell(wordStart(page));
+        await zoomIn(page);
         await expect.poll(async () => (await boxOf(letters(page).first())).width).toBeGreaterThanOrEqual(24);
         // Cells cut by the edge of the zoomed view count as small, so the size is checked above.
         await runAxe(page, `${ambience} zoomed grid on a phone`, ['target-size']);

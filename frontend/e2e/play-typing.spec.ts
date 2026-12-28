@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { boxOf, clueRail, key, openGrid, PHONE, tapCell, wordStart } from './lib/play';
+import { boxOf, clueCard, key, openGrid, PHONE, tapCell, wordStart } from './lib/play';
 
 test.describe('on a phone', () => {
   test.use(PHONE);
@@ -37,12 +37,12 @@ test.describe('on a phone', () => {
     }
   });
 
-  test('« Indice précédent » moves to another clue', async ({ page }) => {
+  test('« Définition précédente » moves to another clue', async ({ page }) => {
     await openGrid(page);
     await tapCell(wordStart(page));
-    const before = await clueRail(page).textContent();
-    await clueRail(page).getByRole('button', { name: 'Indice précédent' }).click();
-    await expect(clueRail(page)).not.toHaveText(before!);
+    const before = await clueCard(page).textContent();
+    await clueCard(page).getByRole('button', { name: 'Définition précédente' }).click();
+    await expect(clueCard(page)).not.toHaveText(before!);
   });
 });
 

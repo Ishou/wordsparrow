@@ -4,8 +4,6 @@ import type { ArrowDirection } from '@/domain';
 export const CELL = 56;
 export const GAP = 5;
 export const STRIDE = CELL + GAP;
-// Breathing gap at the pan extreme, mirroring padTop's gap above the first row.
-export const BOARD_BOTTOM_GAP = 14;
 
 // Linear per-letter stagger for the home mini-game glow; the play-grid ripple + sound pulse
 // now share the accelerando cadence in application/grid/solvePulse.ts.

@@ -156,17 +156,16 @@ describe('AppShell desktop Retour', () => {
 });
 
 describe('AppShell (overlay)', () => {
-  it('keeps the middle full-bleed with the floating bars inside <main>', async () => {
+  it('keeps the middle full-bleed, with its header inside <main> and no site bar', async () => {
     renderShell(
-      <AppShell variant="overlay" topBar={<div data-testid="tb" />} bottomBar={<div data-testid="bb" />}>
+      <AppShell variant="overlay" topBar={<div data-testid="tb" />}>
         <div data-testid="viewport" />
       </AppShell>,
     );
     const main = await screen.findByRole('main');
     expect(main).toHaveAttribute('id', 'main-content');
-    // Overlay bars float over the full-bleed middle: they live inside <main>, unlike the flow rows.
     expect(main).toContainElement(screen.getByTestId('tb'));
-    expect(main).toContainElement(screen.getByTestId('bb'));
+    expect(screen.queryByLabelText(t('v2.nav.brandAria'))).not.toBeInTheDocument();
     expect(main).toContainElement(screen.getByTestId('viewport'));
   });
 
@@ -184,10 +183,9 @@ describe('AppShell (overlay)', () => {
 });
 
 describe('AppShell (flow) desktopBar slot', () => {
-  const variant = 'flow';
   it('falls back to the default DesktopAppBar when desktopBar is omitted', async () => {
     renderShell(
-      <AppShell variant={variant}>
+      <AppShell variant="flow">
         <p>content</p>
       </AppShell>,
     );
@@ -197,7 +195,7 @@ describe('AppShell (flow) desktopBar slot', () => {
 
   it('renders a supplied desktopBar instead of the default DesktopAppBar', async () => {
     renderShell(
-      <AppShell variant={variant} desktopBar={<div data-testid="custom-desktop-bar" />}>
+      <AppShell variant="flow" desktopBar={<div data-testid="custom-desktop-bar" />}>
         <p>content</p>
       </AppShell>,
     );
@@ -208,7 +206,7 @@ describe('AppShell (flow) desktopBar slot', () => {
 
   it('renders no desktop bar when desktopBar is explicitly null', async () => {
     renderShell(
-      <AppShell variant={variant} desktopBar={null}>
+      <AppShell variant="flow" desktopBar={null}>
         <p>content</p>
       </AppShell>,
     );

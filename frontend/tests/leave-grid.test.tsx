@@ -56,6 +56,6 @@ describe('leaving the grid with the keyboard (WCAG 2.1.2)', () => {
 
   it('tells screen readers about the way out when they enter the grid', () => {
     open();
-    expect(screen.getByRole('group', { name: 'Grille' })).toHaveAccessibleDescription('Tab ou Entrée : mot suivant. Échap : sortir de la grille.');
+    expect(screen.getByRole('group', { name: 'Grille' })).toHaveAccessibleDescription('Tab ou Entrée : mot suivant. Échap : aller aux boutons.');
   });
 });

@@ -107,7 +107,7 @@ describe('AssistCooldown', () => {
     expect(screen.getByTestId('assist-cooldown-status')).toHaveTextContent(
       'Un indice est de nouveau disponible.',
     );
-    expect(screen.getByTestId('assist-cooldown')).toHaveTextContent('+1 dans 0:00');
+    expect(screen.queryByText('+1 dans 0:00')).toBeNull();
   });
 
   it('verify usage: no progressAnnouncement stays silent while cooling, then announces availability', () => {
