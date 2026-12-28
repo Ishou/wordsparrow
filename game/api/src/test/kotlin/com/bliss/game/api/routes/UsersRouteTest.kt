@@ -2,9 +2,12 @@ package com.bliss.game.api.routes
 
 import assertk.assertThat
 import assertk.assertions.contains
+import assertk.assertions.containsExactly
+import assertk.assertions.doesNotContain
 import assertk.assertions.hasSize
 import assertk.assertions.isEqualTo
 import com.bliss.game.api.dto.LobbySummaryDto
+import com.bliss.game.api.dto.LobbySummaryPlayerDto
 import com.bliss.game.application.auth.CookieVerifier
 import com.bliss.game.application.auth.WhoAmI
 import com.bliss.game.application.usecases.ListLobbiesForUser
@@ -73,6 +76,30 @@ class UsersRouteTest {
             assertThat(summaries).hasSize(2)
             assertThat(summaries[0].id).isEqualTo(phone.id.value)
             assertThat(summaries[1].id).isEqualTo(laptop.id.value)
+        }
+
+    @Test
+    fun `GET names the players and the owner without exposing any session or user id`() =
+        testApplication {
+            val repo = InMemoryLobbyRepository()
+            val guestUser = UserId("0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a70")
+            val guest = Player(laptopSession, Pseudonym("Bob"), baseInstant.plusSeconds(1), userId = guestUser)
+            val mine = lobby(owner = phoneSession, seatUserId = userId)
+            repo.save(mine.copy(players = mine.players + (guest.playerId to guest), ownerUserId = userId))
+            setupApp(repo, AlwaysValidVerifier(WhoAmI(userId, Pseudonym("Elodie"))))
+            val client = jsonClient()
+
+            val body = client.get("/v1/users/me/lobbies").bodyAsText()
+
+            val summary = JSON.decodeFromString<List<LobbySummaryDto>>(body).single()
+            assertThat(summary.players).containsExactly(
+                LobbySummaryPlayerDto("Alice", self = true),
+                LobbySummaryPlayerDto("Bob", self = false),
+            )
+            assertThat(summary.owned).isEqualTo(true)
+            listOf(phoneSession.value, laptopSession.value, userId.value, guestUser.value).forEach {
+                assertThat(body).doesNotContain(it)
+            }
         }
 
     @Test

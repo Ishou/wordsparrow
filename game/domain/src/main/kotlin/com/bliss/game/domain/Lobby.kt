@@ -149,6 +149,9 @@ data class Lobby(
     /** Resolve a seat from a device [SessionId] (the transport key). Anon and single-device authed callers only carry their session. */
     fun seatBySession(sessionId: SessionId): Player? = players.values.firstOrNull { it.sessionId == sessionId }
 
+    /** Join order; sessionId breaks ties so every projection lists seats identically. */
+    fun playersInJoinOrder(): List<Player> = players.values.sortedWith(compareBy({ it.joinedAt }, { it.sessionId.value }))
+
     /** Returns a copy with [lastActivityAt] advanced to [now]. */
     fun touched(now: Instant): Lobby = copy(lastActivityAt = now)
 

@@ -48,10 +48,7 @@ fun Lobby.toResponseDto(presence: Map<String, PresencePosition> = emptyMap()): L
     LobbyResponseDto(
         id = id.value,
         ownerSessionId = ownerSessionId.value,
-        players =
-            players.values
-                .sortedWith(compareBy({ it.joinedAt }, { it.sessionId.value }))
-                .map { it.toDto() },
+        players = playersInJoinOrder().map { it.toDto() },
         state = state.name,
         gridConfig = gridConfig.toDto(),
         // Presence is meaningful only while IN_PROGRESS — outside that we drop
@@ -165,4 +162,10 @@ fun com.bliss.game.application.usecases.LobbySummary.toDto(): com.bliss.game.api
                 ),
         ownerless = ownerless,
         title = title?.value,
+        players =
+            players.map {
+                com.bliss.game.api.dto
+                    .LobbySummaryPlayerDto(it.pseudonym.value, it.self)
+            },
+        owned = owned,
     )

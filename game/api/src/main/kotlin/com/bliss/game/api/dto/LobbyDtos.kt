@@ -171,6 +171,14 @@ data class LobbySummaryDto(
     // True when owner_user_id is null: the lobby is claimable via POST .../ownership (ADR-0098 §2).
     val ownerless: Boolean,
     val title: String? = null,
+    val players: List<LobbySummaryPlayerDto>,
+    val owned: Boolean,
+)
+
+@Serializable
+data class LobbySummaryPlayerDto(
+    val pseudonym: String,
+    val self: Boolean,
 )
 
 @Serializable
