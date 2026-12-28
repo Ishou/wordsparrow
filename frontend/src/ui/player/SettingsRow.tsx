@@ -21,7 +21,7 @@ const caret = css({ flex: 'none' });
 // One pastel per kind of row, the same day and night.
 const TONES = {
   rose: css({ bg: '#F9DCE5', color: '#7A2444' }),
-  or: css({ bg: '#FAEBBE', color: '#4A3D0C' }),
+  or: css({ bg: 'ws.markerSoft', color: 'ws.onMarkerSoft' }),
   ciel: css({ bg: '#D9ECF6', color: '#1F3550' }),
   vert: css({ bg: '#DDF0E5', color: '#214B40' }),
   sable: css({ bg: '#F8F3E6', color: '#4C4824' }),

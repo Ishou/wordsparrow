@@ -286,6 +286,8 @@ export default defineConfig({
           onCheck: { value: { base: '#FFFFFF', _dark: '#10291F' } },
           marker: { value: { base: '#F2CF6E', _dark: '#F2CF6E' } },
           onMarker: { value: { base: '#3A2F08', _dark: '#3A2F08' } },
+          markerSoft: { value: { base: '#FAEBBE', _dark: '#FAEBBE' } },
+          onMarkerSoft: { value: { base: '#4A3D0C', _dark: '#4A3D0C' } },
           danger: { value: { base: '#A8391F', _dark: '#FFB09B' } },
           dangerSoft: { value: { base: '#FBE4DB', _dark: '#5A2B2B' } },
           focus: { value: { base: '#1F3550', _dark: '#F2CF6E' } },
