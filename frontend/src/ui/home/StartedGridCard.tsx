@@ -4,7 +4,7 @@ import { t } from '@/ui/i18n';
 import type { StartedGrid } from './homeModel';
 import { focusable, pressable } from './homeStyles';
 
-const card = css({ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0, padding: '12px 14px', borderRadius: '18px', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', textDecoration: 'none', boxShadow: 'wsCard', lg: { padding: '16px' } });
+const card = css({ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0, padding: '12px 14px', borderRadius: '18px', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', textDecoration: 'none', boxShadow: 'wsCard', lg: { padding: '18px 20px', borderRadius: '22px' } });
 const body = css({ flex: 1, minWidth: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', columnGap: '14px', rowGap: '7px', alignItems: 'center', lg: { gridTemplateColumns: 'minmax(0, 1fr)', rowGap: '3px' } });
 const name = css({ gridColumn: '1', fontSize: '15px', fontWeight: 'black', lineHeight: '20px' });
 const kindLine = css({ display: 'none', lg: { display: 'block', fontSize: '13px', fontWeight: 'bold', lineHeight: '18px', color: 'ws.textMuted' } });

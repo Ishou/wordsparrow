@@ -16,7 +16,8 @@ import { SignInSheet } from '@/ui/v2/SignInSheet';
 import { SkipLink } from '@/ui/v2/SkipLink';
 import { useCapabilityGate } from '@/ui/v2/useCapabilityGate';
 import { HomeFooterLinks } from './HomeFooterLinks';
-import { columns, PlayerSections, VisitorSections } from './HomeSections';
+import { HomeGames } from './HomeGames';
+import { PlayerSections, VisitorSections } from './HomeSections';
 import { HomeSky } from './HomeSky';
 import { skyText } from './homeSkyText';
 import { HostSignInSheet } from './HostSignInSheet';
@@ -31,8 +32,9 @@ const shell = css({ height: '100%', minHeight: 0, bgImage: 'linear-gradient(toke
 const scroller = css({ height: '100%', overflowY: 'auto', display: 'flex', flexDirection: 'column', paddingBottom: 'env(safe-area-inset-bottom)', outline: 'none' });
 // A returning player's prerendered page is a newcomer's: index.html hides its words, never the sky, until the real ones are drawn.
 const heldBack = css({ '& > div, & > section > div:not([aria-hidden])': { '[data-returning] &': { visibility: 'hidden' } } });
-const below = css({ display: 'flex', flexDirection: 'column', gap: '20px', paddingTop: '20px', paddingBottom: '16px', lg: { alignItems: 'start', paddingTop: '26px' } });
-const footer = css({ marginTop: '-4px', order: 2, lg: { gridColumn: '1 / -1', marginTop: 0 } });
+// Cards run 3 px past the titles on both sides: with the same edge, their rounded corners make them look set back.
+const below = css({ display: 'flex', flexDirection: 'column', gap: '20px', paddingTop: '20px', paddingBottom: '16px', '& > *': { marginInline: '-3px' }, lg: { paddingTop: '26px' } });
+const footer = css({ marginTop: '-4px', order: 2, lg: { marginTop: 0 } });
 const srOnly = css({ srOnly: true });
 
 export interface HomeScreenProps {
@@ -84,10 +86,15 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
       <main id="main-content" tabIndex={-1} className={cx(scroller, heldBack)}>
         <HomeSky now={now} week={isPlayer ? model.week.map((d) => d.status) : []} playerName={playerName} {...skyText(model, now)} />
         {model.today.status === 'loading' ? <p role="status" className={srOnly}>{t('home.daily.aria.loading')}</p> : null}
-        <div className={cx(column, below, columns)}>
-          {isPlayer ? <PlayerSections model={model} /> : <VisitorSections onSignIn={() => setSheet('account')} />}
+        <div className={cx(column, below)}>
+          {isPlayer ? (
+            <PlayerSections
+              model={model}
+              games={multiplayerOn ? <HomeGames lobbyClient={lobbyClient} getSession={getSession} authClient={authClient} /> : undefined}
+              onSignIn={auth?.state.status === 'anon' ? () => setSheet('account') : undefined}
+            />
+          ) : <VisitorSections onSignIn={() => setSheet('account')} />}
           <ModeCards
-            wide={!isPlayer}
             multiplayer={multiplayerOn ? { onCreate: createGame, pending: coopPending, joinTo: '/join' } : undefined}
             onCustomLocked={customLocked ? () => setSheet('offer') : undefined}
           />
