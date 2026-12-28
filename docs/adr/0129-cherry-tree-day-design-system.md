@@ -113,6 +113,11 @@ words passing by never compete with the controls. Nothing else stays: the title
 of a page leaves. At the top of the page the controls lie on the sky. `floating.ts`
 holds the three styles; a new page takes them from `SkyPage`.
 
+The way back stands in the margin, 12 px from the content, as soon as the window
+leaves room for it: over a white card its white ground would melt into the card,
+and it would hide the start of the lines passing under it. The title then takes
+the edge of the content. Without that room it goes 4 px past the content.
+
 ### What answers the pointer
 
 Everything that can be pressed answers the same way. A veil fades in between its
