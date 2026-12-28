@@ -157,6 +157,30 @@ words are measured from their first stroke. Words under a shape are set in by th
 same amount. Shapes in one column share one edge, and what is centred stays
 centred. `cardPastWords`, `pastWords` and `rowPastWords` hold the values.
 
+### Motion
+
+Durations and easings are tokens in `panda.config.ts`; a new animation takes
+them and never writes its own.
+
+| Duration | | For |
+|---|---|---|
+| `geste` | 120 ms | the answer to a finger or a pointer, a window going away |
+| `passage` | 220 ms | a sheet, a window or a page coming or going |
+| `eclosion` | 420 ms | a flower opens |
+| `fete` | 1.6 s | once, a finished grid |
+
+| Easing | For |
+|---|---|
+| `arrive` | what comes in: fast, then settles |
+| `part` | what goes away: slow, then fast |
+| `rebond` | a flower and the bird, nothing else |
+
+- What goes away never takes longer than what comes in.
+- `prefers-reduced-motion` is set in the tokens and nowhere else: each duration
+  becomes 1 ms, not 0, so that the end of an animation is still announced to the
+  code that waits for it. A loop has to be stopped by its own style instead,
+  since at 1 ms it would flicker.
+
 ### 6. The home page is the hub
 
 There is no navigation bar in the target design. Home leads everywhere; other
