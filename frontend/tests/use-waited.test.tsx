@@ -24,7 +24,13 @@ describe('useWaited', () => {
     expect(result.current).toBe(false);
   });
 
-  it('is true once the placeholder was seen, and stays so', () => {
+  it('is false while the placeholder is still there', () => {
+    const { result } = start(true);
+    after(300);
+    expect(result.current).toBe(false);
+  });
+
+  it('is true once what was waited for is there, and stays so', () => {
     const { result, rerender } = start(true);
     after(300);
     rerender(false);

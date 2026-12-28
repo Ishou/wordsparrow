@@ -49,8 +49,8 @@ export function PlayerScreen() {
   });
   const loading = state.status === 'loading';
   const subscriber = loading ? undefined : subscribed;
-  const waited = useWaited(subscriber === undefined);
   const name = state.status === 'authed' ? state.whoami.displayName : loading ? state.lastName : null;
+  const waited = useWaited(subscriber === undefined && name !== null);
   return (
     <SkyPage backTo="/" wide>
       {/* Left out of the prerendered page, which cannot know the player and would show a card of another height first. */}
