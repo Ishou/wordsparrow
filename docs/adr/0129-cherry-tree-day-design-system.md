@@ -99,11 +99,8 @@ which reads on every part of the gradient in the four ambiences.
 
 ### 5. Type, shape, motion
 
-Fredoka for titles and grid letters, Nunito for the interface, a narrow Fredoka
-(width 80 %, weight 500) inside clue cells: a fixed cut of 14.5 KB,
-`fredoka-clue.woff2`, made by `scripts/fonts/clue_font.py` along with the table of
-character widths that lays the clues out. It takes over from Hanken Grotesk once
-the grid is drawn with it. Spacing 4, 8, 12, 16, 24, 32, 48. Radii 10 (cell, key),
+Fredoka for titles and grid letters, Nunito for the interface, Hanken Grotesk
+inside clue cells. Spacing 4, 8, 12, 16, 24, 32, 48. Radii 10 (cell, key),
 16 (button), 22 (card), 30 (sky). Motion 120 ms (press), 220 ms (page, sheet),
 420 ms (a flower opens), 1.6 s once (a finished grid). Under
 `prefers-reduced-motion` everything appears without moving. Icons are Phosphor:
