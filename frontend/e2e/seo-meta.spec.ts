@@ -2,24 +2,13 @@ import { test, expect } from '@playwright/test';
 import { INDEXABLE_ROUTES, SITE_BASE_URL } from '../src/ui/seo';
 
 // Verifies that crawlers and link-preview bots that DON'T run JavaScript
-// see the right per-route meta. Skipped by default because the standard
-// e2e run uses `vite --mode preview` which serves the SPA shell for every
-// route, not the prerendered files. Run against a built deploy with:
-//
-//   pnpm build
-//   SEO_E2E_AGAINST_DIST=1 PLAYWRIGHT_BASE_URL=<built-preview-url> \
-//     pnpm playwright test e2e/seo-meta.spec.ts
-//
-// (or point PLAYWRIGHT_BASE_URL at the Cloudflare Pages preview URL).
-//
-// The unit + integration suites in tests/seo-prerender-output.test.ts
-// already cover the same contract against dist/, so this spec is a
-// belt-and-suspenders smoke for the actual deploy environment.
+// see the right per-route meta. The dev server has no prerendered pages,
+// so this only runs on the built site (`E2E_BUILT_SITE=1`, as CI does).
 
 test.describe('per-route SEO meta (JS disabled)', () => {
   test.skip(
-    !process.env.SEO_E2E_AGAINST_DIST,
-    'set SEO_E2E_AGAINST_DIST=1 to run against a built preview',
+    !process.env.E2E_BUILT_SITE,
+    'the dev server has no prerendered pages; set E2E_BUILT_SITE=1',
   );
   test.use({ javaScriptEnabled: false });
 

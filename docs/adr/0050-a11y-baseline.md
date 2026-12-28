@@ -136,3 +136,15 @@ Tracked here so they don't fall off the radar:
   multiplayer announcements.
 - Any relaxation of this ADR (rule disables, severity downgrades, tag
   removals) requires an amendment PR.
+
+## Amendment (2026-12-28): the browser tests get their own CI job
+
+§1 counted on an existing CI run of the Playwright tests; there was none.
+`.github/workflows/frontend-e2e.yml` runs all of `frontend/e2e`, the axe scans
+included, in desktop Chromium on every frontend change, against the built site
+with mocked APIs.
+
+- No retry and no `continue-on-error`: a failing test shows red.
+- It is not a required check yet, so §3's policy fails the job but does not
+  block a merge on its own.
+- The WebKit comparison (`engines` project) and the phone projects stay manual.
