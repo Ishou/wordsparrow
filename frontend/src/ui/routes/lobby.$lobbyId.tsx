@@ -6,6 +6,7 @@ import { LobbyClientError } from '@/application/game';
 import { MAX_PLAYERS, type Lobby, type LobbyId, type PlayerId, type Pseudonym } from '@/domain/game';
 import { useGoBack } from '@/ui/lib/useBackNavigation';
 import { createLoaderRetryPolicy } from '@/ui/lib/loaderRetryPolicy';
+import { NoticePage } from '@/ui/page/NoticePage';
 import { LoaderRetry } from '@/ui/v2/LoaderRetry';
 import { useOptionalAuth } from '@/ui/components/auth';
 import { useLobbyConnection } from '@/ui/components/lobby/useLobbyConnection';
@@ -16,9 +17,6 @@ import { useToast } from '@/ui/components/primitives';
 import { useAnnouncer } from '@/ui/components/a11y/Announcer';
 import { playingWith } from '@/ui/grids/gamesModel';
 import { PlayWaiting } from '@/ui/play/PlayWaiting';
-import { SkyPage } from '@/ui/page/SkyPage';
-import { SparrowState } from '@/ui/v2/SparrowState';
-import { sparrowFlightScene } from '@/ui/v2/SparrowScenes';
 import { SalonScreen } from '@/ui/v2/multiplayer/SalonScreen';
 import { LiveCoopScreen } from '@/ui/v2/multiplayer/LiveCoopScreen';
 import { useCoopWinCue } from '@/ui/v2/multiplayer/useCoopWinCue';
@@ -32,31 +30,13 @@ const REMATCH_AUTO_START_SECONDS = 10;
 
 function V2LobbyIntrouvable() {
   const navigate = useNavigate();
-  return (
-    <SkyPage backTo="/" wide>
-      <SparrowState
-        scene={sparrowFlightScene()}
-        title={t('route.lobby.introuvable.title')}
-        body={t('route.lobby.introuvable.body')}
-        cta={{ label: t('route.lobby.introuvable.cta'), onClick: () => void navigate({ to: '/' }) }}
-      />
-    </SkyPage>
-  );
+  return <NoticePage title={t('route.lobby.introuvable.title')} text={t('route.lobby.introuvable.body')} action={{ label: t('route.lobby.introuvable.cta'), onClick: () => void navigate({ to: '/' }) }} />;
 }
 
 // ADR-0018 §5 accepted gap: a rejoin denied after the server's 30s grace freed the seat lands here.
 function V2LobbyEvicted() {
   const navigate = useNavigate();
-  return (
-    <SkyPage backTo="/" wide>
-      <SparrowState
-        scene={sparrowFlightScene()}
-        title={t('route.lobby.evicted.title')}
-        body={t('route.lobby.evicted.body')}
-        cta={{ label: t('route.lobby.evicted.cta'), onClick: () => void navigate({ to: '/' }) }}
-      />
-    </SkyPage>
-  );
+  return <NoticePage title={t('route.lobby.evicted.title')} text={t('route.lobby.evicted.body')} action={{ label: t('route.lobby.evicted.cta'), onClick: () => void navigate({ to: '/' }) }} />;
 }
 
 // Survives the errorComponent's remount-per-attempt so the ladder progresses.

@@ -1,79 +1,21 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { ArrowLeft, ClipboardText } from '@phosphor-icons/react';
-import { css } from 'styled-system/css';
+import { ClipboardText } from '@phosphor-icons/react';
+import { css, cx } from 'styled-system/css';
 import { LOBBY_CODE_PATTERN, readPastedLobbyCode } from '@/domain/game/lobbyCode';
 import { t, type MessageKey } from '@/ui/i18n';
-import { BackLink } from '../BackLink';
-import { SkipLink } from '../SkipLink';
+import { button, errorText, primary, quiet } from '@/ui/page/pageStyles';
+import { SkyPage } from '@/ui/page/SkyPage';
+import { plainCard } from '@/ui/player/SettingsRow';
 import { JoinCodeField } from './JoinCodeField';
 
-const focusRing = { outline: '3px solid token(colors.ws.focus)', outlineOffset: '2px' };
-
-const page = css({
-  height: '100%',
-  overflowY: 'auto',
-  bgImage: 'linear-gradient(token(colors.ws.skyTop), token(colors.ws.skyMid) 90px, token(colors.ws.pageTop) 200px, token(colors.ws.pageBottom))',
-  fontFamily: 'wsUi',
-  color: 'ws.text',
-});
-const column = css({
-  maxWidth: '560px',
-  marginInline: 'auto',
-  padding: 'calc(env(safe-area-inset-top) + 22px) 22px calc(env(safe-area-inset-bottom) + 24px)',
-  lg: { paddingTop: '40px', paddingInline: 0 },
-});
-const header = css({ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' });
-const back = css({
-  flex: 'none',
-  width: '44px',
-  height: '44px',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  borderRadius: '22px',
-  bg: 'color-mix(in srgb, token(colors.ws.surface) 72%, transparent)',
-  color: 'ws.text',
-  _hover: { bg: 'ws.surface' },
-  _focusVisible: focusRing,
-});
-const title = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '28px', fontWeight: 'semibold', color: 'ws.skyText' });
-const card = css({ bg: 'ws.surface', borderRadius: '22px', padding: '20px 18px 18px', boxShadow: '0 6px 18px -8px rgba(33,75,64,.28)' });
-const hint = css({ margin: 0, fontSize: '15.5px', fontWeight: 'semibold', lineHeight: '1.5' });
-const errorText = css({ margin: '0 0 14px', fontSize: '14px', fontWeight: 'bold', lineHeight: '1.4', color: 'ws.danger' });
-const button = css({
-  width: '100%',
-  border: 0,
-  fontFamily: 'inherit',
-  fontWeight: 'black',
-  cursor: 'pointer',
-  _focusVisible: focusRing,
-});
-const submit = css({
-  minHeight: '54px',
-  borderRadius: '18px',
-  fontSize: '17px',
-  bg: 'ws.action',
-  color: 'ws.onAction',
-  _disabled: {
-    bg: 'color-mix(in srgb, token(colors.ws.textMuted) 12%, token(colors.ws.surfaceSoft))',
-    color: 'ws.textMuted',
-    cursor: 'not-allowed',
-  },
-});
-const paste = css({
-  minHeight: '50px',
-  marginTop: '10px',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  gap: '9px',
-  borderRadius: '16px',
-  fontSize: '16px',
-  bg: 'ws.surfaceSoft',
-  color: 'ws.text',
-});
-const footnote = css({ margin: '18px 4px 0', fontSize: '14px', fontWeight: 'bold', lineHeight: '1.45' });
+const card = cx(plainCard, css({ padding: '20px 18px 18px' }));
+const hint = css({ margin: 0, fontSize: '16px', lineHeight: '24px' });
+const alert = css({ margin: '0 0 14px' });
+const paste = css({ marginTop: '12px' });
+// An incomplete code keeps a label one can read; doubled to win over the shared disabled style.
+const notYet = css({ bg: 'color-mix(in srgb, token(colors.ws.textMuted) 14%, token(colors.ws.surfaceSoft))', color: 'ws.textMuted', '&&:disabled': { opacity: 1 } });
+const footnote = css({ margin: '16px 3px 0', fontSize: '15px', fontWeight: 'bold', lineHeight: '21px' });
 const srOnly = css({ srOnly: true });
 
 const HINT_ID = 'join-hint';
@@ -86,6 +28,7 @@ export function JoinScreen() {
   const [code, setCode] = useState('');
   const [error, setError] = useState<MessageKey | null>(null);
   const [pasted, setPasted] = useState(false);
+  const ready = LOBBY_CODE_PATTERN.test(code);
   const canPaste = typeof navigator.clipboard?.readText === 'function';
 
   const changeCode = (next: string) => {
@@ -121,46 +64,34 @@ export function JoinScreen() {
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (LOBBY_CODE_PATTERN.test(code)) void navigate({ to: '/join/$code', params: { code } });
+    if (ready) void navigate({ to: '/join/$code', params: { code } });
   };
 
   return (
-    <div className={page} lang="fr">
-      <SkipLink />
-      <div className={column}>
-        <header className={header}>
-          <BackLink to="/" className={back}>
-            <ArrowLeft size={21} weight="bold" aria-hidden="true" />
-            <span className={srOnly}>{t('join.back')}</span>
-          </BackLink>
-          <h1 className={title}>{t('join.title')}</h1>
-        </header>
-        <main id="main-content" tabIndex={-1}>
-          <form className={card} onSubmit={onSubmit} autoComplete="off">
-            <p id={HINT_ID} className={hint}>{t('join.hint')}</p>
-            <JoinCodeField
-              value={code}
-              onChange={changeCode}
-              onProblem={(problem) => fail(`join.error.${problem}`)}
-              errorId={error != null ? ERROR_ID : undefined}
-              hintId={HINT_ID}
-              inputRef={inputRef}
-            />
-            {error != null ? <p id={ERROR_ID} className={errorText} role="alert">{t(error)}</p> : null}
-            <button type="submit" className={`${button} ${submit}`} disabled={!LOBBY_CODE_PATTERN.test(code)}>
-              {t('join.submit')}
-            </button>
-            {canPaste ? (
-              <button type="button" className={`${button} ${paste}`} onClick={() => void onPasteClick()}>
-                <ClipboardText size={19} weight="bold" aria-hidden="true" />
-                {t('join.paste')}
-              </button>
-            ) : null}
-            <p role="status" className={srOnly}>{pasted ? t('join.pasted') : ''}</p>
-          </form>
-          <p className={footnote}>{t('join.noAccount')}</p>
-        </main>
-      </div>
-    </div>
+    <SkyPage title={t('join.title')} backTo="/">
+      <form className={card} onSubmit={onSubmit} autoComplete="off">
+        <p id={HINT_ID} className={hint}>{t('join.hint')}</p>
+        <JoinCodeField
+          value={code}
+          onChange={changeCode}
+          onProblem={(problem) => fail(`join.error.${problem}`)}
+          errorId={error != null ? ERROR_ID : undefined}
+          hintId={HINT_ID}
+          inputRef={inputRef}
+        />
+        {error != null ? <p id={ERROR_ID} className={cx(errorText, alert)} role="alert">{t(error)}</p> : null}
+        <button type="submit" className={cx(button, ready ? primary : notYet)} disabled={!ready}>
+          {t('join.submit')}
+        </button>
+        {canPaste ? (
+          <button type="button" className={cx(button, quiet, paste)} onClick={() => void onPasteClick()}>
+            <ClipboardText size={20} weight="bold" aria-hidden="true" />
+            {t('join.paste')}
+          </button>
+        ) : null}
+        <p role="status" className={srOnly}>{pasted ? t('join.pasted') : ''}</p>
+      </form>
+      <p className={footnote}>{t('join.noAccount')}</p>
+    </SkyPage>
   );
 }

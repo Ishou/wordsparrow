@@ -123,6 +123,11 @@ vanish into the same sky, drawn once more above them. Nothing else stays: the ti
 of a page leaves. At the top of the page the controls lie on the sky. `floating.ts`
 holds the three styles; a new page takes them from `SkyPage`.
 
+The way back stands in the margin, 12 px from the content, as soon as the window
+leaves room for it: over a white card its white ground would melt into the card,
+and it would hide the start of the lines passing under it. The title then takes
+the edge of the content. Without that room it goes 4 px past the content.
+
 ### What answers the pointer
 
 Everything that can be pressed answers the same way. A veil fades in between its
@@ -133,6 +138,24 @@ button by day, light at night. A picture to choose gets a ring instead, and a
 link inside a text an underline. Only a real pointer hovers, so a tap leaves
 nothing behind. `focusable` in `homeStyles.ts` brings the veil and the focus ring
 together.
+
+### Rounded shapes under words
+
+With the same edge, a shape with rounded corners looks set back from the title
+above it. It therefore goes past the words, never the other way:
+
+| Shape | Past the words |
+|---|---|
+| card, picture tile, icon in a rounded square, switch | 3 px |
+| wide button, field in the same column | 4 px |
+| large circle, like the portrait | 5 px |
+| row of days, small key or cell | 1 px |
+
+A shape that takes the whole width goes past on both sides; one held by an edge
+goes past on that side. Its visible edge counts, a pale ground included, and
+words are measured from their first stroke. Words under a shape are set in by the
+same amount. Shapes in one column share one edge, and what is centred stays
+centred. `cardPastWords`, `pastWords` and `rowPastWords` hold the values.
 
 ### 6. The home page is the hub
 

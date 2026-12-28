@@ -68,7 +68,7 @@ describe('CustomGridScreen', () => {
   it.each([['free', FREE], ['signed-out', null]])('shows a %s player that it is for subscribers, without asking the server', async (_, whoami) => {
     const { customPuzzles } = await open(whoami);
     fireEvent.click(startButton());
-    expect(await screen.findByRole('dialog', { name: 'Génère une nouvelle grille' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Des grilles sur mesure' })).toBeInTheDocument();
     expect(customPuzzles.create).not.toHaveBeenCalled();
     expect(customPuzzles.list).not.toHaveBeenCalled();
   });
@@ -76,6 +76,6 @@ describe('CustomGridScreen', () => {
   it('shows the offer when the server says the subscription has ended', async () => {
     await open(SUBSCRIBER, { create: async () => Promise.reject(new CustomPuzzleError('subscription-required', 'x')) });
     fireEvent.click(startButton());
-    expect(await screen.findByRole('dialog', { name: 'Génère une nouvelle grille' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Des grilles sur mesure' })).toBeInTheDocument();
   });
 });

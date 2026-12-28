@@ -1,18 +1,14 @@
 import { useRouter } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { css } from 'styled-system/css';
+import { cx } from 'styled-system/css';
 import { t } from '@/ui/i18n';
 import type { LoaderRetryPolicy } from '@/ui/lib/loaderRetryPolicy';
 import { useAnnouncer } from '@/ui/components/a11y/Announcer';
-import { SkyPage } from '@/ui/page/SkyPage';
+import { NoticePage } from '@/ui/page/NoticePage';
+import { button, primary } from '@/ui/page/pageStyles';
 import { PlayWaiting } from '@/ui/play/PlayWaiting';
-import { SparrowState } from './SparrowState';
-import { sparrowFlightScene } from './SparrowScenes';
-import { PrimaryButton } from './Buttons';
 
 // Transient-loader-failure boundary body: silent instant retry, then capped backoff, then rests at « Réessayer » — never claims the resource doesn't exist (that's the not-found branch's job).
-
-const retryCta = css({ padding: '0 26px' });
 
 export interface LoaderRetryProps {
   readonly policy: LoaderRetryPolicy;
@@ -53,26 +49,10 @@ export function LoaderRetry({ policy, silentText }: LoaderRetryProps) {
     void router.invalidate();
   };
 
-  if (phase === 'exhausted') {
-    return (
-      <SkyPage backTo="/" wide>
-        <SparrowState
-          scene={sparrowFlightScene()}
-          title={t('v2.loader.error.title')}
-          body={t('v2.loader.error.body')}
-          cta={{ label: t('common.retry'), onClick: retryNow }}
-        />
-      </SkyPage>
-    );
-  }
-
+  if (phase === 'exhausted') return <NoticePage title={t('v2.loader.error.title')} text={t('v2.loader.error.body')} action={{ label: t('common.retry'), onClick: retryNow }} />;
   return (
     <PlayWaiting text={phase === 'silent' ? silentText : t('v2.loader.reconnecting')} announced={false}>
-      {phase === 'retrying' ? (
-        <PrimaryButton className={retryCta} fullWidth={false} onClick={retryNow}>
-          {t('common.retry')}
-        </PrimaryButton>
-      ) : null}
+      {phase === 'retrying' ? <button type="button" className={cx(button, primary)} onClick={retryNow}>{t('common.retry')}</button> : null}
     </PlayWaiting>
   );
 }

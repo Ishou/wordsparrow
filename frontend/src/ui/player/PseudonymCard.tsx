@@ -3,7 +3,7 @@ import { PencilSimple } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import { InvalidDisplayNameError } from '@/application/auth';
 import { t } from '@/ui/i18n';
-import { button, errorText, field, fieldLabel, primary, quiet, roundButton } from '@/ui/page/pageStyles';
+import { button, errorText, field, fieldLabel, pastWords, primary, quiet, roundButton, rowPastWords } from '@/ui/page/pageStyles';
 import { focusable } from '@/ui/home/homeStyles';
 import { PlayerName, type PlayerNameProps } from './PlayerCard';
 import { plainCard } from './SettingsRow';
@@ -64,11 +64,11 @@ export function PseudonymCard({ displayName, subscriber, level, onSave }: Pseudo
     );
   }
   return (
-    <form className={cx(plainCard, form)} onSubmit={(event) => void save(event)} onKeyDown={(event) => { if (event.key === 'Escape') close(); }}>
+    <form className={cx(plainCard, form, pastWords)} onSubmit={(event) => void save(event)} onKeyDown={(event) => { if (event.key === 'Escape') close(); }}>
       <label className={fieldLabel} htmlFor="pseudonym">{t('v2.compte.aria.pseudonym')}</label>
       <input ref={input} id="pseudonym" className={field} value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={40} autoComplete="off" disabled={saving} aria-invalid={error !== null || undefined} aria-describedby={error ? 'pseudonym-error' : undefined} />
       {error ? <p id="pseudonym-error" role="alert" className={errorText}>{error}</p> : null}
-      <div className={actions}>
+      <div className={cx(actions, rowPastWords)}>
         <button type="submit" className={cx(button, primary)} disabled={saving || draft.trim().length === 0}>{t('common.save')}</button>
         <button type="button" className={cx(button, quiet)} onClick={close} disabled={saving}>{t('common.cancel')}</button>
       </div>

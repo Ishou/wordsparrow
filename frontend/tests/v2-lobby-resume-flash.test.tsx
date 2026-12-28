@@ -111,7 +111,7 @@ function makeStubGameClient(): GameClient {
 }
 
 // A `/` home route sits alongside the lobby so the test can navigate away and back —
-// reproducing the resume flow (Accueil → « Rejoindre ma partie » → /lobby/$id).
+// reproducing the resume flow (Accueil → « Reprendre ma partie » → /lobby/$id).
 function makeRouter(getLobby: LobbyClient['getLobby'], authClient: AuthClient = stubAuthClient) {
   const lobbyClient: LobbyClient = {
     createLobby: vi.fn().mockResolvedValue(waitingLobby),

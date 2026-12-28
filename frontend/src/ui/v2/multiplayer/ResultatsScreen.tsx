@@ -17,7 +17,7 @@ const list = cx(plainCard, css({ listStyle: 'none', margin: 0, padding: '6px 18p
 const row = css({ display: 'flex', alignItems: 'center', gap: '12px', minHeight: '58px', padding: '6px 0' });
 const crowded = css({ '& > li': { minHeight: '48px', padding: '4px 0' } });
 const name = css({ flex: 1, minWidth: 0, fontSize: '16px', fontWeight: 'black', lineHeight: '20px', overflowWrap: 'anywhere' });
-const hostBadge = css({ flex: 'none', padding: '4px 10px', borderRadius: '9px', bg: '#FAEBBE', color: '#4A3D0C', fontSize: '13.5px', fontWeight: 'black' });
+const hostBadge = css({ flex: 'none', padding: '4px 10px', borderRadius: '9px', bg: 'ws.markerSoft', color: 'ws.onMarkerSoft', fontSize: '13.5px', fontWeight: 'black' });
 const count = css({ flex: 'none', fontSize: '15px', fontWeight: 'black', fontVariantNumeric: 'tabular-nums' });
 // Stays in view under a long list: the next game starts by itself within seconds.
 const mainAction = css({ position: 'sticky', bottom: '14px', zIndex: 1, borderRadius: '18px', boxShadow: '0 10px 20px -8px rgba(33,75,64,0.45)' });

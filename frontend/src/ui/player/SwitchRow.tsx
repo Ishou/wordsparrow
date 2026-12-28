@@ -7,7 +7,7 @@ import { RowFace, type RowFaceProps } from './SettingsRow';
 
 const row = css({ display: 'flex', alignItems: 'center', gap: '14px', minHeight: '64px', padding: '8px 0', cursor: 'pointer' });
 const track = css({
-  display: 'flex', alignItems: 'center', flex: 'none', width: '56px', height: '32px', padding: '3px', borderRadius: '16px', bg: 'ws.surfaceSoft', boxShadow: 'inset 0 0 0 2px token(colors.ws.textMuted)', transition: 'background-color 160ms',
+  display: 'flex', alignItems: 'center', flex: 'none', marginRight: '-3px', width: '56px', height: '32px', padding: '3px', borderRadius: '16px', bg: 'ws.surfaceSoft', boxShadow: 'inset 0 0 0 2px token(colors.ws.textMuted)', transition: 'background-color 160ms',
   '&[data-state=checked]': { bg: 'ws.check', boxShadow: 'none' }, _focusVisible: { outline: '3px solid token(colors.ws.focus)', outlineOffset: '2px' }, _motionReduce: { transition: 'none' },
 });
 const thumb = css({
