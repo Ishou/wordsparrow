@@ -132,14 +132,14 @@ the edge of the content. Without that room it goes 4 px past the content.
 
 Everything that can be pressed answers the same way. A veil fades in between its
 ground and what is drawn on it, a little stronger while pressed; a card's shadow
-deepens too. Nothing moves under the pointer: an element that lifts makes its
-words tremble and its edge flicker. The veil is rose on a surface, dark on a strong
+deepens too. Nothing moves: an element that lifts makes its words tremble and its
+edge flicker under the pointer. The veil is rose on a surface, dark on a strong
 button by day, light at night. A picture to choose gets a ring instead, and a
 link inside a text an underline. Only a real pointer hovers, so a tap leaves
 nothing behind. `focusable` in `homeStyles.ts` brings the veil and the focus ring
 together.
 
-A press is another matter. The veil is there at once, since a short tap would be
+"Nothing moves" is about the pointer; a press amends it. The veil is there at once, since a short tap would be
 over before one that fades in, and what has its own ground (`sinks`: a button, a
 card, a tile to choose) goes in to 97 % of its size. A line inside a card, a word
 that leads somewhere, the keys and the cells of a grid keep still. The finger
@@ -266,6 +266,21 @@ The button that changes view sits in the keyboard row, under the thumb, because
 it is used all the time in the close view. « Vérifier » sits in the header, away
 from the letters: it rests for 30 minutes, so a slip costs a lot. In a shared
 game the players take that place, on one row up to eight.
+
+### 11. The font of the clues (amends §5)
+
+A clue is read in a cell of 26 to 56 px, so its font is chosen for the most
+letters per line that stay legible: Fredoka narrowed to 80 % of its width, weight
+500, the family already used for titles and letters. It is a fixed cut of 14.5 KB,
+`fredoka-clue.woff2`, built by `scripts/fonts/clue_font.py` along with a table of
+character widths.
+
+The size and the lines of a clue are computed from that table, never measured on
+the page: a clue does not move when the font arrives, and every browser cuts words
+in the same place.
+
+This takes the place of the Hanken Grotesk of §5, and of the measuring that fitted
+it, in the change that draws the grid with it. Until then §5 stands as written.
 
 ## Alternatives
 

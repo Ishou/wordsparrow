@@ -1,9 +1,10 @@
 import { css } from 'styled-system/css';
+import type { AnswerDirection } from '../Cell/AnswerArrow';
 import { Cell } from '../Cell/Cell';
 import { DefCell } from '../DefCell/DefCell';
-import { resolveGrid, type GridLayout, type GridCellSpec } from './layout';
+import { arrowsInCells, resolveGrid, type GridLayout, type GridCellSpec } from './layout';
 
-const board = css({ display: 'grid', gap: '5px', bg: 'ws.jade', borderRadius: 'md', padding: 'sm' });
+const board = css({ display: 'grid', gap: '2.5px', bg: 'ws.jade', borderRadius: 'md', padding: 'sm' });
 const mosaic = css({ display: 'grid', gap: '2px', bg: 'ws.jade', borderRadius: '12px', padding: '14px' });
 
 const block = css({ borderRadius: '4px', width: '22px', height: '22px' });
@@ -24,15 +25,15 @@ export interface GridProps {
   readonly size?: GridSize;
 }
 
-export function renderCell(spec: GridCellSpec, key: number) {
+export function renderCell(spec: GridCellSpec, key: number, arrows?: readonly AnswerDirection[]) {
   if (spec.kind === 'def') {
-    return <DefCell key={key} clues={spec.clues} arrow={spec.arrow} active={spec.active} />;
+    return <DefCell key={key} clues={spec.clues} activeClue={spec.active ? 0 : undefined} />;
   }
   if (spec.kind === 'letter') {
     const state = spec.cursor ? 'active' : spec.active ? 'activeWord' : 'solved';
-    return <Cell key={key} state={state} letter={spec.letter} />;
+    return <Cell key={key} state={state} letter={spec.letter} arrows={arrows} />;
   }
-  return <Cell key={key} state="empty" />;
+  return <Cell key={key} state="empty" arrows={arrows} />;
 }
 
 // Mini is an abstract mosaic — one coloured block per cell, no glyphs or tabs.
@@ -46,6 +47,7 @@ function mosaicKind(spec: GridCellSpec): keyof typeof byKind {
 
 export function Grid({ layout, ariaLabel, size = 'full' }: GridProps) {
   const cells = resolveGrid(layout);
+  const arrows = arrowsInCells(layout);
   const cols = `repeat(${layout.columns}, ${size === 'mini' ? '22px' : '1fr'})`;
   return (
     <div
@@ -57,7 +59,7 @@ export function Grid({ layout, ariaLabel, size = 'full' }: GridProps) {
     >
       {size === 'mini'
         ? cells.map((c, i) => <span key={i} className={`${block} ${byKind[mosaicKind(c.spec)]}`} />)
-        : cells.map((c, i) => renderCell(c.spec, i))}
+        : cells.map((c, i) => renderCell(c.spec, i, arrows.get(i)))}
     </div>
   );
 }

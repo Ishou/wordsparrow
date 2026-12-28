@@ -24,7 +24,7 @@ test('what was waited for comes in where its placeholder breathed', async ({ pag
   const mail = page.getByText('mesange@exemple.fr');
   await expect.poll(() => started('wsBreathe')).toBeGreaterThan(0);
   await expect(mail).toBeVisible();
-  expect(await started('wsAppear')).toBe(2);
+  await expect.poll(() => started('wsAppear')).toBe(2);
 });
 
 test('the home is there at once when come back to', async ({ page }) => {
@@ -46,7 +46,7 @@ test('a message rises, then goes away', async ({ page }) => {
   await page.goto('/compte');
   const message = page.getByTestId('toast');
   await expect(message).toBeVisible();
-  expect(await started('wsMessageUp')).toBe(1);
+  await expect.poll(() => started('wsMessageUp')).toBe(1);
   await message.getByRole('button', { name: 'Fermer' }).click();
   await expect(message).toHaveCount(0);
   expect(await started('wsMessageDown')).toBe(1);

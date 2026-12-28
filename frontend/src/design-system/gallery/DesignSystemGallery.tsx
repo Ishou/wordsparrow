@@ -98,32 +98,35 @@ export function DesignSystemGallery() {
           <h1 className={h1}>Composants</h1>
           <p className={lead}>
             La source unique de vérité. Extraits des écrans Jeu, Victoire et Accueil — chaque écran futur réutilise ces
-            composants. Tokens et typographie verrouillés : Fredoka (display), Nunito (UI), Spline Sans Mono (lettres),
-            Hanken Grotesk (indices).
+            composants. Tokens et typographie verrouillés : Fredoka (display), Nunito (UI), Fredoka étroite
+            (définitions).
           </p>
         </div>
 
-        <Card name="Cell" desc="Lettres en Spline Sans Mono · rayon 9px. Vide/actif en relief, résolu aplati.">
+        <Card name="Cell" desc="Lettres en Fredoka · rayon 8px, fin bord bas. Une flèche entre dans la première case de la réponse.">
           <div className={jade}>
             <Var label="Empty" w={58}><Cell state="empty" /></Var>
             <Var label="Filled" w={58}><Cell state="filled" letter="A" /></Var>
             <Var label="Solved" w={58}><Cell state="solved" letter="A" /></Var>
             <Var label="Active" w={58}><Cell state="active" letter="P" /></Var>
             <Var label="Active word" w={58}><Cell state="activeWord" letter="A" /></Var>
+            <Var label="Solved, active word" w={58}><Cell state="solved" letter="A" selected /></Var>
+            <Var label="Arrows → ↓" w={58}><Cell state="empty" arrows={['right', 'down']} /></Var>
+            <Var label="Arrows ↴ ↳" w={58}><Cell state="empty" arrows={['right-down', 'down-right']} /></Var>
           </div>
         </Card>
 
-        <Card name="DefCell" desc="Indice en Hanken Grotesk · jade-clair, accent jade au bord (sakura si actif), flèche or.">
+        <Card name="DefCell" desc="Définitions en Fredoka étroite · centrées, 13, 11,5 ou 10 px pour une case de 56 px. Rose pour la seule définition en cours.">
           <div className={css({ display: 'inline-flex', gap: '24px', bg: 'ws.jade', borderRadius: '13px', padding: '18px 26px', flexWrap: 'wrap', alignItems: 'flex-start' })}>
-            <Var label="Single →" w={58}><DefCell clues={['Oiseau']} arrow="right" /></Var>
-            <Var label="Single ↓" w={58}><DefCell clues={['Arbre']} arrow="down" /></Var>
-            <Var label="Coudé ↳" w={58}><DefCell clues={['Fleuve']} arrow="right-down" /></Var>
-            <Var label="Active" w={58}><DefCell clues={['Capitale']} arrow="right" active /></Var>
-            <Var label="Split" w={58}><DefCell clues={['Note', 'Cours']} /></Var>
+            <Var label="Single" w={58}><DefCell clues={['Oiseau']} /></Var>
+            <Var label="Active" w={58}><DefCell clues={['Capitale']} activeClue={0} /></Var>
+            <Var label="Split" w={58}><DefCell clues={['Note', 'Cours']} activeClue={1} /></Var>
+            <Var label="Found" w={58}><DefCell clues={['Pays de Casablanca']} validated /></Var>
+            <Var label="No text" w={58}><DefCell clues={['Note', 'Cours']} textHidden /></Var>
           </div>
         </Card>
 
-        <Card name="Grid" desc="Composite de Cell + DefCell. Mise en page du plateau (colonnes 60px, gouttière 5px) et fenêtrage — le plateau déborde des bords. Chaque écran affiche le puzzle via ce composant.">
+        <Card name="Grid" desc="Composite de Cell + DefCell. Mise en page du plateau (colonnes 60px, gouttière 2,5px) et fenêtrage — le plateau déborde des bords. Chaque écran affiche le puzzle via ce composant.">
           <div className={css({ display: 'flex', flexWrap: 'wrap', gap: '26px', alignItems: 'flex-start' })}>
             <Var label="Full board — fenêtré · zoomable · déborde">
               <div style={{ position: 'relative', width: 328, height: 300, overflow: 'hidden', borderRadius: 14 }}>

@@ -166,11 +166,11 @@ export default defineConfig({
         heading: { value: '"Fraunces Variable", Georgia, "Times New Roman", serif' },
         // Lekton's constant advance lets clue_metrics.py use a pure char-count predicate.
         mono: { value: '"Lekton", ui-monospace, "SFMono-Regular", Menlo, "Cascadia Code", monospace' },
-        // WordSparrow v2 (ADR-0072): Fredoka display, Nunito UI, Spline Sans Mono grid letters, Hanken Grotesk clues.
+        // WordSparrow v2 (ADR-0072): Fredoka display and grid letters, Nunito UI, narrow Fredoka clues, Spline Sans Mono figures.
         wsDisplay: { value: '"Fredoka Variable", "Nunito Variable", system-ui, sans-serif' },
         wsUi: { value: '"Nunito Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' },
         wsMono: { value: '"Spline Sans Mono", ui-monospace, "SFMono-Regular", Menlo, monospace' },
-        wsClue: { value: '"Hanken Grotesk Variable", "Nunito Variable", system-ui, sans-serif' },
+        wsClue: { value: '"Fredoka Clue", "Fredoka Variable", "Nunito Variable", system-ui, sans-serif' },
       },
       // Type scale — ADR-0005 §5. Mobile-first sizes; the `md` breakpoint
       // bumps each by 1.125× via the `md` conditional in route styles.
@@ -228,6 +228,14 @@ export default defineConfig({
           khaki: { value: { base: '#4C4824', _dark: '#C9D2E6' } },
           // Solved letter-cell fill — muted success-green, softer than chrome jade so a solved grid stays discreet; AA with ws.khaki both themes.
           cellSolved: { value: { base: '#D9E6CC', _dark: '#33584F' } },
+          // Letter tiles of the grid: face, then the thin edge under each kind.
+          cell: { value: { base: '#FFFDF8', _dark: '#3E4F7A' } },
+          cellEdge: { value: { base: '#DDD5BF', _dark: '#26345A' } },
+          cellWordEdge: { value: { base: '#E9BCCB', _dark: '#472C49' } },
+          cellSolvedEdge: { value: { base: '#BCD0AA', _dark: '#21403A' } },
+          // Arrow into the first cell of an answer: over 3:1 on every tile, and on the eight seats.
+          arrow: { value: { base: '#7A5400', _dark: '#F2CF6E' } },
+          arrowOnSeat: { value: '#7A5400' },
           or: { value: { base: '#D8C77A', _dark: '#F2CF6E' } },
           sakura: { value: { base: '#D45D83', _dark: '#EFA3BA' } },
           sakuraDark: { value: { base: '#BE4970', _dark: '#EFA3BA' } },
@@ -418,9 +426,9 @@ export default defineConfig({
       },
       // Solve ripple: a raised keycap drops and flattens (ADR-0072 solve motion).
       wsFlatten: {
-        '0%': { transform: 'translateY(-3px)', boxShadow: '0 3px 0 0 #D6CAA4, 0 6px 9px -3px rgba(33,75,64,0.2)' },
-        '55%': { transform: 'translateY(1px)', boxShadow: 'inset 0 1px 3px rgba(33,75,64,0.16), inset 0 0 0 1px rgba(33,75,64,0.07)' },
-        '100%': { transform: 'translateY(0)', boxShadow: 'inset 0 1px 3px rgba(33,75,64,0.16), inset 0 0 0 1px rgba(33,75,64,0.07)' },
+        '0%': { transform: 'translateY(-3px)' },
+        '55%': { transform: 'translateY(1px)' },
+        '100%': { transform: 'translateY(0)' },
       },
       // Sakura halo around a freshly-solved word before advancing.
       wsSolveGlow: {
