@@ -57,9 +57,12 @@ test('the bird leaves its place to the flower of a grid just finished, once', as
   await expect(page).toHaveURL(/\/$/);
   await expect.poll(bird).toEqual(['wsBirdMoves']);
   await settled(page);
+  await page.locator('[data-bird]').click();
+  await expect.poll(bird).toEqual(['wsBirdMoves', 'wsBirdHops']);
+  await settled(page);
   await page.getByRole('link', { name: 'Confidentialité' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /confidentialité/i })).toBeVisible();
   await page.goBack();
   await settled(page);
-  expect(await bird()).toEqual(['wsBirdMoves']);
+  expect(await bird()).toEqual(['wsBirdMoves', 'wsBirdHops']);
 });
