@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { DailySummary, PuzzleRepository } from '@/application';
 import { averageTime, PlayerStats } from '@/ui/player/PlayerStats';
@@ -20,8 +20,16 @@ describe('PlayerStats', () => {
     }
     store.save('2026-09-24', 0, 0, 'A');
     const { container } = render(<PlayerStats puzzleRepository={puzzleRepository} soloEntriesStore={store} />);
-    await screen.findByText('grilles finies');
+    await waitFor(() => expect(container.querySelector('[aria-busy]')).toBeNull());
     expect([...container.querySelectorAll('dl > div')].map((figure) => figure.textContent)).toEqual(['grilles finies2', 'en moyenne15 min', 'à finir1']);
+  });
+
+  it('names the figures while they are still being counted', async () => {
+    const store = createInMemorySoloEntriesStore();
+    store.save('2026-09-24', 0, 0, 'A');
+    const { container } = render(<PlayerStats puzzleRepository={{ ...puzzleRepository }} soloEntriesStore={{ ...store, hasAnyProgress: () => true }} />);
+    expect([...container.querySelectorAll('dl > div')].map((figure) => figure.textContent)).toEqual(['grilles finies', 'en moyenne', 'à finir']);
+    await waitFor(() => expect(container.querySelector('dl')).toHaveTextContent('en moyenne–'));
   });
 
   it('shows nothing to a player without a single grid', async () => {

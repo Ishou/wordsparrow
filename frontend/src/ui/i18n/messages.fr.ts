@@ -571,7 +571,6 @@ export const fr = {
   'player.free': 'Compte gratuit',
   'player.guest': 'Retrouve tes grilles sur tous tes appareils.',
   'player.signIn': 'Se connecter',
-  'player.stats.loading': 'Chargement de tes grilles',
   'player.stats.finished_one': 'grille finie',
   'player.stats.finished_other': 'grilles finies',
   'player.stats.average': 'en moyenne',
