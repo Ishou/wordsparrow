@@ -3,6 +3,7 @@ import { css, cx } from 'styled-system/css';
 import type { OrderedClue } from '@/ui/components/grid/orderClues';
 import { focusable, veil } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
+import { seatColorVars } from '@/ui/lib/playerColor';
 import { useIsDesktop } from '@/ui/lib/useIsDesktop';
 import { quiet } from '@/ui/page/pageStyles';
 
@@ -19,7 +20,12 @@ const step = css({ display: 'flex', alignItems: 'center', justifyContent: 'cente
 const wideStep = css({ '&&': { flex: 1, gap: '6px', height: '46px', borderRadius: '15px', fontSize: '15px', fontWeight: 'black' } });
 const steps = css({ display: 'flex', gap: '10px', marginTop: '18px' });
 const tiles = css({ display: 'flex', gap: '4px' });
-const tile = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '1 1 0', minWidth: 0, maxWidth: '29px', height: '33px', padding: 0, border: 0, borderRadius: '7px', bg: 'ws.surfaceSoft', color: 'ws.text', fontFamily: 'wsDisplay', fontSize: '17px', fontWeight: 'medium', cursor: 'pointer', _disabled: { cursor: 'default' }, '&[data-current]': { bg: 'ws.action', color: 'ws.onAction' } });
+const tile = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '1 1 0', minWidth: 0, maxWidth: '29px', height: '33px', padding: 0, border: 0, borderRadius: '7px', fontFamily: 'wsDisplay', fontSize: '17px', fontWeight: 'medium', cursor: 'pointer', _disabled: { cursor: 'default' } });
+// The same colours as the cells they stand for; exclusive, since two classes for one property race.
+const written = css({ bg: 'ws.surfaceSoft', color: 'ws.text' });
+const underCursor = css({ bg: 'ws.action', color: 'ws.onAction' });
+const confirmed = css({ bg: 'ws.cellSolved', color: 'ws.khaki', _dark: { color: 'ws.text' }, '&[data-current]': { outline: '2px solid token(colors.ws.action)', outlineOffset: '-2px' } });
+const found = css({ bg: 'var(--player-color)', color: 'ws.onSeat', '&[data-current]': { outline: '2px solid token(colors.ws.seatRing)', outlineOffset: '-2px' } });
 
 const LONG = 44;
 
@@ -29,6 +35,8 @@ export interface ClueCardProps {
   readonly letters: ReadonlyArray<string>;
   /** The letters already confirmed, which nothing changes any more. */
   readonly locked: ReadonlyArray<boolean>;
+  /** Seat of the player who found each letter of a shared game. */
+  readonly seats: ReadonlyArray<number | undefined>;
   /** Place of the cursor in the word, when it is there. */
   readonly current?: number;
   readonly onLetter: (index: number) => void;
@@ -37,7 +45,7 @@ export interface ClueCardProps {
 }
 
 /** The clue being answered, and the way to the ones around it. */
-export function ClueCard({ clue, letters, locked, current, onLetter, onPrev, onNext }: ClueCardProps) {
+export function ClueCard({ clue, letters, locked, seats, current, onLetter, onPrev, onNext }: ClueCardProps) {
   const isDesktop = useIsDesktop();
   const Arrow = clue.across ? ArrowRight : ArrowDown;
   const long = clue.text.length > LONG;
@@ -77,11 +85,15 @@ export function ClueCard({ clue, letters, locked, current, onLetter, onPrev, onN
       <p className={cx(wideText, long && longWideText)}>{clue.text}</p>
       {/* A shortcut for the mouse: the keyboard and screen readers have these cells in the grid. */}
       <div className={tiles} aria-hidden="true">
-        {clue.cells.map(({ row, col }, i) => (
-          <button key={`${row},${col}`} type="button" tabIndex={-1} className={cx(veil, tile)} data-current={i === current || undefined} disabled={locked[i]} onMouseDown={(event) => event.preventDefault()} onClick={() => onLetter(i)}>
-            {letters[i]}
-          </button>
-        ))}
+        {clue.cells.map(({ row, col }, i) => {
+          const seat = locked[i] ? seats[i] : undefined;
+          const look = seat !== undefined ? found : locked[i] ? confirmed : i === current ? underCursor : written;
+          return (
+            <button key={`${row},${col}`} type="button" tabIndex={-1} className={cx(veil, tile, look)} style={seat !== undefined ? seatColorVars(seat) : undefined} data-current={i === current || undefined} disabled={locked[i]} onMouseDown={(event) => event.preventDefault()} onClick={() => onLetter(i)}>
+              {letters[i]}
+            </button>
+          );
+        })}
       </div>
       <div className={steps}>{previous}{next}</div>
     </div>
