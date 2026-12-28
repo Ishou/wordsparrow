@@ -78,7 +78,7 @@ describe('PanZoom, first view', () => {
     const { ref, container, update } = open();
     act(() => ref.current!.toggle(WORD));
     expect(camera(container).scale).toBeCloseTo(WHOLE);
-    update({ board: { ...BOARD, columns: 13 }, openOn: { ...WORD, line: 4 } });
+    update({ board: { ...BOARD, columns: 13 }, openOn: { ...WORD, line: 4, clue: { row: 4, col: 4 } } });
     const { scale, x, y } = camera(container);
     expect(scale).toBe(1);
     expect(x).toBe(200 - (4 * 60 + 8 * 60 + 56) / 2);
