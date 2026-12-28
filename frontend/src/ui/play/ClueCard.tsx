@@ -18,7 +18,7 @@ const detail = css({ margin: 0, display: 'flex', alignItems: 'center', gap: '4px
 const step = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none', width: '44px', height: '44px', padding: 0, border: 0, borderRadius: '50%', cursor: 'pointer', _disabled: { opacity: 0.4, cursor: 'not-allowed' } });
 const wideStep = css({ '&&': { flex: 1, gap: '6px', height: '46px', borderRadius: '15px', fontSize: '15px', fontWeight: 'black' } });
 const steps = css({ display: 'flex', gap: '10px', marginTop: '18px' });
-const tiles = css({ display: 'flex', justifyContent: 'center', gap: '4px' });
+const tiles = css({ display: 'flex', gap: '4px' });
 const tile = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '1 1 0', minWidth: 0, maxWidth: '29px', height: '33px', borderRadius: '7px', bg: 'ws.surfaceSoft', fontFamily: 'wsDisplay', fontSize: '17px', fontWeight: 'medium', '&[data-current]': { bg: 'ws.action', color: 'ws.onAction' } });
 
 const LONG = 44;
