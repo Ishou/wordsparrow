@@ -3,7 +3,8 @@
 import { createRoute, useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LobbyClientError } from '@/application/game';
-import type { Lobby, LobbyId, PlayerId, Pseudonym } from '@/domain/game';
+import { MAX_PLAYERS, type Lobby, type LobbyId, type PlayerId, type Pseudonym } from '@/domain/game';
+import { useGoBack } from '@/ui/lib/useBackNavigation';
 import { createLoaderRetryPolicy } from '@/ui/lib/loaderRetryPolicy';
 import { LoaderRetry } from '@/ui/v2/LoaderRetry';
 import { useOptionalAuth } from '@/ui/components/auth';
@@ -13,6 +14,8 @@ import { useCountdownTicker } from '@/ui/components/grid';
 import { HostSignInSheet } from '@/ui/home/HostSignInSheet';
 import { useToast } from '@/ui/components/primitives';
 import { useAnnouncer } from '@/ui/components/a11y/Announcer';
+import { PlayWaiting } from '@/ui/play/PlayWaiting';
+import { SkyPage } from '@/ui/page/SkyPage';
 import { AppShell } from '@/ui/v2/AppShell';
 import { BackHeader } from '@/ui/v2/BackHeader';
 import { SparrowState } from '@/ui/v2/SparrowState';
@@ -21,7 +24,6 @@ import { SalonScreen } from '@/ui/v2/multiplayer/SalonScreen';
 import { LiveCoopScreen } from '@/ui/v2/multiplayer/LiveCoopScreen';
 import { useCoopWinCue } from '@/ui/v2/multiplayer/useCoopWinCue';
 import { ResultatsScreen } from '@/ui/v2/multiplayer/ResultatsScreen';
-import { css } from 'styled-system/css';
 import { noindexHead } from '@/ui/seo';
 import { t } from '@/ui/i18n';
 import { Route as AppLayoutRoute } from './app-layout';
@@ -29,35 +31,17 @@ import { Route as AppLayoutRoute } from './app-layout';
 // ADR-0113: the server auto-restarts a completed co-op game after this delay; the win-screen countdown mirrors it cosmetically.
 const REMATCH_AUTO_START_SECONDS = 10;
 
-const placeholder = css({
-  fontFamily: 'wsUi',
-  fontSize: '17px',
-  fontWeight: 'bold',
-  color: 'ws.jadeInk',
-  textAlign: 'center',
-  marginTop: '40px',
-});
-
-function V2LobbyPlaceholder({ text }: { readonly text: string }) {
-  return (
-    <AppShell variant="flow" topBar={<BackHeader to="/" />}>
-      <p className={placeholder} role="status">{text}</p>
-    </AppShell>
-  );
-}
-
-// Headerless SparrowState matching the 404 error pattern; CTA handles navigation.
 function V2LobbyIntrouvable() {
   const navigate = useNavigate();
   return (
-    <AppShell variant="flow">
+    <SkyPage backTo="/" wide>
       <SparrowState
         scene={sparrowFlightScene()}
         title={t('route.lobby.introuvable.title')}
         body={t('route.lobby.introuvable.body')}
         cta={{ label: t('route.lobby.introuvable.cta'), onClick: () => void navigate({ to: '/' }) }}
       />
-    </AppShell>
+    </SkyPage>
   );
 }
 
@@ -65,14 +49,14 @@ function V2LobbyIntrouvable() {
 function V2LobbyEvicted() {
   const navigate = useNavigate();
   return (
-    <AppShell variant="flow">
+    <SkyPage backTo="/" wide>
       <SparrowState
         scene={sparrowFlightScene()}
         title={t('route.lobby.evicted.title')}
         body={t('route.lobby.evicted.body')}
         cta={{ label: t('route.lobby.evicted.cta'), onClick: () => void navigate({ to: '/' }) }}
       />
-    </AppShell>
+    </SkyPage>
   );
 }
 
@@ -171,9 +155,15 @@ function V2LobbyPage() {
   }, [actions, navigate]);
 
   // ADR-0098 §2: navigating away from an in-progress game must NOT relinquish — just leave the view and let unmount `disconnect()` (grace, keeps ownership). Only an explicit Quitter relinquishes.
-  const handleLeaveGame = useCallback(() => {
-    void navigate({ to: '/' });
-  }, [navigate]);
+  const handleLeaveGame = useGoBack();
+
+  const { copyShareUrl } = actions;
+  const handleInvite = useCallback(() => {
+    copyShareUrl().then(
+      (result) => { if (result === 'copied') showToast({ text: t('grids.games.copied'), tone: 'info' }); },
+      () => showToast({ text: t('grids.games.copyFailed'), tone: 'error' }),
+    );
+  }, [copyShareUrl, showToast]);
 
   // ADR-0113: seed the cosmetic countdown once from the server `completedAt`; the ticker counts down 1 Hz while the server-side timer drives the real restart.
   const completedAt = lobby.game?.completedAt ?? null;
@@ -217,7 +207,7 @@ function V2LobbyPage() {
   }
 
   if (!joinConfirmed || joinDenied != null) {
-    return <V2LobbyPlaceholder text={t('route.lobby.placeholder.connecting')} />;
+    return <PlayWaiting text={t('route.lobby.placeholder.connecting')} />;
   }
 
   if (lobby.state === 'WAITING') {
@@ -259,6 +249,7 @@ function V2LobbyPage() {
           subscribeToRemoteCellUpdates={actions.subscribeToRemoteCellUpdates}
           subscribeToRemotePresence={actions.subscribeToRemotePresence}
           onLeave={handleLeaveGame}
+          onInvite={lobby.code != null && rosterPlayers.length < MAX_PLAYERS ? handleInvite : undefined}
           ownerless={lobby.ownerless}
           onClaim={handleClaim}
           soundPlayer={ctx.soundPlayer}
@@ -289,7 +280,7 @@ function V2LobbyPage() {
       </AppShell>
     );
   }
-  return <V2LobbyPlaceholder text={t('route.lobby.placeholder.inProgress')} />;
+  return <PlayWaiting text={t('route.lobby.placeholder.inProgress')} />;
 }
 
 export const Route = createRoute({
@@ -303,7 +294,7 @@ export const Route = createRoute({
       context.lobbyClient!.getLobby(params.lobbyId as LobbyId),
   },
   component: V2LobbyPage,
-  pendingComponent: () => <V2LobbyPlaceholder text={t('route.lobby.placeholder.loading')} />,
+  pendingComponent: () => <PlayWaiting text={t('route.lobby.placeholder.loading')} />,
   pendingMs: 0,
   errorComponent: V2LobbyError,
   head: () => noindexHead(t('seo.shell.lobby.title'), t('seo.shell.lobby.description')),

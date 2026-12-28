@@ -1,9 +1,9 @@
 import { createRoute, useNavigate, useRouter } from '@tanstack/react-router';
-import { css } from 'styled-system/css';
 import { type Puzzle } from '@/domain';
 // Sanctioned app→module bridge (ADR-0072).
 import { PlayScreen } from '@/ui/play/PlayScreen';
-import { AppShell } from '@/ui/v2/AppShell';
+import { PlayWaiting } from '@/ui/play/PlayWaiting';
+import { SkyPage } from '@/ui/page/SkyPage';
 import { SparrowState } from '@/ui/v2/SparrowState';
 import { sparrowFlightScene } from '@/ui/v2/SparrowScenes';
 import { INDEXABLE_ROUTES, SITE_BASE_URL, breadcrumbJsonLd, gameJsonLd, indexableHead } from '@/ui/seo';
@@ -35,14 +35,14 @@ const sunriseScene = (
 function PlayUnavailable() {
   const navigate = useNavigate();
   return (
-    <AppShell variant="flow">
+    <SkyPage backTo="/" wide>
       <SparrowState
         scene={sunriseScene}
         title={t('route.play.unavailable.title')}
         body={t('route.play.unavailable.body')}
         cta={{ label: t('route.play.unavailable.cta'), onClick: () => void navigate({ to: '/grilles' }) }}
       />
-    </AppShell>
+    </SkyPage>
   );
 }
 
@@ -50,36 +50,25 @@ function PlayUnavailable() {
 function PlayLoadError() {
   const router = useRouter();
   return (
-    <AppShell variant="flow">
+    <SkyPage backTo="/" wide>
       <SparrowState
         scene={sparrowFlightScene()}
         title={t('route.play.loadError.title')}
         body={t('route.play.loadError.body')}
         cta={{ label: t('common.retry'), onClick: () => void router.invalidate() }}
       />
-    </AppShell>
+    </SkyPage>
   );
 }
 
 function PlayRouteComponent() {
   const puzzle = Route.useLoaderData() as Puzzle | null;
   const { puzzleRepository, puzzleSolver, customPuzzles, soloEntriesStore, soundPlayer, soundStore, skipFilledStore, surveyClient, analytics, progressSyncService } = Route.useRouteContext();
+  const { date } = Route.useSearch();
   if (!puzzle) return <PlayUnavailable />;
   // Keyed: moving straight to another grid must not carry over the timer, entries or win state.
-  return <PlayScreen key={puzzle.id} puzzle={puzzle} puzzleRepository={puzzleRepository} puzzleSolver={puzzleSolver} customPuzzles={customPuzzles} soloEntriesStore={soloEntriesStore} soundPlayer={soundPlayer} soundStore={soundStore} skipFilledStore={skipFilledStore} surveyClient={surveyClient} reportSurface={puzzle.custom ? 'solo' : 'daily'} analytics={analytics} progressSyncService={progressSyncService} />;
+  return <PlayScreen key={puzzle.id} puzzle={puzzle} date={date} puzzleRepository={puzzleRepository} puzzleSolver={puzzleSolver} customPuzzles={customPuzzles} soloEntriesStore={soloEntriesStore} soundPlayer={soundPlayer} soundStore={soundStore} skipFilledStore={skipFilledStore} surveyClient={surveyClient} reportSurface={puzzle.custom ? 'solo' : 'daily'} analytics={analytics} progressSyncService={progressSyncService} />;
 }
-
-const pendingCss = css({
-  flex: 1,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  fontFamily: 'wsUi',
-  fontWeight: 'semibold',
-  fontSize: '14px',
-  color: 'ws.khaki',
-  opacity: 0.7,
-});
 
 const PLAY_TITLE = INDEXABLE_ROUTES.find((x) => x.path === '/play')!.title;
 
@@ -87,12 +76,10 @@ const PLAY_TITLE = INDEXABLE_ROUTES.find((x) => x.path === '/play')!.title;
 function PlayPending() {
   // head() runs only after the loader resolves; React 19 hoists this <title> so the prerender hang pass + crawlers see one.
   return (
-    <AppShell variant="flow">
+    <>
       <title>{PLAY_TITLE}</title>
-      <div className={pendingCss} role="status" aria-busy="true" aria-label={t('route.play.pending.aria')}>
-        {t('route.play.pending.text')}
-      </div>
-    </AppShell>
+      <PlayWaiting text={t('route.play.pending.text')} />
+    </>
   );
 }
 

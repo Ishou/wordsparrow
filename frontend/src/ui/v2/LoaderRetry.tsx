@@ -4,8 +4,7 @@ import { css } from 'styled-system/css';
 import { t } from '@/ui/i18n';
 import type { LoaderRetryPolicy } from '@/ui/lib/loaderRetryPolicy';
 import { useAnnouncer } from '@/ui/components/a11y/Announcer';
-import { AppShell } from './AppShell';
-import { BackHeader } from './BackHeader';
+import { SkyPage } from '@/ui/page/SkyPage';
 import { SparrowState } from './SparrowState';
 import { sparrowFlightScene } from './SparrowScenes';
 import { PrimaryButton } from './Buttons';
@@ -71,19 +70,19 @@ export function LoaderRetry({ policy, silentText }: LoaderRetryProps) {
 
   if (phase === 'exhausted') {
     return (
-      <AppShell variant="flow" topBar={<BackHeader to="/" />}>
+      <SkyPage backTo="/" wide>
         <SparrowState
           scene={sparrowFlightScene()}
           title={t('v2.loader.error.title')}
           body={t('v2.loader.error.body')}
           cta={{ label: t('common.retry'), onClick: retryNow }}
         />
-      </AppShell>
+      </SkyPage>
     );
   }
 
   return (
-    <AppShell variant="flow" topBar={<BackHeader to="/" />}>
+    <SkyPage backTo="/" wide>
       <div className={retryWrap}>
         <p className={placeholder}>{phase === 'silent' ? silentText : t('v2.loader.reconnecting')}</p>
         {phase === 'retrying' ? (
@@ -92,6 +91,6 @@ export function LoaderRetry({ policy, silentText }: LoaderRetryProps) {
           </PrimaryButton>
         ) : null}
       </div>
-    </AppShell>
+    </SkyPage>
   );
 }
