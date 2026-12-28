@@ -99,11 +99,8 @@ which reads on every part of the gradient in the four ambiences.
 
 ### 5. Type, shape, motion
 
-Fredoka for titles and grid letters, Nunito for the interface, a narrow Fredoka
-(width 80 %, weight 500) inside clue cells: a fixed cut of 14.5 KB,
-`fredoka-clue.woff2`, made by `scripts/fonts/clue_font.py` along with the table of
-character widths that lays the clues out. It takes over from Hanken Grotesk once
-the grid is drawn with it. Spacing 4, 8, 12, 16, 24, 32, 48. Radii 10 (cell, key),
+Fredoka for titles and grid letters, Nunito for the interface, Hanken Grotesk
+inside clue cells. Spacing 4, 8, 12, 16, 24, 32, 48. Radii 10 (cell, key),
 16 (button), 22 (card), 30 (sky). Motion 120 ms (press), 220 ms (page, sheet),
 420 ms (a flower opens), 1.6 s once (a finished grid). Under
 `prefers-reduced-motion` everything appears without moving. Icons are Phosphor:
@@ -247,6 +244,21 @@ The button that changes view sits in the keyboard row, under the thumb, because
 it is used all the time in the close view. « Vérifier » sits in the header, away
 from the letters: it rests for 30 minutes, so a slip costs a lot. In a shared
 game the players take that place, on one row up to eight.
+
+### 11. The font of the clues (amends §5)
+
+A clue is read in a cell of 26 to 56 px, so its font is chosen for the most
+letters per line that stay legible: Fredoka narrowed to 80 % of its width, weight
+500, the family already used for titles and letters. It is a fixed cut of 14.5 KB,
+`fredoka-clue.woff2`, built by `scripts/fonts/clue_font.py` along with a table of
+character widths.
+
+The size and the lines of a clue are computed from that table, never measured on
+the page: a clue does not move when the font arrives, and every browser cuts words
+in the same place.
+
+This takes the place of the Hanken Grotesk of §5, and of the measuring that fitted
+it, in the change that draws the grid with it. Until then §5 stands as written.
 
 ## Alternatives
 
