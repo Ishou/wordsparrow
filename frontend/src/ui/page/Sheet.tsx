@@ -40,18 +40,19 @@ export interface SheetProps {
   readonly children: ReactNode;
   /** `alertdialog` for a question that must be answered before going on. */
   readonly role?: 'dialog' | 'alertdialog';
+  readonly testId?: string;
   readonly backdropTestId?: string;
 }
 
 /** A question over the page: it comes from the bottom of a phone, and is a window in the middle of a computer. */
-export function Sheet({ open, onClose, role = 'dialog', backdropTestId, ...words }: SheetProps) {
+export function Sheet({ open, onClose, role = 'dialog', testId, backdropTestId, ...words }: SheetProps) {
   const drag = useSheetDrag(onClose);
   return (
     <Dialog.Root open={open} role={role} onOpenChange={(d) => { if (!d.open) onClose(); }} modal lazyMount unmountOnExit closeOnInteractOutside closeOnEscape preventScroll>
       <Portal>
         <Dialog.Backdrop ref={drag.scrim} className={scrim} data-testid={backdropTestId} />
         <Dialog.Positioner className={positioner}>
-          <Dialog.Content ref={drag.sheet} className={sheet}>
+          <Dialog.Content ref={drag.sheet} className={sheet} data-testid={testId}>
             <Words open={open} head={drag.head} {...words} />
           </Dialog.Content>
         </Dialog.Positioner>
