@@ -1,8 +1,10 @@
 import { ArrowDown, ArrowRight, CaretLeft, CaretRight } from '@phosphor-icons/react';
+import { useLayoutEffect, useRef } from 'react';
 import { css, cx } from 'styled-system/css';
 import type { OrderedClue } from '@/ui/components/grid/orderClues';
 import { focusable, veil } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
+import { play } from '@/ui/lib/motion';
 import { seatColorVars } from '@/ui/lib/playerColor';
 import { useIsDesktop } from '@/ui/lib/useIsDesktop';
 import { quiet } from '@/ui/page/pageStyles';
@@ -34,6 +36,11 @@ const finder = css({ position: 'absolute', top: '-12px', left: '50%', transform:
 const oneFinder = css({ bg: 'var(--player-color)', color: 'ws.onSeat' });
 const manyFinders = css({ bg: 'ws.text', color: 'ws.surface' });
 
+// How far the words of the clue come from, on the side of the word just left.
+const SLIDE = '10px';
+// The order of the clues in orderClues.
+const isAfter = (a: OrderedClue, b: OrderedClue) => (a.startRow - b.startRow || a.startCol - b.startCol || Number(b.across) - Number(a.across)) > 0;
+
 const LONG = 36;
 const LONG_WIDE = 44;
 const MANY = 11;
@@ -58,6 +65,16 @@ export interface ClueCardProps {
 /** The clue being answered, and the way to the ones around it. */
 export function ClueCard({ clue, letters, locked, seats, foundBy, current, onLetter, onPrev, onNext }: ClueCardProps) {
   const isDesktop = useIsDesktop();
+  const textRef = useRef<HTMLParagraphElement>(null);
+  const tilesRef = useRef<HTMLDivElement>(null);
+  const shown = useRef(clue);
+  useLayoutEffect(() => {
+    const before = shown.current;
+    shown.current = clue;
+    if (before.key === clue.key) return;
+    play(textRef.current, 'clue', [{ opacity: 0, transform: `translateX(${isAfter(clue, before) ? '' : '-'}${SLIDE})` }, { opacity: 1, transform: 'none' }], { duration: 'geste' });
+    play(tilesRef.current, 'clue', [{ opacity: 0 }, { opacity: 1 }], { duration: 'geste' });
+  }, [clue]);
   const Arrow = clue.across ? ArrowRight : ArrowDown;
   const long = clue.text.length > (isDesktop ? LONG_WIDE : LONG);
   const facts = t(clue.across ? 'play.clue.across' : 'play.clue.down', { count: letters.length });
@@ -75,7 +92,7 @@ export function ClueCard({ clue, letters, locked, seats, foundBy, current, onLet
   );
   // A shortcut for the pointer: the keyboard and screen readers have these cells in the grid.
   const word = (
-    <div className={cx(tiles, !isDesktop && letters.length > MANY && manyTiles)} aria-hidden="true">
+    <div ref={tilesRef} className={cx(tiles, !isDesktop && letters.length > MANY && manyTiles)} aria-hidden="true">
       {clue.cells.map(({ row, col }, i) => {
         const seat = locked[i] ? seats[i] : undefined;
         const look = seat !== undefined ? found : locked[i] ? confirmed : i === current ? underCursor : written;
@@ -92,7 +109,7 @@ export function ClueCard({ clue, letters, locked, seats, foundBy, current, onLet
       <div className={card} role="group" aria-label={t('play.clue')}>
         {previous}
         <div className={words}>
-          <p className={cx(text, long && longText)}>{clue.text}</p>
+          <p ref={textRef} className={cx(text, long && longText)}>{clue.text}</p>
           <p className={unseen}>{facts}</p>
           {word}
         </div>
@@ -104,7 +121,7 @@ export function ClueCard({ clue, letters, locked, seats, foundBy, current, onLet
   return (
     <div className={cx(card, wideCard)} role="group" aria-label={t('play.clue')}>
       <p className={detail}><Arrow size={14} weight="bold" aria-hidden="true" />{facts}</p>
-      <p className={cx(wideText, long && longWideText)}>{clue.text}</p>
+      <p ref={textRef} className={cx(wideText, long && longWideText)}>{clue.text}</p>
       {word}
       <div className={steps}>{previous}{next}</div>
     </div>

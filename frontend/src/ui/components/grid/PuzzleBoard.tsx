@@ -24,6 +24,7 @@ import { CELL, GAP, STRIDE, posKey, exitsRight } from './playLayout';
 import { PanZoom, type BoardView, type PanZoomHandle } from '@/ui/play/PanZoom';
 import type { Word } from '@/ui/play/camera';
 import { SeparatorOverlay } from './SeparatorOverlay';
+import { useBoardMotion } from './useBoardMotion';
 
 const boardWrap = css({ position: 'relative', width: 'max-content' });
 const srOnly = css({ srOnly: true });
@@ -171,7 +172,7 @@ export interface PuzzleBoardHandle {
   // From the whole grid to a close view of the word in hand, or back.
   readonly toggleZoom: () => void;
   // The player wrote or erased a letter: their cell comes back into view, wherever they had dragged the grid.
-  readonly keepUp: () => void;
+  readonly wrote: (row: number, col: number, letter: string | null) => void;
 }
 
 export interface PuzzleBoardProps {
@@ -369,6 +370,10 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
       window.removeEventListener('keydown', note, true);
     };
   }, []);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const { wrote: moveLetter, chose } = useBoardMotion(boardRef, nav, seatAt);
+  const choseRef = useRef(chose);
+  choseRef.current = chose;
   // Before the paint, so the letter and the view move as one.
   useLayoutEffect(() => {
     const word = inHandRef.current;
@@ -379,6 +384,8 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     wrote.current = false;
     const sameWord = before?.clue === currentClue;
     if (sameWord && before.cell === cell && !byWriting) return;
+    // The word the page opens on has not been chosen, so it does not unfold.
+    if (!sameWord && (before || acting.current)) choseRef.current(currentClue, cell);
     pressed.current = null;
     last.current = { clue: currentClue, cell, at: word.at, locked: validatedPositions.has(cell) };
     // Another player's find sends the cursor on to another word: their move, so the view stays.
@@ -403,9 +410,12 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     ref,
     () => ({
       toggleZoom: () => inHandRef.current && pzRef.current?.toggle(inHandRef.current),
-      keepUp: () => { wrote.current = true; },
+      wrote: (...cell) => {
+        wrote.current = true;
+        moveLetter(...cell);
+      },
     }),
-    [],
+    [moveLetter],
   );
 
   return (
@@ -424,7 +434,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
         onViewChange?.(view);
       }}
     >
-      <div className={boardWrap} role="group" aria-label={t('grid.aria.label')} aria-describedby={keysId} onClickCapture={onPress}>
+      <div ref={boardRef} className={boardWrap} role="group" aria-label={t('grid.aria.label')} aria-describedby={keysId} onClickCapture={onPress}>
         <span id={keysId} className={srOnly}>{t('grid.aria.keys')}</span>
         <div className={boardGrid} style={{ gridTemplateColumns: `repeat(${puzzle.width}, ${CELL}px)`, gridAutoRows: `${CELL}px`, gap: `${GAP}px` }}>
           {Array.from({ length: puzzle.height * puzzle.width }, (_, i) => {

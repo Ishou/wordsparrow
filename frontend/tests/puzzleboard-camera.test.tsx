@@ -24,7 +24,7 @@ const game = { current: null as Controls | null };
 function Game() {
   const board = useRef<PuzzleBoardHandle>(null);
   const [seatAt, setSeatAt] = useState<ReadonlyMap<string, number>>(() => new Map());
-  const nav = useGridNavigation(PUZZLE, { onCellChange: () => board.current?.keepUp() });
+  const nav = useGridNavigation(PUZZLE, { onCellChange: (row, col, letter) => board.current?.wrote(row, col, letter) });
   useLayoutEffect(() => {
     game.current = {
       nav,
