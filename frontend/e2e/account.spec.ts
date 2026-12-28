@@ -45,7 +45,7 @@ test('a new pseudonym shows on the account and on the home page', async ({ page 
   await expect(page.getByRole('heading', { name: 'Zèbre' })).toBeVisible();
 
   await page.getByRole('link', { name: 'WordSparrow, accueil' }).or(page.getByRole('link', { name: 'Retour' })).first().click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Zèbre' })).toBeVisible();
+  await expect(space(page, 'Zèbre')).toBeVisible();
 });
 
 test('a refused pseudonym says so and keeps what was typed', async ({ page }) => {
