@@ -7,24 +7,24 @@ const base = css({
   alignItems: 'center',
   justifyContent: 'center',
   minWidth: '2.1em',
-  height: '2.55em',
-  paddingInline: 'xs',
-  borderRadius: '7px',
-  fontFamily: 'wsUi',
-  fontWeight: 'semibold',
-  fontSize: '19px',
+  height: '48px',
+  padding: 0,
+  borderRadius: '10px',
+  fontFamily: 'wsDisplay',
+  fontWeight: 'medium',
+  fontSize: '20px',
   cursor: 'pointer',
   // Tap fires on pointerdown without stealing focus from the grid cell; manipulation kills the double-tap delay.
   touchAction: 'manipulation',
-  boxShadow: '0 1px 0 rgba(33,75,64,0.1)',
-  _dark: { boxShadow: '0 1px 0 rgba(0,0,0,0.35)' },
+  boxShadow: '0 2px 0 rgba(33,75,64,0.24)',
+  _dark: { boxShadow: '0 2px 0 rgba(0,0,0,0.35)' },
   _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' },
 });
 
 const byType = {
-  letter: css({ bg: '#EAE6D6', color: 'ws.khaki', _dark: { bg: 'ws.jade', color: 'ws.text' } }),
+  letter: css({ bg: 'ws.surface', color: 'ws.text' }),
   confirm: css({ bg: 'ws.sakuraDark', color: 'ws.onAction' }),
-  backspace: css({ bg: '#DED7BE', color: 'ws.khaki', _dark: { bg: 'ws.card', color: 'ws.text' } }),
+  backspace: css({ bg: 'ws.surface', color: 'ws.text' }),
 } as const;
 
 export type KeyboardKeyType = keyof typeof byType;

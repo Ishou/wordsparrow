@@ -8,41 +8,26 @@ const KEY_ROWS = [
   ['W', 'X', 'C', 'V', 'B', 'N'],
 ] as const;
 
-// Frosted glass — mirrors the header; grid bleeds behind.
 const keyboard = css({
   display: 'flex',
   flexDirection: 'column',
-  gap: '6px',
+  gap: '7px',
   alignItems: 'stretch',
   width: '100%',
   // Cap + centre here so the keypad renders identically whatever the wrapper (home dock vs play bottom bar).
-  maxWidth: '440px',
+  maxWidth: '520px',
   marginInline: 'auto',
-  bg: 'ws.glass',
-  backdropFilter: 'blur(10px)',
-  border: '0.5px solid token(colors.ws.glassBorder)',
-  borderRadius: '18px',
-  padding: '5px 6px',
-  boxShadow: '0 2px 12px rgba(33,75,64,0.14)',
-  _dark: { boxShadow: '0 2px 12px rgba(0,0,0,0.35)' },
   // pointer:fine guards the lg hide — a touch tablet wider than 1024px has no physical keyboard.
   '@media (min-width: 1024px) and (pointer: fine)': { display: 'none' },
 });
-// Top rows: 10 keys across; the calc sizes each to a 10-col grid (36px = 9 inter-key gaps × 4px).
+// Up to 10 keys across, each a tenth of the row (45px = 9 inter-key gaps × 5px).
 const keyRow = css({
   display: 'flex',
-  gap: '4px',
+  gap: '5px',
   justifyContent: 'center',
-  '& button': { flex: 'none', width: 'calc((100% - 36px) / 10)', minWidth: 0 },
+  '& button': { flex: 'none', width: 'calc((100% - 45px) / 10)', minWidth: 0 },
 });
-// Last row: a real 10-col grid — 2 empty leading cells + 6 letters + backspace spanning cols 9–10.
-const lastRow = css({
-  display: 'grid',
-  gridTemplateColumns: 'repeat(10, 1fr)',
-  gap: '4px',
-  alignItems: 'center',
-  '& button': { width: '100%', minWidth: 0 },
-});
+const wideKey = css({ display: 'flex', width: 'calc((100% - 45px) / 10 * 1.6 + 5px)', '&& button': { width: '100%' } });
 
 export interface KeyboardProps {
   readonly onLetter: (letter: string) => void;
@@ -52,30 +37,12 @@ export interface KeyboardProps {
 export function Keyboard({ onLetter, onBackspace }: KeyboardProps) {
   return (
     <div className={keyboard}>
-      {KEY_ROWS.map((rowKeys, r) => {
-        if (r !== KEY_ROWS.length - 1) {
-          return (
-            <div key={r} className={keyRow}>
-              {rowKeys.map((l) => (
-                <KeyboardKey key={l} type="letter" label={l} onPress={() => onLetter(l)} />
-              ))}
-            </div>
-          );
-        }
-        // Two empty leading cells (cols 1–2) centre the 6 letters; backspace spans the last two (cols 9–10).
-        return (
-          <div key={r} className={lastRow}>
-            <span aria-hidden="true" />
-            <span aria-hidden="true" />
-            {rowKeys.map((l) => (
-              <KeyboardKey key={l} type="letter" label={l} onPress={() => onLetter(l)} />
-            ))}
-            <span style={{ gridColumn: 'span 2', display: 'flex' }}>
-              <KeyboardKey type="backspace" onPress={onBackspace} />
-            </span>
-          </div>
-        );
-      })}
+      {KEY_ROWS.map((rowKeys, r) => (
+        <div key={r} className={keyRow}>
+          {rowKeys.map((l) => <KeyboardKey key={l} type="letter" label={l} onPress={() => onLetter(l)} />)}
+          {r === KEY_ROWS.length - 1 ? <span className={wideKey}><KeyboardKey type="backspace" onPress={onBackspace} /></span> : null}
+        </div>
+      ))}
     </div>
   );
 }

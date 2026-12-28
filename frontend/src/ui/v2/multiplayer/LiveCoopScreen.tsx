@@ -110,6 +110,7 @@ export function LiveCoopScreen({
   }, []);
 
   const isDesktop = useIsDesktop();
+  const [reporting, setReporting] = useState(false);
 
   const entryAt = useMemo(() => {
     const m = new Map<string, string>();
@@ -293,6 +294,7 @@ export function LiveCoopScreen({
             onBack={onLeave}
             onInvite={onInvite}
             soundStore={soundStore}
+            onReport={surveyClient && displayClue ? () => setReporting(true) : undefined}
           />
           <div className={roster}>
             <PlayerStrip
@@ -327,16 +329,6 @@ export function LiveCoopScreen({
               onNext={() => nav.cycleClue(1)}
               onZoomIn={() => boardRef.current?.panZoom?.zoomIn()}
               onZoomOut={() => boardRef.current?.panZoom?.zoomOut()}
-              report={
-                surveyClient ? (
-                  <ReportClueSheet
-                    surveyClient={surveyClient}
-                    surface="multiplayer"
-                    clueText={displayClue.text}
-                    puzzleId={puzzle.id}
-                  />
-                ) : undefined
-              }
             />
           ) : null}
           {!isCompleted ? (
@@ -345,6 +337,7 @@ export function LiveCoopScreen({
         </div>
       }
     >
+      {surveyClient && displayClue ? <ReportClueSheet open={reporting} onOpenChange={setReporting} surveyClient={surveyClient} surface="multiplayer" clueText={displayClue.text} puzzleId={puzzle.id} /> : null}
       {onClaim && isOwnerless ? (
         <div className={claimBanner}>
           <span className={claimPill}>

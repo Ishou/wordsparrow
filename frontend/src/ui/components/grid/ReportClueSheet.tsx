@@ -2,10 +2,10 @@ import { useRef, useState } from 'react';
 import { Dialog } from '@ark-ui/react/dialog';
 import { Portal } from '@ark-ui/react/portal';
 import { Link } from '@tanstack/react-router';
-import { Flag } from '@phosphor-icons/react';
 import { css } from 'styled-system/css';
 import { t } from '@/ui/i18n';
 import { useToast } from '@/ui/components/primitives';
+import { useLastCell } from './useLastCell';
 import { useReportClue } from './useReportClue';
 import { ReportRateLimitedError } from '@/application/survey';
 import type { ReportReason, ReportSurface, SurveyClient } from '@/application/survey';
@@ -33,26 +33,6 @@ const reasonLabelKey = {
   trop_difficile: 'signalement.reason.trop_difficile',
   autre: 'signalement.reason.autre',
 } as const;
-
-const trigger = css({
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  gap: '6px',
-  minWidth: '44px',
-  minHeight: '44px',
-  paddingInline: '10px',
-  borderRadius: '11px',
-  bg: 'transparent',
-  color: 'ws.khaki',
-  fontFamily: 'wsUi',
-  fontSize: '13px',
-  fontWeight: 'bold',
-  cursor: 'pointer',
-  transition: 'background-color 120ms, color 120ms',
-  _hover: { bg: 'ws.sable', color: 'ws.jadeInk' },
-  _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' },
-});
 
 const scrim = css({
   position: 'fixed',
@@ -133,21 +113,23 @@ export interface ReportClueSheetProps {
   readonly surface: ReportSurface;
   readonly clueText: string;
   readonly puzzleId?: string;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
 }
 
-export function ReportClueSheet({ surveyClient, surface, clueText, puzzleId }: ReportClueSheetProps) {
+export function ReportClueSheet({ surveyClient, surface, clueText, puzzleId, open, onOpenChange }: ReportClueSheetProps) {
   const { report } = useReportClue(surveyClient ?? null);
   const { show } = useToast();
-  const [open, setOpen] = useState(false);
+  const lastCell = useLastCell();
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const noteRef = useRef<HTMLTextAreaElement>(null);
 
-  const close = () => setOpen(false);
-  const onOpenChange = (nextOpen: boolean) => {
-    setOpen(nextOpen);
-    if (nextOpen) setReason(null);
+  const change = (next: boolean) => {
+    if (!next) setReason(null);
+    onOpenChange(next);
   };
+  const close = () => change(false);
 
   const submit = async () => {
     if (!reason || submitting) return;
@@ -171,74 +153,61 @@ export function ReportClueSheet({ surveyClient, surface, clueText, puzzleId }: R
   };
 
   return (
-    <>
-      <button
-        type="button"
-        className={trigger}
-        data-testid="report-clue"
-        aria-label={t('signalement.trigger.aria')}
-        onClick={() => onOpenChange(true)}
-      >
-        <Flag aria-hidden="true" weight="bold" size={16} />
-        {t('signalement.trigger')}
-      </button>
+    <Dialog.Root open={open} onOpenChange={(d) => change(d.open)} finalFocusEl={lastCell} modal closeOnInteractOutside closeOnEscape preventScroll>
+      <Portal>
+        <Dialog.Backdrop className={scrim} data-testid="report-clue-backdrop" />
+        <Dialog.Positioner className={positioner}>
+          <Dialog.Content className={sheet} data-testid="report-clue-sheet">
+            <span aria-hidden="true" className={grab} />
+            <Dialog.Title className={title}>{t('signalement.title')}</Dialog.Title>
+            <Dialog.Description className={clueEcho}>{clueText}</Dialog.Description>
 
-      <Dialog.Root open={open} onOpenChange={(d) => onOpenChange(d.open)} modal closeOnInteractOutside closeOnEscape preventScroll>
-        <Portal>
-          <Dialog.Backdrop className={scrim} data-testid="report-clue-backdrop" />
-          <Dialog.Positioner className={positioner}>
-            <Dialog.Content className={sheet} data-testid="report-clue-sheet">
-              <span aria-hidden="true" className={grab} />
-              <Dialog.Title className={title}>{t('signalement.title')}</Dialog.Title>
-              <Dialog.Description className={clueEcho}>{clueText}</Dialog.Description>
+            <fieldset className={fieldset}>
+              <legend className={legend}>{t('signalement.reason.legend')}</legend>
+              {REASONS.map((r) => (
+                <label key={r} className={reasonRow}>
+                  <input
+                    type="radio"
+                    name="signalement-reason"
+                    className={radioInput}
+                    value={r}
+                    checked={reason === r}
+                    onChange={() => setReason(r)}
+                  />
+                  <span>{t(reasonLabelKey[r])}</span>
+                </label>
+              ))}
+            </fieldset>
 
-              <fieldset className={fieldset}>
-                <legend className={legend}>{t('signalement.reason.legend')}</legend>
-                {REASONS.map((r) => (
-                  <label key={r} className={reasonRow}>
-                    <input
-                      type="radio"
-                      name="signalement-reason"
-                      className={radioInput}
-                      value={r}
-                      checked={reason === r}
-                      onChange={() => setReason(r)}
-                    />
-                    <span>{t(reasonLabelKey[r])}</span>
-                  </label>
-                ))}
-              </fieldset>
+            <label className={noteLabel} htmlFor="signalement-note">{t('signalement.note.label')}</label>
+            <textarea
+              id="signalement-note"
+              ref={noteRef}
+              className={noteField}
+              defaultValue=""
+              maxLength={500}
+              placeholder={t('signalement.note.placeholder')}
+            />
 
-              <label className={noteLabel} htmlFor="signalement-note">{t('signalement.note.label')}</label>
-              <textarea
-                id="signalement-note"
-                ref={noteRef}
-                className={noteField}
-                defaultValue=""
-                maxLength={500}
-                placeholder={t('signalement.note.placeholder')}
-              />
+            <p className={notice}>
+              {t('signalement.notice.pre')}
+              <Link to="/confidentialite" className={noticeLink}>{t('signalement.notice.link')}</Link>
+            </p>
 
-              <p className={notice}>
-                {t('signalement.notice.pre')}
-                <Link to="/confidentialite" className={noticeLink}>{t('signalement.notice.link')}</Link>
-              </p>
-
-              <div className={actions}>
-                <button type="button" className={cancelBtn} onClick={close}>{t('signalement.cancel')}</button>
-                <button
-                  type="button"
-                  className={submitBtn}
-                  onClick={() => { void submit(); }}
-                  disabled={!reason || submitting}
-                >
-                  {t('signalement.submit')}
-                </button>
-              </div>
-            </Dialog.Content>
-          </Dialog.Positioner>
-        </Portal>
-      </Dialog.Root>
-    </>
+            <div className={actions}>
+              <button type="button" className={cancelBtn} onClick={close}>{t('signalement.cancel')}</button>
+              <button
+                type="button"
+                className={submitBtn}
+                onClick={() => { void submit(); }}
+                disabled={!reason || submitting}
+              >
+                {t('signalement.submit')}
+              </button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Positioner>
+      </Portal>
+    </Dialog.Root>
   );
 }
