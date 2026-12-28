@@ -10,6 +10,8 @@ const KEY_ROWS = [
 ] as const;
 
 const keyboard = css({
+  '--beside': '5px',
+  '--under': '6px',
   display: 'flex',
   flexDirection: 'column',
   gap: '6px',
