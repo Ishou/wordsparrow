@@ -145,7 +145,10 @@ function AbonnementPanel({ client, bare }: AbonnementSectionProps) {
           <>
             <p className={srOnly} role="status" aria-busy="true">{t('v2.abonnement.loading')}</p>
             <div>
-              <span className={tierName}>{subscriber ? t('v2.abonnement.tier.complet') : t('v2.abonnement.tier.gratuite')}</span>
+              <span className={tierLine}>
+                <span className={tierName}>{subscriber ? t('v2.abonnement.tier.complet') : t('v2.abonnement.tier.gratuite')}</span>
+                {subscriber ? <Skeleton tone="onCard" width={48} height={26} radius={9} /> : null}
+              </span>
               {subscriber ? <Skeleton tone="onCard" width={210} height={11} radius={6} className={waitingPeriod} /> : null}
             </div>
             {subscriber ? null : <Skeleton tone="onCard" height={44} radius={12} />}
