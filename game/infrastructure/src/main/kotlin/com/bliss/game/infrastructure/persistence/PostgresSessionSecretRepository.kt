@@ -1,0 +1,56 @@
+package com.bliss.game.infrastructure.persistence
+
+import com.bliss.game.application.ports.SessionSecretRepository
+import com.bliss.game.domain.SessionId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.sql.Connection
+import java.util.UUID
+import javax.sql.DataSource
+
+class PostgresSessionSecretRepository(
+    private val dataSource: DataSource,
+) : SessionSecretRepository {
+    override suspend fun find(sessionId: SessionId): String? =
+        withContext(Dispatchers.IO) { dataSource.connection.use { select(it, sessionId) } }
+
+    override suspend fun remember(
+        sessionId: SessionId,
+        hash: String,
+    ): String =
+        withContext(Dispatchers.IO) {
+            dataSource.connection.use { conn ->
+                conn.prepareStatement(INSERT_SQL).use { stmt ->
+                    stmt.setObject(1, UUID.fromString(sessionId.value))
+                    stmt.setString(2, hash)
+                    stmt.executeUpdate()
+                }
+                // Gone again only if an erasure ran in between: the caller's own hash is then the right answer.
+                select(conn, sessionId) ?: hash
+            }
+        }
+
+    override suspend fun forget(sessionId: SessionId) {
+        withContext(Dispatchers.IO) {
+            dataSource.connection.use { conn ->
+                conn.prepareStatement("DELETE FROM session_secrets WHERE session_id = ?").use { stmt ->
+                    stmt.setObject(1, UUID.fromString(sessionId.value))
+                    stmt.executeUpdate()
+                }
+            }
+        }
+    }
+
+    private fun select(
+        conn: Connection,
+        sessionId: SessionId,
+    ): String? =
+        conn.prepareStatement("SELECT secret_hash FROM session_secrets WHERE session_id = ?").use { stmt ->
+            stmt.setObject(1, UUID.fromString(sessionId.value))
+            stmt.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
+        }
+
+    private companion object {
+        const val INSERT_SQL = "INSERT INTO session_secrets (session_id, secret_hash) VALUES (?, ?) ON CONFLICT (session_id) DO NOTHING"
+    }
+}

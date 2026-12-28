@@ -8,10 +8,14 @@ import com.bliss.game.api.auth.CookieNames
 import com.bliss.game.api.dto.ProblemDetails
 import com.bliss.game.application.auth.CookieVerifier
 import com.bliss.game.application.auth.WhoAmI
+import com.bliss.game.application.usecases.SessionSecrets
 import com.bliss.game.domain.Pseudonym
+import com.bliss.game.domain.SessionId
+import com.bliss.game.domain.SessionSecret
 import com.bliss.game.domain.UserId
 import com.bliss.game.infrastructure.InMemoryLobbyRepository
 import com.bliss.game.infrastructure.InMemoryLobbyWriteCoordinator
+import com.bliss.game.infrastructure.InMemorySessionSecretRepository
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -63,6 +67,26 @@ class LobbyRebindRouteTest {
                 }
 
             assertThat(response.status).isEqualTo(HttpStatusCode.NoContent)
+        }
+
+    @Test
+    fun `rebind of a session that has a secret needs it`() =
+        testApplication {
+            val secrets = SessionSecrets(InMemorySessionSecretRepository())
+            secrets.acceptsAndRemembers(SessionId(anonSessionId), SessionSecret("a".repeat(64)))
+            setupApp(AlwaysValidVerifier(whoAmI), secrets = secrets)
+
+            suspend fun rebind(secret: String) =
+                client
+                    .post("/v1/lobbies/players/rebind") {
+                        header(HttpHeaders.Cookie, "${CookieNames.SESSION}=valid-token")
+                        header("X-Session-Secret", secret)
+                        contentType(ContentType.Application.Json)
+                        setBody("""{"anonSessionId":"$anonSessionId"}""")
+                    }.status
+
+            assertThat(rebind("b".repeat(64))).isEqualTo(HttpStatusCode.Forbidden)
+            assertThat(rebind("a".repeat(64))).isEqualTo(HttpStatusCode.NoContent)
         }
 
     @Test
@@ -161,6 +185,7 @@ class LobbyRebindRouteTest {
     private fun ApplicationTestBuilder.setupApp(
         verifier: CookieVerifier,
         repo: InMemoryLobbyRepository = InMemoryLobbyRepository(),
+        secrets: SessionSecrets = SessionSecrets(InMemorySessionSecretRepository()),
     ) {
         application {
             install(ServerContentNegotiation) { json(JSON) }
@@ -184,7 +209,7 @@ class LobbyRebindRouteTest {
                 }
             }
             routing {
-                lobbyRebind(verifier, repo, InMemoryLobbyWriteCoordinator())
+                lobbyRebind(verifier, repo, InMemoryLobbyWriteCoordinator(), secrets)
             }
         }
     }

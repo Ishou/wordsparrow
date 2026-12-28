@@ -70,6 +70,22 @@ value class LobbyCode(
     }
 }
 
+/** Proves that a request comes from the browser that created a guest [SessionId]; 256 random bits in hex. */
+@JvmInline
+value class SessionSecret(
+    val value: String,
+) {
+    init {
+        require(SESSION_SECRET_REGEX.matches(value)) { "SessionSecret must be 64 lowercase hex characters" }
+    }
+
+    override fun toString(): String = "SessionSecret(***)"
+
+    private companion object {
+        val SESSION_SECRET_REGEX = Regex("^[0-9a-f]{64}$")
+    }
+}
+
 @JvmInline
 value class SessionId(
     val value: String,

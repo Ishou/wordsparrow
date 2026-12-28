@@ -22,6 +22,7 @@ import com.bliss.game.application.usecases.RematchUseCase
 import com.bliss.game.application.usecases.RenameSelfUseCase
 import com.bliss.game.application.usecases.ReturnToSalonUseCase
 import com.bliss.game.application.usecases.RotateLobbyCodeUseCase
+import com.bliss.game.application.usecases.SessionSecrets
 import com.bliss.game.application.usecases.SetGridConfigUseCase
 import com.bliss.game.application.usecases.StartGameUseCase
 import com.bliss.game.application.usecases.UpdateCellUseCase
@@ -38,6 +39,7 @@ import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
 import com.bliss.game.infrastructure.InMemoryLobbyRepository
+import com.bliss.game.infrastructure.InMemorySessionSecretRepository
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocket
@@ -124,6 +126,7 @@ class TwoDeviceAccountIdentityTest {
                         sessionManager,
                         useCases,
                         repo,
+                        SessionSecrets(InMemorySessionSecretRepository()),
                         backgroundScope = CoroutineScope(backgroundJob + Dispatchers.Default),
                         reconnectGrace = 200.milliseconds,
                         cookieVerifier = TwoCookieVerifier(mapOf("cookie-a" to account, "cookie-b" to account)),

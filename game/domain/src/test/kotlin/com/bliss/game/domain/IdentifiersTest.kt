@@ -4,6 +4,7 @@ import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.hasLength
 import assertk.assertions.isEqualTo
+import assertk.assertions.isInstanceOf
 import assertk.assertions.isTrue
 import assertk.assertions.matches
 import assertk.assertions.messageContains
@@ -164,5 +165,13 @@ class IdentifiersTest {
     fun `Letter rejects digits and punctuation`() {
         assertFailure { Letter('1') }.messageContains("uppercase")
         assertFailure { Letter('-') }.messageContains("uppercase")
+    }
+
+    @Test
+    fun `SessionSecret takes 64 lowercase hex characters and never prints them`() {
+        assertThat(SessionSecret("0f".repeat(32)).toString()).isEqualTo("SessionSecret(***)")
+        for (invalid in listOf("", "0f".repeat(31), "0F".repeat(32), "0g".repeat(32))) {
+            assertFailure { SessionSecret(invalid) }.isInstanceOf(IllegalArgumentException::class)
+        }
     }
 }

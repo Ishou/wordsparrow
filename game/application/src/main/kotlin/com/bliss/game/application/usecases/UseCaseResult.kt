@@ -25,6 +25,9 @@ sealed interface UseCaseError {
 
     data object PlayerNotInLobby : UseCaseError
 
+    /** The guest session has a secret and the caller did not present it. */
+    data object SessionSecretMismatch : UseCaseError
+
     /** Claim (ADR-0098 §2): the caller holds no seat in the lobby they tried to claim. */
     data object NotPresentInLobby : UseCaseError
 

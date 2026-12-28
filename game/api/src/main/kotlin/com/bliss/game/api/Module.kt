@@ -27,6 +27,7 @@ import com.bliss.game.application.usecases.RematchUseCase
 import com.bliss.game.application.usecases.RenameSelfUseCase
 import com.bliss.game.application.usecases.ReturnToSalonUseCase
 import com.bliss.game.application.usecases.RotateLobbyCodeUseCase
+import com.bliss.game.application.usecases.SessionSecrets
 import com.bliss.game.application.usecases.SetGridConfigUseCase
 import com.bliss.game.application.usecases.StartGameUseCase
 import com.bliss.game.application.usecases.UpdateCellUseCase
@@ -34,6 +35,7 @@ import com.bliss.game.infrastructure.HttpPuzzleProvider
 import com.bliss.game.infrastructure.HttpWordValidator
 import com.bliss.game.infrastructure.InMemoryLobbyRepository
 import com.bliss.game.infrastructure.InMemoryLobbyWriteCoordinator
+import com.bliss.game.infrastructure.InMemorySessionSecretRepository
 import com.bliss.game.infrastructure.analytics.MatomoAnalyticsAdapter
 import com.bliss.game.infrastructure.analytics.NoopAnalyticsAdapter
 import com.bliss.game.infrastructure.auth.HttpCookieVerifier
@@ -43,6 +45,7 @@ import com.bliss.game.infrastructure.events.UserEventSubscribers
 import com.bliss.game.infrastructure.persistence.BlissDatabase
 import com.bliss.game.infrastructure.persistence.PostgresLobbyRepository
 import com.bliss.game.infrastructure.persistence.PostgresLobbyWriteCoordinator
+import com.bliss.game.infrastructure.persistence.PostgresSessionSecretRepository
 import io.ktor.client.HttpClient
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -235,6 +238,10 @@ fun Application.module() {
         } else {
             InMemoryLobbyWriteCoordinator()
         }
+    val sessionSecrets =
+        SessionSecrets(
+            if (pgDataSource != null) PostgresSessionSecretRepository(pgDataSource) else InMemorySessionSecretRepository(),
+        )
     moduleLog.info(
         "game-api LobbyRepository backend: {}",
         if (pgDataSource != null) "postgres" else "in-memory",
@@ -357,13 +364,14 @@ fun Application.module() {
             cookieVerifier = cookieVerifier,
             coordinator = lobbyWriteCoordinator,
         )
-        sessions(ListLobbiesForSession(lobbyRepository), EraseSessionUseCase(lobbyRepository), cookieVerifier)
+        sessions(ListLobbiesForSession(lobbyRepository), EraseSessionUseCase(lobbyRepository), cookieVerifier, sessionSecrets)
         users(cookieVerifier, ListLobbiesForUser(lobbyRepository))
-        lobbyRebind(cookieVerifier, lobbyRepository, lobbyWriteCoordinator)
+        lobbyRebind(cookieVerifier, lobbyRepository, lobbyWriteCoordinator, sessionSecrets)
         lobbyWebSocketRoute(
             sessionManager,
             useCases,
             lobbyRepository,
+            sessionSecrets,
             presenceAggregator,
             cookieVerifier = cookieVerifier,
         )

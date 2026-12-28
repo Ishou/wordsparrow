@@ -1,0 +1,16 @@
+package com.bliss.game.application.ports
+
+import com.bliss.game.domain.SessionId
+
+interface SessionSecretRepository {
+    /** Hash remembered for [sessionId], null when it never sent a secret. */
+    suspend fun find(sessionId: SessionId): String?
+
+    /** Atomically remembers [hash] if [sessionId] has none; returns the hash remembered afterwards. */
+    suspend fun remember(
+        sessionId: SessionId,
+        hash: String,
+    ): String
+
+    suspend fun forget(sessionId: SessionId)
+}

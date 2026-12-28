@@ -172,6 +172,13 @@ internal fun UseCaseError.toErrorFrame(): ServerToClientFrame.Error =
                 title = "Vous n'êtes pas membre de ce salon",
                 status = 403,
             )
+        UseCaseError.SessionSecretMismatch ->
+            ServerToClientFrame.Error(
+                errorType = SESSION_SECRET_MISMATCH_TYPE,
+                title = "Session refusée",
+                detail = "Cette session appartient à un autre navigateur.",
+                status = 403,
+            )
         UseCaseError.WrongCode ->
             ServerToClientFrame.Error(
                 errorType = "https://bliss.example/errors/wrong-code",

@@ -10,6 +10,7 @@ import com.bliss.game.application.auth.CookieVerifier
 import com.bliss.game.application.ports.LobbyEvent
 import com.bliss.game.application.ports.LobbyRepository
 import com.bliss.game.application.usecases.PresenceAggregator
+import com.bliss.game.application.usecases.SessionSecrets
 import com.bliss.game.application.usecases.UseCaseError
 import com.bliss.game.application.usecases.UseCaseOutcome
 import com.bliss.game.domain.GridConfig
@@ -20,6 +21,7 @@ import com.bliss.game.domain.PlayerId
 import com.bliss.game.domain.Position
 import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.SessionId
+import com.bliss.game.domain.SessionSecret
 import com.bliss.game.domain.UserId
 import io.ktor.server.routing.Route
 import io.ktor.server.websocket.DefaultWebSocketServerSession
@@ -91,6 +93,7 @@ fun Route.lobbyWebSocketRoute(
     sessionManager: SessionManager,
     useCases: LobbyUseCases,
     repo: LobbyRepository,
+    secrets: SessionSecrets,
     presenceAggregator: PresenceAggregator? = null,
     backgroundScope: CoroutineScope = defaultBackgroundScope,
     reconnectGrace: Duration = DEFAULT_RECONNECT_GRACE,
@@ -140,6 +143,7 @@ fun Route.lobbyWebSocketRoute(
                         parsed,
                         lobbyId,
                         useCases,
+                        secrets,
                         sessionManager,
                         this,
                         memberSessionId,
@@ -201,6 +205,7 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
     parsed: ClientToServerFrame,
     lobbyId: LobbyId,
     useCases: LobbyUseCases,
+    secrets: SessionSecrets,
     sessionManager: SessionManager,
     session: DefaultWebSocketServerSession,
     memberSessionId: String?,
@@ -214,7 +219,7 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
         if (memberSessionId.isNullOrEmpty()) null else memberSessionId
     return when (parsed) {
         is ClientToServerFrame.JoinLobby ->
-            dispatchJoin(parsed, lobbyId, useCases, sessionManager, session, verifiedUserId, verifiedPseudonym) ?: effectiveId
+            dispatchJoin(parsed, lobbyId, useCases, secrets, sessionManager, session, verifiedUserId, verifiedPseudonym) ?: effectiveId
         is ClientToServerFrame.RenameSelf -> {
             val sid =
                 effectiveId ?: run {
@@ -390,6 +395,7 @@ private suspend fun DefaultWebSocketServerSession.dispatchJoin(
     parsed: ClientToServerFrame.JoinLobby,
     lobbyId: LobbyId,
     useCases: LobbyUseCases,
+    secrets: SessionSecrets,
     sessionManager: SessionManager,
     session: DefaultWebSocketServerSession,
     verifiedUserId: UserId?,
@@ -409,6 +415,17 @@ private suspend fun DefaultWebSocketServerSession.dispatchJoin(
             sendInvalidPseudonym(cause.message ?: "pseudonym failed validation")
             return null
         }
+    val secret =
+        try {
+            parsed.sessionSecret?.let(::SessionSecret)
+        } catch (cause: IllegalArgumentException) {
+            sendError("Secret de session invalide", cause.message ?: "sessionSecret n'est pas valide")
+            return null
+        }
+    if (!secrets.acceptsAndRemembers(sid, secret)) {
+        send(encode(UseCaseError.SessionSecretMismatch.toErrorFrame()))
+        return null
+    }
     // Server-verified identity from connect-time cookie verification — the client join frame carries no userId, and an authed seat takes the verified account name over parsed.pseudonym (ADR-0066 (b) + 2026-07-14 amendment).
     val outcome = useCases.joinLobby(lobbyId, sid, pseudo, parsed.code, verifiedUserId, verifiedPseudonym)
     handleOutcome(outcome, lobbyId, sessionManager)

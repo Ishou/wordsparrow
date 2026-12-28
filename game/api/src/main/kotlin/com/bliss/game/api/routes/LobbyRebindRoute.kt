@@ -4,6 +4,7 @@ import com.bliss.game.api.auth.CookieNames
 import com.bliss.game.application.auth.CookieVerifier
 import com.bliss.game.application.lobby.LobbyWriteCoordinator
 import com.bliss.game.application.ports.LobbyRepository
+import com.bliss.game.application.usecases.SessionSecrets
 import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.SessionId
 import io.ktor.http.HttpStatusCode
@@ -28,6 +29,7 @@ fun Route.lobbyRebind(
     verifier: CookieVerifier,
     lobbies: LobbyRepository,
     coordinator: LobbyWriteCoordinator,
+    secrets: SessionSecrets,
 ) {
     post("/v1/lobbies/players/rebind") {
         val rawCookie = call.request.cookies[CookieNames.SESSION]
@@ -37,6 +39,7 @@ fun Route.lobbyRebind(
         }
         val req = call.receive<RebindRequest>()
         val anonSessionId = SessionId(req.anonSessionId)
+        if (!secrets.accepts(anonSessionId, call.sessionSecret())) return@post call.respondSessionSecretMismatch()
         val ok =
             coordinator.withUserLock(cached.userId) { conn ->
                 val fresh = verifier.verifyFresh(rawCookie)
