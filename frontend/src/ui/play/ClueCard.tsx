@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowRight, CaretLeft, CaretRight } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import type { OrderedClue } from '@/ui/components/grid/orderClues';
-import { focusable } from '@/ui/home/homeStyles';
+import { focusable, veil } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
 import { useIsDesktop } from '@/ui/lib/useIsDesktop';
 import { quiet } from '@/ui/page/pageStyles';
@@ -19,7 +19,7 @@ const step = css({ display: 'flex', alignItems: 'center', justifyContent: 'cente
 const wideStep = css({ '&&': { flex: 1, gap: '6px', height: '46px', borderRadius: '15px', fontSize: '15px', fontWeight: 'black' } });
 const steps = css({ display: 'flex', gap: '10px', marginTop: '18px' });
 const tiles = css({ display: 'flex', gap: '4px' });
-const tile = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '1 1 0', minWidth: 0, maxWidth: '29px', height: '33px', borderRadius: '7px', bg: 'ws.surfaceSoft', fontFamily: 'wsDisplay', fontSize: '17px', fontWeight: 'medium', '&[data-current]': { bg: 'ws.action', color: 'ws.onAction' } });
+const tile = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '1 1 0', minWidth: 0, maxWidth: '29px', height: '33px', padding: 0, border: 0, borderRadius: '7px', bg: 'ws.surfaceSoft', color: 'ws.text', fontFamily: 'wsDisplay', fontSize: '17px', fontWeight: 'medium', cursor: 'pointer', _disabled: { cursor: 'default' }, '&[data-current]': { bg: 'ws.action', color: 'ws.onAction' } });
 
 const LONG = 44;
 
@@ -27,14 +27,17 @@ export interface ClueCardProps {
   readonly clue: OrderedClue;
   /** The letters written so far, one per cell of the word. */
   readonly letters: ReadonlyArray<string>;
+  /** The letters already confirmed, which nothing changes any more. */
+  readonly locked: ReadonlyArray<boolean>;
   /** Place of the cursor in the word, when it is there. */
   readonly current?: number;
+  readonly onLetter: (index: number) => void;
   readonly onPrev?: () => void;
   readonly onNext?: () => void;
 }
 
 /** The clue being answered, and the way to the ones around it. */
-export function ClueCard({ clue, letters, current, onPrev, onNext }: ClueCardProps) {
+export function ClueCard({ clue, letters, locked, current, onLetter, onPrev, onNext }: ClueCardProps) {
   const isDesktop = useIsDesktop();
   const Arrow = clue.across ? ArrowRight : ArrowDown;
   const long = clue.text.length > LONG;
@@ -72,8 +75,13 @@ export function ClueCard({ clue, letters, current, onPrev, onNext }: ClueCardPro
     <div className={cx(card, wideCard)} role="group" aria-label={t('play.clue')}>
       {facts}
       <p className={cx(wideText, long && longWideText)}>{clue.text}</p>
+      {/* A shortcut for the mouse: the keyboard and screen readers have these cells in the grid. */}
       <div className={tiles} aria-hidden="true">
-        {clue.cells.map(({ row, col }, i) => <span key={`${row},${col}`} className={tile} data-current={i === current || undefined}>{letters[i]}</span>)}
+        {clue.cells.map(({ row, col }, i) => (
+          <button key={`${row},${col}`} type="button" tabIndex={-1} className={cx(veil, tile)} data-current={i === current || undefined} disabled={locked[i]} onMouseDown={(event) => event.preventDefault()} onClick={() => onLetter(i)}>
+            {letters[i]}
+          </button>
+        ))}
       </div>
       <div className={steps}>{previous}{next}</div>
     </div>

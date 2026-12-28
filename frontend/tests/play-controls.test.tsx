@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { OrderedClue } from '@/ui/components/grid/orderClues';
 import { AssistButton } from '@/ui/play/AssistButton';
@@ -8,7 +8,7 @@ import { ZoomToggle } from '@/ui/play/ZoomToggle';
 import { expectAxeClean } from '@/test/a11y';
 
 const clue: OrderedClue = { key: '0:0:down', startRow: 1, startCol: 0, across: false, text: 'Oiseau des villes', cells: [{ row: 1, col: 0 }, { row: 2, col: 0 }] };
-const nav = (cursor: { row: number; col: number } | null) => ({ getEntryAt: (row: number) => (row === 1 ? 'P' : ''), localCursor: cursor && { position: cursor, direction: 'down' as const } });
+const nav = (cursor: { row: number; col: number } | null) => ({ getEntryAt: (row: number) => (row === 1 ? 'P' : ''), localCursor: cursor && { position: cursor, direction: 'down' as const }, isCellValidated: (row: number) => row === 1, goTo: vi.fn() });
 
 const onComputer = () => vi.stubGlobal('matchMedia', (media: string) => ({ media, matches: media.includes('pointer: fine'), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
 afterEach(() => vi.unstubAllGlobals());
@@ -33,6 +33,17 @@ describe('ClueCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Définition suivante' }));
     expect(onNext).toHaveBeenCalledOnce();
     await expectAxeClean(container);
+  });
+
+  it('leads to the cell of a letter, along the word, unless that letter is confirmed', () => {
+    onComputer();
+    const grid = nav({ row: 1, col: 0 });
+    render(<ClueCard {...clueCard(clue, grid, vi.fn(), vi.fn())} />);
+    const [confirmed, free] = within(screen.getByRole('group', { name: 'Définition' })).getAllByRole('button', { hidden: true });
+    fireEvent.click(confirmed);
+    expect(grid.goTo).not.toHaveBeenCalled();
+    fireEvent.click(free);
+    expect(grid.goTo).toHaveBeenCalledExactlyOnceWith({ row: 2, col: 0 }, 'down');
   });
 });
 

@@ -67,6 +67,7 @@ export interface GridNavigation {
   readonly enterLetter: (char: string) => void;
   readonly eraseLetter: () => void;
   readonly cycleClue: (step: 1 | -1) => void;
+  readonly goTo: (position: Position, direction: Direction) => void;
   // Imperative cursor step; same semantics as the physical ArrowX handlers (flip-then-step).
   readonly moveCursor: (direction: 'left' | 'right' | 'up' | 'down') => void;
   // True when (row, col) is in the validation set; always false when no validator is wired.
@@ -786,6 +787,11 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
     [firstLandingCell, focusCell, lookup],
   );
 
+  const goTo = useCallback((position: Position, next: Direction) => {
+    setDirection(next);
+    focusCell(position);
+  }, [focusCell]);
+
   const clearCell = useCallback((at: Position): boolean => {
     const el = refs.current.get(key(at));
     if (!el || el.value === '' || isCellValidatedRef.current?.(at.row, at.col)) return false;
@@ -1090,6 +1096,7 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
     enterLetter,
     eraseLetter,
     cycleClue,
+    goTo,
     moveCursor,
     isCellValidated,
     getEntryAt,
