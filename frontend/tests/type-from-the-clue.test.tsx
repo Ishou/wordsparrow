@@ -1,0 +1,129 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router';
+import { useState, type ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CustomPuzzles, PuzzleRepository, PuzzleSolver } from '@/application';
+import type { Instant, Player, PlayerId, Pseudonym, SessionId } from '@/domain/game';
+import type { Puzzle } from '@/domain';
+import { AnnouncerProvider } from '@/ui/components/a11y/Announcer';
+import { PlayScreen } from '@/ui/play/PlayScreen';
+import { LiveCoopScreen } from '@/ui/v2/multiplayer/LiveCoopScreen';
+import { createInMemorySoloEntriesStore } from './fixtures/inMemorySoloEntriesStore';
+
+// Three words of three letters side by side, all going down.
+const puzzle: Puzzle = {
+  id: 'grid-1', title: 't', language: 'fr', width: 3, height: 4, hintsAllowed: 0, hintsRemaining: 0,
+  cells: [0, 1, 2].flatMap((col) => [
+    { kind: 'definition' as const, position: { row: 0, col }, clues: [{ text: `Mot ${col}`, arrow: 'down' as const }] as const },
+    ...[1, 2, 3].map((row) => ({ kind: 'letter' as const, position: { row, col }, entry: '' })),
+  ]),
+};
+type Letters = ReadonlyArray<{ row: number; column: number; letter: string }>;
+
+/** Set by the screen on show: the server finds the first word right. */
+let confirmFirstWord: () => void;
+
+const solo = (written: Letters) => {
+  const store = createInMemorySoloEntriesStore();
+  for (const { row, column, letter } of written) store.save(puzzle.id, row, column, letter);
+  const checkWord = () => new Promise<boolean>((resolve) => { confirmFirstWord = () => resolve(true); });
+  return <PlayScreen puzzle={{ ...puzzle, custom: { confirmWords: true } }} customPuzzles={{ checkWord } as unknown as CustomPuzzles} puzzleRepository={{} as PuzzleRepository} puzzleSolver={{ validate: async () => ({ solved: false }) } as unknown as PuzzleSolver} soloEntriesStore={store} />;
+};
+const together = (written: Letters) => {
+  const sessionId = 'session-1' as SessionId;
+  const me: Player = { playerId: 'player-1' as PlayerId, sessionId, pseudonym: 'Moi' as Pseudonym, joinedAt: '2026-06-27T15:30:00Z' as Instant };
+  const Together = () => {
+    const [locked, setLocked] = useState<ReadonlyArray<{ row: number; column: number; lockedBy: PlayerId }>>([]);
+    confirmFirstWord = () => setLocked([1, 2, 3].map((row) => ({ row, column: 0, lockedBy: me.playerId })));
+    return (
+      <LiveCoopScreen
+        puzzle={puzzle} startedAt={me.joinedAt} isCompleted={false} sessionId={sessionId} currentPlayerId={me.playerId} players={[me]}
+        playersBySessionId={new Map([[sessionId, me]])} initialEntries={written} lockedPositions={locked} onCellChange={vi.fn()} onLocalFocusChange={vi.fn()}
+        subscribeToRemoteCellUpdates={() => () => {}} subscribeToRemotePresence={() => () => {}} onLeave={vi.fn()}
+      />
+    );
+  };
+  return <Together />;
+};
+
+const column = (col: number) => [1, 2, 3].map((row) => document.querySelector<HTMLInputElement>(`input[data-row="${row}"][data-col="${col}"]`)!.value).join('');
+const press = (...names: string[]) => names.forEach((name) => {
+  const button = screen.getByRole('button', { name });
+  // A key answers as soon as it is touched, an arrow once released.
+  fireEvent.pointerDown(button);
+  fireEvent.click(button, { detail: 1 });
+});
+
+async function open(screenOf: ReactNode) {
+  const root = createRootRoute();
+  const route = createRoute({ getParentRoute: () => root, path: '/', component: () => <AnnouncerProvider>{screenOf}</AnnouncerProvider> });
+  render(<RouterProvider router={createRouter({ routeTree: root.addChildren([route]), history: createMemoryHistory() })} />);
+  await waitFor(() => expect(document.querySelector('input[data-row="1"]')).not.toBeNull());
+}
+
+describe.each([['alone', solo], ['together', together]])('On a phone, before any cell is in hand — %s', (_, screenOf) => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('coarse'), media: query, addEventListener: () => {}, removeEventListener: () => {} }));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('the next clue is written along its own direction', async () => {
+    await open(screenOf([]));
+    press('Définition suivante', 'A', 'B', 'C');
+    expect([column(0), column(1)]).toEqual(['', 'ABC']);
+  });
+
+  it('the previous clue is the one before the clue on show', async () => {
+    await open(screenOf([]));
+    press('Définition précédente', 'A', 'B', 'C');
+    expect(column(2)).toBe('ABC');
+  });
+
+  it('the first letters go to the empty cells of the clue on show', async () => {
+    await open(screenOf([{ row: 1, column: 0, letter: 'X' }]));
+    expect(document.querySelector('input:focus')).toBeNull();
+    press('A', 'B');
+    expect(column(0)).toBe('XAB');
+  });
+
+  it('two letters in the same instant still take two cells', async () => {
+    await open(screenOf([]));
+    const [a, b] = ['A', 'B'].map((name) => screen.getByRole('button', { name }));
+    act(() => [a, b].forEach((key) => key!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))));
+    expect(column(0)).toBe('AB');
+  });
+
+  it('letters typed on while the server checks the word go to the next one', async () => {
+    await open(screenOf([1, 2].map((row) => ({ row, column: 0, letter: 'X' }))));
+    press('A', 'B');
+    expect([column(0), column(1)]).toEqual(['XXA', '']);
+    await act(async () => confirmFirstWord());
+    expect([column(0), column(1)]).toEqual(['XXA', 'B']);
+  });
+
+  it('a full word keeps its letters: the first key only takes its first cell', async () => {
+    await open(screenOf([0, 1, 2].flatMap((col) => [1, 2, 3].map((row) => ({ row, column: col, letter: 'X' })))));
+    press('A');
+    expect(column(0)).toBe('XXX');
+    press('A');
+    expect(column(0)).toBe('AXX');
+  });
+
+  it('erasing does nothing', async () => {
+    await open(screenOf([{ row: 1, column: 0, letter: 'X' }]));
+    press('Effacer');
+    expect(column(0)).toBe('X');
+    expect(document.querySelector('input:focus')).toBeNull();
+  });
+});
+
+describe('With a keyboard, on a grid already begun', () => {
+  it('the cursor starts on the first empty cell of the clue on show', async () => {
+    await open(solo([{ row: 1, column: 1, letter: 'X' }]));
+    const cell = document.activeElement as HTMLInputElement;
+    expect([cell.dataset.row, cell.dataset.col]).toEqual(['2', '1']);
+    fireEvent.keyDown(cell, { key: 'A' });
+    fireEvent.keyDown(document.activeElement!, { key: 'B' });
+    expect(column(1)).toBe('XAB');
+  });
+});
