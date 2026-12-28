@@ -146,7 +146,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   const handleCellChange = useCallback(
     (row: number, col: number, letter: string | null) => {
       userActedRef.current = true;
-      boardRef.current?.keepUp();
+      boardRef.current?.wrote(row, col, letter);
       reportPlayerAction();
       soloEntriesStore.save(puzzle.id, row, col, letter);
       checkGrid();

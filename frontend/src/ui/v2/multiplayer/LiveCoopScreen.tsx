@@ -150,7 +150,7 @@ export function LiveCoopScreen({
   const handleLocalCellChange = useCallback(
     (row: number, col: number, letter: string | null) => {
       unconfirmedLocalWritesRef.current.set(posKey(row, col), letter);
-      boardRef.current?.keepUp();
+      boardRef.current?.wrote(row, col, letter);
       onCellChange(row, col, letter);
       if (letter) noteLocalFill(row, col);
     },
