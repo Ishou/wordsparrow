@@ -441,6 +441,8 @@ export default defineConfig({
         from: { transform: 'translateY(100%)' },
         to: { transform: 'translateY(0)' },
       },
+      wsSkyBody: { to: { transform: 'translateY(180px)' } },
+      wsSkyStars: { to: { transform: 'translateY(240px)' } },
       // Bottom sheet exit: slides back down to the bottom edge (mirror of wsSheetUp).
       wsSheetDown: {
         from: { transform: 'translateY(0)', opacity: '1' },
