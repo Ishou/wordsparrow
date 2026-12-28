@@ -112,7 +112,7 @@ function ReceiptsPanel({ client, onlyIfAny = false }: ReceiptsSectionProps) {
           <>
             <p className={srOnly} role="status" aria-busy="true">{t('v2.abonnement.receipt.loading')}</p>
             <div className={list}>
-              {[136, 124, 130].map((width) => <div key={width} className={row}><span className={dateText}><Skeleton tone="onCard" width={width} height={11} radius={6} /></span><Skeleton tone="onCard" width={96} height={11} radius={6} /></div>)}
+              {[136, 124, 130].map((width) => <div key={width} className={row}><span className={dateText}><Skeleton tone="onCard" width={width} height={11} radius={6} /></span><Skeleton tone="onCard" width={44} height={11} radius={6} /><Skeleton tone="onCard" width={47} height={26} radius={9} /></div>)}
             </div>
           </>
         ) : state === 'error' ? (
