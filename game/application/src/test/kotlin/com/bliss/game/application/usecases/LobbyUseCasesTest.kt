@@ -6,6 +6,7 @@ import assertk.assertions.containsExactlyInAnyOrder
 import assertk.assertions.hasSize
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isNotEqualTo
 import assertk.assertions.isNotNull
@@ -318,6 +319,23 @@ class LobbyUseCasesTest {
             val lobby = h.create(sessionA, alice).value
             val out = h.joinWithCode(lobby.id, sessionC, Pseudonym("Carol"), code = "WRONG2")
             assertThat((out as UseCaseOutcome.Failure).error).isEqualTo(UseCaseError.WrongCode)
+        }
+
+    @Test
+    fun `LeaveLobby onlyWhileWaiting frees a waiting seat and keeps the one of a started game`() =
+        runTest {
+            val h = harness()
+            val lobby = h.create(sessionA, alice, userA).value
+            val bobId = PlayerId.of(null, sessionB)
+            h.join(lobby.id, sessionB, bob).requireSuccess()
+            val freed = h.leave(lobby.id, sessionB, onlyWhileWaiting = true).requireSuccess()
+            assertThat(freed.value!!.hasJoined(bobId)).isFalse()
+
+            h.join(lobby.id, sessionB, bob).requireSuccess()
+            h.start(lobby.id, sessionA, userA).requireSuccess()
+            val kept = h.leave(lobby.id, sessionB, onlyWhileWaiting = true)
+            assertThat((kept as UseCaseOutcome.Failure).error).isEqualTo(UseCaseError.InvalidState)
+            assertThat(h.repo.findById(lobby.id)!!.hasJoined(bobId)).isTrue()
         }
 
     @Test
@@ -1333,7 +1351,8 @@ internal class Harness(
         l: LobbyId,
         s: SessionId,
         userId: UserId? = null,
-    ) = leave.invoke(l, s, PlayerId.of(userId, s))
+        onlyWhileWaiting: Boolean = false,
+    ) = leave.invoke(l, s, PlayerId.of(userId, s), onlyWhileWaiting)
 
     suspend fun rotate(
         l: LobbyId,

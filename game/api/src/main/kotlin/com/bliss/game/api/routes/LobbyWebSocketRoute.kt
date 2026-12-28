@@ -77,7 +77,7 @@ internal val REMATCH_AUTO_START_DELAY: Duration = 10.seconds
  *     quick reload; ADR-0066 (e) grace-by-PlayerId).
  *     If yes — no broadcast: the slot is still held. If no — schedule the
  *     ADR-0018 §5 30s reconnect grace; once it elapses with the player still
- *     absent, dispatch [LobbyUseCases.leaveLobby] (which removes the player
+ *     absent and the game not started, dispatch [LobbyUseCases.leaveLobby] (which removes the player
  *     from the authoritative lobby state and emits a `playerLeft` event)
  *     and broadcast the resulting frames. Earlier, the route fired a bare
  *     `playerLeft` immediately on every disconnect — which (a) ignored the
@@ -418,9 +418,14 @@ private suspend fun DefaultWebSocketServerSession.dispatchJoin(
         // here?" — a multi-tab close must NOT broadcast `playerLeft`
         // when the player is still represented by another live socket.
         sessionManager.bindSession(lobbyId, session, sid.value)
-        // An idempotent reconnect / same-account second device (ADR-0066 (e)) broadcasts no event, so send this socket a fresh snapshot to converge it (e.g. an owner cross-device rejoin that rebound ownerSessionId).
+        // The connect-time snapshot predates the seat; this one names the caller as connected, and converges a second device (ADR-0066 (e)).
+        val presence = sessionManager.getPresence(lobbyId)
+        (outcome.result.value as? Lobby)?.let { send(encode(it.toLobbyStateFrame(presence))) }
+        // A seat taken back broadcasts no event, so this is what tells the others that its player is here again.
         if (outcome.result.events.isEmpty()) {
-            (outcome.result.value as? Lobby)?.let { send(encode(it.toLobbyStateFrame(sessionManager.getPresence(lobbyId)))) }
+            presence[sid.value]?.let {
+                sessionManager.broadcast(lobbyId, ServerToClientFrame.PresenceUpdated(sid.value, it.row, it.column, it.direction))
+            }
         }
         sid.value
     } else {
@@ -544,14 +549,14 @@ private fun scheduleReconnectGrace(
                     lobby?.seatBySession(SessionId(sessionId))
                 }
             if (seat != null) {
-                val outcome = useCases.leaveLobby(lobbyId, SessionId(sessionId), seat.playerId)
+                val outcome = useCases.leaveLobby(lobbyId, SessionId(sessionId), seat.playerId, onlyWhileWaiting = true)
                 if (outcome is UseCaseOutcome.Success) {
                     for (event in outcome.result.events) {
                         event.toFrameOrNull()?.let { sessionManager.broadcast(lobbyId, it) }
                     }
                 }
             }
-            // A missing seat (already removed or lobby gone) is the no-op outcome; nothing to broadcast.
+            // A missing seat (already removed or lobby gone), or one kept by a started game, is the no-op outcome; nothing to broadcast.
         } catch (cause: Throwable) {
             log.warn(
                 "ws.reconnect_grace.leave_failed lobbyId={} sessionId={} cause={}",

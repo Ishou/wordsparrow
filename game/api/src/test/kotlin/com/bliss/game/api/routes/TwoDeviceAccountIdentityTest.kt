@@ -237,10 +237,11 @@ class TwoDeviceAccountIdentityTest {
                     assertThat(observerSawAccountLeft.isCompleted).isFalse()
                     assertThat(repo.findById(lobbyId)!!.players.keys).contains(PlayerId(account.value))
 
-                    // Closing the LAST account socket removes the seat and broadcasts playerLeft(playerId) after grace.
+                    // Closing the LAST account socket keeps the seat too: the game has started (ADR-0055 amendment 2026-12-28).
                     closeB.complete(Unit)
-                    withTimeout(5_000) { observerSawAccountLeft.await() }
-                    assertThat(repo.findById(lobbyId)!!.players.keys).doesNotContain(PlayerId(account.value))
+                    delay(500)
+                    assertThat(observerSawAccountLeft.isCompleted).isFalse()
+                    assertThat(repo.findById(lobbyId)!!.players.keys).contains(PlayerId(account.value))
 
                     observer.cancel()
                     deviceA.cancel()

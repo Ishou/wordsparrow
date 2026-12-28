@@ -71,6 +71,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -975,6 +976,52 @@ class LobbyWebSocketRouteTest {
             }
         }
 
+    // ADR-0055 amendment 2026-12-28: once the game has started, only an explicit leave frees a seat.
+    @Test
+    fun `disconnect from a started game keeps the seat and the game in the player's list`() =
+        runWith(reconnectGrace = 100.milliseconds) { harness ->
+            val lobbyId = harness.seedLobby()
+            val code = harness.codeFor(lobbyId)
+            val seen = CopyOnWriteArrayList<String>()
+            coroutineScope {
+                val host =
+                    async {
+                        harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
+                            receiveText() // initial snapshot
+                            sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
+                            while (true) seen += receiveText()
+                        }
+                    }
+                harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
+                    receiveText() // snapshot
+                    sendText("""{"type":"joinLobby","sessionId":"$sessionB","pseudonym":"$pseudoB","code":"$code"}""")
+                    receiveUntil("playerJoined")
+                    receiveUntil("lobbyState")
+                    harness.startGame(lobbyId)
+                }
+                delay(600)
+
+                assertThat(harness.repo.findById(lobbyId)!!.seatBySession(SessionId(sessionB))).isNotNull()
+                assertThat(harness.repo.findBySessionId(SessionId(sessionB)).map { it.id }).isEqualTo(listOf(lobbyId))
+                assertThat(seen.none { it.contains("\"type\":\"playerLeft\"") }).isTrue()
+
+                // Coming back takes no code, tells the host, and names both as connected.
+                harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
+                    receiveText() // snapshot
+                    sendText("""{"type":"joinLobby","sessionId":"$sessionB","pseudonym":"$pseudoB"}""")
+                    val snapshot = withTimeout(5_000) { receiveUntil("lobbyState") }
+                    assertThat(snapshot).contains("\"presence\":[")
+                    val presence = snapshot.substringAfter("\"presence\":[")
+                    assertThat(presence).contains(sessionA)
+                    assertThat(presence).contains(sessionB)
+                }
+                withTimeout(5_000) {
+                    while (seen.none { it.contains("\"type\":\"presenceUpdated\"") && it.contains(sessionB) }) delay(20)
+                }
+                host.cancel()
+            }
+        }
+
     @Test
     fun `disconnect with no reconnect inside the grace window broadcasts playerLeft`() =
         // Companion to the above: with no reconnect, the grace must fire and
@@ -1045,7 +1092,7 @@ class LobbyWebSocketRouteTest {
                             aReady.complete(Unit)
                             while (!aSawPresence.isCompleted) {
                                 val text = receiveText()
-                                if (text.contains("\"type\":\"presenceUpdated\"")) aSawPresence.complete(text)
+                                if (text.contains("\"type\":\"presenceUpdated\"") && text.contains(sessionB)) aSawPresence.complete(text)
                             }
                         }
                     }
@@ -1059,7 +1106,7 @@ class LobbyWebSocketRouteTest {
                             sendText("""{"type":"cellFocus","row":1,"column":2,"direction":"down"}""")
                             while (!bSawPresence.isCompleted) {
                                 val text = receiveText()
-                                if (text.contains("\"type\":\"presenceUpdated\"")) bSawPresence.complete(text)
+                                if (text.contains("\"type\":\"presenceUpdated\"") && text.contains(sessionB)) bSawPresence.complete(text)
                             }
                         }
                     }
@@ -1080,10 +1127,10 @@ class LobbyWebSocketRouteTest {
         }
 
     @Test
-    fun `cellFocus with all-null payload removes the player from presence`() =
+    fun `cellFocus with all-null payload clears the cursor of a player who stays connected`() =
         // Sender publishes a focus, then publishes an "all null" frame (the
         // wire signal for "no cell focused"). The next snapshot delivered to
-        // a fresh joiner must NOT carry the sender's entry.
+        // a fresh joiner must NOT carry the sender's cursor.
         runWith { harness ->
             val lobbyId = harness.seedLobby()
             val code = harness.codeFor(lobbyId)
@@ -1125,9 +1172,7 @@ class LobbyWebSocketRouteTest {
                 ownerJoined.await()
                 withTimeout(5_000) { ownerSawClear.await() }
 
-                // Direct read of the presence map confirms the entry is gone —
-                // a future snapshot to a late joiner would not carry sessionA.
-                assertThat(harness.sessionManager.getPresence(lobbyId)[sessionA]).isNull()
+                assertThat(harness.sessionManager.getPresence(lobbyId)[sessionA]).isEqualTo(PresencePosition(null, null, null))
 
                 ownerHoldOpen.complete(Unit)
                 owner.await()
@@ -1554,6 +1599,13 @@ private class CapturingPresenceBroadcaster : PresenceBroadcaster {
 
     fun clear() {
         synchronized(recorded) { recorded.clear() }
+    }
+}
+
+private suspend fun DefaultClientWebSocketSession.receiveUntil(frameType: String): String {
+    while (true) {
+        val text = receiveText()
+        if (text.contains("\"type\":\"$frameType\"")) return text
     }
 }
 

@@ -667,7 +667,9 @@ components:
       required: [type, sessionId]
       description: |
         Graceful disconnect signal. Distinct from `playerLeft`: the slot
-        is held during a server-side grace window (currently ~30s).
+        is held during a server-side grace window (currently ~30s) while
+        the lobby is WAITING, and until an explicit leave once the game
+        has started (ADR-0055 amendment 2026-12-28).
         Clients SHOULD grey-out the roster pill on receipt and remove
         the slot only when (or if) `playerLeft` follows. If the same
         `sessionId` reconnects within the grace window, the server may
