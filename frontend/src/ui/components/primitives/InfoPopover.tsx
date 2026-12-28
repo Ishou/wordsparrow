@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactElement } from 'react';
-import { cloneElement, useId, useState } from 'react';
+import { cloneElement, useEffect, useId, useRef, useState } from 'react';
 import { Tooltip } from '@ark-ui/react/tooltip';
 import { Popover } from '@ark-ui/react/popover';
 import { Portal } from '@ark-ui/react/portal';
@@ -59,9 +59,20 @@ export function InfoPopover({
     delayMs: longPressMs,
   });
 
+  // Disabled by its own work, the button needs no reason: a second tap is only haste.
+  const working = useRef(false);
+  useEffect(() => {
+    if (!disabled) working.current = false;
+  }, [disabled]);
+
   const handleClick = () => {
     const longPressJustFired = longPress.consumeSuppression();
-    if (disabled || longPressJustFired) return;
+    if (longPressJustFired) return;
+    if (disabled) {
+      if (touch && !working.current) setOpen(true);
+      return;
+    }
+    working.current = true;
     onActivate();
   };
 

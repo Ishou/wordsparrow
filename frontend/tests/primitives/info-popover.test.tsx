@@ -138,6 +138,35 @@ describe('InfoPopover', () => {
     }
   });
 
+  it('touch: a tap on a disabled button says why, except while its own work is pending', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((q: string) => ({
+      matches: true, media: q, onchange: null,
+      addEventListener: vi.fn(), removeEventListener: vi.fn(),
+      addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(),
+    })) as unknown as typeof window.matchMedia;
+    try {
+      const button = (disabled: boolean) => (
+        <InfoPopover info="Connecte-toi pour vérifier" onActivate={() => {}} disabled={disabled}>
+          <button type="button">Vérifier</button>
+        </InfoPopover>
+      );
+      const { rerender } = render(button(false));
+      const trigger = screen.getByRole('button', { name: 'Vérifier' });
+      const content = () => document.querySelector('[data-scope="popover"][data-part="content"]');
+      fireEvent.click(trigger);
+      rerender(button(true));
+      fireEvent.click(trigger);
+      expect(content()).toHaveAttribute('data-state', 'closed');
+      rerender(button(false));
+      rerender(button(true));
+      fireEvent.click(trigger);
+      await waitFor(() => expect(content()).toHaveAttribute('data-state', 'open'));
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
   it('touch: a long-press suppresses the tap, a short tap activates', () => {
     vi.useFakeTimers();
     const original = window.matchMedia;
