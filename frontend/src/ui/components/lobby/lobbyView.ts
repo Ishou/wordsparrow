@@ -84,7 +84,7 @@ export function reduceLobby(current: LobbyView, event: GameEvent): LobbyView {
           ...current.lobby,
           players: [...current.lobby.players, {
             playerId: event.playerId, sessionId: event.sessionId,
-            pseudonym: event.pseudonym, joinedAt: event.joinedAt,
+            pseudonym: event.pseudonym, joinedAt: event.joinedAt, seat: event.seat,
           }],
         },
       };

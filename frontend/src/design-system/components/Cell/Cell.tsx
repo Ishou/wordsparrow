@@ -58,7 +58,7 @@ const byState = {
 const solveRipple = css({ animation: 'wsFlatten 0.26s ease both' });
 
 // ADR-0086: co-op solved fill tinted with the finder's `--player-color`.
-const solvedTint = css({ bg: 'color-mix(in srgb, var(--player-color) 32%, token(colors.ws.cellSolved))' });
+const solvedTint = css({ bg: 'color-mix(in srgb, var(--player-color) 32%, token(colors.ws.cellSolved))', _dark: { bg: 'color-mix(in srgb, var(--player-color) 24%, #16302C)' } });
 
 // Discreet 1px selection ring on a solved/locked cell whose word is currently selected — an outline (not box-shadow) so it never clobbers the solved inset shadow. Rose in dark mode clears WCAG 1.4.11 on the dark solved fill.
 const selectedRing = css({

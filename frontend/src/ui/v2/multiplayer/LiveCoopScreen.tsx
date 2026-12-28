@@ -4,7 +4,7 @@ import { css } from 'styled-system/css';
 import type { Position, Puzzle } from '@/domain';
 import type { GameEvent, Unsubscribe } from '@/application/game';
 import { tallyValidatedLetters } from '@/application/game';
-import type { Player, PlayerId, SessionId } from '@/domain/game';
+import { seatOf, type Player, type PlayerId, type SessionId } from '@/domain/game';
 import type { SoundPlayer } from '@/application/session/SoundPlayer';
 import type { SoundStore } from '@/application/session/SoundStore';
 import type { SkipFilledStore } from '@/application/session/SkipFilledStore';
@@ -159,12 +159,15 @@ export function LiveCoopScreen({
     return set;
   }, [isCompleted, lockedPositions, puzzle.cells]);
 
-  // ADR-0086 / ADR-0066 (e): per-cell finder (account-scoped `playerId`) so PuzzleBoard tints each locked cell with the player's colour.
-  const lockedByAt = useMemo<ReadonlyMap<string, PlayerId>>(() => {
-    const m = new Map<string, PlayerId>();
-    for (const p of lockedPositions) m.set(posKey(p.row, p.column), p.lockedBy);
+  const seatAt = useMemo<ReadonlyMap<string, number>>(() => {
+    const seats = new Map(players.map((p) => [p.playerId, seatOf(players, p)]));
+    const m = new Map<string, number>();
+    for (const cell of lockedPositions) {
+      const seat = seats.get(cell.lockedBy);
+      if (seat !== undefined) m.set(posKey(cell.row, cell.column), seat);
+    }
     return m;
-  }, [lockedPositions]);
+  }, [lockedPositions, players]);
 
   const scoresByPlayerId = useMemo(() => tallyValidatedLetters(lockedPositions), [lockedPositions]);
 
@@ -414,7 +417,7 @@ export function LiveCoopScreen({
         puzzle={puzzle}
         nav={nav}
         validatedPositions={validatedPositions}
-        lockedByAt={lockedByAt}
+        seatAt={seatAt}
         validatingPositions={validating}
         rejectingPositions={rejecting}
         entryAt={entryAt}

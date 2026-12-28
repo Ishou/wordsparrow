@@ -1,7 +1,7 @@
 import { css, cx } from 'styled-system/css';
-import type { Player, PlayerId, SessionId } from '@/domain/game';
+import { seatOf, type Player, type PlayerId, type SessionId } from '@/domain/game';
 import { t } from '@/ui/i18n';
-import { PlayerAvatar } from './PlayerAvatar';
+import { PlayerFace } from '@/ui/page/PlayerFace';
 
 // ADR-0072 compact co-op roster: dumb — takes the player list + derived presence sets, renders an avatar + status dot per peer.
 
@@ -95,7 +95,7 @@ export function PlayerStrip({
         const score = scoresByPlayerId?.get(p.playerId) ?? 0;
         return (
           <li key={p.playerId} className={chip}>
-            <PlayerAvatar colorId={p.playerId} pseudonym={p.pseudonym} size={24} />
+            <PlayerFace seat={seatOf(players, p)} pseudonym={p.pseudonym} size={24} />
             <span className={name}>
               {p.pseudonym}
               {isSelf ? t('v2.multiplayer.presence.youSuffix') : ''}
