@@ -108,6 +108,18 @@ describe('PlayerSections', () => {
     expect(await list({ catchUp })).toEqual({ heading: 'À rattraper', dates: ['26', '25', '24'] });
   });
 
+  it('completes one or two started grids with missed days', async () => {
+    expect(await list({ started: started.slice(0, 2), catchUp: catchUp.slice(2) })).toEqual({ heading: 'À jouer', dates: ['26', '25', '24'] });
+    expect(screen.getByRole('link', { name: 'Voir les 2' })).toHaveAttribute('href', '/grilles/a-finir');
+  });
+
+  it('offers a guest an account to keep their grids', async () => {
+    const onSignIn = vi.fn();
+    await show(<PlayerSections model={model({ started })} onSignIn={onSignIn} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Garde tes grilles/ }));
+    expect(onSignIn).toHaveBeenCalledOnce();
+  });
+
   it('skips the missed day already offered once today is done', async () => {
     expect((await list({ catchUp, today: solved, action: { kind: 'none' } })).dates).toEqual(['25', '24', '23']);
   });

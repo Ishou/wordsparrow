@@ -12,7 +12,7 @@ export function WeekStrip({ days }: { readonly days: ReadonlyArray<WeekDay> }) {
       {days.map((day) => (
         <li key={day.iso} className={col}>
           <span aria-hidden="true">{day.letter}</span>
-          <DayCell day={day} />
+          <DayCell day={day} roomy />
         </li>
       ))}
     </ul>

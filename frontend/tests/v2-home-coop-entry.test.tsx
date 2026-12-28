@@ -9,7 +9,7 @@ import {
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PuzzleRepository } from '@/application';
-import { LobbyClientError, type LobbyClient } from '@/application/game';
+import { LobbyClientError, type LobbyClient, type LobbySummary } from '@/application/game';
 import type { AuthClient, WhoAmIResult } from '@/application/auth';
 import type { SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
 import type { Lobby, LobbyId, PlayerId, Pseudonym, SessionId } from '@/domain/game';
@@ -125,6 +125,35 @@ function renderHome(
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+const summary = (id: string, name: string, hour: number): LobbySummary => ({
+  id: id as LobbyId, code: 'A2B3C4', state: 'IN_PROGRESS', gridConfig: { width: 11, height: 11 }, playerCount: 2, connectedCount: 0, lastActivityAt: `2026-06-27T${hour}:00:00Z`,
+  progress: { solvedCells: 1, totalCells: 4 }, ownerless: false, owned: false, players: [{ pseudonym, self: true }, { pseudonym: name as Pseudonym, self: false }],
+});
+
+describe('games on the home', () => {
+  it('shows the two latest games and leads to the others', async () => {
+    const { container } = renderHome({ multiplayer: true, whoami: AUTHED_USER, lobbyClient: { listMyLobbiesForUser: vi.fn().mockResolvedValue([summary('aaaaaaaa', 'Ana', 10), summary('bbbbbbbb', 'Tom', 12), summary('cccccccc', 'Léa', 11)]) } });
+    expect(await screen.findByRole('link', { name: /^Avec Tom/ })).toHaveAttribute('href', '/lobby/bbbbbbbb');
+    expect(screen.getByRole('link', { name: /^Avec Léa/ })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Avec Ana/ })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Voir les 3' })).toHaveAttribute('href', '/grilles/multijoueur');
+    await expectAxeClean(container);
+  });
+
+  it('leaves finished games to the full list', async () => {
+    const finished = { ...summary('bbbbbbbb', 'Tom', 12), state: 'COMPLETED' as const };
+    renderHome({ multiplayer: true, whoami: AUTHED_USER, lobbyClient: { listMyLobbiesForUser: vi.fn().mockResolvedValue([summary('aaaaaaaa', 'Ana', 10), finished]) } });
+    expect(await screen.findByRole('link', { name: /^Avec Ana/ })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Avec Tom/ })).toBeNull();
+  });
+
+  it('shows no games section to a player who has none', async () => {
+    renderHome({ multiplayer: true, whoami: AUTHED_USER });
+    await screen.findByRole('link', { name: 'Calendrier' });
+    expect(screen.queryByRole('heading', { name: 'Tes parties' })).toBeNull();
+  });
 });
 
 describe('v2 home co-op entry', () => {
