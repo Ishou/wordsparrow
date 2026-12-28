@@ -135,7 +135,7 @@ describe('HomeScreen', () => {
 
   it('leads to the calendar when every grid is done', async () => {
     show({ progress: { [TODAY]: [4, 4] }, items: [summary(TODAY)] });
-    expect(await link('Voir mes grilles')).toHaveAttribute('href', '/grilles');
+    expect(await link('Voir le calendrier')).toHaveAttribute('href', '/grilles');
     await waitFor(() => expect(screen.queryByText('À finir')).toBeNull());
     expect(screen.queryByText('À rattraper')).toBeNull();
   });

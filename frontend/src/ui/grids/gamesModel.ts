@@ -29,7 +29,7 @@ export function gameName(game: LobbySummary): string {
 
 export function gameDetail(game: LobbySummary, now: Date): string {
   const day = gameDay(game.lastActivityAt, now);
-  if (game.state === 'COMPLETED') return day;
+  if (game.state === 'COMPLETED') return t('grids.games.done', { day });
   const { solvedCells, totalCells } = game.progress;
   const pct = totalCells > 0 ? Math.round((solvedCells / totalCells) * 100) : 0;
   return [game.state === 'WAITING' ? t('grids.games.waiting') : `${pct} %`, game.ownerless ? t('grids.games.ownerless') : day].join(', ');
@@ -40,8 +40,10 @@ export interface SortedGames {
   readonly finished: ReadonlyArray<LobbySummary>;
 }
 
-/** Both lists last played first. */
-export function sortGames(games: ReadonlyArray<LobbySummary>): SortedGames {
+const KEPT_MS = 7 * DAY_MS;
+
+/** Both lists last played first; a finished game leaves after 7 days, though the server keeps an account's (ADR-0055). */
+export function sortGames(games: ReadonlyArray<LobbySummary>, now: Date): SortedGames {
   const latest = [...games].sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt));
-  return { current: latest.filter((g) => g.state !== 'COMPLETED'), finished: latest.filter((g) => g.state === 'COMPLETED') };
+  return { current: latest.filter((g) => g.state !== 'COMPLETED'), finished: latest.filter((g) => g.state === 'COMPLETED' && now.getTime() - Date.parse(g.lastActivityAt) < KEPT_MS) };
 }

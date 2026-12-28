@@ -16,8 +16,6 @@ export interface GamesDeps {
   readonly lobbyClient: LobbyClient;
   readonly getSession: () => { readonly sessionId: SessionId; readonly pseudonym: Pseudonym };
   readonly authClient?: AuthClient;
-  /** A new value asks for the list again. */
-  readonly refreshKey: string;
 }
 
 export interface Games {
@@ -31,7 +29,7 @@ export interface Games {
 }
 
 /** The player's multiplayer games, and what they can do with them. */
-export function useGames({ lobbyClient, getSession, authClient, refreshKey }: GamesDeps): Games {
+export function useGames({ lobbyClient, getSession, authClient }: GamesDeps): Games {
   const navigate = useNavigate();
   const { status: authStatus } = useAuth();
   const canSubscribe = useCanSubscribe();
@@ -60,7 +58,7 @@ export function useGames({ lobbyClient, getSession, authClient, refreshKey }: Ga
       .catch(() => { if (!cancelled) setList([]); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [lobbyClient, getSession, authStatus, refreshKey, left]);
+  }, [lobbyClient, getSession, authStatus, left]);
 
   const claim = useCallback((id: LobbyId) => {
     // Taking a game over needs an account (ADR-0083, ADR-0098).

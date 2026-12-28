@@ -76,7 +76,7 @@ export function CustomGridScreen({ customPuzzles }: { readonly customPuzzles?: C
   };
 
   return (
-    <AppShell variant="flow" topBar={<BackHeader to="/grilles" />}>
+    <AppShell variant="flow" topBar={<BackHeader to="/" />}>
       <h1 className={title}>{t('v2.custom.title')}</h1>
       <section className={card}>
         <h2 className={cardTitle}>{t('lobby.waitingRoom.gridSizeLabel')}</h2>

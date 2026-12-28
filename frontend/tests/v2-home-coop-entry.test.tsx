@@ -124,6 +124,7 @@ function renderHome(
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -142,11 +143,13 @@ describe('games on the home', () => {
     await expectAxeClean(container);
   });
 
-  it('leaves finished games to the full list', async () => {
-    const finished = { ...summary('bbbbbbbb', 'Tom', 12), state: 'COMPLETED' as const };
-    renderHome({ multiplayer: true, whoami: AUTHED_USER, lobbyClient: { listMyLobbiesForUser: vi.fn().mockResolvedValue([summary('aaaaaaaa', 'Ana', 10), finished]) } });
-    expect(await screen.findByRole('link', { name: /^Avec Ana/ })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /^Avec Tom/ })).toBeNull();
+  it('puts a finished game after those under way, and lets the player leave either', async () => {
+    vi.setSystemTime(new Date('2026-06-28T12:00:00Z'));
+    const finished = { ...summary('bbbbbbbb', 'Tom', 12), state: 'COMPLETED' as const, lastActivityAt: '2026-06-27T12:00:00Z' };
+    renderHome({ multiplayer: true, whoami: AUTHED_USER, lobbyClient: { listMyLobbiesForUser: vi.fn().mockResolvedValue([finished, summary('aaaaaaaa', 'Ana', 10)]) } });
+    const under = await screen.findByRole('link', { name: /^Avec Ana/ });
+    expect(under.compareDocumentPosition(screen.getByRole('link', { name: /^Avec Tom finie/ }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getAllByRole('button', { name: /inviter ou quitter$/ })).toHaveLength(2);
   });
 
   it('shows no games section to a player who has none', async () => {

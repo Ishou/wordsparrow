@@ -312,11 +312,11 @@ describe('/grilles — loading cost', () => {
     expect(await findTodayCell()).toBeTruthy();
   });
 
-  it('refreshes the games when their page is opened', async () => {
-    const listMyLobbies = vi.fn().mockResolvedValueOnce([]).mockResolvedValue([LOBBY]);
+  it('asks for the games only once their page is opened', async () => {
+    const listMyLobbies = vi.fn().mockResolvedValue([LOBBY]);
     const { router } = renderGrilles({ lobbyClient: { listMyLobbies } as unknown as LobbyClient });
     await findTodayCell();
-    await waitFor(() => expect(listMyLobbies).toHaveBeenCalledTimes(1));
+    expect(listMyLobbies).not.toHaveBeenCalled();
     await act(() => router.navigate({ to: '/grilles/multijoueur' } as never));
     expect(await screen.findByRole('link', { name: GAME })).toBeTruthy();
   });
@@ -325,16 +325,16 @@ describe('/grilles — loading cost', () => {
 describe('/grilles — long-lived screen', () => {
   afterEach(() => vi.useRealTimers());
 
-  it('refreshes the games when their page is reached by an old link', async () => {
-    const listMyLobbies = vi.fn().mockResolvedValueOnce([]).mockResolvedValue([LOBBY]);
+  it('asks for the games when their page is reached by an old link', async () => {
+    const listMyLobbies = vi.fn().mockResolvedValue([LOBBY]);
     const { router } = renderGrilles({ lobbyClient: { listMyLobbies } as unknown as LobbyClient });
     await findTodayCell();
-    await waitFor(() => expect(listMyLobbies).toHaveBeenCalledTimes(1));
+    expect(listMyLobbies).not.toHaveBeenCalled();
     await act(async () => {
       await router.navigate({ to: '/grilles', search: { onglet: 'plusieurs' } } as never);
     });
     expect(await screen.findByRole('link', { name: GAME })).toBeTruthy();
-    expect(listMyLobbies).toHaveBeenCalledTimes(2);
+    expect(listMyLobbies).toHaveBeenCalledTimes(1);
   });
 
   it('asks for the new day when the player returns after midnight', async () => {
@@ -354,16 +354,12 @@ describe('/grilles — long-lived screen', () => {
 });
 
 describe('/grilles — à finir', () => {
-  it('shows the unfinished grids beside the calendar', async () => {
+  it('leaves the lists to the home', async () => {
     renderGrilles();
-    expect(await screen.findByRole('heading', { level: 2, name: 'À finir' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: TODAY_ROW })).toHaveAttribute('href', '/play');
-  });
-
-  it('leaves the section out when nothing is started', async () => {
-    renderGrilles({ repo: repoOf({ items: [summary(daysAgo(2), 'fresh')], hasMore: false }) });
-    await screen.findByRole('heading', { level: 2, name: monthName(monthOf(TODAY), TODAY) });
+    await findTodayCell();
+    expect(screen.getByRole('heading', { level: 1, name: 'Calendrier' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'À finir' })).toBeNull();
+    expect(screen.queryByText('Tes parties')).toBeNull();
   });
 
   it('legacy ?onglet=a-finir deep links redirect to the page', async () => {
@@ -387,7 +383,7 @@ describe('/grilles — à finir', () => {
   it('shows no multiplayer game when the adapters are absent', async () => {
     renderGrilles({ withMultiplayer: false, initialEntry: '/grilles/multijoueur' });
     await findTodayCell();
-    expect(screen.queryByText('À plusieurs')).toBeNull();
+    expect(screen.queryByText('Tes parties')).toBeNull();
   });
 });
 
@@ -422,9 +418,8 @@ describe('/grilles — à plusieurs', () => {
 
   it('asks a guest to sign in before creating a game (ADR-0083)', async () => {
     const createLobby = vi.fn();
-    renderGrilles({ lobbyClient: { listMyLobbies: () => Promise.resolve([]), createLobby } as unknown as LobbyClient });
-    await findTodayCell();
-    fireEvent.click(screen.getByRole('button', { name: 'Nouvelle partie' }));
+    renderGrilles({ lobbyClient: { listMyLobbies: () => Promise.resolve([]), createLobby } as unknown as LobbyClient, initialEntry: '/grilles/multijoueur' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Nouvelle partie' }));
     expect(await screen.findByText('Connecte-toi pour créer une partie')).toBeTruthy();
     expect(createLobby).not.toHaveBeenCalled();
   });
