@@ -14,6 +14,7 @@ import { useCountdownTicker } from '@/ui/components/grid';
 import { HostSignInSheet } from '@/ui/home/HostSignInSheet';
 import { useToast } from '@/ui/components/primitives';
 import { useAnnouncer } from '@/ui/components/a11y/Announcer';
+import { playingWith } from '@/ui/grids/gamesModel';
 import { PlayWaiting } from '@/ui/play/PlayWaiting';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { AppShell } from '@/ui/v2/AppShell';
@@ -206,8 +207,10 @@ function V2LobbyPage() {
     return <V2LobbyEvicted />;
   }
 
+  const others = rosterPlayers.filter((p) => p.playerId !== currentPlayerId).map((p) => p.pseudonym);
+  const title = lobby.state === 'IN_PROGRESS' ? playingWith(others) : lobby.state === 'WAITING' ? t('v2.multiplayer.salon.title') : undefined;
   if (!joinConfirmed || joinDenied != null) {
-    return <PlayWaiting text={t('route.lobby.placeholder.connecting')} />;
+    return <PlayWaiting text={t('route.lobby.placeholder.connecting')} title={title} />;
   }
 
   if (lobby.state === 'WAITING') {
@@ -280,7 +283,7 @@ function V2LobbyPage() {
       </AppShell>
     );
   }
-  return <PlayWaiting text={t('route.lobby.placeholder.inProgress')} />;
+  return <PlayWaiting text={t('route.lobby.placeholder.inProgress')} title={title} />;
 }
 
 export const Route = createRoute({

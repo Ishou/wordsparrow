@@ -2,8 +2,10 @@ import { createRoute, useNavigate, useRouter } from '@tanstack/react-router';
 import { type Puzzle } from '@/domain';
 // Sanctioned app→module bridge (ADR-0072).
 import { PlayScreen } from '@/ui/play/PlayScreen';
+import { dayTitle } from '@/ui/home/homeModel';
 import { PlayWaiting } from '@/ui/play/PlayWaiting';
 import { SkyPage } from '@/ui/page/SkyPage';
+import { isoUtcDate } from '@/ui/v2/dailyCalendarModel';
 import { SparrowState } from '@/ui/v2/SparrowState';
 import { sparrowFlightScene } from '@/ui/v2/SparrowScenes';
 import { INDEXABLE_ROUTES, SITE_BASE_URL, breadcrumbJsonLd, gameJsonLd, indexableHead } from '@/ui/seo';
@@ -74,11 +76,12 @@ const PLAY_TITLE = INDEXABLE_ROUTES.find((x) => x.path === '/play')!.title;
 
 // Non-grid placeholder during the daily loader; also the prerendered /play body, so the static HTML bakes no grid to flicker.
 function PlayPending() {
+  const { date, grille } = Route.useSearch();
   // head() runs only after the loader resolves; React 19 hoists this <title> so the prerender hang pass + crawlers see one.
   return (
     <>
       <title>{PLAY_TITLE}</title>
-      <PlayWaiting text={t('route.play.pending.text')} />
+      <PlayWaiting text={t('route.play.pending.text')} title={grille === undefined ? dayTitle(date ?? isoUtcDate(new Date())) : undefined} />
     </>
   );
 }

@@ -1,15 +1,29 @@
+import type { ReactNode } from 'react';
 import { css } from 'styled-system/css';
 import { useGoBack } from '@/ui/lib/useBackNavigation';
 import { AppShell } from '@/ui/v2/AppShell';
-import { PlayBar } from './PlayHeader';
+import { PlayBar, PlayTitle } from './PlayHeader';
 
-const line = css({ margin: 'auto', padding: '0 24px', fontFamily: 'wsUi', fontSize: '17px', fontWeight: 'black', textAlign: 'center', color: 'ws.text' });
+const middle = css({ margin: 'auto', padding: '0 24px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '22px' });
+const line = css({ margin: 0, fontFamily: 'wsUi', fontSize: '17px', fontWeight: 'black', textAlign: 'center', color: 'ws.text' });
 
-/** The play screen before its grid is there: same sky, same way back. */
-export function PlayWaiting({ text }: { readonly text: string }) {
+export interface PlayWaitingProps {
+  readonly text: string;
+  /** The game's title, as soon as it is known. */
+  readonly title?: string;
+  /** False where something else already speaks for the wait. */
+  readonly announced?: boolean;
+  readonly children?: ReactNode;
+}
+
+/** Every wait before a grid or a game is there: the play screen's sky and way back, and one line in the middle. */
+export function PlayWaiting({ text, title, announced = true, children }: PlayWaitingProps) {
   return (
-    <AppShell variant="overlay" topBar={<PlayBar onBack={useGoBack()} />}>
-      <p className={line} role="status">{text}</p>
+    <AppShell variant="overlay" topBar={<PlayBar onBack={useGoBack()}>{title === undefined ? null : <PlayTitle title={title} />}</PlayBar>}>
+      <div className={middle}>
+        <p className={line} role={announced ? 'status' : undefined}>{text}</p>
+        {children}
+      </div>
     </AppShell>
   );
 }
