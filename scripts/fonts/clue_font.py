@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""Builds the clue font of the grid, a narrow fixed cut of Fredoka, and the width of each of its characters.
-
-Run from the repository root: pip install fonttools brotli && python3 scripts/fonts/clue_font.py
-"""
+"""Cuts the clue font and lists its character widths: pip install fonttools brotli && python3 scripts/fonts/clue_font.py"""
 from pathlib import Path
 
 from fontTools import subset
