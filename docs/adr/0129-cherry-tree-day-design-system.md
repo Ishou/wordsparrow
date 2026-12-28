@@ -157,6 +157,30 @@ words are measured from their first stroke. Words under a shape are set in by th
 same amount. Shapes in one column share one edge, and what is centred stays
 centred. `cardPastWords`, `pastWords` and `rowPastWords` hold the values.
 
+### Motion
+
+Durations and easings are tokens in `panda.config.ts`; a new animation takes
+them and never writes its own.
+
+| Duration | | For |
+|---|---|---|
+| `geste` | 120 ms | the answer to a finger or a pointer, a window going away |
+| `passage` | 220 ms | a sheet, a window or a page coming or going |
+| `eclosion` | 420 ms | a flower opens |
+| `fete` | 1.6 s | once, a finished grid |
+
+| Easing | For |
+|---|---|
+| `arrive` | what comes in: fast, then settles |
+| `part` | what goes away: slow, then fast |
+| `rebond` | a flower and the bird, nothing else |
+
+- What goes away never takes longer than what comes in.
+- `prefers-reduced-motion` is set in the tokens and nowhere else: each duration
+  becomes 1 ms, not 0, so that the end of an animation is still announced to the
+  code that waits for it. A loop has to be stopped by its own style instead,
+  since at 1 ms it would flicker.
+
 ### 6. The home page is the hub
 
 There is no navigation bar in the target design. Home leads everywhere; other
@@ -179,14 +203,47 @@ grid.
 - Touch targets are at least 44 px; for a switch, the whole row.
 - State never relies on colour alone: a finished day is a flower, a started one
   a ring, a confirmed letter carries a leaf, a wrong one a cross.
-- One known gap: in a multiplayer grid, letters show their author by colour
-  only. The later work on the grid has to settle it.
+- In a multiplayer grid a found letter shows its author by colour; the clue panel
+  names the author when the word is selected.
 
 ### 9. Order of release
 
 Colours, ambiences and home; `/grilles`; account and settings; subscription and
-multiplayer; the play screen last. The grid keeps its present look and loses no
-room.
+multiplayer; the play screen, then the grid itself (§10).
+
+### 10. The grid and its phone panel
+
+On a 390 × 664 px phone, a whole 15 × 12 grid gives 20 px cells and clues of
+about 3 px: no drawing makes them readable. So the two views have two jobs.
+
+- **Close view, to play.** Cells of 56 px. The grid opens on it and follows the
+  word being written; a player who moves the grid is not pulled back until they
+  write or choose another word. With reduced motion it jumps instead of gliding.
+- **Whole view, a map.** Clue cells carry no text. Pressing a cell goes back to
+  the close view there. On a computer the grid stays whole, with its clues, for as
+  long as the cells are at least 44 px.
+
+This section is the target, not a description of the code of 28 December 2026. It
+replaces the 5 px gap, the arrow tabs drawn on clue cells, the
+unequal split of a cell, the monospaced grid letters, the tool row above the clue
+panel, and the opening on the whole view.
+
+Sizes are for a 56 px cell and scale with it:
+
+| Element | Rule |
+|---|---|
+| Space between cells | 2.5 px, half of the former 5 px: the room goes to the cells |
+| Clue text | centred, 13, 11.5 or 10 px; 9 px only when nothing else fits |
+| Broken word | only when the whole clue does not fit at 11.5 px |
+| Arrow | leaves the clue cell, where a yellow tab carries it today, for the first cell of the answer: a thin stroke |
+| Current clue | pink like its word, alone when the cell holds two clues |
+| Confirmed letter in the current word | keeps its colour, with a pink ring |
+
+The phone panel holds the clue with the letters of its word, then the keyboard.
+The button that changes view sits in the keyboard row, under the thumb, because
+it is used all the time in the close view. « Vérifier » sits in the header, away
+from the letters: it rests for 30 minutes, so a slip costs a lot. In a shared
+game the players take that place, on one row up to eight.
 
 ## Alternatives
 
@@ -195,6 +252,8 @@ room.
 - **Four full colour sets.** Rejected: twice the pairs to verify for contrast
   with little visible gain, since cards and grid look alike in the three light
   ambiences.
+- **Readable clues in the whole view on a phone.** Rejected: at full width the
+  cells reach 25 px and the clues 4 px.
 - **Keep the navigation bar.** Rejected: with two destinations it takes room
   without helping.
 
