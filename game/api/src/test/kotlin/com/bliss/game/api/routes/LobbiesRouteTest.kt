@@ -691,7 +691,7 @@ class LobbiesRouteTest {
     /** Ownerless lobby: owner userA relinquishes after userB (sessionB) joins, leaving userB present and claimable. */
     private suspend fun seedOwnerlessLobby(repo: InMemoryLobbyRepository): LobbyId {
         val lobbyId = seedOwnedLobbyWithMember(repo)
-        RelinquishOwnershipUseCase(repo, seedClock)(lobbyId, SessionId(ownerSessionId))
+        RelinquishOwnershipUseCase(repo, seedClock)(lobbyId, SessionId(ownerSessionId), userA)
         return lobbyId
     }
 

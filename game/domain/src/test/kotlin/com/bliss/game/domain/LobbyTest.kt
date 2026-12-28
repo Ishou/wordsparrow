@@ -108,7 +108,7 @@ class LobbyTest {
     fun `isCurrentOwner is true for an anonymous owner still seated even though ownerUserId is null`() {
         val anon = lobby()
         assertThat(anon.isOwnerless()).isTrue()
-        assertThat(anon.isCurrentOwner(sessionA)).isTrue()
+        assertThat(anon.isCurrentOwner(sessionA, null)).isTrue()
     }
 
     @Test
@@ -117,14 +117,22 @@ class LobbyTest {
         // plus dropping the caller's seat -- relinquishOwner() alone leaves players untouched.
         val relinquished = lobby(players = emptyMap()).copy(ownerUserId = null)
         assertThat(relinquished.isOwner(sessionA)).isTrue()
-        assertThat(relinquished.isCurrentOwner(sessionA)).isFalse()
-        assertThat(relinquished.isCurrentOwner(sessionB)).isFalse()
+        assertThat(relinquished.isCurrentOwner(sessionA, null)).isFalse()
+        assertThat(relinquished.isCurrentOwner(sessionB, null)).isFalse()
     }
 
     @Test
     fun `isCurrentOwner stays true for an absent authenticated owner (plain leave keeps ownerUserId)`() {
         val left = lobby(players = emptyMap()).copy(ownerUserId = userA)
-        assertThat(left.isCurrentOwner(sessionA)).isTrue()
+        assertThat(left.isCurrentOwner(sessionA, userA)).isTrue()
+    }
+
+    @Test
+    fun `isCurrentOwner follows the account, not the session, once an account owns the lobby`() {
+        val owned = lobby().copy(ownerUserId = userA)
+        assertThat(owned.isCurrentOwner(sessionB, userA)).isTrue()
+        assertThat(owned.isCurrentOwner(sessionA, null)).isFalse()
+        assertThat(owned.isCurrentOwner(sessionA, UserId("22222222-2222-2222-2222-222222222222"))).isFalse()
     }
 
     @Test

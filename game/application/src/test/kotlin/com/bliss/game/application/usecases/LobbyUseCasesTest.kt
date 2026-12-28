@@ -113,7 +113,7 @@ class LobbyUseCasesTest {
         runTest {
             val h = harness()
             val first = h.create(sessionA, alice, userA).value
-            h.start(first.id, sessionA).requireSuccess()
+            h.start(first.id, sessionA, userA).requireSuccess()
             val second = h.create(sessionA, alice, userA)
 
             assertThat(second.value.id).isEqualTo(first.id)
@@ -138,7 +138,7 @@ class LobbyUseCasesTest {
         runTest {
             val h = harness()
             val first = h.create(sessionA, alice, userA, hostUnlimited = true).value
-            h.start(first.id, sessionA).requireSuccess()
+            h.start(first.id, sessionA, userA).requireSuccess()
             val second = h.create(sessionA, alice, userA, hostUnlimited = true)
 
             assertThat(second.value.id).isNotEqualTo(first.id)
@@ -279,10 +279,10 @@ class LobbyUseCasesTest {
             val h = harness()
             // Authed owner: leaving keeps the (owned) lobby alive so the owner can re-enter; an anonymous solo owner would destroy it.
             val lobby = h.create(sessionA, alice, userA).value
-            h.start(lobby.id, sessionA).requireSuccess()
+            h.start(lobby.id, sessionA, userA).requireSuccess()
             h.leave(lobby.id, sessionA, userId = userA).requireSuccess()
             // Owner is now absent from players but still the owner.
-            val out = h.joinWithCode(lobby.id, sessionA, alice, code = null).requireSuccess()
+            val out = h.joinWithUserId(lobby.id, sessionA, alice, code = null, userId = userA).requireSuccess()
             assertThat(out.value.ownerSessionId).isEqualTo(sessionA)
             assertThat(out.value.seatBySession(sessionA)).isNotNull()
             assertThat(out.events).hasSize(1)
@@ -294,10 +294,21 @@ class LobbyUseCasesTest {
         runTest {
             val h = harness()
             val lobby = h.create(sessionA, alice, userA).value
-            h.start(lobby.id, sessionA).requireSuccess()
+            h.start(lobby.id, sessionA, userA).requireSuccess()
             h.leave(lobby.id, sessionA, userId = userA).requireSuccess()
-            val out = h.joinWithCode(lobby.id, sessionA, alice, code = "WRONG2").requireSuccess()
+            val out = h.joinWithUserId(lobby.id, sessionA, alice, code = "WRONG2", userId = userA).requireSuccess()
             assertThat(out.value.seatBySession(sessionA)).isNotNull()
+        }
+
+    @Test
+    fun `JoinLobby with the session of an account owner still needs the code`() =
+        runTest {
+            val h = harness()
+            val lobby = h.create(sessionA, alice, userA).value
+            for (userId in listOf(null, userB)) {
+                val out = h.joinWithUserId(lobby.id, sessionA, bob, code = null, userId = userId)
+                assertThat((out as UseCaseOutcome.Failure).error).isEqualTo(UseCaseError.WrongCode)
+            }
         }
 
     @Test
@@ -319,7 +330,7 @@ class LobbyUseCasesTest {
             repeat(8) { i ->
                 h.join(lobby.id, validSession(i), Pseudonym("P$i")).requireSuccess()
             }
-            val out = h.joinWithCode(lobby.id, sessionA, alice, code = null)
+            val out = h.joinWithUserId(lobby.id, sessionA, alice, code = null, userId = userA)
             assertThat((out as UseCaseOutcome.Failure).error).isEqualTo(UseCaseError.LobbyFull)
         }
 
@@ -339,8 +350,8 @@ class LobbyUseCasesTest {
             assertThat(out.value.seatBySession(newDevice)?.userId).isEqualTo(userA)
             assertThat(out.events).hasSize(1)
             assertThat(out.events[0]).isInstanceOf(LobbyEvent.PlayerJoined::class)
-            // The rebind makes the new device the owner, so owner-gated actions work verbatim.
-            h.rotate(lobby.id, newDevice).requireSuccess()
+            // Owner-gated actions follow the account to the new device.
+            h.rotate(lobby.id, newDevice, userA).requireSuccess()
         }
 
     // ADR-0066 (e): a second device of an already-seated account maps to the same PlayerId, so cross-device rejoin is an idempotent no-op on the roster (no seat-move, no duplicate PlayerJoined).
@@ -562,7 +573,7 @@ class LobbyUseCasesTest {
             val lobby = h.create(sessionA, alice, userA).value
             // A co-player keeps the lobby alive as ownerless; a solo relinquish would destroy it (ADR-0055/0098).
             h.join(lobby.id, sessionB, bob).requireSuccess()
-            h.relinquish(lobby.id, sessionA).requireSuccess()
+            h.relinquish(lobby.id, sessionA, userA).requireSuccess()
 
             val out = h.rotate(lobby.id, sessionA)
             assertThat((out as UseCaseOutcome.Failure).error).isEqualTo(UseCaseError.NotOwner)
@@ -651,7 +662,7 @@ class LobbyUseCasesTest {
             val lobby = h.create(sessionA, alice, userA).value
             // A co-player keeps the lobby alive as ownerless; a solo relinquish would destroy it (ADR-0055/0098).
             h.join(lobby.id, sessionB, bob).requireSuccess()
-            h.relinquish(lobby.id, sessionA).requireSuccess()
+            h.relinquish(lobby.id, sessionA, userA).requireSuccess()
 
             val out = h.setConfig(lobby.id, sessionA, GridConfig(9, 9))
             assertThat((out as UseCaseOutcome.Failure).error).isEqualTo(UseCaseError.NotOwner)
@@ -692,7 +703,7 @@ class LobbyUseCasesTest {
             val lobby = h.create(sessionA, alice, userA).value
             // A co-player keeps the lobby alive as ownerless; a solo relinquish would destroy it (ADR-0055/0098).
             h.join(lobby.id, sessionB, bob).requireSuccess()
-            h.relinquish(lobby.id, sessionA).requireSuccess()
+            h.relinquish(lobby.id, sessionA, userA).requireSuccess()
 
             val out = h.start(lobby.id, sessionA)
             assertThat((out as UseCaseOutcome.Failure).error).isEqualTo(UseCaseError.NotOwner)
@@ -806,7 +817,7 @@ class LobbyUseCasesTest {
             val h = harness()
             val lobby = h.create(sessionA, alice, userA).value
             h.join(lobby.id, sessionB, bob).requireSuccess()
-            h.relinquish(lobby.id, sessionA).requireSuccess()
+            h.relinquish(lobby.id, sessionA, userA).requireSuccess()
 
             val out = h.leave(lobby.id, sessionB).requireSuccess()
 
@@ -890,7 +901,7 @@ class LobbyUseCasesTest {
             val h = harness()
             val lobby = h.create(sessionA, alice, userA).value
             h.join(lobby.id, sessionB, bob).requireSuccess()
-            val out = h.relinquish(lobby.id, sessionA).requireSuccess()
+            val out = h.relinquish(lobby.id, sessionA, userA).requireSuccess()
 
             val relinquished = out.value!!
             assertThat(relinquished.ownerUserId).isNull()
@@ -905,7 +916,7 @@ class LobbyUseCasesTest {
         runTest {
             val h = harness()
             val lobby = h.create(sessionA, alice, userA).value
-            val out = h.relinquish(lobby.id, sessionA).requireSuccess()
+            val out = h.relinquish(lobby.id, sessionA, userA).requireSuccess()
 
             assertThat(out.events).containsExactly(LobbyEvent.PlayerLeft(sessionA, PlayerId(userA.value)))
             assertThat(h.repo.findById(lobby.id)).isNull()
@@ -931,9 +942,9 @@ class LobbyUseCasesTest {
             val lobby = h.create(sessionA, alice, userA).value
             // A co-player keeps the lobby alive after the first relinquish; a solo relinquish would destroy it.
             h.join(lobby.id, sessionB, bob).requireSuccess()
-            h.relinquish(lobby.id, sessionA).requireSuccess()
+            h.relinquish(lobby.id, sessionA, userA).requireSuccess()
 
-            val out = h.relinquish(lobby.id, sessionA)
+            val out = h.relinquish(lobby.id, sessionA, userA)
 
             assertThat((out as UseCaseOutcome.Failure).error).isEqualTo(UseCaseError.NotOwner)
         }
@@ -1109,7 +1120,7 @@ class LobbyUseCasesTest {
             val h = harness()
             val lobby = h.create(sessionA, alice, userA).value
             h.joinWithUserId(lobby.id, sessionB, bob, lobby.code.value, userB).requireSuccess()
-            h.relinquish(lobby.id, sessionA).requireSuccess()
+            h.relinquish(lobby.id, sessionA, userA).requireSuccess()
 
             val claimed = h.claim(lobby.id, sessionB, userB).requireSuccess()
 
@@ -1124,7 +1135,7 @@ class LobbyUseCasesTest {
             val h = harness()
             val lobby = h.create(sessionA, alice, userA).value
             h.joinWithUserId(lobby.id, sessionB, bob, lobby.code.value, userB).requireSuccess()
-            h.start(lobby.id, sessionA).requireSuccess()
+            h.start(lobby.id, sessionA, userA).requireSuccess()
             h.relinquishByUser(lobby.id, userA).requireSuccess()
 
             val summaries = ListLobbiesForUser(h.repo).invoke(userB)
@@ -1139,7 +1150,7 @@ class LobbyUseCasesTest {
             val h = harness()
             val lobby = h.create(sessionA, alice, userA).value
             h.joinWithUserId(lobby.id, sessionB, bob, lobby.code.value, userB).requireSuccess()
-            h.relinquish(lobby.id, sessionA).requireSuccess()
+            h.relinquish(lobby.id, sessionA, userA).requireSuccess()
 
             val out = h.claim(lobby.id, sessionC, userA)
             assertThat((out as UseCaseOutcome.Failure).error).isEqualTo(UseCaseError.NotPresentInLobby)
@@ -1163,7 +1174,7 @@ class LobbyUseCasesTest {
             val h = harness()
             val abandoned = h.create(sessionA, alice, userA).value
             h.joinWithUserId(abandoned.id, sessionB, bob, abandoned.code.value, userB).requireSuccess()
-            h.relinquish(abandoned.id, sessionA).requireSuccess()
+            h.relinquish(abandoned.id, sessionA, userA).requireSuccess()
             h.create(sessionC, bob, userB)
 
             val out = h.claim(abandoned.id, sessionB, userB)
@@ -1176,7 +1187,7 @@ class LobbyUseCasesTest {
             val h = harness()
             val abandoned = h.create(sessionA, alice, userA).value
             h.joinWithUserId(abandoned.id, sessionB, bob, abandoned.code.value, userB).requireSuccess()
-            h.relinquish(abandoned.id, sessionA).requireSuccess()
+            h.relinquish(abandoned.id, sessionA, userA).requireSuccess()
             h.create(sessionC, bob, userB)
 
             val claimed = h.claim(abandoned.id, sessionB, userB, hostUnlimited = true).requireSuccess()
@@ -1297,7 +1308,8 @@ internal class Harness(
     suspend fun start(
         l: LobbyId,
         s: SessionId,
-    ) = start.invoke(l, s)
+        userId: UserId? = null,
+    ) = start.invoke(l, s, userId = userId)
 
     suspend fun rematch(
         l: LobbyId,
@@ -1326,7 +1338,8 @@ internal class Harness(
     suspend fun rotate(
         l: LobbyId,
         s: SessionId,
-    ) = rotateCode.invoke(l, s)
+        userId: UserId? = null,
+    ) = rotateCode.invoke(l, s, userId = userId)
 
     suspend fun claim(
         l: LobbyId,
@@ -1338,7 +1351,8 @@ internal class Harness(
     suspend fun relinquish(
         l: LobbyId,
         s: SessionId,
-    ) = relinquish.invoke(l, s)
+        userId: UserId? = null,
+    ) = relinquish.invoke(l, s, userId = userId)
 
     suspend fun relinquishByUser(
         l: LobbyId,

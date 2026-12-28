@@ -470,7 +470,7 @@ class ListLobbiesForSessionTest {
         }
 
     @Test
-    fun `session summary is owned for a seated anonymous owner and for an account owner who left the seat`() =
+    fun `session summary is owned for a seated owner without an account, never for an account-owned lobby`() =
         runTest {
             val repo = InMemoryLobbyRepository()
             repo.save(withSeats(sessionA, null, Player(sessionA, alice, baseInstant)))
@@ -478,7 +478,7 @@ class ListLobbiesForSessionTest {
 
             val out = ListLobbiesForSession(repo).invoke(sessionA)
 
-            assertThat(out.map { it.owned }).containsExactly(true, true)
+            assertThat(out.map { it.owned }).containsExactly(true, false)
         }
 
     @Test

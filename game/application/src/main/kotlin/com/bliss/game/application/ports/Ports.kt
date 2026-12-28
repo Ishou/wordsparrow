@@ -81,6 +81,7 @@ interface LobbyRepository {
     suspend fun relinquishOwnership(
         id: LobbyId,
         sessionId: SessionId,
+        userId: UserId?,
         now: Instant,
     ): RelinquishOutcome {
         var notOwner = false
@@ -88,7 +89,7 @@ interface LobbyRepository {
         var defunct: Lobby? = null
         val updated =
             mutate(id) { lobby ->
-                if (!lobby.isCurrentOwner(sessionId)) {
+                if (!lobby.isCurrentOwner(sessionId, userId)) {
                     notOwner = true
                     lobby
                 } else {

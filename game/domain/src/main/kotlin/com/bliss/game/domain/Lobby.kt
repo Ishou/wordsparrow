@@ -127,10 +127,16 @@ data class Lobby(
     // ADR-0055/0098: an ownerless AND empty lobby is a ghost nobody owns or plays -- destroy it now, not at the 7-day ownerless GC.
     fun isDefunct(): Boolean = isOwnerless() && players.isEmpty()
 
-    // ADR-0098 §2: owner-gated actions go inert only once BOTH ownerless and unseated -- isOwnerless()
-    // alone over-fires for an anonymous owner, whose ownerUserId is null from creation, not relinquish.
-    fun isCurrentOwner(sessionId: SessionId): Boolean =
-        isOwner(sessionId) && (hasJoined(PlayerId.of(ownerUserId, sessionId)) || !isOwnerless())
+    /** The account decides for an account-owned lobby; the session only counts for a seated owner without an account (ADR-0098 §2). */
+    fun isCurrentOwner(
+        sessionId: SessionId,
+        userId: UserId?,
+    ): Boolean =
+        if (ownerUserId != null) {
+            ownerUserId == userId
+        } else {
+            isOwner(sessionId) && hasJoined(PlayerId.of(null, sessionId))
+        }
 
     /** Explicit relinquish (ADR-0098 §2): drop ownership to ownerless, leaving seat/state/game intact. */
     fun relinquishOwner(now: Instant): Lobby = copy(ownerUserId = null, lastActivityAt = now)

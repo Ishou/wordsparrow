@@ -99,6 +99,58 @@ class LobbyWebSocketRouteTest {
             }
         }
 
+    @Test
+    fun `a sessionId in the socket URL does not identify the caller`() =
+        runWith { harness ->
+            val lobbyId = harness.seedLobby()
+            harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws?sessionId=$sessionA") {
+                receiveText()
+                sendText("""{"type":"rotateCode"}""")
+                assertThat(receiveText()).contains("\"status\":409")
+            }
+        }
+
+    @Test
+    fun `the owner session without the owner account cannot enter without the code`() =
+        runWith { harness ->
+            val lobbyId = harness.seedLobbyOwnedBy(UserId("11111111-1111-1111-1111-111111111111"))
+            harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
+                receiveText()
+                sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"Mallory"}""")
+                assertThat(receiveText()).contains("https://bliss.example/errors/wrong-code")
+            }
+        }
+
+    @Test
+    fun `the owner session without the owner account gets no owner command, even with the code`() =
+        runWith { harness ->
+            val lobbyId = harness.seedLobbyOwnedBy(UserId("11111111-1111-1111-1111-111111111111"))
+            val code = harness.codeFor(lobbyId)
+            harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
+                receiveText()
+                sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"Mallory","code":"$code"}""")
+                val commands =
+                    listOf(
+                        """{"type":"rotateCode"}""",
+                        """{"type":"setGridConfig","width":7,"height":7}""",
+                        """{"type":"startGame"}""",
+                        """{"type":"rematch"}""",
+                        """{"type":"returnToSalon"}""",
+                    )
+                for (command in commands) {
+                    sendText(command)
+                    var reply = receiveText()
+                    while (!reply.contains("\"type\":\"error\"")) reply = receiveText()
+                    assertThat(reply).contains("not-owner")
+                }
+                sendText("""{"type":"leaveLobby"}""")
+                drainUntil("playerLeft")
+            }
+            val lobby = harness.repo.findById(lobbyId)!!
+            assertThat(lobby.isOwnerless()).isFalse()
+            assertThat(lobby.code.value).isEqualTo(code)
+        }
+
     // ADR-0027 — code-gate. New joiners must present `code`; reconnects
     // (sessionId already a member) bypass the check.
 
@@ -604,7 +656,9 @@ class LobbyWebSocketRouteTest {
         runWith { harness ->
             val ownerUser = UserId("11111111-1111-1111-1111-111111111111")
             val lobbyId = harness.seedLobbyOwnedBy(ownerUser)
-            harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws?sessionId=$sessionA") {
+            harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws", request = {
+                header(HttpHeaders.Cookie, "${CookieNames.SESSION}=owner-cookie")
+            }) {
                 receiveText() // initial snapshot
                 // Owner reconnect (bypasses the code gate), then explicitly quits.
                 sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
@@ -636,7 +690,9 @@ class LobbyWebSocketRouteTest {
             coroutineScope {
                 val ownerJob =
                     async {
-                        harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws?sessionId=$sessionA") {
+                        harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws", request = {
+                            header(HttpHeaders.Cookie, "${CookieNames.SESSION}=owner-cookie")
+                        }) {
                             receiveText() // snapshot
                             sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
                             coPlayerJoined.complete(Unit)
@@ -693,7 +749,9 @@ class LobbyWebSocketRouteTest {
                 coPlayerJoined.await()
 
                 // Owner connects then drops WITHOUT a leaveLobby frame -- pure disconnect.
-                harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws?sessionId=$sessionA") {
+                harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws", request = {
+                    header(HttpHeaders.Cookie, "${CookieNames.SESSION}=owner-cookie")
+                }) {
                     receiveText() // snapshot
                     sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
                 }
@@ -1180,7 +1238,7 @@ class LobbyWebSocketRouteTest {
         runWith(rematchDelay = 200.milliseconds, puzzle = SamplePuzzles.solvable()) { harness ->
             val lobbyId = harness.seedLobby()
             harness.startGame(lobbyId)
-            harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws?sessionId=$sessionA") {
+            harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
                 receiveText() // initial snapshot
                 sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
                 sendText("""{"type":"cellUpdate","row":0,"column":3,"letter":"P"}""")
@@ -1198,7 +1256,7 @@ class LobbyWebSocketRouteTest {
         runWith(rematchDelay = 400.milliseconds, puzzle = SamplePuzzles.solvable()) { harness ->
             val lobbyId = harness.seedLobby()
             harness.startGame(lobbyId)
-            harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws?sessionId=$sessionA") {
+            harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
                 receiveText() // initial snapshot
                 sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
                 sendText("""{"type":"cellUpdate","row":0,"column":3,"letter":"P"}""")
@@ -1312,6 +1370,7 @@ class LobbyWebSocketRouteTest {
                     backgroundScope = backgroundScope,
                     reconnectGrace = reconnectGrace,
                     rematchDelay = rematchDelay,
+                    cookieVerifier = FixedCookieVerifier("owner-cookie", UserId("11111111-1111-1111-1111-111111111111")),
                 )
             }
         }
