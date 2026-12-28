@@ -186,6 +186,18 @@ describe('« Vérifier »', () => {
     expect(input(1, 3)).toBeValid();
   });
 
+  it('keeps a wrong letter in its colour when its word is chosen', () => {
+    const played = recordAnimations();
+    render(<AnnouncerProvider><Crossing /></AnnouncerProvider>);
+    cross.check([], ['0,3', '2,3']);
+    press(1, 1);
+    played.length = 0;
+    press(0, 3);
+    const laid = (key: string) => played.find((p) => placeOf(p) === key)!.element.className;
+    expect(laid('2,3')).toContain('cellWrong');
+    expect(laid('1,3')).not.toContain('cellWrong');
+  });
+
   it('does not take the next word for its answer when nothing was right', () => {
     const played = recordAnimations();
     render(<AnnouncerProvider><Crossing /></AnnouncerProvider>);

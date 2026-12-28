@@ -21,6 +21,9 @@ export interface GridVerificationState {
   readonly verify: () => void;
 }
 
+const letterIn = (row: number, col: number) =>
+  normalizeAnswerLetter(document.querySelector<HTMLInputElement>(`input[data-cell-kind="letter"][data-row="${row}"][data-col="${col}"]`)?.value ?? '');
+
 export function useGridVerification(
   puzzle: Puzzle,
   solver: PuzzleSolver,
@@ -89,10 +92,7 @@ export function useGridVerification(
       if (cell.kind !== 'letter') continue;
       const key = posKey(cell.position.row, cell.position.col);
       if (lockedRef.current.has(key)) continue;
-      const input = document.querySelector<HTMLInputElement>(
-        `input[data-cell-kind="letter"][data-row="${cell.position.row}"][data-col="${cell.position.col}"]`,
-      );
-      const normalized = normalizeAnswerLetter(input?.value ?? '');
+      const normalized = letterIn(cell.position.row, cell.position.col);
       if (!normalized) continue;
       cells.push({ row: cell.position.row, column: cell.position.col, letter: normalized });
     }
@@ -110,12 +110,17 @@ export function useGridVerification(
         if (seq !== requestSeqRef.current) return;
         setServerSeconds(result.secondsUntilNextVerify);
 
-        // Reading-order sound: correct → rising tick, wrong → thud, each at its position.
-        const ordered = [...result.cells].sort((a, b) => a.row - b.row || a.column - b.column);
+        // A letter changed while the answer was on its way has no answer.
+        const sent = new Map(cells.map((c) => [posKey(c.row, c.column), c.letter]));
+        const still = result.cells.filter((c) => letterIn(c.row, c.column) === sent.get(posKey(c.row, c.column)));
+        if (still.length === 0) return;
+
+        // The sound follows the pass over the grid, one diagonal after the other: correct → rising tick, wrong → thud.
+        const ordered = still.sort((a, b) => a.row + a.column - (b.row + b.column) || a.row - b.row);
         const verdicts = ordered.map((c) => c.correct);
         const correct = ordered.filter((c) => c.correct).map((c) => ({ row: c.row, column: c.column }));
 
-        if (soundPlayerRef.current && verdicts.length > 0) {
+        if (soundPlayerRef.current) {
           // Only suppress the generic cue when a lock will fire it (there is at least one correct cell).
           if (suppressWordCueRef && correct.length > 0) suppressWordCueRef.current = true;
           soundPlayerRef.current.playVerifySweep(verdicts);
