@@ -482,3 +482,37 @@ self-heal on the next lock).
 - Design + wave plan:
   `docs/superpowers/specs/2026-07-23-multiplayer-account-player-identity-design.md`,
   `docs/superpowers/plans/2026-07-23-multiplayer-account-player-identity.md`.
+
+## Amendment 2026-12-28 (f) — host commands follow the account
+
+### Problem the original decision missed
+
+Amendment (e) made the live player account-scoped but left ownership on
+`ownerSessionId` + `ownerUserId`. A host signed in on two devices therefore kept
+the host commands only on the device that joined last.
+
+### Decision
+
+1. For a lobby with an `ownerUserId`, the account alone decides: the host is the
+   caller whose server-verified `userId` equals it. `ownerSessionId` stays stored
+   and exposed for display, and no longer grants anything.
+2. A lobby without an `ownerUserId` keeps its rule: the owner session, while
+   seated.
+3. This covers StartGame, RotateCode, SetGridConfig, Rematch, ReturnToSalon,
+   RelinquishOwnership and re-entry without the code.
+4. The socket learns the caller's session from `joinLobby` only.
+
+### Threat model (auth-boundary change — required, CLAUDE.md)
+
+- **Spoofing:** the `userId` comes from the identity cookie verified when the
+  socket opens, never from a client frame, as in amendment (e).
+- **Elevation of privilege:** none. A second device gains the host commands only
+  by proving the owning account.
+- **Denial of service:** a host whose sign-in expired, or who connects while
+  identity cannot be reached, has no host commands until the next connection
+  with a verified cookie. The game goes on for everyone.
+
+### Supersession
+
+Supersedes the "Explicitly unchanged" paragraph of amendment (e) for ownership,
+and the re-entry by `ownerSessionId` of ADR-0039 for account-owned lobbies.

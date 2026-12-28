@@ -146,6 +146,8 @@ ADR-0066  game/api/asyncapi.yaml                    Amendment 2026-07-23 (e): Pl
 ADR-0066  game/api/openapi.yaml                     Amendment 2026-07-23 (e): mirror the asyncapi lockedBy PlayerId retype on GET /v1/lobbies/{id} GameSession.lockedPositions
 ADR-0066  game/infrastructure/**/db/migration/V4__lobby_players_player_id.sql   Amendment 2026-07-23 (e): expand-and-contract — lobby_players identity is coalesce(user_id, session_id); no row-dedup backfill (DELETE+INSERT full-rewrite); game_payload lockedBy read forward-compatibly
 ADR-0066  frontend/src/application/game/playerScores.ts   Amendment 2026-07-23 (e): tallyValidatedLetters groups by PlayerId; roster/"you"/board-tint keyed on PlayerId; transport stays sessionId (no playerId-keyed self-echo suppression)
+ADR-0066  game/domain/src/main/kotlin/com/bliss/game/domain/Lobby.kt   Amendment 2026-12-28 (f): isCurrentOwner — an account-owned lobby answers to its account only, on any device; the session counts only for a seated owner without an account
+ADR-0066  game/application/**/usecases/LobbyUseCases.kt   Amendment 2026-12-28 (f): every owner command and the re-entry without a code take the server-verified userId
 ADR-0067  infra/tools-upgrade-sources.yaml           Superseded by ADR-0068; see ADR-0068 row
 ADR-0068  scripts/breaking-bump/**                   Deterministic core of the breaking-bump pipeline (routing, schema, identity)
 ADR-0068  .github/workflows/breaking-bump-*.yml      Breaking-bump dispatcher + pipeline + tests workflows; implementer forks `chore/claude-<dep>-v<to>`
