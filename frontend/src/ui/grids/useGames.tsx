@@ -10,6 +10,7 @@ import { useToast } from '@/ui/components/primitives';
 import { HostSignInSheet } from '@/ui/home/HostSignInSheet';
 import { t } from '@/ui/i18n';
 import { OwnedGameModal } from '@/ui/v2/multiplayer/OwnedGameModal';
+import { withOwnerSeated } from './gamesModel';
 import type { NewGameProps } from './NewGameButtons';
 
 export interface GamesDeps {
@@ -28,14 +29,26 @@ export interface Games {
   readonly dialogs: ReactNode;
 }
 
+interface GamesAnswer {
+  readonly player: string;
+  readonly list: ReadonlyArray<LobbySummary>;
+}
+
+// Survives unmounts, so that coming back to the home shows the games at once; kept with the player they belong to.
+const lastGames = new WeakMap<LobbyClient, GamesAnswer>();
+const NONE: ReadonlyArray<LobbySummary> = [];
+
 /** The player's multiplayer games, and what they can do with them. */
 export function useGames({ lobbyClient, getSession, authClient }: GamesDeps): Games {
   const navigate = useNavigate();
-  const { status: authStatus } = useAuth();
+  const { state: auth, status: authStatus } = useAuth();
+  const player = auth.status === 'loading' ? null : auth.status === 'authed' ? auth.whoami.userId : getSession().sessionId;
+  const pseudonym = auth.status === 'authed' ? auth.whoami.displayName : getSession().pseudonym;
   const canSubscribe = useCanSubscribe();
   const { show: showToast } = useToast();
-  const [list, setList] = useState<ReadonlyArray<LobbySummary>>([]);
-  const [loading, setLoading] = useState(true);
+  const [answer, setAnswer] = useState(() => lastGames.get(lobbyClient));
+  const known = answer !== undefined && answer.player === player;
+  const list = known ? answer.list : NONE;
   const [left, setLeft] = useState(0);
   const [signInOpen, setSignInOpen] = useState(false);
   const coop = useCreateOrResume({
@@ -49,16 +62,20 @@ export function useGames({ lobbyClient, getSession, authClient }: GamesDeps): Ga
   });
 
   useEffect(() => {
-    if (authStatus === 'loading') return;
+    if (player === null) return;
     let cancelled = false;
     // ADR-0066: a signed-in player gets the games of all their devices; a guest those of this session.
-    const answer = authStatus === 'authed' ? lobbyClient.listMyLobbiesForUser() : lobbyClient.listMyLobbies(getSession().sessionId);
-    answer
-      .then((games) => { if (!cancelled) setList(games); })
-      .catch(() => { if (!cancelled) setList([]); })
-      .finally(() => { if (!cancelled) setLoading(false); });
+    const games = authStatus === 'authed' ? lobbyClient.listMyLobbiesForUser() : lobbyClient.listMyLobbies(getSession().sessionId);
+    games.then(
+      (found) => {
+        const next = { player, list: found.map((game) => withOwnerSeated(game, pseudonym)) };
+        lastGames.set(lobbyClient, next);
+        if (!cancelled) setAnswer(next);
+      },
+      () => { if (!cancelled) setAnswer((shown) => (shown?.player === player ? shown : { player, list: NONE })); },
+    );
     return () => { cancelled = true; };
-  }, [lobbyClient, getSession, authStatus, left]);
+  }, [lobbyClient, getSession, authStatus, player, pseudonym, left]);
 
   const claim = useCallback((id: LobbyId) => {
     // Taking a game over needs an account (ADR-0083, ADR-0098).
@@ -74,7 +91,7 @@ export function useGames({ lobbyClient, getSession, authClient }: GamesDeps): Ga
   const ownsOne = list.some((game) => game.owned && game.state !== 'COMPLETED');
   return {
     list,
-    loading,
+    loading: !known,
     claim,
     leave,
     newGame: {

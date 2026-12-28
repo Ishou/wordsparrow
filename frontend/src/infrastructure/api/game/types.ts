@@ -406,7 +406,17 @@ export interface components {
             sessionId: components["schemas"]["SessionId"];
             pseudonym: components["schemas"]["Pseudonym"];
             joinedAt: components["schemas"]["Instant"];
+            seat?: components["schemas"]["Seat"];
         };
+        /**
+         * @description The player's place in the lobby, which gives them their colour
+         *     (ADR-0129 §7). Kept for as long as the player stays: someone else
+         *     leaving never changes it, and the next player to join takes the
+         *     lowest free seat. Optional so that older servers stay compatible;
+         *     absent, a client falls back to the position in the list.
+         * @example 0
+         */
+        Seat: number;
         /**
          * @description Game-context projection of a puzzle. Carries every field a client
          *     needs to render and play. Owned by game/ — not a $ref into grid/
@@ -759,6 +769,7 @@ export interface components {
              * @example false
              */
             self: boolean;
+            seat?: components["schemas"]["Seat"];
         };
         /**
          * @description Puzzle progress projection for a lobby's `GameSession`. `solvedCells`
