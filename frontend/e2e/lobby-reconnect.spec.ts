@@ -87,7 +87,7 @@ test('a one-shot getLobby network failure recovers silently — zero visible cha
   // Arm the seam BEFORE the create-flow navigation runs the loader (the global appears once MSW finishes loading).
   await page.waitForFunction(() => window.__gameWsTest__ !== undefined);
   await page.evaluate(() => window.__gameWsTest__.failNextLobbyFetches(1));
-  await page.getByRole('button', { name: /Créer une partie/i }).click();
+  await page.getByRole('button', { name: 'Nouvelle partie' }).click();
   await page.waitForURL(/\/lobby\/[^/]+$/);
 
   // The salon renders with no manual action despite the dropped request.

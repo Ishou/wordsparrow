@@ -12,7 +12,7 @@ import type { AuthClient, WhoAmIResult } from '@/application/auth';
 import type { DailySummary, PuzzleRepository } from '@/application';
 import type { SoloEntriesStore, SoloEntry } from '@/application/solo/SoloEntriesStore';
 import { AuthProvider } from '@/ui/components/auth';
-import { GrillesArchiveScreen } from '@/ui/v2/GrillesArchiveScreen';
+import { GridsScreen } from '@/ui/grids/GridsScreen';
 import { longDateFr } from '@/ui/v2/dailyCalendarModel';
 import { HomeScreen } from '@/ui/home/HomeScreen';
 
@@ -87,7 +87,7 @@ function renderArchive(whoami: WhoAmIResult) {
     getParentRoute: () => root,
     path: '/',
     component: () => (
-      <GrillesArchiveScreen puzzleRepository={repo} soloEntriesStore={store} onglet="quotidiennes" onOngletChange={() => {}} />
+      <GridsScreen view="calendrier" lists={{ puzzleRepository: repo, soloEntriesStore: store }} />
     ),
   });
   const play = createRoute({ getParentRoute: () => root, path: '/play', component: () => <div>play</div> });
@@ -126,51 +126,51 @@ afterEach(() => {
 });
 
 describe('archive paywall markers (ADR-0080 W5a)', () => {
-  it('shows no lock, no banner for a subscriber', async () => {
+  it('shows no lock, no offer for a subscriber', async () => {
     renderArchive(SUBSCRIBER);
 
     // Wait for the subscriber state to settle: the old-unstarted day is a normal link, not a lock.
-    await screen.findByRole('link', { name: `Commencer — ${longDateFr(OLD)}` });
-    await waitFor(() => expect(screen.queryByRole('button', { name: /réservée à l’abonnement/i })).toBeNull());
-    expect(screen.queryByText('Débloque toutes les grilles')).toBeNull();
+    await screen.findByRole('link', { name: `${longDateFr(OLD)} — à jouer` });
+    await waitFor(() => expect(screen.queryByRole('button', { name: /réservée aux abonnés/i })).toBeNull());
+    expect(screen.queryByText(/^Les grilles d’avant le/)).toBeNull();
   });
 
-  it('locks the old, unstarted day and shows the banner for a free player without billing:subscribe', async () => {
+  it('locks the old, unstarted day and shows the offer for a free player without billing:subscribe', async () => {
     renderArchive(FREE);
 
     expect(
-      await screen.findByRole('button', { name: `Grille réservée à l’abonnement — ${longDateFr(OLD)}` }),
+      await screen.findByRole('button', { name: `${longDateFr(OLD)} — réservée aux abonnés` }),
     ).toBeTruthy();
-    expect(screen.getByText('Débloque toutes les grilles')).toBeTruthy();
+    expect(screen.getByText(/^Les grilles d’avant le/)).toBeTruthy();
   });
 
   it('locks only the old, unstarted day for a subscribe-eligible player', async () => {
     renderArchive(CAN_SUBSCRIBE);
 
     // The lock lands on OLD (old + unstarted), not the recent or the already-started day.
-    const locked = await screen.findByRole('button', { name: `Grille réservée à l’abonnement — ${longDateFr(OLD)}` });
+    const locked = await screen.findByRole('button', { name: `${longDateFr(OLD)} — réservée aux abonnés` });
     expect(locked).toBeTruthy();
 
     // Exactly one lock; the recent day and the old-but-started day stay playable.
-    expect(screen.getAllByRole('button', { name: /réservée à l’abonnement/i })).toHaveLength(1);
-    expect(screen.getByRole('link', { name: `Commencer — ${longDateFr(RECENT)}` })).toBeTruthy();
-    expect(screen.getByRole('link', { name: new RegExp(`^Reprendre — ${longDateFr(OLD_STARTED)}`) })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /réservée aux abonnés/i })).toHaveLength(1);
+    expect(screen.getByRole('link', { name: `${longDateFr(RECENT)} — à jouer` })).toBeTruthy();
+    expect(screen.getByRole('link', { name: new RegExp(`^${longDateFr(OLD_STARTED)}.* — commencée`) })).toBeTruthy();
   });
 
-  it('shows the upsell banner only for a subscribe-eligible player', async () => {
+  it('shows the upsell offer only for a subscribe-eligible player', async () => {
     const { unmount } = renderArchive(CAN_SUBSCRIBE);
-    expect(await screen.findByText('Débloque toutes les grilles')).toBeTruthy();
+    expect(await screen.findByText(/^Les grilles d’avant le/)).toBeTruthy();
     unmount();
 
     renderArchive(SUBSCRIBER);
-    await screen.findByRole('link', { name: `Commencer — ${longDateFr(RECENT)}` });
-    await waitFor(() => expect(screen.queryByText('Débloque toutes les grilles')).toBeNull());
+    await screen.findByRole('link', { name: `${longDateFr(RECENT)} — à jouer` });
+    await waitFor(() => expect(screen.queryByText(/^Les grilles d’avant le/)).toBeNull());
   });
 
   it('opens the gating sheet instead of navigating when a locked grid is tapped', async () => {
     const { router } = renderArchive(CAN_SUBSCRIBE);
 
-    const locked = await screen.findByRole('button', { name: /réservée à l’abonnement/i });
+    const locked = await screen.findByRole('button', { name: /réservée aux abonnés/i });
     fireEvent.click(locked);
 
     const dialog = await screen.findByRole('dialog');
@@ -181,7 +181,7 @@ describe('archive paywall markers (ADR-0080 W5a)', () => {
 
   it('links the sheet CTA to the offer page', async () => {
     renderArchive(CAN_SUBSCRIBE);
-    fireEvent.click(await screen.findByRole('button', { name: /réservée à l’abonnement/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /réservée aux abonnés/i }));
 
     const dialog = await screen.findByRole('dialog');
     const cta = within(dialog).getByRole('link', { name: /Voir l’abonnement/i });

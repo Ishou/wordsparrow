@@ -35,32 +35,14 @@ const nestScene = (
   </svg>
 );
 
-// Copy depends on which view is empty: an empty archive vs a view with nothing to resume.
-const COPY: Record<'new' | 'progress', { readonly title: string; readonly body: string }> = {
-  new: { title: t('v2.grilles.empty.new.title'), body: t('v2.grilles.empty.new.body') },
-  progress: { title: t('v2.grilles.empty.progress.title'), body: t('v2.grilles.empty.progress.body') },
-};
-
-export function GrillesEmptyState({ onPlay, filter = 'new' }: { readonly onPlay: () => void; readonly filter?: 'new' | 'progress' }) {
-  const copy = COPY[filter];
+/** The /grilles/a-finir page when nothing is started. */
+export function GrillesEmptyState({ onPlay }: { readonly onPlay: () => void }) {
   return (
     <SparrowState
       scene={nestScene}
-      title={copy.title}
-      body={copy.body}
+      title={t('v2.grilles.empty.progress.title')}
+      body={t('v2.grilles.empty.progress.body')}
       cta={{ label: t('v2.grilles.empty.cta'), onClick: onPlay }}
-      as="p"
-    />
-  );
-}
-
-export function LobbiesEmptyState({ onCreate }: { readonly onCreate: () => void }) {
-  return (
-    <SparrowState
-      scene={nestScene}
-      title={t('v2.grilles.lobbiesEmpty.title')}
-      body={t('v2.grilles.lobbiesEmpty.body')}
-      cta={{ label: t('v2.grilles.lobbiesEmpty.cta'), onClick: onCreate }}
       as="p"
     />
   );
