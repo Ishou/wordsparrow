@@ -331,6 +331,13 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * @description 256 random bits in lowercase hex, generated client-side with the
+         *     session id and persisted beside it. Mirrors `SessionSecret` in
+         *     `game/api/asyncapi.yaml`; keep in sync.
+         * @example 0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f
+         */
+        SessionSecret: string;
+        /**
          * @description 8-char base58 nanoid (URL-safe; no `0`, `O`, `I`, `l`). Documented
          *     exception to ADR-0003 §6's UUID v7 default per ADR-0020 — lobbies
          *     embed their id in human-shareable URLs, where 36-char UUIDs are
@@ -865,7 +872,21 @@ export interface components {
             instance?: string;
         };
     };
-    responses: never;
+    responses: {
+        /**
+         * @description The session has a secret and the request carries another one, or none.
+         *     RFC 7807; `type` is
+         *     `https://bliss.example/errors/session-secret-mismatch`.
+         */
+        SessionSecretMismatch: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+    };
     parameters: {
         /** @description 8-char base58 nanoid identifying the lobby (ADR-0020). */
         LobbyIdPath: components["schemas"]["LobbyId"];
@@ -875,6 +896,13 @@ export interface components {
          *     surface; non-UUID input is rejected with a 400 RFC 7807 problem.
          */
         SessionIdPath: components["schemas"]["SessionId"];
+        /**
+         * @description Secret of the anonymous session named by the request. The first one
+         *     received for a session is remembered as a SHA-256 hash; later requests
+         *     for that session must carry the same one. Never sent in a URL, never
+         *     returned. Optional while clients adopt it.
+         */
+        SessionSecretHeader: components["schemas"]["SessionSecret"];
     };
     requestBodies: never;
     headers: never;
@@ -1284,7 +1312,15 @@ export interface operations {
     listLobbiesForSession: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description Secret of the anonymous session named by the request. The first one
+                 *     received for a session is remembered as a SHA-256 hash; later requests
+                 *     for that session must carry the same one. Never sent in a URL, never
+                 *     returned. Optional while clients adopt it.
+                 */
+                "X-Session-Secret"?: components["parameters"]["SessionSecretHeader"];
+            };
             path: {
                 /**
                  * @description UUID v7 identifying the calling player's anonymous session.
@@ -1322,12 +1358,21 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            403: components["responses"]["SessionSecretMismatch"];
         };
     };
     deleteSession: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description Secret of the anonymous session named by the request. The first one
+                 *     received for a session is remembered as a SHA-256 hash; later requests
+                 *     for that session must carry the same one. Never sent in a URL, never
+                 *     returned. Optional while clients adopt it.
+                 */
+                "X-Session-Secret"?: components["parameters"]["SessionSecretHeader"];
+            };
             path: {
                 /**
                  * @description UUID v7 identifying the calling player's anonymous session.
@@ -1364,6 +1409,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            403: components["responses"]["SessionSecretMismatch"];
         };
     };
     listLobbiesForUser: {
@@ -1402,7 +1448,15 @@ export interface operations {
     rebindLobbySessions: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description Secret of the anonymous session named by the request. The first one
+                 *     received for a session is remembered as a SHA-256 hash; later requests
+                 *     for that session must carry the same one. Never sent in a URL, never
+                 *     returned. Optional while clients adopt it.
+                 */
+                "X-Session-Secret"?: components["parameters"]["SessionSecretHeader"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -1442,6 +1496,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            403: components["responses"]["SessionSecretMismatch"];
         };
     };
     unbindLobbySessions: {

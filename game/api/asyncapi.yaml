@@ -175,6 +175,17 @@ components:
       format: uuid
       description: UUID v7 string per ADR-0003 §6. Generated client-side on first visit and persisted in `localStorage`.
       example: 0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b
+    SessionSecret:
+      type: string
+      pattern: '^[0-9a-f]{64}$'
+      description: |
+        Secret of an anonymous session: 256 random bits in lowercase hex,
+        generated client-side with the session id and persisted beside it.
+        The first one received for a session is remembered as a SHA-256 hash;
+        a later frame that names the session without it is rejected with
+        `session-secret-mismatch`. Never broadcast. Optional while clients
+        adopt it. Mirrors `SessionSecret` in `game/api/openapi.yaml`; keep in sync.
+      example: '0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f'
     PlayerId:
       type: string
       format: uuid
@@ -431,6 +442,7 @@ components:
             field, so a refresh / tab-recovery flow does not need to
             re-supply it.
           example: A2B3C4
+        sessionSecret: { $ref: '#/components/schemas/SessionSecret' }
       example: { type: joinLobby, sessionId: 0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b, pseudonym: Joueur 1234, code: A2B3C4 }
     RenameSelfPayload:
       type: object
@@ -797,6 +809,7 @@ components:
             `https://bliss.example/errors/player-not-in-lobby`,
             `https://bliss.example/errors/wrong-code` (ADR-0027 — new joiner
               missing / mismatched the lobby's code; reconnects bypass),
+            `https://bliss.example/errors/session-secret-mismatch`,
             `https://bliss.example/errors/invalid-argument`,
             `https://bliss.example/errors/protocol` (generic protocol violations).
           example: 'https://bliss.example/errors/lobby-full'
