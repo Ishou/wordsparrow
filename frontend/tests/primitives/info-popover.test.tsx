@@ -138,7 +138,7 @@ describe('InfoPopover', () => {
     }
   });
 
-  it('touch: a tap on a disabled button says why, except while its own work is pending', async () => {
+  it('touch: a tap on a disabled button says why, except while it is busy', async () => {
     const original = window.matchMedia;
     window.matchMedia = ((q: string) => ({
       matches: true, media: q, onchange: null,
@@ -146,8 +146,8 @@ describe('InfoPopover', () => {
       addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(),
     })) as unknown as typeof window.matchMedia;
     try {
-      const button = (disabled: boolean) => (
-        <InfoPopover info="Connecte-toi pour vérifier" onActivate={() => {}} disabled={disabled}>
+      const button = (disabled: boolean, busy = false) => (
+        <InfoPopover info="Connecte-toi pour vérifier" onActivate={() => {}} disabled={disabled} busy={busy}>
           <button type="button">Vérifier</button>
         </InfoPopover>
       );
@@ -155,10 +155,9 @@ describe('InfoPopover', () => {
       const trigger = screen.getByRole('button', { name: 'Vérifier' });
       const content = () => document.querySelector('[data-scope="popover"][data-part="content"]');
       fireEvent.click(trigger);
-      rerender(button(true));
+      rerender(button(true, true));
       fireEvent.click(trigger);
       expect(content()).toHaveAttribute('data-state', 'closed');
-      rerender(button(false));
       rerender(button(true));
       fireEvent.click(trigger);
       await waitFor(() => expect(content()).toHaveAttribute('data-state', 'open'));

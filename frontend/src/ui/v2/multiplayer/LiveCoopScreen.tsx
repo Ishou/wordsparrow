@@ -34,7 +34,7 @@ import { useIsDesktop } from '@/ui/lib/useIsDesktop';
 
 const GUTTER = '14px';
 // ADR-0098 §6: claim affordance for an ownerless game, non-invasive banner.
-const claimBanner = css({ pointerEvents: 'none', position: 'absolute', top: '64px', left: 0, right: 0, zIndex: 5, display: 'flex', justifyContent: 'center', paddingInline: GUTTER, lg: { top: '14px' } });
+const claimBanner = css({ '@media (pointer: coarse)': { pointerEvents: 'none' }, position: 'absolute', top: '64px', left: 0, right: 0, zIndex: 5, display: 'flex', justifyContent: 'center', paddingInline: GUTTER, lg: { top: '14px' } });
 const claimPill = css({ display: 'inline-flex', alignItems: 'center', gap: '10px', bg: 'ws.card', border: '0.5px solid token(colors.ws.glassBorder)', borderRadius: '999px', padding: '6px 8px 6px 14px', boxShadow: '0 2px 12px rgba(33,75,64,0.16)', fontFamily: 'wsUi', fontSize: '13px', fontWeight: 'bold', color: 'ws.jadeInk' });
 const claimBtn = cx(touchRoom, css({ '--under': '12px', pointerEvents: 'auto', display: 'inline-flex', alignItems: 'center', gap: '6px', border: 'none', borderRadius: '999px', bg: 'ws.jadeInk', color: 'ws.onJadeInk', fontFamily: 'wsUi', fontWeight: 'black', fontSize: '13px', padding: '7px 14px', cursor: 'pointer', _disabled: { opacity: 0.6, cursor: 'default' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' } }));
 // On a computer the arrows and shadows of the last cells need a little room past the page's margin.

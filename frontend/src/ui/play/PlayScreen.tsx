@@ -449,6 +449,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
       info={assistGate ? assistGate.title : t('play.verify.info')}
       onActivate={requestVerify}
       disabled={assistGate != null || verification.pending || validation.pending}
+      busy={verification.pending || validation.pending}
       cooling={(secondsToVerify ?? 0) > 0}
       cooldown={{
         visible: secondsToVerify !== null,
@@ -466,6 +467,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
       info={assistGate ? assistGate.title : t('play.hint.info')}
       onActivate={requestHint}
       disabled={assistGate != null || hint.pending || validation.pending}
+      busy={hint.pending || validation.pending}
       cooling={hint.exhausted && (hint.secondsUntilNextHint ?? 0) > 0}
       cooldown={{
         visible: hint.hintsRemaining < puzzle.hintsAllowed && hint.secondsUntilNextHint !== null,

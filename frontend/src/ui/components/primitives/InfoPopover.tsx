@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactElement } from 'react';
-import { cloneElement, useEffect, useId, useRef, useState } from 'react';
+import { cloneElement, useId, useState } from 'react';
 import { Tooltip } from '@ark-ui/react/tooltip';
 import { Popover } from '@ark-ui/react/popover';
 import { Portal } from '@ark-ui/react/portal';
@@ -39,6 +39,8 @@ export interface InfoPopoverProps {
   readonly onActivate: () => void;
   readonly children: ReactElement;
   readonly disabled?: boolean;
+  /** Disabled for a moment only, by work under way: there is no reason to give. */
+  readonly busy?: boolean;
   readonly longPressMs?: number;
 }
 
@@ -47,6 +49,7 @@ export function InfoPopover({
   onActivate,
   children,
   disabled = false,
+  busy = false,
   longPressMs = 500,
 }: InfoPopoverProps) {
   const touch = useTouchPrimary();
@@ -59,20 +62,13 @@ export function InfoPopover({
     delayMs: longPressMs,
   });
 
-  // Disabled by its own work, the button needs no reason: a second tap is only haste.
-  const working = useRef(false);
-  useEffect(() => {
-    if (!disabled) working.current = false;
-  }, [disabled]);
-
   const handleClick = () => {
     const longPressJustFired = longPress.consumeSuppression();
     if (longPressJustFired) return;
     if (disabled) {
-      if (touch && !working.current) setOpen(true);
+      if (touch && !busy) setOpen(true);
       return;
     }
-    working.current = true;
     onActivate();
   };
 

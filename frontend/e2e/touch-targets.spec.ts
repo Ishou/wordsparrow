@@ -1,10 +1,10 @@
-// A finger lands beside what it aims at: everything that can be pressed answers over 44 px, and no two rooms run into each other (ADR-0129).
+// A finger lands beside what it aims at: everything that can be pressed answers over 44 px, and no two rooms run into each other (ADR-0129 §8).
 import { expect, test, type Page } from '@playwright/test';
 
 import { PERSONAS, type Persona } from '../personas/personas';
 import { become } from '../personas/seed';
 import { startMultiplayerGame } from './lib/multiHelpers';
-import { openGrid, settled, tapCell, wordStart } from './lib/play';
+import { ANSWERS, GRID_ID, openGrid, settled, tapCell, wordStart } from './lib/play';
 import { touchZones } from './lib/touch';
 
 const ROUTES = [
@@ -68,6 +68,19 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 640 }
       }
       await page.getByRole('button', { name: 'Options de la grille' }).tap();
       await expect(page.getByRole('dialog')).toBeVisible();
+      await settled(page);
+      await expectRoom(page);
+    });
+
+    test('a finished grid', async ({ page }) => {
+      await become(page, PERSONAS.subscriber, 'apresMidi');
+      await page.addInitScript(
+        ([grid, letters, cells]) => localStorage.setItem(`bliss.solo.grid.${localStorage.getItem('bliss.session.id')}.${grid}`, JSON.stringify({ e: letters, k: cells, s: 300 })),
+        [GRID_ID, ANSWERS.flatMap(({ row, col, letter }) => [row, col, letter]), ANSWERS.flatMap(({ row, col }) => [row, col])] as const,
+      );
+      await page.goto('/play');
+      await expect(page.getByRole('heading', { name: 'Ta grille a fleuri' })).toBeVisible();
+      await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
       await settled(page);
       await expectRoom(page);
     });
