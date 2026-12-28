@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ArrowDirection, Cell, DefinitionCell, DefinitionClue, LetterCell, Position, Puzzle } from '@/domain';
 import { useAnnouncer } from '@/ui/components/a11y/Announcer';
 import { t } from '@/ui/i18n';
+import { leaveGrid } from './leaveGrid';
 import { wordRange } from './wordRange';
 
 // 'across' === ArrowDirection 'right'; 'down' === 'down'.
@@ -851,6 +852,12 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
       if (k === 'Tab' || k === 'Enter') {
         event.preventDefault();
         cycleClue(event.shiftKey ? -1 : 1);
+        return;
+      }
+      // Tab never leaves the grid, so Escape is the way out (WCAG 2.1.2).
+      if (k === 'Escape') {
+        event.preventDefault();
+        leaveGrid();
         return;
       }
       if (!f) return;

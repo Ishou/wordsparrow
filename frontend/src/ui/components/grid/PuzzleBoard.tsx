@@ -2,6 +2,7 @@ import {
   forwardRef,
   useCallback,
   useEffect,
+  useId,
   useImperativeHandle,
   useMemo,
   useRef,
@@ -14,6 +15,7 @@ import type { Cell as DomainCell, Position, Puzzle } from '@/domain';
 import { Cell, DefCell, type CellState } from '@/design-system';
 import { seatColorVars } from '@/ui/lib/playerColor';
 import { type CellHighlight, type GridNavigation } from './useGridNavigation';
+import { t } from '@/ui/i18n';
 import { GRID_INPUT_GUARDS } from './gridInputGuards';
 import { useTouchPrimary } from '@/ui/components/keyboard/useTouchPrimary';
 import { solvePulseCellDelaysMs } from '@/application/grid/solvePulse';
@@ -22,6 +24,7 @@ import { PanZoom, type PanZoomHandle } from '@/ui/play/PanZoom';
 import { SeparatorOverlay } from './SeparatorOverlay';
 
 const boardWrap = css({ position: 'relative', width: 'max-content' });
+const srOnly = css({ srOnly: true });
 const boardGrid = css({ display: 'grid', position: 'relative', zIndex: 1 });
 const spacer = css({ borderRadius: '9px' });
 
@@ -220,6 +223,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
 ) {
   const pzRef = useRef<PanZoomHandle>(null);
   const touchPrimary = useTouchPrimary();
+  const keysId = useId();
 
   const BOARD_W = puzzle.width * CELL + (puzzle.width - 1) * GAP;
   const BOARD_H = puzzle.height * CELL + (puzzle.height - 1) * GAP;
@@ -326,7 +330,8 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
       edgeFade={edgeFade}
       onWholeChange={onWholeChange}
     >
-      <div className={boardWrap}>
+      <div className={boardWrap} role="group" aria-label={t('grid.aria.label')} aria-describedby={keysId}>
+        <span id={keysId} className={srOnly}>{t('grid.aria.keys')}</span>
         <div className={boardGrid} style={{ gridTemplateColumns: `repeat(${puzzle.width}, ${CELL}px)`, gridAutoRows: `${CELL}px`, gap: `${GAP}px` }}>
           {Array.from({ length: puzzle.height * puzzle.width }, (_, i) => {
             const row = Math.floor(i / puzzle.width);
