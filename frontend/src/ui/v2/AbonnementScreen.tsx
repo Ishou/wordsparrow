@@ -122,6 +122,7 @@ export function AbonnementOffer({ client }: { readonly client: BillingClient }) 
           </section>
           <div className={bird}><Bird width={130} /></div>
         </div>
+        <ReceiptsSection client={client} onlyIfAny />
       </div>
       <OrderSheet open={sheet === 'order'} cadence={cadence} pending={pending} error={actionError} onPay={() => void pay()} onClose={() => { if (!pending) setSheet(null); }} />
       <SignInSheet open={sheet === 'signIn'} authClient={authClient} onClose={() => setSheet(null)} title={t('v2.abonnement.signIn.title')} description={t('v2.abonnement.signIn.text')} />

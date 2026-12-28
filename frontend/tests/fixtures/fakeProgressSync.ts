@@ -16,6 +16,7 @@ export function fakeProgressSync(sync: ProgressSyncService['sync'] = async () =>
       return () => listeners.delete(listener);
     },
     getRevision: () => revision,
+    hasCaughtUp: vi.fn<ProgressSyncService['hasCaughtUp']>(() => true),
     getLastChange: (puzzleId: string) => lastChangeByPuzzle.get(puzzleId),
     announce: (changes: ReadonlyArray<GridChange> = []) => {
       revision += 1;
