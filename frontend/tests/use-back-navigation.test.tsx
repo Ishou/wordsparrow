@@ -10,6 +10,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { useBackNavigation } from '@/ui/lib/useBackNavigation';
 import { BackHeader } from '@/ui/v2/BackHeader';
+import { BackLink } from '@/ui/v2/BackLink';
 
 function BackControl() {
   const onBack = useBackNavigation();
@@ -57,6 +58,22 @@ describe('useBackNavigation', () => {
     fireEvent.click(await screen.findByRole('link', { name: 'Retour' }));
 
     expect(await screen.findByRole('heading', { name: 'reglages' })).toBeTruthy();
+  });
+
+  it('climbs from a cold entry to the home, without a loop between the two pages', async () => {
+    const rootRoute = createRootRoute();
+    const page = (path: string, to: string) => createRoute({ getParentRoute: () => rootRoute, path, component: () => <><h1>{path}</h1><BackLink to={to}>Retour</BackLink></> });
+    const router = createRouter({
+      routeTree: rootRoute.addChildren([page('/abonnement', '/reglages'), page('/reglages', '/'), createRoute({ getParentRoute: () => rootRoute, path: '/', component: () => <h1>accueil</h1> })]),
+      history: createMemoryHistory({ initialEntries: ['/abonnement'] }),
+    });
+    render(<RouterProvider router={router} />);
+
+    fireEvent.click(await screen.findByRole('link', { name: 'Retour' }));
+    await screen.findByRole('heading', { name: '/reglages' });
+    fireEvent.click(screen.getByRole('link', { name: 'Retour' }));
+
+    expect(await screen.findByRole('heading', { name: 'accueil' })).toBeTruthy();
   });
 
   it('returns to the previous page when the player navigated there in-app', async () => {
