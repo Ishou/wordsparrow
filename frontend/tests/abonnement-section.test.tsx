@@ -124,7 +124,7 @@ describe('AbonnementSection états', () => {
 
     expect(await screen.findByText('Accès complet')).toBeInTheDocument();
     expect(screen.getByText('Paiement en attente')).toBeInTheDocument();
-    expect(screen.getByText(/ton dernier prélèvement a échoué/)).toBeInTheDocument();
+    expect(screen.getByText(/Ton dernier prélèvement a échoué/)).toBeInTheDocument();
     expect(screen.getByText(/on réessaie\s+automatiquement/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'contact@wordsparrow.io' }).getAttribute('href')).toBe('mailto:contact@wordsparrow.io');
     // never silently "Version gratuite" — a paying-but-failed customer keeps the subscriber framing.
