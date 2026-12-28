@@ -671,8 +671,9 @@ export interface components {
         /**
          * @description Compact view of a lobby for the "Mes parties" listing. Carries just
          *     enough to render a row in the Accueil card (label, code, grid size,
-         *     recency, puzzle progress) without paying the cost of the full
-         *     `Lobby` snapshot — the `game` payload is intentionally omitted. The
+         *     recency, puzzle progress, who is playing) without paying the cost of
+         *     the full `Lobby` snapshot — the `game` payload is intentionally
+         *     omitted. The
          *     frontend hydrates the full lobby through `GET /v1/lobbies/{lobbyId}`
          *     when the player clicks through. `title` is optional with the same
          *     wire semantics as `Lobby.title` (absent OR present, never `null`).
@@ -690,10 +691,9 @@ export interface components {
             gridConfig: components["schemas"]["GridConfig"];
             /**
              * @description Number of players currently holding a slot — the total roster
-             *     size, including players who are offline right now. Computed by
-             *     the adapter so the summary endpoint avoids loading the full
-             *     player list. Contrast with `connectedCount`, which counts only
-             *     the subset whose WebSocket session is live.
+             *     size, including players who are offline right now. Contrast with
+             *     `connectedCount`, which counts only the subset whose WebSocket
+             *     session is live.
              * @example 3
              */
             playerCount: number;
@@ -718,6 +718,32 @@ export interface components {
              * @example Mardi soir
              */
             title?: string;
+            /**
+             * @description Players currently holding a slot, the caller included, in join
+             *     order (same order as `Lobby.players`). Optional so that older
+             *     servers stay compatible: absent means unknown, not empty.
+             */
+            players?: components["schemas"]["LobbySummaryPlayer"][];
+            /**
+             * @description True when the caller currently owns the lobby: the session of
+             *     `listLobbiesForSession`, the account of `listLobbiesForUser`.
+             *     Optional; absent means unknown.
+             * @example true
+             */
+            owned?: boolean;
+        };
+        /**
+         * @description A player as named in a `LobbySummary` row. Carries no session, player
+         *     or user id on purpose; the full `Player` is in the lobby snapshot.
+         */
+        LobbySummaryPlayer: {
+            pseudonym: components["schemas"]["Pseudonym"];
+            /**
+             * @description True for the caller's own seat. No entry is marked when the
+             *     caller owns the lobby but no longer holds a seat in it.
+             * @example false
+             */
+            self: boolean;
         };
         /**
          * @description Puzzle progress projection for a lobby's `GameSession`. `solvedCells`
