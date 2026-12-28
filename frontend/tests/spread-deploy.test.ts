@@ -62,6 +62,13 @@ describe('a deploy that spreads server by server', () => {
     for (const dir of [live, next]) expect(readdirSync(join(dir, 'assets/fonts')).sort()).toEqual(['a-1.woff2', 'a-2.woff2']);
   });
 
+  it('creates a subfolder the destination has never seen before', () => {
+    const live = site('live', ['a-1.css']);
+    const next = site('next', ['a-2.css', 'fonts/a-2.woff2']);
+    addNewAssets(live, next);
+    expect(readdirSync(join(live, 'assets/fonts'))).toEqual(['a-2.woff2']);
+  });
+
   it('keeps its own list out of both published sites', () => {
     const live = site('live', ['a-1.css']);
     const next = site('next', ['a-2.css']);

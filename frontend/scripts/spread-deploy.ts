@@ -1,7 +1,7 @@
 // Deploy-time step: `first` adds the new assets to the live site, `then` adds the replaced ones to the new site, so either page finds its files (ADR-0090).
 
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 
 export const KEPT_DAYS = 3;
 const KEPT_LIST = 'replaced-assets.json';
@@ -17,8 +17,11 @@ const assetsOf = (site: string): string[] =>
 const keepListPrivate = (site: string): void => writeFileSync(join(site, '.assetsignore'), `${KEPT_LIST}\n`);
 
 function copyAssets(names: ReadonlyArray<string>, from: string, to: string): void {
-  mkdirSync(join(to, 'assets'), { recursive: true });
-  for (const name of names) cpSync(join(from, 'assets', name), join(to, 'assets', name));
+  for (const name of names) {
+    const dest = join(to, 'assets', name);
+    mkdirSync(dirname(dest), { recursive: true });
+    cpSync(join(from, 'assets', name), dest);
+  }
 }
 
 const missingFrom = (site: string, names: ReadonlyArray<string>): string[] => {
