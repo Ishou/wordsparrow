@@ -32,7 +32,7 @@ const wideColumn = css({ lg: { maxWidth: '1088px', paddingInline: '24px' } });
 // On a computer the title of a wide page goes under the logo, out of the bar; on a phone the bar shows it.
 const wideTitle = css({ srOnly: true, lg: { srOnly: false, '& > h1': { margin: '-10px 0 24px -0.04em', fontSize: '36px' } } });
 const phoneOnly = css({ lg: { display: 'none' } });
-const brand = css({ display: 'none', lg: { display: 'inline-flex', alignItems: 'center', minHeight: '44px', borderRadius: '12px', textDecoration: 'none' } });
+const brand = css({ display: 'none', lg: { display: 'inline-flex', alignItems: 'center', minHeight: '44px', marginLeft: '-8px', paddingInline: '8px 13px', borderRadius: '22px', textDecoration: 'none' } });
 const heading = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '29px', fontWeight: 'semibold', lineHeight: '1.12', color: 'ws.skyText' });
 
 const STARS = [['38%', 14, 1.4], ['59%', 9, 2], ['67%', 30, 1.4], ['73%', 64, 2], ['49%', 71, 1.4], ['95%', 24, 1.4], ['4%', 90, 1.4]] as const;

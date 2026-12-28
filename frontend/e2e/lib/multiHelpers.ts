@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 export interface StartMultiplayerOptions {
-  /** Stop after the salon is hydrated; do not click "Jouer". */
+  /** Stop after the salon is hydrated; do not start the game. */
   readonly stopBeforeStart?: boolean;
 }
 
@@ -10,15 +10,11 @@ export async function startMultiplayerGame(
   page: Page,
   options: StartMultiplayerOptions = {},
 ): Promise<void> {
-  // Pre-seed the tour-seen flag so the solo tour backdrop never blocks pointer events.
-  await page.addInitScript(() => {
-    window.localStorage.setItem('wordsparrow.tour.seen', 'true');
-  });
   await page.goto('/grilles/multijoueur');
   await page.getByRole('button', { name: 'Nouvelle partie' }).click();
   await page.waitForURL(/\/lobby\/[^/]+$/);
 
-  const startBtn = page.getByRole('button', { name: 'Jouer' });
+  const startBtn = page.getByRole('button', { name: /^(Jouer|Lancer la partie)$/ });
   await expect(startBtn).toBeEnabled({ timeout: 10_000 });
 
   if (options.stopBeforeStart) return;

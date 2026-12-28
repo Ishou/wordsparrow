@@ -77,9 +77,10 @@ export function formatReport(summary: readonly AxeViolationSummary[]): string {
  * policy. Use after the page has reached the state being audited (DOM
  * settled, fonts loaded, animations idle).
  */
-export async function runAxe(page: Page, label: string): Promise<void> {
+export async function runAxe(page: Page, label: string, skippedRules: readonly string[] = []): Promise<void> {
   const results = await new AxeBuilder({ page })
     .withTags(WCAG_TAGS as unknown as string[])
+    .disableRules([...skippedRules])
     .analyze();
 
   const summary = summarise(results.violations);
