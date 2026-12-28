@@ -16,6 +16,7 @@ import com.bliss.billing.application.usecases.ExpireLapsedCancellations
 import com.bliss.billing.application.usecases.LegalEmailNotifier
 import com.bliss.billing.application.usecases.NoOpContractConfirmationNotifier
 import com.bliss.billing.application.usecases.ReconcileSubscriptions
+import com.bliss.billing.application.usecases.RestoreMissingPeriodEnds
 import com.bliss.billing.application.usecases.SendRenewalNotices
 import com.bliss.billing.application.usecases.SubscriberEmailResolver
 import com.bliss.billing.domain.Cadence
@@ -264,6 +265,7 @@ internal fun sendRenewalNoticesAndExit(
     window: ChatelWindow,
 ): Int =
     runBlocking {
+        RestoreMissingPeriodEnds(repository, provider).execute()
         val summary = SendRenewalNotices(repository, provider, notifier, ledger, clock, window).execute()
         log.info(
             "event=billing_renewal_notices_done annual_in_window={} notices_sent={} already_notified={}",

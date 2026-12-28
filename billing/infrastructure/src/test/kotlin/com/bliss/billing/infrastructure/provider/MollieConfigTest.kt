@@ -1,6 +1,8 @@
 package com.bliss.billing.infrastructure.provider
 
+import assertk.assertFailure
 import assertk.assertThat
+import assertk.assertions.hasClass
 import assertk.assertions.isEqualTo
 import com.bliss.billing.domain.Cadence
 import org.junit.jupiter.api.AfterEach
@@ -68,6 +70,14 @@ class MollieConfigTest {
         val config = MollieConfig.fromEnv()
         assertThat(config.startOffsetFor(Cadence.MONTHLY)).isEqualTo(Period.ofMonths(1))
         assertThat(config.startOffsetFor(Cadence.YEARLY)).isEqualTo(Period.ofMonths(12))
+    }
+
+    @Test
+    fun `an interval that never moves forward is refused`() {
+        listOf("0 month", "-1 month").forEach { interval ->
+            System.setProperty("BILLING_MONTHLY_INTERVAL", interval)
+            assertFailure { MollieConfig.fromEnv().startOffsetFor(Cadence.MONTHLY) }.hasClass(IllegalArgumentException::class)
+        }
     }
 
     @Test

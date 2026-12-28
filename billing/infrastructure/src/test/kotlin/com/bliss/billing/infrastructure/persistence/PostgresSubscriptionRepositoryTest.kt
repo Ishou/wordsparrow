@@ -234,4 +234,18 @@ class PostgresSubscriptionRepositoryTest {
                 }
         }
     }
+
+    @Test
+    fun `fillMissingPeriodEnd writes only a missing date on the same subscription`() =
+        runTest {
+            val missing = sub(end = null)
+            repo.save(missing)
+            val dated = missing.copy(periodEnd = periodEnd)
+
+            assertThat(repo.fillMissingPeriodEnd(dated.copy(externalRef = "sub_other"))).isEqualTo(false)
+            assertThat(repo.fillMissingPeriodEnd(dated.copy(status = SubscriptionStatus.EXPIRED))).isEqualTo(true)
+            assertThat(repo.fillMissingPeriodEnd(dated.copy(periodEnd = now))).isEqualTo(false)
+
+            assertThat(repo.findByUserId(missing.userId)).isEqualTo(dated)
+        }
 }
