@@ -1,9 +1,10 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Popover } from '@ark-ui/react/popover';
 import { Portal } from '@ark-ui/react/portal';
-import { DotsThree, Question, SpeakerHigh } from '@phosphor-icons/react';
+import { DotsThree, Flag, Question, SpeakerHigh } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import type { SoundStore } from '@/application/session/SoundStore';
+import { useLastCell } from '@/ui/components/grid/useLastCell';
 import { focusable } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
 import { roundButton } from '@/ui/page/pageStyles';
@@ -14,16 +15,17 @@ const panel = css({ width: '250px', padding: '4px 16px', borderRadius: '22px', b
 const rows = css({ listStyle: 'none', margin: 0, padding: 0, '& > :not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' } });
 
 /** What a player reaches for now and then; closing it gives the grid its cursor back. */
-export function GameMenu({ soundStore }: { readonly soundStore?: SoundStore }) {
+export function GameMenu({ soundStore, onReport }: { readonly soundStore?: SoundStore; readonly onReport?: () => void }) {
+  const [open, setOpen] = useState(false);
+  const lastCell = useLastCell();
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const cellRef = useRef<HTMLElement | null>(null);
-  const noteCell = () => {
-    const active = document.activeElement;
-    cellRef.current = active instanceof HTMLElement && active.dataset.cellKind ? active : null;
+  const report = () => {
+    setOpen(false);
+    onReport?.();
   };
   return (
-    <Popover.Root modal lazyMount unmountOnExit positioning={{ placement: 'bottom-end', gutter: 6 }} finalFocusEl={() => cellRef.current ?? triggerRef.current}>
-      <Popover.Trigger ref={triggerRef} type="button" className={cx(roundButton, focusable)} aria-label={t('play.menu')} onPointerDown={noteCell} onKeyDown={noteCell}>
+    <Popover.Root open={open} onOpenChange={(d) => setOpen(d.open)} modal lazyMount unmountOnExit positioning={{ placement: 'bottom-end', gutter: 6 }} finalFocusEl={() => lastCell() ?? triggerRef.current}>
+      <Popover.Trigger ref={triggerRef} type="button" className={cx(roundButton, focusable)} aria-label={t('play.menu')}>
         <DotsThree size={24} weight="bold" aria-hidden="true" />
       </Popover.Trigger>
       <Portal>
@@ -31,6 +33,7 @@ export function GameMenu({ soundStore }: { readonly soundStore?: SoundStore }) {
           <Popover.Content className={panel} aria-label={t('play.menu')}>
             <ul className={rows}>
               {soundStore ? <li><SwitchRow icon={SpeakerHigh} tone="ciel" store={soundStore} label={t('v2.reglages.sound.label')} /></li> : null}
+              {onReport ? <SettingsRow icon={Flag} tone="rose" label={t('signalement.trigger')} sub={t('play.menu.report.sub')} onClick={report} chevron={false} /> : null}
               <SettingsRow icon={Question} tone="sable" label={t('play.menu.help')} to="/aide" chevron={false} />
             </ul>
           </Popover.Content>

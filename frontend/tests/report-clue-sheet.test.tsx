@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import {
   RouterProvider,
   createMemoryHistory,
@@ -6,9 +6,9 @@ import {
   createRoute,
   createRouter,
 } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ReportClueSheet } from '@/ui/components/grid/ReportClueSheet';
+import { ReportClueSheet, type ReportClueSheetProps } from '@/ui/components/grid/ReportClueSheet';
 import { Toast, ToastProvider } from '@/ui/components/primitives';
 import type { SurveyClient } from '@/application/survey';
 import { ReportRateLimitedError } from '@/application/survey';
@@ -42,32 +42,24 @@ function renderSheet(node: ReactNode) {
   return render(<RouterProvider router={router} />);
 }
 
-const flushDialog = async () => {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  });
-};
-
 const baseProps = {
   surface: 'solo' as const,
   clueText: 'félin domestique',
 };
 
+function Opened(props: Omit<ReportClueSheetProps, 'open' | 'onOpenChange'>) {
+  const [open, setOpen] = useState(true);
+  return <ReportClueSheet {...props} open={open} onOpenChange={setOpen} />;
+}
+
 describe('ReportClueSheet', () => {
   beforeEach(() => localStorage.clear());
 
-  it('exposes a report-clue trigger with an accessible name', async () => {
-    renderSheet(<ReportClueSheet {...baseProps} surveyClient={stubClient()} />);
-    const trigger = await screen.findByTestId('report-clue');
-    expect(trigger).toHaveAccessibleName('Signaler cette définition');
-  });
-
-  it('opens the sheet, lists the nine reasons, and submits the chosen reason + note', async () => {
+  it('lists the nine reasons, and submits the chosen reason + note', async () => {
     const submit = vi.fn().mockResolvedValue({ reportId: 'r-1' });
-    renderSheet(<ReportClueSheet {...baseProps} surveyClient={stubClient(submit)} puzzleId="p-1" />);
+    renderSheet(<Opened {...baseProps} surveyClient={stubClient(submit)} puzzleId="p-1" />);
 
-    fireEvent.click(await screen.findByTestId('report-clue'));
-    await flushDialog();
+    await screen.findByRole('dialog');
 
     expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'true');
     expect(screen.getAllByRole('radio')).toHaveLength(9);
@@ -90,9 +82,8 @@ describe('ReportClueSheet', () => {
 
   it('surfaces a distinct rate-limit toast when the client throws ReportRateLimitedError', async () => {
     const submit = vi.fn().mockRejectedValue(new ReportRateLimitedError());
-    renderSheet(<ReportClueSheet {...baseProps} surveyClient={stubClient(submit)} />);
-    fireEvent.click(await screen.findByTestId('report-clue'));
-    await flushDialog();
+    renderSheet(<Opened {...baseProps} surveyClient={stubClient(submit)} />);
+    await screen.findByRole('dialog');
     fireEvent.click(screen.getByRole('radio', { name: 'Trop facile' }));
     fireEvent.click(screen.getByRole('button', { name: 'Envoyer' }));
 
@@ -101,9 +92,8 @@ describe('ReportClueSheet', () => {
   });
 
   it('keeps submit disabled until a reason is chosen', async () => {
-    renderSheet(<ReportClueSheet {...baseProps} surveyClient={stubClient()} />);
-    fireEvent.click(await screen.findByTestId('report-clue'));
-    await flushDialog();
+    renderSheet(<Opened {...baseProps} surveyClient={stubClient()} />);
+    await screen.findByRole('dialog');
     expect(screen.getByRole('button', { name: 'Envoyer' })).toBeDisabled();
     fireEvent.click(screen.getByRole('radio', { name: 'Trop facile' }));
     expect(screen.getByRole('button', { name: 'Envoyer' })).toBeEnabled();
@@ -111,9 +101,8 @@ describe('ReportClueSheet', () => {
 
   it('never sends wordText — the server resolves the answer word (ADR-0111)', async () => {
     const submit = vi.fn().mockResolvedValue({ reportId: 'r-1' });
-    renderSheet(<ReportClueSheet {...baseProps} surveyClient={stubClient(submit)} puzzleId="p-2" />);
-    fireEvent.click(await screen.findByTestId('report-clue'));
-    await flushDialog();
+    renderSheet(<Opened {...baseProps} surveyClient={stubClient(submit)} puzzleId="p-2" />);
+    await screen.findByRole('dialog');
     fireEvent.click(screen.getByRole('radio', { name: 'La définition est choquante' }));
     expect(screen.getByRole('button', { name: 'Envoyer' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Envoyer' }));
@@ -130,16 +119,14 @@ describe('ReportClueSheet', () => {
   });
 
   it('links to the privacy page from the point-of-collection notice', async () => {
-    renderSheet(<ReportClueSheet {...baseProps} surveyClient={stubClient()} />);
-    fireEvent.click(await screen.findByTestId('report-clue'));
-    await flushDialog();
+    renderSheet(<Opened {...baseProps} surveyClient={stubClient()} />);
+    await screen.findByRole('dialog');
     expect(screen.getByRole('link', { name: 'en savoir plus' })).toHaveAttribute('href', '/confidentialite');
   });
 
   it('has no critical/serious axe violations while open', async () => {
-    renderSheet(<ReportClueSheet {...baseProps} surveyClient={stubClient()} />);
-    fireEvent.click(await screen.findByTestId('report-clue'));
-    await flushDialog();
+    renderSheet(<Opened {...baseProps} surveyClient={stubClient()} />);
+    await screen.findByRole('dialog');
     await expectAxeClean(screen.getByRole('dialog'));
   });
 });

@@ -52,10 +52,11 @@ export interface PlayHeaderProps {
   /** Present in a shared game that still has a free seat. */
   readonly onInvite?: () => void;
   readonly soundStore?: SoundStore;
+  readonly onReport?: () => void;
 }
 
 /** The way back, what is being played and how far it is, straight on the sky. */
-export function PlayHeader({ title, progress, time, onBack, onInvite, soundStore }: PlayHeaderProps) {
+export function PlayHeader({ title, progress, time, onBack, onInvite, soundStore, onReport }: PlayHeaderProps) {
   const isDesktop = useIsDesktop();
   return (
     <PlayBar onBack={onBack}>
@@ -71,7 +72,7 @@ export function PlayHeader({ title, progress, time, onBack, onInvite, soundStore
           <UserPlus size={21} weight="bold" aria-hidden="true" />
         </button>
       ) : null}
-      <GameMenu soundStore={soundStore} />
+      <GameMenu soundStore={soundStore} onReport={onReport} />
     </PlayBar>
   );
 }
