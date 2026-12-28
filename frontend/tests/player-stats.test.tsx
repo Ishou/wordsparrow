@@ -1,4 +1,4 @@
-import { render, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { DailySummary, PuzzleRepository } from '@/application';
 import { averageTime, PlayerStats } from '@/ui/player/PlayerStats';
@@ -29,6 +29,7 @@ describe('PlayerStats', () => {
     store.save('2026-09-24', 0, 0, 'A');
     const { container } = render(<PlayerStats puzzleRepository={{ ...puzzleRepository }} soloEntriesStore={{ ...store, hasAnyProgress: () => true }} />);
     expect([...container.querySelectorAll('dl > div')].map((figure) => figure.textContent)).toEqual(['grilles finies', 'en moyenne', 'à finir']);
+    expect(screen.getByRole('status')).toHaveTextContent('Chargement de tes grilles');
     await waitFor(() => expect(container.querySelector('dl')).toHaveTextContent('en moyenne–'));
   });
 

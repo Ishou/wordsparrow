@@ -1,4 +1,4 @@
-import { css, cx } from 'styled-system/css';
+import { css } from 'styled-system/css';
 import { Skeleton } from '@/design-system';
 import { useGridLists, type GridListsDeps } from '@/ui/grids/useGridLists';
 import { playTime } from '@/ui/home/homeText';
@@ -8,6 +8,7 @@ import { plainCard } from './SettingsRow';
 const card = css({ display: 'flex', margin: 0, padding: '16px 10px', textAlign: 'center' });
 const figure = css({ flex: 1, display: 'flex', flexDirection: 'column-reverse' });
 const value = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '26px', fontWeight: 'semibold', lineHeight: '32px', color: 'ws.skyAccent' });
+const srOnly = css({ srOnly: true });
 const waiting = css({ margin: '5px auto' });
 const label = css({ fontSize: '13.5px', fontWeight: 'bold', lineHeight: '18px', color: 'ws.textMuted' });
 
@@ -28,13 +29,16 @@ export function PlayerStats(deps: GridListsDeps) {
     [t('player.stats.started'), started.length],
   ] as const;
   return (
-    <dl className={cx(plainCard, card)} aria-busy={startedLoading || undefined}>
-      {figures.map(([name, figureValue]) => (
-        <div key={name} className={figure}>
-          <dt className={label}>{name}</dt>
-          <dd className={value}>{startedLoading ? <Skeleton tone="onCard" width={38} height={22} radius={8} className={waiting} /> : figureValue}</dd>
-        </div>
-      ))}
-    </dl>
+    <div className={plainCard} aria-busy={startedLoading || undefined}>
+      {startedLoading ? <p role="status" className={srOnly}>{t('player.stats.loading')}</p> : null}
+      <dl className={card}>
+        {figures.map(([name, figureValue]) => (
+          <div key={name} className={figure}>
+            <dt className={label}>{name}</dt>
+            <dd className={value}>{startedLoading ? <Skeleton tone="onCard" width={38} height={22} radius={8} className={waiting} /> : figureValue}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }
