@@ -150,22 +150,24 @@ describe('GameActions', () => {
   it('is a cancel to press beside the question, except while the game is being left', async () => {
     const onLeave = vi.fn(() => new Promise<void>(() => {}));
     actions({}, onLeave);
-    const pressBeside = async () => {
-      // The dialog listens to the page a tick after it opens.
-      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
-      fireEvent.pointerDown(document.querySelector('[data-scope="dialog"][data-part="backdrop"]')!);
-    };
+    const backdrop = () => document.querySelector('[data-scope="dialog"][data-part="backdrop"]');
     await choose('Quitter');
     await screen.findByRole('alertdialog');
-    await pressBeside();
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    // The dialog listens to the page some time after it opens, so press until it answers.
+    await waitFor(() => {
+      const beside = backdrop();
+      if (beside) fireEvent.pointerDown(beside);
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+    });
     expect(onLeave).not.toHaveBeenCalled();
 
     await choose('Quitter');
     const dialog = await screen.findByRole('alertdialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Quitter' }));
-    await pressBeside();
-    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    for (let press = 0; press < 5; press += 1) {
+      fireEvent.pointerDown(backdrop()!);
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    }
     expect(dialog).toHaveAttribute('data-state', 'open');
   });
 

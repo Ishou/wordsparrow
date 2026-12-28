@@ -1,7 +1,8 @@
 // What a player must always see on the grid page, whatever its look: every clue whole, the clue in hand, no page to scroll.
 import { expect, test, type Page } from '@playwright/test';
 
-import { boxOf, clueCard, openGrid, PHONE, zoomIn } from './lib/play';
+import { answerWith, signedIn } from './lib/api';
+import { boxOf, clueCard, key, letters, openGrid, PHONE, tapCell, zoomIn } from './lib/play';
 
 const SCREENS = [['small phone', 320, 568], ['phone', 390, 664], ['tablet', 820, 1180], ['computer', 1440, 900]] as const;
 
@@ -54,6 +55,26 @@ test.describe('on a phone', () => {
       expect(Math.abs(now.y - y)).toBeLessThan(1);
       expect(Math.abs(now.height - height)).toBeLessThan(1);
     }
+  });
+
+  test('the grid keeps more than half of the screen, message or not', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    await answerWith(page, [...signedIn(), { method: 'post', path: '/v1/puzzles/:id/verify', status: 401 }]);
+    await openGrid(page);
+    const room = async () => {
+      const header = await boxOf(page.locator('header'));
+      return (await boxOf(clueCard(page))).y - header.y - header.height;
+    };
+    const before = await room();
+    expect(before / 664).toBeGreaterThan(0.5);
+    await tapCell(letters(page).first());
+    await key(page, 'B').click();
+    await key(page, 'Vérifier').click();
+    const message = page.getByRole('alert');
+    await expect(message).toBeInViewport({ ratio: 1 });
+    expect(await room()).toBe(before);
+    const { y, height } = await boxOf(message);
+    expect(y + height).toBeLessThanOrEqual((await boxOf(clueCard(page))).y - before);
   });
 
   test('moving through the clues of a zoomed grid never scrolls it out of its frame', async ({ page }) => {

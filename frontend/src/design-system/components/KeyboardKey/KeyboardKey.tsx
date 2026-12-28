@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
+import { type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { Check, Backspace } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 
@@ -7,7 +7,7 @@ const base = css({
   alignItems: 'center',
   justifyContent: 'center',
   minWidth: '2.1em',
-  height: '48px',
+  height: '44px',
   padding: 0,
   borderRadius: '10px',
   fontFamily: 'wsDisplay',
@@ -25,22 +25,26 @@ const byType = {
   letter: css({ bg: 'ws.surface', color: 'ws.text' }),
   confirm: css({ bg: 'ws.sakuraDark', color: 'ws.onAction' }),
   backspace: css({ bg: 'ws.surface', color: 'ws.text' }),
+  icon: css({ bg: 'ws.surface', color: 'ws.text' }),
 } as const;
 
 export type KeyboardKeyType = keyof typeof byType;
 
 type LetterKeyProps = { readonly type: 'letter'; readonly label: string; readonly onPress?: () => void };
-type IconKeyProps = { readonly type: 'confirm' | 'backspace'; readonly label?: string; readonly onPress?: () => void };
-export type KeyboardKeyProps = LetterKeyProps | IconKeyProps;
+type GlyphKeyProps = { readonly type: 'confirm' | 'backspace'; readonly label?: string; readonly onPress?: () => void };
+type IconKeyProps = { readonly type: 'icon'; readonly label: string; readonly icon: ReactNode; readonly onPress?: () => void };
+export type KeyboardKeyProps = LetterKeyProps | GlyphKeyProps | IconKeyProps;
 
 // Icon keys carry an accessible name since their glyph is decorative.
 const ARIA: Record<KeyboardKeyType, string | undefined> = {
   letter: undefined,
+  icon: undefined,
   confirm: 'Valider',
   backspace: 'Effacer',
 };
 
-export function KeyboardKey({ type, label, onPress }: KeyboardKeyProps) {
+export function KeyboardKey(props: KeyboardKeyProps) {
+  const { type, label, onPress } = props;
   // Fire on primary-button pointerdown + preventDefault so the focused grid cell never blurs (cursor stays put).
   const handlePointerDown = (e: PointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0) return;
@@ -64,6 +68,7 @@ export function KeyboardKey({ type, label, onPress }: KeyboardKeyProps) {
       onContextMenu={handleContextMenu}
     >
       {type === 'letter' ? <span>{label}</span> : null}
+      {props.type === 'icon' ? props.icon : null}
       {type === 'confirm' ? <Check aria-hidden="true" weight="bold" /> : null}
       {type === 'backspace' ? <Backspace aria-hidden="true" weight="bold" /> : null}
     </button>

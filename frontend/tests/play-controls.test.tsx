@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { OrderedClue } from '@/ui/components/grid/orderClues';
 import { AssistButton } from '@/ui/play/AssistButton';
 import { ClueCard } from '@/ui/play/ClueCard';
+import { Keyboard } from '@/ui/play/Keyboard';
 import { clueCard } from '@/ui/play/clueCardModel';
 import { ZoomToggle } from '@/ui/play/ZoomToggle';
 import { expectAxeClean } from '@/test/a11y';
@@ -11,6 +12,8 @@ const clue: OrderedClue = { key: '0:0:down', startRow: 1, startCol: 0, across: f
 const nav = (cursor: { row: number; col: number } | null) => ({ getEntryAt: (row: number) => (row === 1 ? 'P' : ''), localCursor: cursor && { position: cursor, direction: 'down' as const }, isCellValidated: (row: number) => row === 1, goTo: vi.fn() });
 
 const onComputer = () => vi.stubGlobal('matchMedia', (media: string) => ({ media, matches: media.includes('pointer: fine'), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+const DEVICES = [['phone', () => {}], ['computer', onComputer]] as const;
+const letterTiles = () => within(screen.getByRole('group', { name: 'Définition' })).getAllByRole('button', { hidden: true }).filter((button) => button.tabIndex < 0);
 afterEach(() => vi.unstubAllGlobals());
 
 describe('clueCard', () => {
@@ -24,7 +27,7 @@ describe('clueCard', () => {
 });
 
 describe('ClueCard', () => {
-  it.each([['phone', () => {}], ['computer', onComputer]] as const)('shows the clue, its direction and length, and leads to the next on a %s', async (_, setUp) => {
+  it.each(DEVICES)('shows the clue, its direction and length, and leads to the next on a %s', async (_, setUp) => {
     setUp();
     const onNext = vi.fn();
     const { container } = render(<ClueCard {...clueCard(clue, nav({ row: 1, col: 0 }), vi.fn(), onNext)} />);
@@ -35,22 +38,23 @@ describe('ClueCard', () => {
     await expectAxeClean(container);
   });
 
-  it('leads to the cell of a letter, along the word, unless that letter is confirmed', () => {
-    onComputer();
+  it.each(DEVICES)('leads to the cell of a letter, along the word, unless that letter is confirmed, on a %s', (_, setUp) => {
+    setUp();
     const grid = nav({ row: 1, col: 0 });
     render(<ClueCard {...clueCard(clue, grid, vi.fn(), vi.fn())} />);
-    const [confirmed, free] = within(screen.getByRole('group', { name: 'Définition' })).getAllByRole('button', { hidden: true });
+    const [confirmed, free] = letterTiles();
+    expect([confirmed, free].map((tile) => tile.textContent)).toEqual(['P', '']);
     fireEvent.click(confirmed);
     expect(grid.goTo).not.toHaveBeenCalled();
     fireEvent.click(free);
     expect(grid.goTo).toHaveBeenCalledExactlyOnceWith({ row: 2, col: 0 }, 'down');
   });
 
-  it('gives a confirmed letter the colour of the player who found it, and no other', () => {
-    onComputer();
+  it.each(DEVICES)('gives a confirmed letter the colour of the player who found it, and no other, on a %s', (_, setUp) => {
+    setUp();
     const seats = new Map([['1,0', 2], ['2,0', 3]]);
     render(<ClueCard {...clueCard(clue, nav(null), vi.fn(), vi.fn(), seats)} />);
-    const [confirmed, free] = within(screen.getByRole('group', { name: 'Définition' })).getAllByRole('button', { hidden: true });
+    const [confirmed, free] = letterTiles();
     expect(confirmed.style.getPropertyValue('--player-color')).toBe('var(--colors-ws-seat2)');
     expect(free.style.getPropertyValue('--player-color')).toBe('');
   });
@@ -77,5 +81,18 @@ describe('ZoomToggle', () => {
     expect(screen.getByRole('button', { name: 'Voir la grille de près' })).toBeInTheDocument();
     rerender(<ZoomToggle whole={false} onToggle={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'Voir toute la grille' })).toBeInTheDocument();
+  });
+});
+
+describe('Keyboard', () => {
+  it('changes the view from a key among the letters, only where there is a grid to look at', () => {
+    const onToggle = vi.fn();
+    const keys = { onLetter: vi.fn(), onBackspace: vi.fn() };
+    const { rerender } = render(<Keyboard {...keys} zoom={{ whole: true, onToggle }} />);
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Voir la grille de près' }));
+    expect(onToggle).toHaveBeenCalledOnce();
+    expect(keys.onLetter).not.toHaveBeenCalled();
+    rerender(<Keyboard {...keys} />);
+    expect(screen.queryByRole('button', { name: /^Voir/ })).toBeNull();
   });
 });

@@ -11,7 +11,7 @@ async function open() {
   const rootRoute = createRootRoute({
     component: () => (
       <main>
-        <PlayHeader title="Dimanche 27" progress={52} time={<TimeLabel label="08:42" />} onBack={onBack} soundStore={soundStore} onReport={vi.fn()} />
+        <PlayHeader title="Dimanche 27" progress={52} time={<TimeLabel label="08:42" />} assist={<button type="button">Vérifier</button>} messages={<p role="status">Il reste des erreurs</p>} onBack={onBack} soundStore={soundStore} onReport={vi.fn()} />
         <input aria-label="Case" data-cell-kind="letter" />
       </main>
     ),
@@ -26,6 +26,8 @@ describe('PlayHeader', () => {
     const { onBack, container } = await open();
     expect(screen.getByRole('progressbar', { name: 'Avancement' })).toHaveAttribute('aria-valuenow', '52');
     expect(screen.getByRole('timer', { name: 'Temps 08:42' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Vérifier' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Il reste des erreurs');
     expect(screen.queryByRole('navigation')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retour' }));
     expect(onBack).toHaveBeenCalledOnce();

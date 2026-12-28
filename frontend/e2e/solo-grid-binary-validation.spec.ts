@@ -5,7 +5,7 @@ import { fr } from '../src/ui/i18n/messages.fr';
 
 // Solo validation (ADR-0076 §§7–9): no per-word verdict — one whole-grid binary check, only once every cell is filled.
 
-const NOT_SOLVED = "Pas encore — ta grille n'est pas tout à fait juste";
+const NOT_SOLVED = 'Il reste des erreurs';
 const WIN_HEADING = fr['play.win.headline'];
 
 // Vertically-isolated across word (row 11, cols 8–14): its start cell has no down clue, so one click selects 'across'.
@@ -103,7 +103,7 @@ for (const [name, width, height] of [['small phone', 360, 640], ['phone', 390, 8
     const shown = (await message.boundingBox())!;
     const grid = (await page.getByRole('group', { name: 'Grille' }).boundingBox())!;
     const bottom = Math.min(grid.y + grid.height, before.viewport!.y + before.viewport!.height);
-    expect(shown.y >= Math.floor(bottom) || shown.x >= Math.floor(grid.x + grid.width), 'under the grid or beside it').toBe(true);
+    expect(shown.y >= Math.floor(bottom) || shown.x >= Math.floor(grid.x + grid.width) || shown.y + shown.height <= Math.max(grid.y, before.viewport!.y), 'above the grid, under it or beside it').toBe(true);
     expect({ cell: await cell.boundingBox(), viewport: await viewport.boundingBox() }).toEqual(before);
 
     await page.keyboard.press('Backspace');
