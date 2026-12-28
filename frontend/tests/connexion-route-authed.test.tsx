@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import {
   RouterProvider,
   createMemoryHistory,
@@ -82,6 +82,24 @@ describe('/connexion — already-authenticated guard', () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/compte'));
     expect(screen.queryByLabelText('Adresse e-mail')).not.toBeInTheDocument();
+  });
+
+  it('goes back to the page that opened it, and leaves nothing of itself on the way', async () => {
+    const whoami = vi.fn().mockResolvedValue(null);
+    const authClient = stubAuth({ whoami, startEmailOtp: vi.fn().mockResolvedValue('sent'), verifyEmailOtp: vi.fn().mockResolvedValue('ok') });
+    const { router } = renderConnexion(authClient, '/compte');
+    await waitFor(() => expect(whoami).toHaveBeenCalled());
+    await act(() => router.navigate({ to: '/connexion', search: { returnTo: '/compte' } }));
+
+    fireEvent.change(await screen.findByLabelText('Adresse e-mail'), { target: { value: 'mesange@exemple.fr' } });
+    fireEvent.submit(screen.getByLabelText('Adresse e-mail').closest('form')!);
+    const code = await screen.findAllByLabelText(/code/i);
+    whoami.mockResolvedValue({ userId: USER_ID, displayName: 'Lapin 472' });
+    fireEvent.change(code[code.length - 1]!, { target: { value: '123456' } });
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/compte'));
+    await waitFor(() => expect(router.state.location.state.__TSR_index).toBe(0));
+    expect(router.state.location.pathname).toBe('/compte');
   });
 
   it('keeps showing the sign-in form for an anonymous visitor', async () => {

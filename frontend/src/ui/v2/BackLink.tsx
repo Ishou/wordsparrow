@@ -8,11 +8,11 @@ export interface BackLinkProps {
   readonly children: ReactNode;
 }
 
-// Stays a real Link so middle-click, open-in-new-tab and the a11y semantics survive; `to` is the fallback the click handler uses when there is no history to walk.
+// A real Link, for middle-click and assistive tools; `to` replaces the page when there is no history to walk, or the next way back would return here.
 export function BackLink({ to, className, children }: BackLinkProps) {
   const onBack = useBackNavigation();
   return (
-    <Link to={to} onClick={onBack} className={className}>
+    <Link to={to} replace onClick={onBack} className={className}>
       {children}
     </Link>
   );
