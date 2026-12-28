@@ -142,7 +142,7 @@ its stylesheet can then come from two versions, and the stylesheet is a 404. The
 reloads of ADR-0026 shorten this, but a player can still meet a bare page when it
 lasts longer than they do.
 
-A push to `main` therefore deploys twice:
+Every production deploy (push, daily run, manual run) therefore goes out twice:
 
 1. **The pages now online, plus the new assets.** The new files reach every
    server while no page names them yet. The workflow then waits 60 seconds.
@@ -151,8 +151,11 @@ A push to `main` therefore deploys twice:
    replacement (`scripts/spread-deploy.ts`), without source maps.
 
 - **The site online comes from the `live-site` artifact** of the last main deploy,
-  kept 14 days; the daily deploy renews it. Without it, the deploy goes out in one
-  step.
+  kept 14 days; the daily deploy renews it. It is written before the publish: were
+  it written after, a run cancelled in between would have the next deploy put an
+  older site back online. If it cannot be written, the deploy stops.
+- **The first step is optional.** Without the artifact, or if that step fails, the
+  new pages still go out, in one step.
 - **Replaced assets get no immutable rule**, so the 100-rule limit only counts the
   files of the build.
 - **The service worker still stores one version only**: its list is written at build
