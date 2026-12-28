@@ -1,19 +1,15 @@
-import { useCanNativeShare, type ShareInviteResult } from '@/ui/lib/shareInvite';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowsClockwise, Copy, Eye, EyeSlash, ShareNetwork, SignOut } from '@phosphor-icons/react';
+import { ArrowsClockwise, Copy, Eye, EyeSlash, PencilSimple, ShareNetwork } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import type { ConnectionState } from '@/application/game';
-import {
-  MAX_PSEUDONYM_LENGTH,
-  type Lobby,
-  type PlayerId,
-  type Pseudonym,
-  type SessionId,
-} from '@/domain/game';
+import { MAX_PSEUDONYM_LENGTH, type Lobby, type PlayerId, type Pseudonym, type SessionId } from '@/domain/game';
+import { focusable } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
-import { PlayerAvatar } from './PlayerAvatar';
-import { AppShell } from '@/ui/v2/AppShell';
-import { BackHeader } from '@/ui/v2/BackHeader';
+import { useCanNativeShare, type ShareInviteResult } from '@/ui/lib/shareInvite';
+import { button, errorText, field, primary } from '@/ui/page/pageStyles';
+import { PlayerFace } from '@/ui/page/PlayerFace';
+import { SkyPage } from '@/ui/page/SkyPage';
+import { cardTitle, plainCard } from '@/ui/player/SettingsRow';
 import { GridSizePicker } from '@/ui/v2/GridSizePicker';
 
 const MAX_PLAYERS = 8;
@@ -39,198 +35,34 @@ export interface SalonScreenProps {
 
 const COPY_FEEDBACK_MS = 2000;
 
-const title = css({
-  fontFamily: 'wsDisplay',
-  fontWeight: 'semibold',
-  fontSize: '28px',
-  lineHeight: '1.1',
-  color: 'ws.jadeInk',
-  margin: '4px 0 2px',
-});
-const lead = css({
-  fontFamily: 'wsUi',
-  fontSize: '15px',
-  fontWeight: 'semibold',
-  color: 'ws.khaki',
-  opacity: 0.85,
-  marginBottom: '20px',
-});
+const page = css({ display: 'flex', flexDirection: 'column', gap: '20px' });
+const card = cx(plainCard, css({ padding: '18px' }));
+const cardHead = css({ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: '44px', margin: '-8px 0 0', '& > h2': { margin: 0, fontSize: '15px', fontWeight: 'black' } });
+const headAction = css({ display: 'inline-flex', alignItems: 'center', gap: '7px', minHeight: '44px', padding: 0, border: 0, borderRadius: '10px', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', cursor: 'pointer', _disabled: { opacity: 0.55, cursor: 'not-allowed' } });
+const codeRow = css({ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginBottom: '14px' });
+const code = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '36px', fontWeight: 'semibold', lineHeight: '44px', letterSpacing: '0.12em' });
+const iconButton = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '44px', height: '44px', flex: 'none', padding: 0, border: 0, borderRadius: '50%', bg: 'ws.surfaceSoft', color: 'ws.text', cursor: 'pointer' });
+const share = css({ bg: 'ws.modeMulti', color: 'white' });
+const copied = css({ margin: '10px 0 0', fontSize: '15px', fontWeight: 'bold', textAlign: 'center', _empty: { display: 'none' } });
+const waiting = css({ display: 'flex', alignItems: 'center', gap: '16px' });
+const waitingTitle = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '21px', fontWeight: 'semibold', lineHeight: '1.2', overflowWrap: 'anywhere' });
+const list = cx(plainCard, css({ listStyle: 'none', margin: 0, padding: '4px 18px', '& > :not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' } }));
+const row = css({ display: 'flex', alignItems: 'center', gap: '13px', minHeight: '64px', padding: '8px 0' });
+const words = css({ flex: 1, minWidth: 0 });
+const name = css({ display: 'block', fontSize: '16px', fontWeight: 'black', lineHeight: '22px', overflowWrap: 'anywhere' });
+const detail = css({ display: 'block', margin: 0, fontSize: '14px', fontWeight: 'bold', lineHeight: '19px', color: 'ws.textMuted' });
+const hostBadge = css({ flex: 'none', padding: '4px 10px', borderRadius: '9px', bg: '#FAEBBE', color: '#4A3D0C', fontSize: '13.5px', fontWeight: 'black' });
+const freeSeat = css({ width: '40px', height: '40px', flex: 'none', borderRadius: '50%', border: '2px dashed token(colors.ws.textMuted)' });
+const leave = css({ alignSelf: 'center', minHeight: '44px', padding: '0 10px', border: 0, borderRadius: '12px', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'black', textDecoration: 'underline', textUnderlineOffset: '4px', cursor: 'pointer' });
 
-const card = css({
-  bg: 'ws.glass',
-  borderRadius: '18px',
-  padding: '16px',
-  marginBottom: '16px',
-  boxShadow: '0 1px 2px rgba(33,75,64,0.08)',
-});
-const cardTitle = css({
-  fontFamily: 'wsUi',
-  fontSize: '13px',
-  fontWeight: 'black',
-  letterSpacing: '0.06em',
-  textTransform: 'uppercase',
-  color: 'ws.khaki',
-  opacity: 0.85,
-  margin: '0 0 12px',
-});
+const SELF_STATE: Record<ConnectionState, () => string> = {
+  connected: () => t('v2.multiplayer.salon.you'),
+  connecting: () => t('v2.multiplayer.salon.youConnecting'),
+  reconnecting: () => t('v2.multiplayer.salon.youConnecting'),
+  disconnected: () => t('v2.multiplayer.salon.youOffline'),
+};
 
-const codeRow = css({ display: 'flex', alignItems: 'center', gap: '12px' });
-const codeText = css({
-  fontFamily: 'wsDisplay',
-  fontSize: '34px',
-  fontWeight: 'semibold',
-  letterSpacing: '0.14em',
-  color: 'ws.jadeInk',
-  margin: 0,
-});
-// Masked codes use a slightly wider tracking so the dots read as a deliberate redaction, not glyphs.
-const codeMasked = css({ letterSpacing: '0.2em', color: 'ws.khaki', opacity: 0.7 });
-const revealButton = css({
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  flex: 'none',
-  width: '38px',
-  height: '38px',
-  borderRadius: '12px',
-  border: 'none',
-  cursor: 'pointer',
-  bg: 'ws.glassStrong',
-  color: 'ws.khaki',
-  transition: 'color 120ms ease-out, background-color 120ms ease-out',
-  _hover: { color: 'ws.jadeInk', bg: 'ws.card' },
-  _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' },
-});
-
-const pillButton = css({
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: '7px',
-  fontFamily: 'wsUi',
-  fontSize: '14px',
-  fontWeight: 'bold',
-  borderRadius: '999px',
-  border: 'none',
-  padding: '9px 14px',
-  cursor: 'pointer',
-  bg: 'ws.jade',
-  color: 'ws.jadeInk',
-  transition: 'background-color 120ms ease-out, opacity 120ms ease-out',
-  _hover: { bg: 'ws.jadeHover' },
-  _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' },
-  _disabled: { opacity: 0.55, cursor: 'not-allowed' },
-});
-const copyFeedback = css({ fontFamily: 'wsUi', fontSize: '13px', fontWeight: 'bold', color: 'ws.jadeInk' });
-
-const list = css({ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px', padding: 0, margin: 0 });
-const playerRow = css({ display: 'flex', alignItems: 'center', gap: '11px' });
-const playerName = css({ fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'bold', color: 'ws.jadeInk', minWidth: 0 });
-const badge = css({
-  flex: 'none',
-  fontFamily: 'wsUi',
-  fontSize: '11px',
-  fontWeight: 'black',
-  letterSpacing: '0.04em',
-  textTransform: 'uppercase',
-  borderRadius: '999px',
-  padding: '3px 8px',
-  bg: 'ws.sakuraBlush',
-  color: 'ws.sakuraDark',
-});
-const connDot = css({
-  flex: 'none',
-  marginLeft: 'auto',
-  width: '9px',
-  height: '9px',
-  borderRadius: '50%',
-});
-const connDotOnline = css({ background: 'ws.statusOnline' });
-const connDotIdle = css({ background: 'ws.statusIdle' });
-const connDotLost = css({ background: 'ws.statusLost' });
-
-const renameButton = css({
-  fontFamily: 'wsUi',
-  fontSize: '14px',
-  fontWeight: 'bold',
-  color: 'ws.jadeInk',
-  bg: 'transparent',
-  border: '1.4px solid token(colors.ws.jadeInk)',
-  borderRadius: '12px',
-  padding: '9px 14px',
-  cursor: 'pointer',
-  marginTop: '12px',
-  _hover: { bg: 'ws.jade' },
-  _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' },
-});
-const fieldInput = css({
-  width: '100%',
-  fontFamily: 'wsUi',
-  fontSize: '16px',
-  fontWeight: 'bold',
-  color: 'ws.jadeInk',
-  bg: 'ws.card',
-  border: '1.6px solid token(colors.ws.jade)',
-  borderRadius: '12px',
-  padding: '10px 12px',
-  marginTop: '12px',
-  _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' },
-});
-const errorText = css({ fontFamily: 'wsUi', fontSize: '13px', fontWeight: 'bold', color: 'ws.sakuraDark', marginTop: '6px' });
-
-const startButton = css({
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  gap: '8px',
-  width: '100%',
-  fontFamily: 'wsUi',
-  fontSize: '18px',
-  fontWeight: 'black',
-  color: 'ws.onAction',
-  bg: 'ws.sakuraDark',
-  border: 'none',
-  borderRadius: '16px',
-  padding: '16px',
-  cursor: 'pointer',
-  marginTop: '6px',
-  boxShadow: '0 8px 18px rgba(190,73,112,0.30)',
-  transition: 'background-color 120ms ease-out, opacity 120ms ease-out',
-  _hover: { bg: '#A63C61' },
-  _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' },
-  _disabled: { bg: 'ws.ctaDisabledBg', color: 'ws.ctaDisabledFg', boxShadow: 'none', cursor: 'not-allowed' },
-});
-const leaveButton = css({
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  gap: '8px',
-  width: '100%',
-  fontFamily: 'wsUi',
-  fontSize: '15px',
-  fontWeight: 'bold',
-  color: 'ws.khaki',
-  bg: 'transparent',
-  border: 'none',
-  borderRadius: '12px',
-  padding: '14px',
-  cursor: 'pointer',
-  marginTop: '12px',
-  _hover: { bg: 'rgba(76,72,36,0.08)' },
-  _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' },
-});
-
-function connStateLabel(state: ConnectionState): { cls: string; label: string } {
-  switch (state) {
-    case 'connected':
-      return { cls: connDotOnline, label: t('v2.multiplayer.presence.connected') };
-    case 'reconnecting':
-    case 'connecting':
-      return { cls: connDotIdle, label: t('v2.multiplayer.presence.connecting') };
-    case 'disconnected':
-      return { cls: connDotLost, label: t('lobby.playerList.aria.disconnected') };
-  }
-}
-
+/** Where the players of a game gather before the host starts it. */
 export function SalonScreen({
   lobby,
   sessionId,
@@ -247,9 +79,11 @@ export function SalonScreen({
   onLeave,
   onClearPseudonymError,
 }: SalonScreenProps) {
-  const isOwner = lobby.ownerSessionId === sessionId;
+  const isHost = lobby.ownerSessionId === sessionId;
+  const host = lobby.players.find((p) => p.sessionId === lobby.ownerSessionId);
+  const free = MAX_PLAYERS - lobby.players.length;
   const me = lobby.players.find((p) => p.playerId === currentPlayerId);
-  // Same gate as shareOrCopyInviteUrl's actual behavior — icon + label always match what clicking does.
+  // The icon and the label always say what the click does.
   const canShare = useCanNativeShare();
 
   const [justCopied, setJustCopied] = useState(false);
@@ -276,140 +110,102 @@ export function SalonScreen({
     setEditing(false);
   };
 
-  return (
-    <AppShell variant="flow" topBar={<BackHeader to="/" />}>
-      <h1 className={title}>{t('v2.multiplayer.salon.title')}</h1>
-      <p className={lead}>{t('v2.multiplayer.salon.lead')}</p>
 
-      {lobby.code != null ? (
-        <section className={card} aria-label={t('lobby.waitingRoom.codeLabel')}>
-          <h2 className={cardTitle}>{t('lobby.waitingRoom.codeLabel')}</h2>
-          <div className={codeRow}>
-            <p className={codeRevealed ? codeText : cx(codeText, codeMasked)}>
-              {codeRevealed ? lobby.code : '•'.repeat(lobby.code.length)}
-            </p>
-            <button
-              type="button"
-              className={revealButton}
-              onClick={() => setCodeRevealed((v) => !v)}
-              aria-pressed={codeRevealed}
-              aria-label={codeRevealed ? t('lobby.aria.hideCode') : t('lobby.aria.showCode')}
-            >
-              {codeRevealed ? (
-                <EyeSlash size={20} weight="bold" aria-hidden="true" />
-              ) : (
-                <Eye size={20} weight="bold" aria-hidden="true" />
-              )}
-            </button>
-          </div>
-          <div className={cx(codeRow, css({ marginTop: '14px', flexWrap: 'wrap' }))}>
-            <button type="button" className={pillButton} onClick={handleCopy}>
-              {canShare ? (
-                <ShareNetwork size={16} weight="bold" aria-hidden="true" />
-              ) : (
-                <Copy size={16} weight="bold" aria-hidden="true" />
-              )}
-              {canShare ? t('lobby.waitingRoom.share') : t('lobby.waitingRoom.copy')}
-            </button>
-            {isOwner ? (
-              <button
-                type="button"
-                className={pillButton}
-                onClick={onRotateCode}
-                disabled={isRotating}
-                aria-busy={isRotating || undefined}
-              >
-                <ArrowsClockwise size={16} weight="bold" aria-hidden="true" />
-                {isRotating ? t('v2.multiplayer.salon.rotating') : t('v2.multiplayer.salon.rotate')}
-              </button>
-            ) : null}
-            {justCopied ? (
-              <span role="status" aria-live="polite" className={copyFeedback}>{t('lobby.waitingRoom.copied')}</span>
-            ) : null}
-          </div>
-        </section>
-      ) : null}
-
-      <section className={card} aria-label={t('v2.multiplayer.presence.aria.players')}>
-        <h2 className={cardTitle}>{t('lobby.waitingRoom.playersHeading', { current: lobby.players.length, max: MAX_PLAYERS })}</h2>
-        <ul className={list}>
-          {lobby.players.map((p) => {
-            const isSelf = p.playerId === currentPlayerId;
-            const conn = connStateLabel(isSelf ? connectionState : 'connected');
-            return (
-              <li key={p.playerId} className={playerRow}>
-                <PlayerAvatar colorId={p.playerId} pseudonym={p.pseudonym} size={34} />
-                <span className={playerName}>
-                  {p.pseudonym}
-                  {isSelf ? t('v2.multiplayer.presence.youSuffix') : ''}
-                </span>
-                {p.sessionId === lobby.ownerSessionId ? <span className={badge}>{t('v2.multiplayer.host.badge')}</span> : null}
-                <span
-                  className={cx(connDot, conn.cls)}
-                  role="img"
-                  aria-label={t('v2.multiplayer.presence.aria.status', { name: p.pseudonym, status: conn.label })}
-                />
-              </li>
-            );
-          })}
-        </ul>
-
-        {me ? (
-          editing ? (
-            <>
-              <input
-                className={fieldInput}
-                aria-label={t('v2.multiplayer.salon.aria.pseudonymField')}
-                value={draft}
-                maxLength={MAX_PSEUDONYM_LENGTH}
-                autoFocus
-                onChange={(e) => {
-                  setDraft(e.target.value);
-                  if (pseudonymError != null) onClearPseudonymError?.();
-                }}
-                onBlur={commitRename}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') { e.preventDefault(); commitRename(); }
-                  if (e.key === 'Escape') { setEditing(false); }
-                }}
-              />
-              {pseudonymError != null ? <p className={errorText} role="alert">{pseudonymError}</p> : null}
-            </>
-          ) : (
-            <button
-              type="button"
-              className={renameButton}
-              onClick={() => { setDraft(me.pseudonym); onClearPseudonymError?.(); setEditing(true); }}
-            >
-              {t('v2.multiplayer.salon.changePseudo')}
-            </button>
-          )
+  const invitation = lobby.code != null ? (
+    <section className={card} aria-label={t('lobby.waitingRoom.codeLabel')}>
+      <div className={cardHead}>
+        <h2>{t('lobby.waitingRoom.codeLabel')}</h2>
+        {isHost ? (
+          <button type="button" className={cx(headAction, focusable)} onClick={onRotateCode} disabled={isRotating} aria-busy={isRotating || undefined}>
+            <ArrowsClockwise size={17} weight="bold" aria-hidden="true" />
+            {isRotating ? t('v2.multiplayer.salon.rotating') : t('v2.multiplayer.salon.rotate')}
+          </button>
         ) : null}
-      </section>
-
-      {isOwner ? (
-        <section className={card} aria-label={t('lobby.waitingRoom.gridSizeLabel')}>
-          <h2 className={cardTitle}>{t('lobby.waitingRoom.gridSizeLabel')}</h2>
-          <GridSizePicker value={lobby.gridConfig} onChange={(size) => onSetGridConfig(size.width, size.height)} />
-        </section>
-      ) : null}
-
-      {isOwner ? (
-        <button
-          type="button"
-          className={startButton}
-          onClick={onStart}
-          disabled={isStarting}
-          aria-busy={isStarting || undefined}
-        >
-          {isStarting ? t('lobby.waitingRoom.starting') : t('v2.multiplayer.play')}
+      </div>
+      <div className={codeRow}>
+        <p className={code}>{codeRevealed ? lobby.code : '•'.repeat(lobby.code.length)}</p>
+        <button type="button" className={cx(iconButton, focusable)} onClick={() => setCodeRevealed((v) => !v)} aria-label={codeRevealed ? t('lobby.aria.hideCode') : t('lobby.aria.showCode')}>
+          {codeRevealed ? <EyeSlash size={21} weight="bold" aria-hidden="true" /> : <Eye size={21} weight="bold" aria-hidden="true" />}
         </button>
-      ) : null}
-
-      <button type="button" className={leaveButton} onClick={onLeave}>
-        <SignOut size={17} weight="bold" aria-hidden="true" />
-        {t('v2.multiplayer.leave')}
+      </div>
+      <button type="button" className={cx(button, share)} onClick={handleCopy}>
+        {canShare ? <ShareNetwork size={20} weight="bold" aria-hidden="true" /> : <Copy size={20} weight="bold" aria-hidden="true" />}
+        {canShare ? t('lobby.waitingRoom.share') : t('lobby.waitingRoom.copy')}
       </button>
-    </AppShell>
+      <p role="status" className={copied}>{justCopied ? t('lobby.waitingRoom.copied') : ''}</p>
+    </section>
+  ) : null;
+
+  const rename = editing ? (
+    <input
+      className={field}
+      aria-label={t('v2.multiplayer.salon.aria.pseudonymField')}
+      value={draft}
+      maxLength={MAX_PSEUDONYM_LENGTH}
+      autoFocus
+      onChange={(e) => {
+        setDraft(e.target.value);
+        if (pseudonymError != null) onClearPseudonymError?.();
+      }}
+      onBlur={commitRename}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') { e.preventDefault(); commitRename(); }
+        if (e.key === 'Escape') setEditing(false);
+      }}
+    />
+  ) : null;
+
+  return (
+    <SkyPage title={t('v2.multiplayer.salon.title')} backTo="/">
+      <div className={page}>
+        {isHost ? invitation : (
+          <section className={cx(card, waiting)}>
+            <PlayerFace pseudonym={host?.pseudonym ?? ''} seat={host ? (host.seat ?? lobby.players.indexOf(host)) : 0} size={56} />
+            <div>
+              <h2 className={waitingTitle}>{host ? t('v2.multiplayer.salon.hostStarts', { name: host.pseudonym }) : t('v2.multiplayer.salon.someHostStarts')}</h2>
+              <p className={detail}>{t('v2.multiplayer.salon.size', { width: lobby.gridConfig.width, height: lobby.gridConfig.height })}</p>
+            </div>
+          </section>
+        )}
+
+        <section aria-label={t('v2.multiplayer.presence.aria.players')}>
+          <h2 className={cardTitle}>{t('lobby.waitingRoom.playersHeading', { current: lobby.players.length, max: MAX_PLAYERS })}</h2>
+          <ul className={list}>
+            {lobby.players.map((p, seat) => {
+              const isSelf = p.playerId === currentPlayerId;
+              return (
+                <li key={p.playerId} className={row}>
+                  <PlayerFace pseudonym={p.pseudonym} seat={p.seat ?? seat} size={40} />
+                  <span className={words}>
+                    {isSelf && editing ? rename : <span className={name}>{p.pseudonym}</span>}
+                    {isSelf && pseudonymError != null ? <span className={errorText} role="alert">{pseudonymError}</span> : null}
+                    {isSelf && editing ? null : <span className={detail}>{isSelf ? SELF_STATE[connectionState]() : t('v2.multiplayer.salon.online')}</span>}
+                  </span>
+                  {p === host ? <span className={hostBadge}>{t('v2.multiplayer.host.badge')}</span> : null}
+                  {isSelf && !editing ? (
+                    <button type="button" className={cx(iconButton, focusable)} aria-label={t('v2.multiplayer.salon.changePseudo')} onClick={() => { setDraft(p.pseudonym); onClearPseudonymError?.(); setEditing(true); }}>
+                      <PencilSimple size={20} weight="bold" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </li>
+              );
+            })}
+            {free > 0 ? <li className={row}><span className={freeSeat} aria-hidden="true" /><span className={detail}>{t('v2.multiplayer.salon.free', { count: free })}</span></li> : null}
+          </ul>
+        </section>
+
+        {isHost ? (
+          <>
+            <section>
+              <h2 className={cardTitle}>{t('v2.custom.size')}</h2>
+              <div className={card}><GridSizePicker value={lobby.gridConfig} onChange={(size) => onSetGridConfig(size.width, size.height)} /></div>
+            </section>
+            <button type="button" className={cx(button, primary)} onClick={onStart} disabled={isStarting} aria-busy={isStarting || undefined}>{isStarting ? t('lobby.waitingRoom.starting') : t('v2.multiplayer.salon.start')}</button>
+          </>
+        ) : invitation}
+
+        <button type="button" className={cx(leave, focusable)} onClick={onLeave}>{t('v2.multiplayer.leave')}</button>
+      </div>
+    </SkyPage>
   );
 }

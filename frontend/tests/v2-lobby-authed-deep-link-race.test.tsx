@@ -157,7 +157,7 @@ describe('v2 /lobby/$lobbyId — authed deep-link race between the loader and wh
       await Promise.resolve();
     });
 
-    expect(await screen.findByText('Colin Compte (toi)')).toBeTruthy();
+    expect((await screen.findByText('Colin Compte')).parentElement).toHaveTextContent(/Toi/);
     expect(screen.queryByText(t('route.lobby.placeholder.connecting'))).toBeNull();
   });
 });
