@@ -996,6 +996,7 @@ class LobbyWebSocketRouteTest {
                     receiveText() // snapshot
                     sendText("""{"type":"joinLobby","sessionId":"$sessionB","pseudonym":"$pseudoB","code":"$code"}""")
                     receiveUntil("playerJoined")
+                    receiveUntil("lobbyState")
                     harness.startGame(lobbyId)
                 }
                 delay(600)

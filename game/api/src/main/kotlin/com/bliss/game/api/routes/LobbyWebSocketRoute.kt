@@ -419,11 +419,11 @@ private suspend fun DefaultWebSocketServerSession.dispatchJoin(
         // here?" — a multi-tab close must NOT broadcast `playerLeft`
         // when the player is still represented by another live socket.
         sessionManager.bindSession(lobbyId, session, sid.value)
-        // An idempotent reconnect / same-account second device (ADR-0066 (e)) broadcasts no event, so send this socket a fresh snapshot to converge it (e.g. an owner cross-device rejoin that rebound ownerSessionId).
+        // The connect-time snapshot predates the seat; this one names the caller as connected, and converges a second device (ADR-0066 (e)).
+        val presence = sessionManager.getPresence(lobbyId)
+        (outcome.result.value as? Lobby)?.let { send(encode(it.toLobbyStateFrame(presence))) }
+        // A seat taken back broadcasts no event, so this is what tells the others that its player is here again.
         if (outcome.result.events.isEmpty()) {
-            val presence = sessionManager.getPresence(lobbyId)
-            (outcome.result.value as? Lobby)?.let { send(encode(it.toLobbyStateFrame(presence))) }
-            // The seat never left the roster, so this is what tells the others that its player is back.
             presence[sid.value]?.let {
                 sessionManager.broadcast(lobbyId, ServerToClientFrame.PresenceUpdated(sid.value, it.row, it.column, it.direction))
             }
