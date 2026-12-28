@@ -42,7 +42,8 @@ export function PlayerScreen() {
   const name = state.status === 'authed' ? state.whoami.displayName : loading ? state.lastName : null;
   return (
     <SkyPage backTo="/" wide>
-      <div className={page}>
+      {/* Left out of the prerendered page, which cannot know the player and would show a card of another height first. */}
+      <div className={page} data-live>
         {name ? <div className={wide}><PlayerName displayName={name} subscriber={subscriber} level={1} /></div> : null}
         <div className={side}>
           {name ? (

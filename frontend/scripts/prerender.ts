@@ -227,6 +227,8 @@ async function loadRoute(
       // Router's pendingMs elapses (200 ms on these routes).
       await page.waitForSelector('main [role="status"]', { timeout: 5_000 });
     }
+    // What depends on the player is unknown here: the app draws it as it starts.
+    await page.evaluate(() => document.querySelectorAll('[data-live]').forEach((node) => node.remove()));
     return await page.content();
   } finally {
     await page.close();
