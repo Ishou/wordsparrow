@@ -25,10 +25,6 @@ function UpsellCard({ subline }: { readonly subline: string }) {
   );
 }
 
-export function HomeTeaser() {
-  return <UpsellCard subline={t('v2.abonnement.upsell.home')} />;
-}
-
 export function ArchiveUpsellBanner() {
   return <UpsellCard subline={t('v2.abonnement.upsell.archive')} />;
 }
