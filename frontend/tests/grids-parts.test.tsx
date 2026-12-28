@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { RouterProvider, createMemoryHistory, createRootRoute, createRouter } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { GridsPage } from '@/ui/grids/GridsPage';
+import { SkyPage } from '@/ui/page/SkyPage';
 import { finishedCount, firstFreeDay, fullDay, monthName } from '@/ui/grids/gridsText';
 import { MonthCalendar } from '@/ui/grids/MonthCalendar';
 import { deriveDayInfos } from '@/ui/v2/dailyCalendarModel';
@@ -80,9 +80,9 @@ describe('MonthCalendar', () => {
   });
 });
 
-describe('GridsPage', () => {
+describe('SkyPage', () => {
   it('has one title and a way back', async () => {
-    const { container } = await show(<GridsPage title="Calendrier" backTo="/">contenu</GridsPage>);
+    const { container } = await show(<SkyPage title="Calendrier" backTo="/">contenu</SkyPage>);
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Retour' })).toHaveAttribute('href', '/');
     await expectAxeClean(container);

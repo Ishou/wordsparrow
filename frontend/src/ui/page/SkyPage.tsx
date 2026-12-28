@@ -7,7 +7,7 @@ import { nightOnly, SkyBody } from '@/ui/home/SkyBody';
 import { t } from '@/ui/i18n';
 import { BackLink } from '@/ui/v2/BackLink';
 import { SkipLink } from '@/ui/v2/SkipLink';
-import { roundButton } from './gridsStyles';
+import { roundButton } from './pageStyles';
 
 const shell = css({ height: '100%', minHeight: 0, bg: 'ws.pageBottom', fontFamily: 'wsUi', color: 'ws.text' });
 // The page's only scroller: the document itself never scrolls.
@@ -24,8 +24,8 @@ const heading = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '29px', font
 
 const STARS = [['38%', 14, 1.4], ['59%', 9, 2], ['67%', 30, 1.4], ['73%', 64, 2], ['49%', 71, 1.4], ['95%', 24, 1.4], ['12%', 90, 1.4]] as const;
 
-/** A page of the grids: a strip of sky, a way back and a title. */
-export function GridsPage({ title, backTo, children }: {
+/** A page away from the home: a strip of sky, a way back and a title. */
+export function SkyPage({ title, backTo, children }: {
   readonly title: string;
   readonly backTo: LinkProps['to'];
   readonly children: ReactNode;
