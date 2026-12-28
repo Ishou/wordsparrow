@@ -21,6 +21,7 @@ async function openRoute(page: Page, route: string): Promise<void> {
   await expect(page).toHaveTitle(/.+/, { timeout: 15_000 });
   await expect(page.getByRole('main')).toBeVisible();
   await settled(page);
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
 }
 
 for (const [ambience, theme] of [['apresMidi', 'light'], ['nuit', 'dark']] as const) {
@@ -68,5 +69,6 @@ test('contribuer', async ({ page }) => {
   await answerWith(page, signedIn({ capabilities: ['contribuer'] }));
   await openRoute(page, '/contribuer');
   await expect(page.getByTestId('rating-card')).toBeVisible();
+  await settled(page);
   await runAxe(page, 'contribuer');
 });

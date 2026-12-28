@@ -2,6 +2,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { startMultiplayerGame } from './lib/multiHelpers';
+import { settled } from './lib/play';
 
 interface GameWsTestApi {
   setOutage(value: boolean): void;
@@ -87,6 +88,7 @@ test('a one-shot getLobby network failure recovers silently — zero visible cha
   // Arm the seam BEFORE the create-flow navigation runs the loader (the global appears once MSW finishes loading).
   await page.waitForFunction(() => window.__gameWsTest__ !== undefined);
   await page.evaluate(() => window.__gameWsTest__.failNextLobbyFetches(1));
+  await settled(page);
   await page.getByRole('button', { name: 'Nouvelle partie' }).click();
   await page.waitForURL(/\/lobby\/[^/]+$/);
 

@@ -1,5 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
+import { settled } from './play';
+
 export interface StartMultiplayerOptions {
   /** Stop after the salon is hydrated; do not start the game. */
   readonly stopBeforeStart?: boolean;
@@ -11,6 +13,7 @@ export async function startMultiplayerGame(
   options: StartMultiplayerOptions = {},
 ): Promise<void> {
   await page.goto('/grilles/multijoueur');
+  await settled(page);
   await page.getByRole('button', { name: 'Nouvelle partie' }).click();
   await page.waitForURL(/\/lobby\/[^/]+$/);
 
