@@ -376,7 +376,6 @@ export const fr = {
   'v2.multiplayer.presence.typing': 'en train d’écrire',
   'v2.multiplayer.presence.connected': 'en ligne',
   'v2.multiplayer.presence.connecting': 'connexion',
-  'v2.multiplayer.presence.youSuffix': ' (toi)',
   'v2.multiplayer.presence.aria.players': 'Joueurs',
   'v2.multiplayer.presence.aria.status': '{{name}} : {{status}}',
   'v2.multiplayer.presence.aria.score_one': '{{name}} : {{count}} lettre validée',

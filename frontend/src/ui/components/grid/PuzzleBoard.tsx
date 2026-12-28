@@ -66,6 +66,7 @@ const letterInput = css({
 // Exclusive classes: two `color` utilities on one element would race on stylesheet order.
 const letterInputIdle = css({ color: 'ws.khaki', _dark: { color: 'ws.text' } });
 const letterInputOnActive = css({ color: 'ws.onAction' });
+const letterInputOnSeat = css({ color: 'ws.onSeat' });
 
 // One letter slot: keycap (state visuals) + transparent input (live value).
 function LetterSlot({
@@ -138,7 +139,7 @@ function LetterSlot({
         readOnly={validated || touchPrimary}
         aria-readonly={validated || undefined}
         tabIndex={validated ? -1 : undefined}
-        className={cx(letterInput, state === 'active' ? letterInputOnActive : letterInputIdle)}
+        className={cx(letterInput, state === 'active' ? letterInputOnActive : tinted ? letterInputOnSeat : letterInputIdle)}
         data-row={row}
         data-col={col}
         data-cell-kind="letter"

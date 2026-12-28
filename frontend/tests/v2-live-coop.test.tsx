@@ -109,7 +109,7 @@ describe('v2 LiveCoopScreen', () => {
     expect(screen.getByRole('timer')).toBeTruthy();
     expect(letterInput(0, 1)).toBeTruthy();
     const roster = screen.getByRole('list', { name: 'Joueurs' });
-    expect(within(roster).getByText('Moi (toi)')).toBeTruthy();
+    expect(within(roster).getByText('Toi')).toBeTruthy();
     expect(within(roster).getByText('Amie')).toBeTruthy();
   });
 
