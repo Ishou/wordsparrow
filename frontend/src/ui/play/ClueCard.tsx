@@ -7,7 +7,7 @@ import { seatColorVars } from '@/ui/lib/playerColor';
 import { useIsDesktop } from '@/ui/lib/useIsDesktop';
 import { quiet } from '@/ui/page/pageStyles';
 
-const card = css({ display: 'flex', alignItems: 'center', gap: '8px', height: '84px', padding: '0 10px', borderRadius: '22px', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', boxShadow: '0 10px 26px -14px rgba(20,40,50,0.6)', '@media (max-width: 359px)': { gap: '4px', paddingInline: '4px' } });
+const card = css({ position: 'relative', display: 'flex', alignItems: 'center', gap: '8px', height: '84px', padding: '0 10px', borderRadius: '22px', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', boxShadow: '0 10px 26px -14px rgba(20,40,50,0.6)', '@media (max-width: 359px)': { gap: '4px', paddingInline: '4px' } });
 const wideCard = css({ '&&': { display: 'block', height: 'auto', padding: '22px 20px 20px', borderRadius: '26px', boxShadow: '0 18px 40px -20px rgba(20,40,50,0.5)' } });
 // Room for a clue of two lines, so going from one to the next never moves what is around it.
 const words = css({ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '5px' });
@@ -29,6 +29,10 @@ const confirmed = css({ bg: 'ws.cellSolved', color: 'ws.khaki', _dark: { color: 
 const found = css({ bg: 'var(--player-color)', color: 'ws.onSeat', '&[data-current]': { outline: '2px solid token(colors.ws.seatRing)', outlineOffset: '-2px' } });
 
 const unseen = css({ srOnly: true });
+// Astride the top edge, where the card and the grid have nothing: it comes and goes without moving either.
+const finder = css({ position: 'absolute', top: '-12px', left: '50%', transform: 'translateX(-50%)', maxWidth: 'calc(100% - 40px)', margin: 0, padding: '0 10px', borderRadius: '10px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '13px', fontWeight: 'black', lineHeight: '20px' });
+const oneFinder = css({ bg: 'var(--player-color)', color: 'ws.onSeat' });
+const manyFinders = css({ bg: 'ws.text', color: 'ws.surface' });
 
 const LONG = 36;
 const LONG_WIDE = 44;
@@ -42,6 +46,8 @@ export interface ClueCardProps {
   readonly locked: ReadonlyArray<boolean>;
   /** Seat of the player who found each letter of a shared game. */
   readonly seats: ReadonlyArray<number | undefined>;
+  /** Who found the word of a shared game, and their seat when they found all of it. */
+  readonly foundBy?: { readonly text: string; readonly seat?: number };
   /** Place of the cursor in the word, when it is there. */
   readonly current?: number;
   readonly onLetter: (index: number) => void;
@@ -50,7 +56,7 @@ export interface ClueCardProps {
 }
 
 /** The clue being answered, and the way to the ones around it. */
-export function ClueCard({ clue, letters, locked, seats, current, onLetter, onPrev, onNext }: ClueCardProps) {
+export function ClueCard({ clue, letters, locked, seats, foundBy, current, onLetter, onPrev, onNext }: ClueCardProps) {
   const isDesktop = useIsDesktop();
   const Arrow = clue.across ? ArrowRight : ArrowDown;
   const long = clue.text.length > (isDesktop ? LONG_WIDE : LONG);
@@ -91,6 +97,7 @@ export function ClueCard({ clue, letters, locked, seats, current, onLetter, onPr
           {word}
         </div>
         {next}
+        {foundBy ? <p className={cx(finder, foundBy.seat === undefined ? manyFinders : oneFinder)} style={foundBy.seat === undefined ? undefined : seatColorVars(foundBy.seat)}>{foundBy.text}</p> : null}
       </div>
     );
   }

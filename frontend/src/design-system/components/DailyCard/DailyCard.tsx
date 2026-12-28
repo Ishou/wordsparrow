@@ -34,8 +34,8 @@ export function DailyCard({ date: d, level, ariaLabel, eyebrow: eyebrowText, pla
   return (
     <section className={card} aria-label={ariaLabel}>
       <div className={teaser} aria-hidden="true">
-        <div className={teaserBox}><DefCell clues={['Oiseau']} arrow="right" /></div>
-        <div className={teaserBox}><Cell state="active" letter="P" /></div>
+        <div className={teaserBox}><DefCell clues={['Oiseau']} /></div>
+        <div className={teaserBox}><Cell state="active" letter="P" arrows={['right']} /></div>
         <div className={teaserBox}><Cell state="active" letter="I" /></div>
         <div className={teaserBox}><Cell state="active" letter="E" /></div>
       </div>

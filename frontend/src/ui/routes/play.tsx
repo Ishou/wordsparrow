@@ -4,6 +4,7 @@ import { type Puzzle } from '@/domain';
 import { PlayScreen } from '@/ui/play/PlayScreen';
 import { dayTitle } from '@/ui/home/homeModel';
 import { NoticePage } from '@/ui/page/NoticePage';
+import { loadClueFont } from '@/ui/components/grid/loadClueFont';
 import { PlayWaiting } from '@/ui/play/PlayWaiting';
 import { isoUtcDate } from '@/ui/v2/dailyCalendarModel';
 import { INDEXABLE_ROUTES, SITE_BASE_URL, breadcrumbJsonLd, gameJsonLd, indexableHead } from '@/ui/seo';
@@ -60,6 +61,7 @@ export const Route = createRoute({
   validateSearch: parseSearch,
   loaderDeps: ({ search }) => parseSearch({ ...search }),
   loader: async ({ context, deps }): Promise<Puzzle | null> => {
+    loadClueFont();
     const puzzle = deps.grille ? await context.puzzleRepository.fetchById(deps.grille) : await context.puzzleRepository.fetchDaily(deps.date);
     // Not awaited: the grid opens on what the device holds, and the account's changes land in it (ADR-0126 §1).
     void context.progressSyncService?.sync().catch(() => {});

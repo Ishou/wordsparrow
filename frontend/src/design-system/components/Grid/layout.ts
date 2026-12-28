@@ -1,12 +1,12 @@
 // Kept separate from the Grid component so the board logic is unit-testable.
 
-import type { DefArrow } from '../DefCell/DefCell';
+import type { AnswerDirection } from '../Cell/AnswerArrow';
 
 export type GridCellSpec =
   | { readonly kind: 'empty' }
   // `active` = part of the focused word (blush); `cursor` = the single focused cell (sakura).
   | { readonly kind: 'letter'; readonly letter: string; readonly active?: boolean; readonly cursor?: boolean }
-  | { readonly kind: 'def'; readonly clues: readonly string[]; readonly arrow?: DefArrow; readonly active?: boolean };
+  | { readonly kind: 'def'; readonly clues: readonly string[]; readonly arrow?: AnswerDirection; readonly active?: boolean };
 
 export interface GridLayout {
   readonly columns: number;
@@ -30,6 +30,18 @@ export function resolveGrid(layout: GridLayout): readonly ResolvedCell[] {
     row: Math.floor(i / layout.columns),
     col: i % layout.columns,
   }));
+}
+
+/** Arrows drawn in each cell, by cell index: a clue points into the cell on its right or below it. */
+export function arrowsInCells({ columns, cells }: GridLayout): ReadonlyMap<number, readonly AnswerDirection[]> {
+  const arrows = new Map<number, readonly AnswerDirection[]>();
+  cells.forEach((spec, i) => {
+    if (spec.kind !== 'def') return;
+    const direction = spec.arrow ?? 'right';
+    const first = direction.startsWith('right') ? i + 1 : i + columns;
+    arrows.set(first, [...(arrows.get(first) ?? []), direction]);
+  });
+  return arrows;
 }
 
 export function rowCount(layout: GridLayout): number {

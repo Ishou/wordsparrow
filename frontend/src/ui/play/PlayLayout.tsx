@@ -15,7 +15,6 @@ import { PlayHeader } from './PlayHeader';
 import { ZoomToggle, type ZoomProps } from './ZoomToggle';
 
 const area = css({ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', '@media (min-width: 1024px) and (pointer: fine)': { flexDirection: 'row', gap: '24px', padding: '0 24px 20px', xl: { gap: '48px', paddingInline: '48px' } } });
-const roster = css({ position: 'relative', zIndex: 3, padding: '8px 14px 0' });
 // Phones: under the grid, one column on tablets. Computers: beside it.
 const side = css({
   position: 'relative', zIndex: 3, flex: 'none', display: 'flex', flexDirection: 'column', gap: '8px', width: '100%', maxWidth: '520px', marginInline: 'auto', padding: '8px 10px calc(env(safe-area-inset-bottom) + 8px)',
@@ -59,10 +58,7 @@ export function PlayLayout({ title, progress, time, onBack, onInvite, soundStore
     <AppShell
       variant="overlay"
       topBar={
-        <>
-          <PlayHeader title={title} progress={progress} time={time} messages={messages} assist={assist} onBack={onBack} onInvite={onInvite} soundStore={soundStore} onReport={onReport} />
-          {players && !isDesktop ? <div className={roster}>{players}</div> : null}
-        </>
+        <PlayHeader title={title} progress={progress} time={time} messages={messages} assist={assist} players={players} onBack={onBack} onInvite={onInvite} soundStore={soundStore} onReport={onReport} />
       }
     >
       <div className={area}>

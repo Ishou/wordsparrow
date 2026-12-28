@@ -1,0 +1,56 @@
+import { css, cx } from 'styled-system/css';
+
+/** Where an answer starts from its clue, and the way it then goes. */
+export type AnswerDirection = 'right' | 'down' | 'right-down' | 'down-right';
+
+const PATHS: Record<AnswerDirection, string> = {
+  right: 'M0 7h7M4.2 3.8 7.4 7 4.2 10.2',
+  down: 'M7 0v7M3.8 4.2 7 7.4 10.2 4.2',
+  'right-down': 'M0 3h4.5a2.5 2.5 0 0 1 2.5 2.5V10M4 7.2 7 10.2 10 7.2',
+  'down-right': 'M3 0v4.5A2.5 2.5 0 0 0 5.5 7H10M7.2 4 10.2 7 7.2 10',
+};
+
+const arrow = css({
+  position: 'absolute',
+  width: '25%',
+  height: '25%',
+  fill: 'none',
+  strokeWidth: '2',
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+  pointerEvents: 'none',
+});
+const place = {
+  right: css({ left: 0, top: '36%' }),
+  down: css({ top: 0, left: '37.5%' }),
+  'right-down': css({ left: 0, top: '5%' }),
+  'down-right': css({ top: 0, left: '5%' }),
+};
+// Two bent arrows would meet in the corner.
+const besideOther = css({ top: 0, left: '37.5%' });
+
+const ink = {
+  plain: css({ stroke: 'ws.arrow' }),
+  seat: css({ stroke: 'ws.arrowOnSeat' }),
+  active: css({ stroke: 'ws.onAction' }),
+};
+
+export interface AnswerArrowsProps {
+  readonly directions: readonly AnswerDirection[];
+  readonly on: keyof typeof ink;
+}
+
+export function AnswerArrows({ directions, on }: AnswerArrowsProps) {
+  const bothBent = directions.includes('right-down') && directions.includes('down-right');
+  return directions.map((direction) => (
+    <svg
+      key={direction}
+      viewBox="0 0 14 14"
+      aria-hidden="true"
+      data-arrow={direction}
+      className={cx(arrow, ink[on], bothBent && direction === 'down-right' ? besideOther : place[direction])}
+    >
+      <path d={PATHS[direction]} />
+    </svg>
+  ));
+}
