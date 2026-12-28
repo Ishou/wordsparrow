@@ -14,6 +14,8 @@ export const focusRing = css({ _focusVisible: { outline: '3px solid token(colors
 export const focusable = cx(veil, focusRing);
 /** For a line inside a card: the veil goes past the words on both sides. */
 export const lineVeil = css({ '--veil-inset': '2px -10px', '--veil-radius': '14px', '--veil': 'token(colors.ws.action)' });
+/** For cards, tiles and other shapes with rounded corners under left-aligned words: with the same edge they would look set back. */
+export const cardPastWords = css({ marginInline: '-3px' });
 /** For a card on the page: its shadow deepens too. */
 export const raised = css({ '--veil': 'token(colors.ws.action)', transition: 'box-shadow 160ms ease-out', '@media (hover: hover) and (pointer: fine)': { '&:hover:not(:disabled)': { boxShadow: '0 12px 28px -10px rgba(33, 75, 64, 0.42)' } }, _motionReduce: { transition: 'none' } });
 

@@ -6,11 +6,9 @@ import { LobbyClientError } from '@/application/game';
 import type { Lobby, LobbyId } from '@/domain/game';
 import { LOBBY_CODE_PATTERN } from '@/domain/game/lobbyCode';
 import { createLoaderRetryPolicy } from '@/ui/lib/loaderRetryPolicy';
+import { NoticePage } from '@/ui/page/NoticePage';
 import { LoaderRetry } from '@/ui/v2/LoaderRetry';
-import { SkyPage } from '@/ui/page/SkyPage';
 import { PlayWaiting } from '@/ui/play/PlayWaiting';
-import { SparrowState } from '@/ui/v2/SparrowState';
-import { sparrowFlightScene } from '@/ui/v2/SparrowScenes';
 import { noindexHead } from '@/ui/seo';
 import { t } from '@/ui/i18n';
 import { Route as AppLayoutRoute } from './app-layout';
@@ -51,16 +49,7 @@ function V2JoinError({ error }: { readonly error: Error }) {
     // Transient / upstream failure — auto-retry; never claim the code is bad.
     return <LoaderRetry policy={joinLoaderRetryPolicy} silentText={t('route.join.searching')} />;
   }
-  return (
-    <SkyPage backTo="/" wide>
-      <SparrowState
-        scene={sparrowFlightScene()}
-        title={t('route.join.notFound.title')}
-        body={t('route.join.notFound.body')}
-        cta={{ label: t('route.join.notFound.cta'), onClick: () => void navigate({ to: '/' }) }}
-      />
-    </SkyPage>
-  );
+  return <NoticePage title={t('route.join.notFound.title')} text={t('route.join.notFound.body')} action={{ label: t('route.join.notFound.cta'), onClick: () => void navigate({ to: '/join' }) }} />;
 }
 
 export const Route = createRoute({

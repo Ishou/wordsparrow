@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { RouterProvider, createMemoryHistory, createRouter } from '@tanstack/react-router';
 import { describe, expect, it, vi } from 'vitest';
 import type { AuthClient, GetMeResult } from '@/application/auth';
@@ -88,32 +88,15 @@ function renderCompte(capabilities: readonly string[], billingClient: BillingCli
   );
 }
 
-// Scope meta queries to the hero (its edit button is unique) since the app-layout menu also
-// renders the display name and a "Connecté" subline.
-const hero = () =>
-  within(screen.getByRole('button', { name: /Modifier le pseudo$/i }).closest('section') as HTMLElement);
-
-describe('/compte — abonnement', () => {
-  it('renders the manage panel and the subscriber hero for a subscriber', async () => {
+describe('/compte', () => {
+  it('leaves the name, signing out and the subscription to their own page', async () => {
     renderCompte(['billing:subscribe', 'grilles:all'], fakeBillingClient());
-    expect(await screen.findByRole('navigation', { name: 'Ton abonnement' })).toBeInTheDocument();
-    expect(hero().getByText('Abonnement actif')).toBeInTheDocument();
-  });
-
-  it('shows the free hero when not a subscriber', async () => {
-    renderCompte(['billing:subscribe'], fakeBillingClient());
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Modifier le pseudo$/i })).toBeInTheDocument(),
-    );
-    expect(hero().getByText('Compte gratuit')).toBeInTheDocument();
-    expect(hero().queryByText('Abonnement actif')).toBeNull();
-  });
-
-  it('omits the manage panel when no billing client is wired', async () => {
-    renderCompte(['billing:subscribe', 'grilles:all'], undefined);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Modifier le pseudo$/i })).toBeInTheDocument(),
-    );
-    expect(screen.queryByRole('navigation', { name: 'Ton abonnement' })).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Effacer mes données' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Se déconnecter partout/ })).toBeInTheDocument();
+    const main = within(screen.getByRole('main'));
+    expect(main.queryByRole('button', { name: 'Se déconnecter' })).toBeNull();
+    expect(main.queryByRole('button', { name: 'Modifier le pseudo' })).toBeNull();
+    expect(main.queryByRole('navigation', { name: 'Ton abonnement' })).toBeNull();
+    expect(main.queryByRole('navigation', { name: 'Tes reçus' })).toBeNull();
   });
 });

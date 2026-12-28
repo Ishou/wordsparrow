@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { css, cx } from 'styled-system/css';
 import { Skeleton } from '@/design-system';
-import { button, errorText, primary, quiet } from '@/ui/page/pageStyles';
+import { button, errorText, pastWords, primary, quiet, rowPastWords } from '@/ui/page/pageStyles';
 import { Sheet } from '@/ui/page/Sheet';
 import { cardTitle, plainCard } from '@/ui/player/SettingsRow';
 import { pill, pillGood, pillMuted, pillWait } from './statusPill';
@@ -13,7 +13,7 @@ import { useBillingGate } from './useBillingGate';
 
 type Etat = 'free' | 'actif' | 'pending' | 'expire' | 'past_due';
 
-const card = cx(plainCard, css({ display: 'flex', flexDirection: 'column', gap: '14px', padding: '18px' }));
+const card = cx(plainCard, pastWords, css({ display: 'flex', flexDirection: 'column', gap: '14px', padding: '18px' }));
 const tierLine = css({ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' });
 const tierName = css({ fontFamily: 'wsDisplay', fontWeight: 'semibold', fontSize: '20px', lineHeight: '26px' });
 const periodLine = css({ display: 'block', marginTop: '2px', fontSize: '14.5px', fontWeight: 'bold', lineHeight: '20px', color: 'ws.textMuted' });
@@ -147,7 +147,7 @@ function AbonnementPanel({ client, bare }: AbonnementSectionProps) {
               {subscriber ? <Skeleton tone="onCard" width={210} height={11} radius={6} className={waitingPeriod} /> : null}
             </div>
             {subscriber ? null : <Skeleton tone="onCard" height={44} radius={12} />}
-            <Skeleton tone="onCard" height={54} radius={18} />
+            <div className={rowPastWords}><Skeleton tone="onCard" height={54} radius={18} /></div>
           </>
         ) : loadFailed ? (
           <>
