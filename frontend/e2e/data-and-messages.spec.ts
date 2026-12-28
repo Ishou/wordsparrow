@@ -17,6 +17,11 @@ async function watchAnimations(page: Page): Promise<(name: string) => Promise<nu
 
 const [who, account] = signedIn() as [Answer, Answer];
 
+const GRIDS = {
+  items: ['2026-05-11', '2026-05-10', '2026-05-09'].map((date, i) => ({ id: `00000000-0000-7000-8000-00000000000${3 - i}`, date, gridNumber: 3 - i, difficulty: 'facile', totalLetterCells: 28 })),
+  hasMore: false,
+};
+
 test('what was waited for comes in where its placeholder breathed', async ({ page }) => {
   await answerWith(page, [who, { ...account, late: 800 }]);
   const started = await watchAnimations(page);
@@ -28,9 +33,11 @@ test('what was waited for comes in where its placeholder breathed', async ({ pag
 });
 
 test('the home is there at once when come back to', async ({ page }) => {
-  await answerWith(page, GUEST);
+  await page.clock.setFixedTime(new Date('2026-05-11T10:00:00'));
+  await answerWith(page, [who, account, { path: '/v1/puzzles/daily/list', body: GRIDS, late: 800 }]);
   const started = await watchAnimations(page);
   await page.goto('/');
+  await expect.poll(() => started('wsAppear')).toBeGreaterThan(0);
   await settled(page);
   await page.getByRole('link', { name: 'Confidentialité' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /confidentialité/i })).toBeVisible();
@@ -38,6 +45,26 @@ test('the home is there at once when come back to', async ({ page }) => {
   await page.goBack();
   await settled(page);
   expect(await started('wsAppear')).toBe(before);
+});
+
+test('a card waiting for its words keeps the ones it has', async ({ page }) => {
+  await answerWith(page, [...signedIn({ capabilities: ['billing:subscribe', 'grilles:all'] }), { path: '/v1/subscription', body: { tier: 'subscriber', status: 'active', periodEnd: '2026-08-01T00:00:00Z' }, late: 1500 }, { path: '/v1/receipts', pending: true }]);
+  const started = await watchAnimations(page);
+  await page.goto('/abonnement');
+  await expect.poll(() => started('wsBreathe')).toBeGreaterThan(0);
+  await page.waitForTimeout(400);
+  expect(await started('wsAppear')).toBe(0);
+  await expect.poll(() => started('wsAppear')).toBeGreaterThan(0);
+});
+
+test('nothing moves on the settings of a guest already known', async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem('wordsparrow.signedInAs', ''));
+  await answerWith(page, GUEST.map((answer) => ({ ...answer, late: 600 })));
+  const started = await watchAnimations(page);
+  await page.goto('/reglages');
+  await settled(page);
+  await page.waitForTimeout(900);
+  expect(await started('wsAppear')).toBe(0);
 });
 
 test('a message rises, then goes away', async ({ page }) => {
