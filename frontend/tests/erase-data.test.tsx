@@ -28,7 +28,7 @@ vi.mock('@/ui/components/auth', async (importOriginal) => {
   };
 });
 
-const { EraseData } = await import('@/ui/v2/EraseData');
+const { EraseData } = await import('@/ui/player/EraseData');
 
 function fakeAuthClient(overrides: Partial<AuthClient> = {}): AuthClient {
   return {
@@ -59,7 +59,7 @@ afterEach(() => {
 
 async function openAndTypeConfirmation() {
   fireEvent.click(screen.getByRole('button', { name: 'Effacer mes données' }));
-  const input = await screen.findByLabelText('Confirmation du pseudonyme');
+  const input = await screen.findByLabelText('Ton pseudo');
   fireEvent.change(input, { target: { value: DISPLAY_NAME } });
 }
 

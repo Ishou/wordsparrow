@@ -1,8 +1,8 @@
 import { css } from 'styled-system/css';
 
-// Uppercase status pill (subscription state, receipt state) — shared by the billing surfaces.
-export const pill = css({ display: 'inline-flex', alignItems: 'center', lineHeight: 1, fontFamily: 'wsUi', fontSize: '9.5px', fontWeight: 'black', letterSpacing: '0.04em', textTransform: 'uppercase', borderRadius: '999px', padding: '4px 8px' });
-export const pillPending = css({ color: 'ws.orInk', bg: 'ws.or' });
-export const pillMuted = css({ color: 'ws.khaki', bg: 'rgba(33,75,64,0.08)', _dark: { bg: 'ws.chipFaint' } });
-// Attention state (a failed renewal): gold ink on gold, AA-clear like pillPending.
-export const pillWarn = css({ color: 'ws.orInk', bg: 'ws.or' });
+// State of a subscription or of a receipt; the pastels are the same day and night.
+export const pill = css({ flex: 'none', padding: '4px 9px', borderRadius: '9px', fontFamily: 'wsUi', fontSize: '13px', fontWeight: 'black', lineHeight: '18px' });
+export const pillGood = css({ bg: '#DDF0E5', color: '#214B40' });
+export const pillWait = css({ bg: '#FAEBBE', color: '#4A3D0C' });
+export const pillMuted = css({ bg: '#F8F3E6', color: '#4C4824' });
+export const pillBad = css({ bg: 'ws.dangerSoft', color: 'ws.danger' });

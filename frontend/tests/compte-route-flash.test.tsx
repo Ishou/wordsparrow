@@ -85,12 +85,12 @@ describe('/compte auth-hydration', () => {
       getMe: vi.fn().mockResolvedValue(me),
     });
     renderCompte(authClient);
-    // v2 CompteScreen renders read-mode once authed: the display name + the edit affordance, not the anon sign-in.
+    // The page opens in read-mode once authed: the display name + the edit affordance, not the anon sign-in.
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Modifier le pseudonyme/i })).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: /Modifier le pseudo$/i })).toBeInTheDocument(),
     );
     expect(screen.getAllByText('Lapin 472').length).toBeGreaterThan(0);
-    expect(screen.getByRole('heading', { level: 1, name: /Mon compte/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Compte' })).toBeInTheDocument();
   });
 
   it('surfaces the collected email once getMe resolves', async () => {
@@ -106,7 +106,7 @@ describe('/compte auth-hydration', () => {
       getMe: vi.fn().mockResolvedValue(me),
     });
     renderCompte(authClient);
-    await waitFor(() => expect(screen.getByText('lapin@example.com')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/lapin@example\.com/)).toBeInTheDocument());
     expect(screen.getByText(/Adresse e-mail/i)).toBeInTheDocument();
   });
 
@@ -122,7 +122,7 @@ describe('/compte auth-hydration', () => {
       getMe: vi.fn().mockResolvedValue(me),
     });
     renderCompte(authClient);
-    await waitFor(() => expect(screen.getByText('Non renseignée')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Non renseignée/)).toBeInTheDocument());
   });
 
   it('announces a toast when getMe fails to load the profile details', async () => {

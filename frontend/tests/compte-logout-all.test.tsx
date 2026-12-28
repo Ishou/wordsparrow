@@ -78,9 +78,9 @@ function renderCompte(authClient: AuthClient) {
 }
 
 const logoutAllButton = () =>
-  screen.getByRole('button', { name: /Se déconnecter de tous les appareils/i });
+  screen.getByRole('button', { name: /Se déconnecter partout/i });
 
-describe('/compte — Se déconnecter de tous les appareils', () => {
+describe('/compte — Se déconnecter partout', () => {
   it('calls logoutAll then refresh and announces success', async () => {
     const client = authedClient();
     renderCompte(client);
