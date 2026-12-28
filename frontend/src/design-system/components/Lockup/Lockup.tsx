@@ -115,7 +115,7 @@ export function SparrowMark({ size = 64, colorway = 'sakura', variant = 'strong'
 
 export type WordmarkTone = 'jade' | 'dark' | 'sky';
 const TONE: Record<WordmarkTone, { word: string; sparrow: string; weight: number }> = {
-  jade: { word: 'var(--colors-ws-jade-ink)', sparrow: '#D45D83', weight: 500 },
+  jade: { word: 'var(--colors-ws-jade-ink)', sparrow: 'var(--colors-ws-nav-accent)', weight: 500 },
   dark: { word: '#FBF6E9', sparrow: '#F3A9C2', weight: 500 },
   sky: { word: 'var(--colors-ws-sky-text)', sparrow: 'var(--colors-ws-sky-accent)', weight: 600 },
 };

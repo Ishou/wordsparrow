@@ -18,8 +18,8 @@ const byState = {
     bgImage: 'linear-gradient(180deg, #FBFAF3, #EFEADB)',
     boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.75), 0 2.5px 0 0 #DCD6C5, 0 3px 5px -3px rgba(33,75,64,0.16)',
     _dark: {
-      bgImage: 'linear-gradient(180deg, #2C3830, #232E27)',
-      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06), 0 2.5px 0 0 #17211B, 0 3px 5px -3px rgba(0,0,0,0.4)',
+      bgImage: 'linear-gradient(180deg, #3E517A, #374870)',
+      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06), 0 2.5px 0 0 #26345A, 0 3px 5px -3px rgba(0,0,0,0.4)',
     },
   }),
   // Typed-but-unlocked: raised keycap like empty, warmer sand face so filled progress reads apart from empty at a glance.
@@ -28,8 +28,8 @@ const byState = {
     color: 'ws.khaki',
     boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.75), 0 2.5px 0 0 #DCD6C5, 0 3px 5px -3px rgba(33,75,64,0.16)',
     _dark: {
-      bgImage: 'linear-gradient(180deg, #35402F, #2A3626)',
-      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06), 0 2.5px 0 0 #17211B, 0 3px 5px -3px rgba(0,0,0,0.4)',
+      bgImage: 'linear-gradient(180deg, #465B88, #3D4F7A)',
+      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06), 0 2.5px 0 0 #26345A, 0 3px 5px -3px rgba(0,0,0,0.4)',
     },
   }),
   solved: css({
@@ -42,14 +42,14 @@ const byState = {
     bg: 'ws.sakuraBlush',
     color: 'ws.khaki',
     boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.6), inset 0 0 0 1.5px rgba(212,93,131,0.5), 0 4px 0 0 #E9C3D0, 0 4px 6px -3px rgba(33,75,64,0.2)',
-    _dark: { boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.08), inset 0 0 0 1.5px rgba(212,93,131,0.5), 0 4px 0 0 #4A2635, 0 4px 6px -3px rgba(0,0,0,0.4)' },
+    _dark: { bg: 'ws.actionSoft', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.08), inset 0 0 0 1.5px rgba(239,163,186,0.45), 0 4px 0 0 #472C49, 0 4px 6px -3px rgba(0,0,0,0.4)' },
   }),
   active: css({
     bg: 'ws.sakura',
-    color: 'white',
+    color: 'ws.onAction',
     boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.25), inset 0 0 0 2px token(colors.ws.sakuraDark), 0 4px 0 0 #A84362, 0 4px 6px -3px rgba(33,75,64,0.24)',
     _dark: {
-      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.08), inset 0 0 0 2px token(colors.ws.sakuraDark), 0 4px 0 0 #7E3149, 0 4px 6px -3px rgba(0,0,0,0.4)',
+      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.08), inset 0 0 0 2px token(colors.ws.sakuraDark), 0 4px 0 0 #B06A83, 0 4px 6px -3px rgba(0,0,0,0.4)',
     },
   }),
 } as const;

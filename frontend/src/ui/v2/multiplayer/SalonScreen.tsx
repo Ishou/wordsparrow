@@ -186,7 +186,7 @@ const startButton = css({
   fontFamily: 'wsUi',
   fontSize: '18px',
   fontWeight: 'black',
-  color: 'white',
+  color: 'ws.onAction',
   bg: 'ws.sakuraDark',
   border: 'none',
   borderRadius: '16px',

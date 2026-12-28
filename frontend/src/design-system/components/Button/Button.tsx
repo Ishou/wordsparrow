@@ -18,7 +18,7 @@ const base = css({
 
 const byVariant = {
   // sakuraDark (not sakura) so white text clears AA; hover deepens the glow, press dips. Disabled is flat khaki.
-  primary: css({ bg: 'ws.sakuraDark', color: 'white', border: 'none', boxShadow: '0 8px 18px rgba(212,93,131,0.32)', '&:hover:not(:disabled)': { boxShadow: '0 10px 24px rgba(212,93,131,0.42)' }, _active: { transform: 'translateY(1px)', boxShadow: '0 4px 12px rgba(212,93,131,0.30)' }, _disabled: { bg: 'ws.khaki', opacity: 0.45, boxShadow: 'none', cursor: 'not-allowed' } }),
+  primary: css({ bg: 'ws.sakuraDark', color: 'ws.onAction', border: 'none', boxShadow: '0 8px 18px rgba(212,93,131,0.32)', '&:hover:not(:disabled)': { boxShadow: '0 10px 24px rgba(212,93,131,0.42)' }, _active: { transform: 'translateY(1px)', boxShadow: '0 4px 12px rgba(212,93,131,0.30)' }, _disabled: { bg: 'ws.khaki', opacity: 0.45, boxShadow: 'none', cursor: 'not-allowed' } }),
   secondary: css({ bg: 'transparent', color: 'ws.jadeInk', border: '1.6px solid token(colors.ws.jadeInk)', fontWeight: 'bold', '&:hover:not(:disabled)': { bg: 'ws.jade' }, _disabled: { opacity: 0.5, cursor: 'not-allowed' } }),
 } as const;
 

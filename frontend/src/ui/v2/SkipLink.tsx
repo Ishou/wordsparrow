@@ -25,7 +25,7 @@ const skipLink = css({
     whiteSpace: 'normal',
     borderRadius: '999px',
     bg: 'ws.sakuraDark',
-    color: 'white',
+    color: 'ws.onAction',
     fontFamily: 'wsUi',
     fontWeight: 'black',
     fontSize: '14px',

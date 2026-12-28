@@ -208,7 +208,7 @@ const addedChipStyles = css({
   color: 'accent',
   border: '1px solid token(colors.accent)',
   cursor: 'pointer',
-  _hover: { bg: 'primary.100' },
+  _hover: { bg: 'accentBg' },
   _focusVisible: { outline: '2px solid token(colors.focusRing)', outlineOffset: '2px' },
 });
 

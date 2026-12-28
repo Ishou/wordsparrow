@@ -56,7 +56,7 @@ const dotStyles = css({
     width: '24px',
     height: '24px',
     borderRadius: '999px',
-    bg: 'neutral.300',
+    bg: 'progressTrackPending',
     transition: 'background-color 120ms ease-out',
   },
   // Attribute-scoped selector outranks the base `::before` regardless of atomic-class source order.

@@ -13,7 +13,7 @@ const cell = css({
   bg: 'ws.clueSurface',
   color: 'ws.clueText',
   boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.18), 0 4px 0 0 #425C4D, 0 5px 8px -3px rgba(33,75,64,0.22)',
-  _dark: { boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.1), 0 4px 0 0 #31463A, 0 5px 8px -3px rgba(0,0,0,0.4)' },
+  _dark: { boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.1), 0 4px 0 0 #364F42, 0 5px 8px -3px rgba(0,0,0,0.4)' },
 });
 const cellActive = css({
   boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.18), inset 0 0 0 1.5px token(colors.ws.sakura), 0 4px 0 0 token(colors.ws.sakuraDark), 0 5px 8px -3px rgba(212,93,131,0.26)',

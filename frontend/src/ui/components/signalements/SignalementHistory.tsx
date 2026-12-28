@@ -69,7 +69,7 @@ const reopenBtn = css({
   _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' },
 });
 
-const scrim = css({ position: 'fixed', inset: 0, zIndex: 1000, bg: 'rgba(15,33,28,0.45)', animation: 'wsFade 180ms ease-out' });
+const scrim = css({ position: 'fixed', inset: 0, zIndex: 1000, bg: 'ws.scrim', animation: 'wsFade 180ms ease-out' });
 const positioner = css({ position: 'fixed', inset: 0, zIndex: 1001, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', lg: { alignItems: 'center' } });
 const confirmSheet = css({
   width: '100%',
@@ -89,7 +89,7 @@ const confirmBody = css({ fontSize: '14px', color: 'ws.jadeInk', margin: '0 0 16
 const confirmActions = css({ display: 'flex', gap: '10px', justifyContent: 'flex-end' });
 const confirmBtnBase = { minHeight: '44px', paddingInline: '18px', borderRadius: '13px', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'bold', cursor: 'pointer', border: 'none' } as const;
 const confirmCancelBtn = css({ ...confirmBtnBase, bg: 'transparent', color: 'ws.khaki', _hover: { bg: 'ws.sable' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' } });
-const confirmConfirmBtn = css({ ...confirmBtnBase, bg: 'ws.sakuraDark', color: 'white', _hover: { filter: 'brightness(0.96)' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' } });
+const confirmConfirmBtn = css({ ...confirmBtnBase, bg: 'ws.sakuraDark', color: 'ws.onAction', _hover: { filter: 'brightness(0.96)' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' } });
 
 export interface SignalementHistoryProps {
   readonly surveyClient: SurveyClient;

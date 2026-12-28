@@ -23,7 +23,7 @@ const dangerBtn = css({
   _hover: { bg: 'ws.sakuraBlush' },
   _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' },
 });
-const scrim = css({ position: 'fixed', inset: 0, zIndex: 1000, bg: 'rgba(15,33,28,0.45)', animation: 'wsFade 180ms ease-out' });
+const scrim = css({ position: 'fixed', inset: 0, zIndex: 1000, bg: 'ws.scrim', animation: 'wsFade 180ms ease-out' });
 const positioner = css({ position: 'fixed', inset: 0, zIndex: 1001, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' });
 const card = css({ width: '100%', maxWidth: '380px', bg: 'ws.card', borderRadius: '20px', padding: '20px', boxShadow: '0 24px 60px rgba(20,40,34,0.28)', fontFamily: 'wsUi', outline: 'none', animation: 'wsSheetUp 240ms cubic-bezier(0.32,0.72,0,1)' });
 const dlgTitle = css({ fontFamily: 'wsDisplay', fontWeight: 'semibold', fontSize: '19px', color: 'ws.jadeInk' });
@@ -33,7 +33,7 @@ const input = css({
   height: '44px',
   marginTop: '14px',
   borderRadius: '12px',
-  border: '1.5px solid rgba(33,75,64,0.16)',
+  border: '1.5px solid rgba(33,75,64,0.16)', _dark: { bg: 'ws.surfaceSoft', borderColor: 'ws.textMuted/60' },
   bg: 'ws.card',
   paddingInline: '14px',
   fontFamily: 'wsUi',
@@ -45,7 +45,7 @@ const input = css({
 const errText = css({ fontFamily: 'wsUi', fontSize: '13px', fontWeight: 'bold', color: 'ws.sakuraDark', marginTop: '8px' });
 const dlgActions = css({ display: 'flex', gap: '8px', marginTop: '16px' });
 const ghostBtn = css({ flex: 1, height: '44px', borderRadius: '12px', border: 'none', bg: 'ws.sable', fontFamily: 'wsUi', fontWeight: 'black', fontSize: '14px', color: 'ws.jadeInk', cursor: 'pointer', _hover: { bg: 'ws.sableHover' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' } });
-const confirmBtn = css({ flex: 1, height: '44px', marginTop: 0, borderRadius: '12px', border: 'none', bg: 'ws.sakuraDark', color: 'white', _disabled: { opacity: 0.45, cursor: 'not-allowed' } });
+const confirmBtn = css({ flex: 1, height: '44px', marginTop: 0, borderRadius: '12px', border: 'none', bg: 'ws.sakuraDark', color: 'ws.onAction', _disabled: { opacity: 0.45, cursor: 'not-allowed' } });
 
 // Auth-only RGPD erasure; guests have no server account.
 export function EraseData() {
