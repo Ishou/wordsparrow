@@ -259,5 +259,7 @@ function wireToSummary(wire: WireLobbySummary): LobbySummary {
     },
     ...(wire.title != null ? { title: wire.title } : {}),
     ...(wire.ownerless ? { ownerless: true } : {}),
+    ...(wire.players ? { players: wire.players } : {}),
+    ...(wire.owned ? { owned: true } : {}),
   };
 }

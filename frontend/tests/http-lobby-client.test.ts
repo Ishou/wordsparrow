@@ -279,6 +279,13 @@ describe('HttpLobbyClient.listMyLobbies', () => {
     expect(summaries[0].id).toBe(summaryFixture.id);
   });
 
+  it('keeps the players and the ownership when the server gives them', async () => {
+    const players = [{ pseudonym: 'Joueur 1234', self: true }, { pseudonym: 'Renard 423', self: false }];
+    server.use(http.get(`${BASE_URL}/v1/users/me/lobbies`, () => HttpResponse.json([{ ...summaryFixture, players, owned: true }])));
+
+    expect((await makeClient().listMyLobbiesForUser())[0]).toMatchObject({ players, owned: true });
+  });
+
   it('GETs the session lobbies and maps the 200 array body to LobbySummary[]', async () => {
     let calledUrl: string | null = null;
     server.use(

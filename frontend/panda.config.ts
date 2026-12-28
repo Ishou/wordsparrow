@@ -293,6 +293,16 @@ export default defineConfig({
           modeMulti: { value: { base: '#665688', _dark: '#665688' } },
           modeJoin: { value: { base: '#2B6793', _dark: '#2B6793' } },
           modeCustom: { value: { base: '#35705A', _dark: '#35705A' } },
+          // One colour per seat of a multiplayer game, the same day and night.
+          seat0: { value: '#A5CB7C' },
+          seat1: { value: '#FBE27F' },
+          seat2: { value: '#8FCBEF' },
+          seat3: { value: '#E0B3F2' },
+          seat4: { value: '#FBB887' },
+          seat5: { value: '#BDF6DC' },
+          seat6: { value: '#B0B6C6' },
+          seat7: { value: '#CDBB93' },
+          onSeat: { value: '#214B40' },
           // Sky and page background, by ambience; the afternoon is the base.
           skyTop: { value: { base: '#8CC1E8', _matin: '#FBE3C4', _soir: '#E79C6E', _dark: '#1F3550' } },
           skyMid: { value: { base: '#B4D9EF', _matin: '#FCEFD8', _soir: '#D98A8E', _dark: '#252E49' } },

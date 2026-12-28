@@ -1,0 +1,201 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { RouterProvider, createMemoryHistory, createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('@/ui/lib/shareInvite', () => ({ shareOrCopyInviteUrl: vi.fn(async () => 'copied' as const) }));
+
+import type { LobbySummary } from '@/application/game';
+import type { LobbyId } from '@/domain/game';
+import { expectAxeClean } from '@/test/a11y';
+import { Toast, ToastProvider } from '@/ui/components/primitives';
+import { GameActions } from '@/ui/grids/GameActions';
+import { GameRow } from '@/ui/grids/GameRow';
+import { GamesCard } from '@/ui/grids/GamesCard';
+import { gameDay, gameDetail, gameName, sortGames } from '@/ui/grids/gamesModel';
+import type { Games } from '@/ui/grids/useGames';
+import { shareOrCopyInviteUrl } from '@/ui/lib/shareInvite';
+
+const NOW = new Date('2026-12-28T15:00:00');
+const at = (day: string) => new Date(`2026-${day}T12:00:00`).toISOString();
+const players = (...others: string[]) => [{ pseudonym: 'Mésange', self: true }, ...others.map((pseudonym) => ({ pseudonym, self: false }))];
+
+const game = (over: Partial<LobbySummary> = {}): LobbySummary => ({
+  id: 'AAAA1111BBBB2222CCCC3333' as LobbyId,
+  code: 'A2B3C4',
+  state: 'IN_PROGRESS',
+  gridConfig: { width: 7, height: 7 },
+  playerCount: 3,
+  connectedCount: 2,
+  lastActivityAt: at('12-27'),
+  progress: { solvedCells: 12, totalCells: 50 },
+  players: players('Léa', 'Tom'),
+  ...over,
+});
+
+function show(node: ReactNode) {
+  const root = createRootRoute();
+  const router = createRouter({
+    routeTree: root.addChildren([
+      createRoute({ getParentRoute: () => root, path: '/', component: () => <ToastProvider><main><h1>Page</h1>{node}</main><Toast /></ToastProvider> }),
+      createRoute({ getParentRoute: () => root, path: '/lobby/$lobbyId', component: () => <p>la partie</p> }),
+    ]),
+    history: createMemoryHistory({ initialEntries: ['/'] }),
+  });
+  return { router, view: render(<RouterProvider router={router as never} />) };
+}
+
+const games = (over: Partial<Games> = {}): Games => ({
+  list: [],
+  loading: false,
+  newGame: { onCreate: vi.fn(), pending: false, locked: false },
+  claim: vi.fn(),
+  leave: vi.fn(async () => {}),
+  dialogs: null,
+  ...over,
+});
+
+beforeEach(() => vi.setSystemTime(NOW));
+afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); });
+
+describe('the name and detail of a game', () => {
+  it.each([
+    [players('Léa'), 'Avec Léa'],
+    [players('Léa', 'Tom'), 'Avec Léa et Tom'],
+    [players('Léa', 'Tom', 'Ana'), 'Avec Léa, Tom et Ana'],
+    [players('Léa', 'Tom', 'Ana', 'Noé'), 'Avec Léa, Tom et 2 autres'],
+    [players(), 'Juste toi'],
+    [undefined, 'Partie à 3'],
+  ])('names a game after the others (%#)', (seats, name) => {
+    expect(gameName(game({ players: seats }))).toBe(name);
+  });
+
+  it('keeps the title a game was given', () => {
+    expect(gameName(game({ title: 'Grille du soir' }))).toBe('Grille du soir');
+  });
+
+  it.each([['12-28', 'aujourd’hui'], ['12-27', 'hier'], ['12-22', 'mardi 22'], ['12-21', '21 décembre'], ['06-28', '28 juin']])('says %s as %s', (day, text) => {
+    expect(gameDay(at(day), NOW)).toBe(text);
+  });
+
+  it('says how far a game is, and when it was last played', () => {
+    expect(gameDetail(game(), NOW)).toBe('24 %, hier');
+    expect(gameDetail(game({ ownerless: true }), NOW)).toBe('24 %, sans hôte');
+    expect(gameDetail(game({ state: 'WAITING' }), NOW)).toBe('pas encore lancée, hier');
+    expect(gameDetail(game({ state: 'COMPLETED' }), NOW)).toBe('hier');
+    expect(gameDetail(game({ progress: { solvedCells: 0, totalCells: 0 } }), NOW)).toBe('0 %, hier');
+  });
+
+  it('separates finished games, last played first', () => {
+    const older = game({ lastActivityAt: at('12-20') });
+    const latest = game();
+    const done = game({ state: 'COMPLETED' });
+    expect(sortGames([done, older, latest])).toEqual({ current: [latest, older], finished: [done] });
+  });
+});
+
+describe('GameRow', () => {
+  it('opens the game, the player first and each one in the colour of their seat', async () => {
+    show(<ul><GameRow game={game({ players: [{ pseudonym: 'Léa', self: false }, { pseudonym: 'Mésange', self: true }] })} now={NOW} onClaim={vi.fn()} /></ul>);
+    const row = await screen.findByRole('link', { name: 'Avec Léa 24 %, hier' });
+    expect(row).toHaveAttribute('href', '/lobby/AAAA1111BBBB2222CCCC3333');
+    expect(within(row).getByText('M').style.background).toContain('seat1');
+    expect(within(row).getByText('L').style.background).toContain('seat0');
+  });
+
+  it('claims an unfinished game without a host, and only opens a finished one', async () => {
+    const onClaim = vi.fn();
+    const { view } = show(<ul><GameRow game={game({ ownerless: true })} now={NOW} onClaim={onClaim} /></ul>);
+    fireEvent.click(await screen.findByRole('button', { name: /sans hôte/ }));
+    expect(onClaim).toHaveBeenCalledWith('AAAA1111BBBB2222CCCC3333');
+    view.unmount();
+    show(<ul><GameRow game={game({ ownerless: true, state: 'COMPLETED' })} now={NOW} onClaim={onClaim} /></ul>);
+    expect(await screen.findByRole('link', { name: /Avec Léa et Tom/ })).toBeInTheDocument();
+  });
+});
+
+describe('GameActions', () => {
+  async function choose(name: string) {
+    fireEvent.click(await screen.findByRole('button', { name: 'Avec Léa : inviter ou quitter' }));
+    const item = await screen.findByRole('menuitem', { name });
+    fireEvent.pointerDown(item);
+    await waitFor(() => expect(item).toHaveAttribute('data-highlighted'));
+    fireEvent.click(item);
+  }
+  const actions = (over: Partial<LobbySummary> = {}, onLeave = vi.fn(async () => {})) => {
+    const shown = show(<GameActions game={game(over)} name="Avec Léa" onLeave={onLeave} />);
+    return { ...shown, onLeave };
+  };
+
+  it('shares the link of the game', async () => {
+    actions();
+    await choose('Inviter');
+    expect(shareOrCopyInviteUrl).toHaveBeenCalledWith(`${window.location.origin}/join/A2B3C4`);
+    expect(await screen.findByText('Lien copié')).toBeInTheDocument();
+  });
+
+  it('says that it deletes a game played alone, and does nothing when cancelled', async () => {
+    const { onLeave, view } = actions({ playerCount: 1 });
+    await choose('Supprimer');
+    const dialog = await screen.findByRole('alertdialog');
+    await expectAxeClean(view.baseElement);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Annuler' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(onLeave).not.toHaveBeenCalled();
+  });
+
+  it('leaves once, and stays open for a retry when that fails', async () => {
+    let fail: (cause: Error) => void = () => {};
+    const onLeave = vi.fn(() => new Promise<void>((_, reject) => { fail = reject; }));
+    actions({}, onLeave);
+    await choose('Quitter');
+    const dialog = await screen.findByRole('alertdialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Quitter' }));
+    const busy = await waitFor(() => {
+      const button = dialog.querySelector('button[aria-busy="true"]');
+      expect(button).toBeDisabled();
+      return button as HTMLButtonElement;
+    });
+    fireEvent.click(busy);
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    await act(async () => fail(new Error('boom')));
+    expect(await screen.findByText('Impossible de quitter la partie. Réessaie.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Quitter' })).toBeEnabled();
+  });
+
+  it('does not invite to a finished game', async () => {
+    actions({ state: 'COMPLETED' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Avec Léa : inviter ou quitter' }));
+    await screen.findByRole('menuitem', { name: 'Quitter' });
+    expect(screen.queryByRole('menuitem', { name: 'Inviter' })).toBeNull();
+  });
+});
+
+describe('GamesCard', () => {
+  const many = (n: number) => Array.from({ length: n }, (_, i) => game({ id: `game${i}` as LobbyId }));
+
+  it.each([[3, null], [4, 'Voir l’autre partie'], [6, 'Voir les 3 autres']])('shows three of %i games and counts the others', async (n, more) => {
+    const { view } = show(<GamesCard games={games({ list: many(n) })} />);
+    expect(await screen.findAllByRole('listitem')).toHaveLength(3);
+    if (more) expect(screen.getByRole('link', { name: more })).toHaveAttribute('href', '/grilles/multijoueur');
+    else expect(screen.queryByText(/^Voir/)).toBeNull();
+    await expectAxeClean(view.container);
+  });
+
+  it('invites to a first game once it is known that there is none', async () => {
+    const { view } = show(<GamesCard games={games({ loading: true })} />);
+    await screen.findByRole('heading', { name: 'À plusieurs' });
+    expect(screen.queryByRole('button')).toBeNull();
+    view.unmount();
+    const answered = games();
+    show(<GamesCard games={answered} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Nouvelle partie' }));
+    expect(answered.newGame.onCreate).toHaveBeenCalled();
+    expect(screen.getByRole('link', { name: 'Rejoindre' })).toHaveAttribute('href', '/join');
+  });
+
+  it('says when the one free game is taken', async () => {
+    show(<GamesCard games={games({ list: many(1), newGame: { onCreate: vi.fn(), pending: false, locked: true } })} />);
+    expect(await screen.findByRole('button', { name: 'Nouvelle partie, une seule à la fois sans abonnement' })).toBeInTheDocument();
+  });
+});
