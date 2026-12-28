@@ -9,6 +9,7 @@ interface GameWsTestApi {
   failNextLobbyFetches(count: number): void;
   injectEntry(lobbyId: string, row: number, column: number, letter: string): void;
   evict(lobbyId: string, sessionId: string): void;
+  giveOwnershipToBot(lobbyId: string): void;
   deleteLobby(lobbyId: string): void;
   getLobby(lobbyId: string):
     | { game: { entries: ReadonlyArray<{ row: number; column: number; letter: string }> } | null }
@@ -199,8 +200,9 @@ test('evicted while offline (reconnect-grace elapsed) lands on the honest "la pa
   const sessionId = await page.evaluate(() => window.localStorage.getItem('bliss.session.id'));
   expect(sessionId).toBeTruthy();
 
-  // ADR-0018 §5: the server freed the seat during the outage; the codeless rejoin is denied (wrong-code).
+  // ADR-0018 §5: the server freed the seat during the outage; the codeless rejoin is denied (wrong-code). A guest of the lobby, because its owner is always let back in.
   await page.evaluate((args) => {
+    window.__gameWsTest__.giveOwnershipToBot(args.lobbyId);
     window.__gameWsTest__.evict(args.lobbyId, args.sessionId);
     window.__gameWsTest__.dropAll();
   }, { lobbyId, sessionId: sessionId! });

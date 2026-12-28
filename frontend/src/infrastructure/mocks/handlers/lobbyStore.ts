@@ -80,6 +80,28 @@ export function updateLobby(
   return next;
 }
 
+// Sign-in / sign-out moves a seat to another player id; its locks follow, or the score would drop to zero.
+export function rekeySeats(
+  matches: (seat: Player) => boolean,
+  rekey: (seat: Player) => Player,
+): void {
+  for (const lobby of lobbies.values()) {
+    const seat = lobby.players.find(matches);
+    if (!seat) continue;
+    const next = rekey(seat);
+    lobbies.set(lobby.id, {
+      ...lobby,
+      players: lobby.players.map((p) => (p === seat ? next : p)),
+      game: lobby.game && {
+        ...lobby.game,
+        lockedPositions: lobby.game.lockedPositions.map((cell) =>
+          cell.lockedBy === seat.playerId ? { ...cell, lockedBy: next.playerId } : cell,
+        ),
+      },
+    });
+  }
+}
+
 // Test-only reset hook. Production builds tree-shake this whole module
 // out so the export is harmless.
 export function __resetLobbyStore(): void {

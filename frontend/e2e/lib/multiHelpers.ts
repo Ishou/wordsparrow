@@ -15,7 +15,7 @@ export async function startMultiplayerGame(
     window.localStorage.setItem('wordsparrow.tour.seen', 'true');
   });
   await page.goto('/grilles/multijoueur');
-  await page.getByRole('button', { name: /Créer une partie/i }).click();
+  await page.getByRole('button', { name: 'Nouvelle partie' }).click();
   await page.waitForURL(/\/lobby\/[^/]+$/);
 
   const startBtn = page.getByRole('button', { name: 'Jouer' });
