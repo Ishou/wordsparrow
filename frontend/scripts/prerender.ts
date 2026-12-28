@@ -227,7 +227,7 @@ async function loadRoute(
       // Router's pendingMs elapses (200 ms on these routes).
       await page.waitForSelector('main [role="status"]', { timeout: 5_000 });
     }
-    // Today's title would be the build's: the app writes it again as it starts.
+    // What depends on the day or the player is unknown here: the app draws it as it starts.
     await page.evaluate(() => document.querySelectorAll('[data-live]').forEach((node) => node.remove()));
     return await page.content();
   } finally {

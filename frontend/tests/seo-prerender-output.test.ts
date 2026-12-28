@@ -283,6 +283,14 @@ describe.skipIf(!existsSync(resolve(DIST, 'index.html')))(
       expect(html).not.toContain('Aucune partie à plusieurs');
     });
 
+    // The build does not know the player: a waiting card here would change height as soon as the app starts.
+    it.each(['reglages', 'compte', 'abonnement', 'abonnement/succes', 'abonnement/annule', 'signalements', 'signalements/historique'])('leaves what depends on the player out of dist/%s.html', (name) => {
+      const html = readFileSync(resolve(DIST, `${name}.html`), 'utf8');
+      const main = new DOMParser().parseFromString(html, 'text/html').querySelector('main')!;
+      expect(main.querySelector('a[href]')).not.toBeNull();
+      expect(main.querySelectorAll('[role="status"], [aria-busy], [data-live]')).toHaveLength(0);
+    });
+
     it('bakes the À finir skeleton into dist/grilles/a-finir.html', () => {
       const html = readFileSync(resolve(DIST, 'grilles/a-finir.html'), 'utf8');
       expect(html).toContain('aria-label="Chargement des grilles"');

@@ -1,20 +1,17 @@
-import { createRoute, useNavigate } from '@tanstack/react-router';
-import { css } from 'styled-system/css';
-// Sanctioned app→module bridge (ADR-0072).
-import { WinScreen } from '@/ui/play/WinScreen';
-import { SITE_BASE_URL, noindexHead } from '@/ui/seo';
+import { createRoute, Link } from '@tanstack/react-router';
+import { cx } from 'styled-system/css';
+import { button, primary } from '@/ui/page/pageStyles';
+import { SkyPage } from '@/ui/page/SkyPage';
+import { noindexHead } from '@/ui/seo';
 import { t } from '@/ui/i18n';
 import { Route as AppLayoutRoute } from './app-layout';
 
-// Phone-shaped jade field giving the absolute-positioned WinScreen overlay a positioned ancestor.
-const shell = css({ position: 'relative', width: '100%', maxWidth: '440px', marginInline: 'auto', height: '100dvh', overflow: 'hidden', bgImage: 'linear-gradient(180deg, var(--colors-ws-hero-top), var(--colors-ws-hero-bottom))' });
-
+// No grid belongs to this address: a finished grid shows its result on /play.
 function FinishScreen() {
-  const navigate = useNavigate();
   return (
-    <div className={shell} lang="fr">
-      <WinScreen time="04:12" nextLabel={t('play.win.browse')} onNext={() => void navigate({ to: '/grilles' })} share={{ url: SITE_BASE_URL, text: t('seo.noindex.finish.title') }} onReplay={() => void navigate({ to: '/play' })} onDismiss={() => void navigate({ to: '/play' })} />
-    </div>
+    <SkyPage title={t('play.win.aria.dialog')} backTo="/">
+      <Link to="/play" className={cx(button, primary)}>{t('home.play.cta.today')}</Link>
+    </SkyPage>
   );
 }
 

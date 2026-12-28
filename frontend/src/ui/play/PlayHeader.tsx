@@ -11,7 +11,7 @@ import { roundButton } from '@/ui/page/pageStyles';
 import { GameMenu } from './GameMenu';
 
 const bar = css({ position: 'relative', zIndex: 3, flex: 'none', display: 'flex', alignItems: 'center', gap: '12px', width: '100%', padding: '10px 16px 0', color: 'ws.skyText', lg: { padding: '14px 48px' } });
-const brand = css({ display: 'inline-flex', alignItems: 'center', minHeight: '44px', marginRight: 'auto', borderRadius: '12px', textDecoration: 'none' });
+const brand = css({ display: 'inline-flex', alignItems: 'center', minHeight: '44px', marginLeft: '-8px', marginRight: 'auto', paddingInline: '8px 13px', borderRadius: '22px', textDecoration: 'none' });
 const game = css({ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '3px', lg: { flex: 'none', maxWidth: '360px' } });
 const heading = css({ margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'wsDisplay', fontSize: '18px', fontWeight: 'semibold', lineHeight: '22px' });
 const advance = css({ display: 'flex', alignItems: 'center', gap: '10px', minHeight: '16px', fontSize: '14px', lineHeight: '16px' });
