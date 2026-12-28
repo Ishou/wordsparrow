@@ -488,12 +488,12 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
       assist={assist}
       zoom={{ whole, onToggle: () => displayClue && boardRef.current?.toggleZoom(nav.localCursor?.position ?? displayClue.cells[0]) }}
       messages={
-        won ? null : (
-          <>
-            {assistError ? <p className={cx(message, messageError)} role="alert">{assistError}</p> : null}
-            {validation.failMessage ? <p className={cx(message, messageInfo)} role="status" aria-live="polite">{validation.failMessage}</p> : null}
-          </>
-        )
+        // A header-sized slot: an assist error needs action, so it takes precedence over the generic whole-grid failure.
+        won ? null : assistError ? (
+          <p className={cx(message, messageError)} role="alert">{assistError}</p>
+        ) : validation.failMessage ? (
+          <p className={cx(message, messageInfo)} role="status" aria-live="polite">{validation.failMessage}</p>
+        ) : null
       }
       keys={won ? undefined : { onLetter: (l) => nav.enterLetter(l), onBackspace: playBackspace }}
       results={

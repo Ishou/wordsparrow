@@ -22,7 +22,7 @@ const clock = css({ flex: 'none', display: 'flex', flexDirection: 'column', gap:
 const unseen = css({ srOnly: true });
 const done = css({ display: 'block', height: '100%', borderRadius: '3px', bg: 'ws.action' });
 // In place of the title: over the grid a message could hide the cell in hand, and in the flow it would resize the grid.
-const instead = css({ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', '&:not(:empty) ~ *': { opacity: 0 }, '& > :not(:first-child)': { display: 'none' } });
+const instead = css({ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', pointerEvents: 'none', '&:not(:empty) ~ *': { opacity: 0 } });
 
 const wideSky = css({ position: 'absolute', top: '4px', right: '44px', width: '130px', height: '130px', pointerEvents: 'none' });
 
