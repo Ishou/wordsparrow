@@ -24,11 +24,14 @@ export function useWordConfirmation({
   customPuzzles,
   lockedPositions,
   onCorrect,
+  onRefused,
 }: {
   readonly puzzle: Puzzle;
   readonly customPuzzles?: CustomPuzzles;
   readonly lockedPositions: ReadonlySet<string>;
   readonly onCorrect: (cells: ReadonlyArray<{ row: number; column: number }>) => void;
+  // Wrong, or left without an answer.
+  readonly onRefused: (cells: ReadonlyArray<{ row: number; column: number }>) => void;
 }) {
   const checker = puzzle.custom?.confirmWords ? customPuzzles : undefined;
   const words = useMemo(() => (checker ? orderClues(puzzle).map((c) => c.cells).filter((w) => w.length > 1) : []), [checker, puzzle]);
@@ -37,17 +40,23 @@ export function useWordConfirmation({
   lockedRef.current = lockedPositions;
   const onCorrectRef = useRef(onCorrect);
   onCorrectRef.current = onCorrect;
+  const onRefusedRef = useRef(onRefused);
+  onRefusedRef.current = onRefused;
 
   const check = useCallback(
     async (cells: ReadonlyArray<Position>, shakeWhenWrong: boolean) => {
       if (!checker || cells.every((p) => lockedRef.current.has(posKey(p.row, p.col)))) return;
       const word = readWord(cells);
       if (!word) return;
-      const correct = await checker.checkWord(puzzle.id, word);
+      const correct = await checker.checkWord(puzzle.id, word).catch((error: unknown) => {
+        onRefusedRef.current(word);
+        throw error;
+      });
       // A letter changed while the answer was on its way: that newer word has its own check.
       if (spell(readWord(cells)) !== spell(word)) return;
-      if (correct) onCorrectRef.current(word);
-      else if (shakeWhenWrong) noteServerReject(word);
+      if (correct) return onCorrectRef.current(word);
+      if (shakeWhenWrong) noteServerReject(word);
+      onRefusedRef.current(word);
     },
     [checker, puzzle.id, noteServerReject],
   );

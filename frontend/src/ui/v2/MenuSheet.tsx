@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type TransitionEvent as ReactTransitionEvent } from 'react';
+import { useState } from 'react';
 import { Dialog } from '@ark-ui/react/dialog';
 import { Portal } from '@ark-ui/react/portal';
 import { Link, useNavigate, useRouteContext } from '@tanstack/react-router';
@@ -10,43 +10,13 @@ import { useCapabilityGate } from '@/ui/v2/useCapabilityGate';
 import { useBackDismiss } from '@/ui/lib/useBackDismiss';
 import { SignInSheet } from './SignInSheet';
 
-// Desktop uses a lighter scrim — the menu is a small anchored dropdown, not a full takeover.
-const scrim = css({ position: 'fixed', inset: 0, zIndex: 1000, bg: 'ws.scrim', animation: 'wsFade 180ms ease-out', '&[data-state="closed"]': { animation: 'wsFadeOut 180ms ease-out forwards' }, lg: { bg: 'rgba(15,33,28,0.16)' } });
-// Phone/tablet: bottom-centred sheet. Desktop: top-right, anchored under the header menu button.
-const positioner = css({
-  position: 'fixed',
-  inset: 0,
-  zIndex: 1001,
-  display: 'flex',
-  alignItems: 'flex-end',
-  justifyContent: 'center',
-  lg: { alignItems: 'flex-start', justifyContent: 'flex-end', paddingTop: '72px', paddingRight: 'max(24px, calc((100vw - 1140px) / 2))' },
+// Lighter than under a sheet: a small panel hangs from its button, it does not take the page over.
+const scrim = css({ position: 'fixed', inset: 0, zIndex: 1000, bg: 'rgba(15,33,28,0.16)', animation: 'wsFade token(durations.passage) token(easings.arrive)', '&[data-state="closed"]': { animation: 'wsFadeOut token(durations.geste) token(easings.part) forwards' } });
+const positioner = css({ position: 'fixed', inset: 0, zIndex: 1001, display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-end', paddingTop: '72px', paddingRight: 'max(24px, calc((100vw - 1140px) / 2))' });
+const panel = css({
+  width: '100%', maxWidth: '290px', padding: '10px 10px 12px', borderRadius: '18px', bg: 'ws.card', boxShadow: '0 16px 44px rgba(20,40,34,0.22)', fontFamily: 'wsUi', outline: 'none',
+  animation: 'wsFade token(durations.passage) token(easings.arrive)', '&[data-state="closed"]': { animation: 'wsFadeOut token(durations.geste) token(easings.part) forwards' },
 });
-// Phone/tablet: full-width sheet that slides up. Desktop: a compact rounded dropdown card that fades in.
-const sheet = css({
-  width: '100%',
-  maxWidth: '440px',
-  bg: 'ws.card',
-  borderTopLeftRadius: '22px',
-  borderTopRightRadius: '22px',
-  padding: '14px 16px calc(18px + env(safe-area-inset-bottom))',
-  boxShadow: '0 -8px 30px rgba(20,40,34,0.22)',
-  fontFamily: 'wsUi',
-  animation: 'wsSheetUp 260ms cubic-bezier(0.32,0.72,0,1)',
-  '&[data-state="closed"]': { animation: 'wsSheetDown 260ms cubic-bezier(0.32,0.72,0,1) forwards' },
-  outline: 'none',
-  lg: {
-    maxWidth: '290px',
-    borderRadius: '18px',
-    padding: '10px 10px 12px',
-    boxShadow: '0 16px 44px rgba(20,40,34,0.22)',
-    animation: 'wsFade 150ms ease-out',
-    '&[data-state="closed"]': { animation: 'wsFadeOut 150ms ease-out forwards' },
-  },
-});
-const grab = css({ display: 'block', width: '42px', height: '5px', borderRadius: '999px', bg: 'rgba(33,75,64,0.18)', _dark: { bg: 'ws.jade' }, margin: '0 auto 12px' });
-// Generous drag target around the grab bar; touch-action:none so the vertical drag-to-dismiss isn't stolen by scroll (ADR-0016 amendment).
-const dragZone = css({ touchAction: 'none', cursor: 'grab', padding: '6px 0 2px', marginTop: '-6px', _active: { cursor: 'grabbing' }, lg: { display: 'none' } });
 
 const head = css({ display: 'flex', alignItems: 'center', gap: '12px', width: '100%', textAlign: 'left', padding: '8px', borderRadius: '13px' });
 const headLink = css({ textDecoration: 'none', cursor: 'pointer', transition: 'background-color 120ms', _hover: { bg: 'ws.sable' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '-2px' } });
@@ -99,49 +69,6 @@ export interface MenuSheetProps {
 export function MenuSheet({ open, onClose, streak }: MenuSheetProps) {
   const navigate = useNavigate();
   useBackDismiss(open, onClose);
-  const [dragY, setDragY] = useState(0);
-  const [dragging, setDragging] = useState(false);
-  const [closing, setClosing] = useState(false);
-  const startY = useRef(0);
-  const curY = useRef(0);
-
-  // Reopening clears any leftover drag/dismiss transform so the open animation runs from scratch.
-  useEffect(() => { if (open) { setClosing(false); setDragY(0); } }, [open]);
-
-  const onDragDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (closing) return;
-    startY.current = e.clientY;
-    curY.current = 0;
-    setDragging(true);
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
-  const onDragMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!dragging) return;
-    const dy = Math.max(0, e.clientY - startY.current);
-    curY.current = dy;
-    setDragY(dy);
-  };
-  // Past 90 px the gesture commits: keep sliding to the bottom to dismiss; otherwise spring back open.
-  const onDragUp = () => {
-    if (!dragging) return;
-    setDragging(false);
-    if (curY.current > 90) setClosing(true);
-    else setDragY(0);
-  };
-  // Drag follows the finger (no transition); on release it transitions to the resting or fully-dismissed transform. closing suppresses the keyframe so it can't fight the slide-down.
-  const sheetStyle: CSSProperties | undefined = closing
-    ? { transform: 'translateY(100%)', transition: 'transform 240ms cubic-bezier(0.32,0.72,0,1)', animation: 'none' }
-    : dragging
-      ? { transform: `translateY(${dragY}px)`, transition: 'none' }
-      : dragY > 0
-        ? { transform: 'translateY(0)', transition: 'transform 240ms cubic-bezier(0.32,0.72,0,1)' }
-        : undefined;
-  const onSheetTransitionEnd = (e: ReactTransitionEvent<HTMLDivElement>) => {
-    if (e.propertyName !== 'transform') return;
-    if (closing) onClose();
-    else if (dragY > 0) setDragY(0);
-  };
-
   const goReglages = () => {
     navigate({ to: '/reglages' });
   };
@@ -200,18 +127,8 @@ export function MenuSheet({ open, onClose, streak }: MenuSheetProps) {
       <Portal>
         <Dialog.Backdrop className={scrim} data-testid="menu-sheet-backdrop" />
         <Dialog.Positioner className={positioner}>
-          <Dialog.Content className={sheet} style={sheetStyle} onTransitionEnd={onSheetTransitionEnd}>
+          <Dialog.Content className={panel}>
             <Dialog.Title className={srTitle}>{t('v2.menu.dialogTitle')}</Dialog.Title>
-            <div
-              className={dragZone}
-              onPointerDown={onDragDown}
-              onPointerMove={onDragMove}
-              onPointerUp={onDragUp}
-              onPointerCancel={onDragUp}
-            >
-              <span aria-hidden="true" className={grab} />
-            </div>
-
             {authed ? (
               <Link to="/compte" className={cx(head, headLink)}>
                 {headContent}
