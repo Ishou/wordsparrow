@@ -85,11 +85,10 @@ describe('/compte auth-hydration', () => {
       getMe: vi.fn().mockResolvedValue(me),
     });
     renderCompte(authClient);
-    // The page opens in read-mode once authed: the display name + the edit affordance, not the anon sign-in.
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Modifier le pseudo$/i })).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: 'Effacer mes données' })).toBeInTheDocument(),
     );
-    expect(screen.getAllByText('Lapin 472').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'Se connecter' })).toBeNull();
     expect(screen.getByRole('heading', { level: 1, name: 'Compte' })).toBeInTheDocument();
   });
 

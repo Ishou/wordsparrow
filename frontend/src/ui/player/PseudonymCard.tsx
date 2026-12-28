@@ -8,16 +8,16 @@ import { focusable } from '@/ui/home/homeStyles';
 import { PlayerName, type PlayerNameProps } from './PlayerCard';
 import { plainCard } from './SettingsRow';
 
-const line = css({ display: 'flex', alignItems: 'center', gap: '12px', '& > :first-child': { flex: 1, minWidth: 0 } });
+const line = css({ display: 'flex', alignItems: 'center', gap: '12px', '& > :first-child': { minWidth: 0 } });
 const form = css({ padding: '18px' });
 const actions = css({ display: 'flex', gap: '10px', marginTop: '12px' });
 
-export interface PseudonymCardProps extends Omit<PlayerNameProps, 'level'> {
+export interface PseudonymCardProps extends PlayerNameProps {
   readonly onSave: (pseudonym: string) => Promise<void>;
 }
 
 /** The player's name, changed in place. */
-export function PseudonymCard({ displayName, subscriber, onSave }: PseudonymCardProps) {
+export function PseudonymCard({ displayName, subscriber, level, onSave }: PseudonymCardProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +56,7 @@ export function PseudonymCard({ displayName, subscriber, onSave }: PseudonymCard
   if (!editing) {
     return (
       <section className={line}>
-        <PlayerName displayName={displayName} subscriber={subscriber} level={2} />
+        <PlayerName displayName={displayName} subscriber={subscriber} level={level} />
         <button ref={pencil} type="button" className={cx(roundButton, focusable)} onClick={() => setDraft(displayName)} aria-label={t('v2.compte.aria.editPseudonym')}>
           <PencilSimple size={21} weight="bold" aria-hidden="true" />
         </button>

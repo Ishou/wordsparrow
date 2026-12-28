@@ -4,7 +4,7 @@ import { InvalidDisplayNameError } from '@/application/auth';
 import { PseudonymCard } from '@/ui/player/PseudonymCard';
 
 function edit(onSave: (pseudonym: string) => Promise<void>) {
-  render(<PseudonymCard displayName="Mésange" subscriber={false} onSave={onSave} />);
+  render(<PseudonymCard displayName="Mésange" subscriber={false} level={1} onSave={onSave} />);
   fireEvent.click(screen.getByRole('button', { name: 'Modifier le pseudo' }));
   return screen.getByRole('textbox', { name: 'Pseudo' });
 }

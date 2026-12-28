@@ -50,7 +50,7 @@ export function AideScreen() {
             <dl className={keys}>
               <Key names={['←', '↑', '↓', '→']}>{t('v2.aide.keyboard.move')}</Key>
               <Key names={[t('v2.aide.kbd.espace')]}>{t('v2.aide.keyboard.turn')}</Key>
-              <Key names={['Tab']}>{t('v2.aide.keyboard.next')}</Key>
+              <Key names={['Tab', t('v2.aide.kbd.entree')]}>{t('v2.aide.keyboard.next')}</Key>
               <Key names={[t('v2.aide.kbd.maj'), 'Tab']} together>{t('v2.aide.keyboard.previous')}</Key>
               <Key names={[t('v2.aide.kbd.retour')]}>{t('v2.aide.keyboard.erase')}</Key>
               <Key names={[t('v2.aide.kbd.suppr')]}>{t('v2.aide.keyboard.eraseInPlace')}</Key>
