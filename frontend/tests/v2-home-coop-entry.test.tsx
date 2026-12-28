@@ -133,10 +133,11 @@ const summary = (id: string, name: string, hour: number): LobbySummary => ({
   progress: { solvedCells: 1, totalCells: 4 }, ownerless: false, owned: false, players: [{ pseudonym, self: true }, { pseudonym: name as Pseudonym, self: false }],
 });
 
+// The first render of the file pays for loading every screen, well over a second on a busy machine.
 describe('games on the home', () => {
   it('shows the two latest games and leads to the others', async () => {
     const { container } = renderHome({ multiplayer: true, whoami: AUTHED_USER, lobbyClient: { listMyLobbiesForUser: vi.fn().mockResolvedValue([summary('aaaaaaaa', 'Ana', 10), summary('bbbbbbbb', 'Tom', 12), summary('cccccccc', 'Léa', 11)]) } });
-    expect(await screen.findByRole('link', { name: /^Avec Tom/ })).toHaveAttribute('href', '/lobby/bbbbbbbb');
+    expect(await screen.findByRole('link', { name: /^Avec Tom/ }, {}, { timeout: 4000 })).toHaveAttribute('href', '/lobby/bbbbbbbb');
     expect(screen.getByRole('link', { name: /^Avec Léa/ })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^Avec Ana/ })).toBeNull();
     expect(screen.getByRole('link', { name: 'Voir les 3' })).toHaveAttribute('href', '/grilles/multijoueur');
@@ -147,7 +148,7 @@ describe('games on the home', () => {
     vi.setSystemTime(new Date('2026-06-28T12:00:00Z'));
     const finished = { ...summary('bbbbbbbb', 'Tom', 12), state: 'COMPLETED' as const, lastActivityAt: '2026-06-27T12:00:00Z' };
     renderHome({ multiplayer: true, whoami: AUTHED_USER, lobbyClient: { listMyLobbiesForUser: vi.fn().mockResolvedValue([finished, summary('aaaaaaaa', 'Ana', 10)]) } });
-    const under = await screen.findByRole('link', { name: /^Avec Ana/ });
+    const under = await screen.findByRole('link', { name: /^Avec Ana/ }, {}, { timeout: 4000 });
     expect(under.compareDocumentPosition(screen.getByRole('link', { name: /^Avec Tom finie/ }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(screen.getAllByRole('button', { name: /inviter ou quitter$/ })).toHaveLength(2);
   });
