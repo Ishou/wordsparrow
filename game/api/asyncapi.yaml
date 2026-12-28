@@ -268,6 +268,13 @@ components:
         sessionId: { $ref: '#/components/schemas/SessionId' }
         pseudonym: { $ref: '#/components/schemas/Pseudonym' }
         joinedAt:  { $ref: '#/components/schemas/Instant' }
+        seat:      { $ref: '#/components/schemas/Seat' }
+    Seat:
+      type: integer
+      minimum: 0
+      maximum: 7
+      description: The player's place in the lobby, which gives them their colour (ADR-0129 §7). Kept for as long as the player stays; the next player to join takes the lowest free one. Optional so that older servers stay compatible; absent, a client falls back to the position in the list.
+      example: 0
     GamePuzzle:
       type: object
       description: |
@@ -574,6 +581,7 @@ components:
         sessionId: { $ref: '#/components/schemas/SessionId' }
         pseudonym: { $ref: '#/components/schemas/Pseudonym' }
         joinedAt:  { $ref: '#/components/schemas/Instant' }
+        seat:      { $ref: '#/components/schemas/Seat' }
       example: { type: playerJoined, playerId: 0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b, sessionId: 0190e3b2-1c45-7d2e-9a3f-c0d1e2f3a4b5, pseudonym: Bob, joinedAt: '2026-05-02T15:31:12Z' }
     PlayerLeftPayload:
       type: object
