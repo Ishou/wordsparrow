@@ -708,7 +708,6 @@ export const fr = {
   'v2.confidentialite.signalements.p1': "Quand tu signales une définition, on enregistre le mot et la définition concernés, la raison choisie et, si tu en ajoutes une, ta note. Ces éléments ne servent qu’à améliorer la qualité des grilles (intérêt légitime). Si tu es connecté·e, le signalement est rattaché à ton compte pour éviter les doublons.",
   'v2.confidentialite.signalements.p2': "Les signalements sont conservés jusqu’à leur traitement, puis la note est purgée. Si tu supprimes ton compte, tes signalements sont anonymisés : le signal de qualité reste, mais plus rien ne te relie à eux.",
   'signalement.trigger': "Signaler",
-  'signalement.trigger.aria': "Signaler cette définition",
   'signalement.title': "Signaler cette définition",
   'signalement.reason.legend': "Pourquoi signales-tu cette définition ?",
   'signalement.reason.mot_offensant': "Le mot est choquant ou déplacé",
