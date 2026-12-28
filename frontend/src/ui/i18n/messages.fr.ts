@@ -686,8 +686,6 @@ export const fr = {
   'v2.aide.keyboard.eraseInPlace': "effacer sans bouger",
   'v2.aide.keyboard.next': "mot suivant",
   'v2.aide.keyboard.previous': "mot précédent",
-  'v2.aide.keyboard.leave': "aller aux boutons",
-  'v2.aide.kbd.echap': "Échap",
   'v2.aide.kbd.entree': "Entrée",
   'v2.aide.kbd.espace': "Espace",
   'v2.aide.kbd.maj': "Maj",
