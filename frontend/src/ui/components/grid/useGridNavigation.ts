@@ -789,6 +789,8 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
 
   const goTo = useCallback((position: Position, next: Direction) => {
     setDirection(next);
+    // Ahead of the render, like the cell: a letter may follow in the same tick.
+    stateRef.current = { ...stateRef.current, direction: next };
     focusCell(position);
   }, [focusCell]);
 

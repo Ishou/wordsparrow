@@ -32,6 +32,7 @@ import { useSoloGridAnalytics } from './useSoloGridAnalytics';
 import { useGridSounds } from './useGridSounds';
 import { AssistButton } from './AssistButton';
 import { clueCard } from './clueCardModel';
+import { clueOnShow } from './clueOnShow';
 import { PlayLayout } from './PlayLayout';
 import { TimeLabel } from './TimeLabel';
 import { formatClock } from '@/ui/lib/formatClock';
@@ -324,22 +325,11 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   const displayOrdinal = clueOrdinal >= 0 ? clueOrdinal : lastOrdinal;
   const displayClue = orderedClues[displayOrdinal];
 
-  // Step clues: focused delegates to cycleClue; unfocused continues from the shown clue.
-  const stepClue = useCallback(
-    (dir: 1 | -1) => {
-      advance.markJump(dir);
-      if (nav.localCursor) {
-        nav.cycleClue(dir);
-        return;
-      }
-      const n = orderedClues.length;
-      if (n === 0) return;
-      const target = orderedClues[((displayOrdinal + dir) % n + n) % n];
-      const cell = target.cells.find((p) => !validatedRef.current.has(posKey(p.row, p.col))) ?? target.cells[0];
-      inputAt(cell.row, cell.col)?.focus();
-    },
-    [nav, orderedClues, displayOrdinal, advance],
-  );
+  const { stepClue, typeLetter } = clueOnShow(nav, orderedClues, displayOrdinal);
+  const jumpToClue = (dir: 1 | -1) => {
+    advance.markJump(dir);
+    stepClue(dir);
+  };
 
   // step-back is baked into eraseLetter; no focus nudge needed here.
   const playBackspace = useCallback(() => {
@@ -482,7 +472,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
       onBack={goBack}
       soundStore={soundStore}
       report={{ client: surveyClient, surface: reportSurface, puzzleId: puzzle.id }}
-      clue={displayClue ? clueCard(displayClue, nav, () => stepClue(-1), () => stepClue(1)) : undefined}
+      clue={displayClue ? clueCard(displayClue, nav, () => jumpToClue(-1), () => jumpToClue(1)) : undefined}
       assist={assist}
       zoom={{ whole, onToggle: () => displayClue && boardRef.current?.toggleZoom(nav.localCursor?.position ?? displayClue.cells[0]) }}
       messages={
@@ -493,7 +483,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
           <p className={cx(message, messageInfo)} role="status" aria-live="polite">{validation.failMessage}</p>
         ) : null
       }
-      keys={won ? undefined : { onLetter: (l) => nav.enterLetter(l), onBackspace: playBackspace }}
+      keys={won ? undefined : { onLetter: typeLetter, onBackspace: playBackspace }}
       results={
         won ? (
           <Button variant="secondary" className={resultsBtn} onClick={() => setWinDismissed(false)}>
