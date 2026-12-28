@@ -1,15 +1,17 @@
-import { css } from 'styled-system/css';
+import { css, cx } from 'styled-system/css';
+import { veil } from '@/ui/home/homeStyles';
 
-export const roundButton = css({
+export const roundButton = cx(veil, css({
+  '--veil': 'token(colors.ws.action)',
   display: 'flex', alignItems: 'center', justifyContent: 'center', width: '44px', height: '44px', flex: 'none', padding: 0, border: 0, borderRadius: '50%', cursor: 'pointer',
   bg: 'color-mix(in srgb, token(colors.ws.surface) 72%, transparent)', color: 'ws.text', _dark: { bg: 'color-mix(in srgb, token(colors.ws.text) 18%, transparent)' },
   _disabled: { bg: 'transparent', opacity: 0.55, cursor: 'default' },
-});
+}));
 
-export const button = css({
+export const button = cx(veil, css({
   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', width: '100%', minHeight: '54px', padding: '8px 16px', border: 0, borderRadius: '18px', fontFamily: 'wsUi', fontSize: '17px', fontWeight: 'black', textAlign: 'center', textDecoration: 'none', cursor: 'pointer',
   _focusVisible: { outline: '3px solid token(colors.ws.focus)', outlineOffset: '2px' }, _disabled: { opacity: 0.55, cursor: 'not-allowed' },
-});
+}));
 export const primary = css({ bg: 'ws.action', color: 'ws.onAction' });
 export const quiet = css({ bg: 'ws.surfaceSoft', color: 'ws.text' });
 export const danger = css({ bg: 'ws.dangerSoft', color: 'ws.danger' });

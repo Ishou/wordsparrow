@@ -9,7 +9,7 @@ import { gameDetail, gameName } from './gamesModel';
 
 export const gameList = css({ listStyle: 'none', margin: 0, padding: 0 });
 const item = css({ display: 'flex', alignItems: 'center', gap: '4px', '&:not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' } });
-const row = css({ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: '12px', padding: '11px 0', border: 0, borderRadius: '12px', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', textAlign: 'left', textDecoration: 'none', cursor: 'pointer' });
+const row = css({ '--veil-inset': '3px -2px 3px -10px', '--veil': 'token(colors.ws.action)', flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: '12px', padding: '11px 0', border: 0, borderRadius: '12px', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', textAlign: 'left', textDecoration: 'none', cursor: 'pointer' });
 const words = css({ flex: 1, minWidth: 0 });
 const name = css({ display: 'block', fontSize: '15px', fontWeight: 'black', lineHeight: '20px', overflowWrap: 'anywhere' });
 const detail = css({ display: 'block', fontSize: '13px', fontWeight: 'bold', lineHeight: '18px', color: 'ws.textMuted' });

@@ -5,7 +5,7 @@ import { t } from '@/ui/i18n';
 import type { WeekDay } from './homeModel';
 import { focusable } from './homeStyles';
 
-const cell = css({ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '44px', height: '44px', padding: 0, border: 0, borderRadius: '50%', bg: 'transparent', '&:is(a, button)': { cursor: 'pointer' }, color: 'ws.text', fontFamily: 'wsUi', fontSize: '14px', fontWeight: 'black', textDecoration: 'none' });
+const cell = css({ position: 'relative', '--veil': 'token(colors.ws.action)', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '44px', height: '44px', padding: 0, border: 0, borderRadius: '50%', bg: 'transparent', '&:is(a, button)': { cursor: 'pointer' }, color: 'ws.text', fontFamily: 'wsUi', fontSize: '14px', fontWeight: 'black', textDecoration: 'none' });
 const roomyCell = css({ lg: { width: '60px', height: '60px', fontSize: '16px' } });
 const disc = css({ position: 'absolute', inset: '3px', borderRadius: '50%', bg: 'ws.surface', lg: { bg: 'color-mix(in srgb, token(colors.ws.line) 50%, token(colors.ws.surface))' } });
 const todayRing = css({ boxShadow: 'inset 0 0 0 2.5px token(colors.ws.action)' });

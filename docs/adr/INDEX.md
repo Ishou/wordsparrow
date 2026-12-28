@@ -364,6 +364,7 @@ ADR-0129  frontend/index.html                            Pre-paint sets data-the
 ADR-0129  frontend/src/infrastructure/session/localStorageTheme.ts  Setting = « Selon l'heure » (default) or a fixed ambience; sombre reads as Nuit, clair as Après-midi
 ADR-0129  frontend/src/ui/i18n/messages.fr.ts             Words: the site says « tu », the label of a button says « je »
 ADR-0129  frontend/src/ui/home/**                        Home is the hub, no navigation bar; branch, flowers and bird are decoration only; legal links stay visible
+ADR-0129  frontend/src/ui/home/homeStyles.ts             What can be pressed takes `focusable` (veil on hover, focus ring); nothing moves under the pointer
 ADR-0129  frontend/src/ui/page/**                        Controls float over a page that dissolves under them; no band behind them
 ADR-0129  frontend/src/ui/v2/**                          Design system « une journée dans le cerisier »: roles, shapes, motion, 44 px targets
 ADR-0129  frontend/src/ui/lib/playerColor.ts             Eight fixed player colours, one per seat; pink reserved for the current word (amends ADR-0086)

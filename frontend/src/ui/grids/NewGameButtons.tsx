@@ -8,7 +8,7 @@ const pair = css({ display: 'flex', gap: '10px' });
 const button = css({ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '9px', minHeight: '54px', padding: '8px 12px', border: 0, borderRadius: '18px', fontFamily: 'wsUi', fontSize: '17px', fontWeight: 'black', textDecoration: 'none', cursor: 'pointer', _disabled: { cursor: 'progress', opacity: 0.8 } });
 const create = css({ bg: 'ws.modeMulti', color: 'white' });
 const locked = css({ bg: 'color-mix(in srgb, token(colors.ws.marker) 45%, white)', color: 'ws.onMarker' });
-const join = css({ bg: 'ws.surface', color: 'ws.text', boxShadow: 'wsCard' });
+const join = css({ '--veil': 'token(colors.ws.action)', bg: 'ws.surface', color: 'ws.text', boxShadow: 'wsCard' });
 
 export interface NewGameProps {
   readonly onCreate: () => void;

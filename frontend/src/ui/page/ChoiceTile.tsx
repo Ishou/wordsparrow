@@ -4,7 +4,7 @@ import { css, cx } from 'styled-system/css';
 import { focusable } from '@/ui/home/homeStyles';
 
 export const tiles = css({ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '10px' });
-const tile = css({ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: '10px', width: '100%', minHeight: '104px', padding: '12px 4px', border: '3px solid transparent', borderRadius: '18px', bg: 'ws.jade', color: 'ws.text', fontFamily: 'wsUi', fontSize: '15.5px', fontWeight: 'black', lineHeight: '20px', cursor: 'pointer' });
+const tile = css({ '--veil-inset': '-3px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: '10px', width: '100%', minHeight: '104px', padding: '12px 4px', border: '3px solid transparent', borderRadius: '18px', bg: 'ws.jade', color: 'ws.text', fontFamily: 'wsUi', fontSize: '15.5px', fontWeight: 'black', lineHeight: '20px', cursor: 'pointer' });
 const chosen = css({ borderColor: 'ws.action', bg: 'ws.sakuraBlush' });
 const drawing = css({ display: 'flex', flex: 1, alignItems: 'center' });
 const tick = css({ position: 'absolute', top: '-9px', right: '-9px', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '24px', height: '24px', borderRadius: '50%', border: '2px solid token(colors.ws.surface)', bg: 'ws.action', color: 'ws.onAction' });
