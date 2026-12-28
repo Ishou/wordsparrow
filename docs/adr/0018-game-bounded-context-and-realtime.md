@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — Implemented 2026-05-02
+Accepted — Implemented 2026-05-02. §6 and §7 amended by [ADR-0130](./0130-guest-session-secret.md).
 
 ## Context
 
