@@ -77,8 +77,10 @@ interface Answer {
 
 // The grid the mocked API serves; rows and columns count from 0, as in the API.
 const GRID = JSON.parse(readFileSync(new URL('../../src/infrastructure/mocks/fixtures/puzzle.json', import.meta.url), 'utf-8')) as {
+  readonly id: string;
   readonly cells: ReadonlyArray<{ readonly kind: string; readonly position: { readonly row: number; readonly column: number }; readonly letter?: string }>;
 };
+export const GRID_ID = GRID.id;
 export const ANSWERS: ReadonlyArray<Answer> = GRID.cells.flatMap(({ kind, position, letter }) =>
   kind === 'letter' && letter ? [{ row: position.row, col: position.column, letter: letter.toUpperCase().normalize('NFD').replace(/\p{M}/gu, '') }] : []);
 

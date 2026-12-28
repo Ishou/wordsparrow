@@ -224,6 +224,10 @@ grid.
   a ring, a confirmed letter carries a leaf, a wrong one a cross.
 - In a multiplayer grid a found letter shows its author by colour; the clue panel
   names the author when the word is selected.
+- On a touch screen, what can be pressed answers around its shape too (`touchRoom`),
+  up to half the way to its neighbour, so no two rooms run into each other.
+  Neighbours closer than 8 px have their container set the gap. A message lying
+  over controls lets the finger through its words.
 
 ### 9. Order of release
 
