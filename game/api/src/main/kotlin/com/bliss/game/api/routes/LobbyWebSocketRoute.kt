@@ -16,6 +16,7 @@ import com.bliss.game.domain.GridConfig
 import com.bliss.game.domain.Letter
 import com.bliss.game.domain.Lobby
 import com.bliss.game.domain.LobbyId
+import com.bliss.game.domain.LobbyLifecycleState
 import com.bliss.game.domain.PlayerId
 import com.bliss.game.domain.Position
 import com.bliss.game.domain.Pseudonym
@@ -77,7 +78,7 @@ internal val REMATCH_AUTO_START_DELAY: Duration = 10.seconds
  *     quick reload; ADR-0066 (e) grace-by-PlayerId).
  *     If yes — no broadcast: the slot is still held. If no — schedule the
  *     ADR-0018 §5 30s reconnect grace; once it elapses with the player still
- *     absent, dispatch [LobbyUseCases.leaveLobby] (which removes the player
+ *     absent and the game not started, dispatch [LobbyUseCases.leaveLobby] (which removes the player
  *     from the authoritative lobby state and emits a `playerLeft` event)
  *     and broadcast the resulting frames. Earlier, the route fired a bare
  *     `playerLeft` immediately on every disconnect — which (a) ignored the
@@ -420,7 +421,12 @@ private suspend fun DefaultWebSocketServerSession.dispatchJoin(
         sessionManager.bindSession(lobbyId, session, sid.value)
         // An idempotent reconnect / same-account second device (ADR-0066 (e)) broadcasts no event, so send this socket a fresh snapshot to converge it (e.g. an owner cross-device rejoin that rebound ownerSessionId).
         if (outcome.result.events.isEmpty()) {
-            (outcome.result.value as? Lobby)?.let { send(encode(it.toLobbyStateFrame(sessionManager.getPresence(lobbyId)))) }
+            val presence = sessionManager.getPresence(lobbyId)
+            (outcome.result.value as? Lobby)?.let { send(encode(it.toLobbyStateFrame(presence))) }
+            // The seat never left the roster, so this is what tells the others that its player is back.
+            presence[sid.value]?.let {
+                sessionManager.broadcast(lobbyId, ServerToClientFrame.PresenceUpdated(sid.value, it.row, it.column, it.direction))
+            }
         }
         sid.value
     } else {
@@ -535,6 +541,8 @@ private fun scheduleReconnectGrace(
         try {
             // Resolve the seat by account when authed (robust to which device closed last), else by this socket's session.
             val lobby = repo.findById(lobbyId)
+            // Once the game has started, only an explicit leave frees a seat (ADR-0055 amendment 2026-12-28).
+            if (lobby != null && lobby.state != LobbyLifecycleState.WAITING) return@launch
             val seat =
                 if (userId !=
                     null

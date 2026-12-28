@@ -113,7 +113,8 @@ introduces no UX friction at human typing speeds.
 - **30-second reconnect window.** Closing and reopening the WS keeps
   the slot — useful for mobile network blips and tab backgrounding.
   After 30 s the slot is freed; a reconnecting client falls back to
-  the "join as new" UI.
+  the "join as new" UI. (Waiting room only since the ADR-0055 amendment
+  of 2026-12-28: a started game keeps its slots.)
 - **Owner-driven game start.** The first joiner becomes the owner.
   They pick the grid size (forwarded to `grid/`'s
   `GET /v1/puzzles/{id}?width=N&height=N`) and click Start. Other

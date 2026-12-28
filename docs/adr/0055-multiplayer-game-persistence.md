@@ -443,6 +443,52 @@ adapters implement it, and `LobbyGarbageCollector` re-validates state inside
 `mutate` so a game resumed between the scan and the eviction is not deleted.
 The TTL is constructor-injected (`inProgressTtl`, default 30d).
 
+## Amendment 2026-12-28 — a started game keeps its seats
+
+### Problem the original decision missed
+
+The reconnect grace (ADR-0018 §5) frees a seat 30 s after its last socket
+closes, in every state. That suits a waiting room. In a started game it
+contradicts "players can return any time":
+
+- a player who is not the owner loses the game from their list as soon as they
+  close it, and needs the code to come back;
+- the list of the others no longer names them, and a game everybody closed names
+  nobody.
+
+### Decision
+
+1. The grace frees a seat only while the lobby is WAITING. Once the game has
+   started, a seat is freed by an explicit leave, by erasure or with the lobby.
+2. `presence` lists every connected player, with null positions when no cell is
+   focused, as `PresenceEntry` already specifies. A seat missing from it belongs
+   to a player who is away.
+3. A player who takes back a seat they kept is announced with `presenceUpdated`,
+   since `playerJoined` would describe a new seat.
+
+The retention matrix is unchanged.
+
+### Consequences
+
+- A player who is away without having left counts towards the 8 seats. The
+  alternative, reusing the seat of an absent guest, would drop a real player from
+  a game meant to be played over several days.
+- An ownerless game whose last player only disconnects waits for the 7-day sweep
+  instead of being deleted at once.
+
+### Threat model (membership change — CLAUDE.md)
+
+- **Denial of service:** someone holding the code can hold seats for as long as
+  the game lasts, where they had to stay connected before. The code is shared by
+  the host with people they invite, and the host can start another game.
+- **Spoofing / elevation of privilege:** a kept seat is taken back under the same
+  identity as before (ADR-0066 (e)); no new way in.
+- **Information disclosure:** co-players keep seeing a pseudonym they already saw.
+
+### Supersession
+
+Supersedes the 30-second rule of ADR-0018 §5 for started games.
+
 ## References
 
 - [ADR-0001 — Parallel-agent development workflow](./0001-parallel-agent-development-workflow.md)

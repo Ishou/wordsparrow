@@ -280,13 +280,16 @@ class SessionManager(
     }
 
     /**
-     * Snapshot of the current presence map for [lobbyId]. Returns a copy so
-     * callers can iterate without observing concurrent mutations. Empty map
-     * when no entries exist (or the lobby is unknown to the manager).
+     * Snapshot of the connected players of [lobbyId], with their cursor if
+     * they have one: absence means "not connected" on the wire. Returns a copy
+     * so callers can iterate without observing concurrent mutations.
      */
-    fun getPresence(lobbyId: LobbyId): Map<String, PresencePosition> = presenceState[lobbyId]?.toMap().orEmpty()
+    fun getPresence(lobbyId: LobbyId): Map<String, PresencePosition> =
+        sessionIdToSessions[lobbyId]?.keys.orEmpty().associateWith { NO_FOCUS } + presenceState[lobbyId].orEmpty()
 
     companion object {
+        private val NO_FOCUS = PresencePosition(row = null, column = null, direction = null)
+
         internal val DEFAULT_JSON: Json =
             Json {
                 prettyPrint = false

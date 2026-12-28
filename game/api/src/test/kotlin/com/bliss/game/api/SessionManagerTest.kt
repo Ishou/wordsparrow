@@ -221,6 +221,14 @@ class SessionManagerTest {
         }
 
     @Test
+    fun `getPresence lists a connected player who has no cell focused`() =
+        withSessions(count = 1) { harness ->
+            val sid = "0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b"
+            harness.manager.bindSession(lobbyId, harness.sessions.single(), sid)
+            assertThat(harness.manager.getPresence(lobbyId)).isEqualTo(mapOf(sid to PresencePosition(null, null, null)))
+        }
+
+    @Test
     fun `getPresence returns empty for an unknown lobby`() =
         withSessions(count = 1) { harness ->
             assertThat(harness.manager.getPresence(LobbyId("aaaaaaaa"))).isEqualTo(emptyMap<String, PresencePosition>())
