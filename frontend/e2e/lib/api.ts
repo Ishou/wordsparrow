@@ -6,7 +6,7 @@ export interface Answer {
   readonly path: string;
   readonly status?: number;
   readonly body?: unknown;
-  /** Lets the mocked API answer as usual, that much later. */
+  /** Waits that long, then leaves the answer to the mocked API's own handler for this path. */
   readonly lateMs?: number;
   /** Never answers, to hold the page in its loading state. */
   readonly pending?: true;

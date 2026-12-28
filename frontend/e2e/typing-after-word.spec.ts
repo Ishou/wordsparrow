@@ -43,3 +43,18 @@ test('typing without a pause loses no letter while the server takes its time', a
   for (const cell of WORDS.flat()) await expect(letterAt(page, ...cell), cell.join()).toHaveValue(answer(cell));
   await expect(letterAt(page, ...INSIDE.at(-1)!)).toHaveAttribute('aria-readonly', 'true');
 });
+
+test('a letter typed at the very moment a word locks goes to the next word', async ({ page }) => {
+  await openGridThatConfirmsWords(page);
+  await tapCell(letterAt(page, ...NOTE[0]!));
+  await letterAt(page, ...NOTE.at(-1)!).evaluate((cell, key) => {
+    new MutationObserver((_, watcher) => {
+      if (cell.getAttribute('aria-readonly') !== 'true') return;
+      watcher.disconnect();
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    }).observe(cell, { attributes: true });
+  }, answer(CHANGED[0]!));
+
+  for (const cell of NOTE) await page.keyboard.press(answer(cell));
+  await expect(letterAt(page, ...CHANGED[0]!)).toHaveValue(answer(CHANGED[0]!));
+});
