@@ -33,4 +33,10 @@ describe('Cell', () => {
     rerender(<Cell state="solved" letter="A" />);
     expect(container.querySelector('[data-cell-state="solved"]')?.getAttribute('data-selected')).toBeNull();
   });
+
+  it('draws an arrow for each answer that starts in the cell', async () => {
+    const { container } = render(<Cell state="empty" arrows={['right', 'down']} />);
+    expect([...container.querySelectorAll('[data-arrow]')].map((arrow) => arrow.getAttribute('data-arrow'))).toEqual(['right', 'down']);
+    await expectAxeClean(container);
+  });
 });

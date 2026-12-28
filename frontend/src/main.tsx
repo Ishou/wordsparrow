@@ -105,11 +105,6 @@ for (const href of [fredokaLatinUrl, nunitoLatinUrl]) {
   link.crossOrigin = 'anonymous';
   document.head.appendChild(link);
 }
-// Fetched ahead of the first grid, whose clues would otherwise be fitted twice: with the fallback font, then the real one.
-window.addEventListener('load', () => {
-  void document.fonts?.load('700 14px "Hanken Grotesk Variable"').catch(() => {});
-});
-
 // Before anything that could fail: a broken version must still be able to fetch its fix.
 const appUpdates = registerServiceWorker();
 

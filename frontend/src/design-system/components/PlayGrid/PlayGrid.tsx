@@ -1,4 +1,5 @@
 import { css } from 'styled-system/css';
+import { arrowsInCells } from '../Grid/layout';
 import { renderCell } from '../Grid/Grid';
 import type { GridLayout } from '../Grid/layout';
 
@@ -82,6 +83,7 @@ export interface PlayGridProps {
 }
 
 export function PlayGrid({ ariaLabel, layout = DAILY_BOARD, cellSize = 60 }: PlayGridProps) {
+  const arrows = arrowsInCells(layout);
   return (
     <div
       lang="fr"
@@ -93,7 +95,7 @@ export function PlayGrid({ ariaLabel, layout = DAILY_BOARD, cellSize = 60 }: Pla
         gridAutoRows: `${cellSize}px`,
       }}
     >
-      {layout.cells.map((spec, i) => renderCell(spec, i))}
+      {layout.cells.map((spec, i) => renderCell(spec, i, arrows.get(i)))}
     </div>
   );
 }
