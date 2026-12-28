@@ -125,6 +125,7 @@ sealed class ServerToClientFrame {
         val sessionId: String,
         val pseudonym: String,
         val joinedAt: String,
+        val seat: Int,
     ) : ServerToClientFrame()
 
     @Serializable
