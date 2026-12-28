@@ -126,6 +126,11 @@ export function LiveCoopScreen({
     return m;
   }, [lockedPositions, players]);
 
+  const ownLocks = useMemo<ReadonlySet<string>>(
+    () => new Set(lockedPositions.filter((p) => p.lockedBy === currentPlayerId).map((p) => posKey(p.row, p.column))),
+    [lockedPositions, currentPlayerId],
+  );
+
   const scoresByPlayerId = useMemo(() => tallyValidatedLetters(lockedPositions), [lockedPositions]);
 
   const validatedRef = useRef(validatedPositions);
@@ -149,12 +154,7 @@ export function LiveCoopScreen({
 
   const nav = useGridNavigation(puzzle, {
     onCellChange: isCompleted ? undefined : handleLocalCellChange,
-    onFocusChange: isCompleted
-      ? undefined
-      : (position, direction) => {
-          boardRef.current?.cancelBeat();
-          onLocalFocusChange(position, direction);
-        },
+    onFocusChange: isCompleted ? undefined : onLocalFocusChange,
     // Suppress the hook's keyboard-avoidance auto-scroll — the grid never moves the view on its own.
     getZoomScale: () => 2,
     isCellValidated: (row, col) => validatedRef.current.has(posKey(row, col)),
@@ -238,7 +238,7 @@ export function LiveCoopScreen({
 
   const clue = nav.currentClue;
   // Shared focus-advance firewall: a server `wordLocked` advances the cursor to the next word, same as solo.
-  const advance = useAdvanceOnValidation({ puzzle, nav, validatedPositions, currentClue: clue, completed: isCompleted });
+  const advance = useAdvanceOnValidation({ puzzle, nav, validatedPositions, currentClue: clue, completed: isCompleted, ownLocks });
   const orderedClues = useMemo(() => orderClues(puzzle), [puzzle]);
   // Clue ordinal among all across-then-down clues — drives the rail counter, same as solo PlayScreen.
   const clueOrdinal = useMemo(() => {
@@ -320,6 +320,7 @@ export function LiveCoopScreen({
           onWholeChange={setWhole}
           edgeFade
           onKeyDown={handleKeyDown}
+          ownLocks={ownLocks}
           onBeatComplete={advance.onBeatComplete}
           overlay={
             <CoopPresenceLayer

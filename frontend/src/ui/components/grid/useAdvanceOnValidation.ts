@@ -17,10 +17,12 @@ export interface UseAdvanceOnValidationOptions {
   readonly currentClue: Clue | null;
   // Whole grid solved: suppress advancing so the cursor never chases past the last word.
   readonly completed: boolean;
+  // Coop: the locked cells this player completed; omit when every word is the player's own.
+  readonly ownLocks?: ReadonlySet<string>;
 }
 
 export interface AdvanceOnValidation {
-  // Wire to PuzzleBoard's `onBeatComplete`: runs the advance queued for a freshly-celebrated word.
+  // Wire to PuzzleBoard's `onBeatComplete`: runs the advance queued when another player completed the focused word.
   readonly onBeatComplete: () => void;
   // Signal a Tab/cycle move (jump) before its validation lands, so the firewall steps to the next clue.
   readonly markJump: (dir: 1 | -1) => void;
@@ -33,6 +35,7 @@ export function useAdvanceOnValidation({
   validatedPositions,
   currentClue,
   completed,
+  ownLocks,
 }: UseAdvanceOnValidationOptions): AdvanceOnValidation {
   const byPos = useRef(new Map<string, { kind: string }>());
   const builtForRef = useRef<Puzzle | null>(null);
@@ -48,9 +51,13 @@ export function useAdvanceOnValidation({
   const jumpPendingRef = useRef(false);
   const cycleClueRef = useRef(nav.cycleClue);
   cycleClueRef.current = nav.cycleClue;
+  const cluesRef = useRef(nav.allClues);
+  cluesRef.current = nav.allClues;
   const currentClueRef = useRef<Clue | null>(currentClue);
   currentClueRef.current = currentClue;
-  // The board owns the solve beat; the firewall queues the advance here for the board to run on beat end.
+  const ownLocksRef = useRef(ownLocks);
+  ownLocksRef.current = ownLocks;
+  // Another player's word may lock while this one is still typing it: that advance waits here for the end of the beat.
   const pendingAdvanceRef = useRef<(() => void) | null>(null);
   // Previous validation set — its diff yields the cells that just validated this tick.
   const prevValidatedRef = useRef<ReadonlySet<string>>(validatedPositions);
@@ -76,7 +83,6 @@ export function useAdvanceOnValidation({
     [puzzle.height, puzzle.width],
   );
 
-  // The board fired the beat for a freshly-solved word; now run the queued next-word advance.
   const onBeatComplete = useCallback(() => {
     const advance = pendingAdvanceRef.current;
     pendingAdvanceRef.current = null;
@@ -101,11 +107,14 @@ export function useAdvanceOnValidation({
     const cur = fRow >= 0 ? { row: fRow, col: fCol } : null;
     const prev = prevFocusRef.current;
     prevFocusRef.current = cur;
+    const moved = cur?.row !== prev?.row || cur?.col !== prev?.col;
+    if (moved) pendingAdvanceRef.current = null;
     if (!cur || !validatedPositions.has(posKey(cur.row, cur.col))) return;
     const adjacent = !wasJump && !!prev && Math.abs(cur.row - prev.row) + Math.abs(cur.col - prev.col) === 1;
     // Only advance if the WHOLE current word is solved; partial or wrong keeps focus.
     const wordKeys = (currentClueRef.current?.cells ?? []).map((c) => posKey(c.position.row, c.position.col));
-    const justValidated = wordKeys.some((k) => !prevValidated.has(k) && validatedPositions.has(k));
+    const justLocked = wordKeys.filter((k) => !prevValidated.has(k) && validatedPositions.has(k));
+    const justValidated = justLocked.length > 0;
     // Deliberately selecting an already-solved word (a tap/click landing focus on it — not an arrow step, a Tab jump, or a fresh this-tick completion) keeps focus so the player can act on its clue (e.g. report it). Without this the firewall bounces to the next unsolved word.
     if (!adjacent && !wasJump && !justValidated) return;
     const vec =
@@ -114,18 +123,21 @@ export function useAdvanceOnValidation({
         : { dr: fDir === 'down' ? 1 : 0, dc: fDir === 'across' ? 1 : 0 };
     const target = findNextEditable(cur, vec, validatedPositions, adjacent);
     const fullySolved = wordKeys.length > 0 && wordKeys.every((k) => validatedPositions.has(k));
+    // A crossing word that locks the cell in hand must not move the player: their next letter belongs to this cell.
+    if (!moved && !fullySolved) return;
     if (target && (fullySolved || wordKeys.includes(posKey(target.row, target.col)))) {
       inputAt(target.row, target.col)?.focus();
     } else if (adjacent && prev) {
       inputAt(prev.row, prev.col)?.focus();
     } else if (!adjacent && !completed && fullySolved) {
+      // The last word locks before `completed` in coop: with nowhere left to go, cycling would never end.
+      if (cluesRef.current.every((clue) => clue.cells.every((c) => validatedPositions.has(posKey(c.position.row, c.position.col))))) return;
       const advance = () => {
         jumpPendingRef.current = true;
         cycleClueRef.current(tabDirRef.current);
       };
-      // Celebrate only when THIS word's cells just validated this tick, not when tabbing onto a solved clue.
-      if (justValidated) {
-        // The board runs the beat (halo + haptic) off the same diff, then calls onBeatComplete → this advance.
+      const own = ownLocksRef.current;
+      if (justValidated && own && !justLocked.some((k) => own.has(k))) {
         pendingAdvanceRef.current = advance;
         return;
       }

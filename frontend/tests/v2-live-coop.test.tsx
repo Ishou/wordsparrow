@@ -226,6 +226,21 @@ describe('v2 LiveCoopScreen', () => {
     expect(cellWrap(0, 1).style.animationDelay).not.toBe('');
   });
 
+  it('vibrates for the words of the player, not for those of the others', () => {
+    const vibrate = vi.fn();
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator) as Navigator, { vibrate }));
+    try {
+      const { rerenderScreen } = renderScreen();
+      const theirs = { row: 0, column: 1, lockedBy: peerPlayerId };
+      act(() => rerenderScreen({ lockedPositions: [theirs] }));
+      expect(vibrate).not.toHaveBeenCalled();
+      act(() => rerenderScreen({ lockedPositions: [theirs, { row: 0, column: 2, lockedBy: selfPlayerId }] }));
+      expect(vibrate).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('does not celebrate already-locked cells on initial hydration (rejoin)', () => {
     // A board mounted with a pre-locked cell (coop rejoin) must not flash the beat.
     renderScreen({ lockedPositions: [{ row: 0, column: 1, lockedBy: peerPlayerId }] });
