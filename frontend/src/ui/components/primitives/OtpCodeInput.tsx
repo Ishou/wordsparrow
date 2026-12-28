@@ -41,10 +41,11 @@ export interface OtpCodeInputProps {
   readonly errorText?: string;
   readonly placeholder?: string;
   readonly readOnly?: boolean;
+  readonly autoFocus?: boolean;
 }
 
 export const OtpCodeInput = forwardRef<HTMLDivElement, OtpCodeInputProps>(function OtpCodeInput(
-  { label, value, onValueChange, disabled, invalid, errorText, placeholder = '', readOnly },
+  { label, value, onValueChange, disabled, invalid, errorText, placeholder = '', readOnly, autoFocus },
   ref,
 ) {
   // Ark's `value` is a `string[]`; pad the controlled string to match.
@@ -59,6 +60,7 @@ export const OtpCodeInput = forwardRef<HTMLDivElement, OtpCodeInputProps>(functi
       disabled={disabled}
       invalid={invalid}
       readOnly={readOnly}
+      autoFocus={autoFocus}
       placeholder={placeholder}
       onValueChange={(detail) => onValueChange(detail.valueAsString)}
       className={rootStyles}

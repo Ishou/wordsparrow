@@ -87,7 +87,7 @@ describe('OtpCodeInput', () => {
     expect(screen.queryByText('Code incorrect')).not.toBeInTheDocument();
   });
 
-  it('defaults the empty-slot slots empty of any placeholder', () => {
+  it('leaves an empty slot without a placeholder', () => {
     const { container } = render(<ControlledOtp />);
     const slots = container.querySelectorAll<HTMLInputElement>('input[data-part="input"]');
     expect(slots.length).toBe(6);

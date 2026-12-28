@@ -41,6 +41,7 @@ export function ConnexionScreen({ returnTo }: ConnexionScreenProps) {
   const [code, setCode] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [codeError, setCodeError] = useState<string | null>(null);
+  const [refused, setRefused] = useState(0);
 
   const sendCode = async () => {
     if (!authClient || sending || email.trim().length === 0) return;
@@ -85,6 +86,7 @@ export function ConnexionScreen({ returnTo }: ConnexionScreenProps) {
         void navigate({ to: returnTo });
       } else {
         setCodeError(CODE_INVALID_COPY);
+        setRefused((n) => n + 1);
         setCode('');
         say(CODE_INVALID_COPY, { assertive: true });
       }
@@ -133,7 +135,10 @@ export function ConnexionScreen({ returnTo }: ConnexionScreenProps) {
       ) : (
         <div className={card}>
           <p className={text}>{t('v2.connexion.code.ledePre')}<strong>{email.trim()}</strong>{t('v2.connexion.code.ledePost')}</p>
+          {/* A new key per refusal: the slots were disabled while checking, so the focus is given back to the first. */}
           <OtpCodeInput
+            key={refused}
+            autoFocus
             label={t('v2.connexion.otpLabel')}
             value={code}
             onValueChange={onCodeChange}
