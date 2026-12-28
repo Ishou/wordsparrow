@@ -19,6 +19,7 @@ export interface NewGameProps {
 
 const createProps = ({ onCreate, pending, locked: isLocked }: NewGameProps) => ({
   type: 'button' as const,
+  'data-early': 'new-game',
   onClick: onCreate,
   disabled: pending,
   'aria-busy': pending || undefined,
