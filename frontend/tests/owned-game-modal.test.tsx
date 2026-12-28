@@ -111,7 +111,7 @@ describe('OwnedGameModal / useCreateOrResume (ADR-0098 §6)', () => {
   it('shows the informational modal instead of navigating when create resolves to an owned IN_PROGRESS game', async () => {
     const { router } = renderHarness({ createLobby: vi.fn().mockResolvedValue(ownedGame([self])) });
     await create();
-    expect(await screen.findByRole('button', { name: 'Rejoindre ma partie' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Reprendre ma partie' })).toBeTruthy();
     expect(router.state.location.pathname).toBe('/');
   });
 
@@ -122,23 +122,23 @@ describe('OwnedGameModal / useCreateOrResume (ADR-0098 §6)', () => {
     expect(screen.queryByText(/Tu as déjà une partie en cours/)).toBeNull();
   });
 
-  it('offers "Rejoindre ma partie" which navigates into the owned game', async () => {
+  it('offers "Reprendre ma partie" which navigates into the owned game', async () => {
     const { router } = renderHarness({ createLobby: vi.fn().mockResolvedValue(ownedGame([self])) });
     await create();
-    fireEvent.click(await screen.findByRole('button', { name: 'Rejoindre ma partie' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Reprendre ma partie' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/lobby/${ownedId}`));
   });
 
   it('always offers the fresh-start, alone or with peers (ADR-0098 §6 amendment)', async () => {
     const alone = renderHarness({ createLobby: vi.fn().mockResolvedValue(ownedGame([self])) });
     await create();
-    expect(await screen.findByRole('button', { name: /Démarrer une nouvelle partie/ })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /Quitter celle-ci et en créer une autre/ })).toBeTruthy();
     alone.unmount();
 
     renderHarness({ createLobby: vi.fn().mockResolvedValue(ownedGame([self, peer])) });
     await create();
-    await screen.findByRole('button', { name: 'Rejoindre ma partie' });
-    expect(await screen.findByRole('button', { name: /Démarrer une nouvelle partie/ })).toBeTruthy();
+    await screen.findByRole('button', { name: 'Reprendre ma partie' });
+    expect(await screen.findByRole('button', { name: /Quitter celle-ci et en créer une autre/ })).toBeTruthy();
   });
 
   it('relinquishes via the REST endpoint, then creates and navigates to the new game', async () => {
@@ -149,7 +149,7 @@ describe('OwnedGameModal / useCreateOrResume (ADR-0098 §6)', () => {
       .mockResolvedValueOnce(freshLobby);
     const { router } = renderHarness({ createLobby, relinquishOwnership });
     await create();
-    fireEvent.click(await screen.findByRole('button', { name: /Démarrer une nouvelle partie/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Quitter celle-ci et en créer une autre/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/lobby/${freshId}`));
     expect(relinquishOwnership).toHaveBeenCalledWith(ownedId);
     expect(createLobby).toHaveBeenCalledTimes(2);
@@ -167,16 +167,16 @@ describe('OwnedGameModal / useCreateOrResume (ADR-0098 §6)', () => {
       .mockResolvedValueOnce(ownedGame([self]));
     const { router } = renderHarness({ createLobby, relinquishOwnership });
     await create();
-    fireEvent.click(await screen.findByRole('button', { name: /Démarrer une nouvelle partie/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Quitter celle-ci et en créer une autre/ }));
     await waitFor(() => expect(createLobby).toHaveBeenCalledTimes(2));
     expect(router.state.location.pathname).toBe('/');
-    expect(await screen.findByRole('button', { name: 'Rejoindre ma partie' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Reprendre ma partie' })).toBeTruthy();
   });
 
   it('the owned-game modal is axe-clean (ADR-0050)', async () => {
     const { baseElement } = renderHarness({ createLobby: vi.fn().mockResolvedValue(ownedGame([self])) });
     await create();
-    await screen.findByRole('button', { name: 'Rejoindre ma partie' });
+    await screen.findByRole('button', { name: 'Reprendre ma partie' });
     await expectAxeClean(baseElement);
   });
 });

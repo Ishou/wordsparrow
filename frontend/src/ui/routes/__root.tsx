@@ -18,7 +18,7 @@ import type { SkipFilledStore } from '@/application/session/SkipFilledStore';
 import type { SoundPlayer } from '@/application/session/SoundPlayer';
 import type { Pseudonym, SessionId } from '@/domain/game';
 import { SparrowState } from '@/ui/v2/SparrowState';
-import { NOT_FOUND_COPY, useNotFoundDocumentTitle } from '@/ui/v2/NotFoundScreen';
+import { NotFoundScreen } from '@/ui/v2/NotFoundScreen';
 import { sparrowFlightScene } from '@/ui/v2/SparrowScenes';
 import { AnnouncerProvider } from '@/ui/components/a11y/Announcer';
 import { Toast, ToastProvider } from '@/ui/components/primitives';
@@ -118,21 +118,6 @@ function RootErrorBoundary() {
   );
 }
 
-// Mirrors NotFoundScreen's copy/title, but hard-navigates and skips the AppShell chrome since the route tree itself may be broken.
-function RootNotFound() {
-  useNotFoundDocumentTitle();
-  return (
-    <main id="main-content" tabIndex={-1} className={errorPageStyles} lang="fr">
-      <SparrowState
-        scene={sparrowFlightScene('404')}
-        title={NOT_FOUND_COPY.title}
-        body={NOT_FOUND_COPY.body}
-        cta={{ label: NOT_FOUND_COPY.cta, onClick: () => { window.location.href = '/'; } }}
-      />
-    </main>
-  );
-}
-
 export const Route = createRootRouteWithContext<AppRouterContext>()({
   component: () => (
     <>
@@ -146,5 +131,5 @@ export const Route = createRootRouteWithContext<AppRouterContext>()({
     </>
   ),
   errorComponent: RootErrorBoundary,
-  notFoundComponent: RootNotFound,
+  notFoundComponent: NotFoundScreen,
 });
