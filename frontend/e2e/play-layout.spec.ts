@@ -8,7 +8,7 @@ const SCREENS = [['small phone', 320, 568], ['phone', 390, 664], ['tablet', 820,
 // Backwards: the sample grid gives two clues to one word, where stepping forward would stay.
 const stepClue = (page: Page) => clueCard(page).getByRole('button', { name: 'Définition précédente' }).click();
 
-/** Clues with letters out of their part of the cell. */
+/** Clues with letters out of their part of the cell, with what it takes to tell why. */
 const cutClues = (page: Page) =>
   page.locator('[data-lines]').evaluateAll((spans) =>
     spans
@@ -18,7 +18,12 @@ const cutClues = (page: Page) =>
         const part = span.parentElement!.getBoundingClientRect();
         return text.top < part.top - 1 || text.bottom > part.bottom + 1 || text.left < part.left - 1 || text.right > part.right + 1;
       })
-      .map((span) => span.getAttribute('data-lines')));
+      .map((span) => {
+        const [text, part] = [span.getBoundingClientRect(), span.parentElement!.getBoundingClientRect()];
+        const shares = `${(text.width / part.width).toFixed(3)} × ${(text.height / part.height).toFixed(3)}`;
+        const font = [...document.fonts].filter(({ family }) => family.includes('Clue')).map(({ status }) => status);
+        return `${span.getAttribute('data-lines')}: ${shares} of ${part.width} × ${part.height}, ${getComputedStyle(span).fontSize}, font ${font}`;
+      }));
 
 /** Letter size of the smallest clue, as a share of its cell. */
 const smallestClue = (page: Page) =>
