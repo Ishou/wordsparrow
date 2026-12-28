@@ -9,15 +9,14 @@ import { focusable, raised, sectionHead, sectionLink, sectionTitle, veil } from 
 import { StartedGridCard } from './StartedGridCard';
 import type { HomeModel } from './useHomeModel';
 
-const visitorMain = css({ display: 'flex', flexDirection: 'column', gap: '20px', minWidth: 0, order: 1, lg: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', columnGap: '14px', '& > :first-child': { gridColumn: 'span 2' } } });
+const visitorMain = css({ display: 'flex', flexDirection: 'column', gap: '20px', minWidth: 0, order: 1, lg: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', columnGap: '24px', '& > :first-child': { gridColumn: 'span 2' } } });
 // On a computer every row shares these three columns; the week leaves the third to the games, or to the account of a guest without any.
-const rows = css({ display: 'flex', flexDirection: 'column', gap: '20px', minWidth: 0, lg: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', columnGap: '14px' } });
+const rows = css({ display: 'flex', flexDirection: 'column', gap: '20px', minWidth: 0, lg: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', columnGap: '24px' } });
 const week = css({ minWidth: 0, display: 'flex', flexDirection: 'column', lg: { gridColumn: '1 / -1', '&:has(~ [data-beside])': { gridColumn: '1 / 3' } } });
-const weekLink = css({ lg: { ':has(~ [data-beside]) > * > &': { marginRight: '17px' } } });
 const weekCard = css({ marginInline: '-1px', lg: { flex: 1, display: 'grid', alignItems: 'center', marginInline: 0, bg: 'ws.surface', borderRadius: '22px', padding: '18px 20px 20px', boxShadow: 'wsCard' } });
 const list = css({ minWidth: 0, lg: { gridColumn: '1 / -1' } });
 const account = css({ display: 'flex', lg: { gridColumn: '1 / -1', '&[data-beside]:not([data-beside] ~ &)': { gridColumn: '3', gridRow: '1', paddingTop: '44px' } } });
-const cards = css({ listStyle: 'none', margin: 0, padding: 0, lg: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '14px' } });
+const cards = css({ listStyle: 'none', margin: 0, padding: 0, lg: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '14px 24px' } });
 // A phone shows the latest grid only; the link above leads to the others.
 const cardItem = css({ '&:not(:first-child)': { display: 'none' }, lg: { '&:not(:first-child)': { display: 'block' } } });
 const placeholder = css({ height: '77px', borderRadius: '18px', bg: 'ws.surface', opacity: 0.5, lg: { height: '94px' } });
@@ -64,7 +63,7 @@ export function PlayerSections({ model, games, onSignIn }: PlayerSectionsProps) 
       <section className={week} aria-busy={model.listsLoading || undefined}>
         <div className={sectionHead}>
           <h2 className={sectionTitle}>{t('home.week.title')}</h2>
-          <Link to="/grilles" className={cx(sectionLink, weekLink)}>{t('home.week.calendar')}<Caret /></Link>
+          <Link to="/grilles" className={sectionLink}>{t('home.week.calendar')}<Caret /></Link>
         </div>
         <div className={weekCard}><WeekStrip days={model.week} /></div>
       </section>
