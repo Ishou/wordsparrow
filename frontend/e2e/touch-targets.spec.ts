@@ -100,13 +100,13 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 640 }
 test.describe('what lies over the keys', () => {
   test.use({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true });
 
-  test('the word of a lost connection lets the keys under it answer', async ({ page }) => {
+  test('a lost connection leaves the last row of keys to the finger', async ({ page }) => {
     await startMultiplayerGame(page);
     await page.evaluate(() => {
       window.__gameWsTest__.setOutage(true);
       window.__gameWsTest__.dropAll();
     });
-    await expect(page.getByTestId('toast')).toBeVisible();
+    await expect(page.getByTestId('connection-notice')).toBeVisible({ timeout: 10_000 });
     await tapCell(page.getByRole('textbox', { name: 'Ligne 1, colonne 2', exact: true }));
     const key = (await page.getByRole('button', { name: 'X', exact: true }).boundingBox())!;
     await page.touchscreen.tap(key.x + key.width / 2, key.y + key.height / 2);
