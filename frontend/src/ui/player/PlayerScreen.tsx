@@ -11,6 +11,7 @@ import { useAuth } from '@/ui/components/auth';
 import { useSubscriber } from '@/ui/components/billing';
 import { AmbienceTiles } from './AmbienceTiles';
 import { GuestCard, PlayerName } from './PlayerCard';
+import { PseudonymCard } from './PseudonymCard';
 import { PlayerStats } from './PlayerStats';
 import { cardTitle, settingsCard, SettingsRow } from './SettingsRow';
 import { SwitchRow } from './SwitchRow';
@@ -34,11 +35,15 @@ function Ambience({ themeStore }: { readonly themeStore: ThemeStore }) {
 
 /** The player's page: who they are, their settings, and every text of the site. */
 export function PlayerScreen() {
-  const { state } = useAuth();
+  const { state, refresh } = useAuth();
   const subscribed = useSubscriber();
   const signOut = useSignOut();
   const { canInstall, promptInstall } = useInstallPrompt();
-  const { themeStore, soundStore, skipFilledStore, puzzleRepository, soloEntriesStore, customPuzzles, progressSyncService } = useRouteContext({ from: '__root__' });
+  const { authClient, themeStore, soundStore, skipFilledStore, puzzleRepository, soloEntriesStore, customPuzzles, progressSyncService } = useRouteContext({ from: '__root__' });
+  const rename = authClient && (async (pseudonym: string) => {
+    await authClient.updateMe(pseudonym);
+    await refresh();
+  });
   const loading = state.status === 'loading';
   const subscriber = loading ? undefined : subscribed;
   const name = state.status === 'authed' ? state.whoami.displayName : loading ? state.lastName : null;
@@ -46,7 +51,7 @@ export function PlayerScreen() {
     <SkyPage backTo="/" wide>
       {/* Left out of the prerendered page, which cannot know the player and would show a card of another height first. */}
       <div className={page} data-live>
-        {name ? <div className={wide}><PlayerName displayName={name} subscriber={subscriber} level={1} /></div> : null}
+        {name ? <div className={wide}>{loading || !rename ? <PlayerName displayName={name} subscriber={subscriber} level={1} /> : <PseudonymCard displayName={name} subscriber={subscriber} level={1} onSave={rename} />}</div> : null}
         <div className={side}>
           {name ? (
             <PlayerStats {...{ puzzleRepository, soloEntriesStore, customPuzzles, progressSyncService }} />

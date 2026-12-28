@@ -114,7 +114,7 @@ describe('/compte — Synchroniser button', () => {
   it('hides the sync section when no service is wired', async () => {
     renderCompte(undefined);
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Modifier le pseudo$/i })).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: 'Effacer mes données' })).toBeInTheDocument(),
     );
     expect(screen.queryByRole('button', { name: /Synchroniser maintenant/i })).toBeNull();
   });

@@ -107,6 +107,17 @@ describe('v2 réglages screen', () => {
     expect(localStorage.getItem('wordsparrow.signedInAs')).toBe('');
   });
 
+  it('lets a player change their name where it is shown', async () => {
+    const whoami = vi.fn().mockResolvedValue({ userId: USER_ID, displayName: 'Mésange' });
+    const updateMe = vi.fn(async (displayName: string) => { whoami.mockResolvedValue({ userId: USER_ID, displayName }); });
+    renderReglages(stubAuth({ whoami, updateMe }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Modifier le pseudo' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Pseudo' }), { target: { value: 'Merle' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Merle' })).toBeTruthy();
+    expect(updateMe).toHaveBeenCalledWith('Merle');
+  });
+
   it('signs a player out from their page', async () => {
     const whoami = vi.fn().mockResolvedValue({ userId: USER_ID, displayName: 'Mésange' });
     const logout = vi.fn(async () => { whoami.mockResolvedValue(null); });
