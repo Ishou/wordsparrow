@@ -61,6 +61,7 @@ internal fun LobbyEvent.toFrameOrNull(): ServerToClientFrame? =
                 sessionId = player.sessionId.value,
                 pseudonym = player.pseudonym.value,
                 joinedAt = player.joinedAt.toIsoString(),
+                seat = player.seat,
             )
         is LobbyEvent.PlayerLeft ->
             ServerToClientFrame.PlayerLeft(playerId = playerId.value, sessionId = sessionId.value)
@@ -231,6 +232,7 @@ private fun Player.toDto(): PlayerDto =
         sessionId = sessionId.value,
         pseudonym = pseudonym.value,
         joinedAt = joinedAt.toIsoString(),
+        seat = seat,
     )
 
 private fun GridConfig.toDto(): GridConfigDto = GridConfigDto(width = width, height = height)

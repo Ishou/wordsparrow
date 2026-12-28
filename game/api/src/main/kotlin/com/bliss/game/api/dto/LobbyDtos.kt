@@ -34,6 +34,7 @@ data class PlayerDto(
     val sessionId: String,
     val pseudonym: String,
     val joinedAt: String,
+    val seat: Int,
 )
 
 @Serializable
@@ -179,6 +180,7 @@ data class LobbySummaryDto(
 data class LobbySummaryPlayerDto(
     val pseudonym: String,
     val self: Boolean,
+    val seat: Int,
 )
 
 @Serializable
