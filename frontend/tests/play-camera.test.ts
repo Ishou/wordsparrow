@@ -78,6 +78,22 @@ describe('writing', () => {
     expect(columnsShown(back, PHONE, 5)).toEqual([2, 3, 4, 5, 6, 7]);
   });
 
+  it('shows the clue again once the player has erased back to the first letter', () => {
+    const turning: Word = { ...down(6, 5, 9), clue: { row: 5, col: 5 } };
+    for (const frame of [PHONE, SMALL]) {
+      for (const word of [long, across(5, 4, 8), across(5, 4, 9), down(6, 3, 11)]) {
+        const places = write(frame, word);
+        let place = places[places.length - 1]!;
+        for (let cell = word.to - 1; cell >= word.from; cell--) place = follow(place, { ...word, at: cell }, 'back', frame, BOARD);
+        expect(shows(place, frame, word.clue.row, word.clue.col)).toBe(true);
+        expect(shows(place, frame, word.across ? word.line : word.from, word.across ? word.from : word.line)).toBe(true);
+      }
+      const beside = follow(at(1, -360, -290), turning, 'back', frame, BOARD);
+      expect(shows(beside, frame, 5, 5)).toBe(true);
+      expect(shows(beside, frame, 5, 6)).toBe(true);
+    }
+  });
+
   it('leaves the grid where the player dragged it as long as the cell is in view', () => {
     const word = across(5, 4, 8);
     const dragged = at(1, -60 * 5 + 20, -200);
@@ -131,6 +147,12 @@ describe('pressing a cell', () => {
   it('does not move for a word in view', () => {
     const camera = at(1, -120, -120);
     expect(follow(camera, across(4, 3, 6, 5), 'tap', PHONE, BOARD)).toBe(camera);
+  });
+
+  it('shows the clue of a word whose first cell is pressed', () => {
+    const tapped = follow(at(1, -60 * 5 + 2, -200), across(5, 5, 9), 'tap', PHONE, BOARD);
+    expect(shows(tapped, PHONE, 5, 4)).toBe(true);
+    expect(shows(tapped, PHONE, 5, 5)).toBe(true);
   });
 
   it('shows what comes next rather than going all the way to the start of the word', () => {
