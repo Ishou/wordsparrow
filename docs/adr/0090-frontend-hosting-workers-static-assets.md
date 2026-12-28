@@ -153,7 +153,9 @@ Every production deploy (push, daily run, manual run) therefore goes out twice:
 - **The site online comes from the `live-site` artifact** of the last main deploy,
   kept 14 days; the daily deploy renews it. It is written before the publish: were
   it written after, a run cancelled in between would have the next deploy put an
-  older site back online. If it cannot be written, the deploy stops.
+  older site back online. After a run stopped before its publish, its pages go
+  online for the length of the next first step. If it cannot be written, the deploy
+  stops.
 - **The first step is optional.** Without the artifact, or if that step fails, the
   new pages still go out, in one step.
 - **Replaced assets get no immutable rule**, so the 100-rule limit only counts the

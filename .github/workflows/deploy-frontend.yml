@@ -166,6 +166,8 @@ jobs:
           name: live-site
           path: frontend/dist
           retention-days: 14
+          # A re-run finds the artifact of the attempt before.
+          overwrite: true
 
       - name: Publish to Cloudflare Workers
         id: publish
