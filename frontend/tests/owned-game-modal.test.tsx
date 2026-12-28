@@ -122,6 +122,13 @@ describe('OwnedGameModal / useCreateOrResume (ADR-0098 §6)', () => {
     expect(screen.queryByText(/Tu as déjà une partie en cours/)).toBeNull();
   });
 
+  it('says in good French when an older game began', async () => {
+    const begun = { ...ownedGame([self, peer]), game: { startedAt: '2020-01-02T12:00:00Z' } as Lobby['game'] };
+    renderHarness({ createLobby: vi.fn().mockResolvedValue(begun) });
+    await create();
+    expect(await screen.findByText('Avec Amie, commencée le 2 janvier')).toBeInTheDocument();
+  });
+
   it('offers "Reprendre ma partie" which navigates into the owned game', async () => {
     const { router } = renderHarness({ createLobby: vi.fn().mockResolvedValue(ownedGame([self])) });
     await create();

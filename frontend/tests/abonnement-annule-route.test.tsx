@@ -79,7 +79,7 @@ describe('AbonnementAnnuleScreen capability gate', () => {
   it('renders the standard 404 for an anonymous visitor', async () => {
     render(<AbonnementAnnuleScreen />, { wrapper: withAuth(null) });
 
-    expect(await screen.findByText("Cette page s'est envolée")).toBeInTheDocument();
+    expect(await screen.findByText("Cette page s’est envolée")).toBeInTheDocument();
     expect(screen.queryByText("Aucun montant n’a été débité.")).toBeNull();
   });
 

@@ -13,7 +13,7 @@ import { Sheet } from '@/ui/page/Sheet';
 const faces = css({ display: 'flex', justifyContent: 'center', gap: '6px', flexWrap: 'wrap' });
 const offer = css({ display: 'flex', alignItems: 'center', gap: '14px', padding: '12px 16px', borderRadius: '18px', bg: '#FAEBBE', color: '#4A3D0C', textDecoration: 'none' });
 const offerWords = css({ flex: 1, minWidth: 0, fontSize: '14px', fontWeight: 'bold', lineHeight: '19px', '& > strong': { display: 'block', fontSize: '16px', fontWeight: 'black', lineHeight: '22px' } });
-const other = css({ minHeight: '44px', padding: '4px 10px', border: 0, borderRadius: '12px', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'black', lineHeight: '22px', cursor: 'pointer', _disabled: { opacity: 0.55, cursor: 'not-allowed' }, '& > small': { display: 'block', fontSize: '14px', fontWeight: 'bold', color: 'ws.textMuted' } });
+const other = css({ textWrap: 'balance', minHeight: '44px', padding: '4px 10px', border: 0, borderRadius: '12px', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'black', lineHeight: '22px', cursor: 'pointer', _disabled: { opacity: 0.55, cursor: 'not-allowed' }, '& > small': { display: 'block', fontSize: '14px', fontWeight: 'bold', color: 'ws.textMuted' } });
 
 /** A new game asked for while one's own is still going on: informs, never blocks (ADR-0098 §6). */
 export function OwnedGameModal({
@@ -39,10 +39,10 @@ export function OwnedGameModal({
       open={lobby != null}
       onClose={() => { if (!startingNew) onClose(); }}
       title={t('v2.multiplayer.owned.title')}
-      description={[friends.length > 0 ? t('v2.multiplayer.owned.with', { names }) : t('v2.multiplayer.owned.alone'), day ? t('v2.multiplayer.owned.since', { day }) : null].filter(Boolean).join(', ')}
+      description={[friends.length > 0 ? t('v2.multiplayer.owned.with', { names }) : t('v2.multiplayer.owned.alone'), day ? t(/^\d/.test(day) ? 'v2.multiplayer.owned.sinceDate' : 'v2.multiplayer.owned.since', { day }) : null].filter(Boolean).join(', ')}
       backdropTestId="owned-game-modal-backdrop"
     >
-      {friends.length > 0 ? <div className={faces}>{lobby?.players.map((p, seat) => <PlayerFace key={p.playerId} pseudonym={p.pseudonym} seat={seat} size={40} />)}</div> : null}
+      {friends.length > 0 ? <div className={faces}>{lobby?.players.map((p, seat) => <PlayerFace key={p.playerId} pseudonym={p.pseudonym} seat={p.seat ?? seat} size={lobby.players.length > 7 ? 34 : 40} />)}</div> : null}
       <button type="button" className={cx(button, primary)} onClick={onRejoindre} disabled={startingNew}>{t('v2.multiplayer.owned.rejoin')}</button>
       {canSubscribe ? (
         <Link to="/abonnement" className={cx(offer, focusable)} onClick={onClose}>
