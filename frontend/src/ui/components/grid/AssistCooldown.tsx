@@ -79,7 +79,8 @@ export function AssistCooldown({
   }, [visible, available, availableAnnouncement, progressAnnouncement]);
 
   const waited = Math.min(1, Math.max(0, 1 - (secondsRemaining ?? 0) / intervalSeconds));
-  const petals = Math.floor(waited * PETALS.length);
+  // The last petal opens before the wait ends, or nobody would see the whole flower.
+  const petals = Math.min(PETALS.length, Math.floor(waited * (PETALS.length + 1)));
   const lastPetal = useRef<SVGCircleElement>(null);
   const shown = useRef(petals);
   useEffect(() => {

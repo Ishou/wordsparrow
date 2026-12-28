@@ -150,8 +150,10 @@ describe('AssistCooldown', () => {
       expect(played).toHaveLength(1);
       rerender(at(349));
       expect(played).toHaveLength(1);
-      rerender(at(1));
+      rerender(at(101));
       expect(petals()).toBe(4);
+      rerender(at(100));
+      expect(petals()).toBe(5);
     } finally {
       forgetAnimations();
     }
