@@ -68,7 +68,7 @@ class InMemoryLobbyRepository : LobbyRepository {
         storeLock.withLock {
             store.values
                 .filter { lobby ->
-                    lobby.players.values.any { it.userId == userId } &&
+                    (lobby.ownerUserId == userId || lobby.players.values.any { it.userId == userId }) &&
                         lobby.state != LobbyLifecycleState.WAITING
                 }.sortedByDescending { it.lastActivityAt }
         }

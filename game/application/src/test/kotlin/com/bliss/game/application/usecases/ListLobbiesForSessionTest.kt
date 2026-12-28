@@ -420,4 +420,111 @@ class ListLobbiesForSessionTest {
 
             assertThat(out.map { it.id }).containsExactly(ownedAndJoined.id)
         }
+
+    private val accountA = UserId("11111111-1111-1111-1111-111111111111")
+
+    private fun withSeats(
+        owner: SessionId,
+        ownerUserId: UserId?,
+        vararg seats: Player,
+    ): Lobby =
+        lobby(LobbyId.generate(), owner)
+            .copy(players = seats.associateBy { it.playerId }, ownerUserId = ownerUserId)
+
+    @Test
+    fun `session summary names players in join order and marks only the caller`() =
+        runTest {
+            val repo = InMemoryLobbyRepository()
+            repo.save(
+                withSeats(
+                    sessionB,
+                    null,
+                    Player(sessionC, Pseudonym("Chloe"), baseInstant.plusSeconds(20)),
+                    Player(sessionA, alice, baseInstant.plusSeconds(10)),
+                    Player(sessionB, bob, baseInstant),
+                ),
+            )
+
+            val out = ListLobbiesForSession(repo).invoke(sessionA).single()
+
+            assertThat(out.players).containsExactly(
+                LobbySummaryPlayer(bob, self = false),
+                LobbySummaryPlayer(alice, self = true),
+                LobbySummaryPlayer(Pseudonym("Chloe"), self = false),
+            )
+            assertThat(out.owned).isFalse()
+        }
+
+    @Test
+    fun `players who joined at the same instant are listed in session id order`() =
+        runTest {
+            val repo = InMemoryLobbyRepository()
+            val seats = listOf(Player(sessionA, alice, baseInstant), Player(sessionB, bob, baseInstant))
+            val expected = seats.sortedBy { it.sessionId.value }.map { it.pseudonym }
+            repo.save(withSeats(sessionA, null, *seats.toTypedArray()))
+            repo.save(withSeats(sessionA, null, *seats.reversed().toTypedArray()))
+
+            val out = ListLobbiesForSession(repo).invoke(sessionA)
+
+            assertThat(out.map { summary -> summary.players.map { it.pseudonym } }).containsExactly(expected, expected)
+        }
+
+    @Test
+    fun `session summary is owned for a seated anonymous owner and for an account owner who left the seat`() =
+        runTest {
+            val repo = InMemoryLobbyRepository()
+            repo.save(withSeats(sessionA, null, Player(sessionA, alice, baseInstant)))
+            repo.save(withSeats(sessionA, accountA, Player(sessionB, bob, baseInstant)))
+
+            val out = ListLobbiesForSession(repo).invoke(sessionA)
+
+            assertThat(out.map { it.owned }).containsExactly(true, true)
+        }
+
+    @Test
+    fun `session summary is not owned once the owner relinquished`() =
+        runTest {
+            val repo = InMemoryLobbyRepository()
+            repo.save(withSeats(sessionA, null, Player(sessionB, bob, baseInstant)))
+
+            val out = ListLobbiesForSession(repo).invoke(sessionA).single()
+
+            assertThat(out.owned).isFalse()
+            assertThat(out.players).containsExactly(LobbySummaryPlayer(bob, self = false))
+        }
+
+    @Test
+    fun `user summary marks the account seat from any device and tells who owns`() =
+        runTest {
+            val repo = InMemoryLobbyRepository()
+            val accountB = UserId("22222222-2222-2222-2222-222222222222")
+            repo.save(
+                withSeats(
+                    sessionC,
+                    accountA,
+                    Player(sessionC, alice, baseInstant, accountA),
+                    Player(sessionB, bob, baseInstant.plusSeconds(1), accountB),
+                ),
+            )
+
+            val forOwner = ListLobbiesForUser(repo).invoke(accountA).single()
+            val forGuest = ListLobbiesForUser(repo).invoke(accountB).single()
+
+            assertThat(forOwner.owned).isTrue()
+            assertThat(forOwner.players.map { it.self }).containsExactly(true, false)
+            assertThat(forGuest.owned).isFalse()
+            assertThat(forGuest.players.map { it.self }).containsExactly(false, true)
+        }
+
+    @Test
+    fun `user summary marks nobody when the owner no longer holds a seat`() =
+        runTest {
+            val repo = InMemoryLobbyRepository()
+            repo.save(withSeats(sessionA, accountA, Player(sessionB, bob, baseInstant)))
+
+            val out = ListLobbiesForUser(repo).invoke(accountA).single()
+
+            assertThat(out.owned).isTrue()
+            assertThat(out.players).containsExactly(LobbySummaryPlayer(bob, self = false))
+        }
 }

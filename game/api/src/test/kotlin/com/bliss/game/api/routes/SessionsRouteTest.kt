@@ -2,12 +2,15 @@ package com.bliss.game.api.routes
 
 import assertk.assertThat
 import assertk.assertions.contains
+import assertk.assertions.containsExactly
+import assertk.assertions.doesNotContain
 import assertk.assertions.hasSize
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNotNull
 import assertk.assertions.startsWith
 import com.bliss.game.api.dto.DeleteSessionResponseDto
 import com.bliss.game.api.dto.LobbySummaryDto
+import com.bliss.game.api.dto.LobbySummaryPlayerDto
 import com.bliss.game.application.usecases.EraseSessionUseCase
 import com.bliss.game.application.usecases.ListLobbiesForSession
 import com.bliss.game.domain.GamePuzzle
@@ -221,6 +224,28 @@ class SessionsRouteTest {
             val summaries = JSON.decodeFromString<List<LobbySummaryDto>>(response.bodyAsText())
             assertThat(summaries).hasSize(1)
             assertThat(summaries[0].id).isEqualTo(inProgress.id.value)
+        }
+
+    @Test
+    fun `GET names the players and the owner without exposing any session id`() =
+        testApplication {
+            val repo = InMemoryLobbyRepository()
+            val guest = Player(SessionId(otherSessionId), Pseudonym("Bob"), baseInstant.plusSeconds(1))
+            val mine = lobby(id = LobbyId.generate(), owner = SessionId(sessionId))
+            repo.save(mine.copy(players = mine.players + (guest.playerId to guest)))
+            setupApp(repo)
+            val client = jsonClient()
+
+            val body = client.get("/v1/sessions/$otherSessionId/lobbies").bodyAsText()
+
+            val summary = JSON.decodeFromString<List<LobbySummaryDto>>(body).single()
+            assertThat(summary.players).containsExactly(
+                LobbySummaryPlayerDto("Alice", self = false),
+                LobbySummaryPlayerDto("Bob", self = true),
+            )
+            assertThat(summary.owned).isEqualTo(false)
+            assertThat(body).doesNotContain(sessionId)
+            assertThat(body).doesNotContain(otherSessionId)
         }
 
     @Test

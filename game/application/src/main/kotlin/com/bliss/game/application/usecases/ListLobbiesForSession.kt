@@ -9,6 +9,8 @@ import com.bliss.game.domain.LobbyCode
 import com.bliss.game.domain.LobbyId
 import com.bliss.game.domain.LobbyLifecycleState
 import com.bliss.game.domain.LobbyTitle
+import com.bliss.game.domain.Player
+import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
 import java.time.Instant
@@ -16,7 +18,7 @@ import java.time.Instant
 /**
  * Light-weight projection of [Lobby] for the "My games" surface (ADR-0039).
  * Carries only the fields a session list card needs — full [Lobby] state
- * (players, game grid, locks) stays server-side until the user opens a
+ * (player ids, game grid, locks) stays server-side until the user opens a
  * lobby.
  *
  * Kept in the same file as [ListLobbiesForSession] because the use case is
@@ -33,6 +35,14 @@ data class LobbySummary(
     // ADR-0098 §2: null owner_user_id -> claimable ownerless game.
     val ownerless: Boolean,
     val title: LobbyTitle?,
+    val players: List<LobbySummaryPlayer>,
+    val owned: Boolean,
+)
+
+/** Names a seat without its session or user id: a list row never needs either. */
+data class LobbySummaryPlayer(
+    val pseudonym: Pseudonym,
+    val self: Boolean,
 )
 
 data class LobbyProgress(
@@ -66,17 +76,26 @@ data class LobbyProgress(
 class ListLobbiesForSession(
     private val repo: LobbyRepository,
 ) {
-    suspend operator fun invoke(sessionId: SessionId): List<LobbySummary> = repo.findBySessionId(sessionId).map { it.toSummary() }
+    suspend operator fun invoke(sessionId: SessionId): List<LobbySummary> =
+        repo.findBySessionId(sessionId).map { lobby ->
+            lobby.toSummary(owned = lobby.isCurrentOwner(sessionId)) { it.sessionId == sessionId }
+        }
 }
 
 /** Cross-device variant (ADR-0066): same summary shape, keyed by the cookie-resolved userId. */
 class ListLobbiesForUser(
     private val repo: LobbyRepository,
 ) {
-    suspend operator fun invoke(userId: UserId): List<LobbySummary> = repo.findByUserId(userId).map { it.toSummary() }
+    suspend operator fun invoke(userId: UserId): List<LobbySummary> =
+        repo.findByUserId(userId).map { lobby ->
+            lobby.toSummary(owned = lobby.ownerUserId == userId) { it.userId == userId }
+        }
 }
 
-private fun Lobby.toSummary(): LobbySummary =
+private fun Lobby.toSummary(
+    owned: Boolean,
+    isSelf: (Player) -> Boolean,
+): LobbySummary =
     LobbySummary(
         id = id,
         code = code,
@@ -88,6 +107,8 @@ private fun Lobby.toSummary(): LobbySummary =
         progress = game!!.toProgress(),
         ownerless = isOwnerless(),
         title = title,
+        players = playersInJoinOrder().map { LobbySummaryPlayer(it.pseudonym, isSelf(it)) },
+        owned = owned,
     )
 
 // Uses lockedPositions: grid strips LetterCell.answer from the wire, so answer-based counting always returns 0.
