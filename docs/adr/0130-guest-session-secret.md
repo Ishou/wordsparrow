@@ -27,8 +27,7 @@ seat, the session cookie proves who is asking. Guests get the same separation.
 4. **Accounts are unaffected.** An account's seats answer to its cookie only
    (ADR-0066). The secret covers what a guest session holds.
 5. **The hash lives as long as it is useful.** It goes with the erasure of the
-   session. The target is also to forget it 30 days after it was first seen
-   once the session holds no seat — not yet implemented, see Open questions.
+   session, and 30 days after it was first seen once the session holds no seat.
 6. **Adoption is gradual.** The field is optional in the contract while open tabs
    and installed apps update; it becomes required once they have.
 
@@ -58,11 +57,3 @@ seat, the session cookie proves who is asking. Guests get the same separation.
 - **Migrate the id itself to a new format.** It is the key of the seat on the wire
   and in the stored games; every live game would need migrating for the same
   result.
-
-## Open questions
-
-- **The 30-day sweep (Decision §5) is not implemented.** `PostgresSessionSecretRepository`
-  has `find`, `remember` and `forget`; `forget` runs on session erasure only.
-  No scheduled job queries `session_secrets` for rows older than 30 days with
-  no seat. Track as follow-up work before relying on this for data-retention
-  claims.
