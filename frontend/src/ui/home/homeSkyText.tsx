@@ -1,28 +1,27 @@
 import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Timer } from '@phosphor-icons/react';
-import { cx } from 'styled-system/css';
 import { bucketForHour } from '@/domain/session/dayBucket';
 import { t } from '@/ui/i18n';
 import { greetingForBucket } from './HomeGreetingArt';
 import type { HomeSkyProps, SkyChip } from './HomeSky';
-import { pressable, skyAction } from './homeStyles';
+import { skyAction } from './homeStyles';
 import { inSentence, playTime, twoLineDate, waitTime } from './homeText';
 import type { HomeModel } from './useHomeModel';
 
 type SkyText = Pick<HomeSkyProps, 'hello' | 'title' | 'lead' | 'chips' | 'action'>;
 
 function PlayToday({ label }: { readonly label: string }) {
-  return <Link to="/play" preload="intent" className={cx(skyAction, pressable)}>{label}</Link>;
+  return <Link to="/play" preload="intent" className={skyAction}>{label}</Link>;
 }
 
 function mainAction({ today, action, catchUp, retryToday }: HomeModel): ReactNode {
-  if (today.status === 'error') return <button type="button" className={cx(skyAction, pressable)} onClick={retryToday}>{t('common.retry')}</button>;
+  if (today.status === 'error') return <button type="button" className={skyAction} onClick={retryToday}>{t('common.retry')}</button>;
   if (action.kind === 'resume') return <PlayToday label={t('home.play.cta.resume')} />;
   if (action.kind === 'finish-other') {
     const { grid } = action;
     return (
-      <Link to="/play" search={grid.kind === 'daily' ? { date: grid.date } : { grille: grid.puzzleId }} preload="intent" className={cx(skyAction, pressable)}>
+      <Link to="/play" search={grid.kind === 'daily' ? { date: grid.date } : { grille: grid.puzzleId }} preload="intent" className={skyAction}>
         {t('home.play.cta.finish', { title: inSentence(grid.title) })}
       </Link>
     );
@@ -30,9 +29,9 @@ function mainAction({ today, action, catchUp, retryToday }: HomeModel): ReactNod
   if (today.status === 'unavailable') return <button type="button" className={skyAction} disabled>{t('home.play.cta.unavailable')}</button>;
   if (today.status === 'solved') {
     return catchUp.length > 0 ? (
-      <Link to="/play" search={{ date: catchUp[0].date }} preload="intent" className={cx(skyAction, pressable)}>{t('home.play.cta.catchUp', { title: inSentence(catchUp[0].title) })}</Link>
+      <Link to="/play" search={{ date: catchUp[0].date }} preload="intent" className={skyAction}>{t('home.play.cta.catchUp', { title: inSentence(catchUp[0].title) })}</Link>
     ) : (
-      <Link to="/grilles" className={cx(skyAction, pressable)}>{t('home.play.cta.browse')}</Link>
+      <Link to="/grilles" className={skyAction}>{t('home.play.cta.browse')}</Link>
     );
   }
   return <PlayToday label={t('home.play.cta.today')} />;

@@ -2,7 +2,7 @@ import { type ReactNode } from 'react';
 import { Link, type LinkProps } from '@tanstack/react-router';
 import { CaretRight, type Icon } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
-import { focusable } from '@/ui/home/homeStyles';
+import { focusable, lineVeil } from '@/ui/home/homeStyles';
 
 export const plainCard = css({ borderRadius: '22px', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', boxShadow: 'wsCard' });
 const lines = css({ listStyle: 'none', margin: 0, padding: '6px 18px', '& > :not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' } });
@@ -11,7 +11,7 @@ export const settingsCard = cx(plainCard, lines);
 export const cardTitle = css({ margin: '0 0 8px calc(3px - 0.07em)', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', lineHeight: '20px', color: 'ws.text' });
 
 const row = css({ display: 'flex', alignItems: 'center', gap: '14px', width: '100%', minHeight: '64px', padding: '8px 0', border: 0, borderRadius: '12px', bg: 'transparent', color: 'inherit', fontFamily: 'inherit', textAlign: 'left', textDecoration: 'none' });
-const pressed = css({ cursor: 'pointer', _hover: { '& [data-label]': { textDecoration: 'underline' } } });
+const pressed = css({ cursor: 'pointer' });
 const tile = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '42px', height: '42px', flex: 'none', borderRadius: '14px' });
 const words = css({ flex: 1, minWidth: 0 });
 const name = css({ display: 'block', fontSize: '16px', fontWeight: 'black', lineHeight: '22px' });
@@ -39,7 +39,7 @@ export function RowFace({ icon: RowIcon, tone, label, sub }: RowFaceProps) {
     <>
       <span className={cx(tile, TONES[tone])}><RowIcon size={21} weight="bold" aria-hidden="true" /></span>
       <span className={words}>
-        <span data-label className={name}>{label}</span>
+        <span className={name}>{label}</span>
         {sub != null ? <span className={detail}>{sub}</span> : null}
       </span>
     </>
@@ -56,7 +56,7 @@ export interface SettingsRowProps extends RowFaceProps {
 
 /** One line of a settings card: a link, a button, or plain information. */
 export function SettingsRow({ to, href, onClick, chevron = true, ...face }: SettingsRowProps) {
-  const cls = cx(row, pressed, focusable);
+  const cls = cx(row, pressed, focusable, lineVeil);
   const content = <><RowFace {...face} />{chevron ? <CaretRight className={caret} size={17} weight="bold" aria-hidden="true" /> : null}</>;
   if (to != null) return <li><Link to={to} className={cls}>{content}</Link></li>;
   if (href != null) return <li><a href={href} className={cls}>{content}</a></li>;

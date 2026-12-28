@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { css, cx } from 'styled-system/css';
-import { focusable } from '@/ui/home/homeStyles';
+import { focusable, lineVeil } from '@/ui/home/homeStyles';
 import { cardTitle, plainCard } from '@/ui/player/SettingsRow';
 import { pill, pillBad, pillGood, pillMuted, pillWait } from './statusPill';
 import { t, type MessageKey } from '@/ui/i18n';
@@ -118,7 +118,7 @@ function ReceiptsPanel({ client }: { readonly client: BillingClient }) {
               ))}
             </ul>
             {nextCursor !== null ? (
-              <button type="button" className={cx(more, focusable)} onClick={() => void loadMore()} disabled={loadingMore}>
+              <button type="button" className={cx(more, focusable, lineVeil)} onClick={() => void loadMore()} disabled={loadingMore}>
                 {loadingMore ? t('common.loading') : t('v2.abonnement.receipt.more')}
               </button>
             ) : null}
