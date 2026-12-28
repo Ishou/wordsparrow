@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Sparkle } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
-import { pill, pillMuted, pillPending, pillWarn } from './statusPill';
+import { button, danger, errorText, primary, quiet } from '@/ui/page/pageStyles';
+import { cardTitle, plainCard } from '@/ui/player/SettingsRow';
+import { pill, pillGood, pillMuted, pillWait } from './statusPill';
 import { t, type MessageKey } from '@/ui/i18n';
 import { BillingError, type BillingClient, type SubscriptionView } from '@/application/billing';
 import { useSubscription } from '@/ui/components/billing';
@@ -11,32 +12,17 @@ import { useBillingGate } from './useBillingGate';
 
 type Etat = 'free' | 'actif' | 'pending' | 'expire' | 'past_due';
 
-const groupLabel = css({ fontFamily: 'wsUi', fontSize: '11px', fontWeight: 'black', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'ws.eyebrow', margin: '0 6px 7px' });
-const cardWrap = css({ bg: 'ws.card', borderRadius: '16px', overflow: 'hidden', boxShadow: '0 1px 2px rgba(33,75,64,0.05), 0 10px 22px rgba(33,75,64,0.08)' });
-const summary = css({ display: 'flex', alignItems: 'center', gap: '12px', padding: '15px 15px 13px' });
-const markTile = css({ flex: 'none', width: '44px', height: '44px', borderRadius: '12px', bg: 'ws.sakuraBlush', color: 'ws.sakuraDark', display: 'flex', alignItems: 'center', justifyContent: 'center' });
-const sumMid = css({ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '3px' });
-const tierLine = css({ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' });
-const tierName = css({ fontFamily: 'wsDisplay', fontWeight: 'semibold', fontSize: '17px', color: 'ws.jadeInk' });
-const periodLine = css({ fontFamily: 'wsUi', fontSize: '12px', fontWeight: 'bold', color: 'ws.khaki', opacity: 0.9 });
+const card = cx(plainCard, css({ display: 'flex', flexDirection: 'column', gap: '14px', padding: '18px' }));
+const tierLine = css({ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' });
+const tierName = css({ fontFamily: 'wsDisplay', fontWeight: 'semibold', fontSize: '20px', lineHeight: '26px' });
+const periodLine = css({ display: 'block', marginTop: '2px', fontSize: '14.5px', fontWeight: 'bold', lineHeight: '20px', color: 'ws.textMuted' });
 
-const pillActif = css({ color: 'ws.onJadeInk', bg: 'ws.jadeInk' });
 
-const divider = css({ height: '1px', bg: 'ws.hairline' });
-const cancelRow = css({ display: 'flex', alignItems: 'center', width: '100%', minHeight: '50px', padding: '11px 15px', border: 'none', background: 'transparent', textAlign: 'left', cursor: 'pointer', fontFamily: 'wsUi', fontWeight: 'bold', fontSize: '14px', color: 'ws.sakuraDark', _hover: { bg: 'ws.sable' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '-3px' } });
 
-const actionPad = css({ padding: '13px 15px 16px', display: 'flex', flexDirection: 'column', gap: '9px' });
-const note = css({ fontFamily: 'wsUi', fontSize: '12.5px', fontWeight: 'bold', color: 'ws.khaki', opacity: 0.9, lineHeight: '1.4' });
-const contactLink = css({ color: 'ws.sakuraDark', fontWeight: 'bold', textDecoration: 'underline' });
-const inlineError = css({ fontFamily: 'wsUi', fontSize: '12.5px', fontWeight: 'bold', color: 'ws.sakuraDark', lineHeight: '1.4' });
-const primaryLink = css({ display: 'block', width: '100%', textAlign: 'center', textDecoration: 'none', bg: 'ws.sakuraDark', color: 'ws.onAction', fontFamily: 'wsUi', fontWeight: 'black', fontSize: '15px', padding: '13px', borderRadius: '13px', boxShadow: '0 8px 18px rgba(190,73,112,0.30)' });
-// jadeInk fill + onJadeInk (white) text clears WCAG AA; the former jade/clueSurface pairing was ~4.17:1.
-const primaryButton = css({ display: 'block', width: '100%', textAlign: 'center', border: 'none', cursor: 'pointer', bg: 'ws.jadeInk', color: 'ws.onJadeInk', fontFamily: 'wsUi', fontWeight: 'black', fontSize: '15px', padding: '13px', borderRadius: '13px', boxShadow: '0 8px 18px rgba(33,75,64,0.22)', _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' }, _disabled: { opacity: 0.6, cursor: 'default' } });
-const loadingRow = css({ padding: '16px 15px', fontFamily: 'wsUi', fontSize: '13px', fontWeight: 'bold', color: 'ws.khaki', opacity: 0.85 });
+const note = css({ margin: 0, fontSize: '15px', lineHeight: '22px' });
+const contactLink = css({ color: 'inherit', fontWeight: 'black', textDecoration: 'underline', textUnderlineOffset: '2px' });
+const loadingRow = css({ fontSize: '15px', fontWeight: 'bold', color: 'ws.textMuted' });
 
-// cancel confirmation dialog buttons -------------------------------------
-const dConfirm = css({ width: '100%', border: '1.6px solid token(colors.ws.sakuraDark)', bg: 'transparent', color: 'ws.sakuraDark', fontFamily: 'wsUi', fontWeight: 'black', fontSize: '14.5px', padding: '12px', borderRadius: '13px', cursor: 'pointer', _hover: { bg: 'ws.sakuraBlush' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' }, _disabled: { opacity: 0.6, cursor: 'default' } });
-const dKeep = css({ width: '100%', border: 'none', bg: 'transparent', color: 'ws.khaki', fontFamily: 'wsUi', fontWeight: 'black', fontSize: '14px', padding: '6px', cursor: 'pointer', _hover: { color: 'ws.jadeInk' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' } });
 
 function etatFor(subscription: SubscriptionView | null): Etat {
   if (!subscription) return 'free';
@@ -74,9 +60,9 @@ function periodLabelFor(etat: Etat, periodEnd: string | null): string | null {
 
 // Only an actually-ended subscription gets a badge; never-subscribed stays a neutral, unbadged "Version gratuite".
 function StatusPill({ etat }: { readonly etat: Etat }) {
-  if (etat === 'actif') return <span className={cx(pill, pillActif)}>{t('v2.abonnement.status.actif')}</span>;
-  if (etat === 'past_due') return <span className={cx(pill, pillWarn)}>{t('v2.abonnement.status.pastDue')}</span>;
-  if (etat === 'pending') return <span className={cx(pill, pillPending)}>{t('v2.abonnement.status.pending')}</span>;
+  if (etat === 'actif') return <span className={cx(pill, pillGood)}>{t('v2.abonnement.status.actif')}</span>;
+  if (etat === 'past_due') return <span className={cx(pill, pillWait)}>{t('v2.abonnement.status.pastDue')}</span>;
+  if (etat === 'pending') return <span className={cx(pill, pillMuted)}>{t('v2.abonnement.status.pending')}</span>;
   if (etat === 'expire') return <span className={cx(pill, pillMuted)}>{t('v2.abonnement.status.expire')}</span>;
   return null;
 }
@@ -145,35 +131,30 @@ function AbonnementPanel({ client }: { readonly client: BillingClient }) {
 
   return (
     <nav aria-label={t('v2.abonnement.section.title')}>
-      <div className={groupLabel}>{t('v2.abonnement.section.title')}</div>
-      <div className={cardWrap}>
+      <h2 className={cardTitle}>{t('v2.abonnement.section.title')}</h2>
+      <div className={card}>
         {loading ? (
           <div className={loadingRow} role="status" aria-busy="true">
             {t('v2.abonnement.loading')}
           </div>
         ) : loadFailed ? (
-          <div className={actionPad}>
-            <p className={inlineError} role="status">
+          <>
+            <p className={errorText} role="status">
               {t('v2.abonnement.loadError')}
             </p>
-          </div>
+          </>
         ) : (
           <>
-            <div className={summary}>
-              <span className={markTile}>
-                <Sparkle size={20} weight="fill" aria-hidden="true" />
+            <div>
+              <span className={tierLine}>
+                <span className={tierName}>{t(TIER_LABEL[etat])}</span>
+                <StatusPill etat={etat} />
               </span>
-              <span className={sumMid}>
-                <span className={tierLine}>
-                  <span className={tierName}>{t(TIER_LABEL[etat])}</span>
-                  <StatusPill etat={etat} />
-                </span>
-                {periodLabel !== null ? <span className={periodLine}>{periodLabel}</span> : null}
-              </span>
+              {periodLabel !== null ? <span className={periodLine}>{periodLabel}</span> : null}
             </div>
 
             {etat === 'past_due' ? (
-              <div className={actionPad}>
+              <>
                 <p className={note}>
                   {t('v2.abonnement.pastDue.note')}{' '}
                   <a className={contactLink} href="mailto:contact@wordsparrow.io">
@@ -181,53 +162,50 @@ function AbonnementPanel({ client }: { readonly client: BillingClient }) {
                   </a>
                   .
                 </p>
-              </div>
-            ) : null}
-
-            {etat === 'actif' || etat === 'past_due' ? (
-              <>
-                <div className={divider} />
-                <button type="button" className={cancelRow} onClick={() => setConfirming(true)}>
-                  {t('v2.abonnement.cancel.trigger')}
-                </button>
               </>
             ) : null}
 
+            {etat === 'actif' || etat === 'past_due' ? (
+              <button type="button" className={cx(button, quiet)} onClick={() => setConfirming(true)}>
+                {t('v2.abonnement.cancel.trigger')}
+              </button>
+            ) : null}
+
             {etat === 'pending' ? (
-              <div className={actionPad}>
+              <>
                 <p className={note}>{t('v2.abonnement.pending.note')}</p>
                 {reactivateError !== null ? (
-                  <p className={inlineError} role="alert">
+                  <p className={errorText} role="alert">
                     {reactivateError}
                   </p>
                 ) : null}
                 <button
                   type="button"
-                  className={primaryButton}
+                  className={cx(button, primary)}
                   disabled={reactivating}
                   onClick={() => void reactivate()}
                 >
                   {reactivating ? t('v2.abonnement.reactivate.pending') : t('v2.abonnement.reactivate.cta')}
                 </button>
-              </div>
+              </>
             ) : null}
 
             {etat === 'expire' ? (
-              <div className={actionPad}>
+              <>
                 <p className={note}>{t('v2.abonnement.expire.note')}</p>
-                <Link to="/abonnement" className={primaryLink}>
+                <Link to="/abonnement" className={cx(button, primary)}>
                   {t('v2.abonnement.expire.cta')}
                 </Link>
-              </div>
+              </>
             ) : null}
 
             {etat === 'free' ? (
-              <div className={actionPad}>
+              <>
                 <p className={note}>{t('v2.abonnement.free.note')}</p>
-                <Link to="/abonnement" className={primaryLink}>
+                <Link to="/abonnement" className={cx(button, primary)}>
                   {t('v2.abonnement.free.cta')}
                 </Link>
-              </div>
+              </>
             ) : null}
           </>
         )}
@@ -237,14 +215,14 @@ function AbonnementPanel({ client }: { readonly client: BillingClient }) {
         <Dialog open onClose={() => setConfirming(false)} title={t('v2.abonnement.cancelDialog.title')}>
           <DialogDescription>{t('v2.abonnement.cancelDialog.body')}</DialogDescription>
           {cancelError !== null ? (
-            <p className={inlineError} role="alert">
+            <p className={errorText} role="alert">
               {cancelError}
             </p>
           ) : null}
-          <button type="button" className={dConfirm} disabled={canceling} onClick={() => void confirmCancel()}>
+          <button type="button" className={cx(button, danger)} disabled={canceling} onClick={() => void confirmCancel()}>
             {canceling ? t('v2.abonnement.cancelDialog.confirming') : t('v2.abonnement.cancelDialog.confirm')}
           </button>
-          <button type="button" className={dKeep} onClick={() => setConfirming(false)}>
+          <button type="button" className={cx(button, quiet)} onClick={() => setConfirming(false)}>
             {t('v2.abonnement.cancelDialog.keep')}
           </button>
         </Dialog>

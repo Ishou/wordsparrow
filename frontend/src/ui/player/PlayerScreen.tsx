@@ -10,7 +10,7 @@ import { SkyPage } from '@/ui/page/SkyPage';
 import { useAuth } from '@/ui/components/auth';
 import { useSubscriber } from '@/ui/components/billing';
 import { AmbienceTiles } from './AmbienceTiles';
-import { GuestCard, PlayerCard } from './PlayerCard';
+import { GuestCard, PlayerName } from './PlayerCard';
 import { PlayerStats } from './PlayerStats';
 import { cardTitle, settingsCard, SettingsRow } from './SettingsRow';
 import { SwitchRow } from './SwitchRow';
@@ -40,7 +40,7 @@ export function PlayerScreen() {
   return (
     <SkyPage backTo="/" wide>
       <div className={page}>
-        {authed ? <div className={wide}><PlayerCard displayName={state.whoami.displayName} subscriber={subscriber} /></div> : null}
+        {authed ? <div className={wide}><PlayerName displayName={state.whoami.displayName} subscriber={subscriber} level={1} /></div> : null}
         <div className={side}>
           {state.status === 'loading' ? (
             <>
@@ -49,7 +49,7 @@ export function PlayerScreen() {
             </>
           ) : authed ? (
             <PlayerStats {...{ puzzleRepository, soloEntriesStore, customPuzzles, progressSyncService }} />
-          ) : <GuestCard />}
+          ) : <GuestCard level={1} />}
           <ul className={settingsCard}>
             {authed ? <SettingsRow icon={User} tone="rose" to="/compte" label={t('player.account')} sub={t('player.account.sub')} /> : null}
             <SettingsRow icon={Star} tone="or" to="/abonnement" label={t('player.subscription')} sub={subscriber ? t('player.subscription.manage') : t('player.subscription.offer')} />

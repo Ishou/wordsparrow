@@ -63,7 +63,7 @@ describe('ReceiptsSection', () => {
     const { container } = render(<ReceiptsSection client={client} />, {
       wrapper: withAuth({ ...SUBSCRIBER, capabilities: [] }),
     });
-    await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Mes reçus' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Tes reçus' })).toBeNull());
     expect(container).toBeEmptyDOMElement();
   });
 

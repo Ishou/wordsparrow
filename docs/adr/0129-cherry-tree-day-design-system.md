@@ -100,12 +100,9 @@ filled for a mode, outlined for a tool.
 ### Words
 
 The site speaks to the player as « tu »: titles, sentences, windows. The label
-of a button is what the player asks for, so it says « je »: a button that
-cancels is phrased as a request, « Résilier mon abonnement », and opens a
-window that asks the player, « Résilier ton abonnement ? » — the change of
-person is intended. `messages.fr.ts` is not yet aligned: its cancel trigger
-still reads the neutral « Résilier l'abonnement »; the dialog title already
-matches.
+of a button is what the player asks for, so it says « je »: the button
+« Résilier mon abonnement » opens the window « Résilier ton abonnement ? ». The
+change of person is intended.
 
 ### 6. The home page is the hub
 
