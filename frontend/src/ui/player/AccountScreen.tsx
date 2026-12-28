@@ -92,7 +92,7 @@ export function AccountScreen() {
   return (
     <SkyPage title={t('v2.compte.title')} backTo="/reglages" wide>
       {state.status === 'loading' ? (
-        <div className={side} role="status" aria-busy="true" aria-label={t('v2.reglages.account.loading')}>
+        <div className={side} data-live role="status" aria-busy="true" aria-label={t('v2.reglages.account.loading')}>
           <Skeleton tone="onCard" height={68} radius={22} />
           <Skeleton tone="onCard" height={162} radius={22} />
         </div>

@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { RouterProvider, createMemoryHistory, createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PuzzleRepository, PuzzleSolver } from '@/application';
@@ -148,7 +148,7 @@ describe('PlayScreen — progress arriving while the grid is open (ADR-0126)', (
     expect(await screen.findByText(GRID_NOT_SOLVED_MESSAGE)).toBeInTheDocument();
   });
 
-  it('does not check a solved grid again when it is opened', async () => {
+  it('opens a solved grid on its result, without checking it again', async () => {
     for (const col of [1, 2, 3]) {
       saveSoloLetter(SESSION, PUZZLE.id, 0, col, 'X');
       saveSoloLockedCell(SESSION, PUZZLE.id, 0, col);
@@ -156,5 +156,9 @@ describe('PlayScreen — progress arriving while the grid is open (ADR-0126)', (
     const { validate } = await open();
     await act(async () => {});
     expect(validate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Revoir la grille' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Voir les résultats' }));
+    expect(screen.getByRole('dialog', { name: 'Grille terminée' })).toBeInTheDocument();
   });
 });

@@ -32,3 +32,5 @@ export const textButton = cx(veil, css({
   _focusVisible: { outline: '3px solid token(colors.ws.focus)', outlineOffset: '2px' }, _disabled: { opacity: 0.55, cursor: 'not-allowed' },
 }));
 export const deep = css({ '--veil': 'token(colors.ws.onJadeInk)', _dark: { '--veil': 'token(colors.ws.action)' }, bg: 'ws.jadeInk', color: 'ws.onJadeInk' });
+// A second action straight on the page, outside any card.
+export const onSky = css({ '--veil': 'token(colors.ws.action)', bg: 'color-mix(in srgb, token(colors.ws.surface) 72%, transparent)', color: 'ws.text' });

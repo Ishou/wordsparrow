@@ -42,19 +42,22 @@ const heading = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '29px', font
 const STARS = [['38%', 14, 1.4], ['59%', 9, 2], ['67%', 30, 1.4], ['73%', 64, 2], ['49%', 71, 1.4], ['95%', 24, 1.4], ['4%', 90, 1.4]] as const;
 
 /** A page away from the home: a strip of sky, a way back and a title. */
-export function SkyPage({ title, backTo, wide = false, children }: {
+export function SkyPage({ title, backTo, wide = false, inDialog = false, children }: {
   /** Absent where the page's own content holds the title. */
   readonly title?: string;
   /** Two columns on a computer, with the logo beside the way back. */
   readonly wide?: boolean;
+  /** The screen under it already holds the page's landmark. */
+  readonly inDialog?: boolean;
   readonly backTo: LinkProps['to'];
   readonly children: ReactNode;
 }) {
   const { scrolled, onScroll } = useScrolled();
+  const Scroller = inDialog ? 'div' : 'main';
   return (
     <div className={shell} lang="fr">
-      <SkipLink />
-      <main id="main-content" tabIndex={-1} className={scroller} onScroll={onScroll}>
+      {inDialog ? null : <SkipLink />}
+      <Scroller {...(inDialog ? {} : { id: 'main-content', tabIndex: -1 })} className={scroller} onScroll={onScroll}>
         <div className={page}>
           <svg className={cx(stars, nightOnly)} aria-hidden="true">
             {STARS.map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r} fill="#E9E2BD" />)}
@@ -74,7 +77,7 @@ export function SkyPage({ title, backTo, wide = false, children }: {
             {children}
           </div>
         </div>
-      </main>
+      </Scroller>
     </div>
   );
 }
