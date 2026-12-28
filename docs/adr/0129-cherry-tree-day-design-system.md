@@ -101,8 +101,9 @@ which reads on every part of the gradient in the four ambiences.
 
 Fredoka for titles and grid letters, Nunito for the interface, a narrow Fredoka
 (width 80 %, weight 500) inside clue cells. `fonts.css` loads the weight axis only
-today; the file with Fredoka's [width axis](https://github.com/google/fonts/blob/main/ofl/fredoka/METADATA.pb)
-comes with the code of the grid. Spacing 4, 8, 12, 16, 24, 32, 48. Radii 10 (cell, key),
+today. The code of the grid adds `files/fredoka-latin-standard-normal.woff2`, already in
+the installed `@fontsource-variable/fredoka` 5.2.10: axes `wdth` 75 to 125 and `wght` 300
+to 700, declared in its `standard.css`. Spacing 4, 8, 12, 16, 24, 32, 48. Radii 10 (cell, key),
 16 (button), 22 (card), 30 (sky). Motion 120 ms (press), 220 ms (page, sheet),
 420 ms (a flower opens), 1.6 s once (a finished grid). Under
 `prefers-reduced-motion` everything appears without moving. Icons are Phosphor:
@@ -213,7 +214,7 @@ Sizes are for a 56 px cell and scale with it:
 | Space between cells | 2.5 px, half of the former 5 px: the room goes to the cells |
 | Clue text | centred, 13, 11.5 or 10 px; 9 px only when nothing else fits |
 | Broken word | only when the whole clue does not fit at 11.5 px |
-| Arrow | a thin stroke inside the first cell of the answer; clue cells carry none |
+| Arrow | leaves the clue cell, where a yellow tab carries it today, for the first cell of the answer: a thin stroke |
 | Current clue | pink like its word, alone when the cell holds two clues |
 | Confirmed letter in the current word | keeps its colour, with a pink ring |
 
