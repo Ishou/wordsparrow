@@ -107,9 +107,10 @@ describe('PlayScreen — a custom grid (ADR-0128)', () => {
     expect(await screen.findByRole('dialog', { name: 'Grille terminée' })).toBeInTheDocument();
     expect(screen.queryByText('Nouvelle grille demain')).toBeNull();
     expect(listDailySummaries).not.toHaveBeenCalled();
-    expect(trackEvent.mock.calls.map((c) => c.slice(1, 3))).toEqual([
+    // The finish is reported in an effect, which can run just after the dialog is in the page.
+    await waitFor(() => expect(trackEvent.mock.calls.map((c) => c.slice(1, 3))).toEqual([
       ['grid_started:v1', 'gridSize=4x2;mode=custom'],
       ['grid_finished:v1', 'gridSize=4x2;mode=custom'],
-    ]);
+    ]));
   });
 });

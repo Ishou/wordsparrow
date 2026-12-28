@@ -251,8 +251,8 @@ ADR-0087  scripts/clue_generation/**               MLX lane (run_production.sh, 
 ADR-0087  scripts/eval/**                          validate_clue/inflation/runtime guards stay live (lane-independent); CamemBERT filter retired as a shipping gate
 ADR-0088  frontend/panda.config.ts                       Dark mode « jardin de nuit »: ws.* promoted to semanticTokens with {base,_dark}; dark condition = [data-theme=dark]
 ADR-0088  frontend/src/ui/v2/**                          Night-ramp values for the v2 chrome; SVG art + hero gradients consume CSS vars so they theme
-ADR-0088  frontend/index.html                            Pre-paint data-theme applied from localStorage bliss.theme ('clair'|'sombre'); default light, no prefers-color-scheme (2026-07-12 addendum drops 'auto')
-ADR-0088  frontend/src/infrastructure/session/localStorageTheme.ts  Theme port adapter: load/save/apply bliss.theme; legacy 'auto' resolves to light
+ADR-0088  frontend/index.html                            Pre-paint data-theme applied from localStorage wordsparrow.theme ('clair'|'sombre'); default light, no prefers-color-scheme (2026-07-12 addendum drops 'auto')
+ADR-0088  frontend/src/infrastructure/session/localStorageTheme.ts  Theme port adapter: load/save/apply wordsparrow.theme; legacy 'auto' resolves to light
 ADR-0088  frontend/src/ui/v2/ReglagesScreen.tsx          Theme control lives in Réglages; two-option toggle (Clair|Sombre), default clair
 # ADR-0088: Dark mode « jardin de nuit » — ws.* and semantic tokens promoted to {base,_dark} pairs, condition = [data-theme=dark]; theme setting 'clair'|'sombre' persisted in localStorage, applied pre-paint; default clair (2026-07-12 addendum removed the 'auto'/system-default lane).
 ADR-0089  */api/deploy/chart/values-prod.yaml        Orange-cloud api+auth via external-dns.alpha.kubernetes.io/cloudflare-proxied: "true"; game stays gray (WS); rollback = remove the annotation
@@ -351,7 +351,7 @@ ADR-0127  grid/domain/src/main/kotlin/com/bliss/grid/domain/generation/GridConst
 ADR-0128  grid/api/src/main/kotlin/com/bliss/grid/api/routes/PuzzleRoute.kt  Custom solo grids: creation needs `grilles:generate`; check-word only for the owner of a custom grid created with confirmation, else 404; an unknown id generates only for a service-token caller
 ADR-0128  game/infrastructure/src/main/kotlin/com/bliss/game/infrastructure/HttpPuzzleProvider.kt  Sends the service token when asking grid for a puzzle
 ADR-0129  frontend/panda.config.ts                       Colour families, day/night roles; screens use roles, never raw colours (amends ADR-0072, ADR-0088)
-ADR-0129  frontend/index.html                            Pre-paint sets data-theme (roles) and data-ambiance (sky and what sits on it, background) from bliss.theme and the device hour
+ADR-0129  frontend/index.html                            Pre-paint sets data-theme (roles) and data-ambiance (sky and what sits on it, background) from wordsparrow.theme (falls back to the former bliss.theme) and the device hour
 ADR-0129  frontend/src/infrastructure/session/localStorageTheme.ts  Setting = « Selon l'heure » (default) or a fixed ambience; sombre reads as Nuit, clair as Après-midi
 ADR-0129  frontend/src/ui/home/**                        Home is the hub, no navigation bar; branch, flowers and bird are decoration only; legal links stay visible
 ADR-0129  frontend/src/ui/v2/**                          Design system « une journée dans le cerisier »: roles, shapes, motion, 44 px targets

@@ -25,6 +25,8 @@ export default defineConfig({
     // interception) and fail in confusing ways. A dedicated preview
     // port lets `make dev` and `pnpm e2e` coexist on the same machine.
     baseURL: 'http://localhost:5174',
+    // The site turns dark at 22:00; a fixed ambience keeps colour checks independent of the hour CI runs at.
+    storageState: { cookies: [], origins: [{ origin: 'http://localhost:5174', localStorage: [{ name: 'wordsparrow.theme', value: 'apresMidi' }] }] },
     trace: 'on-first-retry',
   },
   // Browser/device matrix:
