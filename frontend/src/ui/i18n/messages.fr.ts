@@ -39,6 +39,7 @@ export const fr = {
   'home.title.done': 'Grille du jour\nterminée',
   'home.title.error': 'Grille du jour\nindisponible',
   'home.chip.time': 'Ton temps : {{time}}',
+  'home.chip.filled': 'Grille remplie à {{pct}}',
   'home.chip.next': 'Prochaine dans {{wait}}',
   'home.chip.soon': 'Grille du jour bientôt disponible',
   'home.duration.hours': '{{count}} h',

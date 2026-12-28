@@ -50,7 +50,7 @@ describe('deriveWeek', () => {
 describe('deriveToday', () => {
   it('tells untouched, started and solved apart', () => {
     expect(deriveToday(10, { locked: 0, filled: 0 }, 5)).toEqual({ status: 'none' });
-    expect(deriveToday(10, { locked: 0, filled: 10 }, 5)).toEqual({ status: 'started', pct: 100 });
+    expect(deriveToday(10, { locked: 0, filled: 10 }, 5)).toEqual({ status: 'started', pct: 100, seconds: 5 });
     expect(deriveToday(10, { locked: 10, filled: 10 }, 754)).toEqual({ status: 'solved', seconds: 754 });
     expect(deriveToday(10, { locked: 10, filled: 10 }, 0)).toEqual({ status: 'solved', seconds: null });
   });
@@ -98,7 +98,7 @@ describe('deriveAction', () => {
 
   it('keeps today first, then falls back on the first unfinished grid', () => {
     expect(deriveAction({ status: 'none' }, [other])).toEqual({ kind: 'play' });
-    expect(deriveAction({ status: 'started', pct: 5 }, [other])).toEqual({ kind: 'resume' });
+    expect(deriveAction({ status: 'started', pct: 5, seconds: null }, [other])).toEqual({ kind: 'resume' });
     expect(deriveAction({ status: 'solved', seconds: 60 }, [other])).toEqual({ kind: 'finish-other', grid: other });
     expect(deriveAction({ status: 'unavailable' }, [other])).toEqual({ kind: 'finish-other', grid: other });
     expect(deriveAction({ status: 'solved', seconds: 60 }, [])).toEqual({ kind: 'none' });

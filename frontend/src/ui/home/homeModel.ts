@@ -25,8 +25,8 @@ export interface CatchUpGrid {
 
 export type TodayGrid =
   | { readonly status: 'loading' | 'unavailable' | 'error' | 'none' }
-  | { readonly status: 'started'; readonly pct: number }
-  // `seconds` is null when the grid was finished without a recorded time.
+  // `seconds` is null when no time was recorded.
+  | { readonly status: 'started'; readonly pct: number; readonly seconds: number | null }
   | { readonly status: 'solved'; readonly seconds: number | null };
 
 export type HomeAction =
@@ -81,8 +81,9 @@ export function deriveWeek(infos: ReadonlyMap<string, DayInfo>, todayIso: string
 }
 
 export function deriveToday(total: number, { locked, filled }: GridProgress, elapsed: number): TodayGrid {
-  if (total > 0 && locked >= total) return { status: 'solved', seconds: elapsed > 0 ? elapsed : null };
-  return filled > 0 ? { status: 'started', pct: percent(filled, total) } : { status: 'none' };
+  const seconds = elapsed > 0 ? elapsed : null;
+  if (total > 0 && locked >= total) return { status: 'solved', seconds };
+  return filled > 0 ? { status: 'started', pct: percent(filled, total), seconds } : { status: 'none' };
 }
 
 /** Unfinished grids, last played first; a grid without a known play time counts from its own date. */
