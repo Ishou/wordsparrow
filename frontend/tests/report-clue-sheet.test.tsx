@@ -49,7 +49,12 @@ const baseProps = {
 
 function Opened(props: Omit<ReportClueSheetProps, 'open' | 'onOpenChange'>) {
   const [open, setOpen] = useState(true);
-  return <ReportClueSheet {...props} open={open} onOpenChange={setOpen} />;
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>rouvrir</button>
+      <ReportClueSheet {...props} open={open} onOpenChange={setOpen} />
+    </>
+  );
 }
 
 describe('ReportClueSheet', () => {
@@ -116,6 +121,18 @@ describe('ReportClueSheet', () => {
       puzzleId: 'p-2',
     });
     expect(submit.mock.calls[0][0]).not.toHaveProperty('wordText');
+  });
+
+  it('forgets a cancelled note, so that it cannot go out with another clue', async () => {
+    renderSheet(<Opened {...baseProps} surveyClient={stubClient()} />);
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'faute' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    await waitFor(() => expect(dialog).not.toBeVisible());
+
+    fireEvent.click(screen.getByRole('button', { name: 'rouvrir' }));
+    await screen.findByRole('dialog');
+    expect(screen.getByRole('textbox')).toHaveValue('');
   });
 
   it('links to the privacy page from the point-of-collection notice', async () => {
