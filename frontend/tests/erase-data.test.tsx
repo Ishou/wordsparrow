@@ -58,7 +58,7 @@ afterEach(() => {
 });
 
 async function openAndTypeConfirmation() {
-  fireEvent.click(screen.getByRole('button', { name: 'Effacer mes données' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Effacer tes données' }));
   const input = await screen.findByLabelText('Ton pseudo');
   fireEvent.change(input, { target: { value: DISPLAY_NAME } });
 }

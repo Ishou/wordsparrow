@@ -61,7 +61,7 @@ describe('v2 legal screens', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Cookies' })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: 'Tes droits' })).toBeTruthy();
     // Server-side erasure needs an account, so a signed-out visitor sees no erase button.
-    expect(screen.queryByRole('button', { name: 'Effacer mes données' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Effacer tes données' })).toBeNull();
     for (const back of screen.getAllByRole('link', { name: /Retour/ })) {
       expect(back).toHaveAttribute('href', '/reglages');
     }

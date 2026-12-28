@@ -614,7 +614,6 @@ export const fr = {
   'v2.connexion.otpLabel': 'Code de connexion',
   'v2.connexion.resend': 'Renvoyer le code',
   'v2.connexion.editEmail': 'Modifier l’adresse e-mail',
-  'v2.erase.title': 'Effacer mes données',
   'v2.erase.heading': 'Effacer tes données',
   'v2.erase.label': 'Ton pseudo',
   'v2.erase.desc.pre': 'Cette action est définitive et irréversible. Tape ton pseudo (',
