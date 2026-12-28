@@ -2,7 +2,7 @@ import type { ArrowDirection } from '@/domain';
 
 // Fixed board geometry shared by the solo + co-op grids: the grid never reflows — PanZoom scales/pans it.
 export const CELL = 56;
-export const GAP = 5;
+export const GAP = 2.5;
 export const STRIDE = CELL + GAP;
 
 // Linear per-letter stagger for the home mini-game glow; the play-grid ripple + sound pulse

@@ -8,20 +8,20 @@ const SCREENS = [['small phone', 320, 568], ['phone', 390, 664], ['tablet', 820,
 // Backwards: the sample grid gives two clues to one word, where stepping forward would stay.
 const stepClue = (page: Page) => clueCard(page).getByRole('button', { name: 'Définition précédente' }).click();
 
-/** Clues with letters out of their cell; a pixel of slack, since scroll sizes are rounded up. */
+/** Clues with letters out of their part of the cell. */
 const cutClues = (page: Page) =>
-  page.locator('[data-defcell] span').filter({ hasText: /./ }).evaluateAll((spans) =>
+  page.locator('[data-lines]').evaluateAll((spans) =>
     spans
       .filter((span) => {
         const text = span.getBoundingClientRect();
-        const cell = span.closest('[data-defcell]')!.getBoundingClientRect();
-        return span.scrollWidth > span.clientWidth + 1 || text.top < cell.top - 1 || text.bottom > cell.bottom + 1 || text.left < cell.left - 1 || text.right > cell.right + 1;
+        const part = span.parentElement!.getBoundingClientRect();
+        return text.top < part.top - 1 || text.bottom > part.bottom + 1 || text.left < part.left || text.right > part.right;
       })
-      .map((span) => span.textContent));
+      .map((span) => span.getAttribute('data-lines')));
 
 /** Letter size of the smallest clue, as a share of its cell. */
 const smallestClue = (page: Page) =>
-  page.locator('[data-defcell] span').filter({ hasText: /./ }).evaluateAll((spans) =>
+  page.locator('[data-lines]').evaluateAll((spans) =>
     Math.min(...spans.map((span) => parseFloat(getComputedStyle(span).fontSize) / span.closest<HTMLElement>('[data-defcell]')!.offsetWidth)));
 
 for (const [name, width, height] of SCREENS) {
@@ -30,8 +30,9 @@ for (const [name, width, height] of SCREENS) {
     await openGrid(page);
 
     expect(await page.locator('[data-defcell]').count()).toBeGreaterThan(0);
+    expect(await page.locator('[data-lines]').count()).toBeGreaterThan(0);
     expect(await cutClues(page)).toEqual([]);
-    expect(await smallestClue(page)).toBeGreaterThan(0.1);
+    expect(await smallestClue(page)).toBeGreaterThan(0.14);
 
     await expect(clueCard(page)).toBeInViewport({ ratio: 1 });
     const overflow = await page.evaluate(() => {

@@ -19,16 +19,16 @@ const layer = css({
 // color-mix (not element opacity) so the badge child stays fully opaque against the v2 light --player-color
 const wordTint = css({
   position: 'absolute',
-  borderRadius: '9px',
+  borderRadius: '8px',
   background: 'color-mix(in srgb, var(--player-color) 32%, transparent)',
   _dark: { background: 'color-mix(in srgb, var(--player-color) 20%, transparent)' },
 });
 const activeRing = css({
   position: 'absolute',
-  borderRadius: '9px',
+  borderRadius: '8px',
   boxShadow: 'inset 0 0 0 2.5px var(--player-color)',
-  background: 'color-mix(in srgb, var(--player-color) 45%, transparent)',
-  _dark: { background: 'color-mix(in srgb, var(--player-color) 30%, transparent)' },
+  background: 'color-mix(in srgb, var(--player-color) 32%, transparent)',
+  _dark: { background: 'color-mix(in srgb, var(--player-color) 20%, transparent)' },
 });
 const badge = css({
   position: 'absolute',

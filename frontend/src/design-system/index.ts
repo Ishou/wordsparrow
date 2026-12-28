@@ -2,7 +2,8 @@
 export const DESIGN_SYSTEM_VERSION = '2.0.0-alpha';
 
 export { Cell, type CellProps, type CellState } from './components/Cell/Cell';
-export { DefCell, type DefCellProps, type DefArrow } from './components/DefCell/DefCell';
+export { DefCell, type DefCellProps } from './components/DefCell/DefCell';
+export { type AnswerDirection } from './components/Cell/AnswerArrow';
 export { Grid, type GridProps, type GridSize, renderCell } from './components/Grid/Grid';
 export { type GridLayout, type GridCellSpec, resolveGrid } from './components/Grid/layout';
 export { PlayGrid, type PlayGridProps, DAILY_BOARD } from './components/PlayGrid/PlayGrid';

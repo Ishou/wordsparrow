@@ -105,6 +105,25 @@ describe('PuzzleBoard wires def-cell tap-to-focus through the live DefCell compo
     expect(document.activeElement).toBe(inputAt(2, 1));
   });
 
+  it('marks the clue of the current word, alone in a cell of two', () => {
+    render(<Harness puzzle={basePuzzle()} />);
+    const marked = () => [...document.querySelectorAll('[data-current]')].map((part) => part.textContent);
+    expect(marked()).toEqual([]);
+    fireEvent.click(defByText('dual-h'));
+    expect(marked()).toEqual(['dual-h']);
+    fireEvent.click(defByText('dual-h'));
+    expect(marked()).toEqual(['dual-v']);
+  });
+
+  it('draws an arrow in the first cell of each answer only', () => {
+    render(<Harness puzzle={basePuzzle()} />);
+    const arrows = [...document.querySelectorAll('[data-arrow]')].map((arrow) => {
+      const { row, col } = arrow.closest<HTMLElement>('[data-row]')!.dataset;
+      return `${row},${col} ${arrow.getAttribute('data-arrow')}`;
+    });
+    expect(arrows).toEqual(['0,1 right', '2,1 right', '3,0 down']);
+  });
+
   it('selecting a fully-locked word outlines only that word, not other validated cells', () => {
     // Two fully-validated words: the across word (row 0) and the dual-h word (row 2).
     render(<Harness puzzle={basePuzzle()} validated={new Set(['0,1', '0,2', '0,3', '0,4', '2,1', '2,2', '2,3', '2,4'])} />);

@@ -351,7 +351,7 @@ export function MiniGame({ onStreak, wordsRepository, onKeyboardToggle, soundPla
       </span>
       <div className={row}>
         <div className={defBox}>
-          <DefCell clues={[current.clue]} arrow="right" validated={solved} />
+          <DefCell clues={[current.clue]} validated={solved} />
         </div>
         {Array.from({ length: n }, (_, i) => {
           // Focus wins over filled so a re-focused cell always shows the active ring; the rest of the word lights as activeWord (matches the grid's whole-word highlight).
@@ -371,7 +371,7 @@ export function MiniGame({ onStreak, wordsRepository, onKeyboardToggle, soundPla
               data-validating={showPulse ? 'true' : undefined}
               style={solved ? { animationDelay: `${i * SOLVE_STAGGER_MS}ms` } : undefined}
             >
-              <Cell state={state} letter={letters[i]} />
+              <Cell state={state} letter={letters[i]} arrows={i === 0 ? ['right'] : undefined} />
               <input
                 ref={(el) => {
                   refs.current[i] = el;
