@@ -19,6 +19,7 @@ import { http, HttpResponse, ws } from 'msw';
 import type { components } from '@/infrastructure/api/game/types';
 import type { components as identityComponents } from '@/infrastructure/api/identity/types';
 
+import { identityHandlers } from './identity';
 import {
   BOT_PSEUDONYM,
   BOT_SESSION_ID,
@@ -41,7 +42,7 @@ type Problem = components['schemas']['Problem'];
 type WireLobbySummary = components['schemas']['LobbySummary'];
 type WhoAmI = identityComponents['schemas']['WhoAmIResponse'];
 
-// Same base URL as the composition root; answered in preview/tests by survey.ts's wildcard `*/v1/auth/whoami` handler, not a lobby-owned fixture.
+// Same base URL as the composition root; answered by `identityHandlers`, registered below into `gameHandlers`.
 const WHOAMI_URL = `${import.meta.env.VITE_IDENTITY_API_BASE_URL ?? 'https://auth.wordsparrow.io'}/v1/auth/whoami`;
 
 // Asks identity like the server's CookieVerifier, so a spec that overrides `whoami` changes both sides; any failure means guest.
@@ -139,6 +140,9 @@ const authRequired = (): Response =>
   );
 
 export const gameHandlers = [
+  // Identity-api endpoints verifyCaller() reads — shared with survey.ts's /contribuer auth gate.
+  ...identityHandlers,
+
   // POST /v1/lobbies — owner creates a lobby; server mints LobbyId and
   // returns the full resource. Persists in the in-memory store so the
   // subsequent route loader's `GET /v1/lobbies/:id` resolves the body.

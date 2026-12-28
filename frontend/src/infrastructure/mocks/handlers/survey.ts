@@ -2,6 +2,8 @@
 
 import { http, HttpResponse } from 'msw';
 
+import { identityHandlers } from './identity';
+
 const items = [
   {
     itemId: '0190e3a4-7a2c-7c9e-8f1a-000000000001',
@@ -50,22 +52,9 @@ const campaign = {
   closedAt: null,
 };
 
-const whoami = {
-  userId: '0190e3a4-7a2c-7c9e-8f1a-bbbbbbbbbbbb',
-  displayName: 'Moineau 1',
-};
-
-const me = {
-  id: whoami.userId,
-  displayName: whoami.displayName,
-  createdAt: '2026-05-01T10:00:00Z',
-  providers: [],
-};
-
 export const surveyApiHandlers = [
-  // Identity-api endpoints the /contribuer auth gate reads (same `*` glob).
-  http.get('*/v1/auth/whoami', () => HttpResponse.json(whoami)),
-  http.get('*/v1/users/me', () => HttpResponse.json(me)),
+  // Identity-api endpoints the /contribuer auth gate reads — shared with game.ts's verifyCaller().
+  ...identityHandlers,
   http.get('*/v1/campaign/current', () => HttpResponse.json(campaign)),
   http.get('*/v1/me/progress', () =>
     HttpResponse.json({ itemsRated: 0, calibrationAgreement: null, lastRatedAt: null })),
