@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { answerWith, signedIn } from './lib/api';
+import { answerWith, signedIn, type Answer } from './lib/api';
 import { ANSWERS, letterAt, settled, tapCell } from './lib/play';
 
 type Cell = readonly [row: number, column: number];
@@ -13,8 +13,8 @@ const WORDS = [NOTE, CHANGED, INSIDE];
 
 const answer = ([row, column]: Cell) => ANSWERS.find((a) => a.row === row - 1 && a.col === column - 1)!.letter;
 
-async function openGridThatConfirmsWords(page: Page): Promise<void> {
-  await answerWith(page, signedIn({ capabilities: ['hint', 'grilles:generate'] }));
+async function openGridThatConfirmsWords(page: Page, answers: ReadonlyArray<Answer> = []): Promise<void> {
+  await answerWith(page, [...signedIn({ capabilities: ['hint', 'grilles:generate'] }), ...answers]);
   await page.goto('/sur-mesure');
   await settled(page);
   await page.getByRole('button', { name: 'Commencer' }).click();
@@ -33,4 +33,28 @@ test('letters typed right after a confirmed word all land in the next words', as
     await expect(letterAt(page, ...word.at(-1)!)).toHaveAttribute('aria-readonly', 'true');
   }
   for (const cell of WORDS.flat()) await expect(letterAt(page, ...cell), cell.join()).toHaveValue(answer(cell));
+});
+
+test('typing without a pause loses no letter while the server takes its time', async ({ page }) => {
+  await openGridThatConfirmsWords(page, [{ method: 'post', path: '/v1/puzzles/:puzzleId/check-word', lateMs: 300 }]);
+  await tapCell(letterAt(page, ...NOTE[0]!));
+
+  await page.keyboard.type(WORDS.flat().map(answer).join(''), { delay: 80 });
+  for (const cell of WORDS.flat()) await expect(letterAt(page, ...cell), cell.join()).toHaveValue(answer(cell));
+  await expect(letterAt(page, ...INSIDE.at(-1)!)).toHaveAttribute('aria-readonly', 'true');
+});
+
+test('a letter typed at the very moment a word locks goes to the next word', async ({ page }) => {
+  await openGridThatConfirmsWords(page);
+  await tapCell(letterAt(page, ...NOTE[0]!));
+  await letterAt(page, ...NOTE.at(-1)!).evaluate((cell, key) => {
+    new MutationObserver((_, watcher) => {
+      if (cell.getAttribute('aria-readonly') !== 'true') return;
+      watcher.disconnect();
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    }).observe(cell, { attributes: true });
+  }, answer(CHANGED[0]!));
+
+  for (const cell of NOTE) await page.keyboard.press(answer(cell));
+  await expect(letterAt(page, ...CHANGED[0]!)).toHaveValue(answer(CHANGED[0]!));
 });
