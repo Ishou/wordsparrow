@@ -26,4 +26,4 @@ export type {
   Pseudonym,
   SessionId,
 } from './types';
-export { MAX_PSEUDONYM_LENGTH, seatOf } from './types';
+export { MAX_PLAYERS, MAX_PSEUDONYM_LENGTH, seatOf } from './types';

@@ -5,10 +5,7 @@ import type { DayStatus } from './homeModel';
 import { column } from './homeStyles';
 
 const sky = css({
-  position: 'relative', flex: 'none', color: 'ws.skyText', borderRadius: '0 0 30px 30px', boxShadow: 'wsCard',
-  bgImage: 'linear-gradient(token(colors.ws.skyTop), token(colors.ws.skyMid) 55%, token(colors.ws.skyBottom))',
-  _soir: { bgImage: 'linear-gradient(token(colors.ws.skyTop), token(colors.ws.skyMid) 55%, token(colors.ws.skyBottom) 86%)' },
-  paddingBottom: '90px', lg: { borderRadius: '0 0 40px 40px', paddingBottom: '141px' },
+  position: 'relative', flex: 'none', color: 'ws.skyText', paddingBottom: '90px', lg: { paddingBottom: '141px' },
 });
 const content = css({ position: 'relative' });
 const greeting = css({ margin: '14px 0 2px -0.07em', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', lineHeight: '20px', lg: { marginTop: '26px', marginBottom: '4px', fontSize: '18px', lineHeight: '25px' } });
@@ -30,8 +27,6 @@ export interface SkyChip {
 }
 
 export interface HomeSkyProps {
-  /** Gives the moon its phase. */
-  readonly now: Date;
   readonly week: ReadonlyArray<DayStatus>;
   readonly hello?: string;
   /** A line break in the title is kept. */
@@ -41,10 +36,10 @@ export interface HomeSkyProps {
   readonly action: ReactNode;
 }
 
-export function HomeSky({ now, week, hello, title: heading, lead: leadText, chips = [], action }: HomeSkyProps) {
+export function HomeSky({ week, hello, title: heading, lead: leadText, chips = [], action }: HomeSkyProps) {
   return (
     <section className={sky}>
-      <HomeSkyArt now={now} week={week} />
+      <HomeSkyArt week={week} />
       <div className={cx(column, content)}>
         {hello ? <p className={greeting}>{hello}</p> : null}
         <h1 className={hello ? title : intro}>{heading}</h1>
