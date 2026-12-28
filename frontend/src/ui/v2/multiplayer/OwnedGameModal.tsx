@@ -31,7 +31,8 @@ export function OwnedGameModal({
   readonly startingNew?: boolean;
 }) {
   const canSubscribe = useCanSubscribe();
-  const friends = lobby?.players.filter((p) => p.sessionId !== lobby.ownerSessionId).map((p) => p.pseudonym) ?? [];
+  const players = lobby?.players ?? [];
+  const friends = players.filter((p) => p.sessionId !== lobby?.ownerSessionId).map((p) => p.pseudonym);
   const day = lobby?.game ? gameDay(lobby.game.startedAt, new Date()) : null;
   const names = friends.length > 2 ? t('v2.multiplayer.owned.friends', { count: friends.length }) : friends.join(' et ');
   return (
@@ -42,7 +43,7 @@ export function OwnedGameModal({
       description={[friends.length > 0 ? t('v2.multiplayer.owned.with', { names }) : t('v2.multiplayer.owned.alone'), day ? t(/^\d/.test(day) ? 'v2.multiplayer.owned.sinceDate' : 'v2.multiplayer.owned.since', { day }) : null].filter(Boolean).join(', ')}
       backdropTestId="owned-game-modal-backdrop"
     >
-      {friends.length > 0 ? <div className={faces}>{lobby?.players.map((p) => <PlayerFace key={p.playerId} pseudonym={p.pseudonym} seat={seatOf(lobby.players, p)} size={lobby.players.length > 7 ? 34 : 40} />)}</div> : null}
+      {friends.length > 0 ? <div className={faces}>{players.map((p) => <PlayerFace key={p.playerId} pseudonym={p.pseudonym} seat={seatOf(players, p)} size={players.length > 7 ? 34 : 40} />)}</div> : null}
       <button type="button" className={cx(button, primary)} onClick={onRejoindre} disabled={startingNew}>{t('v2.multiplayer.owned.rejoin')}</button>
       {canSubscribe ? (
         <Link to="/abonnement" className={cx(offer, focusable)} onClick={onClose}>
