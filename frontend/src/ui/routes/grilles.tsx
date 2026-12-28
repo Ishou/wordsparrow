@@ -1,44 +1,28 @@
-import { createRoute, redirect, useLocation, useNavigate } from '@tanstack/react-router';
+import { createRoute, redirect, useLocation } from '@tanstack/react-router';
 // Sanctioned app→module bridge (ADR-0072).
-import { GrillesArchiveScreen, type GrillesOnglet } from '@/ui/v2/GrillesArchiveScreen';
+import { GridsScreen, type GridsView } from '@/ui/grids/GridsScreen';
 import { indexableHeadWithBreadcrumb, noindexHead } from '@/ui/seo';
 import { t } from '@/ui/i18n';
 import { Route as AppLayoutRoute } from './app-layout';
 
-// Each tab is its own route so the prerender bakes the correct per-tab skeleton (a static file can't vary by query string). Internal onglet id `plusieurs` maps to the /multijoueur URL.
-const ONGLET_PATHS: Record<GrillesOnglet, string> = {
-  quotidiennes: '/grilles',
-  'a-finir': '/grilles/a-finir',
-  plusieurs: '/grilles/multijoueur',
-};
+// Each page is its own route, so the prerender bakes the loading state of the right one.
+const VIEW_PATHS = { 'a-finir': '/grilles/a-finir', multijoueur: '/grilles/multijoueur' } as const;
 
-function ongletOf(pathname: string): GrillesOnglet {
-  if (pathname.startsWith(ONGLET_PATHS['a-finir'])) return 'a-finir';
-  if (pathname.startsWith(ONGLET_PATHS.plusieurs)) return 'plusieurs';
-  return 'quotidiennes';
+function viewOf(pathname: string): GridsView {
+  if (pathname.startsWith(VIEW_PATHS['a-finir'])) return 'a-finir';
+  if (pathname.startsWith(VIEW_PATHS.multijoueur)) return 'multijoueur';
+  return 'calendrier';
 }
 
 function GrillesScreen() {
-  const onglet = useLocation({ select: (location) => ongletOf(location.pathname) });
-  const context = AppLayoutRoute.useRouteContext();
-  const navigate = useNavigate();
-  return (
-    <GrillesArchiveScreen
-      puzzleRepository={context.puzzleRepository}
-      customPuzzles={context.customPuzzles}
-      soloEntriesStore={context.soloEntriesStore}
-      onglet={onglet}
-      onOngletChange={(next) => navigate({ to: ONGLET_PATHS[next], replace: true })}
-      // forward multiplayer adapters from context so the À plusieurs tab shows when the flag is on (undefined hides it)
-      lobbyClient={context.lobbyClient}
-      getSession={context.getSession}
-      authClient={context.authClient}
-      progressSyncService={context.progressSyncService}
-    />
-  );
+  const view = useLocation({ select: (location) => viewOf(location.pathname) });
+  const { puzzleRepository, customPuzzles, soloEntriesStore, lobbyClient, getSession, authClient, progressSyncService } = AppLayoutRoute.useRouteContext();
+  // Without the multiplayer adapters (flag off), neither the games nor their page are shown.
+  const multiplayer = lobbyClient && getSession ? { lobbyClient, getSession, authClient } : undefined;
+  return <GridsScreen view={view} multiplayer={multiplayer} lists={{ puzzleRepository, customPuzzles, soloEntriesStore, progressSyncService }} />;
 }
 
-// Pathless parent owning the screen: switching tabs changes only the child match, so nothing remounts or refetches.
+// Pathless parent owning the screen: moving between the pages changes only the child match, so the lists are neither lost nor fetched again.
 export const TabsRoute = createRoute({
   getParentRoute: () => AppLayoutRoute,
   id: 'grilles-tabs',

@@ -1,7 +1,7 @@
-// Guards the /grilles "À plusieurs" loading state — the tab must not flash the empty state while the lobbies fetch is in flight.
+// Guards the /grilles "À plusieurs" loading state — the page must not flash the empty state while the lobbies fetch is in flight.
 import { expect, test, type Page } from '@playwright/test';
 
-// Hold the lobbies fetch open (never resolves) so the tab stays pending race-free; both the anon session-scoped and authed user-scoped endpoints (ADR-0066) are held. MSW-SW seeding handshake mirrors e2e/my-lobbies.spec.ts.
+// Hold the lobbies fetch open (never resolves) so the page stays pending race-free; both the anon session-scoped and authed user-scoped endpoints (ADR-0066) are held. MSW-SW seeding handshake mirrors e2e/my-lobbies.spec.ts.
 async function holdLobbiesPending(page: Page): Promise<void> {
   await page.addInitScript(() => {
     type MswHandle = {
@@ -40,5 +40,5 @@ test('À plusieurs shows a loading state, not the empty state, while lobbies loa
   // Skeleton appears after the sub-200ms anti-flash gate; auto-retry waits through it.
   await expect(page.getByLabel('Chargement des parties')).toBeVisible();
   // The empty-state flash is the bug under guard — it must never appear while the fetch is pending.
-  await expect(page.getByText('Aucune partie à plusieurs')).toBeHidden();
+  await expect(page.getByText('La même grille, à deux ou jusqu’à huit.')).toBeHidden();
 });

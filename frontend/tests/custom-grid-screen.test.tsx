@@ -5,7 +5,6 @@ import { CustomPuzzleError, type CustomPuzzles, type CustomPuzzleSummary } from 
 import type { Puzzle } from '@/domain';
 import { expectAxeClean } from '@/test/a11y';
 import { AuthProvider } from '@/ui/components/auth';
-import { CustomGridEntry } from '@/ui/v2/CustomGridEntry';
 import { CustomGridScreen } from '@/ui/v2/CustomGridScreen';
 
 const SUBSCRIBER = { userId: 'u1', displayName: 'Colibri', capabilities: ['grilles:generate', 'grilles:all'] };
@@ -26,7 +25,6 @@ async function open(whoami: object | null, custom: Partial<CustomPuzzles> = {}) 
   );
   const router = createRouter({
     routeTree: root.addChildren([
-      at('/', withAuth(<CustomGridEntry />)),
       at('/sur-mesure', withAuth(<CustomGridScreen customPuzzles={customPuzzles} />)),
       at('/play', () => null),
       at('/abonnement', () => null),
@@ -78,20 +76,6 @@ describe('CustomGridScreen', () => {
   it('shows the offer when the server says the subscription has ended', async () => {
     await open(SUBSCRIBER, { create: async () => Promise.reject(new CustomPuzzleError('subscription-required', 'x')) });
     fireEvent.click(startButton());
-    expect(await screen.findByRole('dialog', { name: 'Génère une nouvelle grille' })).toBeInTheDocument();
-  });
-});
-
-describe('CustomGridEntry', () => {
-  it('leads a subscriber to the screen, and tells others who it is for', async () => {
-    const { router, view } = await open(SUBSCRIBER);
-    await router.navigate({ to: '/' });
-    expect(await screen.findByRole('link', { name: /Choisis sa taille/ })).toHaveAttribute('href', '/sur-mesure');
-    view.unmount();
-
-    const free = await open(FREE);
-    await free.router.navigate({ to: '/' });
-    fireEvent.click(await screen.findByRole('button', { name: /Réservé aux abonnés/ }));
     expect(await screen.findByRole('dialog', { name: 'Génère une nouvelle grille' })).toBeInTheDocument();
   });
 });
