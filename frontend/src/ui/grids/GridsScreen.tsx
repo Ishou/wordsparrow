@@ -34,13 +34,17 @@ const sections = css({ display: 'flex', flexDirection: 'column', gap: '24px' });
 const listCard = css({ marginTop: '10px', padding: '4px 18px', borderRadius: '22px', bg: 'ws.surface', boxShadow: 'wsCard' });
 const kept = css({ margin: '10px 4px 0', fontSize: '13px', fontWeight: 'bold' });
 
-function CalendarView({ lists, games }: { readonly lists: GridLists; readonly games?: Games }) {
+interface CalendarProps {
+  readonly lists: GridLists;
+  readonly games?: Games;
+  readonly month: string;
+  readonly onBrowse: (month: string) => void;
+}
+
+function CalendarView({ lists, games, month, onBrowse }: CalendarProps) {
   const { todayIso, infos, earliestMonth, started, archiveLoading } = lists;
   const [offerOpen, setOfferOpen] = useState(false);
   const currentMonth = monthOf(todayIso);
-  // Null until the player browses, so the calendar follows the current month past midnight.
-  const [browsed, setBrowsed] = useState<string | null>(null);
-  const month = browsed ?? currentMonth;
   const known = infos.size > 0;
   return (
     <GridsPage wide title={t('grids.title')} backTo="/">
@@ -51,8 +55,8 @@ function CalendarView({ lists, games }: { readonly lists: GridLists; readonly ga
               month={month}
               todayIso={todayIso}
               infos={infos}
-              onPrev={month > earliestMonth ? () => setBrowsed(prevMonth(month)) : undefined}
-              onNext={month < currentMonth ? () => setBrowsed(nextMonth(month)) : undefined}
+              onPrev={month > earliestMonth ? () => onBrowse(prevMonth(month)) : undefined}
+              onNext={month < currentMonth ? () => onBrowse(nextMonth(month)) : undefined}
               onLocked={() => setOfferOpen(true)}
             />
           )}
@@ -130,14 +134,14 @@ function GamesView({ games }: { readonly games: Games }) {
   );
 }
 
-function View({ view, lists, games }: { readonly view: GridsView; readonly lists: GridLists; readonly games?: Games }) {
-  if (view === 'a-finir') return <UnfinishedView lists={lists} />;
-  return view === 'multijoueur' && games ? <GamesView games={games} /> : <CalendarView lists={lists} games={games} />;
+function View({ view, ...calendar }: CalendarProps & { readonly view: GridsView }) {
+  if (view === 'a-finir') return <UnfinishedView lists={calendar.lists} />;
+  return view === 'multijoueur' && calendar.games ? <GamesView games={calendar.games} /> : <CalendarView {...calendar} />;
 }
 
-function WithGames({ view, lists, deps }: { readonly view: GridsView; readonly lists: GridLists; readonly deps: Omit<GamesDeps, 'refreshKey'> }) {
-  const games = useGames({ ...deps, refreshKey: view });
-  return <><View view={view} lists={lists} games={games} />{games.dialogs}</>;
+function WithGames({ deps, ...props }: Omit<CalendarProps, 'games'> & { readonly view: GridsView; readonly deps: Omit<GamesDeps, 'refreshKey'> }) {
+  const games = useGames({ ...deps, refreshKey: props.view });
+  return <><View {...props} games={games} />{games.dialogs}</>;
 }
 
 export interface GridsScreenProps {
@@ -151,7 +155,11 @@ export interface GridsScreenProps {
 export function GridsScreen({ view, lists: deps, multiplayer }: GridsScreenProps) {
   const lists = useGridLists(deps);
   const { infos, todayIso } = lists;
-  const prefetchDates = useMemo(() => derivePrefetchDates(infos, monthOf(todayIso)), [infos, todayIso]);
+  // Null until the player browses, so the calendar follows the current month past midnight.
+  const [browsed, setBrowsed] = useState<string | null>(null);
+  const month = browsed ?? monthOf(todayIso);
+  const prefetchDates = useMemo(() => derivePrefetchDates(infos, month), [infos, month]);
   usePrefetchDailies(deps.puzzleRepository, prefetchDates);
-  return multiplayer ? <WithGames view={view} lists={lists} deps={multiplayer} /> : <View view={view} lists={lists} />;
+  const props = { view, lists, month, onBrowse: setBrowsed };
+  return multiplayer ? <WithGames {...props} deps={multiplayer} /> : <View {...props} />;
 }

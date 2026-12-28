@@ -206,6 +206,19 @@ describe('/grilles — calendar', () => {
     expect(router.state.location.search).toEqual({ date: daysAgo(2) });
   });
 
+  it('loads the grids of the month in view ahead of the tap, and keeps that month on the way back', async () => {
+    const old = daysAgo(40);
+    const repo = repoOf({ items: [summary(TODAY, 'today'), summary(old, 'old')], hasMore: false });
+    const fetchDaily = vi.spyOn(repo, 'fetchDaily');
+    const { router } = renderGrilles({ repo, capabilities: ['grilles:all'] });
+    await findTodayCell();
+    await gotoMonthOf(old);
+    await waitFor(() => expect(fetchDaily).toHaveBeenCalledWith(old), { timeout: 3000 });
+    await act(() => router.navigate({ to: '/grilles/a-finir' } as never));
+    fireEvent.click(await screen.findByRole('link', { name: 'Retour' }));
+    expect(await screen.findByRole('heading', { level: 2, name: monthName(monthOf(old), TODAY) })).toBeTruthy();
+  });
+
   it('opens the abonnement sheet on a paywalled day for a subscribable player', async () => {
     const { router } = renderGrilles({ capabilities: ['billing:subscribe'] });
     await findTodayCell();
