@@ -1,0 +1,98 @@
+import { CaretLeft, CaretRight, LockSimple } from '@phosphor-icons/react';
+import { css, cx } from 'styled-system/css';
+import { DayCell } from '@/ui/home/DayCell';
+import { dayOf } from '@/ui/home/homeModel';
+import { focusable } from '@/ui/home/homeStyles';
+import { t } from '@/ui/i18n';
+import { dayMonthFr, monthGrid, monthOf, type DayInfo } from '@/ui/v2/dailyCalendarModel';
+import { finishedCount, firstFreeDay, monthName } from './gridsText';
+import { roundButton, sectionTitle } from './gridsStyles';
+
+const card = css({ display: 'flex', flexDirection: 'column', gap: '12px', lg: { gap: '14px', padding: '24px 30px 22px', borderRadius: '28px', bg: 'ws.surface', boxShadow: 'wsCard' } });
+const head = css({ display: 'flex', alignItems: 'center', gap: '8px' });
+const names = css({ flex: 1, minWidth: 0 });
+const count = css({ margin: '1px 0 0', fontSize: '14px', fontWeight: 'bold', lineHeight: '20px', color: 'ws.text' });
+const monthButton = css({ lg: { bg: 'color-mix(in srgb, token(colors.ws.line) 50%, token(colors.ws.surface))' } });
+// On the narrowest phones the grid runs into the page margins so that each day stays 44 px wide.
+const table = css({ width: '100%', borderSpacing: 0, tableLayout: 'fixed', '@media (max-width: 347px)': { width: 'calc(100% + 28px)', marginInline: '-14px' }, '& th': { padding: '0 0 3px', fontSize: '13px', fontWeight: 'black', color: 'ws.text' }, '& td': { padding: '0 0 3px' }, lg: { '& td': { paddingBottom: '6px' } } });
+const slot = css({ display: 'flex', alignItems: 'center', justifyContent: 'center' });
+const noGrid = css({ minHeight: '44px', fontSize: '14px', fontWeight: 'bold', color: 'ws.textMuted', lg: { minHeight: '60px', fontSize: '16px' } });
+const offer = css({ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', minHeight: '44px', padding: 0, border: 0, borderRadius: '10px', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', fontSize: '14px', fontWeight: 'bold', textAlign: 'left', cursor: 'pointer' });
+const tag = css({ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '5px 10px', borderRadius: '10px', bg: 'color-mix(in srgb, token(colors.ws.marker) 45%, white)', color: 'ws.onMarker', fontSize: '13px', fontWeight: 'black', whiteSpace: 'nowrap', _dark: { bg: 'ws.surface', color: 'ws.marker' } });
+const pulse = css({ borderRadius: '50%', width: '38px', height: '38px', margin: '3px', bg: 'ws.surface', opacity: 0.6, lg: { width: '54px', height: '54px', bg: 'ws.line' } });
+const pulseTitle = css({ height: '44px' });
+
+const WEEKDAYS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+
+export interface MonthCalendarProps {
+  readonly month: string;
+  readonly todayIso: string;
+  readonly infos: ReadonlyMap<string, DayInfo>;
+  /** Absent at either end of the archive. */
+  readonly onPrev?: () => void;
+  readonly onNext?: () => void;
+  /** Opens the subscription offer. */
+  readonly onLocked: () => void;
+}
+
+/** One month of daily grids: a flower per finished day, a ring per started one, a lock on those kept for subscribers. */
+export function MonthCalendar({ month, todayIso, infos, onPrev, onNext, onLocked }: MonthCalendarProps) {
+  const ofMonth = [...infos.values()].filter(({ summary }) => monthOf(summary.date) === month);
+  const anyLocked = [...infos.values()].some(({ status }) => status === 'paywalled');
+  return (
+    <section className={card}>
+      <div className={head}>
+        <div className={names} aria-live="polite">
+          <h2 className={sectionTitle}>{monthName(month, todayIso)}</h2>
+          <p className={count}>{finishedCount(ofMonth.filter(({ status }) => status === 'done').length)}</p>
+        </div>
+        <button type="button" className={cx(roundButton, monthButton, focusable)} aria-label={t('v2.calendar.prevMonth')} disabled={!onPrev} onClick={onPrev}><CaretLeft size={20} weight="bold" aria-hidden="true" /></button>
+        <button type="button" className={cx(roundButton, monthButton, focusable)} aria-label={t('v2.calendar.nextMonth')} disabled={!onNext} onClick={onNext}><CaretRight size={20} weight="bold" aria-hidden="true" /></button>
+      </div>
+      <table className={table}>
+        <thead><tr>{WEEKDAYS.map((day) => <th key={day} scope="col" abbr={day}>{day.charAt(0).toUpperCase()}</th>)}</tr></thead>
+        <tbody>
+          {monthGrid(month).map((week, w) => (
+            <tr key={w}>
+              {week.map((cell, d) => {
+                if (cell === null) return <td key={d} />;
+                const info = infos.get(cell.iso);
+                return (
+                  <td key={d}>
+                    {info ? (
+                      <div className={slot}><DayCell roomy day={dayOf(cell.iso, info, info.today)} onLocked={info.status === 'paywalled' ? onLocked : undefined} /></div>
+                    ) : (
+                      <div className={cx(slot, noGrid)}>{cell.dayOfMonth}</div>
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {anyLocked ? (
+        <button type="button" className={cx(offer, focusable)} onClick={onLocked}>
+          {t('grids.offer.before', { date: dayMonthFr(firstFreeDay(todayIso)) })}
+          <span className={tag}><LockSimple size={14} weight="bold" aria-hidden="true" />{t('grids.offer.tag')}</span>
+        </button>
+      ) : null}
+    </section>
+  );
+}
+
+/** Stands where the calendar will be, at the same size. */
+export function MonthCalendarLoading() {
+  return (
+    <section className={card} role="status" aria-busy="true" aria-label={t('v2.grilles.loading')}>
+      <div className={pulseTitle} />
+      <table className={table} aria-hidden="true">
+        <tbody>
+          {Array.from({ length: 5 }, (_, w) => (
+            <tr key={w}>{WEEKDAYS.map((day) => <td key={day}><div className={slot}><span className={pulse} /></div></td>)}</tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}

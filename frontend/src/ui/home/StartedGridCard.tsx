@@ -20,7 +20,7 @@ const emptyFill = css({ fill: '#F2EDDA', _dark: { fill: '#46557E' } });
 const CLUES = [0, 2, 4, 10, 13, 17, 20];
 const LETTERS = Array.from({ length: 25 }, (_, i) => i).filter((i) => !CLUES.includes(i));
 
-function Thumb({ pct }: { readonly pct: number }) {
+export function Thumb({ pct }: { readonly pct: number }) {
   const filled = LETTERS.slice(0, Math.round((pct / 100) * LETTERS.length));
   return (
     <svg className={thumb} width="53" height="53" viewBox="0 0 53 53" aria-hidden="true">
@@ -31,14 +31,20 @@ function Thumb({ pct }: { readonly pct: number }) {
   );
 }
 
+export const startedKind = (grid: StartedGrid): string => t(grid.kind === 'daily' ? 'home.started.daily' : 'home.started.custom');
+
+export function playSearch(grid: StartedGrid): { readonly date?: string; readonly grille?: string } {
+  if (grid.kind === 'custom') return { grille: grid.puzzleId };
+  return grid.today ? {} : { date: grid.date };
+}
+
 /** A grid to go back to; at 0 % it is one to catch up on. */
-export function StartedGridCard({ grid }: { readonly grid: StartedGrid }) {
-  const kind = t(grid.kind === 'daily' ? 'home.started.daily' : 'home.started.custom');
+export function StartedGridCard({ grid, kind = startedKind(grid) }: { readonly grid: StartedGrid; readonly kind?: string }) {
   const state = grid.pct > 0 ? `${grid.pct} %` : t('home.started.todo');
   return (
     <Link
       to="/play"
-      search={grid.kind === 'daily' ? { date: grid.date } : { grille: grid.puzzleId }}
+      search={playSearch(grid)}
       preload="intent"
       className={cx(card, focusable, pressable)}
       aria-label={t('home.started.aria', { title: grid.title, kind: kind.toLowerCase(), progress: state })}

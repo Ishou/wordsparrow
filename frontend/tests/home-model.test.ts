@@ -59,21 +59,22 @@ describe('deriveToday', () => {
 describe('deriveStarted', () => {
   const infos = infosOf({ [TODAY]: 3, '2026-09-24': 5, '2026-09-20': 2, '2026-09-19': 10, '2026-09-18': 0 }, { locked: { '2026-09-19': 10 } });
 
-  it('mixes daily and custom grids by date, without today or finished ones', () => {
+  it('mixes daily and custom grids by date, today included, without the finished ones', () => {
     const customs = [
       { grid: custom('c1', '2026-09-22T10:00:00Z'), filled: 5, locked: 0 },
       { grid: custom('c2', '2026-09-23T10:00:00Z'), filled: 20, locked: 20 },
     ];
     expect(deriveStarted(infos.values(), customs, TODAY, never)).toEqual([
+      { kind: 'daily', date: TODAY, today: true, title: 'Samedi 26', pct: 30 },
       { kind: 'daily', date: '2026-09-24', title: 'Jeudi 24', pct: 50 },
-      { kind: 'custom', puzzleId: 'c1', title: '11 × 13', pct: 25 },
+      { kind: 'custom', puzzleId: 'c1', createdOn: '2026-09-22', title: '11 × 13', pct: 25 },
       { kind: 'daily', date: '2026-09-20', title: 'Dimanche 20', pct: 20 },
     ]);
   });
 
   it('puts the last played grid first when its time is known', () => {
     const played = (id: string) => (id === '2026-09-20' ? Date.parse('2026-09-25T08:00:00Z') : null);
-    expect(deriveStarted(infos.values(), [], TODAY, played).map((g) => g.title)).toEqual(['Dimanche 20', 'Jeudi 24']);
+    expect(deriveStarted(infos.values(), [], TODAY, played).map((g) => g.title)).toEqual(['Samedi 26', 'Dimanche 20', 'Jeudi 24']);
   });
 });
 

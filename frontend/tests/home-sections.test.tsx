@@ -90,6 +90,11 @@ describe('PlayerSections', () => {
     expect(screen.getByRole('link', { name: 'Voir les 5' })).toHaveAttribute('href', '/grilles/a-finir');
   });
 
+  it('counts the grid of the day among those of the full list once started', async () => {
+    await list({ started, today: { status: 'started', pct: 40 } });
+    expect(screen.getByRole('link', { name: 'Voir les 6' })).toBeInTheDocument();
+  });
+
   it('does not repeat the grid the main button opens', async () => {
     expect((await list({ started, today: solved, action: { kind: 'finish-other', grid: started[0] } })).dates).toEqual(['25', '24', '23']);
   });

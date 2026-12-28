@@ -15,8 +15,8 @@ export interface WeekDay {
 }
 
 export type StartedGrid =
-  | { readonly kind: 'daily'; readonly date: string; readonly title: string; readonly pct: number }
-  | { readonly kind: 'custom'; readonly puzzleId: string; readonly title: string; readonly pct: number };
+  | { readonly kind: 'daily'; readonly date: string; readonly today?: boolean; readonly title: string; readonly pct: number }
+  | { readonly kind: 'custom'; readonly puzzleId: string; readonly createdOn?: string; readonly title: string; readonly pct: number };
 
 export interface CatchUpGrid {
   readonly date: string;
@@ -57,23 +57,26 @@ export function dayTitle(iso: string): string {
   return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${num === 1 ? '1er' : num}`;
 }
 
+export function dayOf(iso: string, info: DayInfo | undefined, today: boolean): WeekDay {
+  const date = utcMidnight(iso);
+  return {
+    iso,
+    letter: LETTERS[date.getUTCDay()],
+    num: date.getUTCDate(),
+    label: longDateFr(iso),
+    today,
+    status: info?.status === 'done' ? 'solved' : info?.status === 'progress' ? 'started' : 'none',
+    pct: info ? percent(info.filled, info.summary.totalLetterCells) : 0,
+    available: info !== undefined,
+  };
+}
+
 /** The seven UTC days ending today, oldest first. */
 export function deriveWeek(infos: ReadonlyMap<string, DayInfo>, todayIso: string): ReadonlyArray<WeekDay> {
   const today = utcMidnight(todayIso).getTime();
   return Array.from({ length: 7 }, (_, i) => {
-    const date = new Date(today - (6 - i) * DAY_MS);
-    const iso = date.toISOString().slice(0, 10);
-    const info = infos.get(iso);
-    return {
-      iso,
-      letter: LETTERS[date.getUTCDay()],
-      num: date.getUTCDate(),
-      label: longDateFr(iso),
-      today: i === 6,
-      status: info?.status === 'done' ? 'solved' : info?.status === 'progress' ? 'started' : 'none',
-      pct: info ? percent(info.filled, info.summary.totalLetterCells) : 0,
-      available: info !== undefined,
-    };
+    const iso = new Date(today - (6 - i) * DAY_MS).toISOString().slice(0, 10);
+    return dayOf(iso, infos.get(iso), i === 6);
   });
 }
 
@@ -82,7 +85,7 @@ export function deriveToday(total: number, { locked, filled }: GridProgress, ela
   return filled > 0 ? { status: 'started', pct: percent(filled, total) } : { status: 'none' };
 }
 
-/** Unfinished grids other than today's, last played first; a grid without a known play time counts from its own date. */
+/** Unfinished grids, last played first; a grid without a known play time counts from its own date. */
 export function deriveStarted(
   days: Iterable<DayInfo>,
   customs: ReadonlyArray<CustomGridProgress>,
@@ -91,17 +94,17 @@ export function deriveStarted(
 ): ReadonlyArray<StartedGrid> {
   const found: Array<{ readonly at: number; readonly grid: StartedGrid }> = [];
   for (const { summary, status, filled } of days) {
-    if (status !== 'progress' || summary.date === todayIso) continue;
+    if (status !== 'progress') continue;
     found.push({
       at: lastPlayedOf(summary.id) ?? utcMidnight(summary.date).getTime(),
-      grid: { kind: 'daily', date: summary.date, title: dayTitle(summary.date), pct: percent(filled, summary.totalLetterCells) },
+      grid: { kind: 'daily', date: summary.date, ...(summary.date === todayIso && { today: true }), title: dayTitle(summary.date), pct: percent(filled, summary.totalLetterCells) },
     });
   }
   for (const { grid, locked, filled } of customs) {
     if (locked >= grid.totalLetterCells) continue;
     found.push({
       at: lastPlayedOf(grid.id) ?? Date.parse(grid.createdAt),
-      grid: { kind: 'custom', puzzleId: grid.id, title: `${grid.width} × ${grid.height}`, pct: percent(filled, grid.totalLetterCells) },
+      grid: { kind: 'custom', puzzleId: grid.id, createdOn: grid.createdAt.slice(0, 10), title: `${grid.width} × ${grid.height}`, pct: percent(filled, grid.totalLetterCells) },
     });
   }
   return found.sort((a, b) => b.at - a.at).map(({ grid }) => grid);
