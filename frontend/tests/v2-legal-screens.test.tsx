@@ -8,8 +8,8 @@ import {
 } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
-import { MentionsLegalesScreen } from '@/ui/v2/MentionsLegalesScreen';
-import { ConfidentialiteScreen } from '@/ui/v2/ConfidentialiteScreen';
+import { MentionsLegalesScreen } from '@/ui/texts/MentionsLegalesScreen';
+import { ConfidentialiteScreen } from '@/ui/texts/ConfidentialiteScreen';
 import { AuthProvider } from '@/ui/components/auth';
 import { signedOutAuthClient } from '@/test/auth';
 import { expectAxeClean } from '@/test/a11y';
@@ -43,7 +43,7 @@ describe('v2 legal screens', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Hébergement' })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: 'Données personnelles' })).toBeTruthy();
     for (const back of screen.getAllByRole('link', { name: /Retour/ })) {
-      expect(back).toHaveAttribute('href', '/reglages');
+      expect(back).toHaveAttribute('href', '/');
     }
     expect(container.querySelector('main#main-content')).toBeTruthy();
 
@@ -63,7 +63,7 @@ describe('v2 legal screens', () => {
     // Server-side erasure needs an account, so a signed-out visitor sees no erase button.
     expect(screen.queryByRole('button', { name: 'Effacer mes données' })).toBeNull();
     for (const back of screen.getAllByRole('link', { name: /Retour/ })) {
-      expect(back).toHaveAttribute('href', '/reglages');
+      expect(back).toHaveAttribute('href', '/');
     }
     expect(container.querySelector('main#main-content')).toBeTruthy();
 

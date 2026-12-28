@@ -93,8 +93,8 @@ class UsersRouteTest {
 
             val summary = JSON.decodeFromString<List<LobbySummaryDto>>(body).single()
             assertThat(summary.players).containsExactly(
-                LobbySummaryPlayerDto("Alice", self = true),
-                LobbySummaryPlayerDto("Bob", self = false),
+                LobbySummaryPlayerDto("Alice", self = true, seat = 0),
+                LobbySummaryPlayerDto("Bob", self = false, seat = 0),
             )
             assertThat(summary.owned).isEqualTo(true)
             listOf(phoneSession.value, laptopSession.value, userId.value, guestUser.value).forEach {

@@ -1,6 +1,6 @@
 import { createRoute } from '@tanstack/react-router';
 // Sanctioned app→module bridge (ADR-0072).
-import { AideScreen } from '@/ui/v2/AideScreen';
+import { AideScreen } from '@/ui/texts/AideScreen';
 import { indexableHeadWithBreadcrumb } from '@/ui/seo';
 import { Route as AppLayoutRoute } from './app-layout';
 

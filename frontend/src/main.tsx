@@ -2,6 +2,7 @@ import { applyThemePreference, loadThemePreference, refreshThemeOnReturn, saveTh
 import type { ThemeStore } from '@/application/session/ThemeStore';
 import { loadSoundEnabled, saveSoundEnabled } from '@/infrastructure/session/localStorageSound';
 import { loadSkipFilled, saveSkipFilled } from '@/infrastructure/session/localStorageSkipFilled';
+import { localStorageSignIn } from '@/infrastructure/session/localStorageSignIn';
 import { createWebAudioSoundPlayer } from '@/infrastructure/session/webAudioSoundPlayer';
 import type { SoundStore } from '@/application/session/SoundStore';
 import type { SkipFilledStore } from '@/application/session/SkipFilledStore';
@@ -428,6 +429,7 @@ enableMocks()
             getLocalSessionId={getOrCreateSessionId}
             onAuthed={onAuthed}
             progressSyncService={progressSyncService}
+            signInMemory={localStorageSignIn}
           >
             <App router={router} />
           </AuthProvider>

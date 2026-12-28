@@ -133,6 +133,7 @@ describe('/connexion — email-OTP screen', () => {
     await typeCode(container, '000000');
 
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Code incorrect ou expiré.'));
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('data-index', '0'));
   });
 
   it('shows the cooldown copy when startEmailOtp returns "rate_limited"', async () => {

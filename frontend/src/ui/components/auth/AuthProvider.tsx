@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { AuthClient, WhoAmIResult } from '@/application/auth';
+import type { SignInMemory } from '@/application/session/SignInMemory';
 import type { ProgressSyncService } from '@/application/progress';
 import { isDefaultPseudonym } from '@/domain/session/pseudonym';
 import { useProgressSync } from './useProgressSync';
@@ -17,7 +18,8 @@ import { useProgressSync } from './useProgressSync';
 // `anon` / `authed` are the steady states; visibilitychange re-checks
 // in case sign-in happened in another tab.
 export type AuthState =
-  | { readonly status: 'loading' }
+  // `lastName`: who was signed in here last, for the layout only; `null` a guest, absent when unknown.
+  | { readonly status: 'loading'; readonly lastName?: string | null }
   | { readonly status: 'anon' }
   | { readonly status: 'authed'; readonly whoami: WhoAmIResult };
 
@@ -52,6 +54,7 @@ export interface AuthProviderProps {
    */
   readonly onAuthed?: (anonSessionId: string) => Promise<void> | void;
   readonly progressSyncService?: ProgressSyncService;
+  readonly signInMemory?: SignInMemory;
   readonly children: ReactNode;
 }
 
@@ -75,9 +78,10 @@ export function AuthProvider({
   getLocalSessionId,
   onAuthed,
   progressSyncService,
+  signInMemory,
   children,
 }: AuthProviderProps) {
-  const [state, setState] = useState<AuthState>({ status: 'loading' });
+  const [state, setState] = useState<AuthState>(() => ({ status: 'loading', lastName: signInMemory?.load() }));
   // Idempotency latch — guarantees the first-sign-in PATCH fires at
   // most once per page load, even if two visibilitychange events race.
   const carryOverAttempted = useRef(false);
@@ -87,10 +91,12 @@ export function AuthProvider({
   // Set on every completed refresh (authed or anon) — records "we just asked", not "we are authed".
   const lastRefreshAt = useRef(0);
 
-  // Lets whoami() throwing propagate, distinct from a confirmed 401 (resolves null).
-  const checkSession = useCallback((): Promise<WhoAmIResult | null> => {
-    return authClient.whoami();
-  }, [authClient]);
+  // Lets whoami() throwing propagate, distinct from a confirmed 401 (resolves null); only an answer is remembered.
+  const checkSession = useCallback(async (): Promise<WhoAmIResult | null> => {
+    const whoami = await authClient.whoami();
+    signInMemory?.remember(whoami?.displayName ?? null);
+    return whoami;
+  }, [authClient, signInMemory]);
 
   const refresh = useCallback(async (opts?: RefreshOptions) => {
     try {

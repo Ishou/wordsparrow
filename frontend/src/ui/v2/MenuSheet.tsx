@@ -274,7 +274,6 @@ export function MenuSheet({ open, onClose, streak }: MenuSheetProps) {
       open={signInOpen}
       authClient={authClient}
       onClose={() => setSignInOpen(false)}
-      icon={User}
       title={t('v2.signin.account.title')}
       description={t('v2.signin.account.description')}
     />

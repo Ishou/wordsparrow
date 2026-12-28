@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { RouterProvider, createMemoryHistory, createRouter } from '@tanstack/react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { localStorageSignIn } from '@/infrastructure/session/localStorageSignIn';
 import type { AuthClient } from '@/application/auth';
 import type { ThemeStore } from '@/application/session/ThemeStore';
 import type { SoundStore } from '@/application/session/SoundStore';
@@ -73,13 +74,15 @@ function renderReglages(
     },
   });
   return render(
-    <AuthProvider authClient={authClient} getPseudonym={() => 'Lapin 1'}>
+    <AuthProvider authClient={authClient} getPseudonym={() => 'Lapin 1'} signInMemory={localStorageSignIn}>
       <RouterProvider router={router} />
     </AuthProvider>,
   );
 }
 
 describe('v2 réglages screen', () => {
+  afterEach(() => localStorage.clear());
+
   it('gives a guest a way to keep their progress, the settings and every text', async () => {
     renderReglages(stubAuth());
     expect(await screen.findByRole('heading', { level: 1, name: 'Garde ta progression' })).toBeTruthy();
@@ -90,6 +93,18 @@ describe('v2 réglages screen', () => {
       '/aide', 'mailto:contact@wordsparrow.io', '/a-propos', '/confidentialite', '/mentions-legales', '/conditions-abonnement',
     ]);
     expect(screen.getByRole('link', { name: 'Retour' }).getAttribute('href')).toBe('/');
+  });
+
+  it('shows a returning player their page before the server answers, and forgets them once signed out', async () => {
+    localStorage.setItem('wordsparrow.signedInAs', 'Mésange');
+    let answer: (value: null) => void = () => {};
+    renderReglages({ ...stubAuth(), whoami: () => new Promise((resolve) => { answer = resolve; }) });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Mésange' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^Compte/ })).toBeTruthy();
+    expect(screen.queryByLabelText('Chargement du compte')).toBeNull();
+    answer(null);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Garde ta progression' })).toBeTruthy();
+    expect(localStorage.getItem('wordsparrow.signedInAs')).toBe('');
   });
 
   it('offers the ambiences as one radio group and persists a change', async () => {
@@ -163,7 +178,7 @@ describe('v2 réglages screen', () => {
     await screen.findByRole('heading', { level: 1, name: 'Garde ta progression' });
     fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }));
 
-    const signIn = await screen.findByRole('link', { name: 'Se connecter avec Google' });
+    const signIn = await screen.findByRole('link', { name: 'Continuer avec Google' });
     await waitFor(() =>
       expect(signIn.getAttribute('href')).toContain('https://auth.test/google?return='),
     );

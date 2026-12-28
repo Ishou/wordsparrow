@@ -22,7 +22,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 });
 
 const { AbonnementOffer } = await import('@/ui/v2/AbonnementScreen');
-const { ConditionsAbonnementScreen } = await import('@/ui/v2/ConditionsAbonnementScreen');
+const { ConditionsAbonnementScreen } = await import('@/ui/texts/ConditionsAbonnementScreen');
 
 const ELIGIBLE: WhoAmIResult = {
   userId: '0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b',

@@ -6,14 +6,7 @@ import { css } from 'styled-system/css';
 
 const OTP_CODE_LENGTH = 6;
 
-const rootStyles = css({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 'xs',
-  flex: 1,
-  minWidth: 0,
-  maxWidth: '20em',
-});
+const rootStyles = css({ width: '100%', maxWidth: '360px', marginInline: 'auto' });
 
 // Visually-hidden label — Ark's Label part still names the group for assistive tech.
 const labelStyles = css({
@@ -28,40 +21,16 @@ const labelStyles = css({
   border: 0,
 });
 
-const controlStyles = css({
-  display: 'flex',
-  gap: 'xs',
-  width: '100%',
-});
+const controlStyles = css({ display: 'flex', gap: '8px', width: '100%' });
 
 const slotStyles = css({
-  flex: 1,
-  minWidth: 0,
-  aspectRatio: '1',
-  textAlign: 'center',
-  paddingBlock: '0',
-  paddingInline: '0',
-  borderRadius: 'sm',
-  border: '1px solid token(colors.border)',
-  bg: 'surface',
-  color: 'fg',
-  fontFamily: 'body',
-  fontSize: 'md',
-  fontWeight: 'bold',
-  fontVariantNumeric: 'tabular-nums',
-  _focusVisible: {
-    outline: '2px solid token(colors.focusRing)',
-    outlineOffset: '2px',
-  },
+  flex: 1, minWidth: 0, height: '58px', padding: 0, border: '2px solid token(colors.ws.textMuted)', borderRadius: '14px', bg: 'ws.surfaceSoft', color: 'ws.text', fontFamily: 'wsDisplay', fontSize: '25px', fontWeight: 'semibold', fontVariantNumeric: 'tabular-nums', textAlign: 'center', outline: 'none',
+  _focus: { borderColor: 'ws.action', boxShadow: '0 0 0 2px token(colors.ws.action)' },
+  _invalid: { borderColor: 'ws.danger' },
   _disabled: { opacity: 0.6, cursor: 'not-allowed' },
-  _placeholder: { color: 'fgMuted' },
 });
 
-const errorStyles = css({
-  fontSize: 'sm',
-  color: 'errorText',
-  margin: 0,
-});
+const errorStyles = css({ margin: '10px 0 0', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'bold', color: 'ws.danger' });
 
 export interface OtpCodeInputProps {
   readonly label: string;
@@ -72,10 +41,11 @@ export interface OtpCodeInputProps {
   readonly errorText?: string;
   readonly placeholder?: string;
   readonly readOnly?: boolean;
+  readonly autoFocus?: boolean;
 }
 
 export const OtpCodeInput = forwardRef<HTMLDivElement, OtpCodeInputProps>(function OtpCodeInput(
-  { label, value, onValueChange, disabled, invalid, errorText, placeholder = '_', readOnly },
+  { label, value, onValueChange, disabled, invalid, errorText, placeholder = '', readOnly, autoFocus },
   ref,
 ) {
   // Ark's `value` is a `string[]`; pad the controlled string to match.
@@ -90,6 +60,7 @@ export const OtpCodeInput = forwardRef<HTMLDivElement, OtpCodeInputProps>(functi
       disabled={disabled}
       invalid={invalid}
       readOnly={readOnly}
+      autoFocus={autoFocus}
       placeholder={placeholder}
       onValueChange={(detail) => onValueChange(detail.valueAsString)}
       className={rootStyles}
