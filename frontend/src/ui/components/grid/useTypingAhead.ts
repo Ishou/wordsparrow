@@ -47,14 +47,15 @@ export function useTypingAhead(nav: GridNavigation, { enabled, skipFilled, refus
 
   /** Runs what writes a letter, then waits if that letter left the cursor at the end of a full word. */
   const write = (typeLetter: () => void) => {
-    const { localCursor, currentClue, isCellValidated } = navRef.current;
-    const cell = localCursor && inputAt(localCursor.position.row, localCursor.position.col);
-    const before = localCursor && navRef.current.getEntryAt(localCursor.position.row, localCursor.position.col);
+    const { inHandNow, getEntryAt, isCellValidated } = navRef.current;
+    const inHand = inHandNow();
+    const cell = inHand && inputAt(inHand.position.row, inHand.position.col);
+    const before = inHand && getEntryAt(inHand.position.row, inHand.position.col);
     typeLetter();
-    if (!localCursor || !currentClue || !cell || cell.value === before) return;
-    const { row, col } = localCursor.position;
+    if (!inHand || !cell || cell.value === before) return;
+    const { row, col } = inHand.position;
     if (isCellValidated(row, col)) return;
-    const word = currentClue.cells.map((c) => c.position);
+    const word = inHand.clue.cells.map((c) => c.position);
     const last = word[word.length - 1]!;
     const atEnd = last.row === row && last.col === col;
     // Halfway through a full word, a player who steps on every cell goes on with this word, not with the next one.
