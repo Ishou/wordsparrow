@@ -2,6 +2,12 @@ import { css } from 'styled-system/css';
 
 export const focusable = css({ _focusVisible: { outline: '3px solid token(colors.ws.focus)', outlineOffset: '2px' } });
 
+// The far sky follows the page more slowly than the ground; browsers without scroll timelines keep it still.
+const behindScroll = { animationTimeline: '--home', animationRange: '0 400px', animationTimingFunction: 'linear', animationFillMode: 'both', _motionReduce: { animationName: 'none' } } as const;
+export const homeTimeline = css({ '@supports (animation-timeline: scroll())': { scrollTimelineName: '--home' } });
+export const farBody = css({ '@supports (animation-timeline: scroll())': { animationName: 'wsSkyBody', ...behindScroll } });
+export const farStars = css({ '@supports (animation-timeline: scroll())': { animationName: 'wsSkyStars', ...behindScroll } });
+
 // Tablets keep the phone layout in one centred column; computers get the wide one.
 export const column = css({ width: '100%', marginInline: 'auto', paddingInline: '22px', maxWidth: '604px', lg: { maxWidth: '1088px', paddingInline: '24px' } });
 

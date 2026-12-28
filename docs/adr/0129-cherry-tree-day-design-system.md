@@ -97,6 +97,16 @@ inside clue cells. Spacing 4, 8, 12, 16, 24, 32, 48. Radii 10 (cell, key),
 `prefers-reduced-motion` everything appears without moving. Icons are Phosphor:
 filled for a mode, outlined for a tool.
 
+### Words
+
+The site speaks to the player as « tu »: titles, sentences, windows. The label
+of a button is what the player asks for, so it says « je »: a button that
+cancels is phrased as a request, « Résilier mon abonnement », and opens a
+window that asks the player, « Résilier ton abonnement ? » — the change of
+person is intended. `messages.fr.ts` is not yet aligned: its cancel trigger
+still reads the neutral « Résilier l'abonnement »; the dialog title already
+matches.
+
 ### 6. The home page is the hub
 
 There is no navigation bar in the target design. Home leads everywhere; other
