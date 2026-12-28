@@ -30,7 +30,7 @@ export const column = css({ width: '100%', marginInline: 'auto', paddingInline: 
 export const skyAction = cx(veil, css({
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: '54px', marginLeft: '-4px', paddingInline: '28px', border: 0, borderRadius: '18px',
   bg: 'ws.skyAction', color: 'ws.onSkyAction', fontFamily: 'wsUi', fontSize: '18px', fontWeight: 'black', textDecoration: 'none', cursor: 'pointer',
-  boxShadow: '0 10px 20px -8px color-mix(in srgb, token(colors.ws.action) 60%, transparent)', _soir: { '--veil': '#A83A60', boxShadow: '0 10px 20px -8px rgba(40,25,60,0.55)' }, _dark: { '--veil': '#A83A60', boxShadow: '0 10px 20px -8px rgba(0,0,0,0.55)' },
+  boxShadow: '0 10px 20px -8px color-mix(in srgb, token(colors.ws.action) 60%, transparent)', _soir: { '--veil': 'token(colors.ws.onSkyAction)', boxShadow: '0 10px 20px -8px rgba(40,25,60,0.55)' }, _dark: { '--veil': 'token(colors.ws.onSkyAction)', boxShadow: '0 10px 20px -8px rgba(0,0,0,0.55)' },
   _focusVisible: { outline: '3px solid token(colors.ws.focus)', outlineOffset: '2px' },
   _disabled: { opacity: 0.75, cursor: 'default' },
 }));
