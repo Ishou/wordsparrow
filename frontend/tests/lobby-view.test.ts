@@ -3,6 +3,7 @@ import type { GameEvent } from '@/application/game';
 import type {
   GamePuzzle,
   Instant,
+  Letter,
   Lobby,
   PlayerId,
   Pseudonym,
@@ -61,6 +62,14 @@ describe('reduceLobby', () => {
     expect(result.lobby.game?.lockedPositions).toEqual([{ row: 0, column: 0, lockedBy: joinerPlayerId }]);
     expect(result.durationMs).toBe(42_000);
     expect(result.modalDismissed).toBe(false);
+  });
+
+  it('keeps the letters of the finished grid, and drops the old time when a new game starts', () => {
+    const started: GameEvent = { type: 'gameStarted', puzzle, startedAt: '2026-05-02T15:31:00Z' as Instant };
+    const entry = { sessionId: ownerSessionId, row: 0, column: 0, letter: 'A' as Letter, writtenAt: '2026-05-02T15:31:05Z' as Instant };
+    const solved = [started, { type: 'gameSolved', durationMs: 42_000, finalEntries: [entry] } satisfies GameEvent].reduce(reduceLobby, baseView);
+    expect(solved.lobby.game?.entries).toEqual([entry]);
+    expect(reduceLobby(solved, started).durationMs).toBeNull();
   });
 
   it('replaces the entire snapshot on lobbyState', () => {

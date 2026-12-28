@@ -1,57 +1,44 @@
-import { useEffect, useMemo, useState } from 'react';
-import { fetchAllDailySummaries, type DailySummary, type PuzzleRepository } from '@/application';
+import { useMemo } from 'react';
+import type { PuzzleRepository } from '@/application';
 import { countFilledCells, type SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
-import { deriveDayInfos, isoUtcDate, pickNextDaily } from '@/ui/v2/dailyCalendarModel';
+import { deriveWeek, type WeekDay } from '@/ui/home/homeModel';
+import { deriveDayInfos, pickNextDaily, type DayInfo } from '@/ui/v2/dailyCalendarModel';
+import { useDailyArchive } from '@/ui/v2/useDailyArchive';
+import { useTodayIso } from '@/ui/v2/useTodayIso';
 
 export interface FinishedDaily {
+  readonly todayIso: string;
   // Date of the grid just solved; null while unknown.
   readonly date: string | null;
-  readonly next: DailySummary | null;
+  readonly next: DayInfo | null;
+  // The seven days ending today; empty when no grid could be listed.
+  readonly week: ReadonlyArray<WeekDay>;
+  readonly loading: boolean;
 }
 
-const UNKNOWN: FinishedDaily = { date: null, next: null };
-
-/** Once a daily is finished, finds its date and the newest other grid the player can open. */
-export function useNextDaily({
-  puzzleId,
-  finished,
-  isSubscriber,
-  puzzleRepository,
-  soloEntriesStore,
-}: {
+/** Around a finished daily: its date, the player's week, and the newest other grid they can open. */
+export function useNextDaily({ puzzleId, isSubscriber, puzzleRepository, soloEntriesStore }: {
   readonly puzzleId: string;
-  readonly finished: boolean;
   readonly isSubscriber: boolean;
   readonly puzzleRepository: PuzzleRepository;
   readonly soloEntriesStore: SoloEntriesStore;
 }): FinishedDaily {
-  const [summaries, setSummaries] = useState<ReadonlyArray<DailySummary> | null>(null);
-
-  useEffect(() => {
-    if (!finished) return;
-    let cancelled = false;
-    fetchAllDailySummaries(puzzleRepository, isoUtcDate(new Date()))
-      .then((items) => {
-        if (!cancelled) setSummaries(items);
-      })
-      // The win screen still offers the calendar when the list is unavailable.
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [finished, puzzleRepository]);
+  const todayIso = useTodayIso();
+  const { summaries, loading } = useDailyArchive(puzzleRepository, todayIso);
 
   return useMemo(() => {
-    if (summaries === null) return UNKNOWN;
     const days = deriveDayInfos(
       summaries,
       (id) => ({ locked: soloEntriesStore.loadLockedCells(id).length, filled: countFilledCells(soloEntriesStore, id) }),
-      isoUtcDate(new Date()),
+      todayIso,
       !isSubscriber,
     );
     return {
+      todayIso,
       date: summaries.find((s) => s.id === puzzleId)?.date ?? null,
       next: pickNextDaily(days.values(), puzzleId),
+      week: loading || summaries.length > 0 ? deriveWeek(days, todayIso) : [],
+      loading,
     };
-  }, [summaries, soloEntriesStore, puzzleId, isSubscriber]);
+  }, [summaries, loading, soloEntriesStore, puzzleId, isSubscriber, todayIso]);
 }

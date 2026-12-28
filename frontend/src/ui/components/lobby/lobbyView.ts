@@ -109,6 +109,7 @@ export function reduceLobby(current: LobbyView, event: GameEvent): LobbyView {
     case 'gameStarted':
       return {
         ...current,
+        durationMs: null,
         lobby: {
           ...current.lobby,
           state: 'IN_PROGRESS',
@@ -171,7 +172,8 @@ export function reduceLobby(current: LobbyView, event: GameEvent): LobbyView {
         lobby: {
           ...current.lobby,
           state: 'COMPLETED',
-          ...(game != null ? { game: { ...game, completedAt } } : {}),
+          // The letters typed live never reach this state, so the finished grid comes with the event.
+          ...(game != null ? { game: { ...game, completedAt, entries: event.finalEntries?.length ? event.finalEntries : game.entries } } : {}),
         },
         durationMs: event.durationMs,
         modalDismissed: false,

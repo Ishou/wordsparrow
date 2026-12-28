@@ -425,18 +425,14 @@ export default defineConfig({
         '50%': { transform: 'rotate(3deg)' },
         '75%': { transform: 'rotate(-2deg)' },
       },
-      // Win celebration (Phase 3): screen fade, drifting sakura petals, blossom pulse.
+      // A finished grid: the screen fades in and its flowers open once.
       wsFade: { from: { opacity: '0' }, to: { opacity: '1' } },
       wsFadeOut: { from: { opacity: '1' }, to: { opacity: '0' } },
       wsSpin: { from: { transform: 'rotate(0deg)' }, to: { transform: 'rotate(360deg)' } },
-      wsPetalFall: {
-        '0%': { transform: 'translateY(0) translateX(0) rotate(0deg)' },
-        '50%': { transform: 'translateY(460px) translateX(18px) rotate(180deg)' },
-        '100%': { transform: 'translateY(900px) translateX(-12px) rotate(374deg)' },
-      },
-      wsBloomGlow: {
-        '0%, 100%': { transform: 'scale(1)' },
-        '50%': { transform: 'scale(1.05)' },
+      wsFlowerOpen: {
+        '0%': { transform: 'scale(0) rotate(-40deg)' },
+        '70%': { transform: 'scale(1.12) rotate(4deg)' },
+        '100%': { transform: 'scale(1) rotate(0deg)' },
       },
       // Settings bottom sheet entrance: rises from the bottom edge.
       wsSheetUp: {
