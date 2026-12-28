@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
-import { ArrowLeft, UserPlus } from '@phosphor-icons/react';
+import { ArrowLeft } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import type { SoundStore } from '@/application/session/SoundStore';
 import { Lockup } from '@/design-system';
@@ -16,7 +16,10 @@ const brand = css({ display: 'inline-flex', alignItems: 'center', minHeight: '44
 const game = css({ position: 'relative', flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '3px' });
 const heading = css({ margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'wsDisplay', fontSize: '18px', fontWeight: 'semibold', lineHeight: '22px' });
 const advance = css({ display: 'flex', alignItems: 'center', gap: '8px', minHeight: '16px', fontSize: '14px', lineHeight: '16px' });
-const track = css({ flex: '0 1 52px', height: '6px', borderRadius: '3px', overflow: 'hidden', bg: 'rgba(255,255,255,0.7)', _dark: { bg: 'rgba(255,255,255,0.2)' } });
+const track = css({ width: '52px', minWidth: 0, height: '6px', borderRadius: '3px', overflow: 'hidden', bg: 'rgba(255,255,255,0.7)', _dark: { bg: 'rgba(255,255,255,0.2)' } });
+const crowd = css({ position: 'relative', flex: 1, minWidth: 0 });
+const clock = css({ flex: 'none', display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '15px', lineHeight: '18px', '& > [role=progressbar]': { width: '100%' }, '@media (max-width: 359px)': { fontSize: '13px' } });
+const unseen = css({ srOnly: true });
 const done = css({ display: 'block', height: '100%', borderRadius: '3px', bg: 'ws.action' });
 // In place of the title: over the grid a message could hide the cell in hand, and in the flow it would resize the grid.
 const instead = css({ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', '&:not(:empty) ~ *': { opacity: 0 }, '& > :not(:first-child)': { display: 'none' } });
@@ -56,6 +59,8 @@ export interface PlayHeaderProps {
   readonly time: ReactNode;
   readonly messages?: ReactNode;
   readonly assist?: ReactNode;
+  /** In a shared game, they take the place of the title and of the help. */
+  readonly players?: ReactNode;
   readonly onBack: () => void;
   /** Present in a shared game that still has a free seat. */
   readonly onInvite?: () => void;
@@ -64,24 +69,29 @@ export interface PlayHeaderProps {
 }
 
 /** The way back, what is being played and how far it is; a computer shows all but the first beside the grid. */
-export function PlayHeader({ title, progress, time, messages, assist, onBack, onInvite, soundStore, onReport }: PlayHeaderProps) {
+export function PlayHeader({ title, progress, time, messages, assist, players, onBack, onInvite, soundStore, onReport }: PlayHeaderProps) {
   const isDesktop = useIsDesktop();
   if (isDesktop) return <PlayBar onBack={onBack} />;
+  const advancement = (
+    <span className={track} role="progressbar" aria-label={t('play.aria.progress')} aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
+      <span className={done} style={{ width: `${progress}%` }} />
+    </span>
+  );
   return (
     <PlayBar onBack={onBack}>
-      <PlayTitle title={title} messages={messages}>
-        <span className={track} role="progressbar" aria-label={t('play.aria.progress')} aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
-          <span className={done} style={{ width: `${progress}%` }} />
-        </span>
-        {time}
-      </PlayTitle>
-      {assist}
-      {onInvite ? (
-        <button type="button" className={cx(roundButton, focusable)} onClick={onInvite} aria-label={t('grids.games.invite')}>
-          <UserPlus size={21} weight="bold" aria-hidden="true" />
-        </button>
-      ) : null}
-      <GameMenu soundStore={soundStore} onReport={onReport} />
+      {players ? (
+        <>
+          <h1 className={unseen}>{title}</h1>
+          <div className={crowd}><div className={instead}>{messages}</div>{players}</div>
+          <div className={clock}>{time}{advancement}</div>
+        </>
+      ) : (
+        <>
+          <PlayTitle title={title} messages={messages}>{advancement}{time}</PlayTitle>
+          {assist}
+        </>
+      )}
+      <GameMenu soundStore={soundStore} onInvite={onInvite} onReport={onReport} />
     </PlayBar>
   );
 }
