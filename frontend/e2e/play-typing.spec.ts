@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { boxOf, clueCard, key, openGrid, PHONE, tapCell, wordStart } from './lib/play';
+import { boxOf, clueCard, key, letterAt, openGrid, PHONE, tapCell, wordStart } from './lib/play';
 
 test.describe('on a phone', () => {
   test.use(PHONE);
@@ -57,5 +57,16 @@ test.describe('on a computer', () => {
     await page.keyboard.press('b');
     await expect(page.getByLabel(name!, { exact: true })).toHaveValue('B');
     await expect(key(page, 'B')).toHaveCount(0);
+  });
+
+  test('a letter of the clue card leads to its cell, along the word', async ({ page }) => {
+    await openGrid(page);
+    await tapCell(wordStart(page));
+    await clueCard(page).getByRole('button', { includeHidden: true }).nth(3).click();
+    await expect(letterAt(page, 12, 12)).toBeFocused();
+    await page.keyboard.press('b');
+    await expect(letterAt(page, 12, 12)).toHaveValue('B');
+    await expect(letterAt(page, 12, 13)).toBeFocused();
+    await expect(clueCard(page)).toContainText('Adverbe de lieu');
   });
 });
