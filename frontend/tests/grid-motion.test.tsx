@@ -1,5 +1,5 @@
 import { act, fireEvent, render } from '@testing-library/react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Puzzle } from '@/domain';
 import { AnnouncerProvider } from '@/ui/components/a11y/Announcer';
@@ -84,5 +84,72 @@ describe('the grid answers the player', () => {
     type('Backspace');
     press(1, 1);
     expect(played).toEqual([]);
+  });
+});
+
+// Two words of three letters that share the cell 1,3, and a letter apart that keeps the grid unfinished.
+const CROSS: Puzzle = {
+  id: 'x', title: 'x', language: 'fr', width: 5, height: 3, hintsAllowed: 0, hintsRemaining: 0,
+  cells: [
+    { kind: 'definition' as const, position: { row: 1, col: 0 }, clues: [{ text: 'Félin', arrow: 'right' as const }] as const },
+    { kind: 'definition' as const, position: { row: 0, col: 2 }, clues: [{ text: 'Bière', arrow: 'right-down' as const }] as const },
+    { kind: 'definition' as const, position: { row: 2, col: 0 }, clues: [{ text: 'Seule', arrow: 'right' as const }] as const },
+    ...[[0, 3], [1, 1], [1, 2], [1, 3], [2, 3], [2, 1]].map(([row, col]) => ({ kind: 'letter' as const, position: { row: row!, col: col! }, entry: '' })),
+  ],
+};
+const ACROSS = ['1,1', '1,2', '1,3'];
+const DOWN = ['0,3', '1,3', '2,3'];
+
+const cross: { lock: (keys: ReadonlyArray<string>) => void } = { lock: () => {} };
+function Crossing({ own }: { readonly own?: ReadonlySet<string> }) {
+  const board = useRef<PuzzleBoardHandle>(null);
+  const [locked, setLocked] = useState<ReadonlySet<string>>(() => new Set());
+  const nav = useGridNavigation(CROSS, {
+    onCellChange: (row, col, letter) => board.current?.wrote(row, col, letter),
+    isCellValidated: (row, col) => locked.has(`${row},${col}`),
+  });
+  cross.lock = (keys) => act(() => setLocked((prev) => new Set([...prev, ...keys])));
+  return <PuzzleBoard ref={board} puzzle={CROSS} nav={nav} validatedPositions={locked} ownLocks={own} entryAt={new Map()} />;
+}
+const lifts = (played: Played[]) => new Map(played.filter(({ element, frames }) => element.tagName === 'INPUT' && frames.some((f) => String(f.transform).includes('translateY'))).map((p) => [placeOf(p), p.options.delay as number]));
+const flowers = (played: Played[]) => played.filter(({ options }) => options.duration === 420);
+const startsOf = (played: Played[], keys: ReadonlyArray<string>) => keys.map((k) => lifts(played).get(k)!);
+
+describe('a confirmed word', () => {
+  function writeLast(own?: ReadonlySet<string>) {
+    const played = recordAnimations();
+    render(<AnnouncerProvider><Crossing own={own} /></AnnouncerProvider>);
+    press(1, 3);
+    type('a');
+    played.length = 0;
+    return played;
+  }
+
+  it('rises in reading order', () => {
+    const played = writeLast();
+    cross.lock(ACROSS);
+    const starts = startsOf(played, ACROSS);
+    expect(starts[0]).toBe(0);
+    expect(starts).toEqual([...starts].sort((a, b) => a - b));
+    expect(new Set(starts).size).toBe(3);
+    expect(flowers(played)).toHaveLength(0);
+  });
+
+  it.each([{ how: 'at once', answers: [[...ACROSS, ...DOWN]] }, { how: 'one answer after the other', answers: [ACROSS, DOWN] }])('starts from the letter shared by two words found $how, and a flower opens there', ({ answers }) => {
+    const played = writeLast();
+    for (const keys of answers) cross.lock(keys);
+    expect(startsOf(played, ['1,3'])).toEqual([0]);
+    const [before, after] = startsOf(played, ['0,3', '2,3']);
+    expect(before).toBeGreaterThan(0);
+    expect(after).toBe(before);
+    expect(flowers(played)).toHaveLength(1);
+  });
+
+  it('only changes colour when someone else found it', () => {
+    const played = writeLast(new Set());
+    cross.lock(DOWN);
+    expect(lifts(played).size).toBe(0);
+    expect(played.every(({ frames }) => frames.every((f) => !('transform' in f)))).toBe(true);
+    expect(played.length).toBeGreaterThan(0);
   });
 });

@@ -14,12 +14,12 @@ import {
 import { css, cx } from 'styled-system/css';
 import type { Cell as DomainCell, Position, Puzzle } from '@/domain';
 import { Cell, DefCell, type AnswerDirection, type CellState } from '@/design-system';
+import { ms } from '@/ui/lib/motion';
 import { seatColorVars } from '@/ui/lib/playerColor';
 import { type CellHighlight, type Clue, type GridNavigation } from './useGridNavigation';
 import { t } from '@/ui/i18n';
 import { GRID_INPUT_GUARDS } from './gridInputGuards';
 import { useTouchPrimary } from '@/ui/components/keyboard/useTouchPrimary';
-import { solvePulseCellDelaysMs } from '@/application/grid/solvePulse';
 import { CELL, GAP, STRIDE, posKey, exitsRight } from './playLayout';
 import { PanZoom, type BoardView, type PanZoomHandle } from '@/ui/play/PanZoom';
 import type { Word } from '@/ui/play/camera';
@@ -33,10 +33,8 @@ const spacer = css({ borderRadius: '8px' });
 
 // Keycap (state visuals) + transparent uncontrolled input on top; cell values in the DOM (ADR-0002 §4).
 const cellWrap = css({ position: 'relative', cursor: 'pointer' });
-// Sakura halo bloomed around a freshly-solved word's cells during the solve beat.
-const cellGlow = css({ borderRadius: '13px', zIndex: 1, animation: 'wsSolveGlow 0.45s ease-out both' });
 // Discreet "checking with the server" ring on a completed word awaiting its verdict; outline (not box-shadow) so it never clobbers the cell's state ring.
-const cellValidating = css({ borderRadius: '8px', outline: '2px solid', outlineOffset: '-2px', animation: 'wsValidating 1.1s ease-in-out infinite' });
+const cellValidating = css({ borderRadius: '8px', outline: '2px solid', outlineOffset: '-2px', outlineColor: 'rgba(79,110,92,0.5)', animation: 'wsValidating 1.1s ease-in-out infinite', _motionReduce: { animation: 'none' } });
 // Quick rotational wobble on a completed-but-wrong word's cells ("not quite"); reduced motion swaps to a static outline (ADR-0050).
 const cellShake = css({
   zIndex: 1,
@@ -66,6 +64,8 @@ const letterInput = css({
   fontSize: '1.95em',
   caretColor: 'transparent',
   borderRadius: '8px',
+  // Above the flower of two words found at once.
+  zIndex: 2,
   cursor: 'pointer',
   '&::-webkit-search-cancel-button, &::-webkit-search-decoration': { WebkitAppearance: 'none', display: 'none' },
   '&::selection': { background: 'transparent' },
@@ -87,8 +87,6 @@ function LetterSlot({
   highlight,
   nav,
   onKeyDown,
-  solveDelay,
-  celebrateDelay,
   rejectShake,
   seat,
   arrows,
@@ -106,10 +104,6 @@ function LetterSlot({
   readonly highlight: CellHighlight;
   readonly nav: GridNavigation;
   readonly onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => void;
-  // ms stagger for the flatten ripple when this cell just validated; omit for a static solved tile.
-  readonly solveDelay?: number;
-  // ms stagger for the sakura solve-beat halo; omit when not celebrating.
-  readonly celebrateDelay?: number;
   // true while this cell's word wobbles after a wrong completion.
   readonly rejectShake?: boolean;
   readonly arrows?: readonly AnswerDirection[];
@@ -126,21 +120,18 @@ function LetterSlot({
           ? 'filled'
           : 'empty';
   const tinted = validated && seat !== undefined;
-  const wrapStyle: Record<string, string> = {};
-  if (celebrateDelay !== undefined) wrapStyle.animationDelay = `${celebrateDelay}ms`;
-  if (tinted) Object.assign(wrapStyle, seatColorVars(seat));
   return (
     // mousedown-preventDefault keeps pan-start on a cell from stealing focus.
     <div
-      className={cx(cellWrap, celebrateDelay !== undefined && cellGlow, rejectShake && cellShake, validating && !validated && cellValidating)}
-      style={Object.keys(wrapStyle).length > 0 ? wrapStyle : undefined}
+      className={cx(cellWrap, rejectShake && cellShake, validating && !validated && cellValidating)}
+      style={tinted ? seatColorVars(seat) : undefined}
       data-row={row}
       data-col={col}
       data-validating={validating && !validated ? 'true' : undefined}
       onClick={nav.handleClick}
       onMouseDown={(e) => e.preventDefault()}
     >
-      <Cell state={state} solveDelay={solveDelay} tinted={tinted} selected={highlight.focused || highlight.currentWord} arrows={arrows} />
+      <Cell state={state} tinted={tinted} selected={highlight.focused || highlight.currentWord} arrows={arrows} />
       <input
         ref={nav.registerCellRef}
         {...GRID_INPUT_GUARDS}
@@ -210,8 +201,8 @@ export interface PuzzleBoardProps {
   readonly celebrateGuard?: () => boolean;
   // Coop: the locked cells this player completed, the only ones to vibrate; omit when every word is the player's own.
   readonly ownLocks?: ReadonlySet<string>;
-  // Called after the solve-beat halo completes.
-  readonly onBeatComplete?: (positions: ReadonlyArray<Position>) => void;
+  // Called once a confirmed word has had its moment.
+  readonly onBeatComplete?: () => void;
   // Overlay rendered over the board grid inside the same pan/zoom stage (coop presence).
   readonly overlay?: ReactNode;
 }
@@ -266,78 +257,50 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     return m;
   }, [nav.allClues]);
 
-  // Solve beat: sakura halo + flatten ripple + haptic when cells newly validate; reduced-motion skips the visuals.
-  const [celebrating, setCelebrating] = useState<ReadonlyMap<string, number>>(() => new Map());
-  const [solveDelays, setSolveDelays] = useState<ReadonlyMap<string, number>>(() => new Map());
-  const solveBeatRef = useRef<number | null>(null);
-  const rippleTimerRef = useRef<number | null>(null);
-  const reduceMotionRef = useRef(false);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const { wrote: moveLetter, chose, found } = useBoardMotion(boardRef, nav, seatAt);
+
   // Seeds prev with the hydration set so an in-progress board (coop rejoin / solo resume) never celebrates already-solved cells.
   const prevValidatedRef = useRef<ReadonlySet<string>>(validatedPositions);
-  const onBeatCompleteRef = useRef(onBeatComplete);
-  onBeatCompleteRef.current = onBeatComplete;
-  const celebrateGuardRef = useRef(celebrateGuard);
-  celebrateGuardRef.current = celebrateGuard;
-
-  const ownLocksRef = useRef(ownLocks);
-  ownLocksRef.current = ownLocks;
-
-  useEffect(() => () => {
-    if (solveBeatRef.current) window.clearTimeout(solveBeatRef.current);
-    if (rippleTimerRef.current) window.clearTimeout(rippleTimerRef.current);
-  }, []);
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    reduceMotionRef.current = mq.matches;
-    const onChange = () => { reduceMotionRef.current = mq.matches; };
-    mq.addEventListener?.('change', onChange);
-    return () => mq.removeEventListener?.('change', onChange);
-  }, []);
-
-  // Universal solve beat: diff the validation set so newly-solved cells celebrate on any path (local solve, hint, or remote wordLocked).
-  useEffect(() => {
+  const solvedRef = useRef<(added: ReadonlySet<string>) => void>(() => {});
+  const beating = useRef(false);
+  // The view lets the player see their word before it leaves for the next one, unless they move first.
+  const stay = useRef<{ until: number; timer?: number }>({ until: 0 });
+  const leaveNow = () => {
+    const waited = stay.current.timer !== undefined;
+    window.clearTimeout(stay.current.timer);
+    stay.current = { until: 0 };
+    return waited;
+  };
+  const beatTimer = useRef<number | undefined>(undefined);
+  solvedRef.current = (added) => {
+    // Hydration restore (solo resume / pre-user-action): absorb the cells silently.
+    if (celebrateGuard?.() === false) return;
+    beating.current = true;
+    const mine = !ownLocks || [...added].some((k) => ownLocks.has(k));
+    const two = found(added, validatedPositions, mine);
+    if (mine) stay.current.until = performance.now() + ms('eclosion');
+    if (mine) navigator.vibrate?.(two ? [14, 50, 14] : 14);
+  };
+  // Before the paint, or a solved cell would show its new colour for a frame, then lose it.
+  useLayoutEffect(() => {
     const prev = prevValidatedRef.current;
     prevValidatedRef.current = validatedPositions;
-    const added = [...validatedPositions].filter((k) => !prev.has(k));
-    if (added.length === 0) return;
-    // Hydration restore (solo resume / pre-user-action): absorb the cells silently, no beat.
-    if (celebrateGuardRef.current?.() === false) return;
-    added.sort((a, b) => {
-      const [ar, ac] = a.split(',').map(Number);
-      const [br, bc] = b.split(',').map(Number);
-      return ar - br || ac - bc;
-    });
-    const addedPositions = added.map((k) => {
-      const [r, c] = k.split(',').map(Number);
-      return { row: r, col: c };
-    });
-    const own = ownLocksRef.current;
-    if ((!own || added.some((k) => own.has(k))) && typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(14);
-    // Flatten ripple: drop the keycaps on the shared accelerando cadence (solvePulse.ts),
-    // locked to the audio pulse, then clear.
-    const delays = solvePulseCellDelaysMs(added.length);
-    const maxDelay = delays.length ? delays[delays.length - 1] : 0;
-    const ripple = new Map<string, number>();
-    added.forEach((k, i) => ripple.set(k, delays[i]));
-    setSolveDelays(ripple);
-    if (rippleTimerRef.current) window.clearTimeout(rippleTimerRef.current);
-    rippleTimerRef.current = window.setTimeout(() => setSolveDelays(new Map()), maxDelay + 340);
-    if (reduceMotionRef.current) {
-      // Microtask defer so the parent's solve-firewall effect (which queues the advance) runs first.
-      queueMicrotask(() => onBeatCompleteRef.current?.(addedPositions));
-      return;
-    }
-    setCelebrating(new Map(ripple));
-    let last = 0;
-    for (const d of ripple.values()) last = Math.max(last, d);
-    if (solveBeatRef.current) window.clearTimeout(solveBeatRef.current);
-    solveBeatRef.current = window.setTimeout(() => {
-      solveBeatRef.current = null;
-      setCelebrating(new Map());
-      onBeatCompleteRef.current?.(addedPositions);
-    }, last + 480);
+    const added = new Set([...validatedPositions].filter((k) => !prev.has(k)));
+    if (added.size > 0) solvedRef.current(added);
   }, [validatedPositions]);
+  const onBeatCompleteRef = useRef(onBeatComplete);
+  onBeatCompleteRef.current = onBeatComplete;
+  useEffect(() => {
+    if (!beating.current) return;
+    beating.current = false;
+    window.clearTimeout(beatTimer.current);
+    beatTimer.current = window.setTimeout(() => onBeatCompleteRef.current?.(), ms('eclosion'));
+  }, [validatedPositions]);
+  useEffect(() => () => {
+    window.clearTimeout(beatTimer.current);
+    window.clearTimeout(stay.current.timer);
+  }, []);
 
   const { currentClue, localCursor, getEntryAt } = nav;
   const cursor = localCursor?.position;
@@ -370,8 +333,6 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
       window.removeEventListener('keydown', note, true);
     };
   }, []);
-  const boardRef = useRef<HTMLDivElement>(null);
-  const { wrote: moveLetter, chose } = useBoardMotion(boardRef, nav, seatAt);
   const choseRef = useRef(chose);
   choseRef.current = chose;
   // Before the paint, so the letter and the view move as one.
@@ -391,7 +352,11 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     // Another player's find sends the cursor on to another word: their move, so the view stays.
     const finder = before && !before.locked && validatedPositions.has(before.cell) ? seatAt?.get(before.cell) : undefined;
     if (finder !== undefined && finder !== ownSeat && !acting.current && !byWriting) return;
-    pzRef.current?.follow(word, byPress ? 'tap' : !sameWord ? 'choose' : word.at < before.at ? 'back' : 'write');
+    const wait = acting.current || byWriting ? 0 : stay.current.until - performance.now();
+    const move = leaveNow() ? 'choose' : byPress ? 'tap' : !sameWord ? 'choose' : word.at < before.at ? 'back' : 'write';
+    const go = () => pzRef.current?.follow(word, move);
+    if (wait > 0) stay.current.timer = window.setTimeout(() => { leaveNow(); go(); }, wait);
+    else go();
   }, [currentClue, cell, getEntryAt, validatedPositions, seatAt, ownSeat]);
 
   // On the whole view, a press only says where to look closer; the cell already in hand must not turn to its other word.
@@ -409,7 +374,10 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
   useImperativeHandle(
     ref,
     () => ({
-      toggleZoom: () => inHandRef.current && pzRef.current?.toggle(inHandRef.current),
+      toggleZoom: () => {
+        leaveNow();
+        if (inHandRef.current) pzRef.current?.toggle(inHandRef.current);
+      },
       wrote: (...cell) => {
         wrote.current = true;
         moveLetter(...cell);
@@ -434,7 +402,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
         onViewChange?.(view);
       }}
     >
-      <div ref={boardRef} className={boardWrap} role="group" aria-label={t('grid.aria.label')} aria-describedby={keysId} onClickCapture={onPress}>
+      <div ref={boardRef} className={boardWrap} role="group" aria-label={t('grid.aria.label')} aria-describedby={keysId} onPointerDownCapture={leaveNow} onClickCapture={onPress}>
         <span id={keysId} className={srOnly}>{t('grid.aria.keys')}</span>
         <div className={boardGrid} style={{ gridTemplateColumns: `repeat(${puzzle.width}, ${CELL}px)`, gridAutoRows: `${CELL}px`, gap: `${GAP}px` }}>
           {Array.from({ length: puzzle.height * puzzle.width }, (_, i) => {
@@ -470,8 +438,6 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
                   highlight={nav.highlightFor({ row, col })}
                   nav={nav}
                   onKeyDown={onKeyDown ?? nav.handleKeyDown}
-                  solveDelay={solveDelays.get(k)}
-                  celebrateDelay={celebrating.get(k)}
                   rejectShake={rejectingPositions?.has(k)}
                   seat={seatAt?.get(k)}
                   arrows={arrowsAt.get(k)}

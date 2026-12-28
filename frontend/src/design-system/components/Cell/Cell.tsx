@@ -36,16 +36,16 @@ const line = {
 
 const FACES = { empty: 'plain', filled: 'plain', solved: 'solved', activeWord: 'word', active: 'active' } as const;
 
-// Opt-in flatten ripple, played once when a cell becomes solved.
-const solveRipple = css({ animation: 'wsFlatten 0.26s ease both' });
+// A found letter shows by its shape too, not by its colour alone.
+const leaf = css({ position: 'absolute', top: '7%', right: '7%', width: '21%', height: '21%', transformOrigin: '10% 95%', pointerEvents: 'none' });
+const leafOnPlain = css({ fill: 'ws.leaf' });
+const leafOnSeat = css({ fill: 'ws.onSeat' });
 
 export type CellState = keyof typeof FACES;
 
 export interface CellProps {
   readonly state: CellState;
   readonly letter?: string;
-  // ms stagger for the solve ripple; omit to render solved statically (no motion).
-  readonly solveDelay?: number;
   // ADR-0086: when solved, tint the fill from the ancestor's `--player-color`.
   readonly tinted?: boolean;
   // When solved/locked, mark this cell as part of the currently-selected word.
@@ -54,9 +54,8 @@ export interface CellProps {
   readonly arrows?: readonly AnswerDirection[];
 }
 
-export function Cell({ state, letter, solveDelay, tinted, selected, arrows = [] }: CellProps) {
+export function Cell({ state, letter, tinted, selected, arrows = [] }: CellProps) {
   const solved = state === 'solved';
-  const ripple = solved && solveDelay !== undefined;
   const showSelected = solved && selected === true;
   const onSeat = solved && tinted === true;
   return (
@@ -67,11 +66,10 @@ export function Cell({ state, letter, solveDelay, tinted, selected, arrows = [] 
         base,
         face[onSeat ? 'seat' : FACES[state]],
         state !== 'active' && line[showSelected ? (onSeat ? 'seatRing' : 'ring') : 'edge'],
-        ripple && solveRipple,
       )}
-      style={ripple ? { animationDelay: `${solveDelay}ms` } : undefined}
     >
       <AnswerArrows directions={arrows} on={onSeat ? 'seat' : state === 'active' ? 'active' : 'plain'} />
+      {solved ? <svg viewBox="0 0 12 12" aria-hidden="true" data-leaf="" className={cx(leaf, onSeat ? leafOnSeat : leafOnPlain)}><path d="M1 11C1 4.5 4.5 1 11 1 11 7.5 7.5 11 1 11Z" /></svg> : null}
       {state !== 'empty' && letter ? <span>{letter}</span> : null}
     </div>
   );

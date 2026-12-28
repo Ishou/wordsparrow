@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { forgetAnimations, recordAnimations } from './fixtures/animations';
 import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from '@tanstack/react-router';
 import { describe, expect, it, vi } from 'vitest';
 import type { GameEvent, Unsubscribe } from '@/application/game';
@@ -215,15 +216,18 @@ describe('v2 LiveCoopScreen', () => {
     expect(cellWrap(0, 2).style.getPropertyValue('--player-color')).toBe('');
   });
 
-  it('plays the solve beat (PuzzleBoard) when validatedPositions gains a cell', () => {
-    const { rerenderScreen } = renderScreen({ lockedPositions: [] });
-    // No beat on an already-empty board.
-    expect(cellWrap(0, 1).style.animationDelay).toBe('');
-    // A new server lock celebrates the freshly-solved cell — the same beat solo gets.
-    act(() => {
-      rerenderScreen({ lockedPositions: [{ row: 0, column: 1, lockedBy: peerPlayerId }] });
-    });
-    expect(cellWrap(0, 1).style.animationDelay).not.toBe('');
+  it('shows a word as it locks, but not the ones already locked on arrival', () => {
+    const played = recordAnimations();
+    try {
+      const first = { row: 0, column: 1, lockedBy: peerPlayerId };
+      const { rerenderScreen } = renderScreen({ lockedPositions: [first] });
+      expect(played).toEqual([]);
+      act(() => rerenderScreen({ lockedPositions: [first, { row: 0, column: 2, lockedBy: peerPlayerId }] }));
+      expect(played.length).toBeGreaterThan(0);
+      expect(played.every(({ element }) => cellWrap(0, 2).contains(element))).toBe(true);
+    } finally {
+      forgetAnimations();
+    }
   });
 
   it('vibrates for the words of the player, not for those of the others', () => {
@@ -280,12 +284,6 @@ describe('v2 LiveCoopScreen', () => {
       cellStream.dispatch(reject([{ row: 0, column: 2 }, { row: 1, column: 2 }]));
       expect(word(0)).toBe('AB');
     });
-  });
-
-  it('does not celebrate already-locked cells on initial hydration (rejoin)', () => {
-    // A board mounted with a pre-locked cell (coop rejoin) must not flash the beat.
-    renderScreen({ lockedPositions: [{ row: 0, column: 1, lockedBy: peerPlayerId }] });
-    expect(cellWrap(0, 1).style.animationDelay).toBe('');
   });
 
   it('does not let a stale rejoin-replay snapshot clobber an unconfirmed local write', () => {

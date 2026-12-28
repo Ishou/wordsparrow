@@ -228,6 +228,7 @@ export default defineConfig({
           khaki: { value: { base: '#4C4824', _dark: '#C9D2E6' } },
           // Solved letter-cell fill — muted success-green, softer than chrome jade so a solved grid stays discreet; AA with ws.khaki both themes.
           cellSolved: { value: { base: '#D9E6CC', _dark: '#33584F' } },
+          leaf: { value: { base: '#35705A', _dark: '#A9E0C4' } },
           // Letter tiles of the grid: face, then the thin edge under each kind.
           cell: { value: { base: '#FFFDF8', _dark: '#3E4F7A' } },
           cellEdge: { value: { base: '#DDD5BF', _dark: '#26345A' } },
@@ -423,12 +424,6 @@ export default defineConfig({
       cardRise: {
         from: { opacity: '0', transform: 'translateY(8px)' },
         to: { opacity: '1', transform: 'translateY(0)' },
-      },
-      // Solve ripple: a raised keycap drops and flattens (ADR-0072 solve motion).
-      wsFlatten: {
-        '0%': { transform: 'translateY(-3px)' },
-        '55%': { transform: 'translateY(1px)' },
-        '100%': { transform: 'translateY(0)' },
       },
       // Sakura halo around a freshly-solved word before advancing.
       wsSolveGlow: {

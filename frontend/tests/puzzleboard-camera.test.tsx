@@ -5,6 +5,7 @@ import type { Cell, Puzzle } from '@/domain';
 import { AnnouncerProvider } from '@/ui/components/a11y/Announcer';
 import { PuzzleBoard, type PuzzleBoardHandle } from '@/ui/components/grid/PuzzleBoard';
 import { useGridNavigation, type GridNavigation } from '@/ui/components/grid/useGridNavigation';
+import { forgetAnimations, recordAnimations } from './fixtures/animations';
 
 // Twelve words of eleven letters, one per row: far more than the frame shows at once.
 const cells: Cell[] = Array.from({ length: 12 }, (_, row) => [
@@ -15,6 +16,7 @@ const PUZZLE: Puzzle = { id: 't', title: 't', language: 'fr', width: 12, height:
 const ROW_0 = Array.from({ length: 11 }, (_, i) => `0,${i + 1}`);
 
 interface Controls {
+  readonly confirm: (cells: ReadonlyArray<string>) => void;
   readonly nav: GridNavigation;
   readonly find: (cells: ReadonlyArray<string>, seat: number) => void;
   readonly whole: () => void;
@@ -24,15 +26,20 @@ const game = { current: null as Controls | null };
 function Game() {
   const board = useRef<PuzzleBoardHandle>(null);
   const [seatAt, setSeatAt] = useState<ReadonlyMap<string, number>>(() => new Map());
+  const [confirmed, setConfirmed] = useState<ReadonlySet<string>>(() => new Set());
   const nav = useGridNavigation(PUZZLE, { onCellChange: (row, col, letter) => board.current?.wrote(row, col, letter) });
   useLayoutEffect(() => {
     game.current = {
       nav,
       find: (found, seat) => setSeatAt(new Map(found.map((cell) => [cell, seat]))),
+      confirm: (own) => {
+        setConfirmed(new Set(own));
+        nav.goTo({ row: 11, col: 11 }, 'across');
+      },
       whole: () => board.current?.toggleZoom(),
     };
   });
-  return <PuzzleBoard ref={board} puzzle={PUZZLE} nav={nav} validatedPositions={new Set(seatAt.keys())} seatAt={seatAt} ownSeat={0} entryAt={new Map()} clueKey="0:0:right" />;
+  return <PuzzleBoard ref={board} puzzle={PUZZLE} nav={nav} validatedPositions={new Set([...seatAt.keys(), ...confirmed])} seatAt={seatAt} ownSeat={0} entryAt={new Map()} clueKey="0:0:right" />;
 }
 
 const input = (row: number, col: number) => document.querySelector<HTMLInputElement>(`input[data-row="${row}"][data-col="${col}"]`)!;
@@ -53,6 +60,41 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('the view of a player', () => {
+  describe('after a word of theirs is confirmed', () => {
+    beforeEach(() => {
+      recordAnimations();
+      vi.useFakeTimers();
+      act(() => game.current!.nav.goTo({ row: 0, col: 11 }, 'across'));
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      forgetAnimations();
+    });
+
+    it('stays on it for a moment, then goes to the next one', () => {
+      const atWord = place();
+      act(() => game.current!.confirm(ROW_0));
+      expect(place()).toBe(atWord);
+      act(() => { vi.advanceTimersByTime(420); });
+      expect(place()).not.toBe(atWord);
+    });
+
+    it('leaves at once when they write', () => {
+      const atWord = place();
+      act(() => game.current!.confirm(ROW_0));
+      act(() => game.current!.nav.enterLetter('E'));
+      expect(place()).not.toBe(atWord);
+    });
+
+    it('stays where they drag it meanwhile', () => {
+      act(() => game.current!.confirm(ROW_0));
+      drag();
+      const dragged = place();
+      act(() => { vi.advanceTimersByTime(420); });
+      expect(place()).toBe(dragged);
+    });
+  });
+
   it('follows their word, but not at every letter', () => {
     press(0, 1);
     const places = [place()];
