@@ -64,7 +64,7 @@ describe('CheckoutCancelScreen', () => {
     render(<CheckoutCancelScreen />, { wrapper: withAuth(SUBSCRIBER) });
 
     expect(await screen.findByText("Aucun montant n’a été débité.")).toBeInTheDocument();
-    const back = screen.getByRole('link', { name: /Revenir à mon abonnement/ });
+    const back = screen.getByRole('link', { name: /Revoir l’offre/ });
     expect(back).toHaveAttribute('href', '/abonnement');
   });
 });
