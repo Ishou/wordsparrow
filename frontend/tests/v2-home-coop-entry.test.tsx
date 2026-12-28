@@ -124,6 +124,7 @@ function renderHome(
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -143,7 +144,8 @@ describe('games on the home', () => {
   });
 
   it('puts a finished game after those under way, and lets the player leave either', async () => {
-    const finished = { ...summary('bbbbbbbb', 'Tom', 12), state: 'COMPLETED' as const, lastActivityAt: new Date().toISOString() };
+    vi.setSystemTime(new Date('2026-06-28T12:00:00Z'));
+    const finished = { ...summary('bbbbbbbb', 'Tom', 12), state: 'COMPLETED' as const, lastActivityAt: '2026-06-27T12:00:00Z' };
     renderHome({ multiplayer: true, whoami: AUTHED_USER, lobbyClient: { listMyLobbiesForUser: vi.fn().mockResolvedValue([finished, summary('aaaaaaaa', 'Ana', 10)]) } });
     const under = await screen.findByRole('link', { name: /^Avec Ana/ });
     expect(under.compareDocumentPosition(screen.getByRole('link', { name: /^Avec Tom finie/ }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
