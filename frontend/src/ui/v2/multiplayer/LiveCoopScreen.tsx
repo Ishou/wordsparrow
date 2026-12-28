@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { css } from 'styled-system/css';
+import { css, cx } from 'styled-system/css';
+import { touchRoom } from '@/design-system/touchRoom';
 import type { Position, Puzzle } from '@/domain';
 import type { GameEvent, Unsubscribe } from '@/application/game';
 import { tallyValidatedLetters } from '@/application/game';
@@ -14,11 +15,12 @@ import { openingClue, orderClues } from '@/ui/components/grid/orderClues';
 import { CELL, GAP, posKey } from '@/ui/components/grid/playLayout';
 import { PuzzleBoard, type PuzzleBoardHandle } from '@/ui/components/grid/PuzzleBoard';
 import { useAdvanceOnValidation } from '@/ui/components/grid/useAdvanceOnValidation';
+import { useTypingAhead, type NoteRefused } from '@/ui/components/grid/useTypingAhead';
 import type { BoardView } from '@/ui/play/PanZoom';
 import { useNotice } from '@/ui/play/useNotice';
-import { useTypingAhead, type NoteRefused } from '@/ui/components/grid/useTypingAhead';
 import { useGridSounds } from '@/ui/play/useGridSounds';
 import { clueCard } from '@/ui/play/clueCardModel';
+import { clueOnShow } from '@/ui/play/clueOnShow';
 import { foundBy } from '@/ui/play/foundBy';
 import { PlayLayout } from '@/ui/play/PlayLayout';
 import { playingWith } from '@/ui/grids/gamesModel';
@@ -35,9 +37,9 @@ import { useIsDesktop } from '@/ui/lib/useIsDesktop';
 
 const GUTTER = '14px';
 // ADR-0098 §6: claim affordance for an ownerless game, non-invasive banner.
-const claimBanner = css({ position: 'absolute', top: '64px', left: 0, right: 0, zIndex: 5, display: 'flex', justifyContent: 'center', paddingInline: GUTTER, lg: { top: '14px' } });
+const claimBanner = css({ '@media (pointer: coarse)': { pointerEvents: 'none' }, position: 'absolute', top: '64px', left: 0, right: 0, zIndex: 5, display: 'flex', justifyContent: 'center', paddingInline: GUTTER, lg: { top: '14px' } });
 const claimPill = css({ display: 'inline-flex', alignItems: 'center', gap: '10px', bg: 'ws.card', border: '0.5px solid token(colors.ws.glassBorder)', borderRadius: '999px', padding: '6px 8px 6px 14px', boxShadow: '0 2px 12px rgba(33,75,64,0.16)', fontFamily: 'wsUi', fontSize: '13px', fontWeight: 'bold', color: 'ws.jadeInk' });
-const claimBtn = css({ display: 'inline-flex', alignItems: 'center', gap: '6px', border: 'none', borderRadius: '999px', bg: 'ws.jadeInk', color: 'ws.onJadeInk', fontFamily: 'wsUi', fontWeight: 'black', fontSize: '13px', padding: '7px 14px', cursor: 'pointer', _disabled: { opacity: 0.6, cursor: 'default' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' } });
+const claimBtn = cx(touchRoom, css({ '--under': '12px', pointerEvents: 'auto', display: 'inline-flex', alignItems: 'center', gap: '6px', border: 'none', borderRadius: '999px', bg: 'ws.jadeInk', color: 'ws.onJadeInk', fontFamily: 'wsUi', fontWeight: 'black', fontSize: '13px', padding: '7px 14px', cursor: 'pointer', _disabled: { opacity: 0.6, cursor: 'default' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' } }));
 // On a computer the arrows and shadows of the last cells need a little room past the page's margin.
 const viewportFill = css({ flex: '1', minHeight: 0, minWidth: 0, '@media (min-width: 1024px) and (pointer: fine)': { marginInline: '-8px' } });
 
@@ -98,7 +100,11 @@ export function LiveCoopScreen({
   const boardRef = useRef<PuzzleBoardHandle>(null);
   const { notice, say } = useNotice();
   // The verdict on a word goes to every player; only the one who wrote its last letter is told.
-  const lastWritten = useRef<string | null>(null);
+  const writes = useRef(new Map<string, boolean>());
+  const noteWrite = (key: string, mine: boolean) => {
+    writes.current.delete(key);
+    writes.current.set(key, mine);
+  };
   const isDesktop = useIsDesktop();
   const [view, setView] = useState<BoardView>({ whole: false, single: false, far: false });
 
@@ -122,8 +128,6 @@ export function LiveCoopScreen({
 
   const letterCount = useMemo(() => puzzle.cells.filter((c) => c.kind === 'letter').length, [puzzle]);
 
-  const ownPlayer = players.find((p) => p.playerId === currentPlayerId);
-  const ownSeat = ownPlayer && seatOf(players, ownPlayer);
   const seatAt = useMemo<ReadonlyMap<string, number>>(() => {
     const seats = new Map(players.map((p) => [p.playerId, seatOf(players, p)]));
     const m = new Map<string, number>();
@@ -157,7 +161,7 @@ export function LiveCoopScreen({
       boardRef.current?.wrote(row, col, letter);
       onCellChange(row, col, letter);
       if (!letter) return;
-      lastWritten.current = posKey(row, col);
+      noteWrite(posKey(row, col), true);
       noteLocalFill(row, col);
     },
     [onCellChange, noteLocalFill],
@@ -194,10 +198,13 @@ export function LiveCoopScreen({
     const unsubscribe = subscribeToRemoteCellUpdates((event) => {
       if (event.type === 'cellUpdated') {
         if (event.sessionId === sessionId) unconfirmedLocalWritesRef.current.delete(posKey(event.row, event.column));
+        noteWrite(posKey(event.row, event.column), event.sessionId === sessionId);
         applyRemoteCellUpdate(event.row, event.column, event.letter);
       } else if (event.type === 'wordRejected') {
         noteServerReject(event.positions);
-        if (event.positions.some((p) => posKey(p.row, p.column) === lastWritten.current)) {
+        const word = new Set(event.positions.map((p) => posKey(p.row, p.column)));
+        const byMe = [...writes.current].filter(([key]) => word.has(key)).at(-1)?.[1];
+        if (byMe) {
           boardRef.current?.leaned(event.positions);
           say(t('play.word.wrong'));
         }
@@ -276,7 +283,8 @@ export function LiveCoopScreen({
   const displayOrdinal = clueOrdinal >= 0 ? clueOrdinal : lastOrdinal;
   const displayClue = orderedClues[displayOrdinal];
 
-  const card = displayClue ? clueCard(displayClue, nav, () => nav.cycleClue(-1), () => nav.cycleClue(1), seatAt) : undefined;
+  const { stepClue, typeLetter } = clueOnShow(nav, orderedClues, displayOrdinal);
+  const card = displayClue ? clueCard(displayClue, nav, () => stepClue(-1), () => stepClue(1), seatAt) : undefined;
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLInputElement>) => {
@@ -308,7 +316,7 @@ export function LiveCoopScreen({
         />
       }
       notice={notice}
-      keys={isCompleted ? undefined : { onLetter: (l) => nav.enterLetter(l), onBackspace: () => nav.eraseLetter() }}
+      keys={isCompleted ? undefined : { onLetter: typeLetter, onBackspace: () => nav.eraseLetter() }}
       over={
         onClaim && isOwnerless ? (
           <div className={claimBanner}>
@@ -328,7 +336,7 @@ export function LiveCoopScreen({
           nav={nav}
           validatedPositions={validatedPositions}
           seatAt={seatAt}
-          ownSeat={ownSeat}
+          movedByOther={advance.movedByOther}
           validatingPositions={validating}
           entryAt={entryAt}
           className={viewportFill}

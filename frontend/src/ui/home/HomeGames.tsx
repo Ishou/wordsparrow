@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { css } from 'styled-system/css';
+import { css, cx } from 'styled-system/css';
 import { Skeleton } from '@/design-system';
 import { GameActions } from '@/ui/grids/GameActions';
 import { GameRow, gameList } from '@/ui/grids/GameRow';
@@ -7,7 +7,8 @@ import { gameName, sortGames } from '@/ui/grids/gamesModel';
 import { useGames, type GamesDeps } from '@/ui/grids/useGames';
 import { t } from '@/ui/i18n';
 import { useLate } from '@/ui/lib/useLate';
-import { textButton } from '@/ui/page/pageStyles';
+import { useWaited } from '@/ui/lib/useWaited';
+import { appears, textButton } from '@/ui/page/pageStyles';
 import { sectionHead, sectionTitle } from './homeStyles';
 import { SeeAllLink } from './SeeAllLink';
 
@@ -26,6 +27,7 @@ export function HomeGames(deps: GamesDeps) {
   const games = useGames(deps);
   const [kept] = useState(() => homeMemory?.load()?.games);
   const late = useLate(games.loading);
+  const waited = useWaited(games.loading);
   const listRef = useRef<HTMLUListElement>(null);
   const now = new Date();
   const { current, finished } = sortGames(games.list, now);
@@ -50,7 +52,7 @@ export function HomeGames(deps: GamesDeps) {
       </div>
       <div className={card}>
         {!missing ? (
-          <ul className={gameList} ref={listRef}>
+          <ul className={cx(gameList, waited && appears)} ref={listRef}>
             {all.slice(0, SHOWN).map((game) => (
               <GameRow key={game.id} game={game} now={now} onClaim={games.claim} actions={<GameActions game={game} name={gameName(game)} onLeave={games.leave} />} />
             ))}

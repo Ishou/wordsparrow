@@ -1,10 +1,11 @@
 import { CaretLeft, CaretRight, LockSimple } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
+import { breathes } from '@/design-system';
 import { DayCell } from '@/ui/home/DayCell';
 import { dayOf } from '@/ui/home/homeModel';
 import { focusable } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
-import { roundButton } from '@/ui/page/pageStyles';
+import { partsAppear, roundButton } from '@/ui/page/pageStyles';
 import { dayMonthFr, monthGrid, monthOf, type DayInfo } from '@/ui/v2/dailyCalendarModel';
 import { finishedCount, firstFreeDay, monthName } from './gridsText';
 import { sectionTitle } from './gridsStyles';
@@ -17,12 +18,12 @@ const monthButton = css({ lg: { bg: 'color-mix(in srgb, token(colors.ws.line) 50
 // Solves (width / 7 - day) / 2 = -1 px (-2 px for larger days): the first and last go 1 px past the first stroke of the title, never past the screen.
 const PAST = { phone: 'min(100% / 12 - 21px, 50vw - 50% - 8px)', computer: 'calc(100% / 12 - 29.2px)' };
 // On the narrowest phones the grid runs into the page margins so that each day stays 44 px wide.
-const table = css({ '--past': PAST.phone, width: 'calc(100% + 2 * var(--past))', marginInline: 'calc(-1 * var(--past))', borderSpacing: 0, tableLayout: 'fixed', '@media (max-width: 347px)': { '--past': '14px' }, '& th': { padding: '0 0 3px', fontSize: '13px', fontWeight: 'black', color: 'ws.text' }, '& td': { padding: '0 0 3px' }, lg: { '--past': PAST.computer, '& td': { paddingBottom: '6px' } } });
+const table = css({ '--beside': '7px', '--under': '3px', '@media (max-width: 389px)': { '--beside': '2px' }, '@media (max-width: 359px)': { '--beside': '0px' }, '--past': PAST.phone, width: 'calc(100% + 2 * var(--past))', marginInline: 'calc(-1 * var(--past))', borderSpacing: 0, tableLayout: 'fixed', '@media (max-width: 347px)': { '--past': '14px' }, '& th': { padding: '0 0 3px', fontSize: '13px', fontWeight: 'black', color: 'ws.text' }, '& td': { padding: '0 0 3px' }, lg: { '--past': PAST.computer, '& td': { paddingBottom: '6px' } } });
 const slot = css({ display: 'flex', alignItems: 'center', justifyContent: 'center' });
 const noGrid = css({ minHeight: '44px', fontSize: '14px', fontWeight: 'bold', color: 'ws.textMuted', lg: { minHeight: '60px', fontSize: '16px' } });
 const offer = css({ '--veil-inset': '0 -8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', minHeight: '44px', padding: 0, border: 0, borderRadius: '10px', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', fontSize: '14px', fontWeight: 'bold', textAlign: 'left', cursor: 'pointer' });
 const tag = css({ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '5px 10px', borderRadius: '10px', bg: 'color-mix(in srgb, token(colors.ws.marker) 45%, white)', color: 'ws.onMarker', fontSize: '13px', fontWeight: 'black', whiteSpace: 'nowrap', _dark: { bg: 'ws.surface', color: 'ws.marker' } });
-const pulse = css({ borderRadius: '50%', width: '38px', height: '38px', margin: '3px', bg: 'ws.surface', opacity: 0.6, lg: { width: '54px', height: '54px', bg: 'ws.line' } });
+const pulse = css({ borderRadius: '50%', width: '38px', height: '38px', margin: '3px', bg: 'ws.surface', opacity: 0.6, '--breath': '0.35', lg: { width: '54px', height: '54px', bg: 'ws.line' } });
 const pulseTitle = css({ height: '44px' });
 
 const WEEKDAYS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
@@ -34,16 +35,18 @@ export interface MonthCalendarProps {
   /** Absent at either end of the archive. */
   readonly onPrev?: () => void;
   readonly onNext?: () => void;
+  /** Its placeholder was on screen first. */
+  readonly waited?: boolean;
   /** Opens the subscription offer. */
   readonly onLocked: () => void;
 }
 
 /** One month of daily grids: a flower per finished day, a ring per started one, a lock on those kept for subscribers. */
-export function MonthCalendar({ month, todayIso, infos, onPrev, onNext, onLocked }: MonthCalendarProps) {
+export function MonthCalendar({ month, todayIso, infos, waited, onPrev, onNext, onLocked }: MonthCalendarProps) {
   const ofMonth = [...infos.values()].filter(({ summary }) => monthOf(summary.date) === month);
   const anyLocked = [...infos.values()].some(({ status }) => status === 'paywalled');
   return (
-    <section className={card}>
+    <section className={cx(card, waited && partsAppear)}>
       <div className={head}>
         <div className={names} aria-live="polite">
           <h2 className={sectionTitle}>{monthName(month, todayIso)}</h2>
@@ -92,7 +95,7 @@ export function MonthCalendarLoading() {
       <table className={table} aria-hidden="true">
         <tbody>
           {Array.from({ length: 5 }, (_, w) => (
-            <tr key={w}>{WEEKDAYS.map((day) => <td key={day}><div className={slot}><span className={pulse} /></div></td>)}</tr>
+            <tr key={w}>{WEEKDAYS.map((day) => <td key={day}><div className={slot}><span className={cx(pulse, breathes)} /></div></td>)}</tr>
           ))}
         </tbody>
       </table>

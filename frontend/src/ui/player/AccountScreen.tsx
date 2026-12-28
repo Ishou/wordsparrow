@@ -1,12 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useRouteContext } from '@tanstack/react-router';
 import { Devices, EnvelopeSimple, GoogleLogo } from '@phosphor-icons/react';
-import { css } from 'styled-system/css';
+import { css, cx } from 'styled-system/css';
 import { Skeleton } from '@/design-system';
 import type { AuthClient, GetMeResult } from '@/application/auth';
 import { useAuth } from '@/ui/components/auth';
 import { useToast } from '@/ui/components/primitives';
 import { t } from '@/ui/i18n';
+import { useWaited } from '@/ui/lib/useWaited';
+import { appears } from '@/ui/page/pageStyles';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { EraseData } from './EraseData';
 import { GuestCard } from './PlayerCard';
@@ -35,14 +37,15 @@ function Account({ authClient }: { readonly authClient: AuthClient }) {
     return () => { cancelled = true; };
   }, [authClient, showToast]);
 
+  const waited = useWaited(!me);
   const google = me?.providers.some(({ provider }) => provider === 'google');
-  const waiting = (width: number) => <Skeleton tone="onCard" width={width} height={11} radius={6} />;
+  const known = (width: number, words: ReactNode) => (me ? <span className={cx(waited && appears)}>{words}</span> : <Skeleton tone="onCard" width={width} height={11} radius={6} />);
 
   return (
     <div className={side}>
       <Group title={t('v2.compte.group.connexion')}>
-        <SettingsRow icon={GoogleLogo} tone="ciel" label={t('v2.compte.google.label')} sub={!me ? waiting(90) : google ? t('v2.compte.google.connected') : t('v2.compte.google.disconnected')} />
-        <SettingsRow icon={EnvelopeSimple} tone="ciel" label={t('v2.compte.email.label')} sub={me ? <>{me.email ?? t('v2.compte.email.empty')}<br />{t('v2.compte.email.note')}</> : waiting(140)} />
+        <SettingsRow icon={GoogleLogo} tone="ciel" label={t('v2.compte.google.label')} sub={known(90, google ? t('v2.compte.google.connected') : t('v2.compte.google.disconnected'))} />
+        <SettingsRow icon={EnvelopeSimple} tone="ciel" label={t('v2.compte.email.label')} sub={known(140, <>{me?.email ?? t('v2.compte.email.empty')}<br />{t('v2.compte.email.note')}</>)} />
         <SettingsRow icon={Devices} tone="sable" label={t('v2.compte.logoutAll')} sub={t('v2.compte.logoutAll.sub')} onClick={() => void signOut(true)} chevron={false} />
       </Group>
       {progressSyncService ? <Group title={t('v2.compte.group.progression')}><SyncRow service={progressSyncService} /></Group> : null}

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { Puzzle } from '@/domain';
 import { AnnouncerProvider } from '@/ui/components/a11y/Announcer';
 import { PuzzleBoard, type PuzzleBoardHandle } from '@/ui/components/grid/PuzzleBoard';
-import { useGridNavigation } from '@/ui/components/grid/useGridNavigation';
+import { useGridNavigation, type GridNavigation } from '@/ui/components/grid/useGridNavigation';
 import { forgetAnimations, recordAnimations, type Played } from './fixtures/animations';
 
 const PUZZLE: Puzzle = {
@@ -16,12 +16,14 @@ const PUZZLE: Puzzle = {
 };
 const LOCKED: ReadonlySet<string> = new Set(['1,2']);
 
+const remote: { write?: GridNavigation['applyRemoteCellUpdate'] } = {};
 function Game() {
   const board = useRef<PuzzleBoardHandle>(null);
   const nav = useGridNavigation(PUZZLE, {
     onCellChange: (row, col, letter) => board.current?.wrote(row, col, letter),
     isCellValidated: (row, col) => LOCKED.has(`${row},${col}`),
   });
+  remote.write = nav.applyRemoteCellUpdate;
   return <PuzzleBoard ref={board} puzzle={PUZZLE} nav={nav} validatedPositions={LOCKED} entryAt={new Map()} />;
 }
 
@@ -74,7 +76,8 @@ describe('the grid answers the player', () => {
 
   it('does not move a cell for a letter written by someone else', () => {
     const played = open();
-    act(() => { input(0, 3).value = 'X'; });
+    act(() => remote.write!(0, 3, 'X'));
+    expect(input(0, 3).value).toBe('X');
     expect(played).toEqual([]);
   });
 

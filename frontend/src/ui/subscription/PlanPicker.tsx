@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { Check } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
-import { focusable } from '@/ui/home/homeStyles';
+import { focusable, sinks } from '@/ui/home/homeStyles';
 import { t, type MessageKey } from '@/ui/i18n';
 
 export type Cadence = 'mensuel' | 'annuel';
@@ -73,7 +73,7 @@ export function PlanPicker({ value, onChange }: { readonly value: Cadence; reado
             role="radio"
             aria-checked={on}
             tabIndex={index === activeIndex ? 0 : -1}
-            className={cx(option, on && chosen, focusable)}
+            className={cx(option, on && chosen, focusable, sinks)}
             onClick={() => onChange(plan.id)}
             onKeyDown={(event) => onKeyDown(event, index)}
           >
