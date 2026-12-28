@@ -256,7 +256,7 @@ describe('v2 /lobby/$lobbyId — in-game back does not relinquish (ADR-0098 §2)
   it('navigates home on the back arrow WITHOUT sending a leaveLobby frame', async () => {
     const getLobby = vi.fn().mockResolvedValue(inProgressLobby);
     const { router, stub } = renderLobbyRoute(getLobby);
-    const back = await screen.findByRole('button', { name: 'Quitter la partie' });
+    const back = await screen.findByRole('button', { name: 'Retour' });
     fireEvent.click(back);
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     // Navigating away must not relinquish ownership — only disconnect on unmount.
