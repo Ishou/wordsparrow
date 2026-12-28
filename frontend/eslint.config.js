@@ -41,6 +41,7 @@ export default tseslint.config(
       // globals (not jest-dom / vitest); skip the source-tree lint
       // rules to avoid false positives.
       'e2e/**',
+      'personas/**',
       'playwright.config.ts',
       'playwright-report/**',
       'test-results/**',
