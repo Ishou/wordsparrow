@@ -86,6 +86,7 @@ export const OtpCodeInput = forwardRef<HTMLDivElement, OtpCodeInputProps>(functi
       ref={ref}
       value={slots}
       type="numeric"
+      otp
       disabled={disabled}
       invalid={invalid}
       readOnly={readOnly}
