@@ -6,6 +6,8 @@ export interface Answer {
   readonly path: string;
   readonly status?: number;
   readonly body?: unknown;
+  /** Lets the mocked API answer as usual, that much later. */
+  readonly lateMs?: number;
   /** Never answers, to hold the page in its loading state. */
   readonly pending?: true;
   /** Answers in force once this one was given, e.g. a session that ends with a sign-out. */
@@ -29,6 +31,7 @@ export async function answerWith(page: Page, answers: ReadonlyArray<Answer>): Pr
         const use = (some: ReadonlyArray<Answer>) =>
           worker.use(...some.map((answer) => http[answer.method ?? 'get'](`*${answer.path}`, () => {
             if (answer.pending) return new Promise(() => {});
+            if (answer.lateMs) return new Promise((next) => setTimeout(next, answer.lateMs));
             if (answer.then) use(answer.then);
             const status = answer.status ?? 200;
             return new HttpResponse(status === 204 ? null : JSON.stringify(answer.body ?? {}), { status, headers: { 'content-type': status < 400 ? 'application/json' : 'application/problem+json' } });
