@@ -10,6 +10,7 @@ const home: KeptHome = {
   customs: [{ id: 'c-1', width: 11, height: 9, confirmWords: true, totalLetterCells: 60, createdAt: '2026-12-20T10:00:00Z' }],
   today: { iso: '2026-12-27', id: 'd-2', total: 20 },
   games: { width: 390, rows: [60, 80], seeAll: true },
+  playedTogether: true,
 };
 
 describe('localStorageHome', () => {
@@ -29,7 +30,7 @@ describe('localStorageHome', () => {
   });
 
   it('drops what it cannot read and keeps the rest', () => {
-    window.localStorage.setItem(KEY, JSON.stringify({ ...home, dailies: [...home.dailies, { id: 'x', date: 'demain' }], customs: 'none', today: { iso: 3 }, games: { rows: ['a'] } }));
+    window.localStorage.setItem(KEY, JSON.stringify({ ...home, dailies: [...home.dailies, { id: 'x', date: 'demain' }], customs: 'none', today: { iso: 3 }, games: { rows: ['a'] }, playedTogether: 'yes' }));
     expect(localStorageHome.load()).toEqual({ player: 'u-1', subscriber: true, dailies: home.dailies, customs: [] });
   });
 

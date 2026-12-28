@@ -3,6 +3,7 @@
 import { createRoute, useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LobbyClientError } from '@/application/game';
+import { forgetExpectedGame, rememberSharedGame } from '@/application/session/HomeMemory';
 import { MAX_PLAYERS, type Lobby, type LobbyId, type PlayerId, type Pseudonym } from '@/domain/game';
 import { useGoBack } from '@/ui/lib/useBackNavigation';
 import { createLoaderRetryPolicy } from '@/ui/lib/loaderRetryPolicy';
@@ -59,6 +60,7 @@ function V2LobbyPage() {
   const setPersistedPseudonym = ctx.setPseudonym;
   const lobbyJoinCodeStash = ctx.lobbyJoinCodeStash!;
   const lobbyClient = ctx.lobbyClient!;
+  const { homeMemory } = ctx;
   const navigate = useNavigate();
   const auth = useOptionalAuth();
   const [hostSignInOpen, setHostSignInOpen] = useState(false);
@@ -125,13 +127,20 @@ function V2LobbyPage() {
     [lobby.players, currentPlayerId, sessionId, localPseudonym],
   );
 
+  // The home lists a game once it has started.
+  const guestPlays = auth?.state.status === 'anon' && joinConfirmed && lobby.state !== 'WAITING';
+  useEffect(() => {
+    if (guestPlays && homeMemory) rememberSharedGame(homeMemory);
+  }, [guestPlays, homeMemory]);
+
   // Coop win cue on the live IN_PROGRESS→COMPLETED transition (the screen unmounts into Résultats).
   useCoopWinCue(lobby.state, ctx.soundPlayer);
 
   const handleLeave = useCallback(() => {
     actions.leave();
+    if (homeMemory) forgetExpectedGame(homeMemory);
     void navigate({ to: '/' });
-  }, [actions, navigate]);
+  }, [actions, homeMemory, navigate]);
 
   // ADR-0098 §2: navigating away from an in-progress game must NOT relinquish — just leave the view and let unmount `disconnect()` (grace, keeps ownership). Only an explicit Quitter relinquishes.
   const handleLeaveGame = useGoBack();
@@ -157,11 +166,6 @@ function V2LobbyPage() {
   }, [completedAt]);
   const secondsUntilRematch = useCountdownTicker(rematchSeed);
   const isHost = sessionId === lobby.ownerSessionId;
-
-  const handleHome = useCallback(() => {
-    actions.leave();
-    void navigate({ to: '/' });
-  }, [actions, navigate]);
 
   // ADR-0098 §6 / ADR-0083: claiming needs an account, so a guest is prompted to sign in first (mirrors the create-coop gate — playing stays open); a signed-in claim hits the endpoint and a 403/409 surfaces a toast.
   const handleClaim = useCallback(async () => {
@@ -258,7 +262,7 @@ function V2LobbyPage() {
         isHost={isHost}
         onRematchNow={actions.rematch}
         onCancelRematch={actions.returnToSalon}
-        onHome={handleHome}
+        onHome={handleLeave}
       />
     );
   }

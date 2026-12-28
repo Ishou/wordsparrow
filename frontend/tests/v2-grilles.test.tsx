@@ -13,6 +13,7 @@ import { TabsRoute as GrillesTabsRoute, Route as GrillesRoute, AFinirRoute as Gr
 import { longDateFr, monthOf } from '@/ui/v2/dailyCalendarModel';
 import { fullDay, monthName } from '@/ui/grids/gridsText';
 import { expectAxeClean } from '@/test/a11y';
+import { clearKeptHome, localStorageHome } from '@/infrastructure/session/localStorageHome';
 import { fakeProgressSync } from './fixtures/fakeProgressSync';
 
 const TODAY = new Date().toISOString().slice(0, 10);
@@ -138,6 +139,7 @@ function renderGrilles(opts: HarnessOptions = {}) {
       soloEntriesStore: soloStore,
       tourSeenStore: { get: () => true, set: () => {}, clear: () => {} },
       progressSyncService: opts.service,
+      homeMemory: localStorageHome,
       ...(withMultiplayer ? { lobbyClient, getSession } : {}),
     },
   });
@@ -392,6 +394,14 @@ describe('/grilles — à plusieurs', () => {
     const lobbyClient = { listMyLobbies: () => Promise.resolve([LOBBY]) } as unknown as LobbyClient;
     renderGrilles({ lobbyClient, initialEntry: '/grilles/multijoueur' });
     expect(await screen.findByRole('link', { name: GAME })).toBeTruthy();
+  });
+
+  it('tells the home that a guest has shared games', async () => {
+    const lobbyClient = { listMyLobbies: () => Promise.resolve([LOBBY]) } as unknown as LobbyClient;
+    renderGrilles({ lobbyClient, initialEntry: '/grilles/multijoueur' });
+    await screen.findByRole('link', { name: GAME });
+    expect(localStorageHome.load()?.playedTogether).toBe(true);
+    clearKeptHome();
   });
 
   it('uses the user-scoped list when authed and skips the session-scoped one (ADR-0066)', async () => {

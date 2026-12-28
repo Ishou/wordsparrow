@@ -8,6 +8,8 @@ import type {
   GameEvent,
   LobbyClient,
 } from '@/application/game';
+import type { HomeMemory } from '@/application/session/HomeMemory';
+import { clearKeptHome, localStorageHome } from '@/infrastructure/session/localStorageHome';
 import type { SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
 import type { AuthClient } from '@/application/auth/AuthClient';
 import { AuthProvider } from '@/ui/components/auth';
@@ -112,7 +114,7 @@ function makeStubGameClient(): GameClient {
 
 // A `/` home route sits alongside the lobby so the test can navigate away and back —
 // reproducing the resume flow (Accueil → « Reprendre ma partie » → /lobby/$id).
-function makeRouter(getLobby: LobbyClient['getLobby'], authClient: AuthClient = stubAuthClient) {
+function makeRouter(getLobby: LobbyClient['getLobby'], authClient: AuthClient = stubAuthClient, homeMemory?: HomeMemory) {
   const lobbyClient: LobbyClient = {
     createLobby: vi.fn().mockResolvedValue(waitingLobby),
     getLobby,
@@ -152,6 +154,7 @@ function makeRouter(getLobby: LobbyClient['getLobby'], authClient: AuthClient = 
       },
       soloEntriesStore: emptyStore,
       tourSeenStore: { get: () => true, set: () => {}, clear: () => {} },
+      homeMemory,
       lobbyClient,
       gameClient: makeStubGameClient(),
       getSession: () => ({ sessionId, pseudonym }),
@@ -273,5 +276,35 @@ describe('v2 /lobby/$lobbyId — claiming an ownerless game (ADR-0098 §6 / ADR-
     });
     await waitFor(() => expect(lobbyClient.claimOwnership).toHaveBeenCalledWith(lobbyId));
     expect(screen.queryByText('Connecte-toi pour créer une partie')).toBeNull();
+  });
+});
+
+describe('v2 /lobby/$lobbyId — what the home will know of a shared game', () => {
+  afterEach(clearKeptHome);
+
+  const enter = async (lobby: Lobby, authClient: AuthClient = stubAuthClient) => {
+    const { router } = makeRouter(async () => lobby, authClient, localStorageHome);
+    renderRouter(router, authClient);
+    await act(async () => { await goLobby(router); });
+  };
+
+  it('remembers that a guest played, and frees the place of a game they left', async () => {
+    await enter({ ...inProgressLobby, state: 'COMPLETED' });
+    await waitFor(() => expect(localStorageHome.load()).toMatchObject({ playedTogether: true, games: { rows: [expect.any(Number)] } }));
+    act(() => screen.getByRole('button', { name: 'Retour à l’accueil' }).click());
+    await screen.findByText('accueil');
+    expect(localStorageHome.load()).toMatchObject({ playedTogether: true, games: { rows: [] } });
+  });
+
+  it('keeps nothing for a game that has not started', async () => {
+    await enter(waitingLobby);
+    await screen.findByText(SALON_MARKER);
+    expect(localStorageHome.load()).toBeNull();
+  });
+
+  it('keeps nothing for an account, whose games follow it', async () => {
+    await enter(inProgressLobby, { ...stubAuthClient, whoami: async () => ({ userId: sessionId, displayName: 'Lapin 472', capabilities: [] }) });
+    await screen.findByRole('button', { name: 'Options de la grille' });
+    expect(localStorageHome.load()).toBeNull();
   });
 });

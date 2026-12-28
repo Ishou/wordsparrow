@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import type { AuthClient } from '@/application/auth';
 import { LobbyClientError, type LobbyClient, type LobbySummary } from '@/application/game';
+import { rememberSharedGame, type HomeMemory } from '@/application/session/HomeMemory';
 import type { LobbyId, Pseudonym, SessionId } from '@/domain/game';
 import { useAuth } from '@/ui/components/auth';
 import { useCanSubscribe } from '@/ui/components/billing';
@@ -17,6 +18,7 @@ export interface GamesDeps {
   readonly lobbyClient: LobbyClient;
   readonly getSession: () => { readonly sessionId: SessionId; readonly pseudonym: Pseudonym };
   readonly authClient?: AuthClient;
+  readonly homeMemory?: HomeMemory;
 }
 
 export interface Games {
@@ -43,7 +45,7 @@ const lastGames = new WeakMap<LobbyClient, GamesAnswer>();
 const NONE: ReadonlyArray<LobbySummary> = [];
 
 /** The player's multiplayer games, and what they can do with them. */
-export function useGames({ lobbyClient, getSession, authClient }: GamesDeps): Games {
+export function useGames({ lobbyClient, getSession, authClient, homeMemory }: GamesDeps): Games {
   const navigate = useNavigate();
   const { state: auth, status: authStatus } = useAuth();
   const player = auth.status === 'loading' ? null : auth.status === 'authed' ? auth.whoami.userId : getSession().sessionId;
@@ -74,12 +76,13 @@ export function useGames({ lobbyClient, getSession, authClient }: GamesDeps): Ga
       (found) => {
         const next = { player, list: found.map((game) => withOwnerSeated(game, pseudonym)) };
         lastGames.set(lobbyClient, next);
+        if (homeMemory && authStatus === 'anon' && found.length > 0) rememberSharedGame(homeMemory);
         if (!cancelled) setAnswer(next);
       },
       () => { if (!cancelled) setAnswer((shown) => (shown?.player === player ? shown : { player, list: NONE, failed: true })); },
     );
     return () => { cancelled = true; };
-  }, [lobbyClient, getSession, authStatus, player, pseudonym, asked]);
+  }, [lobbyClient, getSession, homeMemory, authStatus, player, pseudonym, asked]);
 
   const claim = useCallback((id: LobbyId) => {
     // Taking a game over needs an account (ADR-0083, ADR-0098).
