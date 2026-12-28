@@ -2,8 +2,8 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffec
 import { css, cx } from 'styled-system/css';
 
 export interface PanZoomHandle {
-  zoomIn: () => void;
-  zoomOut: () => void;
+  /** From the whole content to a close view of that point of it, or back. */
+  toggle: (x: number, y: number) => void;
 }
 
 export interface PanZoomProps {
@@ -20,6 +20,8 @@ export interface PanZoomProps {
   readonly padX?: number;
   // Soft vignette so bleeding edge cells dissolve into the field (fenêtré).
   readonly edgeFade?: boolean;
+  /** Told when all the content comes into view, or no longer is. */
+  readonly onWholeChange?: (whole: boolean) => void;
   readonly className?: string;
   readonly children: ReactNode;
 }
@@ -40,14 +42,17 @@ const fade = css({ position: 'absolute', inset: 0, pointerEvents: 'none', border
 const EDGE_FADE_PX = 18;
 
 const TAP_SLOP = 6;
-const STEP = 1.25;
+// The close view: comfortable to read, and always clearly closer than the whole.
+const CLOSE_SCALE = 0.77;
+const CLOSER = 1.6;
+const ALMOST_WHOLE = 1.02;
 // Exponential in normalized scroll distance so mouse notch ≈ trackpad swipe; higher = faster.
 const WHEEL_ZOOM_K = 0.003;
 const WHEEL_ZOOM_MAX = 0.3; // cap one event at ~±30% so a fast flick can't jump
 const PINCH_ZOOM_BOOST = 6; // ctrlKey wheel = trackpad pinch; its deltas are tiny
 
 export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
-  { contentWidth, contentHeight, minScale = 0.5, maxScale = 3, fit = 'contain', overscan = 1.08, padTop = 0, padBottom = 0, padX = 0, edgeFade = false, className, children },
+  { contentWidth, contentHeight, minScale = 0.5, maxScale = 3, fit = 'contain', overscan = 1.08, padTop = 0, padBottom = 0, padX = 0, edgeFade = false, onWholeChange, className, children },
   ref,
 ) {
   const vpRef = useRef<HTMLDivElement>(null);
@@ -142,6 +147,16 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
   // The whole-board fit IS the unzoom floor (interface: "fit scale becomes the zoom floor"); a higher minScale would cram the board past the clear band on small viewports.
   const lowerBound = useCallback(() => containScale(), [containScale]);
 
+  const whole = useRef(true);
+  const onWholeChangeRef = useRef(onWholeChange);
+  onWholeChangeRef.current = onWholeChange;
+  const noteWhole = useCallback(() => {
+    const now = scale.current <= lowerBound() * ALMOST_WHOLE;
+    if (now === whole.current) return;
+    whole.current = now;
+    onWholeChangeRef.current?.(now);
+  }, [lowerBound]);
+
   const clamp = useCallback(() => {
     const vp = vpRef.current;
     if (!vp) return;
@@ -167,8 +182,9 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
       scale.current = s;
       clamp();
       apply();
+      noteWhole();
     },
-    [apply, clamp, lowerBound, maxScale],
+    [apply, clamp, lowerBound, maxScale, noteWhole],
   );
 
   // Layout effect so the initial fit transform is applied before the browser paints (no unfitted flash).
@@ -192,16 +208,18 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
     }
     clamp();
     apply();
+    noteWhole();
     if (!vp || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(() => {
       // Keep the user's zoom on resize; only nudge it back above the floor.
       if (scale.current < lowerBound()) scale.current = lowerBound();
       clamp();
       apply();
+      noteWhole();
     });
     ro.observe(vp);
     return () => ro.disconnect();
-  }, [apply, clamp, contentWidth, contentHeight, fitScale, fit, overscan, lowerBound]);
+  }, [apply, clamp, contentWidth, contentHeight, fitScale, fit, overscan, lowerBound, noteWhole]);
 
   // Wheel must be a non-passive native listener so preventDefault stops page scroll.
   useEffect(() => {
@@ -228,20 +246,22 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
   useImperativeHandle(
     ref,
     () => ({
-      zoomIn: () => {
+      toggle: (x, y) => {
         const vp = vpRef.current;
         if (!vp) return;
         interacted.current = true;
-        zoomTo(scale.current * STEP, vp.clientWidth / 2, vp.clientHeight / 2);
-      },
-      zoomOut: () => {
-        const vp = vpRef.current;
-        if (!vp) return;
-        interacted.current = true;
-        zoomTo(scale.current / STEP, vp.clientWidth / 2, vp.clientHeight / 2);
+        if (!whole.current) {
+          zoomTo(lowerBound(), 0, 0);
+          return;
+        }
+        zoomTo(Math.max(CLOSE_SCALE, lowerBound() * CLOSER), 0, 0);
+        tx.current = vp.clientWidth / 2 - x * scale.current;
+        ty.current = vp.clientHeight / 2 - y * scale.current;
+        clamp();
+        apply();
       },
     }),
-    [zoomTo],
+    [apply, clamp, lowerBound, zoomTo],
   );
 
   // Capture only after a drag starts, so a tap's click still reaches the cell.

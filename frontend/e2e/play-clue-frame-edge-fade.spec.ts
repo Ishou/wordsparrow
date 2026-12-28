@@ -23,7 +23,7 @@ test.describe('/play clue auto-frame', () => {
     await gotoPlay(page);
 
     // Tab the clue rail forward until the active clue is "Unite informatique".
-    const next = page.getByRole('button', { name: 'Indice suivant' });
+    const next = page.getByRole('button', { name: 'Définition suivante' });
     let reached = false;
     for (let i = 0; i < 60; i++) {
       if ((await activeClue(page)) === 'Unite informatique') { reached = true; break; }

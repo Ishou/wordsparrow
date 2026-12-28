@@ -8,18 +8,16 @@ import type { SoundPlayer } from '@/application/session/SoundPlayer';
 import type { SoundStore } from '@/application/session/SoundStore';
 import type { SkipFilledStore } from '@/application/session/SkipFilledStore';
 import type { SurveyClient } from '@/application/survey';
-import { ClueRail } from '@/design-system';
 import { t } from '@/ui/i18n';
-import { AppShell } from '@/ui/v2/AppShell';
 import { useGridNavigation } from '@/ui/components/grid/useGridNavigation';
 import { orderClues } from '@/ui/components/grid/orderClues';
-import { CELL, GAP, BOARD_BOTTOM_GAP, posKey } from '@/ui/components/grid/playLayout';
+import { CELL, GAP, posKey } from '@/ui/components/grid/playLayout';
 import { PuzzleBoard, type PuzzleBoardHandle } from '@/ui/components/grid/PuzzleBoard';
 import { useAdvanceOnValidation } from '@/ui/components/grid/useAdvanceOnValidation';
-import { ReportClueSheet } from '@/ui/components/grid/ReportClueSheet';
 import { Keyboard } from '@/ui/play/Keyboard';
 import { useGridSounds } from '@/ui/play/useGridSounds';
-import { PlayHeader } from '@/ui/play/PlayHeader';
+import { clueCard } from '@/ui/play/clueCardModel';
+import { PlayLayout } from '@/ui/play/PlayLayout';
 import { playingWith } from '@/ui/grids/gamesModel';
 import { percent } from '@/ui/home/homeModel';
 import { usePresenceState } from '@/ui/components/grid/usePresenceState';
@@ -33,15 +31,12 @@ import { useIsDesktop } from '@/ui/lib/useIsDesktop';
 // ADR-0072 v2 co-op IN_PROGRESS screen: shared grid + presence + timer + roster, wired like prod InGameView.
 
 const GUTTER = '14px';
-// Computers align the players with the contained board under the header.
-const roster = css({ position: 'relative', zIndex: 3, padding: `8px ${GUTTER} 0`, lg: { width: '100%', maxWidth: '760px', marginInline: 'auto', paddingTop: 0 } });
 // ADR-0098 §6: claim affordance for an ownerless game, non-invasive banner.
-const claimBanner = css({ position: 'absolute', top: '64px', left: 0, right: 0, zIndex: 5, display: 'flex', justifyContent: 'center', paddingInline: GUTTER, lg: { position: 'static', paddingTop: '8px' } });
+const claimBanner = css({ position: 'absolute', top: '64px', left: 0, right: 0, zIndex: 5, display: 'flex', justifyContent: 'center', paddingInline: GUTTER, lg: { top: '14px' } });
 const claimPill = css({ display: 'inline-flex', alignItems: 'center', gap: '10px', bg: 'ws.card', border: '0.5px solid token(colors.ws.glassBorder)', borderRadius: '999px', padding: '6px 8px 6px 14px', boxShadow: '0 2px 12px rgba(33,75,64,0.16)', fontFamily: 'wsUi', fontSize: '13px', fontWeight: 'bold', color: 'ws.jadeInk' });
 const claimBtn = css({ display: 'inline-flex', alignItems: 'center', gap: '6px', border: 'none', borderRadius: '999px', bg: 'ws.jadeInk', color: 'ws.onJadeInk', fontFamily: 'wsUi', fontWeight: 'black', fontSize: '13px', padding: '7px 14px', cursor: 'pointer', _disabled: { opacity: 0.6, cursor: 'default' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' } });
-const viewportFill = css({ flex: '1', minHeight: 0, lg: { width: '100%' } });
-
-const bottomBar = css({ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 4, display: 'flex', flexDirection: 'column', gap: '10px', padding: `8px ${GUTTER} 14px`, md: { alignItems: 'center', '& > *': { width: '100%', maxWidth: '520px' } }, lg: { position: 'static', paddingBottom: '24px' } });
+// On a computer the arrows and shadows of the last cells need a little room past the page's margin.
+const viewportFill = css({ flex: '1', minHeight: 0, minWidth: 0, '@media (min-width: 1024px) and (pointer: fine)': { marginInline: '-8px' } });
 
 export interface LiveCoopScreenProps {
   readonly puzzle: Puzzle;
@@ -98,19 +93,8 @@ export function LiveCoopScreen({
   surveyClient,
 }: LiveCoopScreenProps) {
   const boardRef = useRef<PuzzleBoardHandle>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
-  const [bottomInset, setBottomInset] = useState(220);
-  useEffect(() => {
-    const el = bottomRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => setBottomInset(el.offsetHeight));
-    setBottomInset(el.offsetHeight);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
   const isDesktop = useIsDesktop();
-  const [reporting, setReporting] = useState(false);
+  const [whole, setWhole] = useState(true);
 
   const entryAt = useMemo(() => {
     const m = new Map<string, string>();
@@ -283,101 +267,71 @@ export function LiveCoopScreen({
   );
 
   return (
-    <AppShell
-      variant="overlay"
-      topBar={
-        <>
-          <PlayHeader
-            title={playingWith(players.filter((p) => p.playerId !== currentPlayerId).map((p) => p.pseudonym))}
-            progress={percent(validatedPositions.size, letterCount)}
-            time={<LiveTimer startedAt={startedAt} frozenAtMs={frozenAtMs} />}
-            onBack={onLeave}
-            onInvite={onInvite}
-            soundStore={soundStore}
-            onReport={surveyClient && displayClue ? () => setReporting(true) : undefined}
-          />
-          <div className={roster}>
-            <PlayerStrip
-              players={players}
-              currentPlayerId={currentPlayerId}
-              typingSessionIds={typingSessionIds}
-              idleSessionIds={idleSessionIds}
-              disconnectingSessionIds={disconnectingSessionIds}
-              scoresByPlayerId={scoresByPlayerId}
-            />
+    <PlayLayout
+      title={playingWith(players.filter((p) => p.playerId !== currentPlayerId).map((p) => p.pseudonym))}
+      progress={percent(validatedPositions.size, letterCount)}
+      time={<LiveTimer startedAt={startedAt} frozenAtMs={frozenAtMs} />}
+      onBack={onLeave}
+      onInvite={onInvite}
+      soundStore={soundStore}
+      report={{ client: surveyClient, surface: 'multiplayer', puzzleId: puzzle.id }}
+      clue={displayClue ? clueCard(displayClue, nav, () => nav.cycleClue(-1), () => nav.cycleClue(1)) : undefined}
+      zoom={{ whole, onToggle: () => displayClue && boardRef.current?.toggleZoom(nav.localCursor?.position ?? displayClue.cells[0]) }}
+      players={
+        <PlayerStrip
+          players={players}
+          currentPlayerId={currentPlayerId}
+          typingSessionIds={typingSessionIds}
+          idleSessionIds={idleSessionIds}
+          disconnectingSessionIds={disconnectingSessionIds}
+          scoresByPlayerId={scoresByPlayerId}
+        />
+      }
+      keys={isCompleted ? null : <Keyboard onLetter={(l) => nav.enterLetter(l)} onBackspace={() => nav.eraseLetter()} />}
+      over={
+        onClaim && isOwnerless ? (
+          <div className={claimBanner}>
+            <span className={claimPill}>
+              {t('v2.multiplayer.coop.ownerless')}
+              <button type="button" className={claimBtn} onClick={handleClaim} disabled={claiming} aria-busy={claiming || undefined}>
+                {claiming ? t('v2.multiplayer.coop.claiming') : t('v2.multiplayer.coop.claim')}
+              </button>
+            </span>
           </div>
-        </>
+        ) : null
       }
-      bottomBar={
-        <div className={bottomBar} ref={bottomRef}>
-          {displayClue ? (
-            <ClueRail
-              direction={displayClue.across ? 'horizontal' : 'vertical'}
-              directionLabel={t(displayClue.across ? 'clueRail.direction.horizontal' : 'clueRail.direction.vertical')}
-              clue={displayClue.text}
-              letterCount={displayClue.cells.length}
-              letterCountLabel={t('clueRail.letterCount', { count: displayClue.cells.length })}
-              index={displayOrdinal + 1}
-              total={orderedClues.length}
-              groupLabel={t('clueRail.aria.group')}
-              counterLabel={t('clueRail.aria.counter', { index: displayOrdinal + 1, total: orderedClues.length })}
-              prevLabel={t('clueRail.aria.prev')}
-              nextLabel={t('clueRail.aria.next')}
-              zoomInLabel={t('clueRail.aria.zoomIn')}
-              zoomOutLabel={t('clueRail.aria.zoomOut')}
-              onPrev={() => nav.cycleClue(-1)}
-              onNext={() => nav.cycleClue(1)}
-              onZoomIn={() => boardRef.current?.panZoom?.zoomIn()}
-              onZoomOut={() => boardRef.current?.panZoom?.zoomOut()}
+      board={
+        <PuzzleBoard
+          ref={boardRef}
+          puzzle={puzzle}
+          nav={nav}
+          validatedPositions={validatedPositions}
+          seatAt={seatAt}
+          validatingPositions={validating}
+          rejectingPositions={rejecting}
+          entryAt={entryAt}
+          className={viewportFill}
+          padTop={isDesktop ? 6 : 10}
+          padBottom={isDesktop ? 6 : 14}
+          padX={isDesktop ? 8 : 14}
+          onWholeChange={setWhole}
+          edgeFade
+          onKeyDown={handleKeyDown}
+          onBeatComplete={advance.onBeatComplete}
+          overlay={
+            <CoopPresenceLayer
+              puzzle={puzzle}
+              subscribeToRemotePresence={subscribeToRemotePresence}
+              currentSessionId={sessionId}
+              playersBySessionId={playersBySessionId}
+              validatedPositions={validatedPositions}
+              typingSessionIds={typingSessionIds}
+              cellSize={CELL}
+              gap={GAP}
             />
-          ) : null}
-          {!isCompleted ? (
-            <Keyboard onLetter={(l) => nav.enterLetter(l)} onBackspace={() => nav.eraseLetter()} />
-          ) : null}
-        </div>
+          }
+        />
       }
-    >
-      {surveyClient && displayClue ? <ReportClueSheet open={reporting} onOpenChange={setReporting} surveyClient={surveyClient} surface="multiplayer" clueText={displayClue.text} puzzleId={puzzle.id} /> : null}
-      {onClaim && isOwnerless ? (
-        <div className={claimBanner}>
-          <span className={claimPill}>
-            {t('v2.multiplayer.coop.ownerless')}
-            <button type="button" className={claimBtn} onClick={handleClaim} disabled={claiming} aria-busy={claiming || undefined}>
-              {claiming ? t('v2.multiplayer.coop.claiming') : t('v2.multiplayer.coop.claim')}
-            </button>
-          </span>
-        </div>
-      ) : null}
-
-      <PuzzleBoard
-        ref={boardRef}
-        puzzle={puzzle}
-        nav={nav}
-        validatedPositions={validatedPositions}
-        seatAt={seatAt}
-        validatingPositions={validating}
-        rejectingPositions={rejecting}
-        entryAt={entryAt}
-        className={viewportFill}
-        padTop={isDesktop ? 12 : 10}
-        padBottom={isDesktop ? 12 : bottomInset + BOARD_BOTTOM_GAP}
-        padX={14}
-        edgeFade
-        onKeyDown={handleKeyDown}
-        onBeatComplete={advance.onBeatComplete}
-        overlay={
-          <CoopPresenceLayer
-            puzzle={puzzle}
-            subscribeToRemotePresence={subscribeToRemotePresence}
-            currentSessionId={sessionId}
-            playersBySessionId={playersBySessionId}
-            validatedPositions={validatedPositions}
-            typingSessionIds={typingSessionIds}
-            cellSize={CELL}
-            gap={GAP}
-          />
-        }
-      />
-    </AppShell>
+    />
   );
 }

@@ -11,24 +11,21 @@ import type { SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
 import type { SoundPlayer } from '@/application/session/SoundPlayer';
 import type { SoundStore } from '@/application/session/SoundStore';
 import type { SkipFilledStore } from '@/application/session/SkipFilledStore';
-import { Button, ClueRail } from '@/design-system';
+import { Button } from '@/design-system';
 import { t } from '@/ui/i18n';
-import { AppShell } from '@/ui/v2/AppShell';
 import { useGridNavigation, type Direction } from '@/ui/components/grid/useGridNavigation';
 import { orderClues } from '@/ui/components/grid/orderClues';
-import { BOARD_BOTTOM_GAP, posKey } from '@/ui/components/grid/playLayout';
+import { posKey } from '@/ui/components/grid/playLayout';
 import { PuzzleBoard, type PuzzleBoardHandle } from '@/ui/components/grid/PuzzleBoard';
 import { useAdvanceOnValidation, inputAt } from '@/ui/components/grid/useAdvanceOnValidation';
-import { ReportClueSheet } from '@/ui/components/grid/ReportClueSheet';
 import { Keyboard } from './Keyboard';
 import { useTouchPrimary, useResumeBlurOnPwa } from '@/ui/components/keyboard';
 import { usePuzzleValidation } from '@/ui/components/grid/usePuzzleValidation';
 import { useHintRequest } from '@/ui/components/grid/useHintRequest';
 import { useGridVerification } from '@/ui/components/grid/useGridVerification';
 import { ACTIVE_ASSIST_MODE } from '@/ui/components/grid/assistMode';
-import { AssistCooldown, formatMmSs } from '@/ui/components/grid/AssistCooldown';
+import { formatMmSs } from '@/ui/components/grid/AssistCooldown';
 import { useAssistGate } from '@/ui/components/auth';
-import { InfoPopover } from '@/ui/components/primitives/InfoPopover';
 import { useSubscriber } from '@/ui/components/billing';
 import { dayMonthFr, isoUtcDate } from '@/ui/v2/dailyCalendarModel';
 import { WinScreen } from './WinScreen';
@@ -37,42 +34,17 @@ import { useNextDaily } from './useNextDaily';
 import { useWordConfirmation } from './useWordConfirmation';
 import { useSoloGridAnalytics } from './useSoloGridAnalytics';
 import { useGridSounds } from './useGridSounds';
-import { PlayHeader } from './PlayHeader';
+import { AssistButton } from './AssistButton';
+import { clueCard } from './clueCardModel';
+import { PlayLayout } from './PlayLayout';
 import { TimeLabel } from './TimeLabel';
 import { formatClock } from '@/ui/lib/formatClock';
 import { useGoBack } from '@/ui/lib/useBackNavigation';
 import { useIsDesktop } from '@/ui/lib/useIsDesktop';
 import { dayTitle, percent } from '@/ui/home/homeModel';
 
-const GUTTER = '14px';
-const viewportFill = css({ flex: '1', minHeight: 0, lg: { width: '100%' } });
-
-// Overlay bar (padBottom drives focus-reveal); mobile keeps no top-pad so the board bleeds under it. Desktop flows as the bottom row with an 8px gutter above the clue rail.
-const bottomBar = css({ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 3, display: 'flex', flexDirection: 'column', gap: '10px', padding: `0 ${GUTTER} 14px`, md: { alignItems: 'center', '& > *': { width: '100%', maxWidth: '520px' } }, lg: { position: 'static', paddingTop: '8px', paddingBottom: '24px' } });
-// Compact hint chip, lives in the ClueRail label row (replacing the counter).
-const hintBtn = css({
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: '5px',
-  padding: '3px 9px',
-  borderRadius: '999px',
-  border: 'none',
-  fontFamily: 'wsUi',
-  fontWeight: 'bold',
-  fontSize: '12px',
-  color: 'ws.jadeInk',
-  bg: '#F2EDDC',
-  _dark: { bg: 'ws.surfaceSoft' },
-  cursor: 'pointer',
-  '&[aria-disabled=true]': { opacity: 0.45, cursor: 'not-allowed' },
-  _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' },
-});
-const hintBulb = css({ color: 'ws.or' });
-// Keeps the cooldown ring snug against the hint chip in the ClueRail trailing slot.
-const hintTrailing = css({ display: 'inline-flex', alignItems: 'center', gap: '7px' });
-const railWrap = css({ position: 'relative' });
-// Out of flow so a message never resizes the board; it straddles the rail's top edge, over the board gap and the rail's own padding.
-const messages = css({ position: 'absolute', left: 0, right: 0, bottom: 'calc(100% - 12px)', zIndex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', pointerEvents: 'none' });
+// On a computer the arrows and shadows of the last cells need a little room past the page's margin.
+const viewportFill = css({ flex: '1', minHeight: 0, minWidth: 0, '@media (min-width: 1024px) and (pointer: fine)': { marginInline: '-8px' } });
 const message = css({
   textAlign: 'center',
   padding: '3px 12px',
@@ -120,20 +92,8 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   const touchPrimary = useTouchPrimary();
   // Pre-emptive blur on hide so reopening the PWA doesn't re-pop the OS keyboard (inputMode="none" is ignored on resume).
   useResumeBlurOnPwa(touchPrimary);
-  // Measured height of the overlay bottom bar — PanZoom reserves it so the focused cell stays above.
-  const bottomRef = useRef<HTMLDivElement>(null);
-  const [bottomInset, setBottomInset] = useState(280);
-  useEffect(() => {
-    const el = bottomRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => setBottomInset(el.offsetHeight));
-    setBottomInset(el.offsetHeight);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
   const isDesktop = useIsDesktop();
-  const [reporting, setReporting] = useState(false);
+  const [whole, setWhole] = useState(true);
 
   // Persisted letters: seed the uncontrolled inputs and the auto-validation rehydration.
   const initialEntries = useMemo(() => soloEntriesStore.load(puzzle.id), [soloEntriesStore, puzzle.id]);
@@ -493,162 +453,114 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
     };
   }, [soloEntriesStore, puzzle.id, won]);
 
-  return (
-    <AppShell
-      variant="overlay"
-      topBar={<PlayHeader title={title} progress={progress} time={<TimeLabel label={timeLabel} />} onBack={goBack} soundStore={soundStore} onReport={surveyClient && displayClue ? () => setReporting(true) : undefined} />}
-      bottomBar={
-        <div className={bottomBar} ref={bottomRef}>
-          <div className={railWrap}>
-            <div className={messages}>
-              {!won && ACTIVE_ASSIST_MODE === 'hint' && hint.errorMessage ? (
-                <p className={cx(message, messageError)} role="alert">
-                  {hint.errorMessage}
-                </p>
-              ) : null}
-              {!won && ACTIVE_ASSIST_MODE === 'verify' && verification.errorMessage ? (
-                <p className={cx(message, messageError)} role="alert">
-                  {verification.errorMessage}
-                </p>
-              ) : null}
-              {!won && validation.failMessage ? (
-                <p className={cx(message, messageInfo)} role="status" aria-live="polite">
-                  {validation.failMessage}
-                </p>
-              ) : null}
-            </div>
-            {displayClue ? (
-              <ClueRail
-                direction={displayClue.across ? 'horizontal' : 'vertical'}
-                directionLabel={t(displayClue.across ? 'clueRail.direction.horizontal' : 'clueRail.direction.vertical')}
-                clue={displayClue.text}
-                letterCount={displayClue.cells.length}
-                letterCountLabel={t('clueRail.letterCount', { count: displayClue.cells.length })}
-                index={displayOrdinal + 1}
-                total={orderedClues.length}
-                groupLabel={t('clueRail.aria.group')}
-                counterLabel={t('clueRail.aria.counter', { index: displayOrdinal + 1, total: orderedClues.length })}
-                prevLabel={t('clueRail.aria.prev')}
-                nextLabel={t('clueRail.aria.next')}
-                zoomInLabel={t('clueRail.aria.zoomIn')}
-                zoomOutLabel={t('clueRail.aria.zoomOut')}
-                onPrev={() => stepClue(-1)}
-                onNext={() => stepClue(1)}
-                onZoomIn={() => boardRef.current?.panZoom?.zoomIn()}
-                onZoomOut={() => boardRef.current?.panZoom?.zoomOut()}
-                trailing={
-                  won ? undefined : ACTIVE_ASSIST_MODE === 'verify' ? (
-                    <span className={hintTrailing}>
-                      <InfoPopover
-                        info={assistGate ? assistGate.title : t('play.verify.info')}
-                        onActivate={requestVerify}
-                        disabled={
-                          assistGate != null ||
-                          verification.pending ||
-                          validation.pending ||
-                          (verification.secondsUntilNextVerify ?? 0) > 0
-                        }
-                      >
-                        <button type="button" className={hintBtn} data-tour="assist">
-                          <MagnifyingGlass aria-hidden="true" weight="bold" className={hintBulb} />
-                          {t('play.verify.label')}
-                        </button>
-                      </InfoPopover>
-                      <AssistCooldown
-                        visible={verification.secondsUntilNextVerify !== null}
-                        secondsRemaining={verification.secondsUntilNextVerify}
-                        intervalSeconds={1800}
-                        label={t('grid.verify.cooldown.label', {
-                          time: formatMmSs(verification.secondsUntilNextVerify ?? 0),
-                        })}
-                        availableAnnouncement={t('grid.verify.cooldown.available')}
-                      />
-                    </span>
-                  ) : ACTIVE_ASSIST_MODE === 'hint' ? (
-                    <span className={hintTrailing}>
-                      <InfoPopover
-                        info={assistGate ? assistGate.title : t('play.hint.info')}
-                        onActivate={requestHint}
-                        disabled={
-                          assistGate != null ||
-                          hint.pending ||
-                          validation.pending ||
-                          (hint.exhausted && (hint.secondsUntilNextHint ?? 0) > 0)
-                        }
-                      >
-                        <button
-                          type="button"
-                          className={hintBtn}
-                          data-tour="assist"
-                          aria-label={t('play.hint.aria.remaining', { remaining: hint.hintsRemaining })}
-                        >
-                          <Lightbulb aria-hidden="true" weight="fill" className={hintBulb} />
-                          {t('play.hint.label', { remaining: hint.hintsRemaining })}
-                        </button>
-                      </InfoPopover>
-                      <AssistCooldown
-                        visible={hint.hintsRemaining < puzzle.hintsAllowed && hint.secondsUntilNextHint !== null}
-                        secondsRemaining={hint.secondsUntilNextHint}
-                        intervalSeconds={600}
-                        label={`+1 dans ${formatMmSs(hint.secondsUntilNextHint ?? 0)}`}
-                        availableAnnouncement="Un indice est de nouveau disponible."
-                        progressAnnouncement={`Régénération d’un indice en cours, ${hint.hintsRemaining} sur ${puzzle.hintsAllowed}.`}
-                      />
-                    </span>
-                  ) : null
-                }
-              />
-            ) : null}
-          </div>
-          {won ? (
-            <Button variant="secondary" className={resultsBtn} onClick={() => { setWonLive(true); setWinDismissed(false); }}>
-              <Trophy aria-hidden="true" weight="fill" />
-              {t('play.results.cta')}
-            </Button>
-          ) : (
-            <Keyboard onLetter={(l) => nav.enterLetter(l)} onBackspace={playBackspace} />
-          )}
-        </div>
-      }
-    >
-      {surveyClient && displayClue ? <ReportClueSheet open={reporting} onOpenChange={setReporting} surveyClient={surveyClient} surface={reportSurface} clueText={displayClue.text} puzzleId={puzzle.id} /> : null}
-      <PuzzleBoard
-        ref={boardRef}
-        puzzle={puzzle}
-        nav={nav}
-        validatedPositions={validatedPositions}
-        validatingPositions={confirmation.validatingPositions}
-        rejectingPositions={rejectingPositions}
-        entryAt={entryAt}
-        solvedDefCells={solvedDefCells}
-        className={viewportFill}
-        padTop={isDesktop ? 18 : 14}
-        padBottom={isDesktop ? 12 : bottomInset + BOARD_BOTTOM_GAP}
-        padX={isDesktop ? 24 : 14}
-        edgeFade
-        onKeyDown={handleKeyDown}
-        celebrateGuard={() => userActedRef.current}
-        onBeatComplete={advance.onBeatComplete}
-      />
+  const secondsToVerify = verification.secondsUntilNextVerify;
+  const assist = won ? null : ACTIVE_ASSIST_MODE === 'verify' ? (
+    <AssistButton
+      icon={<MagnifyingGlass size={18} weight="bold" aria-hidden="true" />}
+      label={t(isDesktop ? 'play.verify.label.wide' : 'play.verify.label')}
+      info={assistGate ? assistGate.title : t('play.verify.info')}
+      onActivate={requestVerify}
+      disabled={assistGate != null || verification.pending || validation.pending}
+      cooling={(secondsToVerify ?? 0) > 0}
+      cooldown={{
+        visible: secondsToVerify !== null,
+        secondsRemaining: secondsToVerify,
+        intervalSeconds: 1800,
+        label: t('grid.verify.cooldown.label', { time: formatMmSs(secondsToVerify ?? 0) }),
+        availableAnnouncement: t('grid.verify.cooldown.available'),
+      }}
+    />
+  ) : ACTIVE_ASSIST_MODE === 'hint' ? (
+    <AssistButton
+      icon={<Lightbulb size={18} weight="fill" aria-hidden="true" />}
+      label={t('play.hint.label', { remaining: hint.hintsRemaining })}
+      ariaLabel={t('play.hint.aria.remaining', { remaining: hint.hintsRemaining })}
+      info={assistGate ? assistGate.title : t('play.hint.info')}
+      onActivate={requestHint}
+      disabled={assistGate != null || hint.pending || validation.pending}
+      cooling={hint.exhausted && (hint.secondsUntilNextHint ?? 0) > 0}
+      cooldown={{
+        visible: hint.hintsRemaining < puzzle.hintsAllowed && hint.secondsUntilNextHint !== null,
+        secondsRemaining: hint.secondsUntilNextHint,
+        intervalSeconds: 600,
+        label: `+1 dans ${formatMmSs(hint.secondsUntilNextHint ?? 0)}`,
+        availableAnnouncement: 'Un indice est de nouveau disponible.',
+        progressAnnouncement: `Régénération d’un indice en cours, ${hint.hintsRemaining} sur ${puzzle.hintsAllowed}.`,
+      }}
+    />
+  ) : null;
+  const assistError = ACTIVE_ASSIST_MODE === 'hint' ? hint.errorMessage : verification.errorMessage;
 
-      {wonLive && !winDismissed ? (
-        <WinScreen
-          time={timeLabel}
-          nextLabel={puzzle.custom ? t('play.win.newCustom') : nextDate === undefined ? t('play.win.browse') : t('play.win.next', { date: dayMonthFr(nextDate) })}
-          onNext={handleNext}
-          share={
-            daily.date === null
-              ? undefined
-              : {
-                  url: `${window.location.origin}/play?date=${daily.date}`,
-                  text: t('play.win.share.text', { date: dayMonthFr(daily.date), time: timeLabel }),
-                }
-          }
-          showTomorrow={!puzzle.custom}
-          onReplay={handleReplay}
-          onDismiss={() => setWinDismissed(true)}
+  return (
+    <PlayLayout
+      title={title}
+      progress={progress}
+      time={<TimeLabel label={timeLabel} />}
+      onBack={goBack}
+      soundStore={soundStore}
+      report={{ client: surveyClient, surface: reportSurface, puzzleId: puzzle.id }}
+      clue={displayClue ? clueCard(displayClue, nav, () => stepClue(-1), () => stepClue(1)) : undefined}
+      assist={assist}
+      zoom={{ whole, onToggle: () => displayClue && boardRef.current?.toggleZoom(nav.localCursor?.position ?? displayClue.cells[0]) }}
+      messages={
+        won ? null : (
+          <>
+            {assistError ? <p className={cx(message, messageError)} role="alert">{assistError}</p> : null}
+            {validation.failMessage ? <p className={cx(message, messageInfo)} role="status" aria-live="polite">{validation.failMessage}</p> : null}
+          </>
+        )
+      }
+      keys={
+        won ? (
+          <Button variant="secondary" className={resultsBtn} onClick={() => { setWonLive(true); setWinDismissed(false); }}>
+            <Trophy aria-hidden="true" weight="fill" />
+            {t('play.results.cta')}
+          </Button>
+        ) : (
+          <Keyboard onLetter={(l) => nav.enterLetter(l)} onBackspace={playBackspace} />
+        )
+      }
+      board={
+        <PuzzleBoard
+          ref={boardRef}
+          puzzle={puzzle}
+          nav={nav}
+          validatedPositions={validatedPositions}
+          validatingPositions={confirmation.validatingPositions}
+          rejectingPositions={rejectingPositions}
+          entryAt={entryAt}
+          solvedDefCells={solvedDefCells}
+          className={viewportFill}
+          padTop={isDesktop ? 6 : 14}
+          padBottom={isDesktop ? 6 : 14}
+          padX={isDesktop ? 8 : 14}
+          onWholeChange={setWhole}
+          edgeFade
+          onKeyDown={handleKeyDown}
+          celebrateGuard={() => userActedRef.current}
+          onBeatComplete={advance.onBeatComplete}
         />
-      ) : null}
-    </AppShell>
+      }
+      over={
+        wonLive && !winDismissed ? (
+          <WinScreen
+            time={timeLabel}
+            nextLabel={puzzle.custom ? t('play.win.newCustom') : nextDate === undefined ? t('play.win.browse') : t('play.win.next', { date: dayMonthFr(nextDate) })}
+            onNext={handleNext}
+            share={
+              daily.date === null
+                ? undefined
+                : {
+                    url: `${window.location.origin}/play?date=${daily.date}`,
+                    text: t('play.win.share.text', { date: dayMonthFr(daily.date), time: timeLabel }),
+                  }
+            }
+            showTomorrow={!puzzle.custom}
+            onReplay={handleReplay}
+            onDismiss={() => setWinDismissed(true)}
+          />
+        ) : null
+      }
+    />
   );
 }

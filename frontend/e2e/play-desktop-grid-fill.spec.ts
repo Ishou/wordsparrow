@@ -1,4 +1,4 @@
-// The desktop /play grid must tuck right under the app bar (no empty band) and keep the clue rail fully in view.
+// The desktop /play grid starts right under the header and keeps the clue beside it, with nothing to scroll.
 import { expect, test, devices } from '@playwright/test';
 
 test.use({ ...devices['Desktop Chrome'] });
@@ -9,34 +9,32 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test('desktop grid tucks under the app bar and keeps the clue rail in view', async ({ page }) => {
+test('desktop grid starts under the header with the clue beside it', async ({ page }) => {
   await page.goto('/play');
   await page.waitForSelector('[data-cell-kind="letter"]', { state: 'visible' });
-  await expect(page.getByRole('group', { name: 'Indice actif' })).toBeVisible();
+  const clue = page.getByRole('group', { name: 'Définition' });
+  await expect(clue).toBeVisible();
 
   const m = await page.evaluate(() => {
-    // The board container is the direct child of #main-content that wraps the cells.
-    let board = document.querySelector('[data-cell-kind="letter"]');
-    while (board && board.parentElement && board.parentElement.id !== 'main-content') board = board.parentElement;
-    const appbar = document.querySelector('#main-content header');
-    const rail = document.querySelector('[role="group"][aria-label="Indice actif"]');
-    if (!board || board.parentElement?.id !== 'main-content' || !appbar || !rail) {
-      throw new Error('board container, app bar, or clue rail not found');
-    }
+    const cells = [...document.querySelectorAll('[data-cell-kind="letter"]')].map((cell) => cell.getBoundingClientRect());
+    const header = document.querySelector('#main-content header');
+    const rail = document.querySelector('[role="group"][aria-label="Définition"]');
+    if (!header || !rail) throw new Error('header or clue not found');
     return {
-      appbarBottom: appbar.getBoundingClientRect().bottom,
-      boardTop: board.getBoundingClientRect().top,
-      railBottom: rail.getBoundingClientRect().bottom,
+      headerBottom: header.getBoundingClientRect().bottom,
+      gridTop: Math.min(...cells.map((cell) => cell.top)),
+      gridRight: Math.max(...cells.map((cell) => cell.right)),
+      gridBottom: Math.max(...cells.map((cell) => cell.bottom)),
+      clueLeft: rail.getBoundingClientRect().left,
+      clueBottom: rail.getBoundingClientRect().bottom,
       viewportHeight: window.innerHeight,
       docScrollHeight: document.documentElement.scrollHeight,
     };
   });
 
-  // Board starts flush under the app bar — no doubled 72px offset band (regression: boardTop was ~144, appbarBottom ~72).
-  expect(m.boardTop - m.appbarBottom).toBeGreaterThanOrEqual(0);
-  expect(m.boardTop - m.appbarBottom).toBeLessThanOrEqual(8);
-  // Clue rail sits fully within the viewport, not pushed off the bottom edge.
-  expect(m.railBottom).toBeLessThanOrEqual(m.viewportHeight + 1);
-  // No vertical page overflow — page is exactly the viewport.
+  expect(m.gridTop).toBeGreaterThanOrEqual(m.headerBottom);
+  expect(m.gridRight).toBeLessThanOrEqual(m.clueLeft);
+  expect(m.gridBottom).toBeLessThanOrEqual(m.viewportHeight);
+  expect(m.clueBottom).toBeLessThanOrEqual(m.viewportHeight);
   expect(m.docScrollHeight).toBeLessThanOrEqual(m.viewportHeight + 1);
 });

@@ -1,0 +1,61 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { OrderedClue } from '@/ui/components/grid/orderClues';
+import { AssistButton } from '@/ui/play/AssistButton';
+import { ClueCard } from '@/ui/play/ClueCard';
+import { clueCard } from '@/ui/play/clueCardModel';
+import { ZoomToggle } from '@/ui/play/ZoomToggle';
+import { expectAxeClean } from '@/test/a11y';
+
+const clue: OrderedClue = { key: '0:0:down', startRow: 1, startCol: 0, across: false, text: 'Oiseau des villes', cells: [{ row: 1, col: 0 }, { row: 2, col: 0 }] };
+const nav = (cursor: { row: number; col: number } | null) => ({ getEntryAt: (row: number) => (row === 1 ? 'P' : ''), localCursor: cursor && { position: cursor, direction: 'down' as const } });
+
+const onComputer = () => vi.stubGlobal('matchMedia', (media: string) => ({ media, matches: media.includes('pointer: fine'), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+afterEach(() => vi.unstubAllGlobals());
+
+describe('clueCard', () => {
+  it('reads the word as it is written and finds the cursor in it', () => {
+    const card = clueCard(clue, nav({ row: 2, col: 0 }), vi.fn(), vi.fn());
+    expect(card.letters).toEqual(['P', '']);
+    expect(card.current).toBe(1);
+    expect(clueCard(clue, nav({ row: 5, col: 5 }), vi.fn(), vi.fn()).current).toBeUndefined();
+    expect(clueCard(clue, nav(null), vi.fn(), vi.fn()).current).toBeUndefined();
+  });
+});
+
+describe('ClueCard', () => {
+  it.each([['phone', () => {}], ['computer', onComputer]] as const)('shows the clue, its direction and length, and leads to the next on a %s', async (_, setUp) => {
+    setUp();
+    const onNext = vi.fn();
+    const { container } = render(<ClueCard {...clueCard(clue, nav({ row: 1, col: 0 }), vi.fn(), onNext)} />);
+    expect(screen.getByRole('group', { name: 'Définition' })).toHaveTextContent('Oiseau des villes');
+    expect(screen.getByText('vertical, 2 lettres')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Définition suivante' }));
+    expect(onNext).toHaveBeenCalledOnce();
+    await expectAxeClean(container);
+  });
+});
+
+describe('AssistButton', () => {
+  const props = { icon: null, label: 'Vérifier', info: 'Vérifie les lettres', disabled: false, onActivate: vi.fn() };
+  const cooldown = { visible: true, intervalSeconds: 1800, label: 'Vérifier dans 12:04', availableAnnouncement: 'De nouveau disponible.' };
+
+  it('puts the time left in place of the button, then gives the button back', () => {
+    const { rerender } = render(<AssistButton {...props} cooling cooldown={{ ...cooldown, secondsRemaining: 724 }} />);
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByText('Vérifier dans 12:04')).toBeInTheDocument();
+    rerender(<AssistButton {...props} cooling={false} cooldown={{ ...cooldown, secondsRemaining: 0 }} />);
+    expect(screen.getByRole('button', { name: 'Vérifier' })).toBeInTheDocument();
+    expect(screen.queryByText('Vérifier dans 12:04')).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent('De nouveau disponible.');
+  });
+});
+
+describe('ZoomToggle', () => {
+  it('says where it leads', () => {
+    const { rerender } = render(<ZoomToggle whole onToggle={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Voir la grille de près' })).toBeInTheDocument();
+    rerender(<ZoomToggle whole={false} onToggle={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Voir toute la grille' })).toBeInTheDocument();
+  });
+});

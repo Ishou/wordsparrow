@@ -17,7 +17,7 @@ import { type CellHighlight, type GridNavigation } from './useGridNavigation';
 import { GRID_INPUT_GUARDS } from './gridInputGuards';
 import { useTouchPrimary } from '@/ui/components/keyboard/useTouchPrimary';
 import { solvePulseCellDelaysMs } from '@/application/grid/solvePulse';
-import { CELL, GAP, posKey, exitsRight } from './playLayout';
+import { CELL, GAP, STRIDE, posKey, exitsRight } from './playLayout';
 import { PanZoom, type PanZoomHandle } from '@/ui/play/PanZoom';
 import { SeparatorOverlay } from './SeparatorOverlay';
 
@@ -153,8 +153,8 @@ function LetterSlot({
 }
 
 export interface PuzzleBoardHandle {
-  // PanZoom imperative handle — manual zoom controls. A getter so it reads the live ref (null only before mount).
-  readonly panZoom: PanZoomHandle | null;
+  // From the whole grid to a close view of this cell, or back.
+  readonly toggleZoom: (cell: Position) => void;
   // Aborts an in-flight solve beat — a user tap / rail step during the beat skips it.
   readonly cancelBeat: () => void;
 }
@@ -183,6 +183,7 @@ export interface PuzzleBoardProps {
   readonly padX?: number;
   readonly maxScale?: number;
   readonly edgeFade?: boolean;
+  readonly onWholeChange?: (whole: boolean) => void;
   // Per-cell keydown handler (solo wires its always-move backspace + tab tracking here).
   readonly onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void;
   // Guards against celebrating async-restored cells on mount (solo resume); omit to always celebrate.
@@ -209,6 +210,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     padX,
     maxScale = 2.6,
     edgeFade,
+    onWholeChange,
     onKeyDown,
     celebrateGuard,
     onBeatComplete,
@@ -306,7 +308,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
 
   useImperativeHandle(
     ref,
-    () => ({ get panZoom() { return pzRef.current; }, cancelBeat }),
+    () => ({ toggleZoom: ({ row, col }) => pzRef.current?.toggle(col * STRIDE + CELL / 2, row * STRIDE + CELL / 2), cancelBeat }),
     [cancelBeat],
   );
 
@@ -322,6 +324,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
       padX={padX}
       maxScale={maxScale}
       edgeFade={edgeFade}
+      onWholeChange={onWholeChange}
     >
       <div className={boardWrap}>
         <div className={boardGrid} style={{ gridTemplateColumns: `repeat(${puzzle.width}, ${CELL}px)`, gridAutoRows: `${CELL}px`, gap: `${GAP}px` }}>
