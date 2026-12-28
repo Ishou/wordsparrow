@@ -15,6 +15,7 @@ import { OwnedGameModal } from '@/ui/v2/multiplayer/OwnedGameModal';
 import { SignInSheet } from '@/ui/v2/SignInSheet';
 import { SkipLink } from '@/ui/v2/SkipLink';
 import { useCapabilityGate } from '@/ui/v2/useCapabilityGate';
+import { useScrolled } from '@/ui/page/floating';
 import { HomeBar } from './HomeBar';
 import { HomeFooterLinks } from './HomeFooterLinks';
 import { HomeGames } from './HomeGames';
@@ -50,6 +51,7 @@ export interface HomeScreenProps {
 
 export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, lobbyClient, getSession, progressSyncService }: HomeScreenProps) {
   const [sheet, setSheet] = useState<'host' | 'account' | 'offer' | null>(null);
+  const { scrolled, onScroll } = useScrolled();
   const closeSheet = () => setSheet(null);
   const auth = useOptionalAuth();
   const { authClient } = useRouteContext({ from: '__root__' });
@@ -84,8 +86,8 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
   return (
     <div className={shell} lang="fr">
       <SkipLink />
-      <main id="main-content" tabIndex={-1} className={cx(scroller, homeTimeline, heldBack)}>
-        <HomeBar playerName={playerName} />
+      <main id="main-content" tabIndex={-1} className={cx(scroller, homeTimeline, heldBack)} onScroll={onScroll}>
+        <HomeBar playerName={playerName} scrolled={scrolled} />
         <HomeSky now={now} week={isPlayer ? model.week.map((d) => d.status) : []} {...skyText(model, now)} />
         {model.today.status === 'loading' ? <p role="status" className={srOnly}>{t('home.daily.aria.loading')}</p> : null}
         <div className={cx(column, below)}>
