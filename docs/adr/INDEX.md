@@ -369,6 +369,7 @@ ADR-0130  game/application/src/main/kotlin/com/bliss/game/application/usecases/S
 ADR-0130  game/api/src/main/kotlin/com/bliss/game/api/routes/SessionsRoute.kt   Listing and erasing a guest session check X-Session-Secret
 ADR-0130  game/api/src/main/kotlin/com/bliss/game/api/routes/LobbyRebindRoute.kt   Rebinding a guest session to an account checks X-Session-Secret
 ADR-0130  game/api/src/main/kotlin/com/bliss/game/api/routes/LobbyWebSocketRoute.kt   joinLobby checks and remembers sessionSecret; never broadcast
+ADR-0130  game/application/src/main/kotlin/com/bliss/game/application/usecases/LobbyGarbageCollector.kt   Sweeps the hashes of sessions without a seat, 30 days after they were first seen
 ADR-0130  game/infrastructure/**/persistence/PostgresSessionSecretRepository.kt   session_secrets: hash only; forgotten 30 days after first seen once the session holds no seat
 ADR-0130  frontend/src/infrastructure/session/localStorageSession.ts   Secret kept and cleared together with the session id; sent to game-api only
 ADR-0106  terraform/k8s/providers/hetzner/server.tf              `fip_holder = count.index == 0` gates the DNAT + `bliss.io/fip-holder` label to worker[0]. (The "non-holders must alias NO FIP" rule is amended by ADR-0112: each non-holder now aliases its OWN assigned egress FIP — safe because the black hole only happened when the SHARED ingress FIP was aliased on a non-assigned node. DNAT/label stay holder-only.)
