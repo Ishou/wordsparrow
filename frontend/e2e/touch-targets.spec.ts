@@ -70,6 +70,10 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 640 }
       await expect(page.getByRole('dialog')).toBeVisible();
       await settled(page);
       await expectRoom(page);
+      await page.getByRole('button', { name: /^Signaler/ }).tap();
+      await expect(page.getByRole('dialog', { name: 'Signaler cette définition' })).toBeVisible();
+      await settled(page);
+      await expectRoom(page);
     });
 
     test('a finished grid', async ({ page }) => {
