@@ -245,7 +245,6 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
     onCellChange: handleCellChange,
     onFocusChange: (position, direction) => {
       if (!position) return;
-      boardRef.current?.cancelBeat(); // a user tap during the beat skips it (no-op otherwise)
       activeFocusRef.current = position;
       if (direction) activeDirectionRef.current = direction;
     },
@@ -329,7 +328,6 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   // Step clues: focused delegates to cycleClue; unfocused continues from the shown clue.
   const stepClue = useCallback(
     (dir: 1 | -1) => {
-      boardRef.current?.cancelBeat(); // stepping the rail during the beat skips it
       advance.markJump(dir);
       if (nav.localCursor) {
         nav.cycleClue(dir);
