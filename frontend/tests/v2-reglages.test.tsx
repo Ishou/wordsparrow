@@ -151,7 +151,7 @@ describe('v2 réglages screen', () => {
   it('omits the theme control when no themeStore is in context', async () => {
     renderReglages(stubAuth());
     await screen.findByRole('heading', { level: 1, name: 'Réglages' });
-    expect(screen.queryByRole('group', { name: 'Thème' })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: 'Ambiance' })).toBeNull();
   });
 
   it('links Confidentialité and Mentions légales to their v2 routes', async () => {
