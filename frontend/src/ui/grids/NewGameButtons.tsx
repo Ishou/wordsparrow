@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { Hash, LockSimple, Plus } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
-import { focusable } from '@/ui/home/homeStyles';
+import { focusable, sinks } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
 
 const pair = css({ display: 'flex', gap: '10px' });
@@ -30,8 +30,8 @@ export function NewGameButtons(props: NewGameProps) {
   const Icon = props.locked ? LockSimple : Plus;
   return (
     <div className={pair}>
-      <button {...createProps(props)} className={cx(button, props.locked ? locked : create, focusable)}><Icon size={19} weight="bold" aria-hidden="true" />{t('grids.games.new')}</button>
-      <Link to="/join" className={cx(button, join, focusable)}><Hash size={19} weight="bold" aria-hidden="true" />{t('home.modes.join')}</Link>
+      <button {...createProps(props)} className={cx(button, props.locked ? locked : create, focusable, sinks)}><Icon size={19} weight="bold" aria-hidden="true" />{t('grids.games.new')}</button>
+      <Link to="/join" className={cx(button, join, focusable, sinks)}><Hash size={19} weight="bold" aria-hidden="true" />{t('home.modes.join')}</Link>
     </div>
   );
 }

@@ -1,13 +1,23 @@
 import { css, cx } from 'styled-system/css';
 import { touchRoom } from '@/design-system/touchRoom';
 
-// A veil between the ground of whatever can be pressed and what is drawn on it: nothing moves, so the edge under the pointer never flickers, and nothing drawn turns grey.
+// One list for every class that needs a transition: two of them on the same element would race.
+export const answers = css({ transition: 'scale {durations.geste} {easings.arrive}, box-shadow {durations.geste} {easings.arrive}, background-color {durations.geste} {easings.arrive}' });
+// A veil between the ground of whatever can be pressed and what is drawn on it: nothing moves under the pointer, so its edge never flickers, and nothing drawn turns grey.
 export const veil = cx(touchRoom, css({
   WebkitTapHighlightColor: 'transparent',
-  _after: { content: '""', position: 'absolute', zIndex: -1, inset: 'var(--veil-inset, 0px)', borderRadius: 'var(--veil-radius, inherit)', bg: 'var(--veil, var(--colors-ws-jade-ink))', opacity: 0, pointerEvents: 'none', transition: 'opacity 140ms ease-out', _motionReduce: { transition: 'none' } },
+  _after: { content: '""', position: 'absolute', zIndex: -1, inset: 'var(--veil-inset, 0px)', borderRadius: 'var(--veil-radius, inherit)', bg: 'var(--veil, var(--colors-ws-jade-ink))', opacity: 0, pointerEvents: 'none', transition: 'opacity {durations.geste} {easings.arrive}' },
   // Only a real pointer hovers; after a tap, a phone would keep the veil on.
   '@media (hover: hover) and (pointer: fine)': { '&:hover:not(:disabled)::after': { opacity: 0.08 } },
-  '&:active:not(:disabled)::after': { opacity: 0.14 },
+  // At once: a short tap would be over before a veil that fades in.
+  '&:active:not(:disabled)::after': { opacity: 0.2, transitionDuration: '0s' },
+}));
+/** For what has its own ground: it goes in under the finger. */
+export const sinks = cx(answers, css({
+  position: 'relative', isolation: 'isolate',
+  '&:active:not(:disabled)': { scale: { base: '0.97', _motionReduce: '1' } },
+  // Holds a finger that came down on the very edge, which has just moved away from it.
+  '&:active:not(:disabled)::before': { content: '""', position: 'absolute', insetInline: 'calc(var(--room-inline, 0px) - 2%)', insetBlock: 'calc(var(--room-block, 0px) - 2%)', zIndex: -2 },
 }));
 /** Words that lead somewhere, underlined on hover: no veil, they have no ground of their own. */
 export const focusRing = css({ _focusVisible: { outline: '3px solid token(colors.ws.focus)', outlineOffset: '2px' } });
@@ -18,7 +28,7 @@ export const lineVeil = css({ '--veil-inset': '2px -10px', '--veil-radius': '14p
 /** For cards, tiles and other shapes with rounded corners under left-aligned words: with the same edge they would look set back. */
 export const cardPastWords = css({ marginInline: '-3px' });
 /** For a card on the page: its shadow deepens too. */
-export const raised = css({ '--veil': 'token(colors.ws.action)', transition: 'box-shadow 160ms ease-out', '@media (hover: hover) and (pointer: fine)': { '&:hover:not(:disabled)': { boxShadow: '0 12px 28px -10px rgba(33, 75, 64, 0.42)' } }, _motionReduce: { transition: 'none' } });
+export const raised = cx(sinks, css({ '--veil': 'token(colors.ws.action)', '@media (hover: hover) and (pointer: fine)': { '&:hover:not(:disabled)': { boxShadow: '0 12px 28px -10px rgba(33, 75, 64, 0.42)' } } }));
 
 // Three distances: the content scrolls, the sky follows from afar, the sun and stars hardly move. Without scroll timelines both stay still.
 const MOVES = '@supports (timeline-scope: --home)';
@@ -39,7 +49,7 @@ export const farAway = css({ [MOVES]: { animationName: 'wsFarAway', ...fromAfar 
 export const column = css({ width: '100%', marginInline: 'auto', paddingInline: '22px', maxWidth: '604px', lg: { maxWidth: '1088px', paddingInline: '24px' } });
 
 // Drawn past the title above it, further under the larger one of a computer: its strong colour and rounded corners make it look set back otherwise.
-export const skyAction = cx(veil, css({
+export const skyAction = cx(veil, sinks, css({
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: '54px', marginLeft: { base: '-4px', lg: '-7px' }, paddingInline: '28px', border: 0, borderRadius: '18px',
   bg: 'ws.skyAction', color: 'ws.onSkyAction', fontFamily: 'wsUi', fontSize: '18px', fontWeight: 'black', textDecoration: 'none', cursor: 'pointer',
   boxShadow: '0 10px 20px -8px color-mix(in srgb, token(colors.ws.action) 60%, transparent)', _soir: { '--veil': 'token(colors.ws.onSkyAction)', boxShadow: '0 10px 20px -8px rgba(40,25,60,0.55)' }, _dark: { '--veil': 'token(colors.ws.onSkyAction)', boxShadow: '0 10px 20px -8px rgba(0,0,0,0.55)' },

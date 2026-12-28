@@ -28,6 +28,8 @@ const renderWithProvider = (ui: React.ReactElement) =>
     </ToastProvider>,
   );
 
+const leave = () => act(async () => { await vi.advanceTimersByTimeAsync(100); });
+
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => {
   vi.useRealTimers();
@@ -54,11 +56,12 @@ describe('Toast', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Erreur');
   });
 
-  it('auto-dismisses after the configured duration (default 6 s)', () => {
+  it('auto-dismisses after the configured duration (default 6 s)', async () => {
     renderWithProvider(<Harness toast={{ text: 'Bonjour', tone: 'info' }} />);
     act(() => { screen.getByText('show').click(); });
     expect(screen.getByRole('status')).toBeInTheDocument();
     act(() => { vi.advanceTimersByTime(6000); });
+    await leave();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
@@ -71,10 +74,11 @@ describe('Toast', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Reconnexion…');
   });
 
-  it('dismisses when the Fermer button is clicked', () => {
+  it('dismisses when the Fermer button is clicked', async () => {
     renderWithProvider(<Harness toast={{ text: 'Hello', tone: 'info' }} />);
     act(() => { screen.getByText('show').click(); });
     fireEvent.click(screen.getByRole('button', { name: /fermer/i }));
+    await leave();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
@@ -106,11 +110,12 @@ describe('Toast', () => {
     expect(status).not.toHaveTextContent('first');
   });
 
-  it('exposes dismiss via the hook', () => {
+  it('exposes dismiss via the hook', async () => {
     renderWithProvider(<Harness toast={{ text: 'Hi', tone: 'info', duration: null }} />);
     act(() => { screen.getByText('show').click(); });
     expect(screen.getByRole('status')).toBeInTheDocument();
     act(() => { screen.getByText('dismiss').click(); });
+    await leave();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });
