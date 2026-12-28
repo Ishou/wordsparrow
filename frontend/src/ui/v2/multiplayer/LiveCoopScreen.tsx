@@ -16,6 +16,7 @@ import { PuzzleBoard, type PuzzleBoardHandle } from '@/ui/components/grid/Puzzle
 import { useAdvanceOnValidation } from '@/ui/components/grid/useAdvanceOnValidation';
 import { useGridSounds } from '@/ui/play/useGridSounds';
 import { clueCard } from '@/ui/play/clueCardModel';
+import { foundBy } from '@/ui/play/foundBy';
 import { PlayLayout } from '@/ui/play/PlayLayout';
 import { playingWith } from '@/ui/grids/gamesModel';
 import { percent } from '@/ui/home/homeModel';
@@ -257,6 +258,8 @@ export function LiveCoopScreen({
   const displayOrdinal = clueOrdinal >= 0 ? clueOrdinal : lastOrdinal;
   const displayClue = orderedClues[displayOrdinal];
 
+  const card = displayClue ? clueCard(displayClue, nav, () => nav.cycleClue(-1), () => nav.cycleClue(1), seatAt) : undefined;
+
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLInputElement>) => {
       if (e.key === 'Tab') advance.markJump(e.shiftKey ? -1 : 1);
@@ -274,7 +277,7 @@ export function LiveCoopScreen({
       onInvite={onInvite}
       soundStore={soundStore}
       report={{ client: surveyClient, surface: 'multiplayer', puzzleId: puzzle.id }}
-      clue={displayClue ? clueCard(displayClue, nav, () => nav.cycleClue(-1), () => nav.cycleClue(1), seatAt) : undefined}
+      clue={card && { ...card, foundBy: foundBy(card, players, currentPlayerId) }}
       zoom={{ whole, onToggle: () => displayClue && boardRef.current?.toggleZoom(nav.localCursor?.position ?? displayClue.cells[0]) }}
       players={
         <PlayerStrip
@@ -310,7 +313,8 @@ export function LiveCoopScreen({
           rejectingPositions={rejecting}
           entryAt={entryAt}
           className={viewportFill}
-          padTop={isDesktop ? 6 : 10}
+          // Room to bring the first row out from under the claim banner.
+          padTop={isDesktop ? 6 : onClaim && isOwnerless ? 50 : 10}
           padBottom={isDesktop ? 6 : 14}
           padX={isDesktop ? 8 : 14}
           onWholeChange={setWhole}
