@@ -1,10 +1,11 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { CaretRight, UsersThree } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import type { LobbySummary } from '@/application/game';
 import type { LobbyId } from '@/domain/game';
 import { focusable } from '@/ui/home/homeStyles';
+import { PlayerFace } from '@/ui/page/PlayerFace';
 import { gameDetail, gameName } from './gamesModel';
 
 export const gameList = css({ listStyle: 'none', margin: 0, padding: 0 });
@@ -15,7 +16,7 @@ const name = css({ display: 'block', fontSize: '15px', fontWeight: 'black', line
 const detail = css({ display: 'block', fontSize: '13px', fontWeight: 'bold', lineHeight: '18px', color: 'ws.textMuted' });
 const caret = css({ flex: 'none' });
 const faces = css({ display: 'flex', flex: 'none' });
-const face = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '34px', height: '34px', borderRadius: '50%', boxShadow: '0 0 0 2px token(colors.ws.surface)', color: 'ws.onSeat', fontFamily: 'wsDisplay', fontSize: '16px', fontWeight: 'semibold', '&:not(:first-child)': { marginLeft: '-7px' } });
+const face = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '34px', height: '34px', borderRadius: '50%', boxShadow: '0 0 0 2px token(colors.ws.surface)', '&:not(:first-child)': { marginLeft: '-7px' } });
 const unknownFace = css({ bg: 'ws.modeMulti', color: 'white' });
 
 const FACES = 3;
@@ -27,7 +28,7 @@ function Faces({ game }: { readonly game: LobbySummary }) {
   return (
     <span className={faces} aria-hidden="true">
       {seats.slice(0, seats.length > 4 ? FACES : 4).map(({ pseudonym, seat }) => (
-        <span key={seat} className={face} style={{ background: `var(--colors-ws-seat${seat % 8})` } as CSSProperties}>{[...pseudonym][0]?.toUpperCase()}</span>
+        <span key={seat} className={face}><PlayerFace pseudonym={pseudonym} seat={seat} size={34} /></span>
       ))}
     </span>
   );

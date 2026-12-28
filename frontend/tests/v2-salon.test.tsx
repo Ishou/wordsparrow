@@ -91,7 +91,7 @@ const guestPlayerId = guestId as unknown as PlayerId;
 const baseLobby: Lobby = {
   ownerSessionId: ownerId,
   players: [
-    { playerId: ownerPlayerId, sessionId: ownerId, pseudonym: 'Hôte' as Pseudonym, joinedAt: '2026-06-27T15:30:00Z' as Instant },
+    { playerId: ownerPlayerId, sessionId: ownerId, pseudonym: 'Mésange' as Pseudonym, joinedAt: '2026-06-27T15:30:00Z' as Instant },
     { playerId: guestPlayerId, sessionId: guestId, pseudonym: 'Amie' as Pseudonym, joinedAt: '2026-06-27T15:31:00Z' as Instant },
   ],
   state: 'WAITING',
@@ -124,7 +124,7 @@ function renderSalon(overrides: Partial<SalonScreenProps> = {}) {
 // The router mounts asynchronously; await the heading before synchronous queries.
 async function renderSalonReady(overrides: Partial<SalonScreenProps> = {}) {
   const result = renderSalon(overrides);
-  await screen.findByRole('heading', { level: 1, name: 'Partie' });
+  await screen.findByRole('heading', { level: 1, name: 'Partie à plusieurs' });
   return result;
 }
 
@@ -170,17 +170,18 @@ describe('v2 SalonScreen', () => {
     expect(screen.getByRole('button', { name: /Quitter/ })).toBeTruthy();
   });
 
-  it('lists every player with an owner badge and a (toi) marker on self', async () => {
+  it('lists every player with the host badge, the player’s own row and the free seats', async () => {
     await renderSalonReady();
-    expect(screen.getByText(/Joueurs \(2\/8\)/)).toBeTruthy();
-    expect(screen.getByText('Hôte (toi)')).toBeTruthy();
-    expect(screen.getByText('Amie')).toBeTruthy();
-    expect(screen.getByText('Hôte')).toBeTruthy(); // owner badge text
+    expect(screen.getByText('Joueurs, 2 sur 8')).toBeTruthy();
+    const [host, friend, free] = screen.getAllByRole('listitem');
+    expect(host).toHaveTextContent(/Mésange.*Toi.*Hôte/);
+    expect(friend).toHaveTextContent(/Amie.*En ligne/);
+    expect(free).toHaveTextContent('Encore 6 places');
   });
 
   it('shows owner controls (grid-size + Jouer) for the owner', async () => {
     await renderSalonReady({ sessionId: ownerId });
-    expect(screen.getByRole('button', { name: 'Jouer' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Lancer la partie' })).toBeTruthy();
     expect(screen.getByRole('group', { name: 'Taille de la grille' })).toBeTruthy();
     expect(screen.getByRole('button', { name: '9 × 9' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: /Nouveau code/ })).toBeTruthy();
@@ -201,7 +202,7 @@ describe('v2 SalonScreen', () => {
 
   it('hides owner controls for a non-owner', async () => {
     await renderSalonReady({ sessionId: guestId });
-    expect(screen.queryByRole('button', { name: 'Jouer' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Lancer la partie' })).toBeNull();
     expect(screen.queryByRole('group', { name: 'Taille de la grille' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Nouveau code/ })).toBeNull();
     // The code (after reveal) + copy + quitter stay available to everyone.
@@ -210,9 +211,30 @@ describe('v2 SalonScreen', () => {
     expect(screen.getByRole('button', { name: /Quitter/ })).toBeTruthy();
   });
 
+  it('tells an invited player who starts the game, and on which size', async () => {
+    await renderSalonReady({ sessionId: guestId, currentPlayerId: guestPlayerId });
+    expect(screen.getByRole('heading', { name: 'Mésange va lancer la partie' })).toBeTruthy();
+    expect(screen.getByText('Grille 9 × 9, choisie par l’hôte')).toBeTruthy();
+  });
+
+  it('renames the player from their own row', async () => {
+    const { props } = await renderSalonReady();
+    fireEvent.click(screen.getByRole('button', { name: 'Changer mon pseudo' }));
+    const input = screen.getByRole('textbox', { name: 'Ton pseudonyme' });
+    fireEvent.change(input, { target: { value: 'Pinson' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(props.onRename).toHaveBeenCalledExactlyOnceWith('Pinson');
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('says why a new name was refused', async () => {
+    await renderSalonReady({ pseudonymError: 'Ce pseudo est déjà pris.' });
+    expect(screen.getByRole('alert')).toHaveTextContent('Ce pseudo est déjà pris.');
+  });
+
   it('wires the action callbacks', async () => {
     const { props } = await renderSalonReady();
-    fireEvent.click(screen.getByRole('button', { name: 'Jouer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lancer la partie' }));
     expect(props.onStart).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole('button', { name: /Copier le lien/ }));
     expect(props.onCopyShareUrl).toHaveBeenCalledOnce();
