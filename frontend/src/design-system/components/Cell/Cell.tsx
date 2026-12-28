@@ -67,8 +67,8 @@ const selectedRing = css({
   _dark: { outlineColor: 'token(colors.ws.sakuraRose)' },
 });
 
-// A seat colour is as light at night as by day, so its ring keeps the day's rose.
-const selectedRingOnSeat = css({ outline: '2px solid #A83A60', outlineOffset: '-2px' });
+// A seat colour is as light at night as by day, so its ring does not follow the ambience.
+const selectedRingOnSeat = css({ outline: '2px solid token(colors.ws.seatRing)', outlineOffset: '-2px' });
 
 export type CellState = keyof typeof byState;
 

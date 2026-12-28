@@ -106,11 +106,13 @@ describe('ReceiptsSection', () => {
     expect(await screen.findByText('Aucun reçu pour le moment.')).toBeInTheDocument();
   });
 
-  it('shows the error state when the first page fails to load', async () => {
-    const client = fakeBillingClient(vi.fn().mockRejectedValue(new Error('boom')));
+  it('shows the error when the first page fails to load, and asks again', async () => {
+    const client = fakeBillingClient(vi.fn().mockRejectedValueOnce(new Error('boom')).mockResolvedValue({ receipts: [PAID], nextCursor: null }));
     render(<ReceiptsSection client={client} />, { wrapper: withAuth(SUBSCRIBER) });
 
     expect(await screen.findByText('Impossible de charger tes reçus pour le moment.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
+    expect(await screen.findByText('29 juin 2026')).toBeInTheDocument();
   });
 
   it('loads and appends the next page on "Voir plus"', async () => {

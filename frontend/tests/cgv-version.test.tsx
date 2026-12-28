@@ -90,11 +90,9 @@ describe('CGV version is single-sourced', () => {
     const client = fakeBillingClient();
     render(<AbonnementOffer client={client} />, { wrapper: Wrapper });
 
-    fireEvent.click(screen.getByRole('checkbox', { name: /Conditions de vente/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'S’abonner' }));
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Conditions de vente/ }));
     fireEvent.click(screen.getByRole('checkbox', { name: /droit de rétractation/ }));
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'S’abonner' }));
-    });
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Confirmer et payer' }));
     });

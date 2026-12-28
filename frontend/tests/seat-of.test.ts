@@ -12,3 +12,7 @@ it('falls back to the position in the list with a server that sends no seat', ()
   const bob = player('Bob');
   expect(seatOf([player('Alice'), bob], bob)).toBe(1);
 });
+
+it('gives the first seat to a player who is not in the list', () => {
+  expect(seatOf([player('Alice'), player('Bob')], player('Chloe'))).toBe(0);
+});

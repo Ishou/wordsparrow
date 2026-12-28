@@ -170,9 +170,9 @@ describe('Multiplayer highlights — local cursor', () => {
     );
     act(() => stream.dispatch(presence(SESSION_ALICE, 1, 2, 'across')));
     const remoteActive = cellAt(container, 1, 2)!;
-    // Remote peers keep their hash-derived hue (ADR-0018 §Presence).
-    expect(remoteActive.style.getPropertyValue('--player-color')).not.toBe('');
-    expect(remoteActive.style.getPropertyValue('--player-active-bg')).not.toBe('');
+    // Alice came second: a remote player wears the colour of their seat (ADR-0129 §7).
+    expect(remoteActive.style.getPropertyValue('--player-color')).toBe('var(--colors-ws-seat1)');
+    expect(remoteActive.style.getPropertyValue('--player-on')).toBe('var(--colors-ws-on-seat)');
     // And the remote-active cell carries a badge.
     expect(container.querySelectorAll('[data-player-badge="true"]')).toHaveLength(1);
   });
