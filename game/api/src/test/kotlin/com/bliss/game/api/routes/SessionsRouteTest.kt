@@ -242,7 +242,7 @@ class SessionsRouteTest {
     fun `GET names the players and the owner without exposing any session id`() =
         testApplication {
             val repo = InMemoryLobbyRepository()
-            val guest = Player(SessionId(otherSessionId), Pseudonym("Bob"), baseInstant.plusSeconds(1))
+            val guest = Player(SessionId(otherSessionId), Pseudonym("Bob"), baseInstant.plusSeconds(1), seat = 3)
             val mine = lobby(id = LobbyId.generate(), owner = SessionId(sessionId))
             repo.save(mine.copy(players = mine.players + (guest.playerId to guest)))
             setupApp(repo)
@@ -252,8 +252,8 @@ class SessionsRouteTest {
 
             val summary = JSON.decodeFromString<List<LobbySummaryDto>>(body).single()
             assertThat(summary.players).containsExactly(
-                LobbySummaryPlayerDto("Alice", self = false),
-                LobbySummaryPlayerDto("Bob", self = true),
+                LobbySummaryPlayerDto("Alice", self = false, seat = 0),
+                LobbySummaryPlayerDto("Bob", self = true, seat = 3),
             )
             assertThat(summary.owned).isEqualTo(false)
             assertThat(body).doesNotContain(sessionId)

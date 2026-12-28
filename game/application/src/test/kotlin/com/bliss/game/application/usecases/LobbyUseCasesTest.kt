@@ -339,6 +339,27 @@ class LobbyUseCasesTest {
         }
 
     @Test
+    fun `a player keeps their seat when another leaves, and the next one takes the free seat`() =
+        runTest {
+            val h = harness()
+            val lobby = h.create(sessionA, alice, userA).value
+            h.join(lobby.id, sessionB, bob).requireSuccess()
+            h.join(lobby.id, sessionC, Pseudonym("Carol")).requireSuccess()
+            h.leave(lobby.id, sessionB).requireSuccess()
+            val seats = { players: Collection<Player> -> players.associate { it.pseudonym.value to it.seat } }
+            assertThat(
+                seats(
+                    h.repo
+                        .findById(lobby.id)!!
+                        .players.values,
+                ),
+            ).isEqualTo(mapOf("Alice" to 0, "Carol" to 2))
+
+            val back = h.join(lobby.id, sessionB, bob).requireSuccess()
+            assertThat(seats(back.value.players.values)).isEqualTo(mapOf("Alice" to 0, "Bob" to 1, "Carol" to 2))
+        }
+
+    @Test
     fun `JoinLobby owner who left cannot rejoin a full lobby and gets LobbyFull`() =
         runTest {
             val h = harness()

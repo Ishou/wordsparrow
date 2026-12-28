@@ -1,26 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { css } from 'styled-system/css';
+import { css, cx } from 'styled-system/css';
 import { CustomPuzzleError, type CustomPuzzleErrorKind, type CustomPuzzles, type CustomPuzzleSettings } from '@/application';
 import { t, type MessageKey } from '@/ui/i18n';
+import { ChoiceTile, tiles } from '@/ui/page/ChoiceTile';
+import { button, errorText, primary } from '@/ui/page/pageStyles';
+import { SkyPage } from '@/ui/page/SkyPage';
+import { cardTitle, plainCard } from '@/ui/player/SettingsRow';
 import { AbonnementSheet } from './AbonnementSheet';
-import { AppShell } from './AppShell';
-import { BackHeader } from './BackHeader';
-import { PrimaryButton } from './Buttons';
 import { GridSizePicker } from './GridSizePicker';
-import { SegmentedControl } from './SegmentedControl';
 import { useCapabilityGate } from './useCapabilityGate';
 
-const title = css({ fontFamily: 'wsDisplay', fontWeight: 'semibold', fontSize: '26px', lineHeight: '1.1', color: 'ws.jadeInk', margin: '0 0 18px' });
-const card = css({ bg: 'ws.card', borderRadius: '18px', padding: '14px', marginBottom: '16px', boxShadow: '0 1px 2px rgba(33,75,64,0.05)' });
-const cardTitle = css({ fontFamily: 'wsUi', fontWeight: 'black', fontSize: '14px', color: 'ws.jadeInk', margin: '0 0 10px' });
-const note = css({ fontFamily: 'wsUi', fontWeight: 'bold', fontSize: '12.5px', lineHeight: '1.4', color: 'ws.khaki', margin: '10px 2px 0' });
-const errorText = css({ fontFamily: 'wsUi', fontWeight: 'bold', fontSize: '13px', color: 'ws.sakuraDark', textAlign: 'center', margin: '12px 0 0' });
-
-const CONFIRM_OPTIONS = [
-  { id: 'live', label: t('v2.custom.confirm.live') },
-  { id: 'end', label: t('v2.custom.confirm.end') },
-] as const;
+const section = css({ marginBottom: '20px' });
+const card = cx(plainCard, css({ padding: '16px' }));
+const pair = css({ gridTemplateColumns: '1fr 1fr' });
+const letters = css({ display: 'flex', gap: '3px' });
+const letter = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '34px', height: '34px', borderRadius: '7px', bg: '#FFFEFA', boxShadow: 'inset 0 -3px 0 #E2D9C3', color: '#214B40', fontFamily: 'wsDisplay', fontSize: '20px', fontWeight: 'semibold' });
+const right = css({ bg: '#8FCBA6', boxShadow: 'inset 0 -3px 0 #5FA37B' });
+const alert = css({ textAlign: 'center' });
 
 const ERRORS: Record<Exclude<CustomPuzzleErrorKind, 'subscription-required'>, MessageKey> = {
   'signed-out': 'v2.custom.error.signedOut',
@@ -29,6 +26,10 @@ const ERRORS: Record<Exclude<CustomPuzzleErrorKind, 'subscription-required'>, Me
 };
 
 const DEFAULTS: CustomPuzzleSettings = { width: 11, height: 11, confirmWords: true };
+
+function Word({ green = false }: { readonly green?: boolean }) {
+  return <span className={letters}>{['N', 'I', 'D'].map((l) => <span key={l} className={cx(letter, green && right)}>{l}</span>)}</span>;
+}
 
 /** Where a subscriber chooses the size and the rules of a solo grid, then starts it (ADR-0128). */
 export function CustomGridScreen({ customPuzzles }: { readonly customPuzzles?: CustomPuzzles }) {
@@ -76,28 +77,27 @@ export function CustomGridScreen({ customPuzzles }: { readonly customPuzzles?: C
   };
 
   return (
-    <AppShell variant="flow" topBar={<BackHeader to="/" />}>
-      <h1 className={title}>{t('v2.custom.title')}</h1>
-      <section className={card}>
-        <h2 className={cardTitle}>{t('lobby.waitingRoom.gridSizeLabel')}</h2>
-        <GridSizePicker value={settings} onChange={({ width, height }) => setChosen({ ...settings, width, height })} />
+    <SkyPage title={t('v2.custom.title')} backTo="/">
+      <section className={section}>
+        <h2 className={cardTitle}>{t('v2.custom.size')}</h2>
+        <div className={card}>
+          <GridSizePicker value={settings} onChange={({ width, height }) => setChosen({ ...settings, width, height })} />
+        </div>
       </section>
-      <section className={card}>
-        <h2 className={cardTitle}>{t('v2.custom.confirm.title')}</h2>
-        <SegmentedControl
-          mode="group"
-          ariaLabel={t('v2.custom.confirm.title')}
-          options={CONFIRM_OPTIONS}
-          value={settings.confirmWords ? 'live' : 'end'}
-          onChange={(id) => setChosen({ ...settings, confirmWords: id === 'live' })}
-        />
-        <p className={note} aria-live="polite">{t(settings.confirmWords ? 'v2.custom.confirm.live.note' : 'v2.custom.confirm.end.note')}</p>
+      <section className={section}>
+        <h2 className={cardTitle} id="right-words">{t('v2.custom.confirm.title')}</h2>
+        <div className={card}>
+          <div className={cx(tiles, pair)} role="group" aria-labelledby="right-words">
+            <ChoiceTile on={settings.confirmWords} onChoose={() => setChosen({ ...settings, confirmWords: true })} label={t('v2.custom.confirm.live')}><Word green /></ChoiceTile>
+            <ChoiceTile on={!settings.confirmWords} onChoose={() => setChosen({ ...settings, confirmWords: false })} label={t('v2.custom.confirm.end')}><Word /></ChoiceTile>
+          </div>
+        </div>
       </section>
-      <PrimaryButton onClick={() => void start()} disabled={pending || gate === 'loading'} aria-busy={pending || undefined}>
+      <button type="button" className={cx(button, primary)} onClick={() => void start()} disabled={pending || gate === 'loading'} aria-busy={pending || undefined}>
         {t(pending ? 'v2.custom.starting' : 'v2.custom.start')}
-      </PrimaryButton>
-      {error ? <p className={errorText} role="alert">{t(error)}</p> : null}
+      </button>
+      {error ? <p className={cx(errorText, alert)} role="alert">{t(error)}</p> : null}
       <AbonnementSheet open={sheetOpen} context="generate" onClose={() => setSheetOpen(false)} />
-    </AppShell>
+    </SkyPage>
   );
 }

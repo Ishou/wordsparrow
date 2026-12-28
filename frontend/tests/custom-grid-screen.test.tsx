@@ -43,8 +43,8 @@ describe('CustomGridScreen', () => {
   it('starts the grid that was asked for and opens it', async () => {
     const { customPuzzles, router, view } = await open(SUBSCRIBER);
     await expectAxeClean(view.container);
-    press('7×7');
-    press('À la fin');
+    press('7 × 7');
+    press('Vérifiés à la fin');
     fireEvent.click(startButton());
     await waitFor(() => expect(router.state.location.href).toBe('/play?grille=new-grid'));
     expect(customPuzzles.create).toHaveBeenCalledWith({ width: 7, height: 7, confirmWords: false });
@@ -52,8 +52,8 @@ describe('CustomGridScreen', () => {
 
   it('proposes what the player chose last time', async () => {
     await open(SUBSCRIBER, { list: async () => [LAST] });
-    await waitFor(() => expect(screen.getByRole('button', { name: '15×12' })).toHaveAttribute('aria-pressed', 'true'));
-    expect(screen.getByRole('button', { name: 'À la fin' })).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(screen.getByRole('button', { name: '15 × 12' })).toHaveAttribute('aria-pressed', 'true'));
+    expect(screen.getByRole('button', { name: 'Vérifiés à la fin' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('says when a grid could not be made, and lets the player try again', async () => {
