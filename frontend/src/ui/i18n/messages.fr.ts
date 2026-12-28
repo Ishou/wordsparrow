@@ -549,6 +549,7 @@ export const fr = {
   'v2.compte.profileLoadError': 'Impossible de charger les détails du profil. Réessaie plus tard.',
   'v2.compte.name.invalid': 'Ce pseudo n’est pas valide.',
   'v2.compte.name.updateFailed': 'La mise à jour a échoué. Réessaie.',
+  'v2.compte.logoutDone': 'Déconnecté·e de cet appareil.',
   'v2.compte.logoutAllDone': 'Déconnecté·e de tous les appareils.',
   'v2.compte.aria.pseudonym': 'Pseudo',
   'v2.compte.aria.editPseudonym': 'Modifier le pseudo',
