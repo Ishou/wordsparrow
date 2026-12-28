@@ -451,6 +451,7 @@ export default defineConfig({
       // A finished grid: the screen fades in and its flowers open once.
       wsFade: { from: { opacity: '0' }, to: { opacity: '1' } },
       wsFadeOut: { from: { opacity: 'var(--lit-from, 1)' }, to: { opacity: '0' } },
+      wsPageIn: { from: { transform: 'translateX(28px)', opacity: '0.4' } },
       wsSpin: { from: { transform: 'rotate(0deg)' }, to: { transform: 'rotate(360deg)' } },
       wsFlowerOpen: {
         '0%': { transform: 'scale(0) rotate(-40deg)' },

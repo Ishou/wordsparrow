@@ -184,6 +184,10 @@ them and never writes its own.
   their own move to it. The finger pulls it down by its head, and it leaves from
   where the finger let it go; its words scroll without moving it. On a computer
   it is a window in the middle.
+- A page gone on to comes in lightly: its words slide in by 28 px on a sky that
+  is already there. On the way back, by the button, the browser or the phone's
+  own gesture, nothing moves and the page is at the height it was left. The first
+  page of a visit, the home and the grid never slide in.
 
 ### 6. The home page is the hub
 
