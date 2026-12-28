@@ -12,7 +12,8 @@ export const cardTitle = css({ margin: '0 0 8px calc(3px - 0.07em)', fontFamily:
 
 const row = css({ display: 'flex', alignItems: 'center', gap: '14px', width: '100%', minHeight: '64px', padding: '8px 0', border: 0, borderRadius: '12px', bg: 'transparent', color: 'inherit', fontFamily: 'inherit', textAlign: 'left', textDecoration: 'none' });
 const pressed = css({ cursor: 'pointer' });
-const tile = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '42px', height: '42px', flex: 'none', borderRadius: '14px' });
+// 3 px past the lines and titles of the card, like the switch on the right.
+const tile = css({ marginLeft: '-3px', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '42px', height: '42px', flex: 'none', borderRadius: '14px' });
 const words = css({ flex: 1, minWidth: 0 });
 const name = css({ display: 'block', fontSize: '16px', fontWeight: 'black', lineHeight: '22px' });
 const detail = css({ display: 'block', fontSize: '13.5px', fontWeight: 'bold', lineHeight: '18px', color: 'ws.textMuted', overflowWrap: 'anywhere' });

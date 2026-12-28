@@ -124,6 +124,23 @@ link inside a text an underline. Only a real pointer hovers, so a tap leaves
 nothing behind. `focusable` in `homeStyles.ts` brings the veil and the focus ring
 together.
 
+### Rounded shapes under words
+
+With the same edge, a shape with rounded corners looks set back from the title
+above it. It therefore goes past the words, never the other way:
+
+| Shape | Past the words |
+|---|---|
+| card, picture tile, icon in a rounded square, switch | 3 px |
+| wide button, field in the same column | 4 px |
+| row of days, small key or cell | 1 px |
+
+A shape that takes the whole width goes past on both sides; one held by an edge
+goes past on that side. Its visible edge counts, a pale ground included, and
+words are measured from their first stroke. Words under a shape are set in by the
+same amount. Shapes in one column share one edge, and what is centred stays
+centred. `cardPastWords`, `pastWords` and `rowPastWords` hold the values.
+
 ### 6. The home page is the hub
 
 There is no navigation bar in the target design. Home leads everywhere; other

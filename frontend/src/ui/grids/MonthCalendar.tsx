@@ -14,8 +14,10 @@ const head = css({ display: 'flex', alignItems: 'center', gap: '8px' });
 const names = css({ flex: 1, minWidth: 0 });
 const count = css({ margin: '1px 0 0', fontSize: '14px', fontWeight: 'bold', lineHeight: '20px', color: 'ws.text' });
 const monthButton = css({ lg: { bg: 'color-mix(in srgb, token(colors.ws.line) 50%, token(colors.ws.surface))' } });
+// Solves (width / 7 - day) / 2 = -1 px (-2 px for larger days): the first and last go 1 px past the first stroke of the title, never past the screen.
+const PAST = { phone: 'min(100% / 12 - 21px, 50vw - 50% - 8px)', computer: 'calc(100% / 12 - 29.2px)' };
 // On the narrowest phones the grid runs into the page margins so that each day stays 44 px wide.
-const table = css({ width: '100%', borderSpacing: 0, tableLayout: 'fixed', '@media (max-width: 347px)': { width: 'calc(100% + 28px)', marginInline: '-14px' }, '& th': { padding: '0 0 3px', fontSize: '13px', fontWeight: 'black', color: 'ws.text' }, '& td': { padding: '0 0 3px' }, lg: { '& td': { paddingBottom: '6px' } } });
+const table = css({ '--past': PAST.phone, width: 'calc(100% + 2 * var(--past))', marginInline: 'calc(-1 * var(--past))', borderSpacing: 0, tableLayout: 'fixed', '@media (max-width: 347px)': { '--past': '14px' }, '& th': { padding: '0 0 3px', fontSize: '13px', fontWeight: 'black', color: 'ws.text' }, '& td': { padding: '0 0 3px' }, lg: { '--past': PAST.computer, '& td': { paddingBottom: '6px' } } });
 const slot = css({ display: 'flex', alignItems: 'center', justifyContent: 'center' });
 const noGrid = css({ minHeight: '44px', fontSize: '14px', fontWeight: 'bold', color: 'ws.textMuted', lg: { minHeight: '60px', fontSize: '16px' } });
 const offer = css({ '--veil-inset': '0 -8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', minHeight: '44px', padding: 0, border: 0, borderRadius: '10px', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', fontSize: '14px', fontWeight: 'bold', textAlign: 'left', cursor: 'pointer' });

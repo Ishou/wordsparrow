@@ -8,8 +8,13 @@ export const roundButton = cx(veil, css({
   _disabled: { bg: 'transparent', opacity: 0.55, cursor: 'default' },
 }));
 
+/** Around left-aligned words: the buttons and fields below them go 4 px past the words on both sides. */
+export const pastWords = css({ '--past': '4px' });
+/** The same for a row of buttons, which then share its width as they are. */
+export const rowPastWords = css({ '--past': '0px', marginInline: '-4px' });
+
 export const button = cx(veil, css({
-  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', width: '100%', minHeight: '54px', padding: '8px 16px', border: 0, borderRadius: '18px', fontFamily: 'wsUi', fontSize: '17px', fontWeight: 'black', textAlign: 'center', textDecoration: 'none', cursor: 'pointer',
+  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', width: 'calc(100% + 2 * var(--past, 0px))', marginInline: 'calc(-1 * var(--past, 0px))', minHeight: '54px', padding: '8px 16px', border: 0, borderRadius: '18px', fontFamily: 'wsUi', fontSize: '17px', fontWeight: 'black', textAlign: 'center', textDecoration: 'none', cursor: 'pointer',
   _focusVisible: { outline: '3px solid token(colors.ws.focus)', outlineOffset: '2px' }, _disabled: { opacity: 0.55, cursor: 'not-allowed' },
 }));
 export const primary = css({ bg: 'ws.action', color: 'ws.onAction' });
@@ -18,7 +23,7 @@ export const danger = css({ '--veil': 'token(colors.ws.action)', bg: 'ws.dangerS
 
 export const fieldLabel = css({ display: 'block', marginBottom: '6px', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', color: 'ws.text' });
 export const field = css({
-  display: 'block', width: '100%', height: '54px', paddingInline: '16px', border: '2px solid token(colors.ws.textMuted)', borderRadius: '18px', bg: 'ws.surfaceSoft', color: 'ws.text', fontFamily: 'wsUi', fontSize: '17px', fontWeight: 'bold', outline: 'none',
+  display: 'block', width: 'calc(100% + 2 * var(--past, 0px))', marginInline: 'calc(-1 * var(--past, 0px))', height: '54px', paddingInline: '16px', border: '2px solid token(colors.ws.textMuted)', borderRadius: '18px', bg: 'ws.surfaceSoft', color: 'ws.text', fontFamily: 'wsUi', fontSize: '17px', fontWeight: 'bold', outline: 'none',
   _focusVisible: { borderColor: 'ws.action', boxShadow: '0 0 0 2px token(colors.ws.action)' }, _invalid: { borderColor: 'ws.danger' },
 });
 export const errorText = css({ margin: '8px 0 0', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'bold', lineHeight: '20px', color: 'ws.danger' });

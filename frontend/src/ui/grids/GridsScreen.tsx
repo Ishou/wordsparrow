@@ -21,11 +21,11 @@ import { useGridLists, type GridLists, type GridListsDeps } from './useGridLists
 
 export type GridsView = 'calendrier' | 'a-finir' | 'multijoueur';
 
-const message = css({ margin: '12px 0 0', fontSize: '15px', fontWeight: 'bold', lineHeight: '21px' });
+const message = css({ margin: '12px 0 0 -0.07em', fontSize: '15px', fontWeight: 'bold', lineHeight: '21px' });
 const cards = css({ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '12px', lg: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '14px' } });
 const sections = css({ display: 'flex', flexDirection: 'column', gap: '24px' });
 const listCard = css({ marginTop: '10px', padding: '4px 18px', borderRadius: '22px', bg: 'ws.surface', boxShadow: 'wsCard' });
-const kept = css({ margin: '10px 4px 0', fontSize: '13px', fontWeight: 'bold' });
+const kept = css({ margin: '10px 0 0 calc(3px - 0.07em)', fontSize: '13px', fontWeight: 'bold' });
 
 interface CalendarProps {
   readonly lists: GridLists;
@@ -115,7 +115,7 @@ function GamesView(deps: GamesDeps) {
             {section(t('grids.games.finished'), finished)}
             {finished.length > 0 ? <p className={kept}>{t('grids.games.kept')}</p> : null}
           </>
-        ) : games.loading ? <ListLoading label={t('v2.grilles.plusieurs.loading')} /> : <p className={message}>{t('grids.games.intro')}</p>}
+        ) : games.loading ? <ListLoading label={t('v2.grilles.plusieurs.loading')} /> : <p className={cx(message, overCard)}>{t('grids.games.intro')}</p>}
       </div>
       {games.dialogs}
     </SkyPage>

@@ -3,6 +3,7 @@ import { Check } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import type { ThemePreference } from '@/application/session/ThemeStore';
 import type { DayBucket } from '@/domain/session/dayBucket';
+import { cardPastWords } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
 
 const block = css({ padding: '8px 0 16px' });
@@ -97,7 +98,7 @@ export function AmbienceTiles({ value, onChange }: AmbienceTilesProps) {
   return (
     <div className={block}>
       <h3 id={`${id}-title`} className={heading}>{t('v2.reglages.ambience')}</h3>
-      <div role="radiogroup" aria-labelledby={`${id}-title`} className={tiles}>
+      <div role="radiogroup" aria-labelledby={`${id}-title`} className={cx(tiles, cardPastWords)}>
         <label className={cx(option, hourOption)}>
           {radio('heure')}
           <div data-frame className={hourFrame}>
