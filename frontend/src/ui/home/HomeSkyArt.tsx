@@ -2,6 +2,7 @@ import { useId, type CSSProperties } from 'react';
 import { css, cx } from 'styled-system/css';
 import { Defs } from './HomeGreetingArt';
 import type { DayStatus } from './homeModel';
+import { farBody, farStars } from './homeStyles';
 import { nightOnly, SkyBody } from './SkyBody';
 
 const layer = css({ position: 'absolute', inset: 0, overflow: 'hidden', borderRadius: 'inherit', pointerEvents: 'none', '--k': '1', lg: { '--k': '1.45' } });
@@ -32,11 +33,11 @@ export function HomeSkyArt({ now, week }: { readonly now: Date; readonly week: R
   return (
     <div className={layer} aria-hidden="true">
       <svg width="0" height="0" style={{ position: 'absolute' }}><Defs p={p} /></svg>
-      <svg className={cx(starfield, nightOnly)}>
+      <svg className={cx(starfield, nightOnly, farStars)}>
         <g className={onPhone}>{PHONE_STARS.map(([x, y, r]) => <circle key={y} cx={x} cy={y} r={r} fill="#E9E2BD" />)}</g>
         <g className={onWide}>{WIDE_STARS.map(([x, y, r]) => <circle key={y} cx={x} cy={y} r={r} fill="#E9E2BD" />)}</g>
       </svg>
-      <SkyBody now={now} className={body} />
+      <SkyBody now={now} className={cx(body, farBody)} />
       <svg className={bough} viewBox="0 0 390 34" preserveAspectRatio="none">
         <path fill="#5A3C2C" d="M-14 18.6 C-0 17.0 42 11.0 70 8.7 C97 6.3 125 4.2 153 4.5 C181 4.8 209 8.6 237 10.4 C265 12.2 293 15.6 320 15.5 C348 15.4 390 10.9 404 10.0 L404 16.8 C390 17.9 348 23.1 320 23.6 C293 24.1 265 21.2 237 19.8 C209 18.4 181 15.0 153 15.1 C125 15.2 97 17.8 70 20.6 C42 23.4 -0 29.9 -14 31.8 Z" />
         <path fill="none" stroke="#8A624A" strokeWidth="1.6" opacity="0.7" vectorEffect="non-scaling-stroke" d="M-14 22.0 C-0 20.3 42 14.3 70 11.8 C97 9.4 125 7.1 153 7.3 C181 7.5 209 11.2 237 12.9 C265 14.6 293 17.8 320 17.6 C348 17.4 390 12.8 404 11.8" />

@@ -27,6 +27,11 @@ export function gameName(game: LobbySummary): string {
   return t('grids.games.with', { names: others.length === 1 ? others[0] : `${others.slice(0, -1).join(', ')} et ${others.at(-1)}` });
 }
 
+/** A game everybody left names nobody; the only player to still list it is its owner. */
+export function withOwnerSeated(game: LobbySummary, pseudonym: string): LobbySummary {
+  return game.owned && game.players?.length === 0 ? { ...game, players: [{ pseudonym, self: true }] } : game;
+}
+
 export function gameDetail(game: LobbySummary, now: Date): string {
   const day = gameDay(game.lastActivityAt, now);
   if (game.state === 'COMPLETED') return t('grids.games.done', { day });
