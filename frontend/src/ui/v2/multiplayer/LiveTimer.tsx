@@ -1,28 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Timer } from '@phosphor-icons/react';
-import { css } from 'styled-system/css';
 import { formatClock } from '@/ui/lib/formatClock';
+import { TimeLabel } from '@/ui/play/TimeLabel';
 
 // ADR-0072 co-op timer: ticks against the server start instant, freezes at `frozenAtMs` (mirrors prod TimerPill).
 
 const SECOND_MS = 1000;
 
 const format = (elapsedMs: number): string => formatClock(elapsedMs / 1000);
-
-const pill = css({
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: '4px',
-  fontFamily: 'wsMono',
-  fontWeight: 'semibold',
-  fontSize: '13.5px',
-  color: 'ws.jadeInk',
-  flex: 'none',
-  fontVariantNumeric: 'tabular-nums',
-  letterSpacing: '0.02em',
-  paddingInline: '2px',
-});
-const icon = css({ fontSize: '14px', opacity: 0.55, flex: 'none' });
 
 export interface LiveTimerProps {
   // Server-emitted `gameStarted.startedAt` ISO instant; ticks against it.
@@ -55,11 +39,5 @@ export function LiveTimer({ startedAt, frozenAtMs, fixedElapsedMs }: LiveTimerPr
     return () => clearInterval(id);
   }, [startedAt, frozenAtMs, fixedElapsedMs]);
 
-  const label = format(elapsedMs);
-  return (
-    <span className={pill} role="timer" aria-label={`Temps ${label}`}>
-      <Timer aria-hidden="true" weight="bold" className={icon} />
-      {label}
-    </span>
-  );
+  return <TimeLabel label={format(elapsedMs)} />;
 }
