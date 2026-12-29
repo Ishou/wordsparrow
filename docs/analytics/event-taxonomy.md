@@ -71,6 +71,7 @@ player objects (ADR-0131 §3). Add none.
 | `frontend:grid_started:v1` | First letter or hint in a solo grid that was empty; a resumed grid does not count again. Together: the player's first letter in that game | `gridSize`, `mode` (`"solo"` \| `"custom"` \| `"group"`) |
 | `frontend:grid_resumed:v1` | First letter or hint of a visit in a solo grid that already held letters; opening it without playing does not count | `gridSize`, `mode` (`"solo"` \| `"custom"`) |
 | `frontend:grid_finished:v1` | A grid is solved during the visit; reopening a solved grid does not count. Together: for each player who wrote in it and is still there | `gridSize`, `mode` (`"solo"` \| `"custom"` \| `"group"`); event value = seconds played |
+| `frontend:day_played:v1` | First `grid_started` of a day in this browser | `days` (`1` \| `2` \| `3` \| `4+`): days with a start out of the last fourteen, this one included |
 | `frontend:offer_viewed:v1` | The subscription offer is shown to a non-subscriber | `visitor` (`"guest"` \| `"signed_in"`) |
 | `frontend:checkout_started:v1` | The payment session is created, just before the redirect | `cadence` (`"monthly"` \| `"yearly"`) |
 | `frontend:subscribed:v1` | The payment return page sees the paid access | `tier` (`"subscriber"`) |
@@ -83,6 +84,10 @@ A reconnection, a reload or a rematch does not count the same game twice for a
 player, because the game itself remembers who wrote each letter. One exception:
 a player whose letters have all been erased or written over, and who then
 reloads, counts as starting again.
+
+`day_played` counts browsers, not people: two devices count twice, and a cleared
+storage starts over. `days=2` or more is a player who came back; `3` or more is
+the habit issue #1980 looks for.
 
 Properties are sent as the Matomo event name, `key=value` pairs joined by
 `;`. Reloading the payment return page repeats `subscribed`, so read it as unique

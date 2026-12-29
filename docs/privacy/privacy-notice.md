@@ -34,6 +34,7 @@ adressée à cette adresse.
 | Mémoire courte des libellés déjà affichés (mot et libellé proposé) | Éviter de reproposer le même libellé pour le même mot d'une grille à la suivante | Jusqu'à effacement |
 | État de salon multijoueur (salons, joueurs, lettres saisies), stocké côté serveur | Synchroniser la grille en temps réel et reprendre après rechargement | Salons en attente supprimés après 30 min d'inactivité ; salons terminés conservés 7 jours ; salons en cours conservés jusqu'au départ de tous les joueurs |
 | Mesures d'audience anonymisées (Matomo auto-hébergé) | Comprendre l'usage du service pour l'améliorer | 13 mois (recommandation CNIL) |
+| Jours où une grille a été commencée (`wordsparrow.audience.days`) dans `localStorage` : des dates seulement, sans identifiant ni grille. Seul leur nombre (1, 2, 3, 4 ou plus) est envoyé à la mesure d'audience | Savoir si les joueurs reviennent | 14 jours ; les dates plus anciennes partent à l'ouverture suivante du site |
 | Refus de la mesure d'audience (`wordsparrow.audience`) dans `localStorage`, seulement si vous l'avez coupée | Respecter votre choix | Jusqu'à ce que vous la rétablissiez ou vidiez le stockage du navigateur |
 
 La même mémoire courte est tenue de façon **globale** pour la grille du jour (un seau partagé, sans identifiant individuel) afin que les libellés varient d'un jour sur l'autre.
@@ -108,7 +109,8 @@ Vous disposez des droits prévus par le RGPD :
 - **Droit à l'effacement** (article 17) : utilisez le bouton "Effacer
   mes données" dans les paramètres. L'identifiant de session, le
   pseudonyme, l'historique d'indices côté serveur et votre empreinte
-  dans les salons multijoueurs sont supprimés immédiatement. Pour les
+  dans les salons multijoueurs sont supprimés immédiatement, de même que
+  les jours gardés pour la mesure d'audience. Pour les
   salons multijoueurs, une cascade en trois règles s'applique : un
   salon dont vous étiez seul propriétaire est supprimé ; un salon que
   vous partagiez continue pour les autres joueurs (le plus
@@ -124,7 +126,8 @@ Vous disposez des droits prévus par le RGPD :
   visites Matomo restent soumises à la fenêtre de conservation de
   13 mois sous forme agrégée et anonyme.
 - **Droit d'opposition** : l'interrupteur « Mesure d'audience » de la page
-  `/confidentialite` coupe la mesure sur cet appareil. Le signal `Do Not
+  `/confidentialite` coupe la mesure sur cet appareil et efface les jours
+  gardés pour elle, avec ou sans compte. Le signal `Do Not
   Track` de votre navigateur la coupe aussi.
 - **Droit de réclamation** : vous pouvez saisir la CNIL (cnil.fr) si
   vous estimez que vos données ne sont pas traitées correctement.
@@ -215,6 +218,7 @@ WordSparrow is operated by Colin Auberger, contact: `contact@wordsparrow.io`.
 | Short-term memory of clue labels already shown (word and clue text) | Avoid repeating the same clue for the same word across consecutive grids | Until erased |
 | Multiplayer lobby state (lobbies, players, placed letters), stored server-side | Real-time grid sync and resume after reload | Lobbies still waiting for players are dropped after 30 min of inactivity; finished lobbies are kept 7 days; in-progress lobbies are kept until everyone leaves |
 | Anonymized audience metrics (self-hosted Matomo) | Understand usage to improve the service | 13 months (CNIL guidance) |
+| Days a grid was started (`wordsparrow.audience.days`) in `localStorage`: dates only, no identifier, no grid. Only their number (1, 2, 3, 4 or more) is sent to the audience measurement | Know whether players come back | 14 days; older dates go the next time the site is opened |
 | Objection to the audience measurement (`wordsparrow.audience`) in `localStorage`, only if you turned it off | Respect your choice | Until you turn it back on or clear the browser storage |
 
 The same short-term memory is also kept **globally** for the daily puzzle (one shared bucket, no individual identifier) so that clue labels vary day over day.
@@ -280,7 +284,8 @@ GDPR rights:
   history, contact the address above.
 - **Erasure** (Article 17): use the "Erase my data" button in settings.
   Session ID, pseudonym, server-side hint history, and your multiplayer
-  lobby footprint are deleted immediately. For multiplayer lobbies we
+  lobby footprint are deleted immediately, as are the days kept for the
+  audience measurement. For multiplayer lobbies we
   apply a three-rule cascade: a lobby you owned alone is deleted; a
   lobby you owned with others continues for the remaining players (the
   earliest-joined remaining player becomes the owner, your name is
@@ -293,7 +298,8 @@ GDPR rights:
   visits. Matomo data remains under the 13-month retention window in
   aggregate, anonymous form.
 - **Opt-out**: the "Mesure d'audience" switch on the `/confidentialite` page
-  stops the measurement on this device. Your browser's `Do Not Track` signal
+  stops the measurement on this device and erases the days kept for it, with
+  or without an account. Your browser's `Do Not Track` signal
   stops it too.
 - **Complaints**: you may file a complaint with the CNIL (cnil.fr) if
   you believe your data is mishandled.

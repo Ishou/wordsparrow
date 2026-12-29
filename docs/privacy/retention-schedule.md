@@ -14,6 +14,7 @@
 | Lobby row (`lobbies`) | Postgres (CNPG, `game-api` schema) | WAITING: 30 min idle; IN_PROGRESS: never evicted; COMPLETED: 7 days | k8s CronJob (ADR-0055 §c), nightly sweep |
 | Lobby membership row (`lobby_players`) | Postgres | Lifetime of the parent lobby (`ON DELETE CASCADE`) | Inherits lobby retention |
 | Cell entry row (`lobby_cell_entries`) | Postgres | Lifetime of the parent lobby; `written_by_session_id` is NULLed on RGPD erasure (letter retained for puzzle coherence, attribution dropped) | Inherits lobby retention; ADR-0055 three-rule cascade for erasure |
+| Days a grid was started (`wordsparrow.audience.days`) | Browser `localStorage` | **14 days**, dates only | Older dates are dropped when the site opens and at each start; erased by "Erase my data", by the audience switch and by Do Not Track (ADR-0131 §4) |
 | Objection to the audience measurement (`wordsparrow.audience`) | Browser `localStorage` | Until the player turns the measurement back on or clears browser storage | User-controlled; written only when it is off (ADR-0131 §2) |
 | Matomo visit + event data | MariaDB (k3s, dedicated to Matomo) | **13 months** | Matomo admin UI: Privacy → Anonymize previous logs |
 | Matomo aggregated reports | MariaDB | Indefinite (already aggregated, non-identifying) | n/a |
@@ -29,7 +30,8 @@ parallel and **all must succeed** for the UI to claim erasure (a partial
 failure surfaces "Veuillez réessayer"):
 
 1. Frontend: `localStorage.clear()` for the WordSparrow keys (`bliss.session.id`,
-   `bliss.session.pseudonym`).
+   `bliss.session.pseudonym`, `wordsparrow.audience.days`). The objection to the
+   audience measurement stays, so that erasing does not turn it back on.
 2. Backend: `DELETE /v1/sessions/{sessionId}` on `grid/api` removes all
    `puzzle_hint_usage` rows for that session.
 3. Backend: `DELETE /v1/sessions/{sessionId}` on `game/api` applies the

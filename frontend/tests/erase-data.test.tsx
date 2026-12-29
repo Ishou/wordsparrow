@@ -81,6 +81,20 @@ describe('EraseData', () => {
     await waitFor(() => expect(window.location.href).toBe('/'));
   });
 
+  it('also erases the days kept to count returns, once the account is erased', async () => {
+    const eraseKept = vi.fn();
+    routeContext = { authClient: fakeAuthClient({ deleteMe: vi.fn().mockResolvedValue(undefined) }), audienceChoice: { eraseKept } };
+
+    render(<EraseData />);
+    await openAndTypeConfirmation();
+    expect(eraseKept).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Effacer définitivement' }));
+    });
+
+    expect(eraseKept).toHaveBeenCalledOnce();
+  });
+
   it('shows an inline error and stays open when deleteMe itself fails', async () => {
     routeContext = { authClient: fakeAuthClient({ deleteMe: vi.fn().mockRejectedValue(new Error('boom')) }) };
 
