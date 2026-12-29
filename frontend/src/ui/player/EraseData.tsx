@@ -9,7 +9,7 @@ import { useAuth } from '@/ui/components/auth';
 // Auth-only RGPD erasure; guests have no server account.
 export function EraseData() {
   const { state, refresh } = useAuth();
-  const { authClient } = useRouteContext({ from: '__root__' });
+  const { authClient, audienceChoice } = useRouteContext({ from: '__root__' });
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
@@ -38,6 +38,7 @@ export function EraseData() {
       setDeleting(false);
       return;
     }
+    audienceChoice?.eraseKept();
     try {
       await refresh();
     } catch {

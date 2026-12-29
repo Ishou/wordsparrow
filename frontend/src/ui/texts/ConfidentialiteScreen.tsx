@@ -25,6 +25,7 @@ export function ConfidentialiteScreen() {
 
       <TextSection heading={t('v2.confidentialite.mesure.heading')}>
         <p>{t('v2.confidentialite.mesure.p1')}</p>
+        <p>{t('v2.confidentialite.mesure.days')}</p>
         <p>{t('v2.confidentialite.mesure.p2')}</p>
         {audienceChoice ? <AudienceSwitch choice={audienceChoice} /> : null}
       </TextSection>

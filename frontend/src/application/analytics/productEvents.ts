@@ -3,6 +3,7 @@ import type { AnalyticsPort } from './index';
 
 // The one place that spells the `frontend:<event>:v<n>` names of docs/analytics/event-taxonomy.md.
 const CATEGORY = 'frontend';
+const GRID_STARTED = 'grid_started:v1';
 
 type Properties = Readonly<Record<string, string | number>>;
 
@@ -23,7 +24,7 @@ export interface GridSize {
 const soloMode = ({ custom }: GridSize) => (custom ? 'custom' : 'solo');
 
 export function trackSoloGridStarted(analytics: AnalyticsPort, grid: GridSize): void {
-  emit(analytics, 'grid_started:v1', { gridSize: `${grid.width}x${grid.height}`, mode: soloMode(grid) });
+  emit(analytics, GRID_STARTED, { gridSize: `${grid.width}x${grid.height}`, mode: soloMode(grid) });
 }
 
 export function trackSoloGridResumed(analytics: AnalyticsPort, grid: GridSize): void {
@@ -37,11 +38,17 @@ export function trackSoloGridFinished(analytics: AnalyticsPort, grid: GridSize, 
 type Size = Pick<GridSize, 'width' | 'height'>;
 
 export function trackGroupGridStarted(analytics: AnalyticsPort, grid: Size): void {
-  emit(analytics, 'grid_started:v1', { gridSize: `${grid.width}x${grid.height}`, mode: 'group' });
+  emit(analytics, GRID_STARTED, { gridSize: `${grid.width}x${grid.height}`, mode: 'group' });
 }
 
 export function trackGroupGridFinished(analytics: AnalyticsPort, grid: Size, seconds: number): void {
   emit(analytics, 'grid_finished:v1', { gridSize: `${grid.width}x${grid.height}`, mode: 'group' }, seconds);
+}
+
+export const isGridStart = (category: string, action: string): boolean => category === CATEGORY && action === GRID_STARTED;
+
+export function trackDayPlayed(analytics: AnalyticsPort, days: number): void {
+  emit(analytics, 'day_played:v1', { days: days > 3 ? '4+' : days });
 }
 
 export function trackOfferViewed(analytics: AnalyticsPort, visitor: 'guest' | 'signed_in'): void {

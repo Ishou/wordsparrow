@@ -29,6 +29,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('the audience switch on the privacy page', () => {
   it('is on at first, and objects at once when pressed', async () => {
     const onRefused = vi.fn();
+    localStorage.setItem('wordsparrow.audience.days', '["2026-12-28"]');
     const { container } = renderPage(createAudienceChoice(onRefused));
     const toggle = await screen.findByRole('switch', { name: 'Mesure d’audience' });
     expect(toggle).toBeChecked();
@@ -37,6 +38,7 @@ describe('the audience switch on the privacy page', () => {
     await waitFor(() => expect(audienceAllowed()).toBe(false));
     expect(toggle).not.toBeChecked();
     expect(onRefused).toHaveBeenCalledOnce();
+    expect(localStorage.getItem('wordsparrow.audience.days')).toBeNull();
 
     fireEvent.click(toggle);
     await waitFor(() => expect(audienceAllowed()).toBe(true));

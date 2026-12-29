@@ -16,6 +16,7 @@ import type { SoundPlayer } from '@/application/session/SoundPlayer';
 import { StrictMode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
+import { countDaysPlayed } from '@/application/analytics';
 import { joinArrival } from '@/ui/home/homeMoments';
 import { App } from '@/ui/App';
 import { createAppRouter } from '@/ui/router';
@@ -40,7 +41,7 @@ import {
   createMatomoTracker,
   readMatomoConfigFromEnv,
 } from '@/infrastructure/analytics/matomoTracker';
-import { audienceAllowed, createAudienceChoice } from '@/infrastructure/analytics/localStorageAudience';
+import { audienceAllowed, createAudienceChoice, eraseDaysPlayed, localDay, localStorageDaysPlayed } from '@/infrastructure/analytics/localStorageAudience';
 import {
   initOtelTracer,
   namePagesWith,
@@ -240,6 +241,7 @@ enableMocks()
         clearSession();
         clearKeptHome();
         clearTourSeen();
+        eraseDaysPlayed();
       },
     };
 
@@ -288,7 +290,8 @@ enableMocks()
 
     // Cookieless Matomo tracker (ADR-0025). No-op when env vars are unset
     // (local dev / preview / pre-Matomo prod).
-    const tracker = createMatomoTracker(readMatomoConfigFromEnv(), audienceAllowed);
+    const matomo = readMatomoConfigFromEnv();
+    const tracker = createMatomoTracker(matomo, audienceAllowed);
     const audienceChoice = createAudienceChoice(() => tracker.stop());
     // ADR-0018 §10 — multiplayer ships dark. The lobby route, its
     // adapters, and the session accessor are only instantiated when
@@ -332,11 +335,7 @@ enableMocks()
       import.meta.env.VITE_BILLING_API_BASE_URL ?? 'https://billing.wordsparrow.io';
     const billingClient = createHttpBillingClient({ baseUrl: billingApiBaseUrl });
     // Analytics port (ADR-0025).
-    const analytics = {
-      trackEvent: (category: string, action: string, name?: string, value?: number) => {
-        tracker.trackEvent(category, action, name, value);
-      },
-    };
+    const analytics = countDaysPlayed(tracker, { store: localStorageDaysPlayed, today: localDay, allowed: () => matomo !== null && audienceAllowed() });
     const baseContext = { authClient, getPseudonym, surveyClient, correctionClient, surveyAnonStore: surveyAnonRatedStore, analytics, audienceChoice, progressSyncService, homeMemory: localStorageHome, billingClient, themeStore, soundStore, skipFilledStore, reducedMotionStore: localStorageReducedMotion, vibration: createVibration(), soundPlayer };
     const context = multiplayer
       ? (() => {

@@ -4,4 +4,6 @@ export interface AudienceChoice {
   readonly refusedByBrowser: boolean;
   load(): boolean;
   set(on: boolean): void;
+  /** Erases what was kept to count; the choice itself stays. */
+  eraseKept(): void;
 }
