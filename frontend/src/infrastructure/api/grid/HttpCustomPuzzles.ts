@@ -21,10 +21,7 @@ export function createHttpCustomPuzzles(
         body: { width: settings.width, height: settings.height, confirmWords: settings.confirmWords },
       });
       if (error || !data) {
-        const { type } = (error ?? {}) as { readonly type?: string };
-        // A 503 can also come from in front of the server.
-        const busy = type?.endsWith('/generation-busy');
-        throw new CustomPuzzleError(busy ? 'busy' : KIND_BY_STATUS[response.status] ?? 'failed', `custom puzzle create failed: HTTP ${response.status}`);
+        throw new CustomPuzzleError(KIND_BY_STATUS[response.status] ?? 'failed', `custom puzzle create failed: HTTP ${response.status}`);
       }
       return apiPuzzleToDomain(data);
     },

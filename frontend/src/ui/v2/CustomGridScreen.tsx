@@ -23,7 +23,6 @@ const alert = css({ textAlign: 'center' });
 const ERRORS: Record<Exclude<CustomPuzzleErrorKind, 'subscription-required'>, MessageKey> = {
   'signed-out': 'v2.custom.error.signedOut',
   'already-generating': 'v2.custom.error.alreadyGenerating',
-  busy: 'v2.custom.error.busy',
   failed: 'v2.custom.error.failed',
 };
 
@@ -97,7 +96,7 @@ export function CustomGridScreen({ customPuzzles }: { readonly customPuzzles?: C
         </div>
       </section>
       <button type="button" className={cx(button, primary)} onClick={() => void start()} disabled={pending || gate === 'loading'} aria-busy={pending || undefined}>
-        {t(pending ? 'v2.custom.starting' : error === ERRORS.busy ? 'common.retry' : 'v2.custom.start')}
+        {t(pending ? 'v2.custom.starting' : 'v2.custom.start')}
       </button>
       {error ? <p className={cx(errorText, alert)} role="alert">{t(error)}</p> : null}
       <AbonnementSheet open={sheetOpen} context="generate" onClose={() => setSheetOpen(false)} />

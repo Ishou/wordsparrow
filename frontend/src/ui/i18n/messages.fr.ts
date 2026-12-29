@@ -947,7 +947,6 @@ export const fr = {
   'v2.custom.starting': 'Préparation de la grille…',
   'v2.custom.error.failed': 'La grille n’a pas pu être préparée. Réessaie.',
   'v2.custom.error.alreadyGenerating': 'Une autre de tes grilles est en préparation. Réessaie dans un instant.',
-  'v2.custom.error.busy': 'Beaucoup de grilles se préparent en ce moment. Réessaie dans un instant.',
   'v2.custom.error.signedOut': 'Reconnecte-toi pour commencer une grille.',
   'grids.title': 'Calendrier',
   'grids.unavailable': 'Les grilles ne s’affichent pas pour l’instant. Réessaie un peu plus tard.',
