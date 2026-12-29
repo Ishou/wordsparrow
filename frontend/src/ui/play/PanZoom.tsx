@@ -1,7 +1,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { css, cx } from 'styled-system/css';
 import { reducedMotion } from '@/ui/lib/motion';
-import { approach, boardSize, bound, closeScale, follow, frameOn, isFar, isSingleView, showsCell, wholeScale, wholeView, type Board, type Camera, type Frame, type Move, type Word } from './camera';
+import { approach, boardSize, bound, CLOSE_SCALE, crisp, follow, frameOn, isFar, isSingleView, showsCell, wholeScale, wholeView, type Board, type Camera, type Frame, type Move, type Word } from './camera';
 
 export interface BoardView {
   /** All the grid is in view. */
@@ -133,10 +133,12 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
   const promote = useCallback(() => {
     if (stRef.current) stRef.current.style.willChange = 'transform';
   }, []);
+  const rest = useRef(() => {});
   const settle = useCallback((glideMs = 0) => {
     window.clearTimeout(idle.current);
     idle.current = window.setTimeout(() => {
       gliding.current = false;
+      rest.current();
       // A layer kept across moves costs nothing to move again; only another scale needs a sharp repaint.
       if (stRef.current && paintedScale.current !== camera.current.scale) stRef.current.style.willChange = 'auto';
       paintedScale.current = camera.current.scale;
@@ -184,6 +186,14 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
     [board, drawFade, frame, promote, settle],
   );
 
+  // A pinch or a wheel stops at any scale; at rest the gaps are all drawn the same.
+  rest.current = () => {
+    const { scale } = camera.current;
+    const now = frame();
+    const next = crisp(scale, board);
+    if (Math.abs(next - scale) > 1e-6) show(approach(camera.current, next, { x: now.width / 2, y: now.height / 2 }, now, board));
+  };
+
   /** Stops a glide where it is, for the finger to take over. */
   const catchGlide = useCallback(() => {
     if (!gliding.current || !stRef.current) return;
@@ -208,6 +218,13 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
       scaleChosen.current = false;
       word.current = openOnRef.current;
     }
+    const k = board.stride / lastBoard.current.stride;
+    if (k !== 1 || board.dpr !== lastBoard.current.dpr) {
+      const { scale, x, y } = camera.current;
+      const now = frame();
+      // Another zoom of the browser, or another screen: the same cells stay where the player left them.
+      camera.current = approach({ scale, x: x * k, y: y * k }, crisp(scale, board), { x: now.width / 2, y: now.height / 2 }, now, board);
+    }
     lastBoard.current = board;
     const fit = () => {
       const now = frame();
@@ -217,7 +234,7 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
       fadeShown.current = '';
       const single = isSingleView(now, board);
       if (view.current && single !== view.current.single) scaleChosen.current = false;
-      const scale = scaleChosen.current ? Math.max(camera.current.scale, wholeScale(now, board)) : single ? wholeScale(now, board) : closeScale(board);
+      const scale = scaleChosen.current ? Math.max(camera.current.scale, wholeScale(now, board)) : single ? wholeScale(now, board) : CLOSE_SCALE;
       if (scaleChosen.current ? view.current?.whole : single) return show(wholeView(now, board));
       const inView = before !== null && held !== undefined && showsCell(camera.current, held, before, board);
       if (held && (!touched.current || (inView && scale !== camera.current.scale))) return show(frameOn(held, scale, now, board));
@@ -266,7 +283,7 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
         word.current = held;
         touched.current = true;
         scaleChosen.current = true;
-        show(whole ? frameOn(held, closeScale(board), now, board) : wholeView(now, board), true);
+        show(whole ? frameOn(held, CLOSE_SCALE, now, board) : wholeView(now, board), true);
       },
       follow: (held, move) => {
         const next = follow(camera.current, held, move, frame(), board);
@@ -281,7 +298,7 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
         const { left, top } = vp.getBoundingClientRect();
         touched.current = true;
         scaleChosen.current = true;
-        show(approach(camera.current, closeScale(board), { x: clientX - left, y: clientY - top }, frame(), board), true);
+        show(approach(camera.current, CLOSE_SCALE, { x: clientX - left, y: clientY - top }, frame(), board), true);
         return true;
       },
     }),

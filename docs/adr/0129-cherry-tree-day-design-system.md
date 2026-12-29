@@ -291,6 +291,7 @@ Sizes are for a 56 px cell and scale with it:
 | Element | Rule |
 |---|---|
 | Space between cells | 2.5 px, half of the former 5 px: the room goes to the cells |
+| The same space everywhere | 2 px, in place of the 2.5 px above. Cells and spaces are whole pixels of the player's screen, and the grid at rest is drawn at a scale that puts its cells a whole number of those pixels apart; up to half of its margins make room for it. A fraction makes the browser draw some spaces a pixel wider than others (29 December 2026) |
 | Clue text | centred, 13, 11.5 or 10 px; 9 px only when nothing else fits |
 | Broken word | only when the whole clue does not fit at 11.5 px |
 | Arrow | leaves the clue cell, where a yellow tab carries it today, for the first cell of the answer: a thin stroke |

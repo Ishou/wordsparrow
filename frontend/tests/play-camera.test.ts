@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { approach, follow, frameOn, isSingleView, wholeView, type Board, type Camera, type Frame, type Word } from '@/ui/play/camera';
 
-const BOARD: Board = { columns: 15, rows: 12, cell: 56, stride: 60 };
+const BOARD: Board = { columns: 15, rows: 12, cell: 56, stride: 60, dpr: 1 };
 const PHONE: Frame = { width: 390, height: 330, side: 4, top: 4, bottom: 4 };
 const SMALL: Frame = { ...PHONE, width: 320, height: 230 };
 
@@ -28,9 +28,16 @@ const moves = (places: Camera[]) => places.filter((place, i) => i > 0 && place !
 describe('the whole grid', () => {
   it('fills the width of a phone and sits in the middle of the height', () => {
     const { scale, x, y } = wholeView({ ...PHONE, height: 600 }, BOARD);
-    expect(scale * 896).toBeCloseTo(382);
-    expect(x).toBeCloseTo(4);
+    expect(scale * 896).toBeCloseTo(25 / 60 * 896);
+    expect(x).toBeCloseTo((390 - 896 * scale) / 2);
     expect(y).toBeCloseTo((600 - 716 * scale) / 2);
+  });
+
+  it('fits closer on a finer screen', () => {
+    const { scale } = wholeView({ ...PHONE, height: 600 }, { ...BOARD, dpr: 3 });
+    expect(scale * 60 * 3).toBeCloseTo(77);
+    // A little into the margins, and still centred.
+    expect(wholeView({ ...PHONE, height: 600 }, { ...BOARD, dpr: 3 }).x).toBeCloseTo((390 - 896 * scale) / 2);
   });
 
   it('is the only view when its cells are at least 44 px', () => {

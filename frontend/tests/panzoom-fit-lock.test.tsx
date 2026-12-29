@@ -5,9 +5,10 @@ import { PanZoom, type PanZoomHandle, type PanZoomProps } from '@/ui/play/PanZoo
 import type { Board, Word } from '@/ui/play/camera';
 
 // 896 by 716 px: too wide for the 400 px frame to be readable as a whole.
-const BOARD: Board = { columns: 15, rows: 12, cell: 56, stride: 60 };
+const BOARD: Board = { columns: 15, rows: 12, cell: 56, stride: 60, dpr: 1 };
 const WORD: Word = { across: true, line: 6, from: 5, to: 8, at: 5, clue: { row: 6, col: 4 } };
-const WHOLE = 400 / 896;
+// The cells are drawn a whole number of pixels apart: 26, for 26.8 at the very width of the frame.
+const WHOLE = 26 / 60;
 
 let size = { width: 400, height: 500 };
 
@@ -62,7 +63,7 @@ describe('PanZoom, first view', () => {
     size = { width: 1000, height: 800 };
     const onViewChange = vi.fn();
     const { container } = open({ onViewChange });
-    expect(camera(container).scale).toBeCloseTo(1000 / 896);
+    expect(camera(container).scale).toBeCloseTo(66 / 60);
     expect(onViewChange.mock.calls).toEqual([[{ whole: true, single: true, far: false }]]);
   });
 
@@ -123,7 +124,7 @@ describe('PanZoom, once the player has moved', () => {
     act(() => ref.current!.toggle(WORD));
     size = { width: 500, height: 500 };
     update({ padBottom: 1 });
-    expect(camera(container).scale).toBeCloseTo(500 / 896);
+    expect(camera(container).scale).toBeCloseTo(33 / 60);
   });
 
   it('glides, or jumps when the player asked for less motion', () => {
@@ -141,6 +142,32 @@ describe('PanZoom, once the player has moved', () => {
     delete document.documentElement.dataset.motion;
     act(() => ref.current!.toggle(WORD));
     expect(stageOf(container).style.transition).toContain('transform');
+  });
+});
+
+describe('PanZoom, on the pixels of the screen', () => {
+  it('keeps the same cells in the same place when the pixels of the screen change', () => {
+    const { container, update } = open();
+    drag(container, -200);
+    const before = camera(container);
+    // The same grid at 125 % of zoom, its cells a little further apart.
+    const stride = 76 / 1.25;
+    update({ board: { ...BOARD, stride, dpr: 1.25 } });
+    const after = camera(container);
+    expect(after.scale * stride * 1.25).toBeCloseTo(Math.round(after.scale * stride * 1.25));
+    const [col, row] = [(200 - before.x) / (60 * before.scale), (250 - before.y) / (60 * before.scale)];
+    expect(Math.abs((200 - after.x) / (stride * after.scale) - col)).toBeLessThan(0.1);
+    expect(Math.abs((250 - after.y) / (stride * after.scale) - row)).toBeLessThan(0.1);
+  });
+
+  it('comes to rest with the cells a whole number of pixels apart after a wheel', () => {
+    vi.useFakeTimers();
+    const { container } = open();
+    fireEvent.wheel(stageOf(container), { deltaY: -37, clientX: 120, clientY: 90 });
+    expect((camera(container).scale * 60) % 1).not.toBeCloseTo(0);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(camera(container).scale * 60).toBeCloseTo(67);
+    vi.useRealTimers();
   });
 });
 

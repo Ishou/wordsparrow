@@ -13,7 +13,7 @@ import type { SurveyClient } from '@/application/survey';
 import { t } from '@/ui/i18n';
 import { useGridNavigation } from '@/ui/components/grid/useGridNavigation';
 import { orderClues } from '@/ui/components/grid/orderClues';
-import { CELL, GAP, posKey } from '@/ui/components/grid/playLayout';
+import { posKey } from '@/ui/components/grid/playLayout';
 import { PuzzleBoard, type PuzzleBoardHandle } from '@/ui/components/grid/PuzzleBoard';
 import { useLockedLetters } from '@/ui/components/grid/lockedLetters';
 import type { BoardView } from '@/ui/play/PanZoom';
@@ -342,8 +342,6 @@ export function LiveCoopScreen({
               currentSessionId={sessionId}
               playersBySessionId={playersBySessionId}
               validatedPositions={validatedPositions}
-              cellSize={CELL}
-              gap={GAP}
             />
           }
         />
