@@ -35,3 +35,5 @@ export type {
 export { InvalidDisplayNameError } from './auth';
 export type { ApiErrorCode } from './errors';
 export { apiErrorCode } from './errors';
+export { AuthoredPuzzleError, createAuthored } from './puzzle';
+export type { AuthoredDrafts, AuthoredPuzzleErrorKind, AuthoredPuzzles, AuthoredPuzzleSummary, Draft, GridReportReason } from './puzzle';
