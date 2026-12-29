@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { AuthoredDrafts, Draft } from '@/application';
 import { entryProblem, type AuthoredEntry, type EntryProblem } from '@/domain';
 
 const EMPTY: AuthoredEntry = { word: '', clue: '' };
+const BLANK: Draft = { entries: [], open: EMPTY };
 const isBlank = ({ word, clue }: AuthoredEntry) => word.trim() === '' && clue.trim() === '';
 
 /** An earlier pair taken back up: its place, itself as it was, and the half-written pair that waits meanwhile. */
@@ -27,17 +28,19 @@ const isSame = (a: Draft, b: Draft) => JSON.stringify([a.entries, a.open]) === J
 
 /** The pairs of a grid being written, the open one apart; every change is kept in the browser, for this player. */
 export function useDraft(drafts: AuthoredDrafts | undefined, player: string) {
-  const [writing, setWriting] = useState<Writing>(() => drafts?.load(player) ?? { entries: [], open: EMPTY });
+  const found = useMemo<Writing>(() => drafts?.load(player) ?? BLANK, [drafts, player]);
+  const [changed, setChanged] = useState<{ readonly player: string; readonly writing: Writing }>();
+  const writing = changed?.player === player ? changed.writing : found;
   const { entries, open, change } = writing;
   const write = (next: Writing) => {
-    setWriting(next);
+    setChanged({ player, writing: next });
     drafts?.save(player, settled(next));
   };
   // Each tab saves as it writes, so what is kept is never older than what is shown.
-  useEffect(() => drafts?.watch(() => {
-    const kept = drafts.load(player);
-    if (kept) setWriting((shown) => (isSame(kept, settled(shown)) ? shown : kept));
-  }), [drafts, player]);
+  useEffect(() => drafts?.watch((nothingLeft) => {
+    const kept = drafts.load(player) ?? (nothingLeft ? BLANK : undefined);
+    if (kept) setChanged((shown) => (isSame(kept, settled(shown?.player === player ? shown.writing : found)) ? shown : { player, writing: kept }));
+  }), [drafts, player, found]);
 
   const problem: EntryProblem | undefined = entryProblem(open, entries);
   const complete = problem === undefined;

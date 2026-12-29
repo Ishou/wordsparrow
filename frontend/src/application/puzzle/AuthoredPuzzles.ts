@@ -48,6 +48,6 @@ export interface AuthoredDrafts {
   save(player: string, draft: Draft): void;
   /** Forgets this player's draft, or whoever's it is. */
   clear(player?: string): void;
-  /** Tells when another tab saved; gives back the way to stop. */
-  watch(changed: () => void): () => void;
+  /** Tells when another tab saved, or left nothing for anyone; gives back the way to stop. */
+  watch(changed: (nothingLeft: boolean) => void): () => void;
 }

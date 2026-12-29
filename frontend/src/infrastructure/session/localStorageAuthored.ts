@@ -37,7 +37,7 @@ export const localStorageAuthored: AuthoredDrafts = {
     }
   },
   watch(changed) {
-    const hear = ({ key }: StorageEvent) => { if (key === DRAFT) changed(); };
+    const hear = ({ key }: StorageEvent) => { if (key === DRAFT || key === null) changed(read(DRAFT) === null); };
     globalThis.addEventListener?.('storage', hear);
     return () => globalThis.removeEventListener?.('storage', hear);
   },

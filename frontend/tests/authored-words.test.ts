@@ -24,7 +24,7 @@ describe('a word in cells', () => {
     }
   });
 
-  it.each([['noel2', 'noel', 'digit'], ['a@b', 'ab', 'character'], ['Søren', 'Sren', 'character'], ['Ёлка', '', 'character'], ['un   —  deux', 'un deux', undefined], ['aujourd`hui', 'aujourd`hui', undefined], ['anticonstitutionnel', 'anticonstitutio', 'too-long']])('leaves out what cannot stand in a grid: %s', (typed, word, refused) => {
+  it.each([['noel2', 'noel', 'digit'], ['a@b', 'ab', 'character'], ['Søren', 'Sren', 'character'], ['Ёлка', '', 'character'], ['un   —  deux', 'un deux', undefined], ['aujourd`hui', 'aujourd`hui', undefined], ['anticonstitutionnel', 'anticonstitutio', 'too-long'], ["a''".repeat(11), "a''".repeat(10), undefined]])('leaves out what cannot stand in a grid: %s', (typed, word, refused) => {
     expect(typeWord(typed)).toEqual({ word, refused });
   });
 });
