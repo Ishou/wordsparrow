@@ -11,6 +11,7 @@ import com.bliss.grid.application.puzzle.CreateCustomPuzzleUseCase
 import com.bliss.grid.application.puzzle.EraseUserDataUseCase
 import com.bliss.grid.application.puzzle.FilledCellInput
 import com.bliss.grid.application.puzzle.GeneratePuzzleUseCase
+import com.bliss.grid.application.puzzle.GenerationSlots
 import com.bliss.grid.application.puzzle.LoadOrGeneratePuzzleUseCase
 import com.bliss.grid.application.puzzle.ValidateWordOutcome
 import com.bliss.grid.application.puzzle.ValidateWordUseCase
@@ -32,17 +33,20 @@ class CustomPuzzleUseCasesTest {
     private val owner = UUID.randomUUID()
     private val check = CheckCustomWordUseCase(custom, ValidateWordUseCase(puzzles))
 
-    private fun creator(words: WordRepository = AnyWords) =
-        CreateCustomPuzzleUseCase(
-            LoadOrGeneratePuzzleUseCase(
-                puzzles,
-                GeneratePuzzleUseCase(words, GridConstraints(width = 5, height = 5)),
-                cooldownRepository = cooldown,
-            ),
-            custom,
-            InMemoryHintWriteCoordinator(),
-            UUID::randomUUID,
-        )
+    private fun creator(
+        words: WordRepository = AnyWords,
+        slots: GenerationSlots = GenerationSlots(),
+    ) = CreateCustomPuzzleUseCase(
+        LoadOrGeneratePuzzleUseCase(
+            puzzles,
+            GeneratePuzzleUseCase(words, GridConstraints(width = 5, height = 5)),
+            cooldownRepository = cooldown,
+        ),
+        custom,
+        InMemoryHintWriteCoordinator(),
+        UUID::randomUUID,
+        slots,
+    )
 
     private suspend fun create(confirmWords: Boolean = true): CreateCustomPuzzleOutcome.Created =
         creator().execute(owner, 5, 5, confirmWords) { true } as CreateCustomPuzzleOutcome.Created
@@ -92,6 +96,15 @@ class CustomPuzzleUseCasesTest {
             assertThat(useCase.execute(owner, 5, 5, true) { true }).isEqualTo(CreateCustomPuzzleOutcome.AlreadyGenerating)
             release.complete(Unit)
             assertThat(first.await()).isInstanceOf(CreateCustomPuzzleOutcome.Created::class)
+        }
+
+    @Test
+    fun `when the server has no place left, nothing is searched`() =
+        runTest {
+            val slots = GenerationSlots(atOnce = 1)
+            slots.withSlot(UUID.randomUUID(), refused = { null }) {
+                assertThat(creator(slots = slots).execute(owner, 5, 5, true) { true }).isEqualTo(CreateCustomPuzzleOutcome.ServerBusy)
+            }
         }
 
     @Test

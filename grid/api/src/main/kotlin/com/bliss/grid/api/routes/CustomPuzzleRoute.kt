@@ -15,6 +15,7 @@ import com.bliss.grid.application.puzzle.CreateCustomPuzzleOutcome
 import com.bliss.grid.application.puzzle.CreateCustomPuzzleUseCase
 import com.bliss.grid.application.puzzle.CustomPuzzleRepository
 import com.bliss.grid.application.puzzle.FilledCellInput
+import com.bliss.grid.application.puzzle.GenerationSlots
 import com.bliss.grid.application.puzzle.ValidateWordOutcome
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -33,6 +34,7 @@ import java.time.format.DateTimeFormatter
 
 private const val GENERATE_CAPABILITY: String = "grilles:generate"
 private const val MAX_LISTED: Int = 100
+private const val GENERATION_BUSY_TYPE: String = "https://bliss.example/errors/generation-busy"
 private const val GENERATION_IN_PROGRESS_TYPE: String = "https://bliss.example/errors/generation-in-progress"
 
 /** Custom solo grids (ADR-0128): creation needs the capability, everything else only a session. */
@@ -92,6 +94,7 @@ fun Route.customPuzzles(
                     type = GENERATION_IN_PROGRESS_TYPE,
                     detail = "Une grille est déjà en cours de génération pour ce compte.",
                 )
+            CreateCustomPuzzleOutcome.ServerBusy -> call.respondGenerationBusy()
             CreateCustomPuzzleOutcome.GenerationFailed ->
                 call.respondProblem(
                     status = HttpStatusCode.UnprocessableEntity,
@@ -162,6 +165,16 @@ internal suspend fun ApplicationCall.requireSession(verifier: CookieVerifier): W
     val caller = verifier.verify(request.cookies[SESSION_COOKIE_NAME])
     if (caller == null) respondAuthRequired()
     return caller
+}
+
+internal suspend fun ApplicationCall.respondGenerationBusy() {
+    response.header(HttpHeaders.RetryAfter, GenerationSlots.RETRY_AFTER_SECONDS)
+    respondProblem(
+        status = HttpStatusCode.ServiceUnavailable,
+        title = "Trop de grilles en préparation",
+        type = GENERATION_BUSY_TYPE,
+        detail = "Trop de grilles sont en préparation. Réessayez dans un instant.",
+    )
 }
 
 private suspend fun ApplicationCall.respondAuthRequired() =

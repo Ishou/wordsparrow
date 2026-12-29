@@ -100,6 +100,10 @@ links then answer 410 or 404 without a name.
 | Remove a grid by reporting it | A report changes nothing by itself |
 | List or delete another author's grids | Owner compared with the session, else 404 |
 
+**Amendment 2026-12-29.** A server also runs at most two searches at once,
+custom grids (ADR-0128) included. A third waits up to 10 seconds for a place,
+then gets a 503 `generation-busy` with `Retry-After`.
+
 **Accepted.** A link can be passed on by whoever receives it. Offensive text is
 visible to them until it is removed: there is no filter, because it would refuse
 ordinary names and miss real insults. A display name can imitate another one, as

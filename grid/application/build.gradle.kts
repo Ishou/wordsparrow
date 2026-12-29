@@ -9,6 +9,7 @@ kotlin {
 dependencies {
     implementation(project(":grid:domain"))
     implementation("org.slf4j:slf4j-api:2.0.18")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
 
     testImplementation(platform("org.junit:junit-bom:5.14.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
