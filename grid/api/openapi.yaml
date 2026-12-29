@@ -464,12 +464,28 @@ paths:
       operationId: listAuthoredPuzzles
       summary: List the grids the caller made from their own words.
       description: |
-        Returns the caller's 100 most recent grids, newest first, without those
-        that were deleted or removed. Needs a session but not
-        `grilles:generate` (ADR-0132 §2).
+        Returns one page of the caller's grids, newest first, without those that
+        were deleted or removed. Pass `nextCursor` back as `cursor` for the next
+        page. Needs a session but not `grilles:generate` (ADR-0132 §2).
       tags: [puzzles]
       security:
         - sessionCookie: []
+      parameters:
+        - in: query
+          name: cursor
+          required: false
+          description: Opaque `nextCursor` of an earlier response.
+          schema:
+            type: string
+        - in: query
+          name: limit
+          required: false
+          description: The most grids to return.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 100
       responses:
         '200':
           description: List resolved; empty when the caller has none.
@@ -477,6 +493,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ListAuthoredPuzzlesResponse'
+        '400':
+          description: |
+            `cursor` or `limit` is malformed. RFC 7807; `type` is
+            `https://bliss.example/errors/invalid-query-parameter`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '401':
           description: |
             No valid `__Secure-ws_session` cookie. RFC 7807;
@@ -2005,14 +2029,18 @@ components:
 
     ListAuthoredPuzzlesResponse:
       type: object
-      description: The caller's own grids, newest first.
-      required: [items]
+      description: One page of the caller's own grids, newest first.
+      required: [items, nextCursor]
       properties:
         items:
           type: array
           maxItems: 100
           items:
             $ref: '#/components/schemas/AuthoredPuzzleSummary'
+        nextCursor:
+          type: string
+          nullable: true
+          description: Opaque cursor of the next page; `null` on the last one.
 
     AuthoredPuzzleSummary:
       type: object

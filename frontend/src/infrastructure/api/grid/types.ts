@@ -152,9 +152,9 @@ export interface paths {
         };
         /**
          * List the grids the caller made from their own words.
-         * @description Returns the caller's 100 most recent grids, newest first, without those
-         *     that were deleted or removed. Needs a session but not
-         *     `grilles:generate` (ADR-0132 §2).
+         * @description Returns one page of the caller's grids, newest first, without those that
+         *     were deleted or removed. Pass `nextCursor` back as `cursor` for the next
+         *     page. Needs a session but not `grilles:generate` (ADR-0132 §2).
          */
         get: operations["listAuthoredPuzzles"];
         put?: never;
@@ -955,9 +955,11 @@ export interface components {
              */
             leftOutEntryIndexes: number[];
         };
-        /** @description The caller's own grids, newest first. */
+        /** @description One page of the caller's own grids, newest first. */
         ListAuthoredPuzzlesResponse: {
             items: components["schemas"]["AuthoredPuzzleSummary"][];
+            /** @description Opaque cursor of the next page; `null` on the last one. */
+            nextCursor: string | null;
         };
         /** @description Fields needed to show the author one of their grids in a list. */
         AuthoredPuzzleSummary: {
@@ -2176,7 +2178,12 @@ export interface operations {
     };
     listAuthoredPuzzles: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Opaque `nextCursor` of an earlier response. */
+                cursor?: string;
+                /** @description The most grids to return. */
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2190,6 +2197,18 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ListAuthoredPuzzlesResponse"];
+                };
+            };
+            /**
+             * @description `cursor` or `limit` is malformed. RFC 7807; `type` is
+             *     `https://bliss.example/errors/invalid-query-parameter`.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /**
