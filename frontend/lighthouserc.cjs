@@ -11,6 +11,8 @@ module.exports = {
       settings: {
         preset: 'desktop',
         onlyCategories: ['performance', 'best-practices', 'seo'],
+        // An audit is not a visit: matomo.js still loads, so its cost stays measured.
+        blockedUrlPatterns: ['*/matomo.php*'],
         chromeFlags: '--no-sandbox --headless=new',
       },
     },
