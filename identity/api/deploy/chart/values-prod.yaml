@@ -61,3 +61,6 @@ maintainerRoleBootstrap:
 # Bright release (ADR-0091): flip email-OTP ON (map-merges with base senderEmail/senderName).
 emailOtp:
   enabled: true
+  dailyCap: 400
+  newAccountDailyCap: 300
+  newAccountMonthlyCap: 2000

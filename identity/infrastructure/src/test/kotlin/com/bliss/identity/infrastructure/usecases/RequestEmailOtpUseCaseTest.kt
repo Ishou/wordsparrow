@@ -59,6 +59,7 @@ class RequestEmailOtpUseCaseTest {
         monthlyCap: Int = 4500,
         dailyBudget: Int = 150,
         newAccountDailyBudget: Int = 50,
+        newAccountMonthlyBudget: Int = 1500,
     ): Fixture {
         val repo = InMemoryEmailOtpChallengeRepository()
         val users = InMemoryUserRepository()
@@ -79,6 +80,7 @@ class RequestEmailOtpUseCaseTest {
                 monthlyCap = monthlyCap,
                 dailyBudget = dailyBudget,
                 newAccountDailyBudget = newAccountDailyBudget,
+                newAccountMonthlyBudget = newAccountMonthlyBudget,
             )
         return Fixture(repo, users, sender, hasher, clock, useCase)
     }
@@ -94,22 +96,24 @@ class RequestEmailOtpUseCaseTest {
             ),
         )
 
-    private suspend fun InMemoryEmailOtpChallengeRepository.seedNewAccount(count: Int) =
-        repeat(count) {
-            create(
-                EmailOtpChallenge(
-                    id = ChallengeId(UUID.randomUUID()),
-                    email = EmailAddress.of("flood$it@example.com"),
-                    codeHash = "h",
-                    bindingHash = "h",
-                    attempts = 0,
-                    accountExisted = false,
-                    createdAt = now,
-                    expiresAt = now.plus(Duration.ofMinutes(10)),
-                    consumedAt = null,
-                ),
-            )
-        }
+    private suspend fun InMemoryEmailOtpChallengeRepository.seedNewAccount(
+        count: Int,
+        createdAt: Instant = now,
+    ) = repeat(count) {
+        create(
+            EmailOtpChallenge(
+                id = ChallengeId(UUID.randomUUID()),
+                email = EmailAddress.of("flood$it@example.com"),
+                codeHash = "h",
+                bindingHash = "h",
+                attempts = 0,
+                accountExisted = false,
+                createdAt = createdAt,
+                expiresAt = createdAt.plus(Duration.ofMinutes(10)),
+                consumedAt = null,
+            ),
+        )
+    }
 
     private fun seededChallenge(id: UUID): EmailOtpChallenge =
         EmailOtpChallenge(
@@ -239,6 +243,33 @@ class RequestEmailOtpUseCaseTest {
 
             assertThat(result).isEqualTo(RequestEmailOtpResult.BudgetExhausted)
             assertThat(f.sender.sent).isEmpty()
+        }
+
+    @Test
+    fun `new email is budget exhausted at the new-account monthly cap while a registered one is sent`() =
+        runTest {
+            val f = fixture(newAccountMonthlyBudget = 2)
+            f.repo.seedNewAccount(1, createdAt = Instant.parse("2026-07-01T00:00:00Z"))
+            f.repo.seedNewAccount(1, createdAt = Instant.parse("2026-07-02T12:00:00Z"))
+            f.users.register("player@example.com")
+
+            val newcomer = f.useCase.execute(RequestEmailOtpCommand("newcomer@example.com"))
+            val registered = f.useCase.execute(RequestEmailOtpCommand("player@example.com"))
+
+            assertThat(newcomer).isEqualTo(RequestEmailOtpResult.BudgetExhausted)
+            assertThat(registered).isInstanceOf(RequestEmailOtpResult.Sent::class)
+            assertThat(f.sender.sent).hasSize(1)
+        }
+
+    @Test
+    fun `new accounts of the previous month do not count toward the monthly cap`() =
+        runTest {
+            val f = fixture(newAccountMonthlyBudget = 1)
+            f.repo.seedNewAccount(1, createdAt = Instant.parse("2026-06-30T23:59:59Z"))
+
+            val result = f.useCase.execute(RequestEmailOtpCommand("newcomer@example.com"))
+
+            assertThat(result).isInstanceOf(RequestEmailOtpResult.Sent::class)
         }
 
     @Test

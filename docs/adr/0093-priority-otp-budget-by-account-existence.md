@@ -59,6 +59,22 @@ the 100/day floor reserved for returning users — arbitrating starvation and
 converting the shared-budget DoS from "login down for everyone" into "new signups
 throttled; returning logins unaffected."
 
+*Amended 2026-12-29.* Production sizes the daily budget for a day of public attention:
+
+```
+monthly        4,500   (unchanged)
+  ├─ new-account 2,000/month  ⇒ registered floor = 2,500/month
+  └─ daily        400
+       └─ new-account  300/day  ⇒ registered floor = 100/day
+```
+
+A daily budget above 4,500 / 30 no longer bounds the month by itself, so new accounts also
+get a monthly sub-cap (`IDENTITY_OTP_NEW_ACCOUNT_MONTHLY_CAP`, code default 1,500 = 30 × 50): a
+**new** email at either new-account cap → `503`, and a registered one is still served. The
+values live in the identity chart (`emailOtp.*`); the code defaults stay at 150 and 50.
+Codes sent to registered addresses count toward the month too: 400 a day for eleven days reaches
+it. Each exhausted gate logs a warning (`otp_*budget_exhausted`).
+
 ### Classification recorded on the challenge
 
 `EmailOtpChallenge` gains `accountExisted: Boolean`, persisted via a nullable
