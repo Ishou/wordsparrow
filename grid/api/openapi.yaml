@@ -1940,9 +1940,13 @@ components:
       properties:
         word:
           type: string
+          minLength: 1
+          maxLength: 64
           example: Belle-mère
         clue:
           type: string
+          minLength: 1
+          maxLength: 200
           example: Reine du tiramisu
 
     CreateAuthoredPuzzleRequest:
@@ -1971,6 +1975,20 @@ components:
         - clue_has_unsupported_character
         - duplicate_word
         - duplicate_clue
+      x-enum-varnames:
+        [
+          TOO_FEW_ENTRIES,
+          TOO_MANY_ENTRIES,
+          WORD_HAS_DIGIT,
+          WORD_HAS_UNSUPPORTED_CHARACTER,
+          WORD_TOO_SHORT,
+          WORD_TOO_LONG,
+          CLUE_BLANK,
+          CLUE_TOO_LONG,
+          CLUE_HAS_UNSUPPORTED_CHARACTER,
+          DUPLICATE_WORD,
+          DUPLICATE_CLUE,
+        ]
       description: The rule the entries break.
       example: word_has_digit
 
