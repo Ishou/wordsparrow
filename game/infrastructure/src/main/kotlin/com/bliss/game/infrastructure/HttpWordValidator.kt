@@ -47,16 +47,23 @@ class HttpWordValidator(
                 throw WordValidatorException.UpstreamUnavailable(cause)
             }
         if (!response.status.isSuccess()) {
-            throw WordValidatorException.UpstreamError(response.status.value, response.bodyAsText())
+            throw WordValidatorException.UpstreamError(response.status.value, problemTypeOf(response.bodyAsText()))
         }
         val dto =
             try {
                 json.decodeFromString(ValidateWordResponseDto.serializer(), response.bodyAsText())
-            } catch (cause: SerializationException) {
-                throw WordValidatorException.UpstreamMalformed(cause)
+            } catch (_: SerializationException) {
+                throw WordValidatorException.UpstreamMalformed(response.status.value)
             }
         return dto.correct
     }
+
+    private fun problemTypeOf(body: String): String? =
+        try {
+            json.decodeFromString(ProblemTypeDto.serializer(), body).type
+        } catch (_: SerializationException) {
+            null
+        }
 
     companion object {
         const val SERVICE_TOKEN_HEADER = "X-Service-Token"
@@ -87,20 +94,26 @@ private data class ValidateWordResponseDto(
     val correct: Boolean,
 )
 
+@Serializable
+private data class ProblemTypeDto(
+    val type: String? = null,
+)
+
+// The caller logs these: they never carry the answer's body, nor a parser's message, which quotes it.
 sealed class WordValidatorException(
     message: String,
     cause: Throwable? = null,
 ) : RuntimeException(message, cause) {
     class UpstreamError(
         val status: Int,
-        val body: String,
-    ) : WordValidatorException("grid validate-word responded with HTTP $status: $body")
+        val problemType: String?,
+    ) : WordValidatorException("grid validate-word responded with HTTP $status, problem type: ${problemType ?: "none"}")
 
     class UpstreamUnavailable(
         cause: Throwable,
     ) : WordValidatorException("grid validate-word is unreachable: ${cause.message}", cause)
 
     class UpstreamMalformed(
-        cause: Throwable,
-    ) : WordValidatorException("grid validate-word response failed to parse: ${cause.message}", cause)
+        val status: Int,
+    ) : WordValidatorException("grid validate-word answered HTTP $status without a readable verdict")
 }
