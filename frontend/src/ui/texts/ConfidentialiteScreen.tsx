@@ -1,8 +1,11 @@
+import { useRouteContext } from '@tanstack/react-router';
 import { t } from '@/ui/i18n';
 import { EraseData } from '@/ui/player/EraseData';
+import { AudienceSwitch } from './AudienceSwitch';
 import { TextPage, TextSection } from './TextPage';
 
 export function ConfidentialiteScreen() {
+  const { audienceChoice } = useRouteContext({ from: '__root__' });
   return (
     <TextPage path="/confidentialite" title={t('v2.confidentialite.title')} lede={t('v2.confidentialite.lede')} after={<EraseData />}>
       <TextSection heading={t('v2.confidentialite.collecte.heading')}>
@@ -18,6 +21,12 @@ export function ConfidentialiteScreen() {
       <TextSection heading={t('v2.confidentialite.cookies.heading')}>
         <p>{t('v2.confidentialite.cookies.p1')}</p>
         <p>{t('v2.confidentialite.cookies.p2')}</p>
+      </TextSection>
+
+      <TextSection heading={t('v2.confidentialite.mesure.heading')}>
+        <p>{t('v2.confidentialite.mesure.p1')}</p>
+        <p>{t('v2.confidentialite.mesure.p2')}</p>
+        {audienceChoice ? <AudienceSwitch choice={audienceChoice} /> : null}
       </TextSection>
 
       <TextSection heading={t('v2.confidentialite.facturation.heading')}>

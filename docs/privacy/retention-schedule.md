@@ -14,6 +14,7 @@
 | Lobby row (`lobbies`) | Postgres (CNPG, `game-api` schema) | WAITING: 30 min idle; IN_PROGRESS: never evicted; COMPLETED: 7 days | k8s CronJob (ADR-0055 §c), nightly sweep |
 | Lobby membership row (`lobby_players`) | Postgres | Lifetime of the parent lobby (`ON DELETE CASCADE`) | Inherits lobby retention |
 | Cell entry row (`lobby_cell_entries`) | Postgres | Lifetime of the parent lobby; `written_by_session_id` is NULLed on RGPD erasure (letter retained for puzzle coherence, attribution dropped) | Inherits lobby retention; ADR-0055 three-rule cascade for erasure |
+| Objection to the audience measurement (`wordsparrow.audience`) | Browser `localStorage` | Until the player turns the measurement back on or clears browser storage | User-controlled; written only when it is off (ADR-0131 §2) |
 | Matomo visit + event data | MariaDB (k3s, dedicated to Matomo) | **13 months** | Matomo admin UI: Privacy → Anonymize previous logs |
 | Matomo aggregated reports | MariaDB | Indefinite (already aggregated, non-identifying) | n/a |
 | Application logs (Ktor `CallLogging`) | stdout, scraped to log store TBD | Pending observability ADR-0007 | Out of scope here |

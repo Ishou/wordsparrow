@@ -40,6 +40,7 @@ import {
   createMatomoTracker,
   readMatomoConfigFromEnv,
 } from '@/infrastructure/analytics/matomoTracker';
+import { audienceAllowed, createAudienceChoice } from '@/infrastructure/analytics/localStorageAudience';
 import {
   initOtelTracer,
   readOtelConfigFromEnv,
@@ -286,7 +287,8 @@ enableMocks()
 
     // Cookieless Matomo tracker (ADR-0025). No-op when env vars are unset
     // (local dev / preview / pre-Matomo prod).
-    const tracker = createMatomoTracker(readMatomoConfigFromEnv());
+    const tracker = createMatomoTracker(readMatomoConfigFromEnv(), audienceAllowed);
+    const audienceChoice = createAudienceChoice(() => tracker.stop());
     // ADR-0018 §10 — multiplayer ships dark. The lobby route, its
     // adapters, and the session accessor are only instantiated when
     // the runtime flag is on. Production flips this to `'true'` after
@@ -334,7 +336,7 @@ enableMocks()
         tracker.trackEvent(category, action, name, value);
       },
     };
-    const baseContext = { authClient, getPseudonym, surveyClient, correctionClient, surveyAnonStore: surveyAnonRatedStore, analytics, progressSyncService, homeMemory: localStorageHome, billingClient, themeStore, soundStore, skipFilledStore, reducedMotionStore: localStorageReducedMotion, vibration: createVibration(), soundPlayer };
+    const baseContext = { authClient, getPseudonym, surveyClient, correctionClient, surveyAnonStore: surveyAnonRatedStore, analytics, audienceChoice, progressSyncService, homeMemory: localStorageHome, billingClient, themeStore, soundStore, skipFilledStore, reducedMotionStore: localStorageReducedMotion, vibration: createVibration(), soundPlayer };
     const context = multiplayer
       ? (() => {
           const gameApiBaseUrl = import.meta.env.VITE_GAME_API_BASE_URL;

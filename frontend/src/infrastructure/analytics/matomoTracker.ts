@@ -27,6 +27,8 @@ export interface MatomoTracker {
   /** `url` is a route template such as `/join/$code`, never the address itself. */
   trackPageView(url: string, title?: string): void;
   trackEvent(category: string, action: string, name?: string, value?: number): void;
+  /** Measures nothing more until the next load of the site. */
+  stop(): void;
 }
 
 /** No-op fallback when env vars are missing or in non-prod environments. */
@@ -37,13 +39,15 @@ const noopTracker: MatomoTracker = {
   trackEvent() {
     /* noop */
   },
+  stop() {
+    /* noop */
+  },
 };
 
 /**
- * Initialise the Matomo tracker and inject the `matomo.js` script. Returns a
- * tracker handle for programmatic page-view + custom-event reporting. Calling
- * twice is safe — the first call wins; subsequent calls return the existing
- * tracker without re-injecting.
+ * Returns a tracker handle for programmatic page-view + custom-event reporting.
+ * `matomo.js` is configured and injected by the first call that `allowed` lets
+ * through, so a player who objects never loads it (ADR-0131 §2).
  *
  * The CNIL-aligned configuration applied here (load-bearing for the consent
  * exemption per ADR-0025 §2):
@@ -53,56 +57,73 @@ const noopTracker: MatomoTracker = {
  *   actual page activity. Doesn't introduce any persistent state; just
  *   prevents the visit being closed prematurely on long grids.
  */
-export function createMatomoTracker(config: MatomoTrackerConfig | null): MatomoTracker {
+export function createMatomoTracker(config: MatomoTrackerConfig | null, allowed: () => boolean = () => true): MatomoTracker {
   if (!config) return noopTracker;
-  const { url, siteId } = config;
+  const { siteId } = config;
   if (typeof window === 'undefined') return noopTracker;
+  const url = config.url.replace(/\/$/, '');
 
+  let state: 'waiting' | 'started' | 'stopped' = 'waiting';
   const queue: unknown[][] = [];
-  window._paq ??= queue;
-  const send = (call: unknown[]) => { (window._paq ?? queue).push(call); };
-  const trackerUrl = url.replace(/\/$/, '') + '/matomo.php';
-  const scriptUrl = url.replace(/\/$/, '') + '/matomo.js';
+  const push = (call: unknown[]) => { (window._paq ?? queue).push(call); };
 
-  // Load order matters — Matomo's queued helper expects these calls before
-  // the script tag is injected.
-  send(['disableCookies']);
-  send(['setDoNotTrack', true]);
-  send(['setTrackerUrl', trackerUrl]);
-  send(['setSiteId', siteId]);
-  // Without these two, matomo.js reads the address bar and the previous page by itself.
-  send(['setCustomUrl', '/']);
-  if (document.referrer.startsWith(`${window.location.origin}/`)) send(['setReferrerUrl', '']);
-  send(['enableHeartBeatTimer', 15]);
-  send(['enableLinkTracking']);
+  const start = () => {
+    state = 'started';
+    window._paq ??= queue;
+    // Load order matters — Matomo's queued helper expects these calls before
+    // the script tag is injected.
+    push(['disableCookies']);
+    push(['setDoNotTrack', true]);
+    push(['setTrackerUrl', `${url}/matomo.php`]);
+    push(['setSiteId', siteId]);
+    // Without these two, matomo.js reads the address bar and the previous page by itself.
+    push(['setCustomUrl', '/']);
+    if (document.referrer.startsWith(`${window.location.origin}/`)) push(['setReferrerUrl', '']);
+    push(['enableHeartBeatTimer', 15]);
+    push(['enableLinkTracking']);
 
-  // Defer matomo.js off the critical path; _paq buffers calls until it loads.
-  const injectScript = () => {
-    if (document.querySelector(`script[data-matomo="${siteId}"]`)) return;
-    const script = document.createElement('script');
-    script.async = true;
-    script.defer = true;
-    script.src = scriptUrl;
-    script.dataset.matomo = siteId;
-    document.head.appendChild(script);
+    // Defer matomo.js off the critical path; _paq buffers calls until it loads.
+    const injectScript = () => {
+      if (state === 'stopped' || document.querySelector(`script[data-matomo="${siteId}"]`)) return;
+      const script = document.createElement('script');
+      script.async = true;
+      script.defer = true;
+      script.src = `${url}/matomo.js`;
+      script.dataset.matomo = siteId;
+      document.head.appendChild(script);
+    };
+    const ric = (window as unknown as { requestIdleCallback?: (cb: () => void) => void })
+      .requestIdleCallback;
+    if (typeof ric === 'function') ric(injectScript);
+    else setTimeout(injectScript, 0);
   };
-  const ric = (window as unknown as { requestIdleCallback?: (cb: () => void) => void })
-    .requestIdleCallback;
-  if (typeof ric === 'function') ric(injectScript);
-  else setTimeout(injectScript, 0);
+
+  const stop = () => {
+    // Never started: nothing to hold back, and the player may still change their mind.
+    if (state !== 'started') return;
+    state = 'stopped';
+    push(['disableHeartBeatTimer']);
+    // The only call that keeps matomo.js from sending the links followed; it is never given.
+    push(['requireConsent']);
+  };
+
+  const measure = (...calls: unknown[][]) => {
+    if (!allowed()) return stop();
+    if (state === 'waiting') start();
+    if (state === 'started') calls.forEach(push);
+  };
 
   return {
     trackPageView(routeUrl, title) {
-      send(['setCustomUrl', routeUrl]);
-      if (title) send(['setDocumentTitle', title]);
-      send(['trackPageView']);
+      measure(['setCustomUrl', routeUrl], ...(title ? [['setDocumentTitle', title]] : []), ['trackPageView']);
     },
     trackEvent(category, action, name, value) {
       const args: Array<unknown> = ['trackEvent', category, action];
       if (name !== undefined) args.push(name);
       if (value !== undefined) args.push(value);
-      send(args);
+      measure(args);
     },
+    stop,
   };
 }
 

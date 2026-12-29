@@ -13,6 +13,7 @@ afterEach(() => {
 
 test('queues _paq synchronously but injects matomo.js only after idle', () => {
   const tracker = createMatomoTracker({ url: 'https://analytics.example', siteId: '1' });
+  tracker.trackPageView('/');
   // _paq is configured synchronously
   expect((window as unknown as { _paq: unknown[] })._paq.length).toBeGreaterThan(0);
   // script not yet injected
@@ -41,16 +42,47 @@ test.each([
   ['', false],
 ])('with the previous page %s, clears it only when it is ours', (previous, cleared) => {
   vi.spyOn(document, 'referrer', 'get').mockReturnValue(previous);
-  createMatomoTracker({ url: 'https://analytics.example', siteId: '1' });
+  createMatomoTracker({ url: 'https://analytics.example', siteId: '1' }).trackPageView('/');
   expect(queued().some(([name, value]) => name === 'setReferrerUrl' && value === '')).toBe(cleared);
   vi.restoreAllMocks();
 });
 
 test('what is measured after matomo.js has replaced the queue still reaches it', () => {
   const tracker = createMatomoTracker({ url: 'https://analytics.example', siteId: '1' });
+  tracker.trackPageView('/');
   const received: unknown[][] = [];
   (window as unknown as { _paq: { push(call: unknown[]): void } })._paq = { push: (call) => { received.push(call); } };
   tracker.trackEvent('frontend', 'grid_started:v1');
   tracker.trackPageView('/play');
   expect(received).toEqual([['trackEvent', 'frontend', 'grid_started:v1'], ['setCustomUrl', '/play'], ['trackPageView']]);
+});
+
+test('for a player who objects, matomo.js is never loaded and nothing is queued', () => {
+  const tracker = createMatomoTracker({ url: 'https://analytics.example', siteId: '1' }, () => false);
+  tracker.trackPageView('/');
+  tracker.trackEvent('frontend', 'grid_started:v1');
+  vi.runAllTimers();
+  expect(document.querySelector('script[data-matomo]')).toBeNull();
+  expect(window._paq).toBeUndefined();
+});
+
+test('objecting during the visit holds what matomo.js would send by itself, until the next load', () => {
+  let allowed = true;
+  const tracker = createMatomoTracker({ url: 'https://analytics.example', siteId: '1' }, () => allowed);
+  tracker.trackPageView('/');
+  const before = queued().length;
+  allowed = false;
+  tracker.stop();
+  tracker.trackEvent('frontend', 'grid_started:v1');
+  allowed = true;
+  tracker.trackEvent('frontend', 'grid_finished:v1');
+  expect(queued().slice(before)).toEqual([['disableHeartBeatTimer'], ['requireConsent']]);
+});
+
+test('objecting before matomo.js has loaded keeps it from loading', () => {
+  const tracker = createMatomoTracker({ url: 'https://analytics.example', siteId: '1' });
+  tracker.trackPageView('/');
+  tracker.stop();
+  vi.runAllTimers();
+  expect(document.querySelector('script[data-matomo]')).toBeNull();
 });
