@@ -172,20 +172,18 @@ private suspend fun ApplicationCall.respondAuthRequired() =
         detail = "Cette action nécessite une session valide.",
     )
 
-private suspend inline fun <reified T : Any> ApplicationCall.receiveOrProblem(): T? {
-    val reason =
-        try {
-            return receive<T>()
-        } catch (e: BadRequestException) {
-            e.message
-        } catch (e: SerializationException) {
-            e.message
-        }
+// The parser's message quotes the body, which may hold an author's private words, so it is not passed on.
+internal suspend inline fun <reified T : Any> ApplicationCall.receiveOrProblem(): T? {
+    try {
+        return receive<T>()
+    } catch (_: BadRequestException) {
+    } catch (_: SerializationException) {
+    }
     respondProblem(
         status = HttpStatusCode.BadRequest,
         title = "Corps de requête invalide",
         type = INVALID_REQUEST_BODY_TYPE,
-        detail = reason,
+        detail = "Le corps de la requête est illisible ou incomplet.",
     )
     return null
 }
