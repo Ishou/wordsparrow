@@ -1,0 +1,75 @@
+{
+  "alert": "BlissBillingNeedsAction",
+  "alertType": "LOGS_BASED_ALERT",
+  "description": "Billing met a case it cannot settle alone: a legal e-mail that will not be delivered, a second payment by a subscriber, or a replaced subscription still active at the provider (ADR-0078, ADR-0094).",
+  "ruleType": "threshold_rule",
+  "version": "v5",
+  "schemaVersion": "v2alpha1",
+  "condition": {
+    "compositeQuery": {
+      "queryType": "builder",
+      "panelType": "graph",
+      "queries": [
+        {
+          "type": "builder_query",
+          "spec": {
+            "name": "A",
+            "stepInterval": 0,
+            "signal": "logs",
+            "source": "",
+            "aggregations": [
+              {
+                "expression": "count()"
+              }
+            ],
+            "filter": {
+              "expression": "body LIKE '%billing_email_undeliverable%' OR body LIKE '%billing_email_failed%' OR body LIKE '%billing_payment_while_subscribed%' OR body LIKE '%billing_replaced_cancel_failed%'"
+            },
+            "having": {
+              "expression": ""
+            }
+          }
+        }
+      ]
+    },
+    "selectedQueryName": "A",
+    "thresholds": {
+      "kind": "basic",
+      "spec": [
+        {
+          "name": "critical",
+          "op": "above",
+          "matchType": "in_total",
+          "target": 0,
+          "channels": [
+            "alerts@wordsparrow.io"
+          ]
+        }
+      ]
+    }
+  },
+  "evaluation": {
+    "kind": "rolling",
+    "spec": {
+      "evalWindow": "1h",
+      "frequency": "5m"
+    }
+  },
+  "labels": {
+    "severity": "critical",
+    "component": "billing"
+  },
+  "annotations": {
+    "summary": "A subscription needs a manual action",
+    "description": "Search the logs for billing_email_undeliverable, billing_email_failed, billing_payment_while_subscribed and billing_replaced_cancel_failed: the line names the subscriber or the payment. Send the e-mail by hand, refund the second payment, or cancel the old subscription in Mollie. A single billing_payment_while_subscribed can be a repeated notification: check in Mollie that two payments exist."
+  },
+  "notificationSettings": {
+    "renotify": {
+      "enabled": true,
+      "interval": "24h",
+      "alertStates": [
+        "firing"
+      ]
+    }
+  }
+}

@@ -1,0 +1,36 @@
+name: Cloudflare Ranges
+
+# Fails when the addresses ingress-nginx trusts differ from the ones Cloudflare publishes (ADR-0089).
+
+on:
+  pull_request:
+    paths:
+      - 'infra/platform/values-prod.yaml'
+      - '.github/workflows/cloudflare-ranges.yml'
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: compare
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Compare the trusted ranges with the published ones
+        run: |
+          set -euo pipefail
+          curl -fsS --retry 5 --retry-all-errors --max-time 20 https://api.cloudflare.com/client/v4/ips \
+            | jq -er '.result | .ipv4_cidrs[], .ipv6_cidrs[]' | sort > "$RUNNER_TEMP/published"
+          yq -e '.["ingress-nginx"].controller.config["proxy-real-ip-cidr"]' infra/platform/values-prod.yaml \
+            | tr ',' '\n' | sort > "$RUNNER_TEMP/trusted"
+          if ! diff "$RUNNER_TEMP/trusted" "$RUNNER_TEMP/published"; then
+            echo "::error::Update proxy-real-ip-cidr in infra/platform/values-prod.yaml, then run deploy-platform."
+            exit 1
+          fi

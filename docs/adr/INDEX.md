@@ -62,6 +62,7 @@ ADR-0031  grid/domain/src/**/generation/BitmaskCsp.kt       Recently seen answer
 ADR-0031  grid/application/src/**/puzzle/DailyClueRecurrence.kt  Daily clue recurrence: forbid stored-neighbor pairs within a random 5..10-day window (2026-07-19 amendment, replaces the daily seq TTL)
 ADR-0031  grid/application/src/**/puzzle/EnsureUpcomingDailiesUseCase.kt  Daily pre-gen sources the recurrence window from stored neighbor grids, not the DAILY_SCOPE_ID counter (2026-07-19 amendment)
 ADR-0031  grid/application/src/**/puzzle/LoadOrGeneratePuzzleUseCase.kt   Per-session clue cooldown on GET puzzle: seq TTL bucket keyed by X-Session-Id; regenerates without the cooldown when it blocks every fill
+ADR-0032  .github/workflows/external-watch.yml     Outside-in watch every 15 min (scripts/external-watch.sh): site, API health, one uncached DB read, certificates under 14 days; a failed run e-mails the maintainer (2026-12-29 amendment)
 ADR-0033  frontend/src/**/otel/**                  Frontend OTel public ingest; emits traceparent/tracestate
 ADR-0033  frontend/src/infrastructure/api/**       Browser SDK adds traceparent to sampled cross-origin fetches only (preflight cost)
 ADR-0034  */api/src/**/Module.kt                   CORS: allowHeaders { true } (wildcard predicate)
@@ -80,6 +81,7 @@ ADR-0048  */api/src/test/**/CorsTest.kt            Mandatory CORS regression tes
 ADR-0048  */api/src/test/**/architecture/CorsWildcardArchitectureTest.kt  Konsist guard: credentialed-CORS wildcard predicate
 ADR-0049  */api/src/**/nats/**                     JetStream cross-context events (must start before Ktor serves)
 ADR-0049  */infrastructure/src/**/nats/**          JetStream consumer pattern
+ADR-0049  */infrastructure/src/**/nats/*Consumer.kt  2026-12-29 amendment: the api creates its durable and retries the bind; one replica listens; never add a deliver group to a live durable
 ADR-0050  frontend/**                              A11y baseline: WCAG AA, axe-core via Playwright
 ADR-0050  .github/workflows/frontend-e2e.yml       Browser tests (axe scans included) in Chromium on the built site; no retry; not a required check yet
 ADR-0053  frontend/src/**/prerender/**             Build-time SEO prerender
@@ -267,6 +269,7 @@ ADR-0088  frontend/src/infrastructure/session/localStorageTheme.ts  Theme port a
 ADR-0088  frontend/src/ui/v2/ReglagesScreen.tsx          Theme control lives in Réglages; two-option toggle (Clair|Sombre), default clair
 # ADR-0088: Dark mode « jardin de nuit » — ws.* and semantic tokens promoted to {base,_dark} pairs, condition = [data-theme=dark]; theme setting 'clair'|'sombre' persisted in localStorage, applied pre-paint; default clair (2026-07-12 addendum removed the 'auto'/system-default lane).
 ADR-0089  */api/deploy/chart/values-prod.yaml        Orange-cloud api+auth via external-dns.alpha.kubernetes.io/cloudflare-proxied: "true"; game stays gray (WS); rollback = remove the annotation
+ADR-0089  infra/platform/values-prod.yaml            Per-visitor limits behind the proxy: ingress-nginx reads CF-Connecting-IP only from Cloudflare's published ranges; use-forwarded-headers stays off; weekly drift check in .github/workflows/cloudflare-ranges.yml (2026-12-29 amendment)
 ADR-0089  terraform/cloudflare-cache-rules.tf        cloudflare_ruleset (http_request_cache_settings): host api.wordsparrow.io + /v1/puzzles/daily, respect origin TTL, bypass on __Secure-ws_session cookie
 ADR-0089  grid/worker/**                             Purge-on-regen: exact-URL CF purge (no-date /v1/puzzles/daily [+?date=]) after every generation run; each URL purged as default + one Origin variant per prod origin (Vary: Origin from credentialed CORS); 30-file/call chunking; failure logs, never fails the Job; Zone.Cache Purge-scoped token Secret
 ADR-0089  */api/src/main/kotlin/**/Module.kt         Timing-Allow-Origin: https://wordsparrow.io https://www.wordsparrow.io in DefaultHeaders (all five services)
@@ -292,11 +295,11 @@ ADR-0091  identity/infrastructure/**/db/migration/V9__*.sql  Expand identity_use
 ADR-0092  identity/infrastructure/**/email/BrevoEmailSender.kt   Brevo transactional adapter (Ktor HttpClient → POST /v3/smtp/email; no vendor SDK)
 ADR-0092  identity/api/**/config/IdentityApiConfig.kt            Reads BREVO_API_KEY (nullable; required fail-fast only when IDENTITY_EMAIL_OTP_ENABLED)
 # ADR-0092: paid service (maintainer-approved 2026-07-03, Starter plan); EU data residency; SPF/DKIM/DMARC domain-auth is the deliverability lever; swappable behind the EmailSender port
-ADR-0093  identity/application/**/usecases/RequestEmailOtpUseCase.kt  Nested daily send budget: daily total (150) + new-account sub-cap (50) → 100/day registered floor; classifies via UserRepository.findByEmail; gates before per-email throttles
+ADR-0093  identity/application/**/usecases/RequestEmailOtpUseCase.kt  Nested daily send budget: daily total (150) + new-account sub-cap (50) → 100/day registered floor; production 400/300 plus a new-account monthly sub-cap of 2000 (2026-12-29 amendment); classifies via UserRepository.findByEmail; gates before per-email throttles
 ADR-0093  identity/application/**/ports/EmailOtpChallengeRepository.kt  countNewAccountCreatedSince(since) over account_existed = false (daily total reuses countAllCreatedSince)
 ADR-0093  identity/domain/**/auth/EmailOtpChallenge.kt  accountExisted: Boolean recorded at creation (point-in-time classification)
 ADR-0093  identity/infrastructure/**/db/migration/V11__*.sql  Nullable account_existed column (expand-and-contract)
-ADR-0093  identity/api/**/Wiring.kt  IDENTITY_OTP_DAILY_CAP (150) + IDENTITY_OTP_NEW_ACCOUNT_DAILY_CAP (50) env overrides
+ADR-0093  identity/api/**/Wiring.kt  IDENTITY_OTP_DAILY_CAP (150) + IDENTITY_OTP_NEW_ACCOUNT_DAILY_CAP (50) + IDENTITY_OTP_NEW_ACCOUNT_MONTHLY_CAP (1500) env overrides, set by the chart's emailOtp values
 # ADR-0093: amends ADR-0091 enumeration-safety — accepts a bounded 202-vs-503 account-existence oracle in the degraded (new-bucket-exhausted) state; mitigates the #1357 shared-budget DoS by reserving a registered floor; OIDC unaffected, ADR-0032-alerted, env-tunable
 ADR-0094  billing/**                                     Consumer-law posture: billing MAY store consent records + send its OWN transactional email (dedicated Brevo adapter, NO send-budget cap); receipt-not-facture; Chatel(annual)/price/CGV-change notices
 ADR-0094  frontend/src/infrastructure/analytics/matomoTracker.ts  Cookieless CNIL-exempt audience measurement ⇒ NO cookie consent banner; adding a non-exempt/ad tracker re-opens this

@@ -49,6 +49,18 @@ extending the proxy to them is a follow-up after the pattern proves out on grid 
 Proxying also publishes edge AAAA records for the proxied hosts, fixing the measured
 NAT64-path penalty (the origin is IPv4-only and gains no AAAA of its own).
 
+*Amended 2026-12-29.* Behind the proxy, the ingress sees Cloudflare's address as the TCP source,
+so the per-IP limits of the proxied hosts counted every visitor of one edge address together.
+ingress-nginx takes the visitor from `CF-Connecting-IP` (`enable-real-ip`,
+`forwarded-for-header`), and only when the TCP source belongs to Cloudflare's published ranges
+(`proxy-real-ip-cidr`). On any other source, which includes every request to the gray hosts and
+to the origin's own address, the header is ignored and the TCP source counts.
+`use-forwarded-headers` stays off, so clients never set `X-Forwarded-*`. `CF-Connecting-IP` is
+preferred to `X-Forwarded-For` because Cloudflare overwrites it instead of appending to what the
+client sent. Limits apply per full address, so an IPv6 visitor is counted by /128.
+`cloudflare-ranges.yml` compares the trusted ranges with the published list every week. A missing
+range only brings back the shared count for the visitors who arrive through it.
+
 ### 2. TLS: keep HTTP-01 through the proxy
 Keep the existing HTTP-01 ClusterIssuer
 (`infra/platform/templates/clusterissuer-letsencrypt.yaml`, solver `http01` / ingress class

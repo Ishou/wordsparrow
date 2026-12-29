@@ -87,6 +87,12 @@ spec:
               value: {{ .Values.emailOtp.senderEmail | quote }}
             - name: BREVO_SENDER_NAME
               value: {{ .Values.emailOtp.senderName | quote }}
+            - name: IDENTITY_OTP_DAILY_CAP
+              value: {{ .Values.emailOtp.dailyCap | quote }}
+            - name: IDENTITY_OTP_NEW_ACCOUNT_DAILY_CAP
+              value: {{ .Values.emailOtp.newAccountDailyCap | quote }}
+            - name: IDENTITY_OTP_NEW_ACCOUNT_MONTHLY_CAP
+              value: {{ .Values.emailOtp.newAccountMonthlyCap | quote }}
           {{- with .Values.envFromSecret }}
           envFrom:
             # Operator-supplied envs (OIDC client credentials, cookie

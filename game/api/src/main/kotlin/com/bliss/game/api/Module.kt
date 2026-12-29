@@ -161,15 +161,7 @@ fun Application.module() {
         header("Timing-Allow-Origin", "https://wordsparrow.io, https://www.wordsparrow.io")
     }
 
-    // game/api is the FIRST WebSocket-using service in this repo (ADR-0018 §3,
-    // ADR-0006). The WebSocket route (PR #138) attaches inside `routing { }`
-    // below; the plugin install must precede route registration.
-    install(WebSockets) {
-        pingPeriod = 15.seconds
-        timeout = 15.seconds
-        maxFrameSize = Long.MAX_VALUE
-        masking = false
-    }
+    installWebSockets()
 
     install(StatusPages) {
         // RFC 7807 catch-all per ADR-0003 §6. IllegalArgumentException is the
@@ -410,5 +402,17 @@ private fun createAnalyticsEventSink(scope: CoroutineScope): AnalyticsEventSink 
     } else {
         analyticsLogger.info("Matomo analytics disabled (missing or short MATOMO_URL/MATOMO_SITE_ID/MATOMO_ID_SALT)")
         NoopAnalyticsAdapter()
+    }
+}
+
+// The longest client message of asyncapi.yaml is a few hundred bytes.
+private const val MAX_SOCKET_MESSAGE_BYTES = 64L * 1024
+
+internal fun Application.installWebSockets() {
+    install(WebSockets) {
+        pingPeriod = 15.seconds
+        timeout = 15.seconds
+        maxFrameSize = MAX_SOCKET_MESSAGE_BYTES
+        masking = false
     }
 }
