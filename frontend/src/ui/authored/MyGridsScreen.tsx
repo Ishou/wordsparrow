@@ -1,0 +1,61 @@
+import { useState } from 'react';
+import { Link } from '@tanstack/react-router';
+import { CaretRight } from '@phosphor-icons/react';
+import { css, cx } from 'styled-system/css';
+import type { AuthoredPuzzles } from '@/application';
+import type { AuthClient } from '@/application/auth';
+import { Skeleton } from '@/design-system';
+import { focusable, raised } from '@/ui/home/homeStyles';
+import { Thumb } from '@/ui/home/StartedGridCard';
+import { t } from '@/ui/i18n';
+import { relativeTimeFr } from '@/ui/lib/relativeTimeFr';
+import { useWaited } from '@/ui/lib/useWaited';
+import { NoticeCard } from '@/ui/page/NoticePage';
+import { appears } from '@/ui/page/pageStyles';
+import { SkyPage } from '@/ui/page/SkyPage';
+import { SignInSheet } from '@/ui/v2/SignInSheet';
+import { useMyGrids } from './useMyGrids';
+
+const list = css({ listStyle: 'none', margin: '0 -3px 16px', padding: 0, display: 'flex', flexDirection: 'column', gap: '12px' });
+const card = css({ display: 'flex', alignItems: 'center', gap: '14px', padding: '12px 14px', borderRadius: '18px', bg: 'ws.surface', color: 'ws.text', textDecoration: 'none', boxShadow: 'wsCard' });
+const words = css({ flex: 1, minWidth: 0 });
+const name = css({ fontSize: '16px', fontWeight: 'black', lineHeight: '21px', overflowWrap: 'anywhere', lineClamp: '2' });
+const detail = css({ display: 'block', marginTop: '2px', fontSize: '14px', fontWeight: 'bold', lineHeight: '18px', color: 'ws.textMuted' });
+const caret = css({ flex: 'none' });
+
+/** The grids a player made, each under its words. */
+export function MyGridsScreen({ authoredPuzzles, authClient }: { readonly authoredPuzzles?: AuthoredPuzzles; readonly authClient?: AuthClient }) {
+  const { grids, status, retry } = useMyGrids(authoredPuzzles);
+  const waited = useWaited(status === 'loading');
+  const [signingIn, setSigningIn] = useState(false);
+  const signIn = { title: t('authored.mine.signIn.title'), text: t('authored.mine.signIn.text') };
+  return (
+    <SkyPage title={t('authored.mine.title')} backTo="/" waiting={status === 'loading'}>
+      {status === 'loading' ? (
+        <div className={list} role="status" aria-label={t('common.loading')}>{[0, 1, 2].map((i) => <Skeleton key={i} tone="onCard" height={77} radius={18} />)}</div>
+      ) : status === 'failed' ? (
+        <NoticeCard level={2} title={t('route.play.loadError.title')} text={t('authored.mine.error')} action={{ label: t('common.retry'), onClick: retry }} />
+      ) : status === 'guest' ? (
+        <NoticeCard level={2} {...signIn} action={{ label: t('player.signIn'), onClick: () => setSigningIn(true) }} />
+      ) : grids.length === 0 ? <p role="status">{t('authored.mine.empty.title')}</p> : (
+        <>
+          <ul className={cx(list, waited && appears)}>
+            {grids.map(({ id, entries, width, height, createdAt }) => (
+              <li key={id}>
+                <Link to="/pour-toi/$puzzleId" params={{ puzzleId: id }} className={cx(card, focusable, raised)}>
+                  <Thumb pct={100} />
+                  <span className={words}>
+                    <span className={name}>{entries.map(({ word }) => word).join(', ')}</span>
+                    <span className={detail}>{relativeTimeFr(createdAt)}, {width} × {height}</span>
+                  </span>
+                  <CaretRight className={caret} size={16} weight="bold" aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <SignInSheet open={signingIn} authClient={authClient} onClose={() => setSigningIn(false)} title={signIn.title} description={signIn.text} />
+    </SkyPage>
+  );
+}
