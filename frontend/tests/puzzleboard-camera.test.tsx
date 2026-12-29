@@ -177,6 +177,7 @@ describe('the view of a player', () => {
 
   it('comes back to the word when they tap a letter on a cell found by another player', async () => {
     press(0, 1);
+    act(() => game.current!.nav.applyRemoteCellUpdate(0, 1, 'A'));
     await find(['0,1'], OTHER);
     drag();
     const dragged = place();

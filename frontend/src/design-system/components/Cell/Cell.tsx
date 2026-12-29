@@ -33,6 +33,9 @@ const line = {
   ring: css({ boxShadow: 'inset 0 0 0 2px token(colors.ws.action)' }),
   // A seat colour is as light at night as by day, so its ring does not follow the ambience.
   seatRing: css({ boxShadow: 'inset 0 0 0 2px token(colors.ws.seatRing)' }),
+  // The cursor on a found letter, as solid as on a definition.
+  cursor: css({ boxShadow: 'inset 0 0 0 4px token(colors.ws.action)' }),
+  seatCursor: css({ boxShadow: 'inset 0 0 0 4px token(colors.ws.seatRing)' }),
 };
 
 const FACES = { empty: 'plain', filled: 'plain', solved: 'solved', activeWord: 'word', active: 'active', wrong: 'wrong' } as const;
@@ -55,24 +58,28 @@ export interface CellProps {
   readonly tinted?: boolean;
   // When solved/locked, mark this cell as part of the currently-selected word.
   readonly selected?: boolean;
+  /** The cursor is on this found letter; `state` says it for the others. */
+  readonly inHand?: boolean;
   /** The letter is known to be wrong; shows in any state. */
   readonly wrong?: boolean;
   /** Answers that start in this cell. */
   readonly arrows?: readonly AnswerDirection[];
 }
 
-export function Cell({ state, letter, tinted, selected, wrong = false, arrows = [] }: CellProps) {
+export function Cell({ state, letter, tinted, selected, inHand = false, wrong = false, arrows = [] }: CellProps) {
   const solved = state === 'solved';
   const showSelected = solved && selected === true;
+  const showInHand = solved && inHand;
   const onSeat = solved && tinted === true;
   return (
     <div
       data-cell-state={state}
       data-selected={showSelected ? 'true' : undefined}
+      data-in-hand={showInHand ? 'true' : undefined}
       className={cx(
         base,
         face[onSeat ? 'seat' : FACES[state]],
-        state !== 'active' && line[showSelected ? (onSeat ? 'seatRing' : 'ring') : 'edge'],
+        state !== 'active' && line[showInHand ? (onSeat ? 'seatCursor' : 'cursor') : showSelected ? (onSeat ? 'seatRing' : 'ring') : 'edge'],
       )}
     >
       <AnswerArrows directions={arrows} on={onSeat ? 'seat' : state === 'active' ? 'active' : 'plain'} />

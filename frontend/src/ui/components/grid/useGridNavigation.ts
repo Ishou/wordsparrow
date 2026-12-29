@@ -350,20 +350,17 @@ function formatWordEntryAnnouncement(
   });
 }
 
-// With skip-filled on, land on the next still-empty cell in the word; fall back to the immediate next when every cell ahead is filled.
+// With skip-filled on, land on the next still-empty cell in the word; fall back to the next open one when every cell ahead is filled. Locked cells are always passed over.
 export function nextAdvanceIndex(
   cells: readonly LetterCell[],
   fromIdx: number,
   skipFilled: boolean,
   isFilled: (position: Position) => boolean,
+  isLocked: (position: Position) => boolean = () => false,
 ): number | null {
   if (fromIdx < 0) return null;
-  if (skipFilled) {
-    for (let j = fromIdx + 1; j < cells.length; j++) {
-      if (!isFilled(cells[j]!.position)) return j;
-    }
-  }
-  return fromIdx < cells.length - 1 ? fromIdx + 1 : null;
+  const open = cells.flatMap(({ position }, i) => (i > fromIdx && !isLocked(position) ? [i] : []));
+  return (skipFilled ? open.find((i) => !isFilled(cells[i]!.position)) : undefined) ?? open[0] ?? null;
 }
 
 export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOptions): GridNavigation {
@@ -784,14 +781,30 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
     [focusCell, lookup, puzzle, take],
   );
 
+  const cellAfter = useCallback((p: Position, dir: Direction): Position | null => {
+    const cells = lookup.clueAt(p.row, p.col, dir)?.cells ?? [];
+    const next = nextAdvanceIndex(
+      cells,
+      cells.findIndex((c) => same(c.position, p)),
+      skipFilledOnAdvanceRef.current?.() ?? false,
+      (pos) => (cellValuesRef.current.get(key(pos)) ?? '') !== '',
+      (pos) => isCellValidatedRef.current?.(pos.row, pos.col) ?? false,
+    );
+    return next === null ? null : cells[next]!.position;
+  }, [lookup]);
+
   const enterLetter = useCallback(
     (char: string) => {
       if (isInputLockedRef.current?.()) return;
-      const { focused: f, direction: dir } = stateRef.current;
-      if (!f) return;
+      const { focused: at, direction: dir } = stateRef.current;
+      if (!at) return;
       const letter = stripDiacritics(char);
       if (letter.length !== 1 || !LETTER_RE.test(letter)) return;
       setStop(null);
+      // On a found letter, the same letter steps over it; another one belongs to the next open cell of the word.
+      const passesOver = isCellValidatedRef.current?.(at.row, at.col) && refs.current.get(key(at))?.value !== letter;
+      const f = passesOver ? cellAfter(at, dir) : at;
+      if (!f) return;
       const el = refs.current.get(key(f));
       // Locked cells never mutate; touch read-only must still accept the on-screen keyboard, so gate on validation, not el.readOnly.
       if (el && !isCellValidatedRef.current?.(f.row, f.col)) {
@@ -804,18 +817,10 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
         }
         onCellFilledRef.current?.(f, dir);
       }
-      const clue = lookup.clueAt(f.row, f.col, dir);
-      if (!clue) return;
-      const idx = clue.cells.findIndex((c) => same(c.position, f));
-      const nextIdx = nextAdvanceIndex(
-        clue.cells,
-        idx,
-        skipFilledOnAdvanceRef.current?.() ?? false,
-        (pos) => (cellValuesRef.current.get(key(pos)) ?? '') !== '',
-      );
-      if (nextIdx !== null) focusCell(clue.cells[nextIdx]!.position);
+      const next = cellAfter(f, dir) ?? f;
+      if (!same(next, at)) focusCell(next);
     },
-    [bumpEntries, focusCell, lookup],
+    [bumpEntries, cellAfter, focusCell],
   );
 
   const cycleClue = useCallback(
@@ -833,6 +838,11 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
         const baseIdx = currentIdx < 0 ? (step === -1 ? 0 : -1) : currentIdx;
         const nextIdx = (baseIdx + step + clues.length) % clues.length;
         nextClue = clues[nextIdx];
+      }
+      // Words already found are passed over, unless nothing else is left.
+      const isFound = ({ cells }: Clue) => cells.every((c) => isCellValidatedRef.current?.(c.position.row, c.position.col));
+      for (let i = 0; i < clues.length && isFound(nextClue); i++) {
+        nextClue = clues[(clues.indexOf(nextClue) + step + clues.length) % clues.length];
       }
       if (nextClue.direction !== stateRef.current.direction) setDirection(nextClue.direction);
       focusCell(firstLandingCell(nextClue));
@@ -869,7 +879,7 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
     if (!f) return;
     const clue = lookup.clueAt(f.row, f.col, dir);
     const idx = clue ? clue.cells.findIndex((c) => same(c.position, f)) : -1;
-    const prev = clue && idx > 0 ? clue.cells[idx - 1].position : null;
+    const prev = clue?.cells.slice(0, Math.max(idx, 0)).filter((c) => !isCellValidatedRef.current?.(c.position.row, c.position.col)).at(-1)?.position;
     const erased = clearCell(f);
     if (!prev) return;
     // Always step back after erasing so filled and empty cells behave identically.
@@ -1078,18 +1088,10 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
       }
       // Fill seam for per-word callers; fired on every keystroke that lands a letter, even a same-letter re-type.
       onCellFilledRef.current?.(p, dir);
-      const clue = lookup.clueAt(p.row, p.col, dir);
-      if (!clue) return;
-      const idx = clue.cells.findIndex((c) => same(c.position, p));
-      const nextIdx = nextAdvanceIndex(
-        clue.cells,
-        idx,
-        skipFilledOnAdvanceRef.current?.() ?? false,
-        (pos) => (cellValuesRef.current.get(key(pos)) ?? '') !== '',
-      );
-      if (nextIdx !== null) focusCell(clue.cells[nextIdx]!.position);
+      const next = cellAfter(p, dir);
+      if (next) focusCell(next);
     },
-    [bumpEntries, focusCell, lookup],
+    [bumpEntries, cellAfter, focusCell, lookup],
   );
 
   const highlightFor = useCallback(

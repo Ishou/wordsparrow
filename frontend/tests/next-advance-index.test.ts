@@ -34,6 +34,14 @@ describe('nextAdvanceIndex', () => {
     expect(nextAdvanceIndex(WORD, 4, true, filledCols([]))).toBeNull();
   });
 
+  it.each([[true], [false]])('goes over a locked cell, even when the filled ones are not (skip: %s)', (skip) => {
+    expect(nextAdvanceIndex(WORD, 0, skip, filledCols([1, 2, 3, 4]), filledCols([1, 2]))).toBe(3);
+  });
+
+  it('returns null when only locked cells follow', () => {
+    expect(nextAdvanceIndex(WORD, 2, false, filledCols([3, 4]), filledCols([3, 4]))).toBeNull();
+  });
+
   it('returns null for a not-found index (< 0)', () => {
     expect(nextAdvanceIndex(WORD, -1, true, filledCols([]))).toBeNull();
   });
