@@ -78,6 +78,21 @@ test.describe('the author', () => {
     await checked(page, 'grid being made');
   });
 
+  test('writes another grid from the list that told the first one is made', async ({ page }) => {
+    await openAs(page, SUBSCRIBER, '/creer');
+    await write(page, PAIRS);
+    await answerNow(page, [{ method: 'post', path: '/v1/puzzles/authored', lateMs: 3000 }]);
+    await create(page).click();
+    await expect(page.getByRole('heading', { name: 'Ta grille arrive' })).toBeVisible();
+    await page.evaluate(() => { window.history.pushState({}, '', '/mes-grilles'); window.dispatchEvent(new PopStateEvent('popstate')); });
+    await expect(page.getByText('Ta grille se prépare')).toBeVisible();
+    await answerNow(page, [{ path: '/v1/puzzles/authored', status: 500 }]);
+    await expect(page.getByRole('link', { name: /^Léa, Dragon, Judo/ })).toBeVisible({ timeout: 10_000 });
+    await page.getByRole('link', { name: 'Crée ta grille' }).click();
+    await expect(word(page)).toBeVisible();
+    await expect(page).toHaveURL('/creer');
+  });
+
   test('finds a grid again, starts from its words, and deletes it', async ({ page }) => {
     await openAs(page, SUBSCRIBER, '/mes-grilles');
     await checked(page, 'list of grids');
@@ -135,6 +150,20 @@ test.describe('every screen of the author, on a phone', () => {
     await openAs(page, SUBSCRIBER, `/mes-grilles/${EXAMPLE}`);
     await expect(page.getByRole('button', { name: 'Reprendre mes mots' })).toBeVisible();
     await checked(page, 'made grid, 320 px');
+  });
+  // With the room of the arrow taken away, these words need a second line.
+  test('the row of a grid keeps its height once it is made', async ({ page }) => {
+    await openAs(page, SUBSCRIBER, '/creer');
+    await write(page, [...PAIRS, ['Médor', 'Chien de Léa'], ['Noémi', 'Sa sœur']]);
+    await answerNow(page, [{ method: 'post', path: '/v1/puzzles/authored', lateMs: 3000 }]);
+    await create(page).click();
+    await expect(page.getByRole('heading', { name: 'Ta grille arrive' })).toBeVisible();
+    await page.evaluate(() => { window.history.pushState({}, '', '/mes-grilles'); window.dispatchEvent(new PopStateEvent('popstate')); });
+    const row = page.getByRole('listitem').first();
+    await expect(row).toContainText('Ta grille se prépare');
+    const { height } = (await row.boundingBox())!;
+    await expect(row.getByRole('link', { name: /^Léa, Dragon, Judo, Médor, Noémi/ })).toBeVisible({ timeout: 10_000 });
+    expect((await row.boundingBox())!.height).toBe(height);
   });
   test('without the subscription', async ({ page }) => {
     await openAs(page, GUEST, '/creer');
