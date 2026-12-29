@@ -20,6 +20,7 @@ import com.bliss.game.api.dto.LobbyResponseDto
 import com.bliss.game.api.dto.LockedCellDto
 import com.bliss.game.api.dto.PlayerDto
 import com.bliss.game.api.dto.PresenceEntryDto
+import com.bliss.game.api.dto.RaceDto
 import com.bliss.game.domain.BlockCell
 import com.bliss.game.domain.CellEntry
 import com.bliss.game.domain.DefinitionCell
@@ -44,7 +45,10 @@ import java.time.format.DateTimeFormatter
  * equal lobbies always produce identical JSON; JSON object keys are unordered,
  * an ordered array gives the frontend stable rendering.
  */
-fun Lobby.toResponseDto(presence: Map<String, PresencePosition> = emptyMap()): LobbyResponseDto =
+fun Lobby.toResponseDto(
+    presence: Map<String, PresencePosition> = emptyMap(),
+    race: RaceDto? = null,
+): LobbyResponseDto =
     LobbyResponseDto(
         id = id.value,
         ownerSessionId = ownerSessionId.value,
@@ -53,8 +57,8 @@ fun Lobby.toResponseDto(presence: Map<String, PresencePosition> = emptyMap()): L
         gridConfig = gridConfig.toDto(),
         // Presence is meaningful only while IN_PROGRESS — outside that we drop
         // the map (matches openapi `GameSession.presence` which is "absent or
-        // empty when state is WAITING/COMPLETED").
-        game = game?.toDto(if (state == LobbyLifecycleState.IN_PROGRESS) presence else emptyMap()),
+        // empty when state is WAITING/COMPLETED"), except for a race: it goes on after the win.
+        game = game?.toDto(if (state == LobbyLifecycleState.IN_PROGRESS || race != null) presence else emptyMap(), race),
         ownerless = isOwnerless(),
         code = code.value,
     )
@@ -66,25 +70,28 @@ private fun GridConfig.toDto() = GridConfigDto(width, height)
 // Stable ordering: sort by row then column so two structurally-equal sessions
 // always produce identical JSON (the domain `entries` map is unordered; the
 // wire is an ordered array).
-private fun GameSession.toDto(presence: Map<String, PresencePosition>) =
-    GameSessionDto(
-        puzzle = puzzle.toDto(),
-        entries =
-            entries.entries
-                .sortedWith(compareBy({ it.key.row }, { it.key.column }))
-                .map { (pos, entry) -> entry.toDto(pos) },
-        lockedPositions =
-            lockedPositions.entries
-                .sortedWith(compareBy({ it.key.row }, { it.key.column }))
-                .map { (pos, owner) -> LockedCellDto(row = pos.row, column = pos.column, lockedBy = owner.value) },
-        startedAt = ISO.format(startedAt),
-        completedAt = completedAt?.let(ISO::format),
-        // Sort by sessionId for deterministic JSON, mirroring `entries` above.
-        presence =
-            presence.entries
-                .sortedBy { it.key }
-                .map { (sid, pos) -> PresenceEntryDto(sid, pos.row, pos.column, pos.direction) },
-    )
+private fun GameSession.toDto(
+    presence: Map<String, PresencePosition>,
+    race: RaceDto?,
+) = GameSessionDto(
+    puzzle = puzzle.toDto(),
+    entries =
+        entries.entries
+            .sortedWith(compareBy({ it.key.row }, { it.key.column }))
+            .map { (pos, entry) -> entry.toDto(pos) },
+    lockedPositions =
+        lockedPositions.entries
+            .sortedWith(compareBy({ it.key.row }, { it.key.column }))
+            .map { (pos, owner) -> LockedCellDto(row = pos.row, column = pos.column, lockedBy = owner.value) },
+    startedAt = ISO.format(startedAt),
+    completedAt = completedAt?.let(ISO::format),
+    // Sort by sessionId for deterministic JSON, mirroring `entries` above.
+    presence =
+        presence.entries
+            .sortedBy { it.key }
+            .map { (sid, pos) -> PresenceEntryDto(sid, pos.row, pos.column, pos.direction) },
+    race = race,
+)
 
 private fun CellEntry.toDto(position: Position) =
     CellEntryDto(

@@ -12,6 +12,7 @@ import com.bliss.game.api.dto.GridConfigDto
 import com.bliss.game.api.dto.LockedCellDto
 import com.bliss.game.api.dto.PlayerDto
 import com.bliss.game.api.dto.PresenceEntryDto
+import com.bliss.game.api.dto.RaceDto
 import com.bliss.game.api.dto.ServerToClientFrame
 import com.bliss.game.application.ports.LobbyEvent
 import com.bliss.game.application.usecases.UseCaseError
@@ -40,7 +41,10 @@ import java.time.Instant
  * DTO sources.
  */
 
-internal fun Lobby.toLobbyStateFrame(presence: Map<String, PresencePosition> = emptyMap()): ServerToClientFrame.LobbyState =
+internal fun Lobby.toLobbyStateFrame(
+    presence: Map<String, PresencePosition> = emptyMap(),
+    race: RaceDto? = null,
+): ServerToClientFrame.LobbyState =
     ServerToClientFrame.LobbyState(
         players = players.values.sortedBy { it.joinedAt }.map { it.toDto() },
         ownerSessionId = ownerSessionId.value,
@@ -49,8 +53,8 @@ internal fun Lobby.toLobbyStateFrame(presence: Map<String, PresencePosition> = e
         code = code.value,
         // Presence is ephemeral and only meaningful while IN_PROGRESS — outside
         // that we drop it on the floor (matches asyncapi `GameSession.presence`
-        // which is "absent or empty when state is WAITING/COMPLETED").
-        game = game?.toDto(if (state == LobbyLifecycleState.IN_PROGRESS) presence else emptyMap()),
+        // which is "absent or empty when state is WAITING/COMPLETED"), except for a race: it goes on after the win.
+        game = game?.toDto(if (state == LobbyLifecycleState.IN_PROGRESS || race != null) presence else emptyMap(), race),
     )
 
 internal fun LobbyEvent.toFrameOrNull(): ServerToClientFrame? =
@@ -239,7 +243,10 @@ private fun Player.toDto(): PlayerDto =
 
 private fun GridConfig.toDto(): GridConfigDto = GridConfigDto(width = width, height = height)
 
-private fun GameSession.toDto(presence: Map<String, PresencePosition>): GameSessionDto =
+private fun GameSession.toDto(
+    presence: Map<String, PresencePosition>,
+    race: RaceDto?,
+): GameSessionDto =
     GameSessionDto(
         puzzle = puzzle.toDto(),
         // Stable order = sort by row then column so two structurally-equal
@@ -263,6 +270,7 @@ private fun GameSession.toDto(presence: Map<String, PresencePosition>): GameSess
             presence.entries
                 .sortedBy { it.key }
                 .map { (sid, pos) -> PresenceEntryDto(sid, pos.row, pos.column, pos.direction) },
+        race = race,
     )
 
 private fun GamePuzzle.toDto(): GamePuzzleDto =

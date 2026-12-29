@@ -56,6 +56,7 @@ data class GridConfigDto(
  * defaults to empty so existing call sites stay source-compatible.
  * Sorted by `sessionId` for deterministic JSON.
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class GameSessionDto(
     val puzzle: GamePuzzleDto,
@@ -64,6 +65,26 @@ data class GameSessionDto(
     val startedAt: String,
     val completedAt: String?,
     val presence: List<PresenceEntryDto> = emptyList(),
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val race: RaceDto? = null,
+)
+
+/** `Race` schema: no letter and no position (ADR-0133 §3). */
+@Serializable
+data class RaceDto(
+    val standings: List<RaceStandingDto>,
+    val nextStartAt: String?,
+)
+
+@Serializable
+data class RaceStandingDto(
+    val playerId: String,
+    val pseudonym: String,
+    val seat: Int,
+    val percent: Int,
+    val rank: Int?,
+    val finishedAt: String?,
+    val playing: Boolean,
+    val gaveUp: Boolean,
 )
 
 /** `GamePuzzle` schema (mirrors `game/api/asyncapi.yaml`'s shape; keep in sync). */

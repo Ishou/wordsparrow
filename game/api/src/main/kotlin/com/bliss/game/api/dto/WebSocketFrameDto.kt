@@ -240,6 +240,13 @@ sealed class ServerToClientFrame {
         val finalEntries: List<CellEntryDto>,
     ) : ServerToClientFrame()
 
+    /** Where every racer is; sent to everybody and replaced whole (ADR-0133 §3). */
+    @Serializable
+    @SerialName("raceState")
+    data class RaceState(
+        val race: RaceDto,
+    ) : ServerToClientFrame()
+
     /** Owner changed - both newOwner* ids set on claim, both null on relinquish/RGPD-vacate. Mirrors OwnershipChangedPayload (ADR-0098 §2). */
     @Serializable
     @SerialName("ownershipChanged")
