@@ -974,13 +974,10 @@ export interface components {
              */
             totalLetterCells: number;
             /**
-             * @description The author's words as they typed them, in their order.
-             * @example [
-             *       "Belle-mère",
-             *       "tiramisu"
-             *     ]
+             * @description The author's words and clues as they typed them, in their order, so
+             *     that they can start from them again.
              */
-            words: string[];
+            entries: components["schemas"]["AuthorEntryInput"][];
             /**
              * Format: date-time
              * @example 2026-12-29T19:30:00Z

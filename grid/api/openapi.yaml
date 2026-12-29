@@ -2063,7 +2063,7 @@ components:
     AuthoredPuzzleSummary:
       type: object
       description: Fields needed to show the author one of their grids in a list.
-      required: [id, width, height, totalLetterCells, words, createdAt]
+      required: [id, width, height, totalLetterCells, entries, createdAt]
       properties:
         id:
           $ref: '#/components/schemas/PuzzleId'
@@ -2078,12 +2078,13 @@ components:
           minimum: 1
           description: Count of letter cells, the denominator of a progress bar.
           example: 98
-        words:
+        entries:
           type: array
-          description: The author's words as they typed them, in their order.
+          description: |
+            The author's words and clues as they typed them, in their order, so
+            that they can start from them again.
           items:
-            type: string
-          example: [Belle-mère, tiramisu]
+            $ref: '#/components/schemas/AuthorEntryInput'
         createdAt:
           type: string
           format: date-time
