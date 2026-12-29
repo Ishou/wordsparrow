@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { CaretRight } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import type { AuthoredMakings, AuthoredPuzzles } from '@/application';
@@ -12,7 +12,7 @@ import { t } from '@/ui/i18n';
 import { relativeTimeFr } from '@/ui/lib/relativeTimeFr';
 import { useWaited } from '@/ui/lib/useWaited';
 import { NoticeCard } from '@/ui/page/NoticePage';
-import { appears } from '@/ui/page/pageStyles';
+import { appears, button, primary } from '@/ui/page/pageStyles';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { SignInSheet } from '@/ui/v2/SignInSheet';
 import { useMaking } from './useMaking';
@@ -29,6 +29,7 @@ const wordsOf = (entries: readonly AuthoredEntry[]) => entries.map(({ word }) =>
 
 /** The grids a player made; each opens on its link, its words and the way to delete it. */
 export function MyGridsScreen({ authoredPuzzles, authoredMakings, authClient }: { readonly authoredPuzzles?: AuthoredPuzzles; readonly authoredMakings?: AuthoredMakings; readonly authClient?: AuthClient }) {
+  const navigate = useNavigate();
   const { words: beingMade, made, failure, rest } = useMaking(authoredMakings);
   const { grids, status, before, retry } = useMyGrids(authoredPuzzles, beingMade !== null && !made);
   const shown = made !== undefined && !before;
@@ -40,14 +41,16 @@ export function MyGridsScreen({ authoredPuzzles, authoredMakings, authClient }: 
   const [signingIn, setSigningIn] = useState(false);
   const signIn = { title: t('authored.mine.signIn.title'), text: t('authored.mine.signIn.text') };
   return (
-    <SkyPage title={t('authored.mine.title')} backTo="/" waiting={status === 'loading'}>
+    <SkyPage title={t('authored.mine.title')} backTo="/creer" waiting={status === 'loading'}>
       {status === 'loading' ? (
         <div className={list} role="status" aria-label={t('common.loading')}>{[0, 1, 2].map((i) => <Skeleton key={i} tone="onCard" height={77} radius={18} />)}</div>
       ) : status === 'failed' ? (
         <NoticeCard level={2} title={t('route.play.loadError.title')} text={t('authored.mine.error')} action={{ label: t('common.retry'), onClick: retry }} />
       ) : status === 'guest' ? (
         <NoticeCard level={2} {...signIn} action={{ label: t('player.signIn'), onClick: () => setSigningIn(true) }} />
-      ) : grids.length === 0 && !line ? <p role="status">{t('authored.mine.empty.title')}</p> : (
+      ) : grids.length === 0 && !line ? (
+        <NoticeCard level={2} title={t('authored.mine.empty.title')} text={t('authored.mine.empty.text')} action={{ label: t('authored.title'), onClick: () => void navigate({ to: '/creer' }) }} />
+      ) : (
         <>
           <ul className={cx(list, waited && appears)}>
             {line ? (
@@ -71,6 +74,7 @@ export function MyGridsScreen({ authoredPuzzles, authoredMakings, authClient }: 
               </li>
             ))}
           </ul>
+          <Link to="/creer" className={cx(button, primary)}>{t('authored.title')}</Link>
         </>
       )}
       <SignInSheet open={signingIn} authClient={authClient} onClose={() => setSigningIn(false)} title={signIn.title} description={signIn.text} />
