@@ -20,7 +20,10 @@ function movesOf(router: AnyRouter): Moves {
 /** Tells a page gone on to from one gone back to, which the phone may already animate itself. */
 export function watchPages(router: AnyRouter): void {
   const known = movesOf(router);
-  router.history.subscribe(({ action }: { readonly action: { readonly type: string } }) => { known.goingOn = action.type === 'PUSH'; });
+  router.history.subscribe(({ action, location }: { readonly action: { readonly type: string }; readonly location: { readonly pathname: string } }) => {
+    // A page that takes the place of a finished one is gone on to as well, unless it leads back home or opens the site.
+    known.goingOn = action.type === 'PUSH' || (action.type === 'REPLACE' && location.pathname !== '/' && router.state.resolvedLocation !== undefined);
+  });
   router.subscribe('onResolved', () => { known.goingOn = false; });
 }
 
