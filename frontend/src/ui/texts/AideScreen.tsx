@@ -7,22 +7,16 @@ import { t } from '@/ui/i18n';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { settingsCard, SettingsRow } from '@/ui/player/SettingsRow';
 import { textCard, TextSection } from './TextPage';
+import { TIPS } from './tips';
 
 const stack = css({ display: 'flex', flexDirection: 'column', gap: '18px' });
-const line = css({ display: 'flex', alignItems: 'center', gap: '14px', fontWeight: 'bold', lineHeight: '22px', '& + &': { marginTop: '12px' } });
-const cells = css({ display: 'flex', flex: 'none', gap: '2px', marginLeft: '-1px' });
-const clue = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '46px', height: '46px', borderRadius: '8px', bg: 'ws.jadeInk', color: 'ws.onJadeInk', fontSize: '12px', fontWeight: 'black' });
-const letter = css({ display: 'flex', alignItems: 'center', width: '46px', height: '46px', paddingLeft: '3px', borderRadius: '8px', border: '1px solid token(colors.ws.line)', bg: 'ws.surfaceSoft', '& svg': { width: '19px', height: '19px' } });
+const arrows = css({ display: 'flex', flexWrap: 'wrap', columnGap: '20px', rowGap: '8px', marginTop: '10px', '& > span': { display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 'bold' }, '& i': { display: 'flex', padding: '3px', borderRadius: '7px', border: '1px solid token(colors.ws.line)', bg: 'ws.surfaceSoft' }, '& svg': { width: '18px', height: '18px' } });
+const tips = css({ display: 'flex', flexDirection: 'column', gap: '14px', margin: 0, '& dt': { fontWeight: 'black' }, '& dd': { margin: 0 }, lg: { display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: '32px', rowGap: '18px' } });
 const keys = css({ display: 'grid', gridTemplateColumns: 'auto 1fr', alignItems: 'center', columnGap: '18px', rowGap: '10px', margin: 0, '& dt': { display: 'flex', alignItems: 'center', gap: '4px', marginLeft: '-1px' }, '& dd': { margin: 0, fontWeight: 'bold' } });
 const kbd = css({ minWidth: '32px', padding: '3px 9px', borderRadius: '9px', bg: 'ws.surfaceSoft', boxShadow: '0 2px 0 token(colors.ws.line)', fontFamily: 'inherit', fontSize: '14.5px', fontWeight: 'black', textAlign: 'center', whiteSpace: 'nowrap' });
 
 function Arrow({ arrow, children }: { readonly arrow: ArrowDirection; readonly children: ReactNode }) {
-  return (
-    <p className={line}>
-      <span className={cells} aria-hidden="true"><span className={clue}>{t('v2.aide.arrows.sample')}</span><span className={letter}><ArrowIcon arrow={arrow} /></span></span>
-      {children}
-    </p>
-  );
+  return <span><i aria-hidden="true"><ArrowIcon arrow={arrow} /></i>{children}</span>;
 }
 
 /** Keys to choose from, or to press `together`. */
@@ -35,14 +29,20 @@ export function AideScreen() {
     <SkyPage title={t('v2.aide.title')} backTo="/">
       <div className={stack}>
         <div className={textCard}>
-          <TextSection heading={t('v2.aide.arrows.heading')}>
-            <Arrow arrow="right">{t('v2.aide.arrows.right')}</Arrow>
-            <Arrow arrow="right-down">{t('v2.aide.arrows.down')}</Arrow>
+          <TextSection heading={t('v2.aide.fill.heading')}>
+            <p>{t('v2.aide.fill.body')}</p>
+            <p>{t('v2.aide.fill.arrows')}</p>
+            <div className={arrows}>
+              <Arrow arrow="right">{t('v2.aide.arrows.right')}</Arrow>
+              <Arrow arrow="right-down">{t('v2.aide.arrows.down')}</Arrow>
+            </div>
           </TextSection>
+          <TextSection heading={t('v2.aide.verify.heading')}><p>{t('v2.aide.verify.body')}</p></TextSection>
         </div>
         <div className={textCard}>
-          <TextSection heading={t('v2.aide.fill.heading')}><p>{t('v2.aide.fill.body')}</p></TextSection>
-          <TextSection heading={t('v2.aide.verify.heading')}><p>{t('v2.aide.verify.body')}</p></TextSection>
+          <TextSection heading={t('v2.aide.tips.heading')}>
+            <dl className={tips}>{TIPS.map(([title, text]) => <div key={title}><dt>{t(title)}</dt><dd>{t(text)}</dd></div>)}</dl>
+          </TextSection>
         </div>
         <div className={textCard}>
           <TextSection heading={t('v2.aide.keyboard.heading')}>

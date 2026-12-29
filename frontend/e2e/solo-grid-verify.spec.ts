@@ -43,6 +43,14 @@ test('Vérifier keeps the right letters, leaves the wrong one editable, and rest
   // Right or wrong, a check starts the 30 minutes of rest, counted in place of the button.
   await expect(verifyButton(page)).toHaveCount(0);
   await expect(page.getByText(/^Vérifier Dans\s\d+\smin$/)).toBeVisible();
+  // The time left leads to a tip, which gives the grid its cursor back.
+  await tapCell(slot(page, last));
+  await page.getByRole('button', { name: /une astuce en attendant$/ }).click();
+  const tip = page.getByRole('dialog');
+  await expect(tip.getByRole('link', { name: 'Toutes les astuces' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(tip).toBeHidden();
+  await expect(slot(page, last)).toBeFocused();
 
   await tapCell(slot(page, last));
   await page.keyboard.press(last.letter);

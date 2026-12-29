@@ -24,18 +24,21 @@ const topOf = (page: Page) => sheetOf(page).evaluate((sheet) => Math.round(sheet
 /** A finger the browser itself follows, so that it may still take the gesture for a scroll. */
 async function finger(page: Page) {
   const client = await page.context().newCDPSession(page);
+  // The finger's own clock: a slow machine must not turn a flick into a slow pull.
+  let clock = 0;
   const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) =>
-    client.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] });
+    client.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [], timestamp: clock / 1000 });
   let from = { x: 0, y: 0 };
   return {
-    down: async (x: number, y: number) => { from = { x, y }; await send('touchStart', from); },
+    down: async (x: number, y: number) => { clock = Date.now(); from = { x, y }; await send('touchStart', from); },
     pull: async (dy: number, { steps = 8, pause = 16 } = {}) => {
       for (let i = 1; i <= steps; i++) {
+        clock += Math.max(pause, 8);
         await send('touchMove', { x: from.x, y: from.y + (dy * i) / steps });
         await page.waitForTimeout(pause);
       }
     },
-    up: () => send('touchEnd'),
+    up: (after = 0) => { clock += after; return send('touchEnd'); },
   };
 }
 
@@ -49,8 +52,7 @@ test.describe('on a phone', () => {
     await touch.down(195, rest + 14);
     await touch.pull(60);
     expect(await topOf(page)).toBe(rest + 60);
-    await page.waitForTimeout(150);
-    await touch.up();
+    await touch.up(150);
     await expect.poll(() => topOf(page)).toBe(rest);
     await expect(sheetOf(page)).toBeVisible();
   });
@@ -72,14 +74,13 @@ test.describe('on a phone', () => {
     const touch = await finger(page);
     await touch.down(195, rest + 14);
     await touch.pull(260, { steps: 12 });
-    await page.waitForTimeout(150);
     await sheetOf(page).evaluate((sheet) => {
       const tops: number[] = [];
       Object.assign(window, { tops });
       const look = () => { if (sheet.isConnected) { tops.push(sheet.getBoundingClientRect().top); requestAnimationFrame(look); } };
       look();
     });
-    await touch.up();
+    await touch.up(150);
     await expect(sheetOf(page)).toBeHidden();
     const tops = await page.evaluate(() => (window as unknown as { tops: number[] }).tops);
     expect(Math.min(...tops)).toBeGreaterThanOrEqual(rest + 259);
