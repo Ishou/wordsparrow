@@ -20,7 +20,15 @@ export interface Timing {
 }
 
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+const deviceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)');
+export const deviceWantsLessMotion = (): boolean => deviceMotion()?.matches ?? false;
+export function watchDeviceMotion(onChange: () => void): () => void {
+  const media = deviceMotion();
+  media?.addEventListener('change', onChange);
+  return () => media?.removeEventListener('change', onChange);
+}
+/** The device asks for less motion, or the player chose it; `_motionReduce` says the same in styles. */
+export const reducedMotion = (): boolean => deviceWantsLessMotion() || document.documentElement.dataset.motion === 'reduced';
 
 // Read once: asking for a style at each letter would make the browser lay the page out again.
 const durations = new Map<Duration, number>();

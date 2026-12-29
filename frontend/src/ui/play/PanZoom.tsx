@@ -1,5 +1,6 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { css, cx } from 'styled-system/css';
+import { reducedMotion } from '@/ui/lib/motion';
 import { approach, boardSize, bound, closeScale, follow, frameOn, isFar, isSingleView, showsCell, wholeScale, wholeView, type Board, type Camera, type Frame, type Move, type Word } from './camera';
 
 export interface BoardView {
@@ -60,8 +61,6 @@ const GLIDE = `transform ${GLIDE_MS}ms cubic-bezier(0.25, 0.1, 0.25, 1)`;
 const WHEEL_ZOOM_K = 0.003;
 const WHEEL_ZOOM_MAX = 0.3; // cap one event at ~±30% so a fast flick can't jump
 const PINCH_ZOOM_BOOST = 6; // ctrlKey wheel = trackpad pinch; its deltas are tiny
-
-const prefersStill = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 /** Where the stage is on screen at this instant, halfway through a glide included. */
 function cameraOnScreen(stage: HTMLElement): Camera | null {
@@ -165,7 +164,7 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
       if (!st) return;
       const now = frame();
       camera.current = next;
-      gliding.current = glide && !prefersStill();
+      gliding.current = glide && !reducedMotion();
       if (gliding.current) {
         promote();
         settle(GLIDE_MS);

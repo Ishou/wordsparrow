@@ -45,6 +45,15 @@ describe('changeSky', () => {
     expect(startViewTransition).not.toHaveBeenCalled();
   });
 
+  it('changes at once for a player who chose less motion here', () => {
+    const { startViewTransition } = browser();
+    document.documentElement.dataset.motion = 'reduced';
+    changeSky(paint('soir'));
+    delete document.documentElement.dataset.motion;
+    expect(document.documentElement.dataset.ambiance).toBe('soir');
+    expect(startViewTransition).not.toHaveBeenCalled();
+  });
+
   it('changes at once in a browser without transitions', () => {
     changeSky(paint('soir'));
     expect(document.documentElement.dataset.ambiance).toBe('soir');

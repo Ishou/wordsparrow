@@ -135,6 +135,12 @@ describe('PanZoom, once the player has moved', () => {
     act(() => ref.current!.toggle(WORD));
     window.matchMedia = matchMedia;
     expect(stageOf(container).style.transition).toBe('none');
+    document.documentElement.dataset.motion = 'reduced';
+    act(() => ref.current!.toggle(WORD));
+    expect(stageOf(container).style.transition).toBe('none');
+    delete document.documentElement.dataset.motion;
+    act(() => ref.current!.toggle(WORD));
+    expect(stageOf(container).style.transition).toContain('transform');
   });
 });
 

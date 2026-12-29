@@ -52,6 +52,8 @@ export default defineConfig({
       // ADR-0129: an ambience changes the sky, what sits on it, and the page background; night also switches the roles above.
       matin: '[data-ambiance=matin] &',
       soir: '[data-ambiance=soir] &',
+      // Less motion: the device asks for it, or the player chose it (data-motion, set pre-paint from wordsparrow.reducedMotion).
+      motionReduce: { '@media (prefers-reduced-motion: reduce)': '@slot', '[data-motion=reduced] &': '@slot' },
     },
   },
   theme: {

@@ -187,6 +187,12 @@ them and never writes its own.
   becomes 1 ms, not 0, so that the end of an animation is still announced to the
   code that waits for it. A loop has to be stopped by its own style instead,
   since at 1 ms it would flicker.
+- The player can ask for less motion too, with « Réduire les animations »: motion is
+  reduced when the device or the player wants it. The choice is `data-motion` on
+  `<html>`, set in `index.html` before the first paint. Styles read both through
+  `_motionReduce`, the code through `reducedMotion()` in `motion.ts`; nothing else
+  asks the device. Where the device already does, the switch is on and cannot be
+  changed.
 - A new question over the page is a `Sheet`, and the screens that still draw
   their own move to it. The finger pulls it down by its head, and it leaves from
   where the finger let it go; its words scroll without moving it. On a computer

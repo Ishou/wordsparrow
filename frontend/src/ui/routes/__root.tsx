@@ -17,6 +17,7 @@ import type { ThemeStore } from '@/application/session/ThemeStore';
 import type { SoundStore } from '@/application/session/SoundStore';
 import type { Vibration } from '@/application/session/Vibration';
 import type { SkipFilledStore } from '@/application/session/SkipFilledStore';
+import type { ReducedMotionStore } from '@/application/session/ReducedMotionStore';
 import type { SoundPlayer } from '@/application/session/SoundPlayer';
 import type { Pseudonym, SessionId } from '@/domain/game';
 import { NotFoundScreen } from '@/ui/v2/NotFoundScreen';
@@ -66,6 +67,8 @@ export interface AppRouterContext {
   readonly soundStore?: SoundStore;
   // Skip-filled-cells preference port; optional so route-level Vitest fixtures can omit it.
   readonly skipFilledStore?: SkipFilledStore;
+  // Less-motion preference port; optional so route-level Vitest fixtures can omit it.
+  readonly reducedMotionStore?: ReducedMotionStore;
   // Vibration port; absent where nothing can vibrate.
   readonly vibration?: Vibration;
   // Grid sound-effects player port; optional so route-level Vitest fixtures can omit it.
