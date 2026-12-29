@@ -109,6 +109,9 @@ probes:
 # Inline env vars. Prefer envFromSecret for anything sensitive.
 # OpenJDK default MaxRAMPercentage=25 → ~128 MB on 512Mi; 75% → ~384 MB heap.
 env:
+  # Audience events leave from the browser only, where a player can object (ADR-0131 §3); this wins over the Secret.
+  - name: MATOMO_URL
+    value: ""
   # `-javaagent:/app/otel.jar` activates the OpenTelemetry Java agent
   # baked into the runtime image (Dockerfile §"Stage 2"). Agent reads
   # OTEL_* env vars below for endpoint + service identity, then auto-
