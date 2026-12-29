@@ -28,6 +28,8 @@ export interface DefinitionClue {
   readonly arrow: ArrowDirection;
   // Offsets where a hyphen precedes the answer cell, for hyphenated compounds.
   readonly separators?: readonly number[];
+  // Its word was chosen by the player who made the grid; absent when the site added it, or when not known.
+  readonly byAuthor?: boolean;
 }
 
 // A clue cell. Carries one or two clues per ADR-0005 §3a. Dual cells most

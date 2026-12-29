@@ -432,7 +432,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
       // What a player wrote never reaches the survey (ADR-0132).
       report={{ client: puzzle.authored ? undefined : surveyClient, surface: reportSurface, puzzleId: puzzle.id }}
       onReportGrid={onReportGrid}
-      clue={displayClue ? clueCard(displayClue, nav, () => stepClue(-1), () => stepClue(1)) : undefined}
+      clue={displayClue && { ...clueCard(displayClue, nav, () => stepClue(-1), () => stepClue(1)), author: displayClue.byAuthor ? puzzle.authored?.authorName : undefined }}
       assist={assist}
       zoom={view.single ? undefined : { whole: view.whole, onToggle: () => boardRef.current?.toggleZoom() }}
       messages={

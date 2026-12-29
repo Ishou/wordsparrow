@@ -8,6 +8,7 @@ import type { Puzzle } from '@/domain';
 import { ReportGridSheet } from '@/ui/authored/ReportGridSheet';
 import { AuthProvider } from '@/ui/components/auth';
 import { ToastProvider } from '@/ui/components/primitives';
+import { GridPicture } from '@/ui/page/GridPicture';
 import { PlayScreen } from '@/ui/play/PlayScreen';
 import { createInMemorySoloEntriesStore } from './fixtures/inMemorySoloEntriesStore';
 
@@ -26,10 +27,10 @@ async function show(node: React.ReactNode) {
   });
   render(<RouterProvider router={createRouter({ routeTree: root, history: createMemoryHistory() })} />);
 }
-async function play(onReportGrid?: () => void) {
+async function play(onReportGrid?: () => void, grid = puzzle) {
   await show(
     <PlayScreen
-      puzzle={puzzle} onReportGrid={onReportGrid} soloEntriesStore={createInMemorySoloEntriesStore()} surveyClient={{ submitSignalement: vi.fn() } as unknown as SurveyClient}
+      puzzle={grid} onReportGrid={onReportGrid} soloEntriesStore={createInMemorySoloEntriesStore()} surveyClient={{ submitSignalement: vi.fn() } as unknown as SurveyClient}
       puzzleRepository={{ listDailySummaries: async () => ({ items: [], hasMore: false }) } as unknown as PuzzleRepository} puzzleSolver={{ validate: async () => ({ solved: false }) } as unknown as PuzzleSolver}
     />,
   );
@@ -58,6 +59,49 @@ describe('playing a grid another player made', () => {
   it('is called after its author, whatever their name starts with', async () => {
     await play();
     expect(screen.getByRole('heading', { name: 'Signée Yann', hidden: true })).toBeInTheDocument();
+  });
+});
+
+describe('the words of the author', () => {
+  const wide: Puzzle = {
+    ...puzzle, height: 2,
+    cells: [
+      { kind: 'definition', position: { row: 0, col: 0 }, clues: [{ text: 'Chien de Léa', arrow: 'right', byAuthor: true }, { text: 'Note', arrow: 'down' }] },
+      ...puzzle.cells.slice(1),
+      { kind: 'letter', position: { row: 1, col: 0 }, entry: '' }, { kind: 'letter', position: { row: 1, col: 1 }, entry: '' }, { kind: 'letter', position: { row: 1, col: 2 }, entry: '' },
+    ],
+  };
+
+  it('are named in the panel with their clue, once, and the others are not', async () => {
+    await play(undefined, wide);
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    const panel = screen.getByRole('group', { name: 'Définition', hidden: true });
+    expect(panel).toHaveTextContent('Chien de Léa');
+    expect(screen.getAllByText('Mot signé Yann')).toHaveLength(1);
+    expect(panel).toContainElement(screen.getByText('Mot signé Yann'));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Définition suivante', hidden: true }));
+    await waitFor(() => expect(panel).toHaveTextContent('Note'));
+    expect(screen.queryByText('Mot signé Yann')).toBeNull();
+  });
+
+  it('are violet in the grid, on their half of a shared cell only', async () => {
+    const [shared, ...letters] = wide.cells;
+    if (shared?.kind !== 'definition' || shared.clues.length !== 2) throw new Error('the first cell holds two clues');
+    const [theirs, note] = shared.clues;
+    await play(undefined, { ...wide, cells: [{ ...shared, clues: [note, theirs] }, ...letters] });
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    const panel = screen.getByRole('group', { name: 'Définition', hidden: true });
+    const half = (text: string) => screen.getAllByText(text).filter((node) => !panel.contains(node)).map((node) => node.parentElement!)[0];
+    expect(half('Note')).not.toHaveClass('bg_ws.authorClue');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Définition suivante', hidden: true }));
+    await waitFor(() => expect(half('Chien de Léa')).toHaveClass('bg_ws.authorClue'));
+    expect(half('Note')).not.toHaveClass('bg_ws.authorClue');
+  });
+
+  it('keep their colour in the picture, on their half of a shared cell only', () => {
+    const { container } = render(<GridPicture puzzle={wide} letters={[]} own={new Set()} />);
+    const halves = [...container.querySelectorAll('[data-clue]')].map((part) => part.getAttribute('data-clue'));
+    expect(halves).toEqual(['author', 'site']);
   });
 });
 

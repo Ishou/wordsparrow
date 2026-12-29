@@ -119,6 +119,7 @@ export const fr = {
   'play.clue.foundByTwo': 'Trouvé par {{name}} et {{other}}',
   'play.clue.foundByMore': 'Trouvé par {{name}} et {{count}} autres',
   'play.clue.me': 'toi',
+  'play.clue.byAuthor': 'Mot signé {{author}}',
   'play.hint.aria.remaining': 'Indice — {{remaining}} restants',
   'play.hint': 'Indice',
   'play.hint.label': 'Indice · {{remaining}}',

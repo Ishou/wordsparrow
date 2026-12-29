@@ -18,6 +18,8 @@ const part = css({ position: 'relative', flex: '1 1 0', minHeight: 0, display: '
 const divided = css({ borderTop: '1px solid rgba(255,255,255,0.3)' });
 const waiting = css({ bg: 'ws.clueSurface', color: 'ws.clueText' });
 const found = css({ bg: 'ws.clueSurfaceDone', color: 'ws.jadeInk' });
+const authorWaiting = css({ bg: 'ws.authorClue', color: 'ws.clueText' });
+const authorFound = css({ bg: 'ws.authorClueDone', color: 'ws.authorInk' });
 const current = css({ bg: 'ws.action', color: 'ws.onAction' });
 // The cursor, when the arrow keys stop here: as solid as on a letter, but mostly in the gap around the cell, for the clue fills it to the edge.
 const cursor = css({
@@ -46,6 +48,8 @@ export interface DefCellProps {
   readonly clues: readonly string[];
   /** Per clue: its answer has a hyphen, which its accessible name then says. */
   readonly compoundClues?: readonly boolean[];
+  /** Per clue: its word was chosen by the author of the grid. Say it in words too, beside the grid. */
+  readonly authorClues?: readonly boolean[];
   /** Index of the clue being answered. */
   readonly activeClue?: number;
   /** The arrow keys stopped on this cell. */
@@ -70,7 +74,7 @@ function Drawing({ text, box }: { readonly text: string; readonly box: 'whole' |
   );
 }
 
-export function DefCell({ clues, compoundClues, activeClue, inHand = false, validated = false, textHidden = false, onClick }: DefCellProps) {
+export function DefCell({ clues, compoundClues, authorClues, activeClue, inHand = false, validated = false, textHidden = false, onClick }: DefCellProps) {
   const shared = clues.length > 1;
   return (
     <div
@@ -82,11 +86,12 @@ export function DefCell({ clues, compoundClues, activeClue, inHand = false, vali
     >
       {clues.map((text, i) => {
         const compound = compoundClues?.[i] ?? false;
+        const [toFind, done] = authorClues?.[i] ? [authorWaiting, authorFound] : [waiting, found];
         return (
           <div
             key={i}
             data-current={i === activeClue || undefined}
-            className={cx(part, i > 0 && !textHidden && divided, i === activeClue ? current : validated ? found : waiting)}
+            className={cx(part, i > 0 && !textHidden && divided, i === activeClue ? current : validated ? done : toFind)}
             {...(compound && { role: 'group', 'aria-label': `${text}, mot composé, trait d’union` })}
           >
             <span className={spoken} aria-hidden={compound || undefined}>{text}</span>

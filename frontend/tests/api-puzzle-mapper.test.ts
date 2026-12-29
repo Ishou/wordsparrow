@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { apiPuzzleToDomain } from '@/infrastructure/api/grid/mapper';
 import type { components } from '@/infrastructure/api/grid/types';
-import type { DefinitionCell } from '@/domain';
+import type { DefinitionCell, Puzzle } from '@/domain';
 
 type ApiPuzzle = components['schemas']['Puzzle'];
 const baseHeader: Omit<ApiPuzzle, 'width' | 'height' | 'cells'> = {
@@ -125,6 +125,22 @@ describe('apiPuzzleToDomain', () => {
       { text: 'Planète', arrow: 'right-down', separators: [] },
       { text: 'Fleuve', arrow: 'down', separators: [] },
     ]);
+  });
+
+  it('marks the clues of the author, and nothing where they are not known', () => {
+    const api = (authorClueIds?: string[]): ApiPuzzle => ({
+      ...baseHeader, width: 2, height: 1, authored: { authorName: 'Camille', authorClueIds },
+      cells: [
+        { kind: 'definition', position: { row: 0, column: 0 }, clueId: 'down', text: 'Sud', arrow: 'down', separators: [] },
+        { kind: 'definition', position: { row: 0, column: 0 }, clueId: 'right', text: 'Chien de Léa', arrow: 'right', separators: [] },
+        { kind: 'letter', position: { row: 0, column: 1 } },
+      ],
+    });
+    const marked = (puzzle: Puzzle) => (puzzle.cells[0] as DefinitionCell).clues.map(({ text, byAuthor }) => [text, byAuthor]);
+    const known = apiPuzzleToDomain(api(['right']));
+    expect(marked(known)).toEqual([['Chien de Léa', true], ['Sud', undefined]]);
+    expect(known.authored).toEqual({ authorName: 'Camille' });
+    expect(marked(apiPuzzleToDomain(api()))).toEqual([['Chien de Léa', undefined], ['Sud', undefined]]);
   });
 
   it('carries DefinitionCell.separators onto the domain clue', () => {

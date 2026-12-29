@@ -4,8 +4,17 @@ import { expect, test } from '@playwright/test';
 import made from '../src/infrastructure/mocks/fixtures/authored.json' with { type: 'json' };
 import { GUEST } from './lib/api';
 import { checked, EXAMPLE, openAs } from './lib/authored';
+import { runAxe } from './lib/axeRun';
+import { clueCard, gridView, PHONE, settled } from './lib/play';
 
 const REMOVED = '0190e3a4-7a2c-7c9e-8f13-00000000dead';
+
+const AUTHORS = ['La fêtée', 'Avec 8 bougies'];
+const signed = (authorName: string) => {
+  const cells = made.cells.map((cell, i) => (cell.kind === 'definition' ? { ...cell, clueId: `clue-${i}` } : cell));
+  const authorClueIds = cells.flatMap((cell) => ('clueId' in cell && AUTHORS.includes(cell.text!) ? [cell.clueId] : []));
+  return { ...made, id: EXAMPLE, title: 'Grille', language: 'fr', hintsAllowed: 0, hintsRemaining: 0, cells, authored: { authorName, authorClueIds } };
+};
 
 test.describe('the player who gets the link', () => {
   test('sees whose grid it is, plays without an account and tells its author', async ({ page }) => {
@@ -55,6 +64,44 @@ test.describe('the player who gets the link', () => {
       await expect(page.getByText('Redemande le lien')).toBeVisible();
       await checked(page, 'grid that is gone');
     });
+  }
+
+  for (const [size, viewport] of [['small phone', { width: 320, height: 640 }], ['phone', PHONE.viewport], ['computer', { width: 1280, height: 800 }]] as const) {
+    for (const theme of ['apresMidi', 'nuit']) {
+      test.describe(`on a ${size}, ${theme}`, () => {
+        test.use(size === 'computer' ? { viewport } : { ...PHONE, viewport });
+
+        test('is told which words the author chose, and nothing moves for it', async ({ page }) => {
+          await page.addInitScript((chosen) => localStorage.setItem('wordsparrow.theme', chosen), theme);
+          await openAs(page, [...GUEST, { path: `/v1/puzzles/${EXAMPLE}`, body: signed('Maximilienne-Alexandra de La Rochefoucauld') }], `/pour-toi/${EXAMPLE}?jouer=true`);
+          const card = clueCard(page);
+          const chosen = card.getByText('Mot signé Maximilienne-Alexandra de La Rochefoucauld');
+          await expect(card).toBeVisible();
+          await settled(page);
+          const places = new Set<string>();
+          const told: boolean[] = [];
+          for (let i = 0; i < made.cells.filter((c) => c.kind === 'definition').length; i++) {
+            const mine = await chosen.count() === 1;
+            told.push(mine);
+            const boxes = await Promise.all([card, gridView(page)].map((it) => it.boundingBox()));
+            places.add(JSON.stringify(boxes));
+            if (mine) {
+              const [tag, around] = [(await chosen.boundingBox())!, boxes[0]!];
+              if (size !== 'computer') expect(tag.y, 'nothing of the grid is under it').toBeGreaterThanOrEqual(boxes[1]!.y + boxes[1]!.height);
+              else expect(tag.x).toBe(around.x + 16);
+              expect(await chosen.evaluate((it) => { const { x, y, width, height } = it.getBoundingClientRect(); return document.elementFromPoint(x + width / 2, y + height / 2) === it; }), 'takes no press').toBe(false);
+              expect(tag.x >= around.x && tag.x + tag.width <= around.x + around.width).toBe(true);
+              if (told.filter(Boolean).length === 1) await runAxe(page, 'clue of the author');
+            }
+            const before = await card.innerText();
+            await card.getByRole('button', { name: 'Définition suivante' }).click();
+            await expect.poll(() => card.innerText()).not.toBe(before);
+          }
+          expect(told.filter(Boolean)).toHaveLength(AUTHORS.length);
+          expect([...places]).toHaveLength(1);
+        });
+      });
+    }
   }
 
   test('waits without a branch that would not stay', async ({ page }) => {

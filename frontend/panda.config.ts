@@ -254,6 +254,10 @@ export default defineConfig({
           clueSurface: { value: { base: '#4F6E5C', _dark: '#4F6E5C' } },
           // Solved-clue surface; pairs with jadeInk text — dark deepens so the flipped ink stays AA.
           clueSurfaceDone: { value: { base: '#9FBCA8', _dark: '#3C5A4B' } },
+          // The clue of a word its author chose, waiting then found: the same pairs in violet, AA as well.
+          authorClue: { value: { base: '#5E4B86', _dark: '#73589F' } },
+          authorClueDone: { value: { base: '#C9BCE3', _dark: '#453663' } },
+          authorInk: { value: { base: '#3D2E63', _dark: '#FBF6E9' } },
           clueText: { value: { base: '#FBF6E9', _dark: '#FBF6E9' } },
           // Uppercase group-label (eyebrow) — a text color, so it lightens on dark.
           eyebrow: { value: { base: '#543C00', _dark: '#C9D2E6' } },
