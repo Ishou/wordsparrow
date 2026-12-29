@@ -23,6 +23,7 @@ export interface MatomoTrackerConfig {
 }
 
 export interface MatomoTracker {
+  /** `url` is a route template such as `/join/$code`, never the address itself. */
   trackPageView(url: string, title?: string): void;
   trackEvent(category: string, action: string, name?: string, value?: number): void;
 }
@@ -66,6 +67,9 @@ export function createMatomoTracker(config: MatomoTrackerConfig | null): MatomoT
   paq.push(['setDoNotTrack', true]);
   paq.push(['setTrackerUrl', trackerUrl]);
   paq.push(['setSiteId', siteId]);
+  // Without these two, matomo.js reads the address bar and the previous page by itself.
+  paq.push(['setCustomUrl', '/']);
+  if (document.referrer.startsWith(`${window.location.origin}/`)) paq.push(['setReferrerUrl', '']);
   paq.push(['enableHeartBeatTimer', 15]);
   paq.push(['enableLinkTracking']);
 

@@ -19,6 +19,7 @@ import { createRoot } from 'react-dom/client';
 import { joinArrival } from '@/ui/home/homeMoments';
 import { App } from '@/ui/App';
 import { createAppRouter } from '@/ui/router';
+import { pageTemplate } from '@/ui/lib/pageTemplate';
 import {
   createDedupedPuzzleRepository,
   createGridCorrectionClient,
@@ -382,14 +383,9 @@ enableMocks()
     const emailAuth = import.meta.env.VITE_FEATURE_EMAIL_AUTH === 'true';
     const router = createAppRouter({ context, multiplayer, emailAuth });
 
-    // Track page views on every route resolution. `onResolved` fires after
-    // a navigation completes (initial mount included), giving us the canonical
-    // matched URL — query strings are kept off the wire by hooking on
-    // `location.pathname` only, so a shareable lobby id isn't leaked into
-    // analytics as part of the URL.
+    // `onResolved` fires once a navigation completes, the first page included.
     router.subscribe('onResolved', (event) => {
-      const url = event.toLocation.pathname;
-      tracker.trackPageView(url, document.title || undefined);
+      tracker.trackPageView(pageTemplate(router, event.toLocation.pathname), document.title || undefined);
       if (event.fromLocation && event.pathChanged) {
         applyThemePreference(loadThemePreference());
         appUpdates.screenChanged();
