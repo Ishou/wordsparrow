@@ -1,0 +1,53 @@
+package com.bliss.game.domain
+
+/**
+ * The guest seat of [sessionId] becomes the seat of [userId]; `null` when that
+ * session holds no guest seat here. An account has one seat (ADR-0066 (e)): if it
+ * already has one, the two become one, and nothing either of them did is lost.
+ * A game that no account owns stays to be claimed (ADR-0098 §2).
+ */
+fun Lobby.signedIn(
+    sessionId: SessionId,
+    userId: UserId,
+    pseudonym: Pseudonym,
+): Lobby? {
+    val guest = players[PlayerId.of(null, sessionId)] ?: return null
+    val account =
+        players[PlayerId.of(userId, sessionId)]
+            ?: return rekeyed(guest, guest.copy(userId = userId, pseudonym = pseudonym))
+    // As when joining from a second device, the seat follows the device that comes last.
+    val merged = account.copy(sessionId = sessionId, pseudonym = pseudonym)
+    val moved = rekeyed(guest, merged)
+    return moved.copy(
+        ownerSessionId = if (ownerUserId == userId) sessionId else ownerSessionId,
+        game = moved.game?.writtenBy(account.sessionId, sessionId),
+    )
+}
+
+/** The seat of [userId] becomes the guest seat of its device; `null` when that account has no seat here. */
+fun Lobby.signedOut(
+    userId: UserId,
+    pseudonym: Pseudonym,
+): Lobby? {
+    val account = players.values.firstOrNull { it.userId == userId } ?: return null
+    return rekeyed(account, account.copy(userId = null, pseudonym = pseudonym))
+}
+
+private fun Lobby.rekeyed(
+    old: Player,
+    new: Player,
+): Lobby =
+    copy(
+        players = (players - old.playerId) + (new.playerId to new),
+        game = game?.creditedTo(old.playerId, new.playerId),
+    )
+
+private fun GameSession.creditedTo(
+    old: PlayerId,
+    new: PlayerId,
+): GameSession = copy(lockedPositions = lockedPositions.mapValues { (_, finder) -> if (finder == old) new else finder })
+
+private fun GameSession.writtenBy(
+    old: SessionId,
+    new: SessionId,
+): GameSession = copy(entries = entries.mapValues { (_, entry) -> if (entry.sessionId == old) entry.copy(sessionId = new) else entry })

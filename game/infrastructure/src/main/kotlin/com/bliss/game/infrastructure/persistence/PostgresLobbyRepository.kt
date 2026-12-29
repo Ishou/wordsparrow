@@ -28,6 +28,8 @@ import com.bliss.game.domain.Position
 import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
+import com.bliss.game.domain.signedIn
+import com.bliss.game.domain.signedOut
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -649,72 +651,29 @@ class PostgresLobbyRepository(
             }
         }
 
-    // UPDATE … RETURNING collects touched lobby ids in one round-trip; runs on the advisory-locked [conn] from LobbyWriteCoordinator.
+    // Runs on the advisory-locked [conn] from LobbyWriteCoordinator, as the two moves below.
     override suspend fun rebindAnonSeats(
         conn: Connection,
         anonSessionId: SessionId,
         userId: UserId,
         newPseudonym: Pseudonym,
-    ): Set<LobbyId> {
-        val touched = mutableSetOf<LobbyId>()
-        conn
-            .prepareStatement(
-                "UPDATE lobby_players SET user_id = ?, pseudonym = ? " +
-                    "WHERE session_id = ? AND user_id IS NULL " +
-                    "RETURNING lobby_id",
-            ).use { ps ->
-                ps.setObject(1, UUID.fromString(userId.value))
-                ps.setString(2, newPseudonym.value)
-                ps.setObject(3, UUID.fromString(anonSessionId.value))
-                ps.executeQuery().use { rs ->
-                    while (rs.next()) touched += LobbyId(rs.getString("lobby_id"))
-                }
-            }
-        return touched
-    }
+    ): Set<LobbyId> =
+        moveSeats(conn, "lp.session_id = ? AND lp.user_id IS NULL", anonSessionId.value) {
+            it.signedIn(anonSessionId, userId, newPseudonym)
+        }
 
     override suspend fun unbindUserSeats(
         conn: Connection,
         userId: UserId,
         anonPseudonym: Pseudonym,
-    ): Set<LobbyId> {
-        val touched = mutableSetOf<LobbyId>()
-        conn
-            .prepareStatement(
-                "UPDATE lobby_players SET user_id = NULL, pseudonym = ? " +
-                    "WHERE user_id = ? " +
-                    "RETURNING lobby_id",
-            ).use { ps ->
-                ps.setString(1, anonPseudonym.value)
-                ps.setObject(2, UUID.fromString(userId.value))
-                ps.executeQuery().use { rs ->
-                    while (rs.next()) touched += LobbyId(rs.getString("lobby_id"))
-                }
-            }
-        return touched
-    }
+    ): Set<LobbyId> = moveSeats(conn, "lp.user_id = ?", userId.value) { it.signedOut(userId, anonPseudonym) }
 
-    // ADR-0049 user.deleted: NULL user_id and replace pseudonym atomically; idempotent on retry.
+    // ADR-0049 user.deleted: the seat stays, under a replacement name and without the account.
     override suspend fun anonymizeUserSeats(
         conn: Connection,
         userId: UserId,
         replacementPseudonym: Pseudonym,
-    ): Set<LobbyId> {
-        val touched = mutableSetOf<LobbyId>()
-        conn
-            .prepareStatement(
-                "UPDATE lobby_players SET user_id = NULL, pseudonym = ? " +
-                    "WHERE user_id = ? " +
-                    "RETURNING lobby_id",
-            ).use { ps ->
-                ps.setString(1, replacementPseudonym.value)
-                ps.setObject(2, UUID.fromString(userId.value))
-                ps.executeQuery().use { rs ->
-                    while (rs.next()) touched += LobbyId(rs.getString("lobby_id"))
-                }
-            }
-        return touched
-    }
+    ): Set<LobbyId> = moveSeats(conn, "lp.user_id = ?", userId.value) { it.signedOut(userId, replacementPseudonym) }
 
     // ADR-0049 user.renamed: refresh pseudonym only; WHERE excludes already-renamed rows so retry returns empty.
     override suspend fun refreshUserPseudonym(
@@ -754,6 +713,36 @@ class PostgresLobbyRepository(
     }
 
     // ---- internals -----------------------------------------------------
+
+    // Locks the lobbies in id order, as eraseInTransaction does, so that two moves cannot deadlock.
+    private fun moveSeats(
+        conn: Connection,
+        seatFilter: String,
+        seatKey: String,
+        move: (Lobby) -> Lobby?,
+    ): Set<LobbyId> {
+        val ids = mutableListOf<LobbyId>()
+        conn
+            .prepareStatement(
+                "SELECT l.id FROM lobbies l " +
+                    "WHERE EXISTS (SELECT 1 FROM lobby_players lp WHERE lp.lobby_id = l.id AND $seatFilter) " +
+                    "ORDER BY l.id FOR UPDATE OF l",
+            ).use { ps ->
+                ps.setObject(1, UUID.fromString(seatKey))
+                ps.executeQuery().use { rs ->
+                    while (rs.next()) ids += LobbyId(rs.getString("id"))
+                }
+            }
+        val touched = mutableSetOf<LobbyId>()
+        for (id in ids) {
+            val current = loadLobby(conn, id) ?: continue
+            val next = move(current) ?: continue
+            upsertLobby(conn, next)
+            rewriteChildren(conn, next)
+            touched += id
+        }
+        return touched
+    }
 
     private fun selectIdByCode(
         conn: Connection,
