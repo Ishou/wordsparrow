@@ -135,3 +135,20 @@ body {
   }
 }
 
+/* A change of ambience: the light changes, one body sets and the other rises. */
+html:active-view-transition-type(sky) [data-sky-body] { view-transition-name: sky-body; }
+html:active-view-transition-type(sky)::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+html:active-view-transition-type(sky)::view-transition-new(root) {
+  animation: wsAppear var(--durations-eclosion) var(--easings-arrive);
+  mix-blend-mode: normal;
+}
+html:active-view-transition-type(sky)::view-transition-old(sky-body) {
+  animation: sky-body-sets var(--durations-passage) var(--easings-part) forwards;
+  mix-blend-mode: normal;
+}
+html:active-view-transition-type(sky)::view-transition-new(sky-body) {
+  animation: sky-body-rises var(--durations-eclosion) var(--easings-arrive);
+  mix-blend-mode: normal;
+}
+@keyframes sky-body-sets { to { transform: translateY(46px); opacity: 0; } }
+@keyframes sky-body-rises { 0%, 30% { transform: translateY(46px); opacity: 0; } }

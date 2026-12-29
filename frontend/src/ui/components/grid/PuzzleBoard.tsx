@@ -281,8 +281,11 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     // Hydration restore (solo resume / pre-user-action): absorb the cells silently.
     if (celebrateGuard?.() === false) return;
     beating.current = true;
-    const mine = !ownLocks || [...added].some((k) => ownLocks.has(k));
-    const two = !checking.current && found(added, validatedPositions, mine);
+    // After a lost connection, words of several players can arrive at once.
+    const own = new Set([...added].filter((k) => !ownLocks || ownLocks.has(k)));
+    const mine = own.size > 0;
+    if (!checking.current && own.size < added.size) found(new Set([...added].filter((k) => !own.has(k))), validatedPositions, false);
+    const two = !checking.current && mine && found(own, validatedPositions, true);
     if (mine) stay.current.until = performance.now() + ms('eclosion');
     if (mine) navigator.vibrate?.(two ? [14, 50, 14] : 14);
   };

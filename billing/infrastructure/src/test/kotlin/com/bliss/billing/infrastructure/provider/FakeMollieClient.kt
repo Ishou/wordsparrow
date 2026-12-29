@@ -17,6 +17,7 @@ class FakeMollieClient : MollieClient {
     var lastPaymentDescription: String? = null
 
     val createdSubscriptions = mutableListOf<MollieSubscription>()
+    private val subscriptionsByKey = mutableMapOf<String?, MollieSubscription>()
     var allSubscriptions: List<MollieSubscription> = emptyList()
     var nextSubscription: MollieSubscription = MollieSubscription("sub_created", "cust_created", "active", null, emptyMap())
     var lastSubscriptionMandateId: String? = null
@@ -83,13 +84,18 @@ class FakeMollieClient : MollieClient {
         description: String,
         webhookUrl: String,
         metadata: Map<String, String>,
+        idempotencyKey: String?,
     ): MollieSubscription {
+        subscriptionsByKey[idempotencyKey]?.let { return it }
         lastSubscriptionMandateId = mandateId
         lastSubscriptionInterval = interval
         lastSubscriptionAmount = amountValue
         lastSubscriptionStartDate = startDate
         lastSubscriptionMetadata = metadata
-        return nextSubscription.also { createdSubscriptions.add(it) }
+        return nextSubscription.also {
+            createdSubscriptions.add(it)
+            if (idempotencyKey != null) subscriptionsByKey[idempotencyKey] = it
+        }
     }
 
     override suspend fun getSubscription(
