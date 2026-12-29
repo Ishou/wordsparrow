@@ -52,6 +52,25 @@ info:
       `playerLeft` follows. `cursorBumped` is the server-authoritative
       cursor relocation when an answer that contained a peer's cursor
       is validated; clients apply it unconditionally (last-write-wins).
+
+    Added in ADR-0133: a lobby may be a race (`mode: RACE`), where each
+    player fills their own copy of the grid. The owner chooses with
+    `setMode`; `raceState` tells everybody where the others are. In a race:
+      - `cellUpdated`, `wordLocked`, `wordRejected`, `cursorBumped` and
+        `gameSolved` go to the connections of the player concerned only;
+      - `lobbyState.game` carries the recipient's own `entries` and
+        `lockedPositions`, both empty before `joinLobby`;
+      - positions in `presenceUpdated` and `game.presence` are always `null`;
+      - `joinLobby` and `cellUpdate` need proof of identity: the account's
+        cookie or `sessionSecret`, else `session-secret-mismatch`;
+      - `raceState` follows the frame of the event: `gameStarted` then
+        `raceState`, `gameSolved` then `raceState`. A rank in it means that
+        the race is won: the others get no other frame for the win;
+      - `raceState` and `lobbyState` are sent one at a time: an older one
+        never arrives after a newer one.
+    Everything is optional. A client that knows nothing of races plays its own
+    grid; if it reconnects to a race that is won, it sees the results, never
+    another player's letters.
   contact: { name: Bliss maintainers, url: https://github.com/Ishou/bliss, email: noreply@bliss.example }
   license: { name: FSL-1.1-MIT, url: https://github.com/Ishou/bliss/blob/main/LICENSE }
 
@@ -87,7 +106,7 @@ channels:
       summary: Frames sent by a connected player to the server.
       description: |
         Every client frame carries a `type` discriminator. Owner-only
-        messages (`setGridConfig`, `startGame`) are rejected with an
+        messages (`setGridConfig`, `setMode`, `startGame`) are rejected with an
         `error` frame when sent by a non-owner.
       tags:
         - { name: lobby }
@@ -97,6 +116,7 @@ channels:
           - { $ref: '#/components/messages/JoinLobby' }
           - { $ref: '#/components/messages/RenameSelf' }
           - { $ref: '#/components/messages/SetGridConfig' }
+          - { $ref: '#/components/messages/SetMode' }
           - { $ref: '#/components/messages/StartGame' }
           - { $ref: '#/components/messages/CellUpdate' }
           - { $ref: '#/components/messages/CellFocus' }
@@ -131,6 +151,7 @@ channels:
           - { $ref: '#/components/messages/WordLocked' }
           - { $ref: '#/components/messages/WordRejected' }
           - { $ref: '#/components/messages/GameSolved' }
+          - { $ref: '#/components/messages/RaceState' }
           - { $ref: '#/components/messages/Error' }
 
 components:
@@ -138,6 +159,7 @@ components:
     JoinLobby:      { name: joinLobby,      title: Join lobby,                         summary: First frame after the WebSocket opens; claims a slot.,                                              payload: { $ref: '#/components/schemas/JoinLobbyPayload' } }
     RenameSelf:     { name: renameSelf,     title: Rename self,                        summary: Update the sender's pseudonym.,                                                                    payload: { $ref: '#/components/schemas/RenameSelfPayload' } }
     SetGridConfig:  { name: setGridConfig,  title: Set grid config (owner only),       summary: Owner picks the grid dimensions while WAITING.,                                                    payload: { $ref: '#/components/schemas/SetGridConfigPayload' }, description: Rejected with `error` when sent by a non-owner or outside WAITING. }
+    SetMode:        { name: setMode,        title: Set mode (owner only),              summary: Owner chooses a shared game or a race while WAITING.,                                              payload: { $ref: '#/components/schemas/SetModePayload' },       description: "ADR-0133. Server broadcasts a refreshed `lobbyState`. Rejected with `not-owner` or, outside WAITING, `invalid-state`." }
     StartGame:      { name: startGame,      title: Start game (owner only),            summary: Owner transitions the lobby to IN_PROGRESS.,                                                       payload: { $ref: '#/components/schemas/StartGamePayload' },     description: Rejected with `error` when sent by a non-owner or outside WAITING. }
     CellUpdate:     { name: cellUpdate,     title: Client cell write,                  summary: Player typed (or cleared) a letter into a cell.,                                                   payload: { $ref: '#/components/schemas/CellUpdatePayload' } }
     CellFocus:      { name: cellFocus,      title: Client cell focus,                  summary: Player moved (or cleared) their cursor.,                                                           payload: { $ref: '#/components/schemas/CellFocusPayload' },     description: Pure presence signal; lets peers render the sender's cursor + active word. Carries zero domain meaning. Clients SHOULD throttle to ~5 Hz (200 ms debounce). }
@@ -152,7 +174,7 @@ components:
     OwnershipChanged: { name: ownershipChanged, title: Ownership changed,   summary: A lobby's owner changed — claimed, relinquished, or RGPD-vacated., payload: { $ref: '#/components/schemas/OwnershipChangedPayload' }, description: "ADR-0098. Broadcast to peers when ownership is claimed (both new-owner ids non-null) or the lobby becomes ownerless via relinquish or RGPD vacate (both null). Lets clients toggle owner-gated affordances and offer the claim action." }
     GameStarted:    { name: gameStarted,    title: Game started,                       summary: Server fetched a puzzle and transitioned to IN_PROGRESS.,                                          payload: { $ref: '#/components/schemas/GameStartedPayload' } }
     CellUpdated:    { name: cellUpdated,    title: Canonical cell update,              summary: Server-stamped broadcast of an accepted `cellUpdate`.,                                             payload: { $ref: '#/components/schemas/CellUpdatedPayload' },   description: Last-write-wins per ADR-0018; clients apply unconditionally. }
-    PresenceUpdated: { name: presenceUpdated, title: Peer presence update,              summary: Broadcast of a peer's `cellFocus`; ephemeral cursor position.,                                     payload: { $ref: '#/components/schemas/PresenceUpdatedPayload' }, description: Ephemeral; carries no domain meaning and is not persisted. Cleared on `WAITING`/`COMPLETED` transitions. }
+    PresenceUpdated: { name: presenceUpdated, title: Peer presence update,              summary: Broadcast of a peer's `cellFocus`; ephemeral cursor position.,                                     payload: { $ref: '#/components/schemas/PresenceUpdatedPayload' }, description: 'Ephemeral; carries no domain meaning and is not persisted. Cleared on `WAITING`/`COMPLETED` transitions, but not when a race is won.' }
     Typing:         { name: typing,         title: Peer typing state edge,             summary: Server-emitted boolean transition — peer started or stopped receiving keystrokes.,                payload: { $ref: '#/components/schemas/TypingPayload' },          description: "Ephemeral. Server tracks each session's last `cellUpdate` and emits the rising edge (typing=true) on the first keystroke after a quiet gap, the falling edge (typing=false) after ~1.5s of input idle. Rate-limited server-side; clients SHOULD treat it as a hint, not a guarantee." }
     Idle:           { name: idle,           title: Peer idle state edge,               summary: Server-emitted boolean transition — peer crossed the 30s no-input threshold or returned to activity.,  payload: { $ref: '#/components/schemas/IdlePayload' },            description: "Ephemeral. Server timer per session; emits the rising edge (idle=true) after ~30s of no `cellFocus`/`cellUpdate`, the falling edge (idle=false) on the next activity. Independent of `connectionLost`." }
     ConnectionLost: { name: connectionLost, title: Peer disconnected (graceful),       summary: Peer's WebSocket closed; the slot is held during a server-side grace window before a playerLeft follows.,        payload: { $ref: '#/components/schemas/ConnectionLostPayload' },  description: Ephemeral. Distinct from `playerLeft` — clients SHOULD grey-out the roster pill on this event and only remove the slot when (or if) `playerLeft` arrives. If the same `sessionId` reconnects within the grace window, the server emits `presenceUpdated` (or no event) instead of `playerLeft`. }
@@ -160,6 +182,7 @@ components:
     WordLocked:     { name: wordLocked,     title: Word validated and locked,          summary: Server-authoritative lock for cells whose containing word was just completed correctly., payload: { $ref: '#/components/schemas/WordLockedPayload' },      description: "Emitted when the last letter of a word is filled and every cell in that word matches the canonical solution. Locked positions are server-enforced — subsequent `cellUpdate` frames targeting any of them are silently ignored (no `cellUpdated` rebroadcast). Locks are monotonically additive within a game session and are surfaced on snapshot via `lobbyState.game.lockedPositions`. Incorrect completions emit no event (intentional: wrong answers are indistinguishable from in-progress ones)." }
     WordRejected:   { name: wordRejected,   title: Word completed but incorrect,       summary: Server-authoritative signal that a just-completed word does not match the solution., payload: { $ref: '#/components/schemas/WordRejectedPayload' },  description: "Mirror of `wordLocked` for the negative verdict (ADR-0085). Emitted when the last letter of a word is filled and the word does NOT match the canonical solution, so clients can render immediate wrong-answer feedback (a shake) synchronously — the same round-trip that `wordLocked` uses for the positive case, replacing the client-side timeout guess. Ephemeral: it changes no lobby state and is NOT surfaced on `lobbyState`. Carries only the positions the player just filled (never a letter or the solution); it leaks nothing beyond what filled-but-not-locked already implies. Supersedes ADR-0076 §9's 'no wrong-word event' for the co-op path only." }
     GameSolved:     { name: gameSolved,     title: Game solved,                        summary: All cells match the canonical solution; lobby is COMPLETED.,                                       payload: { $ref: '#/components/schemas/GameSolvedPayload' } }
+    RaceState:      { name: raceState,      title: Race standings,                     summary: Where every racer is and when the next race starts.,                                               payload: { $ref: '#/components/schemas/RaceStatePayload' },     description: "ADR-0133. Races only; broadcast to everybody and replaced whole each time: at the start, when a percentage, a rank or a presence changes, when the countdown starts or stops, and after a rename, a sign-in, a sign-out, a departure or an erasure. Always after the frame of the event itself. Carries no letter and no position." }
     Error:          { name: error,          title: Error frame,                        summary: RFC 7807 problem document for a rejected client frame.,                                            payload: { $ref: '#/components/schemas/ErrorPayload' },         description: Mirrors the REST error envelope. Closing the socket is at the server's discretion. }
 
   schemas:
@@ -184,7 +207,7 @@ components:
         The first one received for a session is remembered as a SHA-256 hash;
         a later frame that names the session without it is rejected with
         `session-secret-mismatch`. Never broadcast. Optional while clients
-        adopt it. Mirrors `SessionSecret` in `game/api/openapi.yaml`; keep in sync.
+        adopt it, but a guest needs it to join a race (ADR-0133 §7). Mirrors `SessionSecret` in `game/api/openapi.yaml`; keep in sync.
       example: '0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f'
     PlayerId:
       type: string
@@ -211,6 +234,13 @@ components:
       enum: [WAITING, IN_PROGRESS, COMPLETED]
       x-enum-varnames: [WAITING, IN_PROGRESS, COMPLETED]
       description: Lobby lifecycle (ADR-0018).
+    LobbyMode:
+      type: string
+      enum: [TOGETHER, RACE]
+      x-enum-varnames: [TOGETHER, RACE]
+      description: |
+        `TOGETHER`: one grid that everybody fills. `RACE`: everybody fills their
+        own copy of the same grid and the first to finish wins (ADR-0133).
     GridConfig:
       type: object
       required: [width, height]
@@ -408,7 +438,8 @@ components:
         (empty list when no word has been locked yet). `presence` is the
         ephemeral cursor map for currently-connected players; it is
         optional and absent (or empty) outside `IN_PROGRESS`, and is
-        cleared on `WAITING`/`COMPLETED` transitions.
+        cleared on `WAITING`/`COMPLETED` transitions. In a race it stays
+        filled after the win, since others may still be playing.
       properties:
         puzzle:      { $ref: '#/components/schemas/GamePuzzle' }
         entries:
@@ -424,16 +455,50 @@ components:
             wins on crossings, per ADR-0086). Order is row, then column
             (stable for diff-friendly snapshots). Empty list when no word
             has been validated yet.
-        startedAt:   { $ref: '#/components/schemas/Instant' }
-        completedAt: { $ref: '#/components/schemas/Instant', nullable: true, description: Set once the lobby reaches COMPLETED. }
+        startedAt:   { $ref: '#/components/schemas/Instant', description: 'In a race, 3 s after `gameStarted` is sent; a letter that arrives before is dropped (ADR-0133 §5).' }
+        completedAt: { $ref: '#/components/schemas/Instant', nullable: true, description: 'Set once the lobby reaches COMPLETED. In a race, the time of the win; the own time of a player is `race.standings[].finishedAt`.' }
         presence:
           type: array
           items: { $ref: '#/components/schemas/PresenceEntry' }
           description: |
             Ephemeral cursor positions of currently-connected players. Optional;
             absent or empty outside IN_PROGRESS. Cleared on WAITING/COMPLETED
-            transitions. Not persisted; lives only in `SessionManager`'s
+            transitions, but kept when a race is won. Not persisted; lives only in `SessionManager`'s
             in-memory map (single-replica posture per ADR-0018 §3).
+        race: { $ref: '#/components/schemas/Race', description: Present in a race only (ADR-0133). }
+    Race:
+      type: object
+      required: [standings, nextStartAt]
+      description: |
+        What everybody may know of a race (ADR-0133 §3). A `rank` in the
+        standings means that the race is won.
+      properties:
+        standings:
+          type: array
+          maxItems: 8
+          items: { $ref: '#/components/schemas/RaceStanding' }
+          description: |
+            One entry per racer, in the order they joined. One who has finished
+            stays until the next race starts, even after leaving; one who leaves
+            before finishing has no entry, nor has one whose data was erased. No
+            entry either for a player who arrived after the win, who waits for
+            the next race, nor for one who has not proved who they are (ADR-0133
+            §7). Never more than 8.
+        nextStartAt: { $ref: '#/components/schemas/Instant', nullable: true, description: 'When the next race starts by itself: 10 s after the race is won and nobody present is still playing, if two present players have proved who they are. `null` when no countdown is running; then the owner starts.' }
+    RaceStanding:
+      type: object
+      required: [playerId, pseudonym, seat, percent, rank, finishedAt, playing]
+      description: |
+        Where one racer is. Carries what is needed to draw them, always, since a
+        racer who has finished may no longer be in `players`.
+      properties:
+        playerId:   { $ref: '#/components/schemas/PlayerId' }
+        pseudonym:  { $ref: '#/components/schemas/Pseudonym' }
+        seat:       { $ref: '#/components/schemas/Seat', description: 'The seat held in this race, kept here after leaving. Someone who arrived since may hold the same seat in `players`.' }
+        percent:    { type: integer, minimum: 0, maximum: 100, description: 'Locked letters over letters of the grid, rounded down. Right words only: a full but wrong grid is below 100.', example: 42 }
+        rank:       { type: integer, minimum: 1, nullable: true, description: 'Order of finish, 1 for the winner; no ties. `null` until this racer finishes. A rank never changes, even when a player ahead disappears from the standings.' }
+        finishedAt: { $ref: '#/components/schemas/Instant', nullable: true, description: Server time of the finish. `null` until this racer finishes. }
+        playing:    { type: boolean, description: True while this racer has not finished and is present. The owner who starts again ends their race. }
     # ----- Client → server payloads -----
     JoinLobbyPayload:
       type: object
@@ -473,10 +538,18 @@ components:
         width:  { type: integer, minimum: 5, maximum: 28 }
         height: { type: integer, minimum: 5, maximum: 28 }
       example: { type: setGridConfig, width: 7, height: 7 }
+    SetModePayload:
+      type: object
+      required: [type, mode]
+      description: Owner-only, WAITING-only (ADR-0133). The mode stays for the next games of the lobby.
+      properties:
+        type: { type: string, enum: [setMode] }
+        mode: { $ref: '#/components/schemas/LobbyMode' }
+      example: { type: setMode, mode: RACE }
     StartGamePayload:
       type: object
       required: [type]
-      description: Owner-only. Server rejects with `error` otherwise.
+      description: Owner-only. Server rejects with `error` otherwise. A race needs two present players who have proved who they are, else `invalid-state` (ADR-0133).
       properties:
         type: { type: string, enum: [startGame] }
       example: { type: startGame }
@@ -489,6 +562,7 @@ components:
         row:    { type: integer, minimum: 0 }
         column: { type: integer, minimum: 0 }
         letter: { $ref: '#/components/schemas/Letter' }
+        puzzleId: { type: string, format: uuid, description: 'The puzzle this letter is meant for; sent in a race (ADR-0133). Without it, the letter goes to the current grid. The server silently drops a letter meant for another puzzle than the current one, such as one typed before the owner started again.' }
       example: { type: cellUpdate, row: 0, column: 3, letter: P }
     CellFocusPayload:
       type: object
@@ -529,7 +603,9 @@ components:
       description: |
         ADR-0113. Owner-only, COMPLETED-only. Starts a fresh game in the same
         lobby reusing the current gridConfig; server broadcasts `gameStarted`.
-        Rejected with `not-owner` (403) or `invalid-state`.
+        Rejected with `not-owner` (403) or `invalid-state`. In a race, allowed as
+        soon as someone has won: it ends the race of those still `playing`, and
+        needs two present players who have proved who they are (ADR-0133).
       properties:
         type: { type: string, enum: [rematch] }
       example: { type: rematch }
@@ -540,6 +616,8 @@ components:
         ADR-0113. Owner-only, COMPLETED-only. Returns the lobby to WAITING
         (clears the game, keeps players/code/gridConfig); server broadcasts a
         refreshed `lobbyState`. Rejected with `not-owner` (403) or `invalid-state`.
+        In a race, allowed as soon as someone has won: it ends the race of those
+        still `playing` (ADR-0133).
       properties:
         type: { type: string, enum: [returnToSalon] }
       example: { type: returnToSalon }
@@ -548,12 +626,13 @@ components:
     LobbyStatePayload:
       type: object
       required: [type, players, ownerSessionId, state, gridConfig, code, game]
-      description: Snapshot fired on join, on reconnect, and on owner-driven lobby field changes (`setGridConfig`, `rotateCode` per ADR-0029).
+      description: Snapshot fired on join, on reconnect, and on owner-driven lobby field changes (`setGridConfig`, `setMode`, `rotateCode` per ADR-0029).
       properties:
         type:           { type: string, enum: [lobbyState] }
         players:        { type: array, maxItems: 8, items: { $ref: '#/components/schemas/Player' } }
         ownerSessionId: { $ref: '#/components/schemas/SessionId' }
         state:          { $ref: '#/components/schemas/LobbyLifecycleState' }
+        mode:           { $ref: '#/components/schemas/LobbyMode', description: Absent from a server that knows no races; clients then offer none. }
         gridConfig:     { $ref: '#/components/schemas/GridConfig' }
         code:
           type: string
@@ -625,11 +704,11 @@ components:
     GameStartedPayload:
       type: object
       required: [type, puzzle, startedAt]
-      description: Sent once when the owner clicks Start. `puzzle` is the document the server fetched from grid/ verbatim; clients render directly from it.
+      description: Sent once when the owner clicks Start. `puzzle` is the document the server fetched from grid/ verbatim; clients render directly from it. In a race, play starts 3 s later, at `startedAt`; clients hide the clues until then (ADR-0133).
       properties:
         type:      { type: string, enum: [gameStarted] }
         puzzle:    { $ref: '#/components/schemas/GamePuzzle' }
-        startedAt: { $ref: '#/components/schemas/Instant' }
+        startedAt: { $ref: '#/components/schemas/Instant', description: 'When play starts. In a race, 3 s after `gameStarted` is sent; a letter that arrives before is dropped (ADR-0133 §5).' }
       example: { type: gameStarted, startedAt: '2026-05-02T15:35:00Z', puzzle: { id: 0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6c, title: Petite grille du mardi, language: fr, width: 5, height: 5, cells: [], clues: [], hintsAllowed: 3, createdAt: '2026-04-24T15:30:00Z' } }
     CellUpdatedPayload:
       type: object
@@ -649,7 +728,7 @@ components:
       description: |
         Server broadcast of a peer's `cellFocus`. Ephemeral — carries no
         domain meaning, is not persisted, and is dropped on lobby
-        WAITING/COMPLETED transitions. Clients render this as a cursor
+        WAITING/COMPLETED transitions, but not when a race is won. Clients render this as a cursor
         marker + active-word tint for the named `sessionId`.
       properties:
         type:      { type: string, enum: [presenceUpdated] }
@@ -789,7 +868,7 @@ components:
     GameSolvedPayload:
       type: object
       required: [type, durationMs, finalEntries]
-      description: All cells match the canonical solution; lobby is COMPLETED.
+      description: All cells match the canonical solution; lobby is COMPLETED. In a race, sent to each player for their own finish, with their own time and entries (ADR-0133).
       properties:
         type:         { type: string, enum: [gameSolved] }
         durationMs:   { type: integer, minimum: 0, description: Authoritative duration from `gameStarted` to solve., example: 184250 }
@@ -800,6 +879,19 @@ components:
         finalEntries:
           - { sessionId: 0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b, row: 0, column: 3, letter: P, writtenAt: '2026-05-02T15:35:42Z' }
           - { sessionId: 0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b, row: 0, column: 4, letter: A, writtenAt: '2026-05-02T15:35:43Z' }
+    RaceStatePayload:
+      type: object
+      required: [type, race]
+      properties:
+        type: { type: string, enum: [raceState] }
+        race: { $ref: '#/components/schemas/Race' }
+      example:
+        type: raceState
+        race:
+          standings:
+            - { playerId: 0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b, pseudonym: Alice, seat: 0, percent: 100, rank: 1, finishedAt: '2026-05-02T15:41:12Z', playing: false }
+            - { playerId: 0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6d, pseudonym: Joueur 1234, seat: 1, percent: 63, rank: null, finishedAt: null, playing: true }
+          nextStartAt: null
     ErrorPayload:
       type: object
       required: [type, errorType, title]
