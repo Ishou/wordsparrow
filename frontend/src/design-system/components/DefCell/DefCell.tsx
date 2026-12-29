@@ -19,8 +19,13 @@ const divided = css({ borderTop: '1px solid rgba(255,255,255,0.3)' });
 const waiting = css({ bg: 'ws.clueSurface', color: 'ws.clueText' });
 const found = css({ bg: 'ws.clueSurfaceDone', color: 'ws.jadeInk' });
 const current = css({ bg: 'ws.action', color: 'ws.onAction' });
-// The cursor, when the arrow keys stop here: as solid as the letter cell in hand.
-const cursor = css({ _after: { content: '""', position: 'absolute', inset: 0, borderRadius: 'inherit', border: '4px solid token(colors.ws.action)', pointerEvents: 'none' } });
+// The cursor, when the arrow keys stop here: as solid as on a letter, but mostly in the gap around the cell, for the clue fills it to the edge.
+const cursor = css({
+  zIndex: 1,
+  outline: '3px solid token(colors.ws.action)',
+  outlineOffset: '-0.5px',
+  _after: { content: '""', position: 'absolute', inset: 0, borderRadius: 'inherit', border: '1.5px solid token(colors.ws.action)', pointerEvents: 'none' },
+});
 
 // The whole clue for screen readers and touch exploration, as large as the part it names.
 const spoken = css({ position: 'absolute', inset: 0, overflow: 'hidden', opacity: 0, fontSize: '10px' });
