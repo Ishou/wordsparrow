@@ -1414,10 +1414,26 @@ class PostgresLobbyRepositoryTest : SeatMovesContract() {
     @Test
     fun `refreshUserPseudonym waits in the same way for a race its player has left`() {
         val racer = UserId("44444444-4444-4444-4444-444444444444")
-        val game = inProgressLobby(LobbyId("AAAAAAAA"))
-        val race = game.copy(mode = LobbyMode.RACE, game = game.game!!.copy(entries = emptyMap(), lockedPositions = emptyMap()))
 
-        playersAfterWaiting(race, finisher = racer) { repo.refreshUserPseudonym(it, racer, Pseudonym("IshoRenamed")) }
+        playersAfterWaiting(raceLobby(), finisher = racer) { repo.refreshUserPseudonym(it, racer, Pseudonym("IshoRenamed")) }
+    }
+
+    @Test
+    fun `erasing a session waits in the same way for a race its player has left`() {
+        val racer = UserId("44444444-4444-4444-4444-444444444444")
+        val race = raceLobby()
+
+        playersAfterWaiting(race, finisher = racer) {
+            repo.eraseSession(sessionC, racer)
+            setOf(race.id, LobbyId("BBBBBBBB"))
+        }
+
+        assertThat(runBlocking { countChildRows("race_grids", race.id) }).isEqualTo(0)
+    }
+
+    private fun raceLobby(): Lobby {
+        val lobby = inProgressLobby(LobbyId("AAAAAAAA"))
+        return lobby.copy(mode = LobbyMode.RACE, game = lobby.game!!.copy(entries = emptyMap(), lockedPositions = emptyMap()))
     }
 
     @Test

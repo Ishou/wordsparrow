@@ -56,6 +56,8 @@ class RaceTest {
             .fold(this) { race, (position, letter) -> race.write(player, position, letter, at(seconds - 1))!! }
             .lock(player, word, at(seconds))!!
 
+    private fun Race.giveUp(player: Player): Race? = giveUp(player.playerId, puzzle.id, at(25))
+
     private fun Race.ranks(): List<Pair<String, Int?>> = standings(both).map { it.player.pseudonym.value to it.finish?.rank }
 
     private fun Race.grid(player: Player): RaceGrid = grids.getValue(player.playerId)
@@ -85,13 +87,55 @@ class RaceTest {
     }
 
     @Test
-    fun `a race under way cannot start again, a won one can and forgets its grids and ranks`() {
-        assertThat(racing.start(puzzle, both, at(5))).isNull()
+    fun `the next race starts at any time and forgets grids and ranks, but must name a race that nobody has won`() {
+        val next = puzzle.copy(id = UUID(0, 2))
+        val expected = waiting.start(next, both, at(20))
+        val won = racing.finish(alice, 10)
 
-        val next = racing.finish(alice, 10).start(puzzle, both, at(20))!!
+        assertThat(racing.giveUp(bob)!!.start(next, both, at(20), ended = puzzle.id)).isEqualTo(expected)
+        assertThat(won.start(next, both, at(20), ended = puzzle.id)).isEqualTo(expected)
+        assertThat(won.start(next, both, at(20))).isEqualTo(expected)
+        assertThat(racing.start(next, both, at(20))).isNull()
+        assertThat(racing.start(next, both, at(20), ended = next.id)).isNull()
+        assertThat(won.start(next, both, at(20), ended = next.id)).isNull()
+        assertThat(racing.start(next, setOf(alice.playerId), at(20), ended = puzzle.id)).isNull()
+    }
 
-        assertThat(next.grids.values.toList()).containsExactly(RaceGrid(alice), RaceGrid(bob))
-        assertThat(next.lobby.game!!.ranksGiven).isEqualTo(0)
+    @Test
+    fun `giving up is final, keeps the grid as it is and leaves the others playing`() {
+        val (position, letter) = word.entries.first()
+        val written = racing.write(alice, position, letter, at(1))!!
+        val gone = written.giveUp(alice)!!
+
+        assertThat(gone).isEqualTo(
+            written.copy(
+                lobby = written.lobby.copy(lastActivityAt = at(25)),
+                grids = written.grids + (alice.playerId to written.grid(alice).copy(gaveUp = true)),
+            ),
+        )
+        assertThat(gone.standings(both).map { it.gaveUp to it.playing }).containsExactly(true to false, false to true)
+        assertThat(gone.write(alice, position, null, at(26))).isNull()
+        assertThat(gone.lock(alice, word, at(26))).isNull()
+        assertThat(gone.giveUp(alice)).isNull()
+        assertThat(gone.enter(alice.playerId)).isNull()
+    }
+
+    @Test
+    fun `giving up needs an unfinished grid of the race it names, won or not`() {
+        val won = racing.finish(alice, 10)
+
+        assertThat(won.giveUp(bob)!!.grid(bob).gaveUp).isTrue()
+        assertThat(won.giveUp(alice)).isNull()
+        assertThat(racing.giveUp(carol)).isNull()
+        assertThat(racing.giveUp(alice.playerId, UUID(0, 1), at(25))).isNull()
+    }
+
+    @Test
+    fun `who gives up and leaves has no grid any more, and comes back as a late player`() {
+        val left = racing.giveUp(bob)!!.let { it.after(it.lobby.without(bob)) }
+
+        assertThat(left.grids.keys).isEqualTo(setOf(alice.playerId))
+        assertThat(left.after(left.lobby.with(bob)).enter(bob.playerId)!!.grid(bob)).isEqualTo(RaceGrid(bob))
     }
 
     @Test
@@ -276,12 +320,25 @@ class RaceTest {
     }
 
     @Test
-    fun `there is no countdown before a win or without a host`() {
+    fun `the countdown needs no winner, and stops when somebody still playing comes back`() {
+        val oneLeft = racing.after(racing.lobby.with(carol)).enter(carol.playerId)!!.giveUp(alice)!!
+        val nobody = oneLeft.giveUp(bob)!!
+        val everybody = both + carol.playerId
+
+        assertThat(oneLeft.countdown(both, RaceEvent.GIVE_UP)).isNull()
+        assertThat(nobody.countdown(everybody, RaceEvent.GIVE_UP)).isNull()
+        assertThat(nobody.countdown(both, RaceEvent.GIVE_UP)).isEqualTo(at(40))
+        assertThat(nobody.countdown(everybody, RaceEvent.ARRIVAL, current = at(35))).isNull()
+        assertThat(nobody.finish(carol, 28).ranks()).containsExactly("Alice" to null, "Bob" to null, "Carol" to 1)
+    }
+
+    @Test
+    fun `there is no countdown in the waiting room or without a host`() {
         val over = racing.finish(alice, 10).finish(bob, 20)
         val hostless = over.after(over.lobby.without(alice).with(carol))
         val everybody = both + carol.playerId
 
-        assertThat(Race(racing.lobby).countdown(both)).isNull()
+        assertThat(waiting.countdown(both)).isNull()
         assertThat(hostless.countdown(everybody)).isNull()
         assertThat(Race(hostless.lobby.copy(ownerUserId = Fixtures.userA)).countdown(everybody)).isEqualTo(at(40))
     }
