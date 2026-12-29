@@ -305,6 +305,53 @@ class SessionManagerTest {
             assertThat(harness.manager.closeAllForUser(userId)).isEqualTo(0)
         }
 
+    @Test
+    fun `sendEach builds the frame of each recipient from their player`() =
+        withSessions(count = 3) { harness ->
+            val account = UserId("0190e3a4-7a2c-4c9e-8f1a-9b2d3e4f5a6b")
+            val accountSession = "0190e3a4-7a2c-7c9e-8f1a-000000000001"
+            val guestSession = "0190e3a4-7a2c-7c9e-8f1a-000000000002"
+            harness.manager.bindUserId(lobbyId, harness.sessions[0], account)
+            harness.manager.bindSession(lobbyId, harness.sessions[0], accountSession)
+            harness.manager.bindSession(lobbyId, harness.sessions[1], guestSession)
+
+            harness.manager.sendEach(lobbyId) { player -> marker(player?.value ?: "not joined") }
+
+            assertThat(harness.awaitOwnFrame(harness.sessions[0])).contains(account.value)
+            assertThat(harness.awaitOwnFrame(harness.sessions[1])).contains(guestSession)
+            assertThat(harness.awaitOwnFrame(harness.sessions[2])).contains("not joined")
+        }
+
+    @Test
+    fun `sendEach reaches every device of a player and nobody else`() =
+        withSessions(count = 4) { harness ->
+            val account = UserId("0190e3a4-7a2c-4c9e-8f1a-9b2d3e4f5a6b")
+            val devices = harness.sessions.take(2)
+            devices.forEachIndexed { index, socket ->
+                harness.manager.bindUserId(lobbyId, socket, account)
+                harness.manager.bindSession(lobbyId, socket, "0190e3a4-7a2c-7c9e-8f1a-00000000000$index")
+            }
+            harness.manager.bindSession(lobbyId, harness.sessions[2], "0190e3a4-7a2c-7c9e-8f1a-000000000009")
+
+            harness.manager.sendEach(lobbyId) { player -> marker("private").takeIf { player?.value == account.value } }
+            harness.manager.broadcast(lobbyId, marker("public"))
+
+            devices.forEach { assertThat(harness.awaitOwnFrame(it)).contains("private") }
+            harness.sessions.drop(2).forEach { assertThat(harness.awaitOwnFrame(it)).contains("public") }
+        }
+
+    @Test
+    fun `an account that has not joined yet is no recipient by name`() =
+        withSessions(count = 1) { harness ->
+            harness.manager.bindUserId(lobbyId, harness.sessions.single(), UserId("0190e3a4-7a2c-4c9e-8f1a-9b2d3e4f5a6b"))
+
+            harness.manager.sendEach(lobbyId) { player -> marker(player?.value ?: "not joined") }
+
+            assertThat(harness.awaitOwnFrame(harness.sessions.single())).contains("not joined")
+        }
+
+    private fun marker(text: String) = ServerToClientFrame.PlayerRenamed(playerId = text, sessionId = text, newPseudonym = text)
+
     // ---------- harness ----------
 
     private class Harness(
@@ -329,6 +376,13 @@ class SessionManagerTest {
                 @Suppress("UNREACHABLE_CODE")
                 ""
             }
+
+        /** The next frame received by the client of [session]; clients and sockets are not numbered alike. */
+        suspend fun awaitOwnFrame(session: DefaultWebSocketServerSession): String = awaitFrame(clientOf(session))
+
+        private fun clientOf(session: DefaultWebSocketServerSession): Int =
+            session.call.request.queryParameters["client"]!!
+                .toInt()
 
         fun closeClient(index: Int) {
             clientCloseSignals[index].complete(Unit)
@@ -377,7 +431,7 @@ class SessionManagerTest {
             val clientJobs =
                 (0 until count).map { idx ->
                     async {
-                        client.clientWebSocket("/sessions") {
+                        client.clientWebSocket("/sessions?client=$idx") {
                             // Race the drainer against the close signal. Whichever
                             // wins ends the block and triggers a clean WS close.
                             coroutineScope {

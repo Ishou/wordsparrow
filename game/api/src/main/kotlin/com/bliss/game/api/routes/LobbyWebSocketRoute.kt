@@ -466,9 +466,7 @@ private suspend fun <T> DefaultWebSocketServerSession.handleOutcome(
 ) {
     when (outcome) {
         is UseCaseOutcome.Success -> {
-            for (event in outcome.result.events) {
-                event.toFrameOrNull()?.let { sessionManager.broadcast(lobbyId, it) }
-            }
+            sessionManager.publish(lobbyId, outcome.result.events)
             // GridConfigChanged and CodeRotated have no dedicated wire frame —
             // re-broadcast the full snapshot so all clients converge on the
             // new lobby fields (per the wire-mapping note in LobbyEvent.kt).
@@ -479,12 +477,7 @@ private suspend fun <T> DefaultWebSocketServerSession.handleOutcome(
                         it is LobbyEvent.ReturnedToSalon
                 }
             if (needsSnapshot) {
-                (outcome.result.value as? Lobby)?.let { lobby ->
-                    sessionManager.broadcast(
-                        lobbyId,
-                        lobby.toLobbyStateFrame(sessionManager.getPresence(lobbyId)),
-                    )
-                }
+                (outcome.result.value as? Lobby)?.let { sessionManager.publishSnapshot(it) }
             }
         }
         is UseCaseOutcome.Failure ->
@@ -568,9 +561,7 @@ private fun scheduleReconnectGrace(
             if (seat != null) {
                 val outcome = useCases.leaveLobby(lobbyId, SessionId(sessionId), seat.playerId, onlyWhileWaiting = true)
                 if (outcome is UseCaseOutcome.Success) {
-                    for (event in outcome.result.events) {
-                        event.toFrameOrNull()?.let { sessionManager.broadcast(lobbyId, it) }
-                    }
+                    sessionManager.publish(lobbyId, outcome.result.events)
                 }
             }
             // A missing seat (already removed or lobby gone), or one kept by a started game, is the no-op outcome; nothing to broadcast.
@@ -625,9 +616,7 @@ private fun scheduleRematch(
         if (rematchDelay > Duration.ZERO) delay(rematchDelay)
         val outcome = useCases.rematch(lobbyId, ownerSessionId, completedAt, ownerUserId)
         if (outcome is UseCaseOutcome.Success) {
-            for (event in outcome.result.events) {
-                event.toFrameOrNull()?.let { sessionManager.broadcast(lobbyId, it) }
-            }
+            sessionManager.publish(lobbyId, outcome.result.events)
         }
     }
 }

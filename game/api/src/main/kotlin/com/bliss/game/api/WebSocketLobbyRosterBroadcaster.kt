@@ -1,6 +1,6 @@
 package com.bliss.game.api
 
-import com.bliss.game.api.routes.toLobbyStateFrame
+import com.bliss.game.api.routes.publishSnapshot
 import com.bliss.game.application.ports.LobbyRepository
 import com.bliss.game.application.ports.LobbyRosterBroadcaster
 import com.bliss.game.domain.LobbyId
@@ -12,6 +12,6 @@ class WebSocketLobbyRosterBroadcaster(
 ) : LobbyRosterBroadcaster {
     override suspend fun notifyRosterChanged(lobbyId: LobbyId) {
         val lobby = lobbies.findById(lobbyId) ?: return
-        sessions.broadcast(lobbyId, lobby.toLobbyStateFrame(sessions.getPresence(lobbyId)))
+        sessions.publishSnapshot(lobby)
     }
 }
