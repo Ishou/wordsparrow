@@ -39,7 +39,7 @@ adressée à cette adresse.
 | Refus de la mesure d'audience (`wordsparrow.audience`) dans `localStorage`, seulement si vous l'avez coupée | Respecter votre choix | Jusqu'à ce que vous la rétablissiez ou vidiez le stockage du navigateur |
 | Adresse e-mail du compte, seulement si vous vous connectez | Retrouver votre compte, envoyer le code de connexion par e-mail, et facturer un abonnement si vous en prenez un | Dans le compte, tant qu'il existe |
 | Adresse e-mail d'une demande de code de connexion | Vérifier le code et limiter le nombre d'envois | 31 jours ; l'adresse en est retirée tout de suite si vous supprimez votre compte |
-| Adresse e-mail jointe à une souscription, seulement si vous vous abonnez | Facturation, confirmation du contrat, reçus, avis avant reconduction, confirmation de résiliation | Durée légale de conservation des documents comptables |
+| Adresse e-mail jointe à une souscription, à partir du passage au paiement | Facturation, confirmation du contrat, reçus, avis avant reconduction, confirmation de résiliation | Dix ans si vous vous êtes abonné, même après la suppression du compte : facture sur demande, litige ou contrôle, rien d'autre |
 
 La même mémoire courte est tenue de façon **globale** pour la grille du jour (un seau partagé, sans identifiant individuel) afin que les libellés varient d'un jour sur l'autre.
 
@@ -68,8 +68,9 @@ d'autorisation. Brevo reçoit votre adresse pour envoyer nos e-mails, et Mollie
 la reçoit si vous vous abonnez.
 
 **Droit à l'effacement.** Le bouton « Supprimer mon compte » accessible
-depuis le menu « Mon compte » supprime immédiatement vos données identité —
-sans période de rétention ni conservation différée.
+depuis le menu « Mon compte » supprime immédiatement vos données d'identité.
+Si vous vous êtes abonné, les données de facturation sont gardées dix ans (voir
+le tableau ci-dessus).
 
 ### Ce que nous **ne** collectons **pas**
 
@@ -243,7 +244,7 @@ WordSparrow is operated by Colin Auberger, contact: `contact@wordsparrow.io`.
 | Objection to the audience measurement (`wordsparrow.audience`) in `localStorage`, only if you turned it off | Respect your choice | Until you turn it back on or clear the browser storage |
 | Account email address, only if you sign in | Find your account again, send the email sign-in code, and bill a subscription if you take one | In the account, for as long as it exists |
 | Email address of a sign-in code request | Check the code and limit the number of emails sent | 31 days; the address is removed at once if you delete your account |
-| Email address attached to a subscription, only if you subscribe | Billing, contract confirmation, receipts, notice before renewal, confirmation of cancellation | Statutory retention period of accounting records |
+| Email address attached to a subscription, from the payment step on | Billing, contract confirmation, receipts, notice before renewal, confirmation of cancellation | Ten years if you subscribed, even after the account is deleted: invoice on request, dispute or inspection, nothing else |
 
 The same short-term memory is also kept **globally** for the daily puzzle (one shared bucket, no individual identifier) so that clue labels vary day over day.
 
@@ -269,8 +270,8 @@ choice. Brevo receives your address to send our emails, and Mollie receives it
 if you subscribe.
 
 **Right to erasure.** The "Delete my account" button in the "Mon compte"
-menu immediately deletes your identity data — with no retention period and
-no delayed deletion.
+menu immediately deletes your identity data. If you subscribed, the billing
+records are kept ten years (see the table above).
 
 ### What we do **not** collect
 
