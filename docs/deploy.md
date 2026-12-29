@@ -846,6 +846,28 @@ After a k8s-infra sub-chart bump, confirm no duplicate metrics appear in SigNoz
 **Infrastructure → Kubernetes** tab (check the per-pod CPU/memory graphs for the
 `wordsparrow` namespace).
 
+# External watch (`external-watch.yml`)
+
+The SigNoz alerts live in the cluster and cannot report its absence, so GitHub
+Actions probes the public hosts every 15 minutes (`scripts/external-watch.sh`,
+ADR-0032). A failed run means that a check failed four times over at least three
+minutes; the end of its log names the host. Add a public host to the list in the
+script when you add an Ingress.
+
+What to know about GitHub's schedule:
+
+- **Who is told.** GitHub e-mails the account that last changed the `cron` line,
+  if *Settings → Notifications → Actions* has e-mail on. One mail per failed run,
+  so an outage sends up to four an hour.
+- **Delays.** Runs start late or are skipped when GitHub is busy, mostly at the
+  top of the hour. Expect to hear of an outage within 10 to 45 minutes.
+- **60 days.** GitHub disables scheduled workflows in a public repository after
+  60 days without activity. Re-enable it in the Actions tab.
+- **Silence is not proof.** No mail also happens when GitHub Actions is down.
+  The Actions tab shows the last run.
+
+To pause it during planned maintenance: Actions → External Watch → *Disable workflow*.
+
 # NATS JetStream chart (`infra/nats/`) — bootstrap and upgrades
 
 The `deploy-api-k8s.yml` matrix covers `{grid, game, identity}` but not

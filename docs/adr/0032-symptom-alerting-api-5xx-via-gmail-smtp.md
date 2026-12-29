@@ -144,3 +144,15 @@ them; today there isn't.
 posture. Decision is reversible: Email channels in SigNoz coexist with
 webhook channels, so adding a second-line tool later doesn't require
 removing this one.)
+
+## Amendment 2026-12-29: a watch from outside the cluster
+
+Every SigNoz alert runs inside the cluster it watches, so it stays silent when the cluster, its
+ingress or its outbound mail is down. `.github/workflows/external-watch.yml` runs
+`scripts/external-watch.sh` on GitHub's machines every 15 minutes: the site, each public API's
+health endpoint, one uncached read that reaches Postgres, and the expiry of every certificate
+(less than 14 days fails). A check must fail four times over at least three minutes before the
+run fails, and a failed run is what GitHub e-mails to the maintainer. It uses no secret, no new
+service and no dependency. A dedicated uptime service would react faster and be more regular; it
+is one more account and processor, and stays an option. The schedule limits are in
+`docs/deploy.md`.
