@@ -58,7 +58,7 @@ function CustomWin(props: WinScreenProps) {
   const { width, height } = props.puzzle;
   return (
     <Win {...props} day={t('play.win.size', { width, height })}>
-      <Link to="/sur-mesure" replace className={cx(button, primary)}>{t('play.win.newCustom')}</Link>
+      <Link to="/sur-mesure" replace state={{ goesOn: true }} className={cx(button, primary)}>{t('play.win.newCustom')}</Link>
     </Win>
   );
 }

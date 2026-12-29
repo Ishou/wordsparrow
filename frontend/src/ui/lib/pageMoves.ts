@@ -1,5 +1,12 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { useRouter, type AnyRouter } from '@tanstack/react-router';
+import { useRouter, type AnyRouter, type HistoryState } from '@tanstack/react-router';
+
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    /** Set by a finished step that gives its place to the next one: nothing else tells it from a Back without history. */
+    goesOn?: boolean;
+  }
+}
 
 interface Moves {
   /** The player goes on to a page that is not there yet. */
@@ -20,9 +27,8 @@ function movesOf(router: AnyRouter): Moves {
 /** Tells a page gone on to from one gone back to, which the phone may already animate itself. */
 export function watchPages(router: AnyRouter): void {
   const known = movesOf(router);
-  router.history.subscribe(({ action, location }: { readonly action: { readonly type: string }; readonly location: { readonly pathname: string } }) => {
-    // A page that takes the place of a finished one is gone on to as well, unless it leads back home or opens the site.
-    known.goingOn = action.type === 'PUSH' || (action.type === 'REPLACE' && location.pathname !== '/' && router.state.resolvedLocation !== undefined);
+  router.history.subscribe(({ action, location }: { readonly action: { readonly type: string }; readonly location: { readonly state: HistoryState } }) => {
+    known.goingOn = action.type === 'PUSH' || (action.type === 'REPLACE' && location.state.goesOn === true);
   });
   router.subscribe('onResolved', () => { known.goingOn = false; });
 }
