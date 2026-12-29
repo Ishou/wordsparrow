@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { UserPlus } from '@phosphor-icons/react';
+import { Trophy, UserPlus } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import type { SoundStore } from '@/application/session/SoundStore';
 import type { ReportSurface, SurveyClient } from '@/application/survey';
@@ -18,11 +18,15 @@ const area = css({ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'colum
 // Under the grid on phones, beside it on computers, but before it for Tab, which stays in there once it gets in.
 const side = css({
   order: 1, position: 'relative', zIndex: 3, flex: 'none', display: 'flex', flexDirection: 'column', gap: '8px', width: '100%', maxWidth: '520px', marginInline: 'auto', padding: '8px 10px calc(env(safe-area-inset-bottom) + 8px)',
-  '@media (min-width: 1024px) and (pointer: fine)': { gap: '12px', width: '310px', maxWidth: 'none', marginInline: 0, marginBlock: 'auto', padding: 0, xl: { width: '342px' } },
+  '@media (min-width: 1024px) and (pointer: fine)': { gap: '12px', width: '310px', maxWidth: 'none', maxHeight: '100%', marginInline: 0, marginBlock: 'auto', padding: 0, xl: { width: '342px' } },
 });
 // On a touch screen the keys follow the grid, or a screen reader would cross the whole alphabet to reach it.
 const underGrid = css({ order: 1, position: 'relative', zIndex: 3, flex: 'none', width: '100%', maxWidth: '520px', marginInline: 'auto', padding: '0 10px calc(env(safe-area-inset-bottom) + 8px)' });
 const beforeKeys = css({ paddingBottom: '8px' });
+// Beside the grid it scrolls in a low window, with room around it for the shadows and the focus rings.
+const column = css({ display: 'contents', '@media (min-width: 1024px) and (pointer: fine)': { display: 'flex', flexDirection: 'column', gap: '12px', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', scrollbarWidth: 'thin', margin: '-14px -22px -40px', padding: '14px 22px 40px', '& > *': { flex: 'none' } } });
+// In a race on a low screen, the lanes come first.
+const inviteLater = css({ '@media (max-height: 760px)': { display: 'none' } });
 // The keys are gone with the last letter, but not the way to look at the grid from near or far.
 const ended = css({ display: 'flex', alignItems: 'center', gap: '10px' });
 // Out of flow so a message never resizes the grid.
@@ -30,8 +34,8 @@ const above = css({ position: 'absolute', left: 0, right: 0, bottom: 'calc(100% 
 
 export interface PlayLayoutProps {
   readonly title: string;
-  /** Share of the grid played so far, in percent. */
-  readonly progress: number;
+  /** Share of the grid played so far, in percent; absent in a race. */
+  readonly progress?: number;
   readonly time: ReactNode;
   readonly onBack: () => void;
   readonly onInvite?: () => void;
@@ -42,6 +46,8 @@ export interface PlayLayoutProps {
   readonly clue?: ClueCardProps;
   readonly assist?: ReactNode;
   readonly players?: ReactNode;
+  /** Present once a race is won, for a player still on their grid. */
+  readonly onResults?: () => void;
   readonly messages?: ReactNode;
   /** A few words over the foot of the grid (see useNotice). */
   readonly notice?: ReactNode;
@@ -57,7 +63,7 @@ export interface PlayLayoutProps {
 }
 
 /** The play screen, alone or together: the grid first, and the rest under it or beside it. */
-export function PlayLayout({ title, progress, time, onBack, onInvite, soundStore, report, onReportGrid, clue, assist, players, messages, notice, zoom, keys, results, over, board }: PlayLayoutProps) {
+export function PlayLayout({ title, progress, time, onBack, onInvite, soundStore, report, onReportGrid, clue, assist, players, onResults, messages, notice, zoom, keys, results, over, board }: PlayLayoutProps) {
   const isDesktop = useIsDesktop();
   const [reporting, setReporting] = useState(false);
   const onReport = onReportGrid ?? (report.client && clue ? () => setReporting(true) : undefined);
@@ -67,22 +73,25 @@ export function PlayLayout({ title, progress, time, onBack, onInvite, soundStore
     <AppShell
       variant="overlay"
       topBar={
-        <PlayHeader title={title} progress={progress} time={time} messages={messages} assist={assist} players={players} onBack={onBack} onInvite={onInvite} soundStore={soundStore} onReport={onReport} reportsGrid={onReportGrid !== undefined} />
+        <PlayHeader title={title} progress={progress} time={time} messages={messages} assist={assist} players={players} onResults={onResults} onBack={onBack} onInvite={onInvite} soundStore={soundStore} onReport={onReport} reportsGrid={onReportGrid !== undefined} />
       }
     >
       {over}
       <div className={area}>
         <div className={cx(side, touchKeys && beforeKeys)}>
           {isDesktop ? <div className={above}>{messages}{notice}</div> : notice}
-          {clue ? <ClueCard {...clue} /> : null}
-          {isDesktop ? (
-            <GameCard title={title} progress={progress} time={time} soundStore={soundStore} onReport={onReport} zoom={zoomToggle}>
-              {players}
-              {assist}
-              {onInvite ? <button type="button" className={cx(button, quiet)} onClick={onInvite}><UserPlus size={20} weight="bold" aria-hidden="true" />{t('grids.games.invite')}</button> : null}
-            </GameCard>
-          ) : null}
-          {isDesktop ? keys ? null : results : touchKeys ? null : <div className={ended}>{zoomToggle}{results}</div>}
+          <div className={column}>
+            {clue ? <ClueCard {...clue} /> : null}
+            {isDesktop ? (
+              <GameCard title={title} progress={progress} time={time} soundStore={soundStore} onReport={onReport} zoom={zoomToggle}>
+                {players}
+                {assist}
+                {onResults ? <button type="button" className={cx(button, quiet)} onClick={onResults}><Trophy size={20} weight="fill" aria-hidden="true" />{t('v2.multiplayer.race.seeResult')}</button> : null}
+                {onInvite ? <button type="button" className={cx(button, quiet, progress === undefined && inviteLater)} onClick={onInvite}><UserPlus size={20} weight="bold" aria-hidden="true" />{t('grids.games.invite')}</button> : null}
+              </GameCard>
+            ) : null}
+            {isDesktop ? keys ? null : results : touchKeys ? null : <div className={ended}>{zoomToggle}{results}</div>}
+          </div>
         </div>
         {board}
         {touchKeys ? <div className={underGrid}>{touchKeys}</div> : null}

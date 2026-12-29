@@ -11,9 +11,9 @@ const pill = css({ maxWidth: 'calc(100% - 24px)', margin: 0, padding: '9px 16px'
 
 /** A few words to the player, which go away by themselves. */
 export function useNotice() {
-  const [said, setSaid] = useState<{ readonly text: string; readonly turn: number } | null>(null);
+  const [said, setSaid] = useState<{ readonly text: string; readonly turn: number; readonly readMs: number } | null>(null);
   const pillRef = useRef<HTMLParagraphElement>(null);
-  const say = useCallback((text: string) => setSaid((before) => ({ text, turn: (before?.turn ?? 0) + 1 })), []);
+  const say = useCallback((text: string, readMs: number = READ_MS) => setSaid((before) => ({ text, readMs, turn: (before?.turn ?? 0) + 1 })), []);
   useEffect(() => {
     if (!said) return;
     play(pillRef.current, 'said', [{ opacity: 0 }, { opacity: 1 }], { duration: 'geste' });
@@ -21,7 +21,7 @@ export function useNotice() {
     const read = window.setTimeout(() => {
       play(pillRef.current, 'said', [{ opacity: 1 }, { opacity: 0 }], { duration: 'geste', easing: 'part' });
       gone = window.setTimeout(() => setSaid(null), ms('geste'));
-    }, READ_MS);
+    }, said.readMs);
     return () => {
       window.clearTimeout(read);
       window.clearTimeout(gone);

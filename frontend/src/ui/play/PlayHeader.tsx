@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
-import { ArrowLeft } from '@phosphor-icons/react';
+import { ArrowLeft, Trophy } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import type { SoundStore } from '@/application/session/SoundStore';
 import { Lockup } from '@/design-system';
@@ -41,26 +41,28 @@ export function PlayBar({ onBack, children }: { readonly onBack: () => void; rea
   );
 }
 
-/** What is being played, with room under it for how far it is. */
-export function PlayTitle({ title, messages, children }: { readonly title: string; readonly messages?: ReactNode; readonly children?: ReactNode }) {
+/** What is being played, with room under it for how far it is, unless that is said elsewhere. */
+export function PlayTitle({ title, alone, messages, children }: { readonly title: string; readonly alone?: boolean; readonly messages?: ReactNode; readonly children?: ReactNode }) {
   return (
     <div className={game} data-live>
       <div className={instead}>{messages}</div>
       <h1 className={heading}>{title}</h1>
-      <div className={advance}>{children}</div>
+      {alone ? null : <div className={advance}>{children}</div>}
     </div>
   );
 }
 
 export interface PlayHeaderProps {
   readonly title: string;
-  /** Share of the grid played so far, in percent. */
-  readonly progress: number;
+  /** Share of the grid played so far, in percent; absent in a race, whose track says it. */
+  readonly progress?: number;
   readonly time: ReactNode;
   readonly messages?: ReactNode;
   readonly assist?: ReactNode;
   /** In a shared game, they take the place of the title and of the help. */
   readonly players?: ReactNode;
+  /** Once a race is won, takes the place of the clock. */
+  readonly onResults?: () => void;
   readonly onBack: () => void;
   /** Present in a shared game that still has a free seat. */
   readonly onInvite?: () => void;
@@ -70,10 +72,10 @@ export interface PlayHeaderProps {
 }
 
 /** The way back, what is being played and how far it is; a computer shows all but the first beside the grid. */
-export function PlayHeader({ title, progress, time, messages, assist, players, onBack, onInvite, soundStore, onReport, reportsGrid }: PlayHeaderProps) {
+export function PlayHeader({ title, progress, time, messages, assist, players, onResults, onBack, onInvite, soundStore, onReport, reportsGrid }: PlayHeaderProps) {
   const isDesktop = useIsDesktop();
   if (isDesktop) return <PlayBar onBack={onBack} />;
-  const advancement = (
+  const advancement = progress === undefined ? null : (
     <span className={track} role="progressbar" aria-label={t('play.aria.progress')} aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
       <span className={done} style={{ width: `${progress}%` }} />
     </span>
@@ -84,7 +86,9 @@ export function PlayHeader({ title, progress, time, messages, assist, players, o
         <>
           <h1 className={unseen}>{title}</h1>
           <div className={crowd}><div className={instead}>{messages}</div>{players}</div>
-          <div className={clock}>{time}{advancement}</div>
+          {onResults ? (
+            <button type="button" className={cx(roundButton, focusable)} onClick={onResults} aria-label={t('v2.multiplayer.race.seeResult')}><Trophy size={22} weight="fill" aria-hidden="true" /></button>
+          ) : <div className={clock}>{time}{advancement}</div>}
         </>
       ) : (
         <>

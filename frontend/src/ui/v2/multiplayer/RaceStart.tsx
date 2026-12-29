@@ -1,0 +1,64 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { css } from 'styled-system/css';
+import { seatOf, type Player, type PlayerId } from '@/domain/game';
+import { useAnnouncer } from '@/ui/components/a11y/Announcer';
+import { RACE_COUNTDOWN_MS } from '@/ui/components/lobby/lobbyView';
+import { t } from '@/ui/i18n';
+import { play } from '@/ui/lib/motion';
+import { PlayerFace } from '@/ui/page/PlayerFace';
+import { PlayWaiting } from '@/ui/play/PlayWaiting';
+
+const LONGEST = RACE_COUNTDOWN_MS / 1000;
+const secondsBefore = (startsAtMs: number) => Math.min(LONGEST, Math.max(0, Math.ceil((startsAtMs - Date.now()) / 1000)));
+
+/** The seconds left before a race starts, 0 once it has; says both ends of the wait. */
+export function useRaceStart(startsAtMs: number | null): number {
+  const [tick, setTick] = useState(0);
+  const { say } = useAnnouncer();
+  const seconds = startsAtMs === null ? 0 : secondsBefore(startsAtMs);
+  useEffect(() => {
+    if (startsAtMs === null || seconds === 0) return;
+    const next = window.setTimeout(() => setTick((n) => n + 1), Math.max(0, startsAtMs - (seconds - 1) * 1000 - Date.now()));
+    return () => window.clearTimeout(next);
+  }, [startsAtMs, seconds, tick]);
+  const before = useRef(0);
+  useEffect(() => {
+    if (seconds === LONGEST && before.current === 0) say(t('v2.multiplayer.race.sr.startsIn', { count: LONGEST }));
+    // Apart from the polite messages: the first clue, said at the same instant, would erase it.
+    if (seconds === 0 && before.current > 0) say(t('v2.multiplayer.race.sr.go'), { assertive: true });
+    before.current = seconds;
+  }, [seconds, say]);
+  return seconds;
+}
+
+const digit = css({ fontFamily: 'wsDisplay', fontSize: '150px', fontWeight: 'semibold', lineHeight: 1, fontVariantNumeric: 'tabular-nums', color: 'ws.text' });
+const faces = css({ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '16px 8px', maxWidth: '360px', margin: 0, padding: 0, listStyle: 'none' });
+const racer = css({ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', width: '76px', fontFamily: 'wsUi', fontSize: '14px', fontWeight: 'black', lineHeight: '18px', color: 'ws.text' });
+const name = css({ maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' });
+
+/** 3, 2, 1: nobody sees a clue before the others (ADR-0133). */
+export function RaceStart({ seconds, again, players, currentPlayerId }: {
+  readonly seconds: number;
+  /** Not the first race of these players. */
+  readonly again: boolean;
+  readonly players: ReadonlyArray<Player>;
+  readonly currentPlayerId: PlayerId;
+}) {
+  const digitRef = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    play(digitRef.current, 'digit', [{ transform: 'scale(1.15)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 'passage' });
+  }, [seconds]);
+  return (
+    <PlayWaiting title={t(again ? 'v2.multiplayer.race.again' : 'v2.multiplayer.race.title')} titleAlone text={t('v2.multiplayer.race.sameGrid')} announced={false}>
+      <span ref={digitRef} className={digit} aria-hidden="true">{seconds}</span>
+      <ul className={faces} aria-label={t('v2.multiplayer.presence.aria.players')}>
+        {players.map((p) => (
+          <li key={p.playerId} className={racer}>
+            <PlayerFace seat={seatOf(players, p)} pseudonym={p.pseudonym} size={48} />
+            <span className={name}>{p.playerId === currentPlayerId ? t('v2.multiplayer.salon.you') : p.pseudonym}</span>
+          </li>
+        ))}
+      </ul>
+    </PlayWaiting>
+  );
+}

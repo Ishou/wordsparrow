@@ -274,4 +274,11 @@ describe('a race', () => {
     expect(at(8, { ...inRace, clockOffsetMs: 0 })).toBe(-5_000);
     expect(reduceLobby(baseView, started()).clockOffsetMs).toBeUndefined();
   });
+
+  it('is not how a shared game reads a snapshot: it takes an empty grid, and keeps its time on another one', () => {
+    const together = (event: GameEvent) => ({ ...event, mode: 'TOGETHER' }) as GameEvent;
+    const shared = [started(), together(snapshot('p1')), solved].reduce<LobbyView>((view, event) => reduceLobby(view, event), baseView);
+    expect(reduceLobby(shared, together(snapshot('p1', [], []))).lobby.game).toMatchObject({ entries: [], lockedPositions: [] });
+    expect(reduceLobby(shared, together(snapshot('p2'))).durationMs).toBe(300_000);
+  });
 });

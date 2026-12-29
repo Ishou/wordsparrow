@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -62,5 +63,21 @@ describe('PlayHeader of a shared game', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Options de la grille' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Inviter' }));
     expect(onInvite).toHaveBeenCalledOnce();
+  });
+
+  it('has no bar in a race, and the result in place of the clock once it is won', async () => {
+    const onResults = vi.fn();
+    function Race() {
+      const [won, setWon] = useState(false);
+      return <main><PlayHeader title="Course" time={<TimeLabel label="08:42" />} players={<span role="img" aria-label="Piste" />} onResults={won ? onResults : undefined} onBack={vi.fn()} /><button type="button" onClick={() => setWon(true)}>Victoire</button></main>;
+    }
+    const rootRoute = createRootRoute({ component: Race });
+    render(<RouterProvider router={createRouter({ routeTree: rootRoute, history: createMemoryHistory() })} />);
+    expect(await screen.findByRole('timer')).toBeInTheDocument();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Victoire' }));
+    expect(screen.queryByRole('timer')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Voir le résultat' }));
+    expect(onResults).toHaveBeenCalledOnce();
   });
 });
