@@ -22,6 +22,7 @@ import com.bliss.billing.domain.Tier
 import io.nats.client.Connection
 import io.nats.client.Nats
 import io.nats.client.Options
+import io.nats.client.api.ConsumerConfiguration
 import io.nats.client.api.RetentionPolicy
 import io.nats.client.api.StorageType
 import io.nats.client.api.StreamConfiguration
@@ -91,7 +92,6 @@ class UserDeletedConsumerTest {
     fun `cancels at the provider and erases the projection then acks exactly once`() =
         runBlocking {
             val durable = uniqueDurable()
-            bootstrap(durable)
             val provider = RecordingProvider()
             val repository = InMemorySubscriptions()
             val userId = UUID.randomUUID()
@@ -112,7 +112,6 @@ class UserDeletedConsumerTest {
     fun `a provider cancel failure is not acked so the event redelivers`() =
         runBlocking {
             val durable = uniqueDurable()
-            bootstrap(durable)
             val provider = RecordingProvider(failRefs = mutableSetOf("sub_fail"))
             val repository = InMemorySubscriptions()
             val userId = UUID.randomUUID()
@@ -135,7 +134,6 @@ class UserDeletedConsumerTest {
     fun `a user with no subscription is acked as a no-op`() =
         runBlocking {
             val durable = uniqueDurable()
-            bootstrap(durable)
             val provider = RecordingProvider()
             val repository = InMemorySubscriptions()
             val consumer = consumerFor(provider, repository, durable)
@@ -150,9 +148,8 @@ class UserDeletedConsumerTest {
 
     @Test
     fun `a permanently failing message is dead-lettered after max deliveries`() =
-        runBlocking {
+        runBlocking<Unit> {
             val durable = uniqueDurable()
-            bootstrap(durable)
             val provider = RecordingProvider(failRefs = mutableSetOf("sub_poison"))
             val repository = InMemorySubscriptions()
             val userId = UUID.randomUUID()
@@ -183,6 +180,92 @@ class UserDeletedConsumerTest {
             assertThat(repository.findByUserId(userId)).isNotNull()
         }
 
+    @Test
+    fun `a deletion published before the durable exists is handled once the consumer starts`() =
+        runBlocking {
+            val provider = RecordingProvider()
+            val repository = InMemorySubscriptions()
+            val userId = UUID.randomUUID()
+            repository.save(subscription(userId, "sub_earlier"))
+            publishDeleted(userId)
+
+            val consumer = consumerFor(provider, repository, uniqueDurable())
+            consumer.start()
+            awaitUntil { provider.cancelCalls.isNotEmpty() }
+            consumer.stop()
+
+            assertThat(provider.cancelCalls.toList()).isEqualTo(listOf("sub_earlier"))
+        }
+
+    @Test
+    fun `a replayed deletion does not cancel twice`() =
+        runBlocking {
+            val provider = RecordingProvider()
+            val repository = InMemorySubscriptions()
+            val userId = UUID.randomUUID()
+            repository.save(subscription(userId, "sub_replayed"))
+            val consumer = consumerFor(provider, repository, uniqueDurable())
+            consumer.start()
+
+            publishDeleted(userId)
+            publishDeleted(userId)
+            awaitUntil { provider.cancelCalls.isNotEmpty() }
+            delay(1000)
+            consumer.stop()
+
+            assertThat(provider.cancelCalls.toList()).isEqualTo(listOf("sub_replayed"))
+        }
+
+    @Test
+    fun `a standby replica takes over when the listening one stops`() =
+        runBlocking {
+            val durable = uniqueDurable()
+            val providers = listOf(RecordingProvider(), RecordingProvider())
+            val repository = InMemorySubscriptions()
+            val (first, second) = providers.map { consumerFor(it, repository, durable) }
+            first.start()
+            awaitUntil { isBound(durable) }
+            second.start()
+            delay(1000)
+            val userId = UUID.randomUUID()
+            repository.save(subscription(userId, "sub_one"))
+            publishDeleted(userId)
+            awaitUntil { providers[0].cancelCalls.isNotEmpty() }
+
+            first.stop()
+            val laterUserId = UUID.randomUUID()
+            repository.save(subscription(laterUserId, "sub_two"))
+            publishDeleted(laterUserId)
+            awaitUntil { providers[1].cancelCalls.isNotEmpty() }
+            second.stop()
+
+            assertThat(providers.map { it.cancelCalls.toList() }).isEqualTo(listOf(listOf("sub_one"), listOf("sub_two")))
+        }
+
+    @Test
+    fun `a durable deleted under the listener is re-created`() =
+        runBlocking {
+            val durable = uniqueDurable()
+            val provider = RecordingProvider()
+            val repository = InMemorySubscriptions()
+            val consumer = consumerFor(provider, repository, durable)
+            consumer.start()
+            awaitUntil { isBound(durable) }
+            nats.jetStreamManagement().deleteConsumer(UserDeletedConsumer.STREAM_NAME, durable)
+
+            val userId = UUID.randomUUID()
+            repository.save(subscription(userId, "sub_after_loss"))
+            publishDeleted(userId)
+            awaitUntil { provider.cancelCalls.isNotEmpty() }
+            consumer.stop()
+
+            assertThat(provider.cancelCalls.toList()).isEqualTo(listOf("sub_after_loss"))
+        }
+
+    private fun isBound(durable: String): Boolean =
+        runCatching { nats.jetStreamManagement().getConsumerInfo(UserDeletedConsumer.STREAM_NAME, durable).isPushBound }
+            .getOrDefault(false)
+
     private fun consumerFor(
         provider: BillingProviderPort,
         repository: SubscriptionRepository,
@@ -200,26 +283,20 @@ class UserDeletedConsumerTest {
             nats = nats,
             handleUserDeleted = useCase,
             scope = scope,
-            durableName = durable,
+            configuration = configuration(durable),
+            retryDelay = { Duration.ofMillis(50) },
+            bindInterval = Duration.ofMillis(300),
             pollWait = Duration.ofMillis(200),
         )
     }
 
-    // Short ackWait makes a nak-driven redelivery observable within the test window.
-    private fun bootstrap(durable: String) {
-        nats.jetStreamManagement().addOrUpdateConsumer(
-            UserDeletedConsumer.STREAM_NAME,
-            io.nats.client.api.ConsumerConfiguration
-                .builder()
-                .durable(durable)
-                .filterSubject(UserDeletedConsumer.SUBJECT)
-                .ackPolicy(io.nats.client.api.AckPolicy.Explicit)
-                .ackWait(Duration.ofSeconds(2))
-                .maxDeliver(UserDeletedConsumerConfig.MAX_DELIVER)
-                .deliverSubject("_DELIVER.$durable")
-                .build(),
-        )
-    }
+    private fun configuration(durable: String): ConsumerConfiguration =
+        ConsumerConfiguration
+            .builder(UserDeletedConsumerConfig.consumerConfiguration())
+            .durable(durable)
+            .deliverSubject("_DELIVER.$durable")
+            .ackWait(Duration.ofSeconds(2))
+            .build()
 
     private fun publishDeleted(userId: UUID) {
         val payload = """{"userId":"$userId","deletedAt":"${Instant.parse("2026-06-29T12:00:00Z")}"}"""

@@ -80,6 +80,7 @@ ADR-0048  */api/src/test/**/CorsTest.kt            Mandatory CORS regression tes
 ADR-0048  */api/src/test/**/architecture/CorsWildcardArchitectureTest.kt  Konsist guard: credentialed-CORS wildcard predicate
 ADR-0049  */api/src/**/nats/**                     JetStream cross-context events (must start before Ktor serves)
 ADR-0049  */infrastructure/src/**/nats/**          JetStream consumer pattern
+ADR-0049  */infrastructure/src/**/nats/*Consumer.kt  2026-12-29 amendment: the api creates its durable and retries the bind; one replica listens; never add a deliver group to a live durable
 ADR-0050  frontend/**                              A11y baseline: WCAG AA, axe-core via Playwright
 ADR-0050  .github/workflows/frontend-e2e.yml       Browser tests (axe scans included) in Chromium on the built site; no retry; not a required check yet
 ADR-0053  frontend/src/**/prerender/**             Build-time SEO prerender
