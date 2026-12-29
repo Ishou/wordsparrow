@@ -10,6 +10,9 @@ enum class LobbyLifecycleState {
     COMPLETED,
 }
 
+/** One grid for everybody, or one private grid each (ADR-0133). */
+enum class LobbyMode { TOGETHER, RACE }
+
 data class Player(
     val sessionId: SessionId,
     val pseudonym: Pseudonym,
@@ -21,6 +24,9 @@ data class Player(
     // Account-scoped identity (ADR-0066 (e)): authed seats key on userId, anon on the device session; sessionId stays for transport correlation.
     val playerId: PlayerId get() = PlayerId.of(userId, sessionId)
 }
+
+/** Join order; sessionId breaks ties so every projection lists players identically. */
+internal val JOIN_ORDER: Comparator<Player> = compareBy({ it.joinedAt }, { it.sessionId.value })
 
 /**
  * A single placed letter in the canonical entries map. Conflicts are resolved
@@ -47,6 +53,8 @@ data class GameSession(
     val startedAt: Instant,
     val completedAt: Instant?,
     val lockedPositions: Map<Position, PlayerId> = emptyMap(),
+    /** Ranks a race has given (ADR-0133 §4); counted here so that a rank outlives the data of whoever held it. */
+    val ranksGiven: Int = 0,
 ) {
     init {
         if (completedAt != null) {
@@ -62,7 +70,7 @@ data class GameSession(
         return letterPositions.isNotEmpty() && lockedPositions.keys.containsAll(letterPositions)
     }
 
-    private fun letterCellPositions(): Set<Position> =
+    internal fun letterCellPositions(): Set<Position> =
         puzzle.cells
             .asSequence()
             .filterIsInstance<LetterCell>()
@@ -99,6 +107,7 @@ data class Lobby(
     val title: LobbyTitle? = null,
     // Set once at create; survives the leave-grace that drops the owner's seat, so findByUserId stays visible (ADR-0066 amendment 2026-07-05).
     val ownerUserId: UserId? = null,
+    val mode: LobbyMode = LobbyMode.TOGETHER,
 ) {
     init {
         require(players.size <= MAX_PLAYERS) {
@@ -125,6 +134,9 @@ data class Lobby(
 
     // Ownership is a claimable lease (ADR-0098 §2): a null ownerUserId means relinquished/vacated.
     fun isOwnerless(): Boolean = ownerUserId == null
+
+    /** Somebody may start the next game: an account, even absent, or a guest who still holds their seat. */
+    fun hasHost(): Boolean = !isOwnerless() || hasJoined(PlayerId.of(null, ownerSessionId))
 
     // ADR-0055/0098: an ownerless AND empty lobby is a ghost nobody owns or plays -- destroy it now, not at the 7-day ownerless GC.
     fun isDefunct(): Boolean = isOwnerless() && players.isEmpty()
@@ -170,8 +182,7 @@ data class Lobby(
     fun isReachedBySession(sessionId: SessionId): Boolean =
         (isOwnerless() && isOwner(sessionId)) || seatHeldBy(sessionId, userId = null) != null
 
-    /** Join order; sessionId breaks ties so every projection lists seats identically. */
-    fun playersInJoinOrder(): List<Player> = players.values.sortedWith(compareBy({ it.joinedAt }, { it.sessionId.value }))
+    fun playersInJoinOrder(): List<Player> = players.values.sortedWith(JOIN_ORDER)
 
     /** Returns a copy with [lastActivityAt] advanced to [now]. */
     fun touched(now: Instant): Lobby = copy(lastActivityAt = now)
