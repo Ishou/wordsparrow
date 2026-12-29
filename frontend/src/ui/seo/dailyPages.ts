@@ -2,12 +2,11 @@
 import { fr } from '../i18n/messages.fr.ts';
 import { breadcrumbJsonLd, gameJsonLd } from './jsonLd.ts';
 import { buildHead, type RouteHead } from './buildHead.ts';
+import { OG_IMAGES } from './ogImages.ts';
 import { SITE_BASE_URL } from './routeManifest.ts';
 
 // First daily generated entirely under the current clue rules.
 export const DAILY_PAGES_FROM = '2027-01-03';
-
-export const DAILY_PAGES_OG_IMAGE = '/og-grille.png';
 
 export function dailyPagePath(date: string): string {
   return `/mots-fleches/${date}`;
@@ -51,7 +50,7 @@ export function dailyPageHead(
       description,
       canonical: url,
       noindex: !published,
-      ogImage: `${SITE_BASE_URL}${DAILY_PAGES_OG_IMAGE}`,
+      ogImage: OG_IMAGES.grille,
     }),
     scripts: [
       {

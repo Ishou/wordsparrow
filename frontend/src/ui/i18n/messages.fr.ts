@@ -977,6 +977,13 @@ export const fr = {
   'v2.dailyGrid.next': 'Grille suivante',
   'seo.daily.title': 'Mots fléchés du {{date}} — WordSparrow',
   'seo.daily.description': 'La grille de mots fléchés du {{date}} : toutes ses définitions, à jouer en ligne sur WordSparrow.',
+  'seo.og.home.title': 'Mots fléchés français',
+  'seo.og.home.line': 'Seul ou à plusieurs, gratuitement',
+  'seo.og.grille.title': 'Une grille par jour',
+  'seo.og.grille.line': 'Mots fléchés français, gratuits',
+  'seo.og.aide.title': 'Comment jouer',
+  'seo.og.aide.line': 'Lire, remplir, vérifier',
+  'seo.og.conditionsAbonnement.title': 'Conditions de vente',
   'seo.route.home.title': 'WordSparrow — mots fléchés français en ligne',
   'seo.route.home.description':
     'Joue aux mots fléchés en français, en solo ou en multijoueur. Gratuit, sans inscription.',

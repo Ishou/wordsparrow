@@ -7,7 +7,8 @@
 // One source of truth for the canonical URL, OG tags, Twitter card,
 // and the optional `noindex` flag. Tested in seo-build-head.test.ts.
 
-import { DEFAULT_OG_IMAGE, INDEXABLE_ROUTES, SITE_BASE_URL } from './routeManifest.ts';
+import { INDEXABLE_ROUTES, SITE_BASE_URL } from './routeManifest.ts';
+import { OG_IMAGES, OG_SIZE, type OgImage } from './ogImages.ts';
 import { breadcrumbJsonLd } from './jsonLd.ts';
 // Read `fr` directly, not `t()`: the Node build scripts import this module without `import.meta.env` (t()'s dev guard) or the `@/` alias.
 import { fr } from '../i18n/messages.fr.ts';
@@ -17,10 +18,8 @@ export interface BuildHeadInput {
   readonly description: string;
   readonly canonical: string;
   readonly noindex?: boolean;
-  // Absolute URL of the per-route OpenGraph image. When omitted, the
-  // shared `DEFAULT_OG_IMAGE` is used (current behavior for excluded
-  // routes that ship no per-route artwork).
-  readonly ogImage?: string;
+  /** The home page's when absent. */
+  readonly ogImage?: OgImage;
 }
 
 export interface RouteHead {
@@ -29,8 +28,8 @@ export interface RouteHead {
 }
 
 export function buildHead(input: BuildHeadInput): RouteHead {
-  const { title, description, canonical, noindex = false, ogImage } = input;
-  const image = ogImage ?? DEFAULT_OG_IMAGE;
+  const { title, description, canonical, noindex = false, ogImage = OG_IMAGES.home } = input;
+  const image = `${SITE_BASE_URL}${ogImage.path}`;
 
   const meta: Array<Record<string, string>> = [
     { title },
@@ -42,10 +41,14 @@ export function buildHead(input: BuildHeadInput): RouteHead {
     { property: 'og:site_name', content: 'WordSparrow' },
     { property: 'og:locale', content: 'fr_FR' },
     { property: 'og:image', content: image },
+    { property: 'og:image:width', content: String(OG_SIZE.width) },
+    { property: 'og:image:height', content: String(OG_SIZE.height) },
+    { property: 'og:image:alt', content: ogImage.alt },
     { name: 'twitter:card', content: 'summary_large_image' },
     { name: 'twitter:title', content: title },
     { name: 'twitter:description', content: description },
     { name: 'twitter:image', content: image },
+    { name: 'twitter:image:alt', content: ogImage.alt },
   ];
 
   if (noindex) {
@@ -66,7 +69,7 @@ export function indexableHead(path: string): RouteHead {
     title: route.title,
     description: route.description,
     canonical: `${SITE_BASE_URL}${path}`,
-    ogImage: `${SITE_BASE_URL}${route.ogImagePath}`,
+    ogImage: route.ogImage,
   });
 }
 
