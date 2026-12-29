@@ -164,6 +164,8 @@ export interface PuzzleBoardHandle {
   readonly wrote: (row: number, col: number, letter: string | null) => void;
   // The word the player completed is wrong.
   readonly leaned: BoardMotion['leaned'];
+  // Another player wrote in this cell.
+  readonly received: BoardMotion['received'];
   // The confirmed and the wrong letters about to change are the answer to « Vérifier ».
   readonly checked: () => void;
   // Where the grid stands in the window.
@@ -262,7 +264,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
   }, [nav.allClues]);
 
   const boardRef = useRef<HTMLDivElement>(null);
-  const { wrote: moveLetter, chose, found, checked, leaned } = useBoardMotion(boardRef, nav, seatAt);
+  const { wrote: moveLetter, chose, found, checked, leaned, received } = useBoardMotion(boardRef, nav, seatAt);
 
   // Seeds prev with the hydration set so an in-progress board (coop rejoin / solo resume) never celebrates already-solved cells.
   const prevValidatedRef = useRef<ReadonlySet<string>>(validatedPositions);
@@ -400,8 +402,9 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
       place: () => boardRef.current?.getBoundingClientRect(),
       checked: () => { checking.current = true; },
       leaned,
+      received,
     }),
-    [moveLetter, leaned],
+    [moveLetter, leaned, received],
   );
 
   return (

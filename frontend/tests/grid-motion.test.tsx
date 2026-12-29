@@ -1,6 +1,6 @@
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { useRef, useState } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Puzzle } from '@/domain';
 import { AnnouncerProvider } from '@/ui/components/a11y/Announcer';
 import { PuzzleBoard, type PuzzleBoardHandle } from '@/ui/components/grid/PuzzleBoard';
@@ -43,7 +43,10 @@ function open(options?: { reduced: boolean }): Played[] {
   return played;
 }
 
-afterEach(forgetAnimations);
+afterEach(() => {
+  forgetAnimations();
+  vi.restoreAllMocks();
+});
 
 describe('the grid answers the player', () => {
   it('settles the letter just written, and nothing else', () => {
@@ -184,6 +187,20 @@ describe('a confirmed word', () => {
     expect(lifts(played).size).toBe(0);
     expect(played.every(({ frames }) => frames.every((f) => !('transform' in f)))).toBe(true);
     expect(played.length).toBeGreaterThan(0);
+  });
+
+  it('comes in along the word when someone else found it, but at once while the player is writing', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(10_000);
+    const played = writeLast(new Set());
+    const delays = () => ['0,3', '2,3'].map((key) => played.find((p) => placeOf(p) === key)!.options.delay as number);
+    cross.lock(DOWN);
+    expect(delays()).toEqual([0, 0]);
+    cleanup();
+    writeLast(new Set());
+    now.mockReturnValue(11_000);
+    const later = recordAnimations();
+    cross.lock(DOWN);
+    expect(later.find((p) => placeOf(p) === '2,3')!.options.delay).toBeGreaterThan(0);
   });
 
   it('leans the letters of a wrong word, and nothing else', () => {

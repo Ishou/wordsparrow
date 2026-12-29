@@ -1,6 +1,8 @@
+import { useEffect, useRef } from 'react';
 import { css, cx } from 'styled-system/css';
 import { seatOf, type Player, type PlayerId, type SessionId } from '@/domain/game';
 import { t } from '@/ui/i18n';
+import { play } from '@/ui/lib/motion';
 import { useIsDesktop } from '@/ui/lib/useIsDesktop';
 import { PlayerFace } from '@/ui/page/PlayerFace';
 
@@ -33,7 +35,7 @@ const dot = css({
   borderRadius: '50%',
 });
 const dotConnected = css({ background: 'ws.statusOnline' });
-const dotTyping = css({ background: 'ws.sakuraDark', animation: 'wsPulse 1s ease-in-out infinite' });
+const dotTyping = css({ background: 'ws.sakuraDark' });
 const dotIdle = css({ background: 'ws.statusIdle' });
 const dotLost = css({ background: 'ws.statusLost' });
 const count = css({
@@ -70,6 +72,18 @@ function statusFor(
   return { cls: dotConnected, label: t('v2.multiplayer.presence.online') };
 }
 
+const number = css({ display: 'inline-block' });
+
+function Score({ value }: { readonly value: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const shown = useRef(value);
+  useEffect(() => {
+    if (value > shown.current) play(ref.current, 'score', [{ transform: 'scale(1.45)' }, { transform: 'none' }], { duration: 'passage' });
+    shown.current = value;
+  }, [value]);
+  return <span ref={ref} className={number} aria-hidden="true">{value}</span>;
+}
+
 export function PlayerStrip({
   players,
   currentPlayerId,
@@ -101,7 +115,7 @@ export function PlayerStrip({
               role="img"
               aria-label={t('v2.multiplayer.presence.aria.score', { name: p.pseudonym, count: score })}
             >
-              <span aria-hidden="true">{score}</span>
+              <Score value={score} />
             </span>
             <span
               className={cx(dot, status.cls, look.dot)}

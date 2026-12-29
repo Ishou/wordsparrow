@@ -183,6 +183,9 @@ export function LiveCoopScreen({
 
   // Inbound remote writes land directly on the uncontrolled inputs (ADR-0002 §4), never re-emitting onCellChange.
   const { applyRemoteCellUpdate } = nav;
+  // Its identity changes with every letter, which must not end the subscription below.
+  const getEntryAtRef = useRef(nav.getEntryAt);
+  getEntryAtRef.current = nav.getEntryAt;
   // Rejoin replay resync (skips a cell with an unconfirmed local write — the snapshot can predate the post-reconnect flush and would otherwise revert it until the echo below lands).
   useEffect(() => {
     for (const e of initialEntries) {
@@ -203,7 +206,9 @@ export function LiveCoopScreen({
         const key = posKey(event.row, event.column);
         writes.current.delete(key);
         writes.current.set(key, event.sessionId === sessionId);
+        const before = getEntryAtRef.current(event.row, event.column);
         applyRemoteCellUpdate(event.row, event.column, event.letter);
+        if (event.sessionId !== sessionId && event.letter && event.letter !== before) boardRef.current?.received(event.row, event.column);
       } else if (event.type === 'wordRejected') {
         noteServerReject(event.positions);
         const word = new Set(event.positions.map((p) => posKey(p.row, p.column)));
@@ -357,12 +362,10 @@ export function LiveCoopScreen({
           onBeatComplete={advance.onBeatComplete}
           overlay={
             <CoopPresenceLayer
-              puzzle={puzzle}
               subscribeToRemotePresence={subscribeToRemotePresence}
               currentSessionId={sessionId}
               playersBySessionId={playersBySessionId}
               validatedPositions={validatedPositions}
-              typingSessionIds={typingSessionIds}
               cellSize={CELL}
               gap={GAP}
             />

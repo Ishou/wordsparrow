@@ -43,6 +43,8 @@ const decoration = (className: string, text = '') => {
 export interface BoardMotion {
   /** The player wrote this letter, or erased the one that was there. */
   readonly wrote: (row: number, col: number, letter: string | null) => void;
+  /** Another player wrote in this cell. */
+  readonly received: (row: number, col: number) => void;
   /** The player went to this word. */
   readonly chose: (clue: Clue, cursor: string) => void;
   /** These cells have just been confirmed; true when one letter of the player completed two words. */
@@ -66,8 +68,10 @@ export function useBoardMotion(boardRef: RefObject<HTMLElement | null>, { allClu
   }, [currentClue, getEntryAt]);
 
   const lastWritten = useRef<string | null>(null);
+  const writtenAt = useRef(-Infinity);
 
   const wrote = useCallback((row: number, col: number, letter: string | null) => {
+    writtenAt.current = performance.now();
     const input = inputOf(row, col);
     if (!input) return;
     if (letter) {
@@ -77,6 +81,10 @@ export function useBoardMotion(boardRef: RefObject<HTMLElement | null>, { allClu
     }
     const erased = shown.current.get(posKey(row, col));
     if (erased) playAndRemove(input.parentElement!, decoration(cx(over, ghost), erased), [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.6)' }], { duration: 'geste', easing: 'part' });
+  }, [inputOf]);
+
+  const received = useCallback((row: number, col: number) => {
+    play(inputOf(row, col), 'letter', FADE_IN, { duration: 'passage', easing: 'linear' });
   }, [inputOf]);
 
   const chose = useCallback((clue: Clue, cursor: string) => {
@@ -108,13 +116,18 @@ export function useBoardMotion(boardRef: RefObject<HTMLElement | null>, { allClu
   }, [cellAt, currentClue]);
 
   const found = useCallback((added: ReadonlySet<string>, validated: ReadonlySet<string>, mine: boolean) => {
-    if (!mine) {
-      added.forEach((key) => turn(key, 0, false));
-      return false;
-    }
     const keysOf = (clue: Clue) => clue.cells.map(({ position: { row, col } }) => posKey(row, col));
     const words = allClues.map(keysOf).filter((keys) => keys.length > 1);
     const done = words.filter((keys) => keys.every((k) => validated.has(k)) && keys.some((k) => added.has(k)));
+    if (!mine) {
+      // A colour that travels would call the eye away from what the player is writing.
+      const writing = performance.now() - writtenAt.current < ms('eclosion') + ms('passage');
+      for (const key of added) {
+        const keys = done.find((word) => word.includes(key)) ?? [key];
+        turn(key, writing ? 0 : keys.indexOf(key) * Math.min(ms('geste') / 4, ms('passage') / keys.length), false);
+      }
+      return false;
+    }
     const from = lastWritten.current;
     const through = words.filter((keys) => from !== null && keys.includes(from));
     const written = done.filter((keys) => through.includes(keys));
@@ -165,5 +178,5 @@ export function useBoardMotion(boardRef: RefObject<HTMLElement | null>, { allClu
     for (const { row, column } of cells) if (!isCellValidated(row, column)) play(inputOf(row, column), 'letter', LEAN, { duration: 'eclosion' });
   }, [inputOf, isCellValidated]);
 
-  return { wrote, chose, found, checked, leaned };
+  return { wrote, received, chose, found, checked, leaned };
 }
