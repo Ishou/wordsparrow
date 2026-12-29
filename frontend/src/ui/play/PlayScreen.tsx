@@ -30,6 +30,7 @@ import { isoUtcDate } from '@/ui/v2/dailyCalendarModel';
 import { WinScreen } from './WinScreen';
 import { useStoredProgress } from './useStoredProgress';
 import { useNotice } from './useNotice';
+import type { Finish } from './useFinale';
 import { useWordConfirmation } from './useWordConfirmation';
 import { useSoloGridAnalytics } from './useSoloGridAnalytics';
 import { useGridSounds } from './useGridSounds';
@@ -298,6 +299,13 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   const letterCount = letterCells.length;
   const progress = percent(letterCells.filter(({ row, col }) => nav.getEntryAt(row, col) !== '' || validatedPositions.has(posKey(row, col))).length, letterCount);
   const won = letterCount > 0 && validatedPositions.size >= letterCount;
+  // Read while the board still stands where it was played, and dropped once the result has been seen.
+  const finishRef = useRef<Finish | undefined>(undefined);
+  const wasWon = useRef(won);
+  if (won && !wasWon.current && userActedRef.current) {
+    finishRef.current = { from: activeFocusRef.current ?? letterCells[0]!, place: boardRef.current?.place() };
+  }
+  wasWon.current = won;
 
   // Shared focus-advance firewall: after a word validates, move the cursor to the next word.
   const advance = useAdvanceOnValidation({ puzzle, nav: grid, validatedPositions, currentClue: nav.currentClue, completed: won });
@@ -507,7 +515,8 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
         ) : null
       }
       notice={notice}
-      keys={won ? undefined : { onLetter: typeLetter, onBackspace: playBackspace }}
+      // They stay under the result, which fades in over them: without them the board would move just as it leaves.
+      keys={won && !finishRef.current ? undefined : { onLetter: typeLetter, onBackspace: playBackspace }}
       results={
         won ? (
           <Button variant="secondary" className={resultsBtn} onClick={() => setWinDismissed(false)}>
@@ -543,11 +552,14 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
           <WinScreen
             puzzle={puzzle}
             seconds={seconds}
-            celebrate={userActedRef.current}
+            finish={finishRef.current}
             puzzleRepository={puzzleRepository}
             soloEntriesStore={soloEntriesStore}
             onReplay={handleReplay}
-            onDismiss={() => setWinDismissed(true)}
+            onDismiss={() => {
+              finishRef.current = undefined;
+              setWinDismissed(true);
+            }}
           />
         ) : null
       }
