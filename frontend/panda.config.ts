@@ -469,6 +469,7 @@ export default defineConfig({
         to: { transform: 'translateY(0)' },
       },
       wsBackdrop: { to: { transform: 'translateY(-360px)' } },
+      wsDrifts: { to: { transform: 'translateY(-90px)' } },
       // The sun is gone before the first words reach it.
       wsFarAway: { '3%': { opacity: '1' }, '14%': { opacity: '0' }, '100%': { opacity: '0', transform: 'translateY(-140px)' } },
       // Bottom sheet exit: slides down from where the finger left it.

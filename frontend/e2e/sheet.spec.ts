@@ -14,7 +14,11 @@ async function openSheet(page: Page) {
   await arrived(page);
 }
 
-const arrived = (page: Page) => sheetOf(page).evaluate((sheet) => Promise.all(sheet.getAnimations().map((motion) => motion.finished)));
+// Two frames more: until the last one is drawn, the browser may still take a finger there for a scroll.
+const arrived = (page: Page) => sheetOf(page).evaluate(async (sheet) => {
+  await Promise.all(sheet.getAnimations().map((motion) => motion.finished));
+  for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+});
 const topOf = (page: Page) => sheetOf(page).evaluate((sheet) => Math.round(sheet.getBoundingClientRect().top));
 
 /** A finger the browser itself follows, so that it may still take the gesture for a scroll. */

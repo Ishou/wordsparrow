@@ -381,6 +381,25 @@ there is no scenery: app icon, browser tab, header of the other pages.
 `pnpm og:images` draws the share images and the app icons, the latter from
 `public/favicon.svg`.
 
+### 15. The sky stands behind every page (29 December 2026)
+
+Away from the home, the sun was drawn over the page, inside the column of the
+content. It now stands behind the page, as on the home, with the same three
+distances.
+
+- On a computer the sun or the moon stands beside the column, the stars in both
+  margins. The words never lie on them, so they drift slowly and never
+  fade. Beside a wide page there is room only at the height of the bar, whose
+  veil would blur them: there the sun or the moon fades as on a phone.
+- On a phone there is no margin: they stay beside the title and fade as soon as
+  the page moves.
+- A flowering bough comes in from the left edge, only beside a narrow column and
+  only from 1,100 px. The bird stays on the home.
+- The colours of the sky stay as high on the page as before: small text sits on
+  the pale part.
+- With reduced motion, or in a browser without scroll timelines, all of it stays
+  still.
+
 ## Alternatives
 
 - **A dark or light choice only.** Rejected: it keeps the look flat and asks
