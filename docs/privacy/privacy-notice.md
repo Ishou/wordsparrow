@@ -72,7 +72,8 @@ d'autorisation. Brevo reçoit votre adresse pour envoyer nos e-mails, et Mollie
 la reçoit si vous vous abonnez.
 
 **Droit à l'effacement.** Le bouton « Supprimer mon compte » accessible
-depuis le menu « Mon compte » supprime immédiatement vos données d'identité.
+depuis le menu « Mon compte » supprime immédiatement vos données d'identité,
+puis vos lettres et le texte des grilles faites avec vos mots.
 Si vous vous êtes abonné, les données de facturation sont gardées dix ans (voir
 le tableau ci-dessus).
 
@@ -147,7 +148,9 @@ Vous disposez des droits prévus par le RGPD :
   jours, et la création d'un nouvel identifiant de session local après
   l'effacement rompt le lien avec les visites du jour en cours. Les
   visites Matomo restent soumises à la fenêtre de conservation de
-  13 mois sous forme agrégée et anonyme.
+  13 mois sous forme agrégée et anonyme. Ce bouton n'efface ni les grilles
+  faites avec vos mots ni les lettres gardées dans votre compte : pour cela,
+  supprimez la grille ou votre compte.
 - **Droit d'opposition** : l'interrupteur « Mesure d'audience » de la page
   `/confidentialite` coupe la mesure sur cet appareil et efface les jours
   gardés pour elle, avec ou sans compte. Le signal `Do Not
@@ -281,7 +284,8 @@ choice. Brevo receives your address to send our emails, and Mollie receives it
 if you subscribe.
 
 **Right to erasure.** The "Delete my account" button in the "Mon compte"
-menu immediately deletes your identity data. If you subscribed, the billing
+menu immediately deletes your identity data, then
+your letters and the text of the grids made from your words. If you subscribed, the billing
 records are kept ten years (see the table above).
 
 **Backups.** Erased data may stay in our backups for about a month,
@@ -345,7 +349,9 @@ GDPR rights:
   design — the daily-rotated hash prevents cross-day linkage, and a
   fresh local session id after the call breaks linkage with same-day
   visits. Matomo data remains under the 13-month retention window in
-  aggregate, anonymous form.
+  aggregate, anonymous form. This button erases neither the grids made from
+  your words nor the letters kept with your account: delete the grid or your
+  account for that.
 - **Opt-out**: the "Mesure d'audience" switch on the `/confidentialite` page
   stops the measurement on this device and erases the days kept for it, with
   or without an account. Your browser's `Do Not Track` signal
