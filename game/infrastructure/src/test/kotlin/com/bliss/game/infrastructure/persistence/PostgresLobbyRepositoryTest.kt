@@ -8,6 +8,7 @@ import assertk.assertions.containsOnly
 import assertk.assertions.hasSize
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isNotNull
 import assertk.assertions.isNull
@@ -38,6 +39,7 @@ import com.bliss.game.domain.Position
 import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
+import com.bliss.game.infrastructure.RaceRepositoryContract
 import com.bliss.game.infrastructure.SeatMovesContract
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
@@ -54,6 +56,7 @@ import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.testcontainers.DockerClientFactory
@@ -84,6 +87,9 @@ class PostgresLobbyRepositoryTest : SeatMovesContract() {
     private val sessionA = SessionId("0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b")
     private val sessionB = SessionId("0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6c")
     private val sessionC = SessionId("0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6d")
+
+    @Nested
+    inner class Races : RaceRepositoryContract<PostgresLobbyRepository>({ repo })
 
     @BeforeAll
     fun startPostgres() {
@@ -1502,6 +1508,17 @@ class PostgresLobbyRepositoryTest : SeatMovesContract() {
             conn.prepareStatement("SELECT 1 FROM lobbies WHERE id = ? FOR UPDATE NOWAIT").use { ps ->
                 ps.setString(1, id.value)
                 ps.executeQuery().close()
+            }
+        }
+
+    @Test
+    fun `the payload of a shared game stays as it was before races`() =
+        runTest {
+            repo.save(inProgressLobby(id = LobbyId.generate()))
+
+            dataSource.connection.use { conn ->
+                val rows = conn.createStatement().executeQuery("SELECT game_payload FROM lobbies").apply { next() }
+                assertThat(rows.getString(1).contains("ranksGiven")).isFalse()
             }
         }
 
