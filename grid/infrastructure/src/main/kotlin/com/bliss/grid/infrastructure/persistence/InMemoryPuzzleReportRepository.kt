@@ -26,12 +26,17 @@ class InMemoryPuzzleReportRepository(
         reason: PuzzleReportReason,
         now: Instant,
     ): Boolean {
-        if (live(puzzleId) == null) return false
+        var reported = false
         open.compute(puzzleId) { _, before ->
-            val counts = before?.counts.orEmpty()
-            Open(maxOf(now, before?.lastReportedAt ?: now), counts + (reason to counts.getOrDefault(reason, 0) + 1))
+            if (live(puzzleId) == null) {
+                before
+            } else {
+                reported = true
+                val counts = before?.counts.orEmpty()
+                Open(maxOf(now, before?.lastReportedAt ?: now), counts + (reason to counts.getOrDefault(reason, 0) + 1))
+            }
         }
-        return true
+        return reported
     }
 
     override fun listOpen(
