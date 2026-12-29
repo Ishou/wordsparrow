@@ -90,6 +90,6 @@ export function playerInitial(pseudonym: string): string {
   const trimmed = pseudonym.trim();
   if (trimmed.length === 0) return '?';
   const stripped = trimmed.normalize('NFD').replace(/\p{M}/gu, '');
-  const first = stripped.charAt(0);
+  const [first = '?'] = stripped;
   return first.toUpperCase();
 }
