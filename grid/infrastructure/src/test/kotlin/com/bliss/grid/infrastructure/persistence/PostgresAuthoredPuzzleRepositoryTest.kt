@@ -1,6 +1,7 @@
 package com.bliss.grid.infrastructure.persistence
 
 import assertk.assertThat
+import assertk.assertions.doesNotContain
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
@@ -63,6 +64,32 @@ class PostgresAuthoredPuzzleRepositoryTest : AuthoredPuzzleRepositoryContract() 
     fun cleanTables() {
         if (!::dataSource.isInitialized) return
         onConnection { conn -> conn.createStatement().use { it.executeUpdate("TRUNCATE authored_puzzles, puzzle_verify_usage CASCADE") } }
+    }
+
+    @Test
+    fun `neither a refused row nor an unreadable one puts its words in the error`() {
+        val puzzle = create()
+        onConnection { conn ->
+            conn.createStatement().use { it.executeUpdate("UPDATE authored_puzzles SET entries = '[{\"klue\":\"SECRET\"}]'") }
+        }
+        val database = BlissDatabase(poolName = "authored-errors", maxPoolSize = 2, requireUrl = true)
+        System.setProperty("DATABASE_URL", pg.jdbcUrl.replace("jdbc:postgresql://", "postgres://${pg.username}:${pg.password}@"))
+        val errors =
+            try {
+                database.start()
+                listOf(
+                    runCatching { repository.find(puzzle.puzzleId) },
+                    runCatching {
+                        database.dataSource()!!.connection.use { conn ->
+                            conn.createStatement().use { it.executeUpdate("INSERT INTO authored_puzzles (author_name) VALUES ('SECRET')") }
+                        }
+                    },
+                )
+            } finally {
+                System.clearProperty("DATABASE_URL")
+                database.stop()
+            }
+        errors.forEach { assertThat(it.exceptionOrNull()!!.stackTraceToString()).doesNotContain("SECRET") }
     }
 
     @Test

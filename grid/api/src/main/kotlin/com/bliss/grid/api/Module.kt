@@ -1,7 +1,6 @@
 package com.bliss.grid.api
 
 import com.bliss.grid.api.auth.SessionMiddleware
-import com.bliss.grid.api.dto.ProblemDetails
 import com.bliss.grid.api.infrastructure.Database
 import com.bliss.grid.api.routes.authoredPuzzles
 import com.bliss.grid.api.routes.blocklistCorrections
@@ -13,6 +12,7 @@ import com.bliss.grid.api.routes.deleteSession
 import com.bliss.grid.api.routes.health
 import com.bliss.grid.api.routes.puzzleModeration
 import com.bliss.grid.api.routes.puzzles
+import com.bliss.grid.api.routes.respondProblem
 import com.bliss.grid.api.routes.wordClues
 import com.bliss.grid.api.routes.words
 import com.bliss.grid.application.analytics.AnalyticsEventSink
@@ -88,10 +88,13 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.URLDecodeException
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.application.install
+import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.plugins.callid.CallId
 import io.ktor.server.plugins.callid.callIdMdc
 import io.ktor.server.plugins.calllogging.CallLogging
@@ -99,7 +102,7 @@ import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.cors.routing.CORS
 import io.ktor.server.plugins.defaultheaders.DefaultHeaders
 import io.ktor.server.plugins.statuspages.StatusPages
-import io.ktor.server.response.respondText
+import io.ktor.server.request.ContentTransformationException
 import io.ktor.server.routing.routing
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -185,20 +188,17 @@ fun Application.module() {
     install(StatusPages) {
         // RFC 7807 catch-all per ADR-0003 §6.
         exception<Throwable> { call, cause ->
-            val problem =
-                ProblemDetails(
-                    type = "about:blank",
-                    title = "Erreur interne du serveur",
-                    status = HttpStatusCode.InternalServerError.value,
-                    detail = cause.message,
-                    instance = call.request.local.uri,
-                )
-            call.respondText(
-                text = Json.encodeToString(ProblemDetails.serializer(), problem),
-                contentType = ContentType.parse("application/problem+json"),
+            LoggerFactory.getLogger("com.bliss.grid.api.Module").error("event=unhandled_exception", cause)
+            call.respondProblem(
                 status = HttpStatusCode.InternalServerError,
+                title = "Erreur interne du serveur",
+                type = "about:blank",
+                detail = "La requête n'a pas pu aboutir.",
             )
         }
+        exception<BadRequestException> { call, _ -> call.respondUnreadable() }
+        exception<ContentTransformationException> { call, _ -> call.respondUnreadable() }
+        exception<URLDecodeException> { call, _ -> call.respondUnreadable() }
     }
 
     val version =
@@ -452,3 +452,11 @@ private fun createAnalyticsEventSink(scope: CoroutineScope): AnalyticsEventSink 
         NoopAnalyticsAdapter()
     }
 }
+
+private suspend fun ApplicationCall.respondUnreadable() =
+    respondProblem(
+        status = HttpStatusCode.BadRequest,
+        title = "Requête invalide",
+        type = "about:blank",
+        detail = "La requête est illisible ou incomplète.",
+    )
