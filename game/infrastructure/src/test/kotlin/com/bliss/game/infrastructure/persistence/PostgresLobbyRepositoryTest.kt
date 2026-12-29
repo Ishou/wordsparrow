@@ -1503,7 +1503,7 @@ class PostgresLobbyRepositoryTest : SeatMovesContract() {
     }
 
     @Test
-    fun `neither a refused row nor an unreadable one puts its letters in the error`() {
+    fun `neither a refused row nor an unreadable one puts its letters in the error, which names the lobby`() {
         val lobby = inProgressLobby(LobbyId.generate()).let { it.copy(game = it.game!!.copy(lockedPositions = emptyMap())) }
         val race =
             lobby.copy(
@@ -1560,7 +1560,8 @@ class PostgresLobbyRepositoryTest : SeatMovesContract() {
             }
 
         errors.forEach { assertThat(it.exceptionOrNull()!!.stackTraceToString()).doesNotContain("SECRET") }
-        assertThat(errors.drop(1).map { it.exceptionOrNull()?.message }).isEqualTo(List(3) { "a stored game is unreadable" })
+        assertThat(errors.drop(1).map { it.exceptionOrNull()?.message })
+            .isEqualTo(listOf(race, lobby, broken).map { "the stored game of lobby ${it.id.value} is unreadable" })
     }
 
     // ---- fixtures ------------------------------------------------------

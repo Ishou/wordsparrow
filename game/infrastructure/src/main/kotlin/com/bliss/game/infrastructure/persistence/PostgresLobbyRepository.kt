@@ -862,7 +862,7 @@ class PostgresLobbyRepository(
         val players = loadPlayers(conn, id)
         val entries = loadEntries(conn, id)
         val payloadJson = rs.getString("game_payload")
-        val game = payloadJson?.let { decodeGameSession(it, entries) }
+        val game = payloadJson?.let { decodeGameSession(id, it, entries) }
         return Lobby(
             id = id,
             code = LobbyCode(rs.getString("code")),
@@ -934,7 +934,7 @@ class PostgresLobbyRepository(
                         out[pos] =
                             CellEntry(
                                 sessionId = sid,
-                                letter = stored { Letter(rs.getString("letter").first()) },
+                                letter = stored(id) { Letter(rs.getString("letter").first()) },
                                 writtenAt = rs.getTimestamp("written_at").toInstant(),
                             )
                     }
@@ -1066,9 +1066,10 @@ class PostgresLobbyRepository(
         }
 
     private fun decodeGameSession(
+        id: LobbyId,
         raw: String,
         entries: Map<Position, CellEntry>,
-    ): GameSession = stored { json.decodeFromString(GameSessionPayload.serializer(), raw).toDomain(entries) }
+    ): GameSession = stored(id) { json.decodeFromString(GameSessionPayload.serializer(), raw).toDomain(entries) }
 }
 
 /**
