@@ -23,6 +23,7 @@ class FakeBillingProvider : BillingProviderPort {
 
     val cancelCalls = mutableListOf<String>()
     val createSubscriptionCalls = mutableListOf<Triple<UUID, String, Tier>>()
+    var lastPaidUntil: Instant? = null
     var lastCheckout: Triple<UUID, Tier, Cadence>? = null
     var lastCheckoutEmail: String? = null
     var checkoutUrls: CheckoutUrls = CheckoutUrls("https://checkout.test/abc", "https://app.test/merci", "https://app.test/abonnement")
@@ -39,8 +40,12 @@ class FakeBillingProvider : BillingProviderPort {
     /** Test seam: run inside `createSubscription` before it returns, letting a test overlap a second delivery. */
     var duringCreateSubscription: (suspend () -> Unit)? = null
 
-    fun seed(state: ProviderSubscriptionState) {
-        states[state.externalRef] = state
+    /** [ref] differs from the state's own reference for a payment that belongs to a subscription. */
+    fun seed(
+        state: ProviderSubscriptionState,
+        ref: String = state.externalRef,
+    ) {
+        states[ref] = state
     }
 
     fun failCancelFor(externalRef: String) {
@@ -70,8 +75,10 @@ class FakeBillingProvider : BillingProviderPort {
         userId: UUID,
         firstPaymentRef: String,
         tier: Tier,
+        paidUntil: Instant?,
     ): ProviderSubscriptionState {
         createSubscriptionCalls.add(Triple(userId, firstPaymentRef, tier))
+        lastPaidUntil = paidUntil
         duringCreateSubscription?.also { duringCreateSubscription = null }?.invoke()
         if (failCreateSubscriptionOnce) {
             failCreateSubscriptionOnce = false
