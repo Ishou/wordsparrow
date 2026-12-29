@@ -6,11 +6,11 @@ import { Skeleton } from '@/design-system';
 import { GameActions } from '@/ui/grids/GameActions';
 import { GameRow, gameList } from '@/ui/grids/GameRow';
 import { gameName, goesAt, sortGames } from '@/ui/grids/gamesModel';
+import { RetryButton } from '@/ui/grids/RetryButton';
 import { useGames, type GamesDeps } from '@/ui/grids/useGames';
 import { t } from '@/ui/i18n';
-import { useLate } from '@/ui/lib/useLate';
 import { useWaited } from '@/ui/lib/useWaited';
-import { appears, textButton } from '@/ui/page/pageStyles';
+import { appears } from '@/ui/page/pageStyles';
 import { sectionHead, sectionTitle } from './homeStyles';
 import { SeeAllLink } from './SeeAllLink';
 
@@ -21,6 +21,10 @@ const card = css({ padding: '4px 18px', borderRadius: '22px', bg: 'ws.surface', 
 const row = css({ display: 'flex', alignItems: 'center', gap: '12px', '&:not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' } });
 const lines = css({ display: 'grid', gap: '8px' });
 const unreachable = css({ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'bold', lineHeight: '20px', textAlign: 'center', color: 'ws.textMuted' });
+
+const srOnly = css({ srOnly: true });
+// It takes the focus only from the button that goes away.
+const title = css({ outline: 'none' });
 
 const SHOWN = 2;
 const ROW_HEIGHT = 60;
@@ -41,8 +45,8 @@ export function HomeGames({ unexpected = false, ...deps }: HomeGamesProps) {
   const games = useGames(deps);
   const [kept] = useState(() => keptGames(homeMemory, Date.now()));
   const [room] = useState(() => (unexpected ? SHOWN : Math.min(SHOWN, games.loading ? kept?.rows.length ?? SHOWN : games.list.length)));
-  const late = useLate(games.loading);
   const waited = useWaited(games.loading);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const now = new Date();
   const all = inOrder(games.list, now);
@@ -60,12 +64,11 @@ export function HomeGames({ unexpected = false, ...deps }: HomeGamesProps) {
 
   if (missing ? !kept?.rows.length : all.length === 0) return games.dialogs;
   const rows = kept?.width === window.innerWidth ? kept.rows : (kept?.rows ?? []).map(() => ROW_HEIGHT);
-  const waiting = games.loading && !late;
   return (
-    <section className={cx(section, unexpected && below)} data-beside={unexpected ? undefined : ''} aria-busy={waiting || undefined}>
+    <section className={cx(section, unexpected && below)} data-beside={unexpected ? undefined : ''}>
       <div className={sectionHead}>
-        <h2 className={sectionTitle}>{t('home.games.title')}</h2>
-        {(missing ? kept?.seeAll : seeAll) ? <SeeAllLink to="/grilles/multijoueur" count={all.length} state={!missing ? 'known' : waiting ? 'waiting' : 'late'} /> : null}
+        <h2 ref={titleRef} tabIndex={-1} className={cx(sectionTitle, title)}>{t('home.games.title')}</h2>
+        {(missing ? kept?.seeAll : seeAll) ? <SeeAllLink to="/grilles/multijoueur" count={all.length} state={!missing ? 'known' : games.loading ? 'waiting' : 'late'} /> : null}
       </div>
       <div className={card}>
         {!missing ? (
@@ -74,17 +77,19 @@ export function HomeGames({ unexpected = false, ...deps }: HomeGamesProps) {
               <GameRow key={game.id} game={game} now={now} onClaim={games.claim} actions={<GameActions game={game} name={gameName(game)} onLeave={games.leave} />} />
             ))}
           </ul>
-        ) : waiting ? (
-          rows.map((height, i) => (
-            <div key={i} className={row} style={{ height }}>
-              <Skeleton circle width={34} height={34} tone="onCard" />
-              <span className={lines}><Skeleton width={120} height={13} tone="onCard" /><Skeleton width={76} height={11} tone="onCard" /></span>
-            </div>
-          ))
         ) : (
-          <div className={unreachable} style={{ height: Math.max(ROW_HEIGHT, rows.reduce((sum, height) => sum + height, 0)) }}>
-            {t('home.games.unreachable')}
-            <button type="button" className={textButton} onClick={games.retry}>{t('common.retry')}</button>
+          <div className={games.failed ? unreachable : undefined} style={{ height: games.failed ? Math.max(ROW_HEIGHT, rows.reduce((sum, height) => sum + height, 0)) : undefined }}>
+            <p role="status" className={games.failed ? undefined : srOnly}>{t(games.failed ? 'home.games.unreachable' : 'v2.grilles.plusieurs.loading')}</p>
+            {games.failed ? <RetryButton onRetry={games.retry} heading={titleRef} /> : (
+              <div aria-busy="true">
+                {rows.map((height, i) => (
+                  <div key={i} className={row} style={{ height }}>
+                    <Skeleton circle width={34} height={34} tone="onCard" />
+                    <span className={lines}><Skeleton width={120} height={13} tone="onCard" /><Skeleton width={76} height={11} tone="onCard" /></span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>

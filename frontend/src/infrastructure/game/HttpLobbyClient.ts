@@ -38,6 +38,9 @@ export interface HttpLobbyClientOptions {
   readonly fetch?: typeof globalThis.fetch;
 }
 
+// A connection cut by a deploy may never fail by itself, and nothing would ask again.
+const LIST_LIMIT_MS = 10_000;
+
 export function createHttpLobbyClient(
   options: HttpLobbyClientOptions | { readonly client: GameApiClient; readonly getSessionSecret: () => string },
 ): LobbyClient {
@@ -163,12 +166,13 @@ export function createHttpLobbyClient(
       const summaries = await safeRequestList(() =>
         client.GET('/v1/sessions/{sessionId}/lobbies', {
           params: { path: { sessionId }, header: { 'X-Session-Secret': options.getSessionSecret() } },
+          signal: AbortSignal.timeout(LIST_LIMIT_MS),
         }),
       );
       return summaries.map(wireToSummary);
     },
     async listMyLobbiesForUser() {
-      const summaries = await safeRequestList(() => client.GET('/v1/users/me/lobbies'));
+      const summaries = await safeRequestList(() => client.GET('/v1/users/me/lobbies', { signal: AbortSignal.timeout(LIST_LIMIT_MS) }));
       return summaries.map(wireToSummary);
     },
     async rebindLobbySessions(anonSessionId) {

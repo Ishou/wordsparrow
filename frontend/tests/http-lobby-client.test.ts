@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 
@@ -333,6 +333,19 @@ describe('HttpLobbyClient.listMyLobbies', () => {
       progress: summaryFixture.progress,
       title: summaryFixture.title,
     });
+  });
+
+  it.each([
+    ['a guest', () => makeClient().listMyLobbies(sessionId)],
+    ['a signed-in player', () => makeClient().listMyLobbiesForUser()],
+  ])('gives up on a list that never comes, for %s, as on a network failure', async (_who, list) => {
+    const never = () => new Promise<never>(() => {});
+    server.use(http.get(`${BASE_URL}/v1/users/me/lobbies`, never), http.get(`${BASE_URL}/v1/sessions/:sessionId/lobbies`, never));
+    const real = AbortSignal.timeout.bind(AbortSignal);
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => real(30));
+    await expectError(list(), { kind: 'upstream-unavailable', status: null });
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(10_000);
+    timeout.mockRestore();
   });
 
   it('returns [] when the server responds with an empty array', async () => {

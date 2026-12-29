@@ -10,6 +10,8 @@ import { useCreateOrResume } from '@/ui/components/lobby/useCreateOrResume';
 import { useToast } from '@/ui/components/primitives';
 import { HostSignInSheet } from '@/ui/home/HostSignInSheet';
 import { t } from '@/ui/i18n';
+import { keepAsking, QUIET_MS } from '@/ui/lib/keepAsking';
+import { useLate } from '@/ui/lib/useLate';
 import { OwnedGameModal } from '@/ui/v2/multiplayer/OwnedGameModal';
 import { withOwnerSeated } from './gamesModel';
 import type { NewGameProps } from './NewGameButtons';
@@ -24,7 +26,7 @@ export interface GamesDeps {
 export interface Games {
   readonly list: ReadonlyArray<LobbySummary>;
   readonly loading: boolean;
-  /** True when the server did not answer and nothing was known. */
+  /** True when the server refused, or has been away for a while, and nothing was known. */
   readonly failed: boolean;
   readonly retry: () => void;
   readonly newGame: NewGameProps;
@@ -42,6 +44,8 @@ interface GamesAnswer {
 
 // Survives unmounts, so that coming back to the home shows the games at once; kept with the player they belong to.
 const lastGames = new WeakMap<LobbyClient, GamesAnswer>();
+const PASSING: ReadonlyArray<number | null> = [null, 502, 503, 504];
+const passes = (cause: unknown) => cause instanceof LobbyClientError && PASSING.includes(cause.status);
 const NONE: ReadonlyArray<LobbySummary> = [];
 
 /** The player's multiplayer games, and what they can do with them. */
@@ -56,6 +60,7 @@ export function useGames({ lobbyClient, getSession, authClient, homeMemory }: Ga
   const known = answer !== undefined && answer.player === player;
   const list = known ? answer.list : NONE;
   const [asked, setAsked] = useState(0);
+  const late = useLate(!known, QUIET_MS, asked);
   const [signInOpen, setSignInOpen] = useState(false);
   const coop = useCreateOrResume({
     lobbyClient,
@@ -69,19 +74,21 @@ export function useGames({ lobbyClient, getSession, authClient, homeMemory }: Ga
 
   useEffect(() => {
     if (player === null) return;
-    let cancelled = false;
+    let left = false;
     // ADR-0066: a signed-in player gets the games of all their devices; a guest those of this session.
-    const games = authStatus === 'authed' ? lobbyClient.listMyLobbiesForUser() : lobbyClient.listMyLobbies(getSession().sessionId);
-    games.then(
-      (found) => {
+    const stop = keepAsking({
+      ask: () => (authStatus === 'authed' ? lobbyClient.listMyLobbiesForUser() : lobbyClient.listMyLobbies(getSession().sessionId)),
+      onAnswer: (found) => {
         const next = { player, list: found.map((game) => withOwnerSeated(game, pseudonym)) };
         lastGames.set(lobbyClient, next);
         if (homeMemory && authStatus === 'anon' && found.length > 0) rememberSharedGame(homeMemory);
-        if (!cancelled) setAnswer(next);
+        if (!left) setAnswer(next);
       },
-      () => { if (!cancelled) setAnswer((shown) => (shown?.player === player ? shown : { player, list: NONE, failed: true })); },
-    );
-    return () => { cancelled = true; };
+      passes,
+      onFailure: () => setAnswer((shown) => (shown?.player === player ? shown : { player, list: NONE, failed: true })),
+      onBack: () => setAsked((n) => n + 1),
+    });
+    return () => { left = true; stop(); };
   }, [lobbyClient, getSession, homeMemory, authStatus, player, pseudonym, asked]);
 
   const claim = useCallback((id: LobbyId) => {
@@ -102,8 +109,8 @@ export function useGames({ lobbyClient, getSession, authClient, homeMemory }: Ga
   const ownsOne = list.some((game) => game.owned && game.state !== 'COMPLETED');
   return {
     list,
-    loading: !known,
-    failed: known && answer.failed === true,
+    loading: !known && !late,
+    failed: known ? answer.failed === true : late,
     retry,
     claim,
     leave,

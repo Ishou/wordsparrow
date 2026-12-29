@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { css, cx } from 'styled-system/css';
 import { Skeleton } from '@/design-system';
@@ -19,12 +19,15 @@ import { overCard, sectionTitle } from './gridsStyles';
 import { fullDay } from './gridsText';
 import { MonthCalendar, MonthCalendarLoading } from './MonthCalendar';
 import { NewGameButtons } from './NewGameButtons';
+import { RetryButton } from './RetryButton';
 import { useGames, type GamesDeps } from './useGames';
 import { useGridLists, type GridLists, type GridListsDeps } from './useGridLists';
 
 export type GridsView = 'calendrier' | 'a-finir' | 'multijoueur';
 
 const message = css({ margin: '12px 0 0 -0.07em', fontSize: '15px', fontWeight: 'bold', lineHeight: '21px' });
+const srOnly = css({ srOnly: true });
+const unreachable = css({ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', '& button': { alignSelf: 'flex-start', marginLeft: '-8px' } });
 const cards = css({ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '12px', lg: { display: 'grid', gap: '14px' } });
 const two = css({ lg: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } });
 // Three as on the home: a day with its month and year holds on one line.
@@ -65,9 +68,9 @@ function CalendarView({ lists, month, onBrowse }: CalendarProps) {
   );
 }
 
-function ListLoading({ label, columns }: { readonly label: string; readonly columns: string }) {
+function CardsLoading({ columns }: { readonly columns: string }) {
   return (
-    <div className={cx(cards, columns)} role="status" aria-busy="true" aria-label={label}>
+    <div className={cx(cards, columns)} aria-busy="true">
       {[0, 1, 2].map((i) => <Skeleton key={i} tone="onCard" height="var(--waiting, 77px)" radius={18} />)}
     </div>
   );
@@ -83,7 +86,10 @@ function UnfinishedView({ lists: { started: grids, startedLoading, caughtUp, tod
   return (
     <SkyPage title={t('home.list.started')} backTo="/" wide>
       {waiting ? (
-        <ListLoading label={t('v2.grilles.loading')} columns={three} />
+        <>
+          <p role="status" className={srOnly}>{t('v2.grilles.loading')}</p>
+          <CardsLoading columns={three} />
+        </>
       ) : grids.length > 0 ? (
         <ul className={cx(cards, three, waited && appears)}>
           {grids.map((grid) => (
@@ -106,6 +112,7 @@ function UnfinishedView({ lists: { started: grids, startedLoading, caughtUp, tod
 function GamesView(deps: GamesDeps) {
   const games = useGames(deps);
   const waited = useWaited(games.loading);
+  const title = useRef<HTMLHeadingElement>(null);
   const now = new Date();
   const { current, finished } = sortGames(games.list, now);
   const section = (title: string, list: typeof current) => (list.length === 0 ? null : (
@@ -121,7 +128,7 @@ function GamesView(deps: GamesDeps) {
     </section>
   ));
   return (
-    <SkyPage title={t('home.games.title')} backTo="/">
+    <SkyPage title={t('home.games.title')} titleRef={title} backTo="/">
       <div className={sections}>
         <NewGameButtons {...games.newGame} />
         {current.length + finished.length > 0 ? (
@@ -130,7 +137,12 @@ function GamesView(deps: GamesDeps) {
             {section(t('grids.games.finished'), finished)}
             {finished.length > 0 ? <p className={kept}>{t('grids.games.kept')}</p> : null}
           </>
-        ) : games.loading ? <ListLoading label={t('v2.grilles.plusieurs.loading')} columns={two} /> : <p className={cx(message, overCard)}>{t('grids.games.intro')}</p>}
+        ) : games.loading || games.failed ? (
+          <div className={games.failed ? unreachable : undefined}>
+            <p role="status" className={games.failed ? cx(message, overCard) : srOnly}>{t(games.failed ? 'home.games.unreachable' : 'v2.grilles.plusieurs.loading')}</p>
+            {games.failed ? <RetryButton onRetry={games.retry} heading={title} /> : <CardsLoading columns={two} />}
+          </div>
+        ) : <p className={cx(message, overCard)}>{t('grids.games.intro')}</p>}
       </div>
       {games.dialogs}
     </SkyPage>

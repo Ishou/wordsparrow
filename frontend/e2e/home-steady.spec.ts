@@ -2,21 +2,23 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { PERSONAS } from '../personas/personas';
-import { answerWith, PLAYER, signedIn } from './lib/api';
+import { answerNow, answerWith, PLAYER, signedIn } from './lib/api';
 import { settled } from './lib/play';
 
 const GAMES = PERSONAS.subscriber.games!;
 const LATE = 1500;
 
 /** Every link and button that changed place once it was on screen, until the games are in. */
-async function movedWhileLoading(page: Page): Promise<ReadonlyArray<string>> {
+async function movedWhileLoading(page: Page, meanwhile?: () => Promise<void>): Promise<ReadonlyArray<string>> {
   await page.addInitScript(() => {
     const first = new Map<Element, { readonly top: number; readonly left: number; readonly right: number }>();
     const moved = new Set<string>();
     Object.assign(window, { __moved: moved, __watched: first });
     const look = () => {
+      // A fake clock runs frames before the styles are in, when nothing is painted yet.
+      const styled = [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].every(({ sheet }) => sheet);
       // Until its font is in, the text is laid out but not painted.
-      if (document.querySelector('main h2') && document.fonts.check('16px "Nunito Variable"')) {
+      if (styled && document.querySelector('main h2') && document.fonts.check('16px "Nunito Variable"')) {
         for (const el of document.querySelectorAll('main a[href], main button')) {
           const { top, left, right, width } = el.getBoundingClientRect();
           if (width === 0 || top >= innerHeight) continue;
@@ -34,6 +36,7 @@ async function movedWhileLoading(page: Page): Promise<ReadonlyArray<string>> {
   await expect(page.getByRole('heading', { name: 'Cette semaine' })).toBeVisible();
   await settled(page);
   await expect(page.getByRole('heading', { name: 'Tes parties' })).toBeVisible();
+  await meanwhile?.();
   await expect(page.locator('main a[href^="/lobby/"], main button:has-text("Partie")').first()).toBeAttached();
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   await settled(page);
@@ -62,6 +65,47 @@ for (const [device, viewport] of Object.entries({ phone: { width: 390, height: 8
     });
   });
 }
+
+test('the games come back by themselves after the server was away, and move nothing', async ({ page }) => {
+  const path = '/v1/users/me/lobbies';
+  await page.setViewportSize({ width: 390, height: 1400 });
+  await page.clock.install();
+  await page.addInitScript(([name, kept]) => {
+    localStorage.setItem('wordsparrow.signedInAs', name);
+    localStorage.setItem('wordsparrow.home', JSON.stringify({ games: kept }));
+  }, [PLAYER.displayName, { width: 390, rows: [60, 60], seeAll: true }] as const);
+  await answerWith(page, [...signedIn(), { path, status: 503 }]);
+  const message = page.getByText('Impossible de charger tes parties.');
+  expect(await movedWhileLoading(page, async () => {
+    await expect(page.getByText('Chargement des parties')).toBeVisible();
+    await expect(message).toBeHidden();
+    await page.clock.fastForward(46_000);
+    await expect(message).toBeVisible();
+    await page.getByRole('button', { name: 'Réessayer' }).focus();
+    await answerNow(page, [{ path, body: GAMES }]);
+    await page.clock.fastForward(46_000);
+    await expect(message).toBeHidden();
+    await expect(page.getByRole('heading', { name: 'Tes parties' })).toBeFocused();
+  })).toEqual([]);
+});
+
+test('the page of all games says that they could not be loaded, and shows them once they can be', async ({ page }) => {
+  const path = '/v1/users/me/lobbies';
+  await page.clock.install();
+  await answerWith(page, [...signedIn(), { path, status: 503 }]);
+  // The prerendered page already shows its title and its placeholder; the wait only starts with the app.
+  const asked = page.waitForRequest((request) => request.url().endsWith(path));
+  await page.goto('/grilles/multijoueur');
+  await asked;
+  await expect(page.getByText('Chargement des parties')).toBeVisible();
+  await page.clock.fastForward(46_000);
+  await expect(page.getByText('Impossible de charger tes parties.')).toBeVisible();
+  await page.getByRole('button', { name: 'Réessayer' }).click();
+  await expect(page.getByRole('heading', { name: 'Tes parties' })).toBeFocused();
+  await answerNow(page, [{ path, body: GAMES }]);
+  await page.clock.fastForward(46_000);
+  await expect(page.locator('main a[href^="/lobby/"]').first()).toBeVisible();
+});
 
 for (const width of [390, 1280]) test(`the ways to play hold in their cards when the text is twice as big, ${width} px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
