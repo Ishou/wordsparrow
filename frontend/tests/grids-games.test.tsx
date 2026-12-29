@@ -118,12 +118,19 @@ describe('GameRow', () => {
 });
 
 describe('GameActions', () => {
+  // The menu and the question take the focus one frame after they open; answered sooner, as no player can, they do not give it back.
   async function choose(name: string) {
     fireEvent.click(await screen.findByRole('button', { name: 'Avec Léa : inviter ou quitter' }));
     const item = await screen.findByRole('menuitem', { name });
+    await waitFor(() => expect(screen.getByRole('menu')).toHaveFocus());
     fireEvent.pointerDown(item);
     await waitFor(() => expect(item).toHaveAttribute('data-highlighted'));
     fireEvent.click(item);
+  }
+  async function question() {
+    const dialog = await screen.findByRole('alertdialog');
+    await waitFor(() => expect(dialog).toHaveFocus());
+    return dialog;
   }
   const actions = (over: Partial<LobbySummary> = {}, onLeave = vi.fn(async () => {})) => {
     const shown = show(<GameActions game={game(over)} name="Avec Léa" onLeave={onLeave} />);
@@ -180,7 +187,7 @@ describe('GameActions', () => {
     }
     show(<Games />);
     await choose('Quitter');
-    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Quitter' }));
+    fireEvent.click(within(await question()).getByRole('button', { name: 'Quitter' }));
     await act(() => new Promise((resolve) => setTimeout(resolve, wait)));
     act(() => read());
     await waitFor(() => expect(screen.getByRole('main')).toHaveFocus());
@@ -189,11 +196,10 @@ describe('GameActions', () => {
   it('gives the focus back to the button when a game still there is kept after all', async () => {
     actions();
     await choose('Quitter');
-    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Quitter' }));
+    fireEvent.click(within(await question()).getByRole('button', { name: 'Quitter' }));
     await waitFor(() => expect(screen.getByRole('main')).toHaveFocus());
     await choose('Quitter');
-    const dialog = await screen.findByRole('alertdialog');
-    await waitFor(() => expect(dialog).toHaveFocus());
+    const dialog = await question();
     fireEvent.keyDown(dialog, { key: 'Escape' });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Avec Léa : inviter ou quitter' })).toHaveFocus());
   });
