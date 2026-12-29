@@ -1,6 +1,7 @@
 import { applyThemePreference, loadThemePreference, refreshThemeOnReturn, saveThemePreference } from '@/infrastructure/session/localStorageTheme';
 import type { ThemeStore } from '@/application/session/ThemeStore';
 import { loadSoundEnabled, saveSoundEnabled } from '@/infrastructure/session/localStorageSound';
+import { createVibration } from '@/infrastructure/session/localStorageVibration';
 import { loadSkipFilled, saveSkipFilled } from '@/infrastructure/session/localStorageSkipFilled';
 import { clearKeptHome, localStorageHome } from '@/infrastructure/session/localStorageHome';
 import { localStorageSignIn } from '@/infrastructure/session/localStorageSignIn';
@@ -331,7 +332,7 @@ enableMocks()
         tracker.trackEvent(category, action, name, value);
       },
     };
-    const baseContext = { authClient, getPseudonym, surveyClient, correctionClient, surveyAnonStore: surveyAnonRatedStore, analytics, progressSyncService, homeMemory: localStorageHome, billingClient, themeStore, soundStore, skipFilledStore, soundPlayer };
+    const baseContext = { authClient, getPseudonym, surveyClient, correctionClient, surveyAnonStore: surveyAnonRatedStore, analytics, progressSyncService, homeMemory: localStorageHome, billingClient, themeStore, soundStore, skipFilledStore, vibration: createVibration(), soundPlayer };
     const context = multiplayer
       ? (() => {
           const gameApiBaseUrl = import.meta.env.VITE_GAME_API_BASE_URL;

@@ -15,6 +15,7 @@ import type { TourSeenStore } from '@/application/tour/TourSeenStore';
 import type { HomeMemory } from '@/application/session/HomeMemory';
 import type { ThemeStore } from '@/application/session/ThemeStore';
 import type { SoundStore } from '@/application/session/SoundStore';
+import type { Vibration } from '@/application/session/Vibration';
 import type { SkipFilledStore } from '@/application/session/SkipFilledStore';
 import type { SoundPlayer } from '@/application/session/SoundPlayer';
 import type { Pseudonym, SessionId } from '@/domain/game';
@@ -65,6 +66,8 @@ export interface AppRouterContext {
   readonly soundStore?: SoundStore;
   // Skip-filled-cells preference port; optional so route-level Vitest fixtures can omit it.
   readonly skipFilledStore?: SkipFilledStore;
+  // Vibration port; absent where nothing can vibrate.
+  readonly vibration?: Vibration;
   // Grid sound-effects player port; optional so route-level Vitest fixtures can omit it.
   readonly soundPlayer?: SoundPlayer;
   // Phase 5 — identity-api adapter + a thin getter over the anon

@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from 'react';
 import { css, cx } from 'styled-system/css';
+import type { Vibration } from '@/application/session/Vibration';
 import type { Cell as DomainCell, Position, Puzzle } from '@/domain';
 import { Cell, DefCell, type AnswerDirection, type CellState } from '@/design-system';
 import { ms } from '@/ui/lib/motion';
@@ -205,8 +206,9 @@ export interface PuzzleBoardProps {
   readonly onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void;
   // Guards against celebrating async-restored cells on mount (solo resume); omit to always celebrate.
   readonly celebrateGuard?: () => boolean;
-  // Coop: the locked cells this player completed, the only ones to vibrate; omit when every word is the player's own.
+  // Coop: the locked cells this player completed, the only ones that vibrate; omit when every word is the player's own.
   readonly ownLocks?: ReadonlySet<string>;
+  readonly vibration?: Vibration;
   // Called once a confirmed word has had its moment.
   readonly onBeatComplete?: () => void;
   // Overlay rendered over the board grid inside the same pan/zoom stage (coop presence).
@@ -234,6 +236,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     onViewChange,
     onKeyDown,
     celebrateGuard,
+    vibration,
     ownLocks,
     onBeatComplete,
     overlay,
@@ -291,7 +294,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     if (!checking.current && own.size < added.size) found(new Set([...added].filter((k) => !own.has(k))), validatedPositions, false);
     const two = !checking.current && mine && found(own, validatedPositions, true);
     if (mine) stay.current.until = performance.now() + ms('eclosion');
-    if (mine) navigator.vibrate?.(two ? [14, 50, 14] : 14);
+    if (mine) vibration?.buzz(two ? 'words' : 'word');
   };
   // Before the paint, or a solved cell would show its new colour for a frame, then lose it.
   useLayoutEffect(() => {
@@ -398,13 +401,14 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
       wrote: (...cell) => {
         wrote.current = true;
         moveLetter(...cell);
+        vibration?.buzz('key');
       },
       place: () => boardRef.current?.getBoundingClientRect(),
       checked: () => { checking.current = true; },
       leaned,
       received,
     }),
-    [moveLetter, leaned, received],
+    [moveLetter, leaned, received, vibration],
   );
 
   return (

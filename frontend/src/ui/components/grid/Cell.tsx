@@ -145,10 +145,7 @@ const letterCellPlayerWord = css({
 // matching `--player-on` shade for AA contrast at the recipe's 16 %
 // lightness floor.
 //
-// `data-typing="true"` opts into the keystroke-pulse animation defined in
-// `index.css` (`wordsparrow-badge-pulse`). The Grid sets it when the
-// peer is actively receiving keystrokes; absent or false, the badge is
-// static. The keyframe is reduced-motion-aware.
+// `data-typing="true"` marks a peer who is writing.
 const playerBadge = css({
   position: 'absolute',
   top: '3px',
@@ -166,9 +163,6 @@ const playerBadge = css({
   zIndex: 5,
   pointerEvents: 'none',
   userSelect: 'none',
-  '&[data-typing="true"]': {
-    animation: 'wordsparrow-badge-pulse 1.4s ease-in-out infinite',
-  },
 });
 // Validated cell — locked, sage-on-sage. Spec §6: bg `primary.800`
 // (`successBg`), letter `primary.500` (`accent`). The `successBg`
@@ -192,15 +186,12 @@ const letterCellValidated = css({
     },
   },
 });
-// Error cell — wrong letter detected by `Vérifier`. The brief says shake
-// 200 ms then revert to filled, with a 1.5 px error-coloured inset ring
-// during the shake. Letter colour also flips to error so colour is one
-// of two signals (the second being the shake itself, per §8).
+// Error cell — wrong letter detected by `Vérifier`. The letter
+// and a 1.5 px inset ring take the error colour.
 const letterCellError = css({
   '& input': {
     color: 'errorText',
     boxShadow: 'inset 0 0 0 1.5px token(colors.error)',
-    animation: 'wordsparrow-cell-shake 200ms ease-out',
   },
 });
 const blockCell = css({ bg: 'surfaceMuted' });

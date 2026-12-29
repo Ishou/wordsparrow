@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import type { Vibration } from '@/application/session/Vibration';
 import type { Position } from '@/domain';
 import { ms, play, type Frame } from '@/ui/lib/motion';
 
@@ -27,7 +28,7 @@ export function overBoard(picture: DOMRect, view: { readonly y: number; readonly
 }
 
 /** Plays once, over what the grid was, when it has just been finished; any press or key shows the end at once. */
-export function useFinale(screen: RefObject<HTMLElement | null>, finish: Finish | undefined) {
+export function useFinale(screen: RefObject<HTMLElement | null>, finish: Finish | undefined, vibration: Vibration | undefined) {
   const finishRef = useRef(finish);
   const running = useRef<Animation[]>([]);
   const skipped = useRef(false);
@@ -63,8 +64,8 @@ export function useFinale(screen: RefObject<HTMLElement | null>, finish: Finish 
 
   // After the board, whose own answer to the last letter it takes the place of.
   useEffect(() => {
-    if (finishRef.current) navigator.vibrate?.([18, 70, 18, 70, 40]);
-  }, []);
+    if (finishRef.current) vibration?.buzz('grid');
+  }, [vibration]);
 
   const skip = (): boolean => {
     const left = running.current.filter((a) => a.playState !== 'finished');

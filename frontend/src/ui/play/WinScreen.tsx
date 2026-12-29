@@ -4,6 +4,7 @@ import { ShareNetwork } from '@phosphor-icons/react';
 import { Link } from '@tanstack/react-router';
 import { css, cx } from 'styled-system/css';
 import type { PuzzleRepository } from '@/application';
+import type { Vibration } from '@/application/session/Vibration';
 import type { SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
 import { Skeleton } from '@/design-system';
 import type { Puzzle } from '@/domain';
@@ -37,6 +38,7 @@ export interface WinScreenProps {
   readonly seconds: number;
   /** Set when the grid was finished just now, rather than opened again. */
   readonly finish?: Finish;
+  readonly vibration?: Vibration;
   readonly puzzleRepository: PuzzleRepository;
   readonly soloEntriesStore: SoloEntriesStore;
   readonly onReplay: () => void;
@@ -96,10 +98,10 @@ function DailyWin(props: WinScreenProps) {
   );
 }
 
-function Win({ puzzle, seconds, finish, soloEntriesStore, onReplay, onDismiss, day, children }: WinScreenProps & { readonly day: ReactNode; readonly children: ReactNode }) {
+function Win({ puzzle, seconds, finish, vibration, soloEntriesStore, onReplay, onDismiss, day, children }: WinScreenProps & { readonly day: ReactNode; readonly children: ReactNode }) {
   const time = seconds > 0 ? playTime(seconds) : null;
   const dialog = useRef<HTMLDivElement>(null);
-  const finale = useFinale(dialog, finish);
+  const finale = useFinale(dialog, finish, vibration);
   const [letters] = useState(() => soloEntriesStore.load(puzzle.id));
   return (
     <Dialog.Root open modal closeOnInteractOutside={false} initialFocusEl={() => dialog.current} onOpenChange={({ open }) => { if (!open) onDismiss(); }}>

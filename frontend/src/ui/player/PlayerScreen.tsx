@@ -18,6 +18,7 @@ import { PseudonymCard } from './PseudonymCard';
 import { PlayerStats } from './PlayerStats';
 import { cardTitle, settingsCard, SettingsRow } from './SettingsRow';
 import { SwitchRow } from './SwitchRow';
+import { VibrationRow } from './VibrationRow';
 import { useSignOut } from './useSignOut';
 
 const page = css({ display: 'flex', flexDirection: 'column', gap: '18px', lg: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', columnGap: '28px', rowGap: '20px', alignItems: 'start' } });
@@ -42,7 +43,7 @@ export function PlayerScreen() {
   const subscribed = useSubscriber();
   const signOut = useSignOut();
   const { canInstall, promptInstall } = useInstallPrompt();
-  const { authClient, themeStore, soundStore, skipFilledStore, puzzleRepository, soloEntriesStore, customPuzzles, progressSyncService } = useRouteContext({ from: '__root__' });
+  const { authClient, themeStore, soundStore, skipFilledStore, vibration, puzzleRepository, soloEntriesStore, customPuzzles, progressSyncService } = useRouteContext({ from: '__root__' });
   const rename = authClient && (async (pseudonym: string) => {
     await authClient.updateMe(pseudonym);
     await refresh();
@@ -75,6 +76,7 @@ export function PlayerScreen() {
             <div className={settingsCard}>
               {themeStore ? <Ambience themeStore={themeStore} /> : null}
               {soundStore ? <SwitchRow icon={SpeakerHigh} tone="ciel" store={soundStore} label={t('v2.reglages.sound.label')} /> : null}
+              {vibration ? <VibrationRow vibration={vibration} /> : null}
               {skipFilledStore ? <SwitchRow icon={SkipForward} tone="vert" store={skipFilledStore} label={t('v2.reglages.grid.skipFilled.label')} sub={t('v2.reglages.grid.skipFilled.sub')} /> : null}
             </div>
           </section>
