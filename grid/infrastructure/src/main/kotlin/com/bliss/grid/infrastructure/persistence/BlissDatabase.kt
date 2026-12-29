@@ -80,6 +80,8 @@ class BlissDatabase(
                 if (password != null) this.password = password
                 maximumPoolSize = maxPoolSize
                 poolName = this@BlissDatabase.poolName
+                // Its detail quotes the row, and a player's words never reach a log (ADR-0132 §5).
+                addDataSourceProperty("logServerErrorDetail", "false")
             }
         log.info("database_pool_configured pool={} max_pool_size={}", poolName, maxPoolSize)
         return HikariDataSource(config)

@@ -161,14 +161,22 @@ class PostgresAuthoredPuzzleRepository(
                 ownerId = getObject("owner_id", UUID::class.java),
                 authorName = getString("author_name"),
                 entries = entries(),
-                grid = PAYLOAD_JSON.decodeFromString(PuzzlePayload.serializer(), payload).toGrid(),
+                grid = stored { PAYLOAD_JSON.decodeFromString(PuzzlePayload.serializer(), payload).toGrid() },
                 createdAt = getTimestamp("created_at").toInstant(),
             ),
         )
     }
 
     private fun ResultSet.entries(): List<AuthoredEntry> =
-        Json.decodeFromString(ENTRIES, getString("entries")).map { AuthoredEntry(it.word, it.clue) }
+        stored { Json.decodeFromString(ENTRIES, getString("entries")) }.map { AuthoredEntry(it.word, it.clue) }
+
+    /** The errors of the decoder and of the domain quote what they read, and an author's words never reach a log (ADR-0132 §5). */
+    private inline fun <T> stored(decode: () -> T): T =
+        try {
+            decode()
+        } catch (_: IllegalArgumentException) {
+            error("a stored authored puzzle is unreadable")
+        }
 
     @Serializable
     private data class SerializedEntry(
