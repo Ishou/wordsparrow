@@ -69,13 +69,15 @@ export interface PlayScreenProps {
   readonly analytics?: AnalyticsPort;
   readonly progressSyncService?: ProgressSyncService;
   readonly authClient?: AuthClient;
+  /** Set on a grid another player made. */
+  readonly onReportGrid?: () => void;
 }
 
-export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzleRepository, customPuzzles, soundPlayer, soundStore, skipFilledStore, vibration, surveyClient, reportSurface = 'daily', analytics, progressSyncService, authClient }: PlayScreenProps) {
+export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzleRepository, customPuzzles, soundPlayer, soundStore, skipFilledStore, vibration, surveyClient, reportSurface = 'daily', analytics, progressSyncService, authClient, onReportGrid }: PlayScreenProps) {
   const [winDismissed, setWinDismissed] = useState(false);
   const goBack = useGoBack();
   // Read once: midnight must not rename an open grid.
-  const [title] = useState(() => (puzzle.custom ? `${puzzle.width} × ${puzzle.height}` : dayTitle(date ?? isoUtcDate(new Date()))));
+  const [title] = useState(() => (puzzle.authored ? t('authored.play.title', { author: puzzle.authored.authorName }) : puzzle.custom ? `${puzzle.width} × ${puzzle.height}` : dayTitle(date ?? isoUtcDate(new Date()))));
   const boardRef = useRef<PuzzleBoardHandle>(null);
   const touchPrimary = useTouchPrimary();
   // Pre-emptive blur on hide so reopening the PWA doesn't re-pop the OS keyboard (inputMode="none" is ignored on resume).
@@ -427,7 +429,9 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
       time={<PlayClockLabel clock={clock} />}
       onBack={goBack}
       soundStore={soundStore}
-      report={{ client: surveyClient, surface: reportSurface, puzzleId: puzzle.id }}
+      // What a player wrote never reaches the survey (ADR-0132).
+      report={{ client: puzzle.authored ? undefined : surveyClient, surface: reportSurface, puzzleId: puzzle.id }}
+      onReportGrid={onReportGrid}
       clue={displayClue ? clueCard(displayClue, nav, () => stepClue(-1), () => stepClue(1)) : undefined}
       assist={assist}
       zoom={view.single ? undefined : { whole: view.whole, onToggle: () => boardRef.current?.toggleZoom() }}

@@ -143,7 +143,7 @@ export default tseslint.config(
   },
   // Sanctioned DEV-only app→module bridges (ADR-0072): gallery, /play, /home, /grids, /page, /player, /texts, /v2, and PuzzleBoard all consuming the standalone design-system.
   {
-    files: ['src/ui/routes/design-system.tsx', 'src/ui/play/**', 'src/ui/home/**', 'src/ui/grids/**', 'src/ui/page/**', 'src/ui/player/**', 'src/ui/subscription/**', 'src/ui/texts/**', 'src/ui/v2/**', 'src/ui/components/grid/PuzzleBoard.tsx'],
+    files: ['src/ui/routes/design-system.tsx', 'src/ui/play/**', 'src/ui/home/**', 'src/ui/authored/**', 'src/ui/grids/**', 'src/ui/page/**', 'src/ui/player/**', 'src/ui/subscription/**', 'src/ui/texts/**', 'src/ui/v2/**', 'src/ui/components/grid/PuzzleBoard.tsx'],
     rules: { 'boundaries/dependencies': 'off' },
   },
   // UI layer must not render raw Error.message — use messageForApiError() or route-level typed-error mapping.
