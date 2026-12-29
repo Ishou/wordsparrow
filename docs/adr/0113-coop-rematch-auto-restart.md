@@ -193,3 +193,6 @@ Each step is well under the ADR-0001 400-line cap.
   same-room rematch sidesteps both (no new lobby, no `OwnedGameModal`).
 - **ADR-0084** — the lock-based completion signal that makes `COMPLETED`
   reachable and drives the win screen.
+- **ADR-0133** — amends the automatic start for races: the 10 seconds
+  begin once nobody present is still playing, with two players present. Shared
+  games keep the rule above.

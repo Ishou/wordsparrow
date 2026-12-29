@@ -165,3 +165,6 @@ idiomatic, lower-churn choice.
 - **ADR-0049** — NATS transport considered and rejected here.
 - **ADR-0018** — the multiplayer/co-op context this restores.
 - **ADR-0009** — secrets injected at runtime as k8s Secrets.
+- **ADR-0133** — amends the broadcast for races: `wordLocked` goes to the player
+  concerned only, and each player has their own locked cells. Validation itself is
+  unchanged.

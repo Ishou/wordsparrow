@@ -254,3 +254,10 @@ Refines §6's frontend UX after the guest-claim guard work (PR #1478).
   *and* empty**, so a solo owner who relinquishes leaves an empty ownerless
   lobby that the destroy rule reaps — nobody is stranded either way. The original
   gate was therefore an unnecessary restriction.
+
+### 2026-12-29 — a won race can be claimed
+
+In a race (ADR-0133), `COMPLETED` means that someone has won, and others may still
+be playing. An ownerless race can therefore be claimed when it is won too, under
+the same conditions: a seat in the lobby, an account, the quota. Shared games keep
+the rule of §2.
