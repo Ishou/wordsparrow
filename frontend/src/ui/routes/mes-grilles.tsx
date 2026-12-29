@@ -38,9 +38,9 @@ export const MadeGridRoute = createRoute({
   gcTime: 0,
   loader: ({ context: { authoredPuzzles }, params: { puzzleId } }) => takeOver(puzzleId) ?? load(authoredPuzzles!, puzzleId),
   component: function MadeGrid() {
-    const { authoredPuzzles, analytics } = MadeGridRoute.useRouteContext();
+    const { authoredPuzzles, authoredDrafts, authClient, analytics } = MadeGridRoute.useRouteContext();
     const { puzzle, entries } = MadeGridRoute.useLoaderData();
-    return <MadeGridScreen key={puzzle.id} puzzle={puzzle} entries={entries} authoredPuzzles={authoredPuzzles} analytics={analytics} />;
+    return <MadeGridScreen key={puzzle.id} puzzle={puzzle} entries={entries} authoredPuzzles={authoredPuzzles} authoredDrafts={authoredDrafts} authClient={authClient} analytics={analytics} />;
   },
   pendingComponent: () => <WaitingScreen title={t('authored.made.opening')} />,
   pendingMs: 0,
