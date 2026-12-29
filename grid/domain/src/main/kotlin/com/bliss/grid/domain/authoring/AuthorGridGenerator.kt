@@ -14,12 +14,12 @@ import com.bliss.grid.domain.model.WordClue
 import kotlin.random.Random
 
 sealed interface AuthorGridResult {
-    /** Every entry is in [grid], with its own clue; the grid has the smallest size that held them. */
+    /** Every entry is in [grid], with its own clue; it has the smallest size found to hold them in its share of the time. */
     data class Built(
         val grid: Grid,
     ) : AuthorGridResult
 
-    /** No size held every entry. Without [leftOut], never empty, the others held, or time ran out while still looking. */
+    /** No size held every entry. [leftOut], never empty, is a suggestion: without it the others held, or no try was left to tell. */
     data class DoesNotFit(
         val leftOut: List<AuthorEntry>,
     ) : AuthorGridResult
@@ -49,7 +49,7 @@ class AuthorGridGenerator(
         }
     }
 
-    /** The same [seed] gives the same result as long as the work ends before [budgetMs], a hard limit on the whole call. */
+    /** Stops at [budgetMs], but for the first reading of the lexicon. The same [seed] gives the same result unless time cuts a size short. */
     fun generate(
         entries: AuthorEntries,
         seed: Long,

@@ -88,14 +88,15 @@ class AuthorGridGeneratorTest {
     }
 
     @Test
-    fun `a list that cannot fit names words to leave out, without trying the full list`() {
+    fun `a list with too many letters loses enough words, even when no time is left to try`() {
         val entries = entriesOf(*Array(12) { "RESTAIT".repeat(2).drop(it % 2).take(12) + "ARSTEI"[it / 2] })
-        val result = AuthorGridGenerator(repository, TickingClock(20_000_000)).generate(entries, 1)
-        assertThat(result).isInstanceOf<AuthorGridResult.DoesNotFit>()
-        val leftOut = (result as AuthorGridResult.DoesNotFit).leftOut
-        // Twelve words of thirteen letters: at most seven of them stay under the letters of the widest grid.
-        assertThat(leftOut.size).isGreaterThan(4)
-        assertThat(entries.entries.filter { it in leftOut }).isEqualTo(leftOut)
+        for (budgetMs in listOf(0L, 20_000L)) {
+            val result = AuthorGridGenerator(repository, TickingClock(20_000_000)).generate(entries, 1, budgetMs)
+            val leftOut = (result as AuthorGridResult.DoesNotFit).leftOut
+            // Twelve words of thirteen letters: at most seven of them stay under the letters of the widest grid.
+            assertThat(leftOut.size).isGreaterThan(4)
+            assertThat(entries.entries.filter { it in leftOut }).isEqualTo(leftOut)
+        }
     }
 
     @Test
@@ -110,6 +111,26 @@ class AuthorGridGeneratorTest {
         val result = AuthorGridGenerator(repository, clock).generate(entriesOf("Wwwwww", "Risette", "Satire"), 1, budgetMs = 2_000)
         assertThat((result as AuthorGridResult.DoesNotFit).leftOut).isNotEmpty()
         assertThat(clock.now).isLessThan(2_600_000_000)
+    }
+
+    @Test
+    fun `clue cells the grid can do without go`() {
+        val grid = built(few, seed = 1)
+        val letters =
+            grid.placements
+                .flatMap { it.letterPositions() }
+                .map { it.first }
+                .toSet()
+        // The first fill has 23 of them.
+        assertThat(grid.width * grid.height - letters.size).isLessThan(19)
+    }
+
+    @Test
+    fun `improving a grid stops at the budget too`() {
+        val clock = TickingClock(tickNs = 3_000_000)
+        val result = AuthorGridGenerator(repository, clock).generate(few, 1, budgetMs = 2_000)
+        assertThat(result).isInstanceOf(AuthorGridResult.Built::class)
+        assertThat(clock.now).isLessThan(2_000_000_000)
     }
 
     @Test
