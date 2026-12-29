@@ -76,7 +76,7 @@ empty `MATOMO_URL`, because a server cannot see that a player objects (ADR-0131 
 `custom` is a grid a subscriber started at their own size (ADR-0128).
 
 Properties are sent as the Matomo event name, `key=value` pairs joined by
-`;`. Multiplayer starts and finishes are the server's `game:` events.
+`;`. Multiplayer starts and finishes are not counted for now.
 Reloading the payment return page repeats `subscribed`, so read it as unique
 visits; the billing database stays the reference for subscriber counts.
 
