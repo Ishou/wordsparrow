@@ -317,6 +317,12 @@ interface PuzzleProvider {
     ): GamePuzzle
 }
 
+/** [PuzzleProvider.fetch] has no puzzle to give. */
+open class PuzzleFetchException(
+    message: String,
+    cause: Throwable? = null,
+) : RuntimeException(message, cause)
+
 /** Testable time. `SystemClock` lives in infrastructure (Wave D). */
 interface Clock {
     fun now(): Instant

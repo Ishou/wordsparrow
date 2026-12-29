@@ -11,6 +11,7 @@ import com.bliss.game.api.dto.ServerToClientFrame
 import com.bliss.game.application.auth.CookieVerifier
 import com.bliss.game.application.ports.LobbyEvent
 import com.bliss.game.application.ports.LobbyRepository
+import com.bliss.game.application.ports.PuzzleFetchException
 import com.bliss.game.application.usecases.PresenceAggregator
 import com.bliss.game.application.usecases.SessionSecrets
 import com.bliss.game.application.usecases.UseCaseError
@@ -36,7 +37,7 @@ import io.ktor.websocket.readText
 import io.ktor.websocket.send
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
@@ -286,8 +287,10 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
                     sendNotJoined()
                     return memberSessionId
                 }
-            dispatch(lobbyId, sessionManager, races.rooms) {
-                useCases.startGame(lobbyId, SessionId(sid), verifiedUserId)
+            orNoGrid {
+                dispatch(lobbyId, sessionManager, races.rooms) {
+                    useCases.startGame(lobbyId, SessionId(sid), verifiedUserId)
+                }
             }
             memberSessionId
         }
@@ -356,8 +359,10 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
                     sendNotJoined()
                     return memberSessionId
                 }
-            dispatch(lobbyId, sessionManager, races.rooms) {
-                useCases.rematch(lobbyId, SessionId(sid), userId = verifiedUserId)
+            orNoGrid {
+                dispatch(lobbyId, sessionManager, races.rooms) {
+                    useCases.rematch(lobbyId, SessionId(sid), userId = verifiedUserId)
+                }
             }
             memberSessionId
         }
@@ -474,6 +479,15 @@ private fun SessionManager.racerOn(
     lobbyId: LobbyId,
     session: DefaultWebSocketServerSession,
 ): LiveRaces.Racer? = recipientOf(lobbyId, session)?.let { LiveRaces.Racer(lobbyId, it.sessionId, it.playerId, it.proved) }
+
+/** The grid is fetched before the lobby changes, so a [start] without one leaves the lobby as it was. */
+private suspend fun DefaultWebSocketServerSession.orNoGrid(start: suspend () -> Unit) =
+    try {
+        start()
+    } catch (cause: PuzzleFetchException) {
+        log.warn("lobby.start_without_grid cause={}", cause.javaClass.name)
+        sendError("Grille indisponible", "La grille n’a pas pu être préparée. Réessaie dans un instant.", status = 503)
+    }
 
 private suspend fun <T> DefaultWebSocketServerSession.dispatch(
     lobbyId: LobbyId,
@@ -641,7 +655,13 @@ private fun scheduleRematch(
 ) {
     backgroundScope.launch {
         if (rematchDelay > Duration.ZERO) delay(rematchDelay)
-        val outcome = useCases.rematch(lobbyId, ownerSessionId, completedAt, ownerUserId)
+        val outcome =
+            try {
+                useCases.rematch(lobbyId, ownerSessionId, completedAt, ownerUserId)
+            } catch (cause: PuzzleFetchException) {
+                log.warn("lobby.auto_restart_without_grid lobbyId={} cause={}", lobbyId.value, cause.javaClass.name)
+                return@launch
+            }
         if (outcome is UseCaseOutcome.Success) {
             sessionManager.publish(lobbyId, outcome.result.events)
         }
@@ -650,12 +670,5 @@ private fun scheduleRematch(
 
 private fun encode(frame: ServerToClientFrame): String = ROUTE_JSON.encodeToString(ServerToClientFrame.serializer(), frame)
 
-/**
- * Default scope for the reconnect-grace timer. A [SupervisorJob]-style scope
- * wired in production would be cleaner, but the route is wired once at
- * module install and never torn down inside a running JVM — so a long-lived
- * default is acceptable. Tests inject their own scope.
- */
-@OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
-private val defaultBackgroundScope: CoroutineScope =
-    CoroutineScope(GlobalScope.coroutineContext + Dispatchers.Default)
+/** For the graces and auto-restarts of every lobby: one that fails must not end the others. Tests inject their own. */
+internal val defaultBackgroundScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
