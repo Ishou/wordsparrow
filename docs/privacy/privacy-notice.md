@@ -34,6 +34,7 @@ adressée à cette adresse.
 | Mémoire courte des libellés déjà affichés (mot et libellé proposé) | Éviter de reproposer le même libellé pour le même mot d'une grille à la suivante | Jusqu'à effacement |
 | État de salon multijoueur (salons, joueurs, lettres saisies), stocké côté serveur | Synchroniser la grille en temps réel et reprendre après rechargement | Salons en attente supprimés après 30 min d'inactivité ; salons terminés conservés 7 jours ; salons en cours conservés jusqu'au départ de tous les joueurs |
 | Mesures d'audience anonymisées (Matomo auto-hébergé) | Comprendre l'usage du service pour l'améliorer | 13 mois (recommandation CNIL) |
+| Refus de la mesure d'audience (`wordsparrow.audience`) dans `localStorage`, seulement si vous l'avez coupée | Respecter votre choix | Jusqu'à ce que vous la rétablissiez ou vidiez le stockage du navigateur |
 
 La même mémoire courte est tenue de façon **globale** pour la grille du jour (un seau partagé, sans identifiant individuel) afin que les libellés varient d'un jour sur l'autre.
 
@@ -122,9 +123,9 @@ Vous disposez des droits prévus par le RGPD :
   l'effacement rompt le lien avec les visites du jour en cours. Les
   visites Matomo restent soumises à la fenêtre de conservation de
   13 mois sous forme agrégée et anonyme.
-- **Droit d'opposition** : vous pouvez désactiver la mesure d'audience
-  via le réglage `Do Not Track` de votre navigateur ; Matomo le
-  respecte automatiquement.
+- **Droit d'opposition** : l'interrupteur « Mesure d'audience » de la page
+  `/confidentialite` coupe la mesure sur cet appareil. Le signal `Do Not
+  Track` de votre navigateur la coupe aussi.
 - **Droit de réclamation** : vous pouvez saisir la CNIL (cnil.fr) si
   vous estimez que vos données ne sont pas traitées correctement.
 
@@ -214,6 +215,7 @@ WordSparrow is operated by Colin Auberger, contact: `contact@wordsparrow.io`.
 | Short-term memory of clue labels already shown (word and clue text) | Avoid repeating the same clue for the same word across consecutive grids | Until erased |
 | Multiplayer lobby state (lobbies, players, placed letters), stored server-side | Real-time grid sync and resume after reload | Lobbies still waiting for players are dropped after 30 min of inactivity; finished lobbies are kept 7 days; in-progress lobbies are kept until everyone leaves |
 | Anonymized audience metrics (self-hosted Matomo) | Understand usage to improve the service | 13 months (CNIL guidance) |
+| Objection to the audience measurement (`wordsparrow.audience`) in `localStorage`, only if you turned it off | Respect your choice | Until you turn it back on or clear the browser storage |
 
 The same short-term memory is also kept **globally** for the daily puzzle (one shared bucket, no individual identifier) so that clue labels vary day over day.
 
@@ -290,8 +292,9 @@ GDPR rights:
   fresh local session id after the call breaks linkage with same-day
   visits. Matomo data remains under the 13-month retention window in
   aggregate, anonymous form.
-- **Opt-out**: enable your browser's `Do Not Track` setting; Matomo
-  honours it automatically.
+- **Opt-out**: the "Mesure d'audience" switch on the `/confidentialite` page
+  stops the measurement on this device. Your browser's `Do Not Track` signal
+  stops it too.
 - **Complaints**: you may file a complaint with the CNIL (cnil.fr) if
   you believe your data is mishandled.
 

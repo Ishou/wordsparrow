@@ -1,7 +1,7 @@
 import { HeadContent, Outlet, createRootRouteWithContext } from '@tanstack/react-router';
 import { css } from 'styled-system/css';
 import type { CustomPuzzles, PuzzleRepository, PuzzleSolver, WordsRepository } from '@/application';
-import type { AnalyticsPort } from '@/application/analytics';
+import type { AnalyticsPort, AudienceChoice } from '@/application/analytics';
 import type { AuthClient } from '@/application/auth';
 import type { BillingClient } from '@/application/billing';
 import type { GameClient, LobbyClient } from '@/application/game';
@@ -94,6 +94,8 @@ export interface AppRouterContext {
   readonly surveyAnonStore?: SurveyAnonStore;
   // Analytics port (ADR-0025). Optional; defaults to a no-op in tests.
   readonly analytics?: AnalyticsPort;
+  // Objection to the audience measurement (ADR-0131); optional so Vitest fixtures can omit it.
+  readonly audienceChoice?: AudienceChoice;
   // Billing-api adapter (ADR-0078). Optional so route-level Vitest fixtures can omit it.
   readonly billingClient?: BillingClient;
   // ADR-0027: per-tab one-shot stash that the `/join/$code` route and
