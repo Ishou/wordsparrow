@@ -3,7 +3,7 @@ import { backdrop, farAway } from './homeStyles';
 import { nightOnly, SkyBody } from './SkyBody';
 
 const far = css({ position: 'absolute', insetInline: 0, top: 'calc(env(safe-area-inset-top) + 66px)', height: '330px', pointerEvents: 'none' });
-const body = css({ position: 'absolute', top: '65px', right: '11px', width: '130px', height: '130px', lg: { top: '82px', right: 'calc(50% - 448px)', width: '176px', height: '176px' } });
+const body = css({ position: 'absolute', top: '65px', right: '11px', width: '130px', height: '130px', 'html[data-arrival] &': { animation: 'wsBodyIn token(durations.eclosion) token(easings.arrive) calc(0ms - var(--arrived-for, 0ms)) backwards' }, _motionReduce: { animation: 'none!' }, lg: { top: '82px', right: 'calc(50% - 448px)', width: '176px', height: '176px' } });
 const onPhone = css({ lg: { display: 'none' } });
 const onWide = css({ display: 'none', lg: { display: 'block' } });
 const starfield = css({ position: 'absolute', inset: 0, width: '100%', height: '100%' });

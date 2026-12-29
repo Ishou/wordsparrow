@@ -33,7 +33,6 @@ describe.skipIf(!existsSync(join(DIST, '404.html')))('recovery from missing asse
 
   async function newContext(options: Parameters<Browser['newContext']>[0]) {
     context = await browser.newContext(options);
-    await context.route((url) => url.origin !== origin, (route) => route.abort());
     page = await context.newPage();
   }
 
@@ -52,7 +51,8 @@ describe.skipIf(!existsSync(join(DIST, '404.html')))('recovery from missing asse
     });
     await new Promise<void>((done) => { server.listen(0, '127.0.0.1', done); });
     origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    browser = await chromium.launch();
+    // No other host answers. A route would do it too, but fails when a page goes away while it is asked.
+    browser = await chromium.launch({ args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] });
   }, 30_000);
 
   afterAll(async () => {
