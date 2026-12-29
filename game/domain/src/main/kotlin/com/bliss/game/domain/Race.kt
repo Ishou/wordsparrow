@@ -39,6 +39,9 @@ data class RaceStanding(
 /** What may change who is still playing. */
 enum class RaceEvent { FINISH, GIVE_UP, DEPARTURE, ABSENCE, ARRIVAL }
 
+/** Whether [ended], the puzzle of the race to end, lets the host end it: only a race already won may go unnamed. */
+fun Lobby.canEndRace(ended: UUID?): Boolean = if (ended == null) state != LobbyLifecycleState.IN_PROGRESS else ended == game?.puzzle?.id
+
 /** A lobby in race mode with the private grids of its current game (ADR-0133); every rule returns a new race, or null when it does not apply. */
 data class Race(
     val lobby: Lobby,
@@ -56,18 +59,22 @@ data class Race(
         now: Instant,
         ended: UUID? = null,
     ): Race? {
-        val named = if (ended == null) lobby.state != LobbyLifecycleState.IN_PROGRESS else ended == lobby.game?.puzzle?.id
-        val seated = lobby.players.filterKeys { it in racers }
-        if (!named || seated.size < MIN_RACERS) return null
+        if (!canStart(racers, ended)) return null
         return Race(
             lobby.copy(
                 state = LobbyLifecycleState.IN_PROGRESS,
                 game = GameSession(puzzle, emptyMap(), startedAt = now.plus(GET_READY), completedAt = null),
                 lastActivityAt = now,
             ),
-            seated.mapValues { (_, player) -> RaceGrid(player) },
+            lobby.players.filterKeys { it in racers }.mapValues { (_, player) -> RaceGrid(player) },
         )
     }
+
+    /** Whether [start] would work, to know it before asking for a puzzle. */
+    fun canStart(
+        racers: Set<PlayerId>,
+        ended: UUID?,
+    ): Boolean = lobby.canEndRace(ended) && lobby.players.keys.count { it in racers } >= MIN_RACERS
 
     /** Gives a seated player who has proved who they are their grid; nobody enters once the race is won, so there are never more racers than seats. */
     fun enter(playerId: PlayerId): Race? {
