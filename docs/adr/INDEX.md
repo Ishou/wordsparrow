@@ -402,7 +402,7 @@ ADR-0129  frontend/src/ui/lib/motion.ts                  Motion of the game (§1
 ADR-0129  frontend/src/ui/v2/multiplayer/**               What another player does (§12) shows quietly: it fades in, never rises nor vibrates, and waits while the player writes
 ADR-0129  frontend/src/ui/play/useFinale.ts              A finished grid (§12): one `fete`, once, skipped by any press or key; never for a grid opened again
 ADR-0129  frontend/src/ui/components/grid/AssistCooldown.tsx  « Vérifier » at rest (§12): a flower grows with the time left, which is also written
-ADR-0129  frontend/src/ui/play/RestTip.tsx                « Vérifier » at rest (§12) opens a tip about arrow-word clues, another one each time; no tip solves a clue of the grid
+ADR-0129  frontend/src/ui/play/RestTip.tsx                « Vérifier » at rest (§12) opens a tip about arrow-word clues, another one each time; a book, never a light bulb, and the panel names it a tip: none solves a clue of the grid
 ADR-0129  frontend/src/infrastructure/session/localStorageVibration.ts  The player chooses what vibrates (§12): nothing, what they achieve, or each key as well
 ADR-0129  frontend/src/ui/components/grid/useGridNavigation.ts  Arrow keys (§10): stop on a definition with a word left, unless the only one leaves straight ahead; pass over what is found, never a dead end
 ADR-0129  frontend/src/ui/components/grid/useGridVerification.ts  A letter « Vérifier » found wrong (§12): leaning, with a cross, until it is written again; never told by its colour alone

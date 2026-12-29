@@ -13,6 +13,7 @@ import { menuPanel } from './menuPanel';
 const over = css({ position: 'absolute', inset: 0, display: 'flex' });
 const whole = css({ flex: 1, padding: 0, border: 0, bg: 'transparent', borderRadius: '22px', cursor: 'pointer', '@media (min-width: 1024px) and (pointer: fine)': { borderRadius: '16px' } });
 const words = css({ width: 'min(300px, calc(100vw - 24px))', padding: '14px 18px 6px', fontSize: '15.5px', lineHeight: '22px', _dark: { border: '1px solid token(colors.ws.line)' }, '& h2': { margin: 0, fontSize: '16.5px', fontWeight: 'black' }, '& p': { margin: '2px 0 0' } });
+const about = css({ color: 'ws.textMuted', fontSize: '13.5px', fontWeight: 'bold', lineHeight: '18px' });
 const more = cx(textButton, focusable, css({ display: 'flex', alignItems: 'center', width: 'fit-content', marginLeft: '-10px' }));
 
 /** Laid over the time left before the next check: a tip, another one each time it is opened. */
@@ -26,6 +27,7 @@ export function RestTip({ wait }: { readonly wait: string }) {
       <Portal>
         <Popover.Positioner>
           <Popover.Content className={cx(menuPanel, words)}>
+            <p className={about}>{t('play.tip.about')}</p>
             <Popover.Title asChild><h2>{t(title)}</h2></Popover.Title>
             <p>{t(text)}</p>
             <Link to="/aide" className={more}>{t('play.tip.all')}</Link>

@@ -349,7 +349,8 @@ keeps the next one waiting: the cursor moves first, the animation follows.
 « Vérifier » at rest can be pressed (29 December 2026): the time left opens a tip about
 arrow-word clues, another one each time, and a link to all of them on the help page. This is
 when a stuck player has nothing else to ask for, and it takes no room from the grid. A small
-bulb on its corner says so. No tip solves a clue of the grid.
+book on its corner says so, never a light bulb, which promises a hint; the panel opens on
+« Astuce de mots fléchés ». No tip solves a clue of the grid.
 
 ### 13. The cursor stays on a found word (29 December 2026, amends §12)
 

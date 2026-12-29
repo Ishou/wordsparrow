@@ -114,6 +114,7 @@ describe('a tip while the check rests', () => {
       fireEvent.click(trigger);
       const tip = await screen.findByRole('dialog');
       seen.add(within(tip).getByRole('heading').textContent);
+      expect(within(tip).getByText('Astuce de mots fléchés')).toBeInTheDocument();
       expect(within(tip).getByRole('link', { name: 'Toutes les astuces' })).toHaveAttribute('href', '/aide');
       fireEvent.click(trigger);
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

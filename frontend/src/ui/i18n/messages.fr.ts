@@ -123,6 +123,7 @@ export const fr = {
   'play.hint.label': 'Indice · {{remaining}}',
   'play.word.wrong': 'Pas encore ce mot-là',
   'play.tip.open': '{{wait}}, une astuce en attendant',
+  'play.tip.about': 'Astuce de mots fléchés',
   'play.tip.all': 'Toutes les astuces',
   'play.verify.nothing': 'Pose d’abord quelques lettres',
   'play.verify.right_one': '{{count}} juste',
