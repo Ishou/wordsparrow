@@ -65,6 +65,17 @@ describe('CustomGridScreen', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/play'));
   });
 
+  it('says that many grids are being made, and offers to ask again', async () => {
+    const create = vi.fn().mockRejectedValueOnce(new CustomPuzzleError('busy', 'x')).mockResolvedValueOnce({ id: 'new-grid' });
+    const { router } = await open(SUBSCRIBER, { create });
+    press('7 × 7');
+    fireEvent.click(startButton());
+    expect(await screen.findByRole('alert')).toHaveTextContent('Beaucoup de grilles se préparent en ce moment. Réessaie dans un instant.');
+    press('Réessayer');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/play'));
+    expect(create).toHaveBeenLastCalledWith({ width: 7, height: 7, confirmWords: true });
+  });
+
   it.each([['free', FREE], ['signed-out', null]])('shows a %s player that it is for subscribers, without asking the server', async (_, whoami) => {
     const { customPuzzles } = await open(whoami);
     fireEvent.click(startButton());
