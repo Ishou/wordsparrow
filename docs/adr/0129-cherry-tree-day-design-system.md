@@ -367,6 +367,20 @@ colour, the view does not move, and the player chooses what comes next.
 Rejected: holding the letters typed during the check to write them in the next word,
 which only made sense with the jump, and a setting to jump or not.
 
+### 14. The bird is a grid cell (29 December 2026)
+
+The logo was a square bird and the mascot a round one: two characters. They are
+now one drawing, `SparrowShapes`: a leaning cell with rounded corners, a beak
+shaped like the head of an answer arrow, a tail in the colour of the text beside
+it. The mascot adds two feet and a pale belly, too fine for the logo.
+
+One bird per view. Where the bird stands in the scenery, the home page and the
+share images, the brand is the name alone. The logo with its bird stays where
+there is no scenery: app icon, browser tab, header of the other pages.
+
+`pnpm og:images` draws the share images and the app icons, the latter from
+`public/favicon.svg`.
+
 ### 15. The sky stands behind every page (29 December 2026)
 
 Away from the home, the sun was drawn over the page, inside the column of the
@@ -374,7 +388,8 @@ content. It now stands behind the page, as on the home, with the same three
 distances.
 
 - On a computer the sun or the moon stands beside the column, the stars in both
-  margins. Nothing passes over them, so they drift slowly and never fade.
+  margins. The words never lie on them, so they drift slowly and never
+  fade.
 - On a phone there is no margin: they stay beside the title and fade as soon as
   the page moves.
 - A flowering bough comes in from the left edge, only beside a narrow column and

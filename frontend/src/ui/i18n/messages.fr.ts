@@ -159,7 +159,7 @@ export const fr = {
   'play.win.tomorrow': 'Nouvelle grille demain',
   'play.lockup.kicker': 'WordSparrow · Identité · Lockup',
   'play.lockup.title': 'Icône + titre',
-  'play.lockup.lede.pre': 'La tuile-oiseau inclinée associée au mot-symbole bichrome — ',
+  'play.lockup.lede.pre': 'L’oiseau-case incliné associé au mot-symbole bichrome — ',
   'play.lockup.lede.post': ". Horizontal, vertical, puis les trois contextes d’usage.",
   'play.lockup.horizontal.title': 'Horizontal',
   'play.lockup.horizontal.sub': 'icône + nom · côte à côte',

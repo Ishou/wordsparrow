@@ -165,3 +165,50 @@ authority**:
   tier→capability mapping / emits capabilities" decision. The deletion-
   cancellation invariant, hosted-checkout/SAQ-A posture, retention, and
   multi-source design are unchanged.
+
+## Amendment 2026-12-29: what reconciliation may repair
+
+### Context
+Point 4 of the deletion-cancellation invariant cancels every provider-active
+subscription without a live local row. Two facts make that rule unsafe on a
+schedule: a payment webhook creates the subscription at the provider before it
+saves our row, and a lost or restored database looks like a set of orphans. It
+would cancel players who pay. It also misses a deletion that never reached us,
+because the row is then still active.
+
+Point 5 alerts on an old `pending_cancellation`. That status is now the normal
+state of a player who cancelled and keeps access until the end of the paid
+period, so its age says nothing.
+
+### Decision
+Reconciliation runs once a day, in the cluster. **It cancels only when our own
+records say the subscription has ended, never changes an access, and reports
+everything else.**
+
+| Provider still charges and our row is | Action |
+| --- | --- |
+| `active`, `past_due` | none |
+| `pending_cancellation`, `canceled` | cancel; also report if the paid period is over or unknown, since a refund may be due |
+| any state, account deleted (`user.deleted` still in the stream) | run the deletion again |
+| `active` or `past_due`, but changed after that deletion | report: the account may still exist, identity announces a deletion before it makes it |
+| `expired` | report: a failed charge also expires a row, and the provider may collect the next one |
+| missing | report, once the subscription is two days old |
+
+A live row that the provider no longer charges is reported too, and keeps its
+access.
+
+- **A subscription never ends here before it ends there.** The expiry sweep and
+  the deletion handler ask the provider to stop first. A sweep that cannot
+  confirm it leaves the row in `pending_cancellation` and tries again the next
+  day: one more day of access is preferred to losing track of a charge.
+- **One term to alert on.** Each reported case is a `billing_mismatch` log line
+  with a `kind`. It replaces the aging alert of point 5.
+- **Gentle on the provider.** One sequential list in pages of 250, then one call
+  per cancel. A refused page fails the run; the next day starts again.
+
+### Consequences
+- Points 4 and 5 of the invariant are replaced by this section.
+- A `user.deleted` older than the stream's seven days cannot be found this way.
+  The daily run covers each event about seven times; an older one needs a
+  comparison with the accounts of `identity`, by hand.
+- A database restored from a backup produces reports, not cancellations.
