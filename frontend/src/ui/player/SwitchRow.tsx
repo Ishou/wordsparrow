@@ -15,19 +15,15 @@ const thumb = css({
   '& > svg': { opacity: 0, transition: 'opacity {durations.geste} {easings.arrive}' }, '&[data-state=checked]': { bg: 'ws.onCheck', transform: 'translateX(24px)', '& > svg': { opacity: 1 } },
 });
 
-export interface SwitchRowProps extends RowFaceProps {
-  readonly store: { load(): boolean; set(on: boolean): void };
+interface ToggleProps extends RowFaceProps {
+  readonly on: boolean;
+  readonly onChange: (on: boolean) => void;
 }
 
-/** A setting that applies and is kept at once; the whole line can be pressed. */
-export function SwitchRow({ store, label, ...face }: SwitchRowProps) {
-  const [on, setOn] = useState(() => store.load());
-  const change = (next: boolean) => {
-    store.set(next);
-    setOn(next);
-  };
+/** One on/off line of a settings card; the whole line can be pressed. */
+export function Toggle({ on, onChange, label, ...face }: ToggleProps) {
   return (
-    <Switch.Root checked={on} onCheckedChange={({ checked }) => change(checked)} className={cx(row, veil, lineVeil)}>
+    <Switch.Root checked={on} onCheckedChange={({ checked }) => onChange(checked)} className={cx(row, veil, lineVeil)}>
       <RowFace {...face} label={<Switch.Label>{label}</Switch.Label>} />
       <Switch.Control className={track}>
         <Switch.Thumb className={thumb}><Check size={14} weight="bold" aria-hidden="true" /></Switch.Thumb>
@@ -36,4 +32,18 @@ export function SwitchRow({ store, label, ...face }: SwitchRowProps) {
       <Switch.HiddenInput role="switch" />
     </Switch.Root>
   );
+}
+
+export interface SwitchRowProps extends RowFaceProps {
+  readonly store: { load(): boolean; set(on: boolean): void };
+}
+
+/** A setting that applies and is kept at once. */
+export function SwitchRow({ store, ...face }: SwitchRowProps) {
+  const [on, setOn] = useState(() => store.load());
+  const change = (next: boolean) => {
+    store.set(next);
+    setOn(next);
+  };
+  return <Toggle {...face} on={on} onChange={change} />;
 }

@@ -48,6 +48,14 @@ describe('the flourish of the home', () => {
     expect(load('/', true)).toBe(false);
   });
 
+  it('is not for a player who chose less motion here', () => {
+    root.dataset.motion = 'reduced';
+    expect(load()).toBe(false);
+    root.dataset.motion = 'full';
+    expect(load('/', true)).toBe(true);
+    delete root.dataset.motion;
+  });
+
   it('never plays where it could not be remembered', () => {
     vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => { throw new Error('blocked'); });
     expect(load()).toBe(false);

@@ -43,7 +43,7 @@ export const backdrop = css({
 });
 // Standing still, the sun would stay behind the words: it fades out once the page leaves the top.
 const away = { transition: 'opacity 400ms', '&[data-scrolled=true]': { opacity: 0 } } as const;
-export const farAway = css({ [MOVES]: { animationName: 'wsFarAway', ...fromAfar }, '@supports not (timeline-scope: --home)': away, '@media (prefers-reduced-motion: reduce)': away });
+export const farAway = css({ [MOVES]: { animationName: 'wsFarAway', ...fromAfar }, '@supports not (timeline-scope: --home)': away, _motionReduce: away });
 
 // Tablets keep the phone layout in one centred column; computers get the wide one.
 export const column = css({ width: '100%', marginInline: 'auto', paddingInline: '22px', maxWidth: '604px', lg: { maxWidth: '1088px', paddingInline: '24px' } });

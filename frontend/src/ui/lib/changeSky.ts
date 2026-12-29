@@ -1,9 +1,10 @@
+import { reducedMotion } from './motion';
+
 const ambience = () => document.documentElement.dataset.ambiance;
 
 /** Runs a change of ambience under a transition; a browser without one, or a player who wants none, sees the change at once. */
 export function changeSky(change: () => void): void {
-  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  if (still || !document.startViewTransition || !window.CSS?.supports('selector(:active-view-transition-type(sky))')) return change();
+  if (reducedMotion() || !document.startViewTransition || !window.CSS?.supports('selector(:active-view-transition-type(sky))')) return change();
   const before = ambience();
   const transition = document.startViewTransition({
     types: ['sky'],

@@ -53,9 +53,8 @@ const headingStyles = css({
 });
 
 const cardEnterStyles = css({
-  '@media (prefers-reduced-motion: no-preference)': {
-    animation: 'cardRise 220ms ease-out',
-  },
+  animation: 'cardRise 220ms ease-out',
+  _motionReduce: { animation: 'none' },
 });
 
 const legendStyles = css({
