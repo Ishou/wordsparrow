@@ -67,6 +67,8 @@ class IngestProviderEvent(
         state: ProviderSubscriptionState,
     ): IngestOutcome {
         if (state.status != SubscriptionStatus.ACTIVE) return IngestOutcome.Ignored
+        // Read-only check: the key is claimed after save, so a provider or save failure can still be retried.
+        if (ledger.contains(eventRef)) return IngestOutcome.Unchanged
         val providerState = provider.createSubscription(state.userId, eventRef, state.tier)
         val created = providerState.toNewSubscription()
         repository.save(created)
@@ -145,14 +147,14 @@ class IngestProviderEvent(
             periodEnd = periodEnd,
         )
 
-    /** Move the stored projection toward the authoritative status, refusing illegal transitions (returns the unchanged projection so a stale event is a no-op). */
+    /** Move the stored projection toward the authoritative status, refusing illegal transitions (returns the unchanged projection so a stale event is a no-op); a known period end is replaced, never erased. */
     private fun Subscription.advanceTo(state: ProviderSubscriptionState): Subscription =
         when {
-            state.status == status -> copy(tier = state.tier, periodEnd = state.periodEnd)
+            state.status == status -> copy(tier = state.tier, periodEnd = state.periodEnd ?: periodEnd)
             // A scheduled non-renewal is resumed only via reactivate() (explicit user intent + mandate re-validation) — a stray webhook on the stale ref must stay a no-op, not resurrect it through the domain's raw PENDING_CANCELLATION -> ACTIVE transition.
             status == SubscriptionStatus.PENDING_CANCELLATION && state.status == SubscriptionStatus.ACTIVE -> this
             status.canTransitionTo(state.status) ->
-                copy(status = status.transition(state.status), tier = state.tier, periodEnd = state.periodEnd)
+                copy(status = status.transition(state.status), tier = state.tier, periodEnd = state.periodEnd ?: periodEnd)
             else -> this
         }
 }

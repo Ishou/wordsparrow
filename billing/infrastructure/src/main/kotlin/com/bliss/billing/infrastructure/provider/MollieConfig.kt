@@ -47,7 +47,7 @@ data class MollieConfig(
     private fun parseInterval(interval: String): Period {
         val parts = interval.trim().split(Regex("\\s+"), limit = 2)
         val count = parts.getOrNull(0)?.toIntOrNull()
-        require(parts.size == 2 && count != null) { "Unsupported Mollie interval: $interval" }
+        require(parts.size == 2 && count != null && count > 0) { "Unsupported Mollie interval: $interval" }
         return when {
             parts[1].startsWith("year") -> Period.ofYears(count)
             parts[1].startsWith("month") -> Period.ofMonths(count)

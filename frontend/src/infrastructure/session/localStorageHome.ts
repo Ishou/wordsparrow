@@ -12,7 +12,7 @@ const isDaily = (value: unknown): value is DailySummary => isObject(value) && ty
 const isCustom = (value: unknown): value is CustomPuzzleSummary =>
   isObject(value) && typeof value.id === 'string' && isCount(value.width) && isCount(value.height) && isCount(value.totalLetterCells) && typeof value.createdAt === 'string' && !Number.isNaN(Date.parse(value.createdAt));
 const isToday = (value: unknown): value is KeptToday => isObject(value) && isDay(value.iso) && typeof value.id === 'string' && isCount(value.total);
-const isGames = (value: unknown): value is KeptGames => isObject(value) && isCount(value.width) && Array.isArray(value.rows) && value.rows.every(isCount) && typeof value.seeAll === 'boolean';
+const isGames = (value: unknown): value is KeptGames => isObject(value) && isCount(value.width) && Array.isArray(value.rows) && value.rows.every(isCount) && typeof value.seeAll === 'boolean' && (value.until === undefined || (Array.isArray(value.until) && value.until.every((time) => time === null || isCount(time))));
 const listOf = <T>(value: unknown, is: (item: unknown) => item is T): T[] => (Array.isArray(value) ? value.filter(is) : []);
 
 function read(): KeptHome | null {

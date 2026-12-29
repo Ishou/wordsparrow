@@ -1,114 +1,154 @@
 import { createRef } from 'react';
-import { render, act } from '@testing-library/react';
-import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
-import { PanZoom, type PanZoomHandle } from '@/ui/play/PanZoom';
+import { render, act, fireEvent } from '@testing-library/react';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { PanZoom, type PanZoomHandle, type PanZoomProps } from '@/ui/play/PanZoom';
+import type { Board, Word } from '@/ui/play/camera';
 
-// Regression: a padBottom change after interaction must not reset the user's zoom to fit.
+// 896 by 716 px: too wide for the 400 px frame to be readable as a whole.
+const BOARD: Board = { columns: 15, rows: 12, cell: 56, stride: 60 };
+const WORD: Word = { across: true, line: 6, from: 5, to: 8, at: 5, clue: { row: 6, col: 4 } };
+const WHOLE = 400 / 896;
 
-function stageScale(container: HTMLElement): number {
-  const stage = Array.from(container.querySelectorAll('div')).find((el) =>
-    el.style.transform.includes('scale('),
-  );
+let size = { width: 400, height: 500 };
+
+function stageOf(container: HTMLElement): HTMLElement {
+  const stage = Array.from(container.querySelectorAll('div')).find((el) => el.style.transform.includes('scale('));
   if (!stage) throw new Error('no stage element with a scale transform');
-  const m = stage.style.transform.match(/scale\(([-\d.]+)\)/);
-  return m ? Number(m[1]) : NaN;
+  return stage;
+}
+function camera(container: HTMLElement) {
+  const [, x, y, scale] = stageOf(container).style.transform.match(/translate\(([-\d.]+)px, ([-\d.]+)px\) scale\(([-\d.]+)\)/)!.map(Number);
+  return { x: x!, y: y!, scale: scale! };
 }
 
-describe('PanZoom initial-fit lock', () => {
-  let vpW: PropertyDescriptor | undefined;
-  let vpH: PropertyDescriptor | undefined;
+function open(props: Partial<PanZoomProps> = {}) {
+  const ref = createRef<PanZoomHandle>();
+  const element = (more: Partial<PanZoomProps> = {}) => (
+    <PanZoom ref={ref} board={BOARD} openOn={WORD} {...props} {...more}>
+      <span>grille</span>
+    </PanZoom>
+  );
+  const { container, rerender } = render(element());
+  return { ref, container, update: (more: Partial<PanZoomProps>) => rerender(element(more)) };
+}
 
-  beforeAll(() => {
-    vpW = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
-    vpH = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight');
-    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { get: () => 400, configurable: true });
-    Object.defineProperty(HTMLElement.prototype, 'clientHeight', { get: () => 800, configurable: true });
-  });
-  afterAll(() => {
-    if (vpW) Object.defineProperty(HTMLElement.prototype, 'clientWidth', vpW);
-    if (vpH) Object.defineProperty(HTMLElement.prototype, 'clientHeight', vpH);
-  });
+const drag = (container: HTMLElement, by: number) => {
+  const target = stageOf(container);
+  fireEvent.pointerDown(target, { pointerId: 1, clientX: 200, clientY: 200 });
+  fireEvent.pointerMove(target, { pointerId: 1, clientX: 200 + by, clientY: 200 });
+  fireEvent.pointerUp(target, { pointerId: 1, clientX: 200 + by, clientY: 200 });
+};
 
-  it('keeps the user zoom when padBottom changes after interaction', () => {
-    const ref = createRef<PanZoomHandle>();
-    const { container, rerender } = render(
-      <PanZoom ref={ref} contentWidth={1000} contentHeight={2000} fit="contain" maxScale={3} padBottom={100}>
-        <div style={{ width: 1000, height: 2000 }} />
-      </PanZoom>,
-    );
+beforeEach(() => {
+  size = { width: 400, height: 500 };
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => size.width);
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => size.height);
+});
+afterEach(() => vi.restoreAllMocks());
 
-    const fit = stageScale(container);
-    expect(fit).toBeLessThan(1);
-
-    // User takes control of the zoom.
-    act(() => ref.current!.toggle(500, 1000));
-    const zoomed = stageScale(container);
-    expect(zoomed, 'the close view should raise the scale above the fit floor').toBeGreaterThan(fit + 0.001);
-
-    // Bottom bar grows (clue re-wraps) → padBottom prop changes.
-    rerender(
-      <PanZoom ref={ref} contentWidth={1000} contentHeight={2000} fit="contain" maxScale={3} padBottom={160}>
-        <div style={{ width: 1000, height: 2000 }} />
-      </PanZoom>,
-    );
-
-    const after = stageScale(container);
-    expect(after, 'a padBottom change must not reset the user zoom to fit').toBeCloseTo(zoomed, 4);
+describe('PanZoom, first view', () => {
+  it('opens close, on the word and its clue, and says there is a whole view to go to', () => {
+    const onViewChange = vi.fn();
+    const { container } = open({ onViewChange });
+    const { scale, x, y } = camera(container);
+    expect(scale).toBe(1);
+    // Columns 4 to 8 and row 6, in the middle.
+    expect(x).toBe(200 - (4 * 60 + 8 * 60 + 56) / 2);
+    expect(y).toBe(250 - (6 * 60 + 28));
+    expect(onViewChange.mock.calls).toEqual([[{ whole: false, single: false, far: false }]]);
   });
 
-  it('goes from the whole to a close view of a point and back, and says which it shows', () => {
-    const ref = createRef<PanZoomHandle>();
-    const onWholeChange = vi.fn();
-    const { container } = render(
-      <PanZoom ref={ref} contentWidth={1000} contentHeight={2000} fit="contain" maxScale={3} onWholeChange={onWholeChange}>
-        <div style={{ width: 1000, height: 2000 }} />
-      </PanZoom>,
-    );
-    const fit = stageScale(container);
-    act(() => ref.current!.toggle(500, 1000));
-    expect(stageScale(container)).toBeGreaterThan(fit * 1.5);
-    // The point asked for is in the middle of the 400 by 800 view.
-    expect(container.innerHTML).toContain(`translate(${200 - 500 * stageScale(container)}px, ${400 - 1000 * stageScale(container)}px)`);
-    act(() => ref.current!.toggle(0, 0));
-    expect(stageScale(container)).toBeCloseTo(fit, 4);
-    expect(onWholeChange.mock.calls).toEqual([[false], [true]]);
+  it('opens whole when its cells are readable that way, with no other view', () => {
+    size = { width: 1000, height: 800 };
+    const onViewChange = vi.fn();
+    const { container } = open({ onViewChange });
+    expect(camera(container).scale).toBeCloseTo(1000 / 896);
+    expect(onViewChange.mock.calls).toEqual([[{ whole: true, single: true, far: false }]]);
   });
 
-  it('still re-fits on a pad change before the user interacts (mount settle)', () => {
-    const ref = createRef<PanZoomHandle>();
-    const { container, rerender } = render(
-      <PanZoom ref={ref} contentWidth={1000} contentHeight={2000} fit="contain" maxScale={3} padBottom={100}>
-        <div style={{ width: 1000, height: 2000 }} />
-      </PanZoom>,
-    );
-    const fit100 = stageScale(container);
-    // No interaction yet — the measured bottom bar settling to a taller value should re-fit.
-    rerender(
-      <PanZoom ref={ref} contentWidth={1000} contentHeight={2000} fit="contain" maxScale={3} padBottom={300}>
-        <div style={{ width: 1000, height: 2000 }} />
-      </PanZoom>,
-    );
-    const fit300 = stageScale(container);
-    expect(fit300, 'a larger padBottom leaves less room, so the fit should shrink').toBeLessThan(fit100);
+  it('opens again on a change of room before the player moves anything', () => {
+    const { container, update } = open();
+    const { y } = camera(container);
+    size = { width: 400, height: 300 };
+    update({ padBottom: 1 });
+    expect(camera(container).y).toBe(y - 100);
   });
 
-  it('re-arms the one-time fit when the puzzle (content size) changes', () => {
-    const ref = createRef<PanZoomHandle>();
-    const { container, rerender } = render(
-      <PanZoom ref={ref} contentWidth={1000} contentHeight={2000} fit="contain" maxScale={3} padBottom={100}>
-        <div style={{ width: 1000, height: 2000 }} />
-      </PanZoom>,
-    );
-    act(() => ref.current!.toggle(500, 1000));
-    const zoomed = stageScale(container);
+  it('opens again for another grid, on the word of that grid', () => {
+    const { ref, container, update } = open();
+    act(() => ref.current!.toggle(WORD));
+    expect(camera(container).scale).toBeCloseTo(WHOLE);
+    update({ board: { ...BOARD, columns: 13 }, openOn: { ...WORD, line: 4, clue: { row: 4, col: 4 } } });
+    const { scale, x, y } = camera(container);
+    expect(scale).toBe(1);
+    expect(x).toBe(200 - (4 * 60 + 8 * 60 + 56) / 2);
+    expect(y).toBe(250 - (4 * 60 + 28));
+  });
+});
 
-    // A different puzzle: content size changes → the fit is re-armed even though the user zoomed.
-    rerender(
-      <PanZoom ref={ref} contentWidth={800} contentHeight={1200} fit="contain" maxScale={3} padBottom={100}>
-        <div style={{ width: 800, height: 1200 }} />
-      </PanZoom>,
-    );
-    const refit = stageScale(container);
-    expect(refit, 'a new puzzle re-fits rather than keeping the old zoom').not.toBeCloseTo(zoomed, 4);
+describe('PanZoom, once the player has moved', () => {
+  it('goes to the whole grid and back to the word', () => {
+    const onViewChange = vi.fn();
+    const { ref, container } = open({ onViewChange });
+    const near = camera(container);
+    act(() => ref.current!.toggle(WORD));
+    expect(camera(container).scale).toBeCloseTo(WHOLE);
+    act(() => ref.current!.toggle(WORD));
+    expect(camera(container)).toEqual(near);
+    expect(onViewChange.mock.calls.map(([{ whole }]) => whole)).toEqual([false, true, false]);
+  });
+
+  it('keeps the view when the room changes and the word was dragged out of it', () => {
+    const { container, update } = open();
+    drag(container, -400);
+    const dragged = camera(container);
+    size = { width: 400, height: 400 };
+    update({ padBottom: 2 });
+    expect(camera(container).x).toBe(dragged.x);
+    expect(camera(container).scale).toBe(1);
+  });
+
+  it('keeps the cell in hand in view when the room shrinks', () => {
+    const { ref, container, update } = open();
+    act(() => ref.current!.follow({ ...WORD, line: 11 }, 'choose'));
+    size = { width: 400, height: 160 };
+    update({ padBottom: 2 });
+    const bottom = camera(container).y + 11 * 60 + 56;
+    expect(bottom).toBeLessThanOrEqual(160);
+    expect(bottom).toBeGreaterThan(56);
+  });
+
+  it('stays whole when the room changes', () => {
+    const { ref, container, update } = open();
+    act(() => ref.current!.toggle(WORD));
+    size = { width: 500, height: 500 };
+    update({ padBottom: 1 });
+    expect(camera(container).scale).toBeCloseTo(500 / 896);
+  });
+
+  it('glides, or jumps when the player asked for less motion', () => {
+    const { ref, container } = open();
+    act(() => ref.current!.toggle(WORD));
+    expect(stageOf(container).style.transition).toContain('transform');
+    const matchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ matches: query.includes('reduce') })) as never;
+    act(() => ref.current!.toggle(WORD));
+    window.matchMedia = matchMedia;
+    expect(stageOf(container).style.transition).toBe('none');
+  });
+});
+
+describe('PanZoom, clue text', () => {
+  it('is too small on the whole view, where a press comes close to that point', () => {
+    const onViewChange = vi.fn();
+    const { ref, container } = open({ onViewChange });
+    const far = () => onViewChange.mock.lastCall![0].far;
+    expect(far()).toBe(false);
+    expect(ref.current!.approach(10, 10)).toBe(false);
+    act(() => ref.current!.toggle(WORD));
+    expect(far()).toBe(true);
+    act(() => expect(ref.current!.approach(200, 250)).toBe(true));
+    expect(far()).toBe(false);
+    expect(camera(container).scale).toBe(1);
   });
 });

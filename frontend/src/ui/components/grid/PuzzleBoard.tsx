@@ -3,24 +3,28 @@ import {
   useEffect,
   useId,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
 } from 'react';
 import { css, cx } from 'styled-system/css';
 import type { Cell as DomainCell, Position, Puzzle } from '@/domain';
 import { Cell, DefCell, type AnswerDirection, type CellState } from '@/design-system';
 import { seatColorVars } from '@/ui/lib/playerColor';
-import { type CellHighlight, type GridNavigation } from './useGridNavigation';
+import { type CellHighlight, type Clue, type GridNavigation } from './useGridNavigation';
 import { t } from '@/ui/i18n';
 import { GRID_INPUT_GUARDS } from './gridInputGuards';
 import { useTouchPrimary } from '@/ui/components/keyboard/useTouchPrimary';
 import { solvePulseCellDelaysMs } from '@/application/grid/solvePulse';
 import { CELL, GAP, STRIDE, posKey, exitsRight } from './playLayout';
-import { PanZoom, type PanZoomHandle } from '@/ui/play/PanZoom';
+import { PanZoom, type BoardView, type PanZoomHandle } from '@/ui/play/PanZoom';
+import type { Word } from '@/ui/play/camera';
 import { SeparatorOverlay } from './SeparatorOverlay';
+import { useBoardMotion } from './useBoardMotion';
 
 const boardWrap = css({ position: 'relative', width: 'max-content' });
 const srOnly = css({ srOnly: true });
@@ -158,9 +162,17 @@ function LetterSlot({
   );
 }
 
+function wordAt({ definition, direction, cells }: Clue, { row, col }: Position): Word {
+  const across = direction === 'across';
+  const along = (p: Position) => (across ? p.col : p.row);
+  return { across, line: across ? row : col, from: along(cells[0]!.position), to: along(cells[cells.length - 1]!.position), at: across ? col : row, clue: definition.position };
+}
+
 export interface PuzzleBoardHandle {
-  // From the whole grid to a close view of this cell, or back.
-  readonly toggleZoom: (cell: Position) => void;
+  // From the whole grid to a close view of the word in hand, or back.
+  readonly toggleZoom: () => void;
+  // The player wrote or erased a letter: their cell comes back into view, wherever they had dragged the grid.
+  readonly wrote: (row: number, col: number, letter: string | null) => void;
 }
 
 export interface PuzzleBoardProps {
@@ -171,6 +183,10 @@ export interface PuzzleBoardProps {
   readonly validatedPositions: ReadonlySet<string>;
   // ADR-0086: per-cell locking session keyed `row,col`; tints solved co-op cells. Solo omits.
   readonly seatAt?: ReadonlyMap<string, number>;
+  // Whether the cursor is leaving a word another player completed, which must not move this player's view.
+  readonly movedByOther?: () => boolean;
+  // Key of the clue on show (see orderClues), which the grid opens on before any cell is in hand.
+  readonly clueKey?: string;
   // Delay-gated upstream; solo uses the auto-validation hook, coop uses locally-completed-not-yet-locked.
   readonly validatingPositions?: ReadonlySet<string>;
   // Seed letters for the uncontrolled inputs, keyed `row,col`.
@@ -187,7 +203,7 @@ export interface PuzzleBoardProps {
   readonly padX?: number;
   readonly maxScale?: number;
   readonly edgeFade?: boolean;
-  readonly onWholeChange?: (whole: boolean) => void;
+  readonly onViewChange?: (view: BoardView) => void;
   // Per-cell keydown handler (solo wires its always-move backspace + tab tracking here).
   readonly onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void;
   // Guards against celebrating async-restored cells on mount (solo resume); omit to always celebrate.
@@ -206,6 +222,8 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     nav,
     validatedPositions,
     seatAt,
+    movedByOther,
+    clueKey,
     validatingPositions,
     entryAt,
     solvedDefCells,
@@ -216,7 +234,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     padX,
     maxScale = 2.6,
     edgeFade,
-    onWholeChange,
+    onViewChange,
     onKeyDown,
     celebrateGuard,
     ownLocks,
@@ -229,8 +247,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
   const touchPrimary = useTouchPrimary();
   const keysId = useId();
 
-  const BOARD_W = puzzle.width * CELL + (puzzle.width - 1) * GAP;
-  const BOARD_H = puzzle.height * CELL + (puzzle.height - 1) * GAP;
+  const board = useMemo(() => ({ columns: puzzle.width, rows: puzzle.height, cell: CELL, stride: STRIDE }), [puzzle.width, puzzle.height]);
 
   const byPos = useMemo(() => {
     const m = new Map<string, DomainCell>();
@@ -322,27 +339,100 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     }, last + 480);
   }, [validatedPositions]);
 
+  const { currentClue, localCursor, getEntryAt } = nav;
+  const cursor = localCursor?.position;
+  const isEmpty = ({ position: { row, col } }: { readonly position: Position }) => !entryAt.get(posKey(row, col)) && !validatedPositions.has(posKey(row, col));
+  const resting = nav.allClues.find(({ definition: { position }, clue }) => `${position.row}:${position.col}:${clue.arrow}` === clueKey);
+  const inHand = currentClue && cursor ? wordAt(currentClue, cursor) : resting && wordAt(resting, (resting.cells.find(isEmpty) ?? resting.cells[0]!).position);
+  const inHandRef = useRef(inHand);
+  inHandRef.current = inHand;
+
+  const [far, setFar] = useState(false);
+  const wrote = useRef(false);
+  // The cell last pressed, until the cursor gets there.
+  const pressed = useRef<string | null>(null);
+  const last = useRef<{ readonly clue: Clue; readonly cell: string; readonly at: number } | null>(null);
+  const cell = cursor && posKey(cursor.row, cursor.col);
+  // True while a click or a key of this player is being handled.
+  const acting = useRef(false);
+  useEffect(() => {
+    let handled = 0;
+    const note = () => {
+      acting.current = true;
+      window.clearTimeout(handled);
+      handled = window.setTimeout(() => { acting.current = false; });
+    };
+    window.addEventListener('click', note, true);
+    window.addEventListener('keydown', note, true);
+    return () => {
+      window.clearTimeout(handled);
+      window.removeEventListener('click', note, true);
+      window.removeEventListener('keydown', note, true);
+    };
+  }, []);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const { wrote: moveLetter, chose } = useBoardMotion(boardRef, nav, seatAt);
+  const choseRef = useRef(chose);
+  choseRef.current = chose;
+  // Before the paint, so the letter and the view move as one.
+  useLayoutEffect(() => {
+    const word = inHandRef.current;
+    if (!currentClue || !cell || !word) return;
+    const before = last.current;
+    const byWriting = wrote.current;
+    const byPress = pressed.current === cell;
+    wrote.current = false;
+    const sameWord = before?.clue === currentClue;
+    if (sameWord && before.cell === cell && !byWriting) return;
+    // The word the page opens on has not been chosen, so it does not unfold.
+    if (!sameWord && (before || acting.current)) choseRef.current(currentClue, cell);
+    pressed.current = null;
+    last.current = { clue: currentClue, cell, at: word.at };
+    if (movedByOther?.() && !byWriting) return;
+    pzRef.current?.follow(word, byPress ? 'tap' : !sameWord ? 'choose' : word.at < before.at ? 'back' : 'write');
+  }, [currentClue, cell, getEntryAt, movedByOther]);
+
+  // On the whole view, a press only says where to look closer; the cell already in hand must not turn to its other word.
+  const onPress = (e: MouseEvent<HTMLDivElement>) => {
+    const target = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-row]') : null;
+    pressed.current = target ? posKey(Number(target.dataset.row), Number(target.dataset.col)) : null;
+    if (!pzRef.current?.approach(e.clientX, e.clientY)) return;
+    if (pressed.current === cell && inHand) {
+      e.stopPropagation();
+      pzRef.current.follow(inHand, 'choose');
+    }
+    pressed.current = null;
+  };
+
   useImperativeHandle(
     ref,
-    () => ({ toggleZoom: ({ row, col }) => pzRef.current?.toggle(col * STRIDE + CELL / 2, row * STRIDE + CELL / 2) }),
-    [],
+    () => ({
+      toggleZoom: () => inHandRef.current && pzRef.current?.toggle(inHandRef.current),
+      wrote: (...cell) => {
+        wrote.current = true;
+        moveLetter(...cell);
+      },
+    }),
+    [moveLetter],
   );
 
   return (
     <PanZoom
       ref={pzRef}
       className={className}
-      contentWidth={BOARD_W}
-      contentHeight={BOARD_H}
-      fit="contain"
+      board={board}
+      openOn={inHand}
       padTop={padTop}
       padBottom={padBottom}
       padX={padX}
       maxScale={maxScale}
       edgeFade={edgeFade}
-      onWholeChange={onWholeChange}
+      onViewChange={(view) => {
+        setFar(view.far);
+        onViewChange?.(view);
+      }}
     >
-      <div className={boardWrap} role="group" aria-label={t('grid.aria.label')} aria-describedby={keysId}>
+      <div ref={boardRef} className={boardWrap} role="group" aria-label={t('grid.aria.label')} aria-describedby={keysId} onClickCapture={onPress}>
         <span id={keysId} className={srOnly}>{t('grid.aria.keys')}</span>
         <div className={boardGrid} style={{ gridTemplateColumns: `repeat(${puzzle.width}, ${CELL}px)`, gridAutoRows: `${CELL}px`, gap: `${GAP}px` }}>
           {Array.from({ length: puzzle.height * puzzle.width }, (_, i) => {
@@ -359,6 +449,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
                   compoundClues={sorted.map((c) => (c.separators?.length ?? 0) > 0)}
                   activeClue={currentArrow === null ? undefined : sorted.findIndex((c) => c.arrow === currentArrow)}
                   validated={solvedDefCells?.has(posKey(row, col))}
+                  textHidden={far}
                   onClick={() => nav.handleDefinitionClick({ row, col })}
                 />
               );

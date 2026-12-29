@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { answerWith, signedIn } from './lib/api';
 import { runAxe } from './lib/axeRun';
 import { startMultiplayerGame } from './lib/multiHelpers';
-import { boxOf, letters, openGrid, PHONE, settled, tapCell, wordStart, zoomIn } from './lib/play';
+import { boxOf, letters, openGrid, PHONE, settled, still, tapCell, wordStart, zoomOut } from './lib/play';
 
 const ROUTES = [
   '/', '/grilles', '/grilles/a-finir', '/grilles/multijoueur', '/play', '/reglages', '/compte', '/abonnement', '/connexion', '/sur-mesure', '/join',
@@ -32,7 +32,7 @@ for (const [ambience, theme] of [['apresMidi', 'light'], ['nuit', 'dark']] as co
       test(`${route}`, async ({ page, isMobile }) => {
         await openRoute(page, route);
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-        // A whole grid fits a phone with cells of 18 px; the zoomed grid below is held to the 24 px of WCAG 2.5.8.
+        // Cells cut by the edge of the close view count as small; the grid below is held to the 24 px of WCAG 2.5.8.
         await runAxe(page, `${ambience} ${route}`, route === '/play' && isMobile ? ['target-size'] : []);
       });
     }
@@ -46,13 +46,14 @@ for (const [ambience, theme] of [['apresMidi', 'light'], ['nuit', 'dark']] as co
     test.describe('on a phone', () => {
       test.use(PHONE);
 
-      test('zoomed grid, a cell in hand', async ({ page }) => {
+      test('grid seen close, then whole, a cell in hand', async ({ page }) => {
         await openGrid(page);
         await tapCell(wordStart(page));
-        await zoomIn(page);
         await expect.poll(async () => (await boxOf(letters(page).first())).width).toBeGreaterThanOrEqual(24);
-        // Cells cut by the edge of the zoomed view count as small, so the size is checked above.
-        await runAxe(page, `${ambience} zoomed grid on a phone`, ['target-size']);
+        await runAxe(page, `${ambience} close grid on a phone`, ['target-size']);
+        await zoomOut(page);
+        await still(page);
+        await runAxe(page, `${ambience} whole grid on a phone`, ['target-size']);
       });
     });
   });

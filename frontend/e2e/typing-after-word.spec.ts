@@ -44,6 +44,15 @@ test('typing without a pause loses no letter while the server takes its time', a
   await expect(letterAt(page, ...INSIDE.at(-1)!)).toHaveAttribute('aria-readonly', 'true');
 });
 
+test('a server that takes more than two seconds costs no letter either', async ({ page }) => {
+  await openGridThatConfirmsWords(page, [{ method: 'post', path: '/v1/puzzles/:puzzleId/check-word', lateMs: 3000 }]);
+  await tapCell(letterAt(page, ...NOTE[0]!));
+
+  await page.keyboard.type(WORDS.flat().map(answer).join(''), { delay: 80 });
+  await expect(letterAt(page, ...INSIDE.at(-1)!)).toHaveAttribute('aria-readonly', 'true', { timeout: 15_000 });
+  for (const cell of WORDS.flat()) await expect(letterAt(page, ...cell), cell.join()).toHaveValue(answer(cell));
+});
+
 test('a letter typed at the very moment a word locks goes to the next word', async ({ page }) => {
   await openGridThatConfirmsWords(page);
   await tapCell(letterAt(page, ...NOTE[0]!));

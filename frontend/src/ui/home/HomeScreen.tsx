@@ -4,7 +4,7 @@ import { css, cx } from 'styled-system/css';
 import type { CustomPuzzles, PuzzleRepository } from '@/application';
 import { LobbyClientError, type LobbyClient } from '@/application/game';
 import type { ProgressSyncService } from '@/application/progress';
-import type { HomeMemory } from '@/application/session/HomeMemory';
+import { keptGames, type HomeMemory } from '@/application/session/HomeMemory';
 import type { SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
 import type { Pseudonym, SessionId } from '@/domain/game';
 import { useOptionalAuth } from '@/ui/components/auth';
@@ -82,6 +82,9 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
   };
 
   const isPlayer = model.isNewPlayer === false;
+  // Games nobody expected come in under the rest: higher up, they would push away what the player is about to press.
+  const [gamesExpected] = useState(() => Boolean(keptGames(homeMemory, now.getTime())?.rows.length));
+  const games = multiplayerOn && isPlayer ? <HomeGames lobbyClient={lobbyClient} getSession={getSession} authClient={authClient} homeMemory={homeMemory} unexpected={!gamesExpected} /> : undefined;
   useLayoutEffect(() => {
     if (model.isNewPlayer !== null) delete document.documentElement.dataset.returning;
   }, [model.isNewPlayer]);
@@ -104,7 +107,7 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
           {isPlayer ? (
             <PlayerSections
               model={model}
-              games={multiplayerOn ? <HomeGames lobbyClient={lobbyClient} getSession={getSession} authClient={authClient} homeMemory={homeMemory} /> : undefined}
+              games={gamesExpected ? games : undefined}
               onSignIn={isGuest ? () => setSheet('account') : undefined}
             />
           ) : <VisitorSections onSignIn={() => setSheet('account')} />}
@@ -112,6 +115,7 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
             multiplayer={multiplayerOn ? { onCreate: createGame, pending: coopPending, joinTo: '/join' } : undefined}
             onCustomLocked={customLocked ? () => setSheet('offer') : undefined}
           />
+          {gamesExpected ? null : games}
           <div className={footer}><HomeFooterLinks /></div>
         </div>
       </main>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { css } from 'styled-system/css';
+import { css, cx } from 'styled-system/css';
+import { touchRoom } from '@/design-system/touchRoom';
 import type { Position, Puzzle } from '@/domain';
 import type { GameEvent, Unsubscribe } from '@/application/game';
 import { tallyValidatedLetters } from '@/application/game';
@@ -10,14 +11,17 @@ import type { SkipFilledStore } from '@/application/session/SkipFilledStore';
 import type { SurveyClient } from '@/application/survey';
 import { t } from '@/ui/i18n';
 import { useGridNavigation } from '@/ui/components/grid/useGridNavigation';
-import { orderClues } from '@/ui/components/grid/orderClues';
+import { openingClue, orderClues } from '@/ui/components/grid/orderClues';
 import { CELL, GAP, posKey } from '@/ui/components/grid/playLayout';
 import { PuzzleBoard, type PuzzleBoardHandle } from '@/ui/components/grid/PuzzleBoard';
 import { useAdvanceOnValidation } from '@/ui/components/grid/useAdvanceOnValidation';
 import { useTypingAhead, type NoteRefused } from '@/ui/components/grid/useTypingAhead';
+import type { BoardView } from '@/ui/play/PanZoom';
 import { useGridSounds } from '@/ui/play/useGridSounds';
 import { clueCard } from '@/ui/play/clueCardModel';
+import { clueOnShow } from '@/ui/play/clueOnShow';
 import { foundBy } from '@/ui/play/foundBy';
+import { messageInfo } from '@/ui/play/messageStyles';
 import { PlayLayout } from '@/ui/play/PlayLayout';
 import { playingWith } from '@/ui/grids/gamesModel';
 import { percent } from '@/ui/home/homeModel';
@@ -33,9 +37,9 @@ import { useIsDesktop } from '@/ui/lib/useIsDesktop';
 
 const GUTTER = '14px';
 // ADR-0098 §6: claim affordance for an ownerless game, non-invasive banner.
-const claimBanner = css({ position: 'absolute', top: '64px', left: 0, right: 0, zIndex: 5, display: 'flex', justifyContent: 'center', paddingInline: GUTTER, lg: { top: '14px' } });
+const claimBanner = css({ '@media (pointer: coarse)': { pointerEvents: 'none' }, position: 'absolute', top: '64px', left: 0, right: 0, zIndex: 5, display: 'flex', justifyContent: 'center', paddingInline: GUTTER, lg: { top: '14px' } });
 const claimPill = css({ display: 'inline-flex', alignItems: 'center', gap: '10px', bg: 'ws.card', border: '0.5px solid token(colors.ws.glassBorder)', borderRadius: '999px', padding: '6px 8px 6px 14px', boxShadow: '0 2px 12px rgba(33,75,64,0.16)', fontFamily: 'wsUi', fontSize: '13px', fontWeight: 'bold', color: 'ws.jadeInk' });
-const claimBtn = css({ display: 'inline-flex', alignItems: 'center', gap: '6px', border: 'none', borderRadius: '999px', bg: 'ws.jadeInk', color: 'ws.onJadeInk', fontFamily: 'wsUi', fontWeight: 'black', fontSize: '13px', padding: '7px 14px', cursor: 'pointer', _disabled: { opacity: 0.6, cursor: 'default' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' } });
+const claimBtn = cx(touchRoom, css({ '--under': '12px', pointerEvents: 'auto', display: 'inline-flex', alignItems: 'center', gap: '6px', border: 'none', borderRadius: '999px', bg: 'ws.jadeInk', color: 'ws.onJadeInk', fontFamily: 'wsUi', fontWeight: 'black', fontSize: '13px', padding: '7px 14px', cursor: 'pointer', _disabled: { opacity: 0.6, cursor: 'default' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' } }));
 // On a computer the arrows and shadows of the last cells need a little room past the page's margin.
 const viewportFill = css({ flex: '1', minHeight: 0, minWidth: 0, '@media (min-width: 1024px) and (pointer: fine)': { marginInline: '-8px' } });
 
@@ -63,6 +67,8 @@ export interface LiveCoopScreenProps {
   readonly ownerless?: boolean;
   // ADR-0098 §6: claim ownership of a now-ownerless game.
   readonly onClaim?: () => Promise<void>;
+  /** Announced by its owner; shown where a message hides neither the keys nor the grid. */
+  readonly connectionNotice?: 'lost' | 'restored' | null;
   readonly soundPlayer?: SoundPlayer;
   readonly soundStore?: SoundStore;
   readonly skipFilledStore?: SkipFilledStore;
@@ -88,6 +94,7 @@ export function LiveCoopScreen({
   onInvite,
   ownerless = false,
   onClaim,
+  connectionNotice = null,
   soundPlayer,
   soundStore,
   skipFilledStore,
@@ -95,7 +102,7 @@ export function LiveCoopScreen({
 }: LiveCoopScreenProps) {
   const boardRef = useRef<PuzzleBoardHandle>(null);
   const isDesktop = useIsDesktop();
-  const [whole, setWhole] = useState(true);
+  const [view, setView] = useState<BoardView>({ whole: false, single: false, far: false });
 
   const entryAt = useMemo(() => {
     const m = new Map<string, string>();
@@ -147,6 +154,7 @@ export function LiveCoopScreen({
   const handleLocalCellChange = useCallback(
     (row: number, col: number, letter: string | null) => {
       unconfirmedLocalWritesRef.current.set(posKey(row, col), letter);
+      boardRef.current?.wrote(row, col, letter);
       onCellChange(row, col, letter);
       if (letter) noteLocalFill(row, col);
     },
@@ -157,7 +165,7 @@ export function LiveCoopScreen({
   const grid = useGridNavigation(puzzle, {
     onCellChange: isCompleted ? undefined : handleLocalCellChange,
     onFocusChange: isCompleted ? undefined : onLocalFocusChange,
-    // Suppress the hook's keyboard-avoidance auto-scroll — the grid never moves the view on its own.
+    // Suppress the hook's keyboard-avoidance auto-scroll — the board keeps the cell in hand in view itself.
     getZoomScale: () => 2,
     isCellValidated: (row, col) => validatedRef.current.has(posKey(row, col)),
     skipFilledOnAdvance: skipFilled,
@@ -255,17 +263,15 @@ export function LiveCoopScreen({
   }, [clue, orderedClues]);
 
   // Rail stays mounted from init (before any focus) so the board fit reserves its height and never shifts when it later appears — same sticky-fallback as solo PlayScreen. Shows the live clue on focus, the last clue on blur, the first unfilled clue on load.
-  const [lastOrdinal, setLastOrdinal] = useState(() => {
-    const i = orderedClues.findIndex((c) => c.cells.some((p) => !entryAt.has(posKey(p.row, p.col))));
-    return i < 0 ? 0 : i;
-  });
+  const [lastOrdinal, setLastOrdinal] = useState(() => openingClue(orderedClues, ({ row, col }) => entryAt.has(posKey(row, col))));
   useEffect(() => {
     if (clueOrdinal >= 0) setLastOrdinal(clueOrdinal);
   }, [clueOrdinal]);
   const displayOrdinal = clueOrdinal >= 0 ? clueOrdinal : lastOrdinal;
   const displayClue = orderedClues[displayOrdinal];
 
-  const card = displayClue ? clueCard(displayClue, nav, () => nav.cycleClue(-1), () => nav.cycleClue(1), seatAt) : undefined;
+  const { stepClue, typeLetter } = clueOnShow(nav, orderedClues, displayOrdinal);
+  const card = displayClue ? clueCard(displayClue, nav, () => stepClue(-1), () => stepClue(1), seatAt) : undefined;
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLInputElement>) => {
@@ -285,7 +291,7 @@ export function LiveCoopScreen({
       soundStore={soundStore}
       report={{ client: surveyClient, surface: 'multiplayer', puzzleId: puzzle.id }}
       clue={card && { ...card, foundBy: foundBy(card, players, currentPlayerId) }}
-      zoom={{ whole, onToggle: () => displayClue && boardRef.current?.toggleZoom(nav.localCursor?.position ?? displayClue.cells[0]) }}
+      zoom={view.single ? undefined : { whole: view.whole, onToggle: () => boardRef.current?.toggleZoom() }}
       players={
         <PlayerStrip
           players={players}
@@ -296,7 +302,8 @@ export function LiveCoopScreen({
           scoresByPlayerId={scoresByPlayerId}
         />
       }
-      keys={isCompleted ? undefined : { onLetter: (l) => nav.enterLetter(l), onBackspace: () => nav.eraseLetter() }}
+      messages={connectionNotice && !isCompleted ? <p className={messageInfo} data-testid="connection-notice">{t(connectionNotice === 'lost' ? 'play.connection.lost' : 'lobby.toast.reconnected')}</p> : null}
+      keys={isCompleted ? undefined : { onLetter: typeLetter, onBackspace: () => nav.eraseLetter() }}
       over={
         onClaim && isOwnerless ? (
           <div className={claimBanner}>
@@ -316,15 +323,17 @@ export function LiveCoopScreen({
           nav={nav}
           validatedPositions={validatedPositions}
           seatAt={seatAt}
+          movedByOther={advance.movedByOther}
           validatingPositions={validating}
           rejectingPositions={rejecting}
           entryAt={entryAt}
           className={viewportFill}
           // Room to bring the first row out from under the claim banner.
-          padTop={isDesktop ? 6 : onClaim && isOwnerless ? 50 : 10}
-          padBottom={isDesktop ? 6 : 14}
-          padX={isDesktop ? 8 : 14}
-          onWholeChange={setWhole}
+          padTop={!isDesktop && onClaim && isOwnerless ? 50 : 6}
+          padBottom={isDesktop ? 6 : 8}
+          padX={isDesktop ? 8 : 4}
+          onViewChange={setView}
+          clueKey={displayClue?.key}
           edgeFade
           onKeyDown={handleKeyDown}
           ownLocks={ownLocks}

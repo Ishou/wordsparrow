@@ -1,6 +1,7 @@
 import { type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { Check, Backspace } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
+import { touchRoom } from '../../touchRoom';
 
 const base = css({
   display: 'inline-flex',
@@ -14,18 +15,20 @@ const base = css({
   fontWeight: 'medium',
   fontSize: '20px',
   cursor: 'pointer',
-  // Tap fires on pointerdown without stealing focus from the grid cell; manipulation kills the double-tap delay.
-  touchAction: 'manipulation',
-  boxShadow: '0 2px 0 rgba(33,75,64,0.24)',
-  _dark: { boxShadow: '0 2px 0 rgba(0,0,0,0.35)' },
+  '--lip': '2px',
+  boxShadow: '0 var(--lip) 0 rgba(33,75,64,0.24)',
+  _dark: { boxShadow: '0 var(--lip) 0 rgba(0,0,0,0.35)' },
+  // Down at once, up with the finger; the letter does not wait for either.
+  transition: 'transform token(durations.geste) token(easings.arrive)',
+  _active: { transform: 'translateY(2px)', '--lip': '0px', transition: 'none', _motionReduce: { transform: 'none' } },
   _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' },
 });
 
 const byType = {
-  letter: css({ bg: 'ws.surface', color: 'ws.text' }),
+  letter: css({ bg: 'ws.surface', color: 'ws.text', _active: { bg: 'ws.actionSoft' } }),
   confirm: css({ bg: 'ws.sakuraDark', color: 'ws.onAction' }),
-  backspace: css({ bg: 'ws.surface', color: 'ws.text' }),
-  icon: css({ bg: 'ws.surface', color: 'ws.text' }),
+  backspace: css({ bg: 'ws.surface', color: 'ws.text', _active: { bg: 'ws.actionSoft' } }),
+  icon: css({ bg: 'ws.surface', color: 'ws.text', _active: { bg: 'ws.actionSoft' } }),
 } as const;
 
 export type KeyboardKeyType = keyof typeof byType;
@@ -61,8 +64,9 @@ export function KeyboardKey(props: KeyboardKeyProps) {
   return (
     <button
       type="button"
+      data-key={type}
       aria-label={ARIA[type] ?? label}
-      className={cx(base, byType[type])}
+      className={cx(touchRoom, base, byType[type])}
       onPointerDown={handlePointerDown}
       onKeyDown={handleKeyDown}
       onContextMenu={handleContextMenu}

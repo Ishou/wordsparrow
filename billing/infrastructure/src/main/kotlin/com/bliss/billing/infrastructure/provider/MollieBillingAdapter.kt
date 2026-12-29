@@ -8,11 +8,13 @@ import com.bliss.billing.application.ports.ProviderSubscriptionState
 import com.bliss.billing.application.ports.ReactivationCadenceUnresolvableException
 import com.bliss.billing.domain.BillingSource
 import com.bliss.billing.domain.Cadence
+import com.bliss.billing.domain.SubscriptionStatus
 import com.bliss.billing.domain.Tier
 import org.slf4j.LoggerFactory
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.UUID
 
@@ -74,6 +76,8 @@ class MollieBillingAdapter(
                 description = config.descriptionFor(cadence),
                 webhookUrl = config.webhookUrl,
                 metadata = metadataOf(userId, tier, cadence),
+                // Overlapping deliveries and retries of one payment must get the same subscription back.
+                idempotencyKey = payment.id,
             )
         val status =
             checkNotNull(MollieStatusMapping.fromSubscriptionStatus(subscription.status)) {
@@ -139,6 +143,8 @@ class MollieBillingAdapter(
                 description = config.descriptionFor(cadence),
                 webhookUrl = config.webhookUrl,
                 metadata = metadataOf(userId, tier, cadence),
+                // No key: the loser of two concurrent reactivations cancels its own subscription, which a shared key would make the winner's.
+                idempotencyKey = null,
             )
         val status =
             checkNotNull(MollieStatusMapping.fromSubscriptionStatus(subscription.status)) {
@@ -191,7 +197,7 @@ class MollieBillingAdapter(
     private fun userIdFrom(metadata: Map<String, String>): UUID? =
         metadata[USER_ID_KEY]?.let { runCatching { UUID.fromString(it) }.getOrNull() }
 
-    private fun MolliePayment.toState(): ProviderSubscriptionState? {
+    private suspend fun MolliePayment.toState(): ProviderSubscriptionState? {
         val mapped = MollieStatusMapping.fromPaymentStatus(status) ?: return null
         val identity = identityFrom(metadata) ?: return null
         val ref =
@@ -206,9 +212,32 @@ class MollieBillingAdapter(
             tier = identity.second,
             status = mapped,
             source = BillingSource.MOLLIE,
-            periodEnd = null,
+            periodEnd = if (mapped == SubscriptionStatus.ACTIVE) renewedPeriodEnd() else null,
             cadence = cadenceFrom(metadata),
         )
+    }
+
+    private suspend fun MolliePayment.renewedPeriodEnd(): Instant? {
+        val subscription = client.getSubscription(customerId ?: return null, subscriptionId ?: return null) ?: return null
+        val today = LocalDate.now(clock.withZone(MOLLIE_ZONE))
+        val next = subscription.nextPaymentDate?.atOffset(ZoneOffset.UTC)?.toLocalDate()
+        // Mollie does not document whether nextPaymentDate has already moved when a charge's webhook fires.
+        val notMovedYet = next != null && !next.isAfter(today)
+        return if (notMovedYet) subscription.chargeDateAfter(today) ?: subscription.nextPaymentDate else subscription.periodEnd()
+    }
+
+    // Mollie omits nextPaymentDate once cancelled; the paid period then ends on the first charge that no longer happens.
+    private fun MollieSubscription.periodEnd(): Instant? =
+        nextPaymentDate ?: canceledAt?.let { chargeDateAfter(it.atZone(MOLLIE_ZONE).toLocalDate()) }
+
+    private fun MollieSubscription.chargeDateAfter(day: LocalDate): Instant? {
+        val first = startDate ?: return null
+        val interval = config.startOffsetFor(cadenceFrom(metadata))
+        return generateSequence(0) { it + 1 }
+            .map { first.plus(interval.multipliedBy(it)) }
+            .first { it.isAfter(day) }
+            .atStartOfDay(ZoneOffset.UTC)
+            .toInstant()
     }
 
     private fun MollieSubscription.toState(): ProviderSubscriptionState? {
@@ -220,7 +249,7 @@ class MollieBillingAdapter(
             tier = identity.second,
             status = mapped,
             source = BillingSource.MOLLIE,
-            periodEnd = nextPaymentDate,
+            periodEnd = periodEnd(),
             cadence = cadenceFrom(metadata),
         )
     }
@@ -248,5 +277,6 @@ class MollieBillingAdapter(
         const val TIER_KEY = "tier"
         const val CADENCE_KEY = "cadence"
         const val VALID_MANDATE = "valid"
+        val MOLLIE_ZONE: ZoneId = ZoneId.of("Europe/Amsterdam")
     }
 }

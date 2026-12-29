@@ -174,4 +174,20 @@ class MainTest {
 
             assertThat(exit).isEqualTo(0)
         }
+
+    @Test
+    fun `sendRenewalNoticesAndExit restores a missing period end`() =
+        runTest {
+            val periodEnd = clock.now().plus(Duration.ofDays(12))
+            val premium = Tier.of("supporter")
+            val active = SubscriptionStatus.ACTIVE
+            repository.save(Subscription(orphanUser, premium, active, BillingSource.MOLLIE, "sub_monthly", null))
+            provider.seed(ProviderSubscriptionState("sub_monthly", orphanUser, premium, active, BillingSource.MOLLIE, periodEnd))
+            val notifier = RecordingContractConfirmationNotifier()
+
+            sendRenewalNoticesAndExit(repository, provider, notifier, InMemoryRenewalNoticeLedger(), clock, ChatelWindow.DEFAULT)
+
+            assertThat(repository.findByUserId(orphanUser)?.periodEnd).isEqualTo(periodEnd)
+            assertThat(notifier.renewalReceipts).hasSize(0)
+        }
 }

@@ -16,6 +16,7 @@ import java.util.UUID
 class FakeBillingProvider : BillingProviderPort {
     private val states = LinkedHashMap<String, ProviderSubscriptionState>()
     private val cancelFailures = mutableSetOf<String>()
+    private val fetchFailures = mutableSetOf<String>()
 
     /** Subscriptions the provider still considers active, enumerated by the reconciliation backstop. */
     val activeSubscriptions = mutableListOf<ProviderSubscriptionRef>()
@@ -35,12 +36,19 @@ class FakeBillingProvider : BillingProviderPort {
     /** When true, the next `createSubscription` call throws and resets this flag, simulating a transient Mollie failure. */
     var failCreateSubscriptionOnce = false
 
+    /** Test seam: run inside `createSubscription` before it returns, letting a test overlap a second delivery. */
+    var duringCreateSubscription: (suspend () -> Unit)? = null
+
     fun seed(state: ProviderSubscriptionState) {
         states[state.externalRef] = state
     }
 
     fun failCancelFor(externalRef: String) {
         cancelFailures.add(externalRef)
+    }
+
+    fun failFetchFor(externalRef: String) {
+        fetchFailures.add(externalRef)
     }
 
     override suspend fun createCheckout(
@@ -64,6 +72,7 @@ class FakeBillingProvider : BillingProviderPort {
         tier: Tier,
     ): ProviderSubscriptionState {
         createSubscriptionCalls.add(Triple(userId, firstPaymentRef, tier))
+        duringCreateSubscription?.also { duringCreateSubscription = null }?.invoke()
         if (failCreateSubscriptionOnce) {
             failCreateSubscriptionOnce = false
             throw IllegalStateException("provider create-subscription failed (simulated)")
@@ -79,7 +88,10 @@ class FakeBillingProvider : BillingProviderPort {
             )
     }
 
-    override suspend fun fetchByReference(externalRef: String): ProviderSubscriptionState? = states[externalRef]
+    override suspend fun fetchByReference(externalRef: String): ProviderSubscriptionState? {
+        if (externalRef in fetchFailures) throw IllegalStateException("provider fetch failed for $externalRef")
+        return states[externalRef]
+    }
 
     /** Provider-held customer email per user; defaults to [defaultCustomerEmail], overridable (incl. to null) via [setCustomerEmail]. */
     var defaultCustomerEmail: String? = "joueur@example.com"
