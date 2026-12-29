@@ -1,4 +1,4 @@
-import { css } from 'styled-system/css';
+import { css, cx } from 'styled-system/css';
 import { Defs } from '@/ui/home/HomeGreetingArt';
 
 const LIMBS = [
@@ -14,14 +14,16 @@ const BUDS = [[237, 54, 26], [273, 126, 28], [235, 212, 22], [114, 56, 24]] as c
 const LEAVES = [[79.4, 193.3, 1, -135], [92.8, 135.6, 0.87, -15], [190.1, 117.8, 0.93, -89], [224.4, 81.6, 0.8, -10], [143.6, 226.3, 0.87, 47], [179.7, 216.7, 0.8, -69], [56, 124, 0.73, -177], [249.9, 135.5, 0.73, -58]] as const;
 const PETALS = [[250, 268, 20], [176, 292, -30]] as const;
 
-const whole = css({ position: 'absolute', left: 0, bottom: 0, width: 'calc(50% - 340px)', maxWidth: '300px', aspectRatio: '300 / 330', '@media (max-width: 1099px)': { display: 'none' } });
+const whole = css({ position: 'absolute', left: 0, bottom: 0, maxWidth: '300px', aspectRatio: '300 / 330' });
+const besideColumn = css({ width: 'calc(50% - 340px)', '@media (max-width: 1099px)': { display: 'none' } });
+const besideWideColumn = css({ width: 'calc(50% - 540px)', '@media (max-width: 1399px)': { display: 'none' } });
 const wood = css({ fill: '#5A3C2C' });
 const leaf = css({ fill: 'ws.leaf' });
 
 /** The tree outside the window: a branch in flower that rises from the corner. */
-export function Bough({ prefixId }: { readonly prefixId: string }) {
+export function Bough({ prefixId, wideContent }: { readonly prefixId: string; readonly wideContent: boolean }) {
   return (
-    <svg className={whole} viewBox="0 0 300 330">
+    <svg className={cx(whole, wideContent ? besideWideColumn : besideColumn)} viewBox="0 0 300 330">
       <Defs p={prefixId} />
       <g className={leaf}>{LEAVES.map(([x, y, size, angle]) => <path key={x} transform={`translate(${x} ${y}) rotate(${angle}) scale(${size})`} d="M0 0C6 -9 18 -11 28 -3C20 6 8 7 0 0Z" />)}</g>
       <g className={wood}>{LIMBS.map((d) => <path key={d} d={d} />)}</g>

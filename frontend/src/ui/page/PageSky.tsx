@@ -34,7 +34,7 @@ export function PageSky({ wideContent }: { readonly wideContent: boolean }) {
       <div className={cx(wide, drifts)}>
         <svg className={cx(field, nightOnly)}>{stars(WIDE_STARS)}</svg>
         <SkyBody now={now} className={wideContent ? cx(besideWideColumn, farAway) : besideColumn} />
-        {wideContent ? null : <Bough prefixId={prefixId} />}
+        <Bough prefixId={prefixId} wideContent={wideContent} />
       </div>
     </div>
   );
