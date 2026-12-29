@@ -4,6 +4,7 @@ import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.hasSize
 import assertk.assertions.isEqualTo
+import com.bliss.billing.application.testdoubles.FakeBillingProvider
 import com.bliss.billing.application.testdoubles.FakeSubscriptionRepository
 import com.bliss.billing.application.testdoubles.FixedClock
 import com.bliss.billing.application.testdoubles.RecordingSubscriptionPublisher
@@ -14,11 +15,12 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 
 class ExpireLapsedCancellationsTest {
+    private val provider = FakeBillingProvider()
     private val repository = FakeSubscriptionRepository()
     private val publisher = RecordingSubscriptionPublisher()
     private val clock = FixedClock(FIXED_NOW)
     private val eventIds = SequentialEventIdGenerator()
-    private val useCase = ExpireLapsedCancellations(repository, publisher, clock, eventIds)
+    private val useCase = ExpireLapsedCancellations(provider, repository, publisher, clock, eventIds)
 
     private val userId = UUID.randomUUID()
 
@@ -89,6 +91,46 @@ class ExpireLapsedCancellationsTest {
             assertThat(summary.expired).isEqualTo(0)
             assertThat(publisher.events).hasSize(0)
             assertThat(repository.findByUserId(active)!!.status).isEqualTo(SubscriptionStatus.ACTIVE)
+        }
+
+    private suspend fun saveLapsed(externalRef: String) {
+        val lapsed = SubscriptionStatus.PENDING_CANCELLATION
+        repository.save(subscription(externalRef = externalRef, status = lapsed, periodEnd = FIXED_NOW.minusSeconds(60)))
+    }
+
+    @Test
+    fun `stops a subscription the provider still charges before it expires here`() =
+        runTest {
+            saveLapsed("sub_charging")
+            provider.seed(providerState(userId, externalRef = "sub_charging", status = SubscriptionStatus.ACTIVE))
+
+            assertThat(useCase.execute()).isEqualTo(ExpireLapsedCancellationsSummary(expired = 1))
+            assertThat(provider.cancelCalls).containsExactly("sub_charging")
+        }
+
+    @Test
+    fun `does not cancel again what the provider already ended`() =
+        runTest {
+            saveLapsed("sub_ended")
+            provider.seed(providerState(userId, externalRef = "sub_ended", status = SubscriptionStatus.CANCELED))
+
+            assertThat(useCase.execute()).isEqualTo(ExpireLapsedCancellationsSummary(expired = 1))
+            assertThat(provider.cancelCalls).hasSize(0)
+        }
+
+    @Test
+    fun `keeps a row the provider could not confirm and still expires the others`() =
+        runTest {
+            saveLapsed("sub_unreadable")
+            saveLapsed("sub_refused")
+            saveLapsed("sub_fine")
+            provider.failFetchFor("sub_unreadable")
+            provider.failCancelFor("sub_refused")
+
+            assertThat(useCase.execute()).isEqualTo(ExpireLapsedCancellationsSummary(expired = 1, postponed = 2))
+            assertThat(repository.findByExternalRef("sub_unreadable")?.status).isEqualTo(SubscriptionStatus.PENDING_CANCELLATION)
+            assertThat(repository.findByExternalRef("sub_refused")?.status).isEqualTo(SubscriptionStatus.PENDING_CANCELLATION)
+            assertThat(publisher.events).hasSize(1)
         }
 
     @Test

@@ -14,6 +14,8 @@ import com.bliss.billing.application.testdoubles.SequentialEventIdGenerator
 import com.bliss.billing.domain.SubscriptionStatus
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import java.util.UUID
 
 class HandleUserDeletedTest {
@@ -81,29 +83,29 @@ class HandleUserDeletedTest {
             assertThat(publisher.events.single().status).isEqualTo(SubscriptionStatus.CANCELED)
         }
 
-    @Test
-    fun `skips provider cancel and erases a canceled subscription`() =
+    @ParameterizedTest
+    @EnumSource(SubscriptionStatus::class, names = ["CANCELED", "EXPIRED"])
+    fun `makes sure an ended subscription is stopped at the provider before erasing it`(status: SubscriptionStatus) =
         runTest {
-            repository.save(subscription(userId = userId, externalRef = "sub_1", status = SubscriptionStatus.CANCELED))
+            repository.save(subscription(userId = userId, externalRef = "sub_1", status = status))
 
             val outcome = useCase.execute(userId)
 
             assertThat(outcome).isEqualTo(HandleUserDeletedOutcome.Cancelled)
-            assertThat(provider.cancelCalls).hasSize(0)
+            assertThat(provider.cancelCalls).isEqualTo(listOf("sub_1"))
             assertThat(repository.findByUserId(userId)).isNull()
             assertThat(publisher.events).hasSize(0)
         }
 
     @Test
-    fun `skips provider cancel and erases an expired subscription`() =
+    fun `keeps an expired subscription whose provider cancel fails`() =
         runTest {
             repository.save(subscription(userId = userId, externalRef = "sub_1", status = SubscriptionStatus.EXPIRED))
+            provider.failCancelFor("sub_1")
 
-            val outcome = useCase.execute(userId)
+            val error = runCatching { useCase.execute(userId) }.exceptionOrNull()
 
-            assertThat(outcome).isEqualTo(HandleUserDeletedOutcome.Cancelled)
-            assertThat(provider.cancelCalls).hasSize(0)
-            assertThat(repository.findByUserId(userId)).isNull()
-            assertThat(publisher.events).hasSize(0)
+            assertThat(error).isNotNull().isInstanceOf(ProviderCancelFailed::class)
+            assertThat(repository.findByUserId(userId)?.externalRef).isEqualTo("sub_1")
         }
 }
