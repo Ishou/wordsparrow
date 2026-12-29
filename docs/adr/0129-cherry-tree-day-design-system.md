@@ -367,6 +367,23 @@ colour, the view does not move, and the player chooses what comes next.
 Rejected: holding the letters typed during the check to write them in the next word,
 which only made sense with the jump, and a setting to jump or not.
 
+### 15. The sky stands behind every page (29 December 2026)
+
+Away from the home, the sun was drawn over the page, inside the column of the
+content. It now stands behind the page, as on the home, with the same three
+distances.
+
+- On a computer the sun or the moon stands beside the column, the stars in both
+  margins. Nothing passes over them, so they drift slowly and never fade.
+- On a phone there is no margin: they stay beside the title and fade as soon as
+  the page moves.
+- A flowering bough comes in from the left edge, only beside a narrow column and
+  only from 1,100 px. The bird stays on the home.
+- The colours of the sky stay as high on the page as before: small text sits on
+  the pale part.
+- With reduced motion, or in a browser without scroll timelines, all of it stays
+  still.
+
 ## Alternatives
 
 - **A dark or light choice only.** Rejected: it keeps the look flat and asks

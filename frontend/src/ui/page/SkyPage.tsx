@@ -3,29 +3,24 @@ import { Link, type LinkProps } from '@tanstack/react-router';
 import { ArrowLeft } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import { Lockup } from '@/design-system';
-import { focusable } from '@/ui/home/homeStyles';
-import { nightOnly, SkyBody } from '@/ui/home/SkyBody';
+import { focusable, homeTimeline, homeTimelineScope } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
 import { useArrives } from '@/ui/lib/pageMoves';
 import { BackLink } from '@/ui/v2/BackLink';
 import { SkipLink } from '@/ui/v2/SkipLink';
 import { floatingBar, floatingItem, leavesOnScroll, useScrolled } from './floating';
+import { PageSky } from './PageSky';
 import { roundButton } from './pageStyles';
 
-const shell = css({ height: '100%', minHeight: 0, bg: 'ws.pageBottom', fontFamily: 'wsUi', color: 'ws.text' });
+const shell = css({ position: 'relative', overflow: 'hidden', height: '100%', minHeight: 0, bg: 'ws.pageBottom', fontFamily: 'wsUi', color: 'ws.text' });
 // The page's only scroller: the document itself never scrolls.
-const scroller = css({ height: '100%', overflowX: 'hidden', overflowY: 'auto', outline: 'none', scrollPaddingTop: 'calc(env(safe-area-inset-top) + 84px)' });
+const scroller = css({ position: 'relative', height: '100%', overflowX: 'hidden', overflowY: 'auto', outline: 'none', scrollPaddingTop: 'calc(env(safe-area-inset-top) + 84px)' });
 const page = css({
   position: 'relative', minHeight: '100%', paddingBottom: 'calc(env(safe-area-inset-bottom) + 32px)',
-  bgImage: 'linear-gradient(token(colors.ws.skyTop), token(colors.ws.skyMid) 90px, token(colors.ws.pageTop) 200px, token(colors.ws.pageBottom))',
 });
 const column = css({ position: 'relative', width: '100%', maxWidth: '600px', marginInline: 'auto', paddingInline: '20px' });
 // The words come in alone: the sky they stand on is already there.
 const arrival = css({ '&[data-arrives]': { animation: 'wsPageIn token(durations.passage) token(easings.arrive)' } });
-const body = css({ position: 'absolute', top: 'calc(env(safe-area-inset-top) + 1px)', right: '3px', width: '98px', height: '98px' });
-// The sun leaves with the page: under the veil of the bar, it would blur as soon as the page moves.
-const overVeil = css({ zIndex: 11, pointerEvents: 'none' });
-const stars = css({ position: 'absolute', top: 0, left: 0, width: '100%', height: '120px' });
 const bar = css({ top: '-10px', paddingTop: 'calc(env(safe-area-inset-top) + 20px)', paddingBottom: '8px' });
 const row = css({ display: 'flex', alignItems: 'center', gap: '12px', minHeight: '44px' });
 const besideBody = css({ paddingRight: '104px' });
@@ -41,8 +36,6 @@ const wideTitle = css({ srOnly: true, lg: { srOnly: false, '& > h1': { margin: '
 const phoneOnly = css({ lg: { display: 'none' } });
 const brand = css({ display: 'none', lg: { display: 'inline-flex', alignItems: 'center', minHeight: '44px', marginLeft: '-8px', paddingInline: '8px 13px', borderRadius: '22px', textDecoration: 'none' } });
 const heading = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '29px', fontWeight: 'semibold', lineHeight: '1.12', color: 'ws.skyText' });
-
-const STARS = [['38%', 14, 1.4], ['59%', 9, 2], ['67%', 30, 1.4], ['73%', 64, 2], ['49%', 71, 1.4], ['95%', 24, 1.4], ['4%', 90, 1.4]] as const;
 
 /** A page away from the home: a strip of sky, a way back and a title. */
 export function SkyPage({ title, backTo, wide = false, inDialog = false, children }: {
@@ -60,14 +53,11 @@ export function SkyPage({ title, backTo, wide = false, inDialog = false, childre
   const Scroller = inDialog ? 'div' : 'main';
   const arriving = arrives ? { 'data-arrives': '' } : {};
   return (
-    <div className={shell} lang="fr">
+    <div className={cx(shell, homeTimelineScope)} lang="fr">
+      <PageSky wideContent={wide} />
       {inDialog ? null : <SkipLink />}
-      <Scroller ref={main as Ref<HTMLDivElement>} {...(inDialog ? {} : { id: 'main-content', tabIndex: -1 })} className={scroller} onScroll={onScroll}>
+      <Scroller ref={main as Ref<HTMLDivElement>} {...(inDialog ? {} : { id: 'main-content', tabIndex: -1 })} className={cx(scroller, homeTimeline)} onScroll={onScroll}>
         <div className={page}>
-          <svg className={cx(stars, nightOnly)} aria-hidden="true">
-            {STARS.map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r} fill="#E9E2BD" />)}
-          </svg>
-          <div className={cx(column, wide && wideColumn, overVeil)}><SkyBody now={new Date()} className={body} /></div>
           <header className={cx(floatingBar, bar, title === undefined ? underBack : underTitle)} data-scrolled={scrolled}>
             <div className={cx(column, wide && wideColumn, row, besideBody, arrival)} {...arriving}>
               <BackLink to={backTo} className={cx(roundButton, wide ? wideBack : back, floatingItem, focusable)}>
