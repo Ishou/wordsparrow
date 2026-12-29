@@ -43,6 +43,7 @@ export default tseslint.config(
       // rules to avoid false positives.
       'e2e/**',
       'personas/**',
+      'og/*.shots.ts',
       'playwright.config.ts',
       'playwright-report/**',
       'test-results/**',

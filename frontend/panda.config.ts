@@ -41,7 +41,7 @@ import { defineConfig } from '@pandacss/dev';
 // baseline policy.
 export default defineConfig({
   preflight: true,
-  include: ['./src/**/*.{ts,tsx}'],
+  include: ['./src/**/*.{ts,tsx}', './og/*.tsx'],
   exclude: [],
   jsxFramework: 'react',
   outdir: 'styled-system',

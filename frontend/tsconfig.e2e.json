@@ -6,5 +6,5 @@
     "noEmit": true,
     "types": ["@playwright/test", "node"]
   },
-  "include": ["e2e", "personas", "playwright.config.ts", "playwright.personas.config.ts", "src/ui/seo", "src/infrastructure/api/*/types.ts", "src/ui/i18n/messages.fr.ts"]
+  "include": ["e2e", "personas", "og/*.shots.ts", "playwright.config.ts", "playwright.personas.config.ts", "playwright.og.config.ts", "src/ui/seo", "src/infrastructure/api/*/types.ts", "src/ui/i18n/messages.fr.ts"]
 }

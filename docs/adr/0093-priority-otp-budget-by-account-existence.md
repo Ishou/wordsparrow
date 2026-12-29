@@ -132,3 +132,23 @@ Required by CLAUDE.md (auth-path change). This ADR both *adds* a mitigation and
   new-account count query. Negligible at the ≤150/day scale.
 - `account_existed` is `NULL` for challenges created before `V11`; the
   new-account count treats `NULL` as not-counted (historical rows are expired).
+
+## Amendment (2026-12-29): how long a code request is kept
+
+Each challenge row holds the address it was sent to, and nothing erased it, not
+even the deletion of the account. ADR-0091's schema announced a clean-up by
+`expires_at`, but the budgets above count the rows of the current month, so a row
+cannot go as soon as its code expires.
+
+- A row is erased **31 days** after its creation: the longest month, so that no
+  monthly budget loses a row it still counts.
+- identity-api does it itself, at start and once a day, and an hour later after a
+  failure. Every replica runs it; erasing twice changes nothing. No CronJob: there
+  is no other work to schedule, and the service that writes the rows is the one
+  that must be up.
+- Deleting an account blanks the address on its rows at once. The rows stay until
+  their 31 days, without an address, so the budgets still count them.
+
+**Threat model.** Deleting an account resets the per-address cooldown and daily
+cap for that address. It needs a session on that account, and the global budgets
+still bound what a loop could send. Nothing else about sign-in changes.

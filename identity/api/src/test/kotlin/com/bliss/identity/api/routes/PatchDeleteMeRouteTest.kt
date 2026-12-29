@@ -27,6 +27,7 @@ import com.bliss.identity.infrastructure.persistence.InMemorySessionRepository
 import com.bliss.identity.infrastructure.persistence.InMemoryUserProviderRepository
 import com.bliss.identity.infrastructure.persistence.InMemoryUserRepository
 import com.bliss.identity.infrastructure.testdoubles.FixedClock
+import com.bliss.identity.infrastructure.testdoubles.InMemoryEmailOtpChallengeRepository
 import io.ktor.client.request.cookie
 import io.ktor.client.request.delete
 import io.ktor.client.request.patch
@@ -77,7 +78,7 @@ class PatchDeleteMeRouteTest {
         val whoAmI = WhoAmIUseCase(users, sessions, clock, Duration.ofDays(7))
         val getMe = GetMeUseCase(users, userProviders)
         val updateMe = UpdateMeUseCase(users, InMemoryUserRenamedBroadcaster(), clock)
-        val deleteUser = DeleteUserUseCase(users, broadcaster, clock)
+        val deleteUser = DeleteUserUseCase(users, broadcaster, InMemoryEmailOtpChallengeRepository(), clock)
         return Fixture(
             wiring =
                 Wiring.forTesting(
@@ -210,7 +211,7 @@ class PatchDeleteMeRouteTest {
             val failingBroadcaster = UserDeletedBroadcaster { _, _ -> throw RuntimeException("downstream is down") }
             val clock = FixedClock(now)
             val whoAmI = WhoAmIUseCase(users, sessions, clock, Duration.ofDays(7))
-            val deleteUser = DeleteUserUseCase(users, failingBroadcaster, clock)
+            val deleteUser = DeleteUserUseCase(users, failingBroadcaster, InMemoryEmailOtpChallengeRepository(), clock)
             application { module(Wiring.forTesting(whoAmI = whoAmI, deleteUser = deleteUser), testConfig) }
             val response =
                 client.delete("/v1/users/me") {
