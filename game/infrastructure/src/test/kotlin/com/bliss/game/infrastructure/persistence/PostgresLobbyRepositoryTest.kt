@@ -5,6 +5,7 @@ import assertk.assertions.containsAtLeast
 import assertk.assertions.containsExactly
 import assertk.assertions.containsExactlyInAnyOrder
 import assertk.assertions.containsOnly
+import assertk.assertions.doesNotContain
 import assertk.assertions.hasSize
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
@@ -67,6 +68,7 @@ import java.sql.Connection
 import java.sql.Timestamp
 import java.time.Instant
 import java.util.UUID
+import javax.sql.DataSource
 
 /**
  * Contract test for [PostgresLobbyRepository] against the real V1 schema
@@ -1498,6 +1500,67 @@ class PostgresLobbyRepositoryTest : SeatMovesContract() {
             assertThat(loaded!!.players.keys).containsAtLeast(PlayerId(sessionA.value), PlayerId(sessionB.value), PlayerId(sessionC.value))
             assertThat(loaded.players).hasSize(3)
         }
+    }
+
+    @Test
+    fun `neither a refused row nor an unreadable one puts its letters in the error`() {
+        val lobby = inProgressLobby(LobbyId.generate()).let { it.copy(game = it.game!!.copy(lockedPositions = emptyMap())) }
+        val race =
+            lobby.copy(
+                id = LobbyId.generate(),
+                code = LobbyCode.generate(),
+                mode = LobbyMode.RACE,
+                game = lobby.game!!.copy(entries = emptyMap()),
+            )
+        val broken = lobby.copy(id = LobbyId.generate(), code = LobbyCode.generate())
+        val database = BlissDatabase(poolName = "game-errors", maxPoolSize = 2, requireUrl = true)
+        System.setProperty("DATABASE_URL", pg.jdbcUrl.replace("jdbc:postgresql://", "postgres://${pg.username}:${pg.password}@"))
+        val grid =
+            "INSERT INTO race_grids (lobby_id, puzzle_id, session_id, pseudonym, seat, joined_at, letters) " +
+                "VALUES (?, ?, ?, 'x', ?, now(), CAST(? AS jsonb))"
+
+        fun insert(
+            source: DataSource,
+            seat: Int,
+            letters: String,
+        ) = source.connection.use { conn ->
+            conn.prepareStatement(grid).use { ps ->
+                ps.setString(1, race.id.value)
+                ps.setObject(2, race.game!!.puzzle.id)
+                ps.setObject(3, UUID.fromString(sessionC.value))
+                ps.setInt(4, seat)
+                ps.setString(5, letters)
+                ps.addBatch()
+                ps.executeBatch()
+            }
+        }
+        val errors =
+            runBlocking {
+                listOf(lobby, race, broken).forEach { repo.save(it) }
+                try {
+                    database.start()
+                    val refused = runCatching { insert(database.dataSource()!!, 9, "[\"SECRET\"]") }
+                    insert(dataSource, 1, "[{\"klue\":\"SECRET\"}]")
+                    dataSource.connection.use { conn ->
+                        conn.createStatement().use {
+                            it.executeUpdate("UPDATE lobby_cell_entries SET letter = '7' WHERE lobby_id = '${lobby.id.value}'")
+                            it.executeUpdate("UPDATE lobbies SET game_payload = '{\"klue\":\"SECRET\"}' WHERE id = '${broken.id.value}'")
+                        }
+                    }
+                    listOf(
+                        refused,
+                        runCatching { repo.findRace(race.id) },
+                        runCatching { repo.findById(lobby.id) },
+                        runCatching { repo.findById(broken.id) },
+                    )
+                } finally {
+                    System.clearProperty("DATABASE_URL")
+                    database.stopForTesting()
+                }
+            }
+
+        errors.forEach { assertThat(it.exceptionOrNull()!!.stackTraceToString()).doesNotContain("SECRET") }
+        assertThat(errors.drop(1).map { it.exceptionOrNull()?.message }).isEqualTo(List(3) { "a stored game is unreadable" })
     }
 
     // ---- fixtures ------------------------------------------------------

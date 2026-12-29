@@ -934,7 +934,7 @@ class PostgresLobbyRepository(
                         out[pos] =
                             CellEntry(
                                 sessionId = sid,
-                                letter = Letter(rs.getString("letter").first()),
+                                letter = stored { Letter(rs.getString("letter").first()) },
                                 writtenAt = rs.getTimestamp("written_at").toInstant(),
                             )
                     }
@@ -1068,7 +1068,7 @@ class PostgresLobbyRepository(
     private fun decodeGameSession(
         raw: String,
         entries: Map<Position, CellEntry>,
-    ): GameSession = json.decodeFromString(GameSessionPayload.serializer(), raw).toDomain(entries)
+    ): GameSession = stored { json.decodeFromString(GameSessionPayload.serializer(), raw).toDomain(entries) }
 }
 
 /**

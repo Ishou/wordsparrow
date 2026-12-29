@@ -52,10 +52,13 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.URLDecodeException
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.application.install
+import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.plugins.callid.CallId
 import io.ktor.server.plugins.callid.callIdMdc
 import io.ktor.server.plugins.calllogging.CallLogging
@@ -63,6 +66,7 @@ import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.cors.routing.CORS
 import io.ktor.server.plugins.defaultheaders.DefaultHeaders
 import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.server.request.ContentTransformationException
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.routing
 import io.ktor.server.websocket.WebSockets
@@ -167,28 +171,18 @@ fun Application.module() {
         // RFC 7807 catch-all per ADR-0003 §6. IllegalArgumentException is the
         // canonical "client sent something invalid" signal from the application
         // layer's `require(...)` blocks; map it to 400 instead of leaking 500.
-        exception<IllegalArgumentException> { call, cause ->
-            val problem =
-                ProblemDetails(
-                    type = "about:blank",
-                    title = "Requête invalide",
-                    status = HttpStatusCode.BadRequest.value,
-                    detail = cause.message,
-                    instance = call.request.local.uri,
-                )
-            call.respondText(
-                text = Json.encodeToString(ProblemDetails.serializer(), problem),
-                contentType = ContentType.parse("application/problem+json"),
-                status = HttpStatusCode.BadRequest,
-            )
-        }
+        exception<IllegalArgumentException> { call, _ -> call.respondUnreadable() }
+        exception<BadRequestException> { call, _ -> call.respondUnreadable() }
+        exception<ContentTransformationException> { call, _ -> call.respondUnreadable() }
+        exception<URLDecodeException> { call, _ -> call.respondUnreadable() }
         exception<Throwable> { call, cause ->
+            LoggerFactory.getLogger("com.bliss.game.api.Module").error("event=unhandled_exception", cause)
             val problem =
                 ProblemDetails(
                     type = "about:blank",
                     title = "Erreur interne du serveur",
                     status = HttpStatusCode.InternalServerError.value,
-                    detail = cause.message,
+                    detail = "La requête n'a pas pu aboutir.",
                     instance = call.request.local.uri,
                 )
             call.respondText(
@@ -416,4 +410,20 @@ internal fun Application.installWebSockets() {
         maxFrameSize = MAX_SOCKET_MESSAGE_BYTES
         masking = false
     }
+}
+
+private suspend fun ApplicationCall.respondUnreadable() {
+    val problem =
+        ProblemDetails(
+            type = "about:blank",
+            title = "Requête invalide",
+            status = HttpStatusCode.BadRequest.value,
+            detail = "La requête est illisible ou incomplète.",
+            instance = request.local.uri,
+        )
+    respondText(
+        text = Json.encodeToString(ProblemDetails.serializer(), problem),
+        contentType = ContentType.parse("application/problem+json"),
+        status = HttpStatusCode.BadRequest,
+    )
 }
