@@ -186,6 +186,23 @@ describe('v2 LiveCoopScreen', () => {
     expect(props.onCellChange).not.toHaveBeenCalled();
   });
 
+  it('lets the letter of another player fade in, and not the echo of ours', () => {
+    const played = recordAnimations();
+    try {
+      const { cellStream } = renderScreen();
+      const send = (sessionId: SessionId, letter: string | null) => act(() => cellStream.dispatch({ type: 'cellUpdated', sessionId, row: 0, column: 2, letter } as GameEvent));
+      send(selfId, 'A');
+      expect(played).toEqual([]);
+      send(peerId, 'U');
+      expect(played.map(({ element, frames }) => [element, frames.map((f) => f.opacity)])).toEqual([[letterInput(0, 2), [0, 1]]]);
+      send(peerId, 'U');
+      send(peerId, null);
+      expect(played).toHaveLength(1);
+    } finally {
+      forgetAnimations();
+    }
+  });
+
   it('lights every letter cell and hides the keyboard when completed', () => {
     renderScreen({ isCompleted: true, frozenAtMs: 90_000 });
     expect(letterInput(0, 1).readOnly).toBe(true);
@@ -223,8 +240,9 @@ describe('v2 LiveCoopScreen', () => {
       const { rerenderScreen } = renderScreen({ lockedPositions: [first] });
       expect(played).toEqual([]);
       act(() => rerenderScreen({ lockedPositions: [first, { row: 0, column: 2, lockedBy: peerPlayerId }] }));
-      expect(played.length).toBeGreaterThan(0);
-      expect(played.every(({ element }) => cellWrap(0, 2).contains(element))).toBe(true);
+      const onGrid = played.filter(({ element }) => !element.closest('li'));
+      expect(onGrid.length).toBeGreaterThan(0);
+      expect(onGrid.every(({ element }) => cellWrap(0, 2).contains(element))).toBe(true);
     } finally {
       forgetAnimations();
     }
@@ -356,43 +374,41 @@ describe('v2 LiveCoopScreen', () => {
 });
 
 describe('v2 CoopPresenceLayer', () => {
-  it('paints a peer cursor + word range on presenceUpdated and skips self', () => {
+  function open(validated: ReadonlySet<string> = new Set()) {
     const stream = makeStream();
     const { container } = render(
-      <CoopPresenceLayer
-        puzzle={puzzle}
-        subscribeToRemotePresence={stream.subscribe}
-        currentSessionId={selfId}
-        playersBySessionId={playersBySessionId}
-        validatedPositions={new Set()}
-        typingSessionIds={new Set()}
-        cellSize={56}
-        gap={5}
-      />,
+      <CoopPresenceLayer subscribeToRemotePresence={stream.subscribe} currentSessionId={selfId} playersBySessionId={playersBySessionId} validatedPositions={validated} cellSize={56} gap={5} />,
     );
-    // Nothing until a peer reports presence.
-    expect(container.querySelectorAll('[style]').length).toBe(0);
-    stream.dispatch({
-      type: 'presenceUpdated',
-      sessionId: peerId,
-      row: 0,
-      column: 1,
-      direction: 'across',
-    } as GameEvent);
-    // The peer's active cell renders an overlay tile.
-    expect(container.querySelector('div[aria-hidden="true"]')).toBeTruthy();
-    expect(container.querySelectorAll('div[aria-hidden="true"] > div').length).toBeGreaterThan(0);
-    // The local session never paints a presence overlay.
-    stream.dispatch({
-      type: 'presenceUpdated',
-      sessionId: selfId,
-      row: 0,
-      column: 2,
-      direction: 'across',
-    } as GameEvent);
-    // Only the peer tile(s) remain — self is filtered.
-    const badges = container.querySelectorAll('span');
-    expect(badges.length).toBeGreaterThanOrEqual(0);
+    const go = (sessionId: SessionId, column: number | null) => act(() => stream.dispatch({ type: 'presenceUpdated', sessionId, row: column === null ? null : 0, column, direction: column === null ? null : 'across' } as GameEvent));
+    return { go, cursors: () => [...container.querySelectorAll<HTMLElement>('[data-cursor]')] };
+  }
+
+  it('shows the cell of each other player with their initial, not their whole word', () => {
+    const { go, cursors } = open();
+    expect(cursors()).toEqual([]);
+    go(selfId, 2);
+    expect(cursors()).toEqual([]);
+    go(peerId, 1);
+    expect(cursors().map((c) => [c.textContent, c.style.transform])).toEqual([['A', 'translate(61px, 0px)']]);
+  });
+
+  it('moves the same cursor from cell to cell, so that it can glide', () => {
+    const { go, cursors } = open();
+    go(peerId, 1);
+    const [cursor] = cursors();
+    go(peerId, 2);
+    expect(cursors()).toEqual([cursor]);
+    expect(cursor!.style.transform).toBe('translate(122px, 0px)');
+  });
+
+  it('leaves with the player, and does not cover a found letter', () => {
+    const { go, cursors } = open(new Set(['0,2']));
+    go(peerId, 2);
+    expect(cursors()).toEqual([]);
+    go(peerId, 1);
+    expect(cursors()).toHaveLength(1);
+    go(peerId, null);
+    expect(cursors()).toEqual([]);
   });
 });
 

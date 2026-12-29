@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { Instant, Player, PlayerId, Pseudonym, SessionId } from '@/domain/game';
 import { PlayerStrip } from '@/ui/v2/multiplayer/PlayerStrip';
+import { forgetAnimations, recordAnimations } from './fixtures/animations';
 
 const a = '0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b' as SessionId;
 const b = '0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6c' as SessionId;
@@ -42,6 +43,19 @@ describe('PlayerStrip score', () => {
   it('defaults every score to 0 when no map is provided', () => {
     renderStrip(undefined);
     expect(screen.getByLabelText('Alex : 0 lettre validée')).toBeTruthy();
+  });
+
+  it('marks the score that has just gone up, and no other', () => {
+    const played = recordAnimations();
+    try {
+      const strip = (score: number) => <PlayerStrip players={players} currentPlayerId={pa} typingSessionIds={empty} idleSessionIds={empty} disconnectingSessionIds={empty} scoresByPlayerId={new Map([[pa, 12], [pb, score]])} />;
+      const { rerender } = render(strip(5));
+      expect(played).toEqual([]);
+      rerender(strip(9));
+      expect(played.map(({ element }) => element.textContent)).toEqual(['9']);
+    } finally {
+      forgetAnimations();
+    }
   });
 
   it('does not reorder chips by score', () => {

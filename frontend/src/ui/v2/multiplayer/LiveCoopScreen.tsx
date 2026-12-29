@@ -180,7 +180,7 @@ export function LiveCoopScreen({
   const nav = useTypingAhead(grid, { enabled: !isCompleted, skipFilled, refusedRef });
 
   // Inbound remote writes land directly on the uncontrolled inputs (ADR-0002 §4), never re-emitting onCellChange.
-  const { applyRemoteCellUpdate } = nav;
+  const { applyRemoteCellUpdate, getEntryAt } = nav;
   // Rejoin replay resync (skips a cell with an unconfirmed local write — the snapshot can predate the post-reconnect flush and would otherwise revert it until the echo below lands).
   useEffect(() => {
     for (const e of initialEntries) {
@@ -199,7 +199,9 @@ export function LiveCoopScreen({
       if (event.type === 'cellUpdated') {
         if (event.sessionId === sessionId) unconfirmedLocalWritesRef.current.delete(posKey(event.row, event.column));
         noteWrite(posKey(event.row, event.column), event.sessionId === sessionId);
+        const before = getEntryAt(event.row, event.column);
         applyRemoteCellUpdate(event.row, event.column, event.letter);
+        if (event.sessionId !== sessionId && event.letter && event.letter !== before) boardRef.current?.received(event.row, event.column);
       } else if (event.type === 'wordRejected') {
         noteServerReject(event.positions);
         const word = new Set(event.positions.map((p) => posKey(p.row, p.column)));
@@ -212,7 +214,7 @@ export function LiveCoopScreen({
       }
     });
     return unsubscribe;
-  }, [subscribeToRemoteCellUpdates, applyRemoteCellUpdate, noteServerReject, sessionId, say]);
+  }, [subscribeToRemoteCellUpdates, applyRemoteCellUpdate, getEntryAt, noteServerReject, sessionId, say]);
 
   // ADR-0098 §6: ownerless is snapshot-authoritative (works on reload/re-entry); a live `ownershipChanged` frame then overrides it (`undefined` = no live signal yet ⇒ fall back to the snapshot).
   const [liveOwnerUserId, setLiveOwnerUserId] = useState<string | null | undefined>(undefined);
@@ -352,12 +354,10 @@ export function LiveCoopScreen({
           onBeatComplete={advance.onBeatComplete}
           overlay={
             <CoopPresenceLayer
-              puzzle={puzzle}
               subscribeToRemotePresence={subscribeToRemotePresence}
               currentSessionId={sessionId}
               playersBySessionId={playersBySessionId}
               validatedPositions={validatedPositions}
-              typingSessionIds={typingSessionIds}
               cellSize={CELL}
               gap={GAP}
             />

@@ -470,11 +470,6 @@ export default defineConfig({
       wsAppear: { from: { opacity: '0' } },
       wsMessageUp: { from: { transform: 'translateY(16px)', opacity: '0' } },
       wsMessageDown: { to: { transform: 'translateY(16px)', opacity: '0' } },
-      // Typing-presence dot: a soft opacity pulse while a peer is typing.
-      wsPulse: {
-        '0%, 100%': { opacity: '1' },
-        '50%': { opacity: '0.4' },
-      },
     },
   },
 });
