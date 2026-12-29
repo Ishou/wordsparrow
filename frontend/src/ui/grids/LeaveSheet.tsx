@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { css, cx } from 'styled-system/css';
 import { useToast } from '@/ui/components/primitives';
 import { focusable, sinks } from '@/ui/home/homeStyles';
@@ -19,17 +19,21 @@ export function LeaveSheet({ open, alone, onClose, onConfirm }: {
   readonly onConfirm: () => Promise<void>;
 }) {
   const [pending, setPending] = useState(false);
+  const left = useRef(false);
+  useEffect(() => { if (open) left.current = false; }, [open]);
   const { show: showToast } = useToast();
   const leave = () => {
     setPending(true);
     onConfirm()
-      .then(onClose, () => showToast({ text: t(alone ? 'lobby.delete.error' : 'lobby.leave.error'), tone: 'error' }))
+      .then(() => { left.current = true; onClose(); }, () => showToast({ text: t(alone ? 'lobby.delete.error' : 'lobby.leave.error'), tone: 'error' }))
       .finally(() => setPending(false));
   };
   return (
     <Sheet
       open={open}
       onClose={() => { if (!pending) onClose(); }}
+      // The button that opened the question goes with the row of the game.
+      finalFocusEl={() => (left.current ? document.getElementById('main-content') : null)}
       role="alertdialog"
       title={t(alone ? 'lobby.leave.confirm.deleteTitle' : 'lobby.leave.confirm.leaveTitle')}
       description={t(alone ? 'lobby.leave.confirm.deleteBody' : 'lobby.leave.confirm.leaveBody')}
