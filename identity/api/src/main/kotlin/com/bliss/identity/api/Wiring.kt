@@ -218,6 +218,7 @@ class Wiring private constructor(
                 val monthlyCap = System.getenv("IDENTITY_OTP_MONTHLY_CAP")?.toIntOrNull() ?: 4500
                 val dailyBudget = System.getenv("IDENTITY_OTP_DAILY_CAP")?.toIntOrNull() ?: 150
                 val newAccountDailyBudget = System.getenv("IDENTITY_OTP_NEW_ACCOUNT_DAILY_CAP")?.toIntOrNull() ?: 50
+                val newAccountMonthlyBudget = System.getenv("IDENTITY_OTP_NEW_ACCOUNT_MONTHLY_CAP")?.toIntOrNull() ?: 1500
                 requestEmailOtp =
                     RequestEmailOtpUseCase(
                         challenges,
@@ -230,6 +231,7 @@ class Wiring private constructor(
                         monthlyCap = monthlyCap,
                         dailyBudget = dailyBudget,
                         newAccountDailyBudget = newAccountDailyBudget,
+                        newAccountMonthlyBudget = newAccountMonthlyBudget,
                     )
                 verifyEmailOtp = VerifyEmailOtpUseCase(challenges, hasher, users, userProviders, sessions, idGen, clock)
             }

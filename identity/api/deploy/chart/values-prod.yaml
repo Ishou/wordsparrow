@@ -44,9 +44,10 @@ ingress:
     external-dns.alpha.kubernetes.io/cloudflare-proxied: "true"
     external-dns.alpha.kubernetes.io/target: "116.202.180.82"
     # Per-IP rate limiting at the ingress (leaky-bucket). Identity is an
-    # auth-flow REST surface (OAuth callback, session refresh, logout) —
-    # generous-but-bounded, parity with game/api defaults.
-    nginx.ingress.kubernetes.io/limit-rps: "5"
+    # auth-flow REST surface (OAuth callback, session refresh, logout) plus
+    # progress sync, where one device alone reaches 8 rps while it catches up;
+    # sized for a household or an office behind one address.
+    nginx.ingress.kubernetes.io/limit-rps: "20"
     nginx.ingress.kubernetes.io/limit-burst-multiplier: "5"
     nginx.ingress.kubernetes.io/limit-connections: "30"
 # Bootstrapped via `kubectl create secret generic bliss-identity-api-env ...`
@@ -60,3 +61,6 @@ maintainerRoleBootstrap:
 # Bright release (ADR-0091): flip email-OTP ON (map-merges with base senderEmail/senderName).
 emailOtp:
   enabled: true
+  dailyCap: 400
+  newAccountDailyCap: 300
+  newAccountMonthlyCap: 2000
