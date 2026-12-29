@@ -195,6 +195,7 @@ class MollieBillingAdapter(
                 ProviderSubscriptionRef(
                     externalRef = MollieReference.subscription(it.customerId, it.id),
                     userId = userIdFrom(it.metadata),
+                    createdAt = it.createdAt,
                 )
             }
 

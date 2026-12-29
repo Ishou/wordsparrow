@@ -80,7 +80,7 @@ private fun runReconcile(): Int {
         val dataSource = database.dataSource() ?: error("BILLING_DATABASE_URL produced a null DataSource")
         val config = MollieConfig.fromEnv()
         val provider = MollieBillingAdapter(SdkMollieClient(config), PostgresMollieCustomerStore(dataSource), config)
-        reconcileAndExit(provider, PostgresSubscriptionRepository(dataSource), Clock { Instant.now() }, agingThreshold())
+        reconcileAndExit(provider, PostgresSubscriptionRepository(dataSource), Clock { Instant.now() })
     } finally {
         database.stop()
     }
@@ -149,8 +149,6 @@ private fun runExpireLapsedCancellations(): Int {
 
 private fun natsUrl(): String = System.getenv("NATS_URL") ?: "nats://bliss-nats.wordsparrow:4222"
 
-private fun agingThreshold(): Duration = Duration.ofHours(System.getenv("BILLING_RECONCILE_AGING_HOURS")?.toLongOrNull() ?: 24L)
-
 private fun chatelWindow(): ChatelWindow {
     val minDays = System.getenv("BILLING_CHATEL_MIN_DAYS")?.toLongOrNull()
     val maxDays = System.getenv("BILLING_CHATEL_MAX_DAYS")?.toLongOrNull()
@@ -213,15 +211,14 @@ internal fun reconcileAndExit(
     provider: BillingProviderPort,
     repository: SubscriptionRepository,
     clock: Clock,
-    agingThreshold: Duration,
 ): Int =
     runBlocking {
-        val summary = ReconcileSubscriptions(provider, repository, clock, agingThreshold).execute()
+        val summary = ReconcileSubscriptions(provider, repository, clock).execute()
         log.info(
-            "event=billing_reconcile_done provider_active={} orphans_cancelled={} aging_pending_cancellations={}",
-            summary.providerActiveCount,
-            summary.orphansCancelled,
-            summary.agingPendingCancellations,
+            "event=billing_reconcile_done provider_active={} cancelled={} mismatches={}",
+            summary.providerActive,
+            summary.cancelled,
+            summary.mismatches,
         )
         0
     }

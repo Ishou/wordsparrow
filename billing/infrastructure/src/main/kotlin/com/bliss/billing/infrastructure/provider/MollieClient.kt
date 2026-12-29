@@ -46,6 +46,7 @@ data class MollieSubscription(
     val metadata: Map<String, String>,
     val startDate: LocalDate? = null,
     val canceledAt: Instant? = null,
+    val createdAt: Instant? = null,
 )
 
 /** Raised by the boundary when a cancel targets a resource Mollie no longer has (404/410) or already cancelled (422), so cancel stays idempotent. */

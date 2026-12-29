@@ -163,5 +163,11 @@ class FakeBillingProvider : BillingProviderPort {
             )
     }
 
-    override suspend fun listActiveSubscriptions(): List<ProviderSubscriptionRef> = activeSubscriptions.toList()
+    /** Test seam: run while the provider list is read, letting a test overlap a cancellation. */
+    var duringListActive: (suspend () -> Unit)? = null
+
+    override suspend fun listActiveSubscriptions(): List<ProviderSubscriptionRef> {
+        duringListActive?.invoke()
+        return activeSubscriptions.toList()
+    }
 }
