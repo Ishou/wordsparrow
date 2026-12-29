@@ -21,6 +21,7 @@ declare global {
   interface Window {
     __gameWsTest__: GameWsTestApi;
     __forbiddenTextsSeen: string[];
+    __facesLaidOver: number;
   }
 }
 
@@ -134,6 +135,23 @@ test('an outage past the old 32s budget: one lasting notice, no navigation, resy
   await expect(lostNotice(page)).toHaveCount(0);
   await expect(letterInput(page, 0, 2)).toHaveValue('E');
   await expect(letterInput(page, 0, 1)).toHaveValue('D');
+});
+
+test('a snapshot that arrives after the grid does not unfold the word in hand again', async ({ page }) => {
+  await startMultiplayerGame(page);
+  const lobbyId = lobbyIdFromUrl(page);
+  await expect(page.locator('[data-cell-state="activeWord"]')).toHaveCount(3);
+  await page.evaluate((id) => {
+    window.__facesLaidOver = 0;
+    new MutationObserver((changes) => {
+      for (const { target, addedNodes } of changes) if ((target as Element).matches('[data-cell-state]')) window.__facesLaidOver += addedNodes.length;
+    }).observe(document.body, { subtree: true, childList: true });
+    // Only the snapshot of the next connection can bring this letter.
+    window.__gameWsTest__.injectEntry(id, 0, 2, 'E');
+    window.__gameWsTest__.dropAll();
+  }, lobbyId);
+  await expect(letterInput(page, 0, 2)).toHaveValue('E', { timeout: 20_000 });
+  expect(await page.evaluate(() => window.__facesLaidOver)).toBe(0);
 });
 
 test('two cells typed during an outage reach the server after reconnect and stay on the board', async ({ page, isMobile }) => {

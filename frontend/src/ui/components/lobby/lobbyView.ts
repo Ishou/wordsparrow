@@ -63,11 +63,14 @@ export function reduceLobby(current: LobbyView, event: GameEvent): LobbyView {
     case 'lobbyState': {
       // `code` is first-class on the snapshot. `durationMs` is filled from the snapshot only when no live `gameSolved` has populated it yet (reload-into-COMPLETED path); see `deriveDurationMs`.
       const derivedDurationMs = deriveDurationMs(current.durationMs, event.state, event.game);
+      const held = current.lobby.game?.puzzle;
+      // A grid never changes under its id, and the board takes a new object for another grid.
+      const game = event.game && held?.id === event.game.puzzle.id ? { ...event.game, puzzle: held } : event.game;
       return {
         ...current,
         lobby: {
           players: event.players, ownerSessionId: event.ownerSessionId,
-          state: event.state, gridConfig: event.gridConfig, game: event.game,
+          state: event.state, gridConfig: event.gridConfig, game,
           code: event.code,
           // ADR-0098: the WS snapshot carries no ownerless flag — preserve the REST loader's value so a reload-into-ownerless keeps the claim banner.
           ...(current.lobby.ownerless ? { ownerless: true } : {}),

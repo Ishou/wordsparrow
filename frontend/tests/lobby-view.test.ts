@@ -72,6 +72,17 @@ describe('reduceLobby', () => {
     expect(reduceLobby(solved, started).durationMs).toBeNull();
   });
 
+  it('keeps the grid it holds when a snapshot brings the same one, and takes another one', () => {
+    const game = { puzzle, entries: [], lockedPositions: [], startedAt: '2026-05-02T15:31:00Z' as Instant, completedAt: null };
+    const playing: LobbyView = { ...baseView, lobby: { ...baseLobby, state: 'IN_PROGRESS', game } };
+    const entry = { sessionId: ownerSessionId, row: 0, column: 0, letter: 'A' as Letter, writtenAt: '2026-05-02T15:31:05Z' as Instant };
+    const receive = (id: string) => reduceLobby(playing, { type: 'lobbyState', ...baseLobby, code: 'A2B3C4', state: 'IN_PROGRESS', game: { ...game, puzzle: { ...puzzle, id }, entries: [entry] } }).lobby.game;
+
+    expect(receive(puzzle.id)?.puzzle).toBe(puzzle);
+    expect(receive(puzzle.id)?.entries).toEqual([entry]);
+    expect(receive('p2')?.puzzle.id).toBe('p2');
+  });
+
   it('replaces the entire snapshot on lobbyState', () => {
     const result = reduceLobby(baseView, {
       type: 'lobbyState',
