@@ -309,6 +309,7 @@ keeps the next one waiting: the cursor moves first, the animation follows.
 | Wrong word | its letters lean once, `eclosion`, and a few words say so; nothing is erased |
 | « Vérifier » | one diagonal pass: the right letters turn green with a leaf; the wrong ones turn red, lean and carry a cross until they are written again |
 | « Vérifier » at rest | a flower gains its five petals over the 30 minutes, `eclosion`, beside the minutes left; no running seconds |
+| « Vérifier » back | its icon opens once, `eclosion` |
 | Another word | its pink unfolds in reading order, and the clue comes from the side of the word just left, `geste` |
 
 - Only `transform` and `opacity` move. A cell that changes colour takes its new
