@@ -25,6 +25,7 @@ import com.bliss.grid.application.correction.RecordCorrectionUseCase
 import com.bliss.grid.application.correction.ReverseCorrectionUseCase
 import com.bliss.grid.application.puzzle.AuthoredPuzzleRepository
 import com.bliss.grid.application.puzzle.CheckCustomWordUseCase
+import com.bliss.grid.application.puzzle.CreateAuthoredPuzzleUseCase
 import com.bliss.grid.application.puzzle.CreateCustomPuzzleUseCase
 import com.bliss.grid.application.puzzle.CustomPuzzleRepository
 import com.bliss.grid.application.puzzle.DailyPuzzleSelector
@@ -49,6 +50,7 @@ import com.bliss.grid.application.puzzle.VerifyUsageRepository
 import com.bliss.grid.application.puzzle.defaultPuzzleConstraints
 import com.bliss.grid.application.words.SampleWordsUseCase
 import com.bliss.grid.application.words.VerifySampleWordUseCase
+import com.bliss.grid.domain.authoring.AuthorGridGenerator
 import com.bliss.grid.domain.generation.ClueCooldownRepository
 import com.bliss.grid.infrastructure.analytics.MatomoAnalyticsAdapter
 import com.bliss.grid.infrastructure.analytics.NoopAnalyticsAdapter
@@ -379,6 +381,16 @@ fun Application.module() {
     val generationSlots = GenerationSlots()
     val createCustomPuzzle =
         CreateCustomPuzzleUseCase(loadOrGenerate, customPuzzleRepository, hintWriteCoordinator, puzzleIds::generate, generationSlots)
+    val authorGridGenerator = AuthorGridGenerator(wordRepository)
+    val createAuthoredPuzzle =
+        CreateAuthoredPuzzleUseCase(
+            generate = { authorGridGenerator.generate(it, seed = Random.nextLong()) },
+            authoredPuzzles = authoredPuzzleRepository,
+            writeCoordinator = hintWriteCoordinator,
+            slots = generationSlots,
+            clock = clock,
+            newId = puzzleIds::generate,
+        )
     val deleteSession = DeleteSessionUseCase(cooldownRepository)
     val dailyPuzzleSelector = DailyPuzzleSelector()
     val listDailyPuzzles =
@@ -407,7 +419,7 @@ fun Application.module() {
             customPuzzles = customPuzzleRepository,
             findPuzzle = findPuzzle,
         )
-        authoredPuzzles(authoredPuzzleRepository, cookieVerifier, clock)
+        authoredPuzzles(createAuthoredPuzzle, authoredPuzzleRepository, cookieVerifier, clock)
         puzzleModeration(authoredPuzzleRepository, puzzleReportRepository, clock = clock)
         customPuzzles(
             createCustomPuzzle,
