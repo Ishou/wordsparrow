@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Lightbulb } from '@phosphor-icons/react';
+import { BookOpen } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import { AssistCooldown, type AssistCooldownProps } from '@/ui/components/grid/AssistCooldown';
 import { useLastCell } from '@/ui/components/grid/useLastCell';
@@ -66,7 +66,7 @@ export function AssistButton({ icon, label, ariaLabel, info, disabled, busy, coo
       {/* The header has no room for a wait beside a button that still answers. */}
       <span className={cooling ? cx(pill, waits, isDesktop ? resting : glass) : isDesktop ? undefined : unseen}>
         <AssistCooldown {...cooldown} />
-        {cooling ? <><span className={badge} aria-hidden="true"><Lightbulb size={13} weight="fill" /></span><RestTip wait={cooldown.label} /></> : null}
+        {cooling ? <><span className={badge} aria-hidden="true"><BookOpen size={13} weight="fill" /></span><RestTip wait={cooldown.label} /></> : null}
       </span>
     </div>
   );
