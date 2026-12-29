@@ -13,6 +13,7 @@ class EraseUserDataUseCase(
 ) {
     /** Returns how many rows were removed. */
     fun execute(userId: UUID): Int =
+        // First: it waits for the player's lock, so a creation already storing its grid finishes before the grids are erased.
         hintUsage.deleteByUser(userId) +
             verifyUsage.deleteByUser(userId) +
             customPuzzles.deleteByOwner(userId) +

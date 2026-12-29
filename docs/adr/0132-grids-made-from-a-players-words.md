@@ -85,6 +85,12 @@ maintenance query on `puzzles` can meet them; only the read by id joins the two.
 Deleting the account erases its grids, like the custom grids of ADR-0128 §4: the
 links then answer 410 or 404 without a name.
 
+**Amendment 2026-12-29.** The deletion event leaves just before the account does,
+so a grid being built at that moment can be stored after a first erasure. grid
+therefore erases twice, custom grids included: when the event arrives, then again
+once it is two minutes old. A failed erasure is tried again within the same five
+deliveries, further apart each time.
+
 ## Threat model
 
 - **Assets.** The dignity of people named in a grid; the author's private words;
@@ -108,6 +114,10 @@ links then answer 410 or 404 without a name.
 players' accounts, custom grids (ADR-0128) included; grids for multiplayer games
 are not counted. A third waits up to 10 seconds for a place, then gets a 503
 `generation-busy` with `Retry-After`.
+
+One generation at a time per account holds on each server, not across replicas.
+What bounds an account across them is the limit of 20 stored grids per day,
+counted in the database. Open reports keep one line per grid and reason.
 
 **Accepted.** A link can be passed on by whoever receives it. Offensive text is
 visible to them until it is removed: there is no filter, because it would refuse
