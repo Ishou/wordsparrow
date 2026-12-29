@@ -173,13 +173,13 @@ components:
     PlayerJoined:   { name: playerJoined,   title: Player joined,                                                                                                                                  payload: { $ref: '#/components/schemas/PlayerJoinedPayload' } }
     PlayerLeft:     { name: playerLeft,     title: Player left,                                                                                                                                    payload: { $ref: '#/components/schemas/PlayerLeftPayload' } }
     PlayerRenamed:  { name: playerRenamed,  title: Player renamed,                                                                                                                                 payload: { $ref: '#/components/schemas/PlayerRenamedPayload' } }
-    OwnershipChanged: { name: ownershipChanged, title: Ownership changed,   summary: A lobby's owner changed — claimed, relinquished, or RGPD-vacated., payload: { $ref: '#/components/schemas/OwnershipChangedPayload' }, description: "ADR-0098. Broadcast to peers when ownership is claimed (both new-owner ids non-null) or the lobby becomes ownerless via relinquish or RGPD vacate (both null). Lets clients toggle owner-gated affordances and offer the claim action." }
+    OwnershipChanged: { name: ownershipChanged, title: Ownership changed,   summary: "A lobby's owner changed — claimed, relinquished, or RGPD-vacated.", payload: { $ref: '#/components/schemas/OwnershipChangedPayload' }, description: "ADR-0098. Broadcast to peers when ownership is claimed (both new-owner ids non-null) or the lobby becomes ownerless via relinquish or RGPD vacate (both null). Lets clients toggle owner-gated affordances and offer the claim action." }
     GameStarted:    { name: gameStarted,    title: Game started,                       summary: Server fetched a puzzle and transitioned to IN_PROGRESS.,                                          payload: { $ref: '#/components/schemas/GameStartedPayload' } }
     CellUpdated:    { name: cellUpdated,    title: Canonical cell update,              summary: Server-stamped broadcast of an accepted `cellUpdate`.,                                             payload: { $ref: '#/components/schemas/CellUpdatedPayload' },   description: Last-write-wins per ADR-0018; clients apply unconditionally. }
     PresenceUpdated: { name: presenceUpdated, title: Peer presence update,              summary: Broadcast of a peer's `cellFocus`; ephemeral cursor position.,                                     payload: { $ref: '#/components/schemas/PresenceUpdatedPayload' }, description: 'Ephemeral; carries no domain meaning and is not persisted. Cleared on `WAITING`/`COMPLETED` transitions, but not when a race is won.' }
     Typing:         { name: typing,         title: Peer typing state edge,             summary: Server-emitted boolean transition — peer started or stopped receiving keystrokes.,                payload: { $ref: '#/components/schemas/TypingPayload' },          description: "Ephemeral. Server tracks each session's last `cellUpdate` and emits the rising edge (typing=true) on the first keystroke after a quiet gap, the falling edge (typing=false) after ~1.5s of input idle. Rate-limited server-side; clients SHOULD treat it as a hint, not a guarantee." }
     Idle:           { name: idle,           title: Peer idle state edge,               summary: Server-emitted boolean transition — peer crossed the 30s no-input threshold or returned to activity.,  payload: { $ref: '#/components/schemas/IdlePayload' },            description: "Ephemeral. Server timer per session; emits the rising edge (idle=true) after ~30s of no `cellFocus`/`cellUpdate`, the falling edge (idle=false) on the next activity. Independent of `connectionLost`." }
-    ConnectionLost: { name: connectionLost, title: Peer disconnected (graceful),       summary: Peer's WebSocket closed; the slot is held during a server-side grace window before a playerLeft follows.,        payload: { $ref: '#/components/schemas/ConnectionLostPayload' },  description: Ephemeral. Distinct from `playerLeft` — clients SHOULD grey-out the roster pill on this event and only remove the slot when (or if) `playerLeft` arrives. If the same `sessionId` reconnects within the grace window, the server emits `presenceUpdated` (or no event) instead of `playerLeft`. }
+    ConnectionLost: { name: connectionLost, title: Peer disconnected (graceful),       summary: Peer's WebSocket closed; the slot is held during a server-side grace window before a playerLeft follows.,        payload: { $ref: '#/components/schemas/ConnectionLostPayload' },  description: 'Ephemeral. Distinct from `playerLeft` — clients SHOULD grey-out the roster pill on this event and only remove the slot when (or if) `playerLeft` arrives. If the same `sessionId` reconnects within the grace window, the server emits `presenceUpdated` (or no event) instead of `playerLeft`.' }
     CursorBumped:   { name: cursorBumped,   title: Server-authoritative cursor relocation, summary: Peer's cursor was on a now-validated answer; server moves it to the next clue.,                  payload: { $ref: '#/components/schemas/CursorBumpedPayload' },    description: Ephemeral. Emitted when an answer-validation flow locks cells that contained a peer's cursor; clients apply unconditionally (last-write-wins) and re-render the named session's cursor at the bumped position. }
     WordLocked:     { name: wordLocked,     title: Word validated and locked,          summary: Server-authoritative lock for cells whose containing word was just completed correctly., payload: { $ref: '#/components/schemas/WordLockedPayload' },      description: "Emitted when the last letter of a word is filled and every cell in that word matches the canonical solution. Locked positions are server-enforced — subsequent `cellUpdate` frames targeting any of them are silently ignored (no `cellUpdated` rebroadcast). Locks are monotonically additive within a game session and are surfaced on snapshot via `lobbyState.game.lockedPositions`. Incorrect completions emit no event (intentional: wrong answers are indistinguishable from in-progress ones)." }
     WordRejected:   { name: wordRejected,   title: Word completed but incorrect,       summary: Server-authoritative signal that a just-completed word does not match the solution., payload: { $ref: '#/components/schemas/WordRejectedPayload' },  description: "Mirror of `wordLocked` for the negative verdict (ADR-0085). Emitted when the last letter of a word is filled and the word does NOT match the canonical solution, so clients can render immediate wrong-answer feedback (a shake) synchronously — the same round-trip that `wordLocked` uses for the positive case, replacing the client-side timeout guess. Ephemeral: it changes no lobby state and is NOT surfaced on `lobbyState`. Carries only the positions the player just filled (never a letter or the solution); it leaks nothing beyond what filled-but-not-locked already implies. Supersedes ADR-0076 §9's 'no wrong-word event' for the co-op path only." }
@@ -290,7 +290,7 @@ components:
         sessionId: { $ref: '#/components/schemas/SessionId' }
         row:       { type: integer, minimum: 0, nullable: true, description: Zero-indexed row of the focused cell; `null` when no cell is focused. }
         column:    { type: integer, minimum: 0, nullable: true, description: Zero-indexed column of the focused cell; `null` when no cell is focused. }
-        direction: { $ref: '#/components/schemas/GameClueDirection', nullable: true, description: Direction the player is currently solving; `null` when no cell is focused. Lets peers tint the whole word, not just the cell. }
+        direction: { $ref: '#/components/schemas/GameClueDirection', nullable: true, description: 'Direction the player is currently solving; `null` when no cell is focused. Lets peers tint the whole word, not just the cell.' }
     Player:
       type: object
       required: [playerId, sessionId, pseudonym, joinedAt]
@@ -399,15 +399,15 @@ components:
       required: [row, column]
       description: Zero-indexed grid coordinate.
       properties:
-        row:    { type: integer, minimum: 0, description: Zero-indexed row, top to bottom. }
-        column: { type: integer, minimum: 0, description: Zero-indexed column, left to right. }
+        row:    { type: integer, minimum: 0, description: 'Zero-indexed row, top to bottom.' }
+        column: { type: integer, minimum: 0, description: 'Zero-indexed column, left to right.' }
     LockedCell:
       type: object
       required: [row, column, lockedBy]
       description: A locked cell plus the player that first locked it (first-writer-wins on crossings).
       properties:
-        row:      { type: integer, minimum: 0, description: Zero-indexed row, top to bottom. }
-        column:   { type: integer, minimum: 0, description: Zero-indexed column, left to right. }
+        row:      { type: integer, minimum: 0, description: 'Zero-indexed row, top to bottom.' }
+        column:   { type: integer, minimum: 0, description: 'Zero-indexed column, left to right.' }
         lockedBy: { $ref: '#/components/schemas/PlayerId' }
     GameClue:
       type: object
@@ -582,7 +582,7 @@ components:
         type:      { type: string, enum: [cellFocus] }
         row:       { type: integer, minimum: 0, nullable: true, description: Zero-indexed row of the focused cell; `null` when no cell is focused. }
         column:    { type: integer, minimum: 0, nullable: true, description: Zero-indexed column of the focused cell; `null` when no cell is focused. }
-        direction: { $ref: '#/components/schemas/GameClueDirection', nullable: true, description: Direction the player is currently solving; `null` when no cell is focused. Lets peers tint the whole word, not just the cell. }
+        direction: { $ref: '#/components/schemas/GameClueDirection', nullable: true, description: 'Direction the player is currently solving; `null` when no cell is focused. Lets peers tint the whole word, not just the cell.' }
       example: { type: cellFocus, row: 0, column: 3, direction: across }
     LeaveLobbyPayload:
       type: object
@@ -941,7 +941,7 @@ components:
             `https://bliss.example/errors/invalid-argument`,
             `https://bliss.example/errors/protocol` (generic protocol violations).
           example: 'https://bliss.example/errors/lobby-full'
-        title:     { type: string, description: Short, human-readable summary., example: Lobby is full }
+        title:     { type: string, description: 'Short, human-readable summary.', example: Lobby is full }
         detail:    { type: string, description: Occurrence-specific explanation. }
-        status:    { type: integer, minimum: 100, maximum: 599, description: HTTP-style status code, mirrored for parity with REST. }
+        status:    { type: integer, minimum: 100, maximum: 599, description: 'HTTP-style status code, mirrored for parity with REST.' }
       example: { type: error, errorType: 'https://bliss.example/errors/lobby-full', title: Lobby is full, detail: This lobby already has 8 players., status: 409 }
