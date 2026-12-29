@@ -4,6 +4,7 @@ import { css, cx } from 'styled-system/css';
 import { Skeleton } from '@/design-system';
 import { StartedGridCard, startedKind } from '@/ui/home/StartedGridCard';
 import { t } from '@/ui/i18n';
+import { useLate } from '@/ui/lib/useLate';
 import { useWaited } from '@/ui/lib/useWaited';
 import { appears } from '@/ui/page/pageStyles';
 import { SkyPage } from '@/ui/page/SkyPage';
@@ -68,12 +69,18 @@ function ListLoading({ label }: { readonly label: string }) {
   );
 }
 
-function UnfinishedView({ lists: { started, startedLoading, todayIso } }: { readonly lists: GridLists }) {
+function UnfinishedView({ lists: { started, startedLoading, caughtUp, todayIso } }: { readonly lists: GridLists }) {
   const navigate = useNavigate();
-  const waited = useWaited(startedLoading && started.length === 0);
+  const incomplete = startedLoading || !caughtUp;
+  const late = useLate(incomplete);
+  // Last played first, whatever comes last: a grid shown before the others would move under the finger.
+  const waiting = incomplete && !(late && started.length > 0);
+  const waited = useWaited(waiting);
   return (
     <SkyPage title={t('home.list.started')} backTo="/">
-      {started.length > 0 ? (
+      {waiting ? (
+        <ListLoading label={t('v2.grilles.loading')} />
+      ) : started.length > 0 ? (
         <ul className={cx(cards, waited && appears)}>
           {started.map((grid) => (
             <li key={grid.kind === 'daily' ? grid.date : grid.puzzleId}>
@@ -85,8 +92,6 @@ function UnfinishedView({ lists: { started, startedLoading, todayIso } }: { read
             </li>
           ))}
         </ul>
-      ) : startedLoading ? (
-        <ListLoading label={t('v2.grilles.loading')} />
       ) : (
         <GrillesEmptyState onPlay={() => navigate({ to: '/play' })} />
       )}
