@@ -56,6 +56,8 @@ ADR-0030  infra/observability/templates/oauth2-proxy.yaml   oauth2-proxy htpassw
 ADR-0030  infra/observability/values.yaml                   oauth2Proxy.image.tag pin (v7.15.3); Renovate keeps current
 ADR-0031  grid/domain/src/**/generation/ClueCooldown*       Clue cooldown ports/policy: per-session seq TTL; the daily bucket is retired for a calendar window (2026-07-19 amendment)
 ADR-0031  grid/domain/src/**/generation/WordAcceptor.kt     One clue per grid, no fallback, compared by WordClue.readingKey (2026-12-26 amendment)
+ADR-0031  grid/domain/src/**/generation/WordAcceptor.kt     At most one answer per clue genre in a grid, whatever the wording or the size (2026-12-29 amendment)
+ADR-0031  grid/infrastructure/**/CsvWordRepository.kt      Genres come from the private words/clue-genres.csv, applied to the main corpus and every overlay
 ADR-0031  grid/domain/src/**/generation/BitmaskCsp.kt       Recently seen answers are tried last, never refused (2026-12-26 amendment)
 ADR-0031  grid/application/src/**/puzzle/DailyClueRecurrence.kt  Daily clue recurrence: forbid stored-neighbor pairs within a random 5..10-day window (2026-07-19 amendment, replaces the daily seq TTL)
 ADR-0031  grid/application/src/**/puzzle/EnsureUpcomingDailiesUseCase.kt  Daily pre-gen sources the recurrence window from stored neighbor grids, not the DAILY_SCOPE_ID counter (2026-07-19 amendment)
@@ -474,7 +476,7 @@ ADR-0122  scripts/clue_generation/clue_admission.py  Fail-closed sure/refused sp
 ADR-0122  scripts/eval/inflect_clue.py             Frozen: no new agreement rules. A bad inflated clue is handled by refusing its shape and authoring at surface level
 ADR-0123  grid/domain/src/main/kotlin/com/bliss/grid/domain/generation/WordAcceptor.kt  Clue pick order: playful overlay clue first up to width×height/20 per grid, then the shorter of two random plain clues
 ADR-0123  grid/domain/src/main/kotlin/com/bliss/grid/domain/generation/GridConstraints.kt  Playful cap = width×height/20, merged by effectiveThemeLimits; an explicit themeLimits entry for playful wins
-ADR-0123  grid/infrastructure/src/main/kotlin/com/bliss/grid/infrastructure/persistence/CsvWordRepository.kt  Playful clues load from words/themed/playful.csv; overlay words keep their part of speech (without it the filler ranks them last)
+ADR-0123  grid/infrastructure/src/main/kotlin/com/bliss/grid/infrastructure/persistence/CsvWordRepository.kt  Playful clues load from words/themed/playful.csv, letter extracts excepted (2026-12-29 amendment); overlay words keep their part of speech (without it the filler ranks them last)
 ADR-0123  docs/clue-style-guide-v2.md             Authored playful clues: pronoun subject allowed, no `?` needed, up to 35 characters, real idiom behind each
 ADR-0124  frontend/src/ui/seo/dailyPages.ts       One indexable page per daily at /mots-fleches/<date> from DAILY_PAGES_FROM; clues + answer lengths, never answers; other dates noindex
 ADR-0124  frontend/scripts/dailyPageData.ts       Production build reads dailies from the public grid API and fails (keeps the live deployment) when it cannot

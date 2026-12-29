@@ -27,6 +27,7 @@ internal class WordAcceptor(
     private val usedLemmas: HashMap<String, Int> = HashMap()
     private val themeUsed: HashMap<String, Int> = HashMap()
     private val usedClues: HashSet<String> = HashSet()
+    private val usedGenres: HashSet<String> = HashSet()
 
     val themeUsedView: Map<String, Int> get() = themeUsed
 
@@ -35,7 +36,8 @@ internal class WordAcceptor(
      *  - its surface form is not already placed;
      *  - its lemma is not already placed;
      *  - at least one of its clues has theme within the live cap, is
-     *    not on cooldown and is not already in the grid.
+     *    not on cooldown, is not already in the grid and asks for a genre
+     *    of answer the grid does not have yet.
      */
     fun accepts(word: Word): Boolean {
         if (word.text in usedWords) return false
@@ -73,6 +75,7 @@ internal class WordAcceptor(
     ) {
         usedWords += word.text
         if (chosenClue.readingKey.isNotEmpty()) usedClues += chosenClue.readingKey
+        chosenClue.genre?.let { usedGenres += it }
         for (lemma in lemmasOf(word)) {
             usedLemmas[lemma] = (usedLemmas[lemma] ?: 0) + 1
         }
@@ -89,6 +92,7 @@ internal class WordAcceptor(
     ) {
         usedWords -= word.text
         usedClues -= chosenClue.readingKey
+        chosenClue.genre?.let { usedGenres -= it }
         for (lemma in lemmasOf(word)) {
             val prev = usedLemmas.getValue(lemma)
             if (prev <= 1) usedLemmas.remove(lemma) else usedLemmas[lemma] = prev - 1
@@ -111,7 +115,8 @@ internal class WordAcceptor(
     ): Boolean =
         themeAllowed(clue.theme) &&
             !cooldownPolicy.isOnCooldown(ClueId(word.text, clue.text)) &&
-            clue.readingKey !in usedClues
+            clue.readingKey !in usedClues &&
+            (clue.genre == null || clue.genre !in usedGenres)
 
     private fun themeAllowed(theme: String?): Boolean {
         if (theme == null) return true

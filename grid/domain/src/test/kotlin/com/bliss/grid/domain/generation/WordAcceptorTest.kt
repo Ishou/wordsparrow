@@ -203,6 +203,37 @@ class WordAcceptorTest {
     }
 
     @Test
+    fun `two answers of the same genre never share a grid, however their clues are worded`() {
+        val acceptor = WordAcceptor(themeLimits = emptyMap(), cooldownPolicy = ClueCooldownPolicy.Inert)
+        val mu = Word(text = "MU", clues = listOf(WordClue("Lettre grecque", genre = "greek")))
+        val psi = Word(text = "PSI", clues = listOf(WordClue("Grecque en trident", theme = Themes.PLAYFUL, genre = "greek")))
+        val clue = acceptor.pickClue(mu, Random(0))!!
+
+        acceptor.recordPlacement(mu, clue)
+        assertThat(acceptor.accepts(psi)).isFalse()
+
+        acceptor.removePlacement(mu, clue)
+        assertThat(acceptor.accepts(psi)).isTrue()
+    }
+
+    @Test
+    fun `a word whose genre is taken falls back to a clue outside the genre`() {
+        val acceptor = WordAcceptor(themeLimits = emptyMap(), cooldownPolicy = ClueCooldownPolicy.Inert)
+        acceptor.recordPlacement(Word(text = "MU", definition = "Lettre grecque"), WordClue("Lettre grecque", genre = "greek"))
+        val nu = Word(text = "NU", clues = listOf(WordClue("Treizième lettre grecque", genre = "greek"), WordClue("Sans vêtement")))
+
+        repeat(20) { assertThat(acceptor.pickClue(nu, Random(it))!!.text).isEqualTo("Sans vêtement") }
+    }
+
+    @Test
+    fun `different genres do not block each other`() {
+        val acceptor = WordAcceptor(themeLimits = emptyMap(), cooldownPolicy = ClueCooldownPolicy.Inert)
+        acceptor.recordPlacement(Word(text = "MU", definition = "Lettre grecque"), WordClue("Lettre grecque", genre = "greek"))
+
+        assertThat(acceptor.accepts(Word(text = "FE", clues = listOf(WordClue("Symbole du fer", genre = "chem"))))).isTrue()
+    }
+
+    @Test
     fun `pickClue leans towards the shorter clue without dropping the longer one`() {
         val word = Word(text = "REPU", clues = listOf(WordClue("Assouvi après le festin"), WordClue("Rassasié")))
         val acceptor = WordAcceptor(themeLimits = emptyMap(), cooldownPolicy = ClueCooldownPolicy.Inert)
