@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import type { HomeMemory } from '@/application/session/HomeMemory';
 
 const OVER_MS = 10_000;
@@ -34,12 +34,12 @@ export function useArrivalEnd(): void {
 
 /** True for the first home that shows today's grid finished, unless it comes in with its flourish; `finished` is absent until it is known. */
 export function useBloom(finished: boolean | undefined, todayIso: string, homeMemory?: HomeMemory): boolean {
-  const [blooms, setBlooms] = useState<boolean | null>(null);
-  if (blooms === null && finished !== undefined) {
-    setBlooms(finished && homeMemory !== undefined && homeMemory.load()?.bloomed !== todayIso && document.documentElement.dataset.arrival === undefined);
+  const blooms = useRef<boolean | null>(null);
+  if (blooms.current === null && finished !== undefined) {
+    blooms.current = finished && homeMemory !== undefined && homeMemory.load()?.bloomed !== todayIso && document.documentElement.dataset.arrival === undefined;
   }
   useEffect(() => {
     if (finished && homeMemory?.load()?.bloomed !== todayIso) homeMemory?.remember({ bloomed: todayIso });
   }, [finished, todayIso, homeMemory]);
-  return blooms === true;
+  return blooms.current === true;
 }
