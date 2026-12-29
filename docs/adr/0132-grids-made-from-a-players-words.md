@@ -57,6 +57,13 @@ subscription ends.
 Its players get what an undated grid gives today: `/validate` for all, `/verify`
 with an account. `check-word` stays closed: answers never travel (ADR-0076).
 
+**Amendment 2026-12-29.** Whoever plays can tell the author's words from those
+the site added. The grid names the clues of the author's words, by the ids they
+already have in the same answer, and never the words themselves. They are worked
+out at each read by comparing the letters and the clue of each placed word with
+the stored entries: a clue alone is not enough, as the site may give the same one
+to another word. Grids already stored are covered without a migration.
+
 ### 4. Anyone can report, the maintainer can remove
 
 `POST /v1/puzzles/{id}/report` takes a reason and no free text, without an
@@ -123,6 +130,10 @@ counted in the database. Open reports keep one line per grid and reason.
 visible to them until it is removed: there is no filter, because it would refuse
 ordinary names and miss real insults. A display name can imitate another one, as
 in multiplayer.
+
+**Amendment 2026-12-29.** Whoever has the link learns which of the words the
+author chose. This is accepted, because it is the purpose: no letter is given,
+only the place of the clues.
 
 ## Alternatives considered
 
