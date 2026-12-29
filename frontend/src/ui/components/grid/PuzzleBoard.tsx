@@ -18,7 +18,6 @@ import { css, cx } from 'styled-system/css';
 import type { Vibration } from '@/application/session/Vibration';
 import type { ArrowDirection, Cell as DomainCell, DefinitionClue, Position, Puzzle } from '@/domain';
 import { Cell, DefCell, type AnswerDirection, type CellState } from '@/design-system';
-import { ms } from '@/ui/lib/motion';
 import { seatColorVars } from '@/ui/lib/playerColor';
 import type { Clue, GridNavigation } from './useGridNavigation';
 import { t } from '@/ui/i18n';
@@ -222,8 +221,6 @@ export interface PuzzleBoardProps {
   readonly validatedPositions: ReadonlySet<string>;
   // ADR-0086: per-cell locking session keyed `row,col`; tints solved co-op cells. Solo omits.
   readonly seatAt?: ReadonlyMap<string, number>;
-  // Whether the cursor is leaving a word another player completed, which must not move this player's view.
-  readonly movedByOther?: () => boolean;
   // Key of the clue on show (see orderClues), which the grid opens on before any cell is in hand.
   readonly clueKey?: string;
   // Delay-gated upstream; solo uses the auto-validation hook, coop uses locally-completed-not-yet-locked.
@@ -243,15 +240,11 @@ export interface PuzzleBoardProps {
   readonly maxScale?: number;
   readonly edgeFade?: boolean;
   readonly onViewChange?: (view: BoardView) => void;
-  // Per-cell keydown handler (solo wires its always-move backspace + tab tracking here).
-  readonly onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void;
   // Guards against celebrating async-restored cells on mount (solo resume); omit to always celebrate.
   readonly celebrateGuard?: () => boolean;
   // Coop: the locked cells this player completed, the only ones that vibrate; omit when every word is the player's own.
   readonly ownLocks?: ReadonlySet<string>;
   readonly vibration?: Vibration;
-  // Called once a confirmed word has had its moment.
-  readonly onBeatComplete?: () => void;
   // Overlay rendered over the board grid inside the same pan/zoom stage (coop presence).
   readonly overlay?: ReactNode;
 }
@@ -262,7 +255,6 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     nav,
     validatedPositions,
     seatAt,
-    movedByOther,
     clueKey,
     validatingPositions,
     entryAt,
@@ -275,11 +267,9 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     maxScale = 2.6,
     edgeFade,
     onViewChange,
-    onKeyDown,
     celebrateGuard,
     vibration,
     ownLocks,
-    onBeatComplete,
     overlay,
   },
   ref,
@@ -313,28 +303,16 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
   // Seeds prev with the hydration set so an in-progress board (coop rejoin / solo resume) never celebrates already-solved cells.
   const prevValidatedRef = useRef<ReadonlySet<string>>(validatedPositions);
   const solvedRef = useRef<(added: ReadonlySet<string>) => void>(() => {});
-  const beating = useRef(false);
-  // The view lets the player see their word before it leaves for the next one, unless they move first.
-  const stay = useRef<{ until: number; timer?: number }>({ until: 0 });
-  const leaveNow = () => {
-    const waited = stay.current.timer !== undefined;
-    window.clearTimeout(stay.current.timer);
-    stay.current = { until: 0 };
-    return waited;
-  };
-  const beatTimer = useRef<number | undefined>(undefined);
   const checking = useRef(false);
   const prevWrongRef = useRef(wrongPositions);
   solvedRef.current = (added) => {
     // Hydration restore (solo resume / pre-user-action): absorb the cells silently.
     if (celebrateGuard?.() === false) return;
-    beating.current = true;
     // After a lost connection, words of several players can arrive at once.
     const own = new Set([...added].filter((k) => !ownLocks || ownLocks.has(k)));
     const mine = own.size > 0;
     if (!checking.current && own.size < added.size) found(new Set([...added].filter((k) => !own.has(k))), validatedPositions, false);
     const two = !checking.current && mine && found(own, validatedPositions, true);
-    if (mine) stay.current.until = performance.now() + ms('eclosion');
     if (mine) vibration?.buzz(two ? 'words' : 'word');
   };
   // Before the paint, or a solved cell would show its new colour for a frame, then lose it.
@@ -348,18 +326,6 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     if (added.size > 0) solvedRef.current(added);
     checking.current = false;
   }, [validatedPositions, wrongPositions, checked]);
-  const onBeatCompleteRef = useRef(onBeatComplete);
-  onBeatCompleteRef.current = onBeatComplete;
-  useEffect(() => {
-    if (!beating.current) return;
-    beating.current = false;
-    window.clearTimeout(beatTimer.current);
-    beatTimer.current = window.setTimeout(() => onBeatCompleteRef.current?.(), ms('eclosion'));
-  }, [validatedPositions]);
-  useEffect(() => () => {
-    window.clearTimeout(beatTimer.current);
-    window.clearTimeout(stay.current.timer);
-  }, []);
 
   const { currentClue, localCursor, getEntryAt } = nav;
   const cursor = localCursor?.position;
@@ -408,27 +374,18 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     if (!sameWord && (before || acting.current)) choseRef.current(currentClue, cell);
     pressed.current = null;
     last.current = { clue: currentClue, cell, at: word.at };
-    if (movedByOther?.() && !byWriting) return;
-    const wait = acting.current || byWriting ? 0 : stay.current.until - performance.now();
-    if (wait > 0) {
-      // The cursor may walk over several solved words: only the last one counts.
-      window.clearTimeout(stay.current.timer);
-      stay.current.timer = window.setTimeout(() => { leaveNow(); pzRef.current?.follow(word, 'choose'); }, wait);
-      return;
-    }
-    const waited = leaveNow();
-    pzRef.current?.follow(word, waited || (!byPress && !sameWord) ? 'choose' : byPress ? 'tap' : word.at < before!.at ? 'back' : 'write');
-  }, [currentClue, cell, getEntryAt, movedByOther]);
+    pzRef.current?.follow(word, !byPress && !sameWord ? 'choose' : byPress ? 'tap' : word.at < before!.at ? 'back' : 'write');
+  }, [currentClue, cell, getEntryAt]);
 
-  const live = useRef({ nav, onKeyDown });
-  live.current = { nav, onKeyDown };
+  const live = useRef(nav);
+  live.current = nav;
   const on = useMemo<CellEvents>(() => ({
-    click: (e) => live.current.nav.handleClick(e),
-    define: (position) => live.current.nav.handleDefinitionClick(position),
-    focus: (e) => live.current.nav.handleFocus(e),
-    blur: (e) => live.current.nav.handleBlur(e),
-    input: (e) => live.current.nav.handleInput(e),
-    keyDown: (e) => (live.current.onKeyDown ?? live.current.nav.handleKeyDown)(e),
+    click: (e) => live.current.handleClick(e),
+    define: (position) => live.current.handleDefinitionClick(position),
+    focus: (e) => live.current.handleFocus(e),
+    blur: (e) => live.current.handleBlur(e),
+    input: (e) => live.current.handleInput(e),
+    keyDown: (e) => live.current.handleKeyDown(e),
   }), []);
 
   // On the whole view, a press only says where to look closer; the cell already in hand must not turn to its other word.
@@ -447,7 +404,6 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     ref,
     () => ({
       toggleZoom: () => {
-        leaveNow();
         if (inHandRef.current) pzRef.current?.toggle(inHandRef.current);
       },
       wrote: (...cell) => {
@@ -479,7 +435,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
         onViewChange?.(view);
       }}
     >
-      <div ref={boardRef} className={boardWrap} role="group" aria-label={t('grid.aria.label')} aria-describedby={keysId} onPointerDownCapture={leaveNow} onClickCapture={onPress}>
+      <div ref={boardRef} className={boardWrap} role="group" aria-label={t('grid.aria.label')} aria-describedby={keysId} onClickCapture={onPress}>
         <span id={keysId} className={srOnly}>{t('grid.aria.keys')}</span>
         <div className={boardGrid} style={{ gridTemplateColumns: `repeat(${puzzle.width}, ${CELL}px)`, gridAutoRows: `${CELL}px`, gap: `${GAP}px` }}>
           {Array.from({ length: puzzle.height * puzzle.width }, (_, i) => {

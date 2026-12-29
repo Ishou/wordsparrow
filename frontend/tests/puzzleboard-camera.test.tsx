@@ -4,9 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Cell, Puzzle } from '@/domain';
 import { AnnouncerProvider } from '@/ui/components/a11y/Announcer';
 import { PuzzleBoard, type PuzzleBoardHandle } from '@/ui/components/grid/PuzzleBoard';
-import { useAdvanceOnValidation } from '@/ui/components/grid/useAdvanceOnValidation';
 import { useGridNavigation, type GridNavigation } from '@/ui/components/grid/useGridNavigation';
-import { forgetAnimations, recordAnimations } from './fixtures/animations';
 
 // Twelve words of eleven letters, one per row: far more than the frame shows at once.
 const cells: Cell[] = Array.from({ length: 12 }, (_, row) => [
@@ -31,7 +29,6 @@ function Game() {
   const validated = useMemo(() => new Set(seatAt.keys()), [seatAt]);
   const ownLocks = useMemo(() => new Set([...seatAt].filter(([, seat]) => seat === ME).map(([cell]) => cell)), [seatAt]);
   const nav = useGridNavigation(PUZZLE, { onCellChange: (row, col, letter) => board.current?.wrote(row, col, letter), isCellValidated: (row, col) => validated.has(`${row},${col}`) });
-  const advance = useAdvanceOnValidation({ puzzle: PUZZLE, nav, validatedPositions: validated, currentClue: nav.currentClue, completed: false, ownLocks });
   useLayoutEffect(() => {
     game.current = {
       nav,
@@ -39,14 +36,14 @@ function Game() {
       whole: () => board.current?.toggleZoom(),
     };
   });
-  return <PuzzleBoard ref={board} puzzle={PUZZLE} nav={nav} validatedPositions={validated} seatAt={seatAt} ownLocks={ownLocks} movedByOther={advance.movedByOther} onBeatComplete={advance.onBeatComplete} entryAt={new Map()} clueKey="0:0:right" />;
+  return <PuzzleBoard ref={board} puzzle={PUZZLE} nav={nav} validatedPositions={validated} seatAt={seatAt} ownLocks={ownLocks} entryAt={new Map()} clueKey="0:0:right" />;
 }
 
 const input = (row: number, col: number) => document.querySelector<HTMLInputElement>(`input[data-row="${row}"][data-col="${col}"]`)!;
 const stage = () => [...document.querySelectorAll('div')].find((el) => el.style.transform.includes('scale('))!;
 const place = () => stage().style.transform;
 const press = (row: number, col: number) => fireEvent.click(input(row, col).parentElement!, { clientX: 200, clientY: 150 });
-/** Locks these cells, then lets the beat and the cursor's walk to the next word end. */
+/** Locks these cells, then lets the beat end. */
 const find = async (cells: ReadonlyArray<string>, seat: number) => {
   act(() => game.current!.find(cells, seat));
   await act(() => new Promise((ended) => setTimeout(ended)));
@@ -73,45 +70,16 @@ afterEach(() => {
 describe('the view of a player', () => {
   const SOLVED = [1, 2, 3, 4, 5, 6, 7, 8].flatMap(word);
 
-  describe('after a word of theirs is confirmed', () => {
-    // The next word, below the solved ones, is far out of sight.
-    beforeEach(async () => {
-      recordAnimations();
-      await find(SOLVED, ME);
-      vi.useFakeTimers();
-      press(0, 11);
-      act(() => { vi.advanceTimersByTime(1000); });
-    });
-    afterEach(() => {
-      vi.useRealTimers();
-      forgetAnimations();
-    });
-
-    it('stays on it for a moment, then goes to the next one', () => {
-      const atWord = place();
-      act(() => game.current!.find(word(0), ME));
-      expect(input(9, 1)).toHaveFocus();
-      expect(place()).toBe(atWord);
-      act(() => { vi.advanceTimersByTime(420); });
-      expect(place()).not.toBe(atWord);
-    });
-
-    it('leaves at once when they write', () => {
-      const atWord = place();
-      act(() => game.current!.find(word(0), ME));
-      act(() => game.current!.nav.enterLetter('E'));
-      expect(place()).not.toBe(atWord);
-    });
-
-    it('stays where they drag it meanwhile', () => {
-      const atWord = place();
-      act(() => game.current!.find(word(0), ME));
-      drag(-120);
-      const dragged = place();
-      expect(dragged).not.toBe(atWord);
-      act(() => { vi.advanceTimersByTime(420); });
-      expect(place()).toBe(dragged);
-    });
+  it.each([['themselves', ME], ['another player', OTHER]])('stays on a word found by %s, wherever the next one is', async (_, seat) => {
+    await find(SOLVED, OTHER);
+    press(0, 11);
+    const before = place();
+    await find(word(0), seat);
+    expect(input(0, 11)).toHaveFocus();
+    act(() => game.current!.nav.enterLetter('A'));
+    act(() => game.current!.nav.eraseLetter());
+    expect(input(0, 11)).toHaveFocus();
+    expect(place()).toBe(before);
   });
 
   it('follows their word, but not at every letter', () => {
@@ -136,41 +104,12 @@ describe('the view of a player', () => {
     expect(place()).not.toBe(dragged);
   });
 
-  it('stays for a word found by another player, however many solved words the cursor passes', async () => {
-    await find(SOLVED, OTHER);
-    press(0, 1);
-    const before = place();
-    await find(word(0), OTHER);
-    expect(input(9, 1)).toHaveFocus();
-    expect(place()).toBe(before);
-    act(() => game.current!.nav.enterLetter('A'));
-    expect(place()).not.toBe(before);
-  });
-
-  it('stays when another player ends a word whose cell in hand was theirs', async () => {
-    press(0, 1);
-    await find([...SOLVED, '0,1'], ME);
-    const before = place();
-    await find(word(0).slice(1), OTHER);
-    expect(input(9, 1)).toHaveFocus();
-    expect(place()).toBe(before);
-  });
-
   it('goes to the word they choose themselves right after', async () => {
     await find(SOLVED, OTHER);
     press(0, 1);
     await find(word(0), OTHER);
     const before = place();
     act(() => game.current!.nav.cycleClue(1));
-    expect(input(10, 1)).toHaveFocus();
-    expect(place()).not.toBe(before);
-  });
-
-  it('goes with the cursor after their own find, even of a word another player had begun', async () => {
-    press(0, 1);
-    await find([...SOLVED, '0,1'], OTHER);
-    const before = place();
-    await find(word(0).slice(1), ME);
     expect(input(9, 1)).toHaveFocus();
     expect(place()).not.toBe(before);
   });
