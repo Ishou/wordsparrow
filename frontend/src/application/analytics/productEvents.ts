@@ -34,6 +34,16 @@ export function trackSoloGridFinished(analytics: AnalyticsPort, grid: GridSize, 
   emit(analytics, 'grid_finished:v1', { gridSize: `${grid.width}x${grid.height}`, mode: soloMode(grid) }, seconds);
 }
 
+type Size = Pick<GridSize, 'width' | 'height'>;
+
+export function trackGroupGridStarted(analytics: AnalyticsPort, grid: Size): void {
+  emit(analytics, 'grid_started:v1', { gridSize: `${grid.width}x${grid.height}`, mode: 'group' });
+}
+
+export function trackGroupGridFinished(analytics: AnalyticsPort, grid: Size, seconds: number): void {
+  emit(analytics, 'grid_finished:v1', { gridSize: `${grid.width}x${grid.height}`, mode: 'group' }, seconds);
+}
+
 export function trackOfferViewed(analytics: AnalyticsPort, visitor: 'guest' | 'signed_in'): void {
   emit(analytics, 'offer_viewed:v1', { visitor });
 }

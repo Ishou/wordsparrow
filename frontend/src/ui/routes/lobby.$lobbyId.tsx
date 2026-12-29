@@ -21,6 +21,7 @@ import { PlayWaiting } from '@/ui/play/PlayWaiting';
 import { SalonScreen } from '@/ui/v2/multiplayer/SalonScreen';
 import { loadClueFont } from '@/ui/components/grid/loadClueFont';
 import { LiveCoopScreen } from '@/ui/v2/multiplayer/LiveCoopScreen';
+import { useGroupGridAnalytics } from '@/ui/v2/multiplayer/useGroupGridAnalytics';
 import { useCoopWinCue } from '@/ui/v2/multiplayer/useCoopWinCue';
 import { ResultatsScreen } from '@/ui/v2/multiplayer/ResultatsScreen';
 import { noindexHead } from '@/ui/seo';
@@ -138,6 +139,16 @@ function V2LobbyPage() {
   // Coop win cue on the live IN_PROGRESS→COMPLETED transition (the screen unmounts into Résultats).
   useCoopWinCue(lobby.state, ctx.soundPlayer);
 
+  const countLetter = useGroupGridAnalytics({ analytics: ctx.analytics, lobby, durationMs: view.durationMs, sessionId, playerId: currentPlayerId });
+  const { cellUpdate } = actions;
+  const handleCellChange = useCallback(
+    (row: number, column: number, letter: string | null) => {
+      countLetter(letter);
+      cellUpdate(row, column, letter);
+    },
+    [countLetter, cellUpdate],
+  );
+
   const handleLeave = useCallback(() => {
     actions.leave();
     if (homeMemory) forgetExpectedGame(homeMemory);
@@ -231,7 +242,7 @@ function V2LobbyPage() {
           playersBySessionId={playersBySessionId}
           initialEntries={initialEntries}
           lockedPositions={lobby.game.lockedPositions ?? []}
-          onCellChange={actions.cellUpdate}
+          onCellChange={handleCellChange}
           onLocalFocusChange={actions.cellFocus}
           subscribeToRemoteCellUpdates={actions.subscribeToRemoteCellUpdates}
           subscribeToRemotePresence={actions.subscribeToRemotePresence}
