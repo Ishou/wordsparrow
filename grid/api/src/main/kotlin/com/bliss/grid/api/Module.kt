@@ -11,6 +11,7 @@ import com.bliss.grid.api.routes.corrections
 import com.bliss.grid.api.routes.customPuzzles
 import com.bliss.grid.api.routes.deleteSession
 import com.bliss.grid.api.routes.health
+import com.bliss.grid.api.routes.puzzleModeration
 import com.bliss.grid.api.routes.puzzles
 import com.bliss.grid.api.routes.wordClues
 import com.bliss.grid.api.routes.words
@@ -37,6 +38,7 @@ import com.bliss.grid.application.puzzle.HintWriteCoordinator
 import com.bliss.grid.application.puzzle.ListDailyPuzzlesUseCase
 import com.bliss.grid.application.puzzle.LoadOrGeneratePuzzleUseCase
 import com.bliss.grid.application.puzzle.PUZZLE_BEST_OF_N
+import com.bliss.grid.application.puzzle.PuzzleReportRepository
 import com.bliss.grid.application.puzzle.PuzzleRepository
 import com.bliss.grid.application.puzzle.ResolveWordUseCase
 import com.bliss.grid.application.puzzle.RevealCellHintUseCase
@@ -65,6 +67,7 @@ import com.bliss.grid.infrastructure.persistence.InMemoryCorrectionRepository
 import com.bliss.grid.infrastructure.persistence.InMemoryCustomPuzzleRepository
 import com.bliss.grid.infrastructure.persistence.InMemoryHintUsageRepository
 import com.bliss.grid.infrastructure.persistence.InMemoryHintWriteCoordinator
+import com.bliss.grid.infrastructure.persistence.InMemoryPuzzleReportRepository
 import com.bliss.grid.infrastructure.persistence.InMemoryPuzzleRepository
 import com.bliss.grid.infrastructure.persistence.InMemoryVerifyUsageRepository
 import com.bliss.grid.infrastructure.persistence.PostgresAuthoredPuzzleRepository
@@ -75,6 +78,7 @@ import com.bliss.grid.infrastructure.persistence.PostgresCorrectionRepository
 import com.bliss.grid.infrastructure.persistence.PostgresCustomPuzzleRepository
 import com.bliss.grid.infrastructure.persistence.PostgresHintUsageRepository
 import com.bliss.grid.infrastructure.persistence.PostgresHintWriteCoordinator
+import com.bliss.grid.infrastructure.persistence.PostgresPuzzleReportRepository
 import com.bliss.grid.infrastructure.persistence.PostgresPuzzleRepository
 import com.bliss.grid.infrastructure.persistence.PostgresVerifyUsageRepository
 import com.bliss.grid.infrastructure.words.HmacAnswerTokenMinter
@@ -267,6 +271,11 @@ fun Application.module() {
             null -> InMemoryAuthoredPuzzleRepository()
             else -> PostgresAuthoredPuzzleRepository(puzzleDataSource)
         }
+    val puzzleReportRepository: PuzzleReportRepository =
+        when (puzzleDataSource) {
+            null -> InMemoryPuzzleReportRepository(authoredPuzzleRepository)
+            else -> PostgresPuzzleReportRepository(puzzleDataSource)
+        }
     val verifyUsageRepository: VerifyUsageRepository =
         when (puzzleDataSource) {
             null -> InMemoryVerifyUsageRepository()
@@ -399,6 +408,7 @@ fun Application.module() {
             findPuzzle = findPuzzle,
         )
         authoredPuzzles(authoredPuzzleRepository, cookieVerifier, clock)
+        puzzleModeration(authoredPuzzleRepository, puzzleReportRepository, clock = clock)
         customPuzzles(
             createCustomPuzzle,
             CheckCustomWordUseCase(customPuzzleRepository, validateWord),
