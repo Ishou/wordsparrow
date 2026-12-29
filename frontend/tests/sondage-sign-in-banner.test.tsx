@@ -43,7 +43,7 @@ describe('SignInBanner', () => {
     const authClient = stubAuthClient();
     await act(async () => { render(<SignInBanner authClient={authClient} onClick={() => {}} />); });
     expect(
-      screen.getByText(/retrouver ton compte, ton adresse e-mail est enregistrée ; elle sert aussi à la facturation/i),
+      screen.getByText(/Ton adresse e-mail sert à retrouver ton compte, et à gérer ton abonnement/),
     ).toBeInTheDocument();
   });
 });

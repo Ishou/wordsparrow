@@ -38,6 +38,7 @@ adressée à cette adresse.
 | Endroit où un lien a été partagé, lu une fois dans l'adresse (`de=`) ou déduit d'un lien d'invitation ; le même pour tous ceux qui suivent ce lien | Compter à part, sans visiteur, les arrivées, les grilles commencées et terminées par endroit | Rien sur votre appareil. Dans Matomo : 13 mois |
 | Refus de la mesure d'audience (`wordsparrow.audience`) dans `localStorage`, seulement si vous l'avez coupée | Respecter votre choix | Jusqu'à ce que vous la rétablissiez ou vidiez le stockage du navigateur |
 | Adresse e-mail du compte, seulement si vous vous connectez | Retrouver votre compte, envoyer le code de connexion par e-mail, et facturer un abonnement si vous en prenez un | Dans le compte, tant qu'il existe |
+| Adresse e-mail d'une demande de code de connexion | Vérifier le code et limiter le nombre d'envois | 31 jours ; l'adresse en est retirée tout de suite si vous supprimez votre compte |
 | Adresse e-mail jointe à une souscription, seulement si vous vous abonnez | Facturation, confirmation du contrat, reçus, avis avant reconduction, confirmation de résiliation | Durée légale de conservation des documents comptables |
 
 La même mémoire courte est tenue de façon **globale** pour la grille du jour (un seau partagé, sans identifiant individuel) afin que les libellés varient d'un jour sur l'autre.
@@ -241,6 +242,7 @@ WordSparrow is operated by Colin Auberger, contact: `contact@wordsparrow.io`.
 | Place where a link was shared, read once from the address (`de=`) or inferred from an invitation link; the same for everyone who follows that link | Count apart, without a visitor, the arrivals and the grids started and finished per place | Nothing on your device. In Matomo: 13 months |
 | Objection to the audience measurement (`wordsparrow.audience`) in `localStorage`, only if you turned it off | Respect your choice | Until you turn it back on or clear the browser storage |
 | Account email address, only if you sign in | Find your account again, send the email sign-in code, and bill a subscription if you take one | In the account, for as long as it exists |
+| Email address of a sign-in code request | Check the code and limit the number of emails sent | 31 days; the address is removed at once if you delete your account |
 | Email address attached to a subscription, only if you subscribe | Billing, contract confirmation, receipts, notice before renewal, confirmation of cancellation | Statutory retention period of accounting records |
 
 The same short-term memory is also kept **globally** for the daily puzzle (one shared bucket, no individual identifier) so that clue labels vary day over day.
