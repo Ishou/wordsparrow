@@ -116,6 +116,7 @@ export interface GridNavigation {
 //   button maps to Enter, so the same path serves the
 //   `enterKeyHint="next"` affordance for soft keyboards.
 
+const DIALOG = '[role="dialog"], [role="alertdialog"]';
 const key = (p: Position) => `${p.row},${p.col}`;
 const same = (a: Position | null, b: Position | null) =>
   a !== null && b !== null && a.row === b.row && a.col === b.col;
@@ -471,7 +472,8 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
   }, []);
 
   const focusCell = useCallback((p: Position) => {
-    refs.current.get(key(p))?.focus();
+    // A dialog over the grid keeps the focus.
+    if (!document.activeElement?.closest(DIALOG)) refs.current.get(key(p))?.focus();
     // Sync mirror eagerly so re-entrant enterLetter calls in the same React tick see the updated position.
     stateRef.current = { ...stateRef.current, focused: p };
     setFocused(p);
@@ -500,7 +502,7 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
       // independent of any focus churn that platform quirks introduce.
       const isRepeatClick = lastClickedRef.current !== null && same(lastClickedRef.current, p);
       lastClickedRef.current = p;
-      const { direction: dir } = stateRef.current;
+      const { focused: inHand, direction: dir } = stateRef.current;
       const allClues = lookup.cluesAt(p.row, p.col);
       let next = dir;
       if (isRepeatClick) {
@@ -515,7 +517,7 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
           if (onCurrent) next = dir === 'across' ? 'down' : 'across';
           else next = allClues[0].direction;
         }
-      } else {
+      } else if (!same(inHand, p) || !lookup.clueAt(p.row, p.col, dir)) {
         // First click on this cell — pick a clue using a three-tier
         // priority. Tier 1 (smart-start): clues where the player has
         // already filled every prefix cell — `prefixFilled` returns
@@ -616,7 +618,7 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
     const next = event.relatedTarget;
     if (next instanceof HTMLElement) {
       // Whatever a dialog focuses, a radio included, the letters typed next must not reach the grid behind it.
-      if (next.closest('[role="dialog"], [role="alertdialog"]')) return;
+      if (next.closest(DIALOG)) return;
       if (next.closest('[data-cell-kind="letter"]')) return;
       if (next instanceof HTMLInputElement) {
         const t = next.type;

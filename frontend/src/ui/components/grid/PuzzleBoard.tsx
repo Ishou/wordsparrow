@@ -27,6 +27,7 @@ import { useTouchPrimary } from '@/ui/components/keyboard/useTouchPrimary';
 import { CELL, GAP, STRIDE, posKey, exitsRight } from './playLayout';
 import { PanZoom, type BoardView, type PanZoomHandle } from '@/ui/play/PanZoom';
 import type { Word } from '@/ui/play/camera';
+import { nextCell } from '@/ui/play/clueOnShow';
 import { SeparatorOverlay } from './SeparatorOverlay';
 import { useBoardMotion, type BoardMotion } from './useBoardMotion';
 
@@ -360,9 +361,9 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
 
   const { currentClue, localCursor, getEntryAt } = nav;
   const cursor = localCursor?.position;
-  const isEmpty = ({ position: { row, col } }: { readonly position: Position }) => !entryAt.get(posKey(row, col)) && !validatedPositions.has(posKey(row, col));
+  const onArrival = { getEntryAt: (row: number, col: number) => entryAt.get(posKey(row, col)) ?? '', isCellValidated: (row: number, col: number) => validatedPositions.has(posKey(row, col)) };
   const resting = nav.allClues.find(({ definition: { position }, clue }) => `${position.row}:${position.col}:${clue.arrow}` === clueKey);
-  const inHand = currentClue && cursor ? wordAt(currentClue, cursor) : resting && wordAt(resting, (resting.cells.find(isEmpty) ?? resting.cells[0]!).position);
+  const inHand = currentClue && cursor ? wordAt(currentClue, cursor) : resting && wordAt(resting, nextCell(onArrival, resting.cells.map((c) => c.position)) ?? resting.cells[0]!.position);
   const inHandRef = useRef(inHand);
   inHandRef.current = inHand;
 

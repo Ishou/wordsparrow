@@ -14,7 +14,7 @@ import type { SkipFilledStore } from '@/application/session/SkipFilledStore';
 import { Button } from '@/design-system';
 import { t } from '@/ui/i18n';
 import { useGridNavigation, type Direction } from '@/ui/components/grid/useGridNavigation';
-import { openingClue, orderClues } from '@/ui/components/grid/orderClues';
+import { orderClues } from '@/ui/components/grid/orderClues';
 import { posKey } from '@/ui/components/grid/playLayout';
 import type { BoardView } from './PanZoom';
 import { PuzzleBoard, type PuzzleBoardHandle } from '@/ui/components/grid/PuzzleBoard';
@@ -37,7 +37,7 @@ import { useSoloGridAnalytics } from './useSoloGridAnalytics';
 import { useGridSounds } from './useGridSounds';
 import { AssistButton } from './AssistButton';
 import { clueCard } from './clueCardModel';
-import { clueOnShow, nextCell } from './clueOnShow';
+import { useClueOnShow } from './clueOnShow';
 import { messageError, messageInfo } from './messageStyles';
 import { PlayLayout } from './PlayLayout';
 import { PlayClockLabel, usePlayClock, useTicking } from './PlayClock';
@@ -95,10 +95,8 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
     [soloEntriesStore],
   );
   const [lockedAssistCells, setLockedAssistCells] = useState<ReadonlySet<string>>(() => loadLocked(puzzle.id));
-  const [lockedLoaded, setLockedLoaded] = useState(true);
   useEffect(() => {
     setLockedAssistCells(loadLocked(puzzle.id));
-    setLockedLoaded(true);
   }, [puzzle.id, loadLocked]);
 
   // Only cells validated after a real interaction animate.
@@ -320,26 +318,9 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
     return done;
   }, [orderedClues, validatedPositions]);
 
-  const clue = nav.currentClue;
-  const clueOrdinal = useMemo(() => {
-    if (!clue) return -1;
-    const k = `${clue.definition.position.row}:${clue.definition.position.col}:${clue.clue.arrow}`;
-    return orderedClues.findIndex((c) => c.key === k);
-  }, [clue, orderedClues]);
-
-  // Rail stays mounted: shows live clue on focus, last clue on blur, where the player left off on load.
-  const [lastOrdinal, setLastOrdinal] = useState(() => {
-    // The store keeps the letters in the order they were written.
-    const last = initialEntries[initialEntries.length - 1];
-    return openingClue(orderedClues, ({ row, col }) => entryAt.has(posKey(row, col)), last && { row: last.row, col: last.column });
-  });
-  useEffect(() => {
-    if (clueOrdinal >= 0) setLastOrdinal(clueOrdinal);
-  }, [clueOrdinal]);
-  const displayOrdinal = clueOrdinal >= 0 ? clueOrdinal : lastOrdinal;
-  const displayClue = orderedClues[displayOrdinal];
-
-  const { stepClue, typeLetter } = clueOnShow(nav, orderedClues, displayOrdinal);
+  // The store keeps the letters in the order they were written.
+  const lastEntry = initialEntries[initialEntries.length - 1];
+  const { clue: displayClue, stepClue } = useClueOnShow(nav, orderedClues, { entryAt, validatedPositions, lastWritten: lastEntry && { row: lastEntry.row, col: lastEntry.column } });
   const jumpToClue = (dir: 1 | -1) => {
     advance.markJump(dir);
     stepClue(dir);
@@ -369,19 +350,6 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   useEffect(() => {
     if (won && userActedRef.current) setWonLive(true);
   }, [won]);
-
-  // Desktop only: touch devices pop the native keyboard on programmatic focus despite inputMode="none".
-  const didAutoFocusRef = useRef(false);
-  useEffect(() => {
-    if (didAutoFocusRef.current || won || !lockedLoaded || touchPrimary) return;
-    const cl = [displayClue, ...orderedClues].find((c) => c && nextCell(nav, c));
-    const target = cl && nextCell(nav, cl);
-    if (!cl || !target) return;
-    didAutoFocusRef.current = true;
-    inputAt(target.row, target.col)?.focus();
-    // Toggle direction when the auto-focused clue is vertical (hook starts at 'across').
-    if (!cl.across) nav.toggleDirection();
-  }, [displayClue, orderedClues, won, lockedLoaded, nav, touchPrimary]);
 
   const reloadingRef = useRef(false);
   const reloadGrid = useCallback(() => {
@@ -493,7 +461,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
       }
       notice={notice}
       // They stay under the result, which fades in over them: without them the board would move just as it leaves.
-      keys={won && !finishRef.current ? undefined : { onLetter: typeLetter, onBackspace: playBackspace }}
+      keys={won && !finishRef.current ? undefined : { onLetter: nav.enterLetter, onBackspace: playBackspace }}
       results={
         won ? (
           <Button variant="secondary" className={resultsBtn} onClick={() => setWinDismissed(false)}>
