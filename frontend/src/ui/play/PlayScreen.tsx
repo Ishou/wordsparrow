@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Lightbulb, MagnifyingGlass, Trophy } from '@phosphor-icons/react';
 import { css } from 'styled-system/css';
 import type { ProgressSyncService } from '@/application/progress';
@@ -18,8 +18,7 @@ import { orderClues } from '@/ui/components/grid/orderClues';
 import { posKey } from '@/ui/components/grid/playLayout';
 import type { BoardView } from './PanZoom';
 import { PuzzleBoard, type PuzzleBoardHandle } from '@/ui/components/grid/PuzzleBoard';
-import { useAdvanceOnValidation, inputAt } from '@/ui/components/grid/useAdvanceOnValidation';
-import { useTypingAhead, type NoteRefused } from '@/ui/components/grid/useTypingAhead';
+import { inputAt } from '@/ui/components/grid/lockedLetters';
 import { useTouchPrimary, useResumeBlurOnPwa } from '@/ui/components/keyboard';
 import { usePuzzleValidation } from '@/ui/components/grid/usePuzzleValidation';
 import { useHintRequest } from '@/ui/components/grid/useHintRequest';
@@ -201,14 +200,17 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
     [soloEntriesStore, puzzle.id, checkGrid],
   );
 
-  const refusedRef = useRef<NoteRefused>(() => {});
   const { notice, say } = useNotice();
   const confirmation = useWordConfirmation({
     puzzle,
     customPuzzles,
     lockedPositions: validatedPositions,
     onCorrect: handleVerifyCorrect,
-    onRefused: (cells) => refusedRef.current(cells),
+    onRestored: (row, col, letter) => {
+      applyRemoteCellUpdate(row, col, letter);
+      soloEntriesStore.save(puzzle.id, row, col, letter);
+      checkGrid();
+    },
     onWrong: (cells) => {
       boardRef.current?.leaned(cells);
       say(t('play.word.wrong'));
@@ -243,7 +245,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   const activeDirectionRef = useRef<Direction>('across');
 
   const skipFilled = useCallback(() => skipFilledStore?.load() ?? true, [skipFilledStore]);
-  const grid = useGridNavigation(puzzle, {
+  const nav = useGridNavigation(puzzle, {
     onCellChange: handleCellChange,
     onFocusChange: (position, direction) => {
       if (!position) return;
@@ -257,7 +259,6 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
     isInputLocked: () => validation.pending,
     skipFilledOnAdvance: skipFilled,
   });
-  const nav = useTypingAhead(grid, { enabled: puzzle.custom?.confirmWords === true, skipFilled, refusedRef });
 
   const { applyRemoteCellUpdate } = nav;
   // Solo resume: seed the live per-cell mirror from persisted entries, mirroring LiveCoopScreen's rejoin resync — otherwise a resumed cell's keycap tier reads `empty` until the player retypes it.
@@ -293,12 +294,9 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   }
   wasWon.current = won;
 
-  // Shared focus-advance firewall: after a word validates, move the cursor to the next word.
-  const advance = useAdvanceOnValidation({ puzzle, nav: grid, validatedPositions, currentClue: nav.currentClue, completed: won });
-
   useGridSounds({ validatedCount: validatedPositions.size, won, userActedRef, soundPlayer, suppressWordCueRef });
 
-  // Clues ordered across-then-down; drives the clue card and the focus firewall.
+  // Clues ordered across-then-down; drives the clue card.
   const orderedClues = useMemo(() => orderClues(puzzle), [puzzle]);
 
   // Definition cells whose every clue word is fully solved → lit "done" surface.
@@ -321,30 +319,6 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   // The store keeps the letters in the order they were written.
   const lastEntry = initialEntries[initialEntries.length - 1];
   const { clue: displayClue, stepClue } = useClueOnShow(nav, orderedClues, { entryAt, validatedPositions, lastWritten: lastEntry && { row: lastEntry.row, col: lastEntry.column } });
-  const jumpToClue = (dir: 1 | -1) => {
-    advance.markJump(dir);
-    stepClue(dir);
-  };
-
-  // step-back is baked into eraseLetter; no focus nudge needed here.
-  const playBackspace = useCallback(() => {
-    nav.eraseLetter();
-  }, [nav]);
-
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent<HTMLInputElement>) => {
-      if (e.key === 'Backspace') {
-        e.preventDefault();
-        playBackspace();
-        return;
-      }
-      if (e.key === 'Tab') {
-        advance.markJump(e.shiftKey ? -1 : 1);
-      }
-      nav.handleKeyDown(e);
-    },
-    [nav, playBackspace, advance],
-  );
 
   // userActedRef gates out the mount-time validation of persisted entries, so reviewing a done grid is not counted as finishing it.
   useEffect(() => {
@@ -448,7 +422,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
       onBack={goBack}
       soundStore={soundStore}
       report={{ client: surveyClient, surface: reportSurface, puzzleId: puzzle.id }}
-      clue={displayClue ? clueCard(displayClue, nav, () => jumpToClue(-1), () => jumpToClue(1)) : undefined}
+      clue={displayClue ? clueCard(displayClue, nav, () => stepClue(-1), () => stepClue(1)) : undefined}
       assist={assist}
       zoom={view.single ? undefined : { whole: view.whole, onToggle: () => boardRef.current?.toggleZoom() }}
       messages={
@@ -461,7 +435,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
       }
       notice={notice}
       // They stay under the result, which fades in over them: without them the board would move just as it leaves.
-      keys={won && !finishRef.current ? undefined : { onLetter: nav.enterLetter, onBackspace: playBackspace }}
+      keys={won && !finishRef.current ? undefined : { onLetter: nav.enterLetter, onBackspace: () => nav.eraseLetter() }}
       results={
         won ? (
           <Button variant="secondary" className={resultsBtn} onClick={() => setWinDismissed(false)}>
@@ -488,9 +462,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
           onViewChange={setView}
           clueKey={displayClue?.key}
           edgeFade
-          onKeyDown={handleKeyDown}
           celebrateGuard={() => userActedRef.current}
-          onBeatComplete={advance.onBeatComplete}
         />
       }
       over={

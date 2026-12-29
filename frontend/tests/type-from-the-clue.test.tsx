@@ -176,11 +176,13 @@ describe.each(SCREENS)('On a phone, right after arriving — %s', (_, screenOf) 
     expect(column(0)).toBe('AB');
   });
 
-  it('letters typed on while the server checks the word go to the next one', async () => {
+  it('the keys do nothing more on the word just found, until the next clue is asked for', async () => {
     await open(screenOf([1, 2].map((row) => ({ row, column: 0, letter: 'X' }))));
-    press('A', 'B');
-    expect([column(0), column(1)]).toEqual(['XXA', '']);
+    press('A');
     await act(async () => confirmFirstWord());
+    press('B', 'Effacer');
+    expect([column(0), column(1)]).toEqual(['XXA', '']);
+    press('Définition suivante', 'B');
     expect([column(0), column(1)]).toEqual(['XXA', 'B']);
   });
 

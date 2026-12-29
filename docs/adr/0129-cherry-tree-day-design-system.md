@@ -344,6 +344,27 @@ keeps the next one waiting: the cursor moves first, the animation follows.
 - `src/ui/lib/motion.ts` plays them on the tokens. With reduced motion it plays
   nothing.
 
+### 13. The cursor stays on a found word (29 December 2026, amends §12)
+
+This replaces « the cursor is already in the next word » in the table of §12. In an
+arrow-word grid a player picks words here and there, zone by zone. Being sent to
+another place by the grid is brutal, so **the cursor never leaves a word by itself**:
+not for a word the player completes, one found by another player, a hint or
+« Vérifier », in any kind of grid. There is no setting for it. The word takes its
+colour, the view does not move, and the player chooses what comes next.
+
+- What the player asks for still passes over what is found: Tab, Shift+Tab and the
+  arrows of the panel go to the next word with an open cell, the arrow keys to the
+  next open cell.
+- On a found word, letters and erasing do nothing. On a found letter of a word still
+  open, a letter goes to the next open cell of that word.
+- While a word is being checked, a letter typed at its end replaces the last one, as
+  in a grid that confirms nothing. If the word was right, its letters come back when
+  it locks: a cell is never locked with another letter than the one the server knows.
+
+Rejected: holding the letters typed during the check to write them in the next word,
+which only made sense with the jump, and a setting to jump or not.
+
 ## Alternatives
 
 - **A dark or light choice only.** Rejected: it keeps the look flat and asks

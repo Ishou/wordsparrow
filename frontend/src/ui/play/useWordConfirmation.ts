@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { normalizeAnswerLetter, type Position, type Puzzle } from '@/domain';
 import type { CustomPuzzles, FilledCellInput } from '@/application';
-import { inputAt } from '@/ui/components/grid/useAdvanceOnValidation';
+import { inputAt, useLockedLetters } from '@/ui/components/grid/lockedLetters';
 import { orderClues } from '@/ui/components/grid/orderClues';
 import { posKey } from '@/ui/components/grid/playLayout';
 import { useCoopValidating } from '@/ui/v2/multiplayer/useCoopValidating';
@@ -24,15 +24,15 @@ export function useWordConfirmation({
   customPuzzles,
   lockedPositions,
   onCorrect,
-  onRefused,
+  onRestored,
   onWrong,
 }: {
   readonly puzzle: Puzzle;
   readonly customPuzzles?: CustomPuzzles;
   readonly lockedPositions: ReadonlySet<string>;
   readonly onCorrect: (cells: ReadonlyArray<{ row: number; column: number }>) => void;
-  // Wrong, or left without an answer.
-  readonly onRefused: (cells: ReadonlyArray<{ row: number; column: number }>) => void;
+  // A letter of a right word is back, after the player had changed it while the answer was on its way.
+  readonly onRestored: (row: number, col: number, letter: string) => void;
   // Wrong, and just completed by the player.
   readonly onWrong: (cells: ReadonlyArray<{ row: number; column: number }>) => void;
 }) {
@@ -43,8 +43,8 @@ export function useWordConfirmation({
   lockedRef.current = lockedPositions;
   const onCorrectRef = useRef(onCorrect);
   onCorrectRef.current = onCorrect;
-  const onRefusedRef = useRef(onRefused);
-  onRefusedRef.current = onRefused;
+  const known = useRef(new Map<string, string>());
+  useLockedLetters(lockedPositions, known, onRestored);
   const onWrongRef = useRef(onWrong);
   onWrongRef.current = onWrong;
 
@@ -53,16 +53,15 @@ export function useWordConfirmation({
       if (!checker || cells.every((p) => lockedRef.current.has(posKey(p.row, p.col)))) return;
       const word = readWord(cells);
       if (!word) return;
-      const correct = await checker.checkWord(puzzle.id, word).catch((error: unknown) => {
-        onRefusedRef.current(word);
-        throw error;
-      });
+      const correct = await checker.checkWord(puzzle.id, word);
+      if (correct) {
+        for (const { row, column, letter } of word) known.current.set(posKey(row, column), letter);
+        return onCorrectRef.current(word);
+      }
       // A letter changed while the answer was on its way: that newer word has its own check.
       if (spell(readWord(cells)) !== spell(word)) return;
-      if (correct) return onCorrectRef.current(word);
       noteServerReject(word);
       if (justCompleted) onWrongRef.current(word);
-      onRefusedRef.current(word);
     },
     [checker, puzzle.id, noteServerReject],
   );

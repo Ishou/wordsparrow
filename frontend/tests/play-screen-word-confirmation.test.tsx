@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CustomPuzzles, FilledCellInput, PuzzleRepository, PuzzleSolver } from '@/application';
@@ -73,27 +73,73 @@ async function openWaiting(custom: Puzzle['custom'] = { confirmWords: true }) {
   return { checkWord, answer };
 }
 
-describe('PlayScreen — letters typed before the server answers', () => {
+describe('PlayScreen — a word just completed', () => {
   beforeEach(() => {
     store = createInMemorySoloEntriesStore();
   });
   afterEach(() => vi.useRealTimers());
 
-  it('puts them in the next word, in order, once the word is right', async () => {
+  it('keeps the cursor once it is right, and takes no more letters', async () => {
     const { answer } = await openWaiting();
-    press([...'ABCDE']);
+    press([...'ABC']);
+    await answer(true);
+    vi.useFakeTimers();
+    act(() => { vi.advanceTimersByTime(5000); });
+    expect(cell(0, 3)).toHaveFocus();
+    press([...'DE', 'Backspace']);
     expect([row(0), row(1)]).toEqual(['ABC', '']);
+    expect(cell(0, 3)).toHaveFocus();
+    expect(within(screen.getByRole('group', { name: 'Définition' })).getByText('Mot 0')).toBeInTheDocument();
+  });
+
+  it.each(['Tab', 'Définition suivante'])('leaves the player to go on by « %s », over the words already found', async (way) => {
+    const { answer } = await openWaiting();
+    const go = () => (way === 'Tab' ? press(['Tab']) : fireEvent.click(screen.getByRole('button', { name: way })));
+    press([...'ABC']);
     await answer(true);
-    expect([row(0), row(1)]).toEqual(['ABC', 'DE']);
-    press(['F']);
+    go();
+    expect(cell(1, 1)).toHaveFocus();
+    press(['D']);
+    go();
+    expect(cell(1, 2)).toHaveFocus();
+    expect([row(0), row(1)]).toEqual(['ABC', 'D']);
+  });
+
+  it('comes back right when its last letter was changed before the answer', async () => {
+    const { answer } = await openWaiting();
+    press([...'ABCX']);
+    expect(row(0)).toBe('ABX');
     await answer(true);
-    expect(lockedCount()).toBe(6);
+    await answer(false);
+    expect([row(0), lockedCount()]).toEqual(['ABC', 3]);
+    expect(store.load('grid-1').map((e) => e.letter).join('')).toBe('ABC');
+    expect(screen.queryByText('Pas encore ce mot-là')).toBeNull();
+  });
+
+  it('comes back right when one of its letters was erased before the answer', async () => {
+    const { answer } = await openWaiting();
+    press([...'ABC', 'Backspace']);
+    expect(row(0)).toBe('AB');
+    await answer(true);
+    expect([row(0), lockedCount()]).toEqual(['ABC', 3]);
+  });
+
+  it('is checked again when its last letter is corrected, before or after the answer', async () => {
+    const { answer } = await openWaiting();
+    press([...'ABXY']);
+    await answer(false);
+    expect(screen.queryByText('Pas encore ce mot-là')).toBeNull();
+    await answer(false);
+    expect(screen.getByText('Pas encore ce mot-là')).toBeTruthy();
+    press(['C']);
+    await answer(true);
+    expect([row(0), lockedCount()]).toEqual(['ABC', 3]);
   });
 
   it('leaves the keys under the result of a grid just finished, until it is closed', async () => {
     const { answer } = await openWaiting();
     const keys = () => screen.queryAllByRole('button', { name: 'Effacer', hidden: true });
-    press([...'ABCDEF']);
+    press([...'ABC', 'Tab', ...'DEF']);
     await answer(true);
     await answer(true);
     await screen.findByRole('dialog', { name: 'Grille terminée' });
@@ -102,16 +148,7 @@ describe('PlayScreen — letters typed before the server answers', () => {
     expect(keys()).toEqual([]);
   });
 
-  it('corrects the last cell with them once the word is wrong, each with its own answer', async () => {
-    const { answer } = await openWaiting();
-    press([...'ABXCD']);
-    await answer(false);
-    expect([row(0), row(1)]).toEqual(['ABC', '']);
-    await answer(true);
-    expect([row(0), row(1)]).toEqual(['ABC', 'D']);
-  });
-
-  it('says so when the word is wrong, for as long as it takes to read', async () => {
+  it('says so when it is wrong, for as long as it takes to read', async () => {
     const { answer } = await openWaiting();
     press([...'ABX']);
     vi.useFakeTimers();
@@ -122,82 +159,10 @@ describe('PlayScreen — letters typed before the server answers', () => {
     expect(screen.queryByText('Pas encore ce mot-là')).toBeNull();
   });
 
-  it('corrects the last cell with them when the check fails', async () => {
-    const { answer } = await openWaiting();
-    press([...'ABXC']);
-    await answer(new Error('offline'));
-    expect(row(0)).toBe('ABC');
-  });
-
-  it.each([[true, 3], [false, 0]])('puts them in the next word after two seconds without an answer, and leaves them there once it comes: %s', async (verdict, locked) => {
-    const { answer } = await openWaiting();
-    vi.useFakeTimers();
-    press([...'ABCDE']);
-    act(() => { vi.advanceTimersByTime(1999); });
-    expect([row(0), row(1)]).toEqual(['ABC', '']);
-    act(() => { vi.advanceTimersByTime(1); });
-    expect([row(0), row(1)]).toEqual(['ABC', 'DE']);
-    await answer(verdict);
-    expect(lockedCount()).toBe(locked);
-    expect([row(0), row(1)]).toEqual(['ABC', 'DE']);
-    expect(document.activeElement).toBe(cell(1, 3));
-  });
-
-  it('goes to the next word after two seconds without an answer, even with no letter waiting', async () => {
-    await openWaiting();
-    vi.useFakeTimers();
-    press([...'ABC']);
-    act(() => { vi.advanceTimersByTime(2000); });
-    press(['D']);
-    expect([row(0), row(1)]).toEqual(['ABC', 'D']);
-  });
-
-  it('leaves the focus to a button pressed meanwhile, and goes on once back in the grid', async () => {
-    await openWaiting();
-    vi.useFakeTimers();
+  it.each([[{ confirmWords: true }], [{ confirmWords: false }]])('has its last letter replaced by the next one typed, with %o', async (custom) => {
+    await openWaiting(custom);
     press([...'ABCD']);
-    const button = screen.getByRole('button', { name: 'Vérifier' });
-    act(() => button.focus());
-    act(() => { vi.advanceTimersByTime(2000); });
-    expect(document.activeElement).toBe(button);
-    act(() => cell(0, 3).focus());
-    act(() => { vi.advanceTimersByTime(2000); });
-    expect([row(0), row(1)]).toEqual(['ABC', 'D']);
-  });
-
-  it('stays on a word the server has refused', async () => {
-    const { answer } = await openWaiting();
-    vi.useFakeTimers();
-    press([...'ABX']);
-    await answer(false);
-    act(() => { vi.advanceTimersByTime(3000); });
-    press(['C']);
-    expect([row(0), row(1)]).toEqual(['ABC', '']);
-  });
-
-  it('corrects the last cell after two seconds once no cell is empty', async () => {
-    [...'DEF'].forEach((letter, i) => store.save('grid-1', 1, i + 1, letter));
-    await openWaiting();
-    vi.useFakeTimers();
-    press([...'ABX']);
-    // The full grid is checked as a whole first, and takes no letter meanwhile.
-    await act(async () => {});
-    press(['C']);
-    act(() => { vi.advanceTimersByTime(2000); });
-    expect([row(0), row(1)]).toEqual(['ABC', 'DEF']);
-  });
-
-  it.each([['Backspace', 'D', [1, 2]], ['ArrowLeft', 'DE', [1, 2]], ['Tab', 'DE', [0, 1]]] as const)('acts at once on %s, after the letters that were waiting', async (key, next, [r, c]) => {
-    await openWaiting();
-    press([...'ABCDE', key]);
-    expect([row(0), row(1)]).toEqual(['ABC', next]);
-    expect(document.activeElement).toBe(cell(r, c));
-  });
-
-  it('erases the last letter of the word at once when no other letter waits', async () => {
-    await openWaiting();
-    press([...'ABC', 'Backspace']);
-    expect(row(0)).toBe('AB');
+    expect([row(0), row(1)]).toEqual(['ABD', '']);
   });
 
   it('gives the hand back at once when another cell is touched', async () => {
@@ -210,48 +175,14 @@ describe('PlayScreen — letters typed before the server answers', () => {
     expect(document.activeElement).toBe(cell(1, 3));
   });
 
-  it('keeps the letters that were waiting when another cell takes the focus', async () => {
+  it('has its last letter replaced by a phone keyboard that only sends input events', async () => {
     await openWaiting();
-    press([...'ABCD']);
-    act(() => cell(1, 3).focus());
-    expect(document.activeElement).toBe(cell(1, 3));
-    press(['F']);
-    expect([row(0), row(1)]).toEqual(['ABC', 'DF']);
-  });
-
-  it('keeps waiting while a capital is being typed', async () => {
-    const { answer } = await openWaiting();
-    press([...'ABC', 'Shift', 'D']);
-    await answer(true);
-    expect([row(0), row(1)]).toEqual(['ABC', 'D']);
-  });
-
-  it('holds the letters of a phone keyboard that only sends input events', async () => {
-    const { answer } = await openWaiting();
-    const input = (value: string, init: InputEventInit) => {
+    for (const data of 'ABCD') {
       const target = document.activeElement as HTMLInputElement;
-      target.value = value;
-      fireEvent(target, new InputEvent('input', { bubbles: true, ...init }));
-    };
-    for (const data of 'ABCD') input(data, { data, inputType: 'insertText' });
-    expect(row(0)).toBe('ABC');
-    await answer(true);
-    expect([row(0), row(1)]).toEqual(['ABC', 'D']);
-  });
-
-  it('lets such a keyboard erase at once', async () => {
-    await openWaiting();
-    press([...'ABCD']);
-    const target = document.activeElement as HTMLInputElement;
-    target.value = '';
-    fireEvent(target, new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' }));
-    expect([row(0), row(1)]).toEqual(['ABC', '']);
-  });
-
-  it('writes every letter at once on a grid that confirms nothing', async () => {
-    await openWaiting({ confirmWords: false });
-    press([...'ABCD']);
-    expect(row(0)).toBe('ABD');
+      target.value = data;
+      fireEvent(target, new InputEvent('input', { bubbles: true, data, inputType: 'insertText' }));
+    }
+    expect([row(0), row(1)]).toEqual(['ABD', '']);
   });
 });
 
@@ -274,30 +205,10 @@ describe('PlayScreen — a custom grid (ADR-0128)', () => {
     expect(store.loadLockedCells('grid-1')).toHaveLength(3);
   });
 
-  it('takes the next letters in the next word at once', async () => {
-    await open({ confirmWords: true });
-    type(0, 'ABC');
-    await waitFor(() => expect(lockedCount()).toBe(3));
-    for (const letter of 'DE') fireEvent.keyDown(document.activeElement!, { key: letter });
-    expect([cell(1, 1).value, cell(1, 2).value]).toEqual(['D', 'E']);
-  });
-
   it.each([[{ confirmWords: false }], [undefined]])('says nothing while typing with %o', async (custom) => {
     const { checkWord } = await open(custom);
     type(0, 'ABC');
     expect(checkWord).not.toHaveBeenCalled();
-    expect(lockedCount()).toBe(0);
-  });
-
-  it('drops an answer that comes after the word has changed', async () => {
-    let answer: (correct: boolean) => void = () => {};
-    const checkWord = vi.fn(() => new Promise<boolean>((resolve) => { answer = resolve; }));
-    await open({ confirmWords: true }, checkWord as never);
-    type(0, 'ABC');
-    await waitFor(() => expect(checkWord).toHaveBeenCalled());
-    const first = answer;
-    type(0, 'X', 1);
-    await act(async () => first(true));
     expect(lockedCount()).toBe(0);
   });
 

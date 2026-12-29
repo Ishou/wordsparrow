@@ -108,8 +108,8 @@ export interface GridNavigation {
 
 // Divergences from NYT-app behavior:
 // - Typing past the last cell of a word stays put (no auto-advance to
-//   the next clue). Backspace at the start of a word same — no surprise
-//   clue jumps.
+//   the next clue), a word just confirmed included (ADR-0129 §13).
+//   Backspace at the start of a word same — no surprise clue jumps.
 // - Tab / Enter cycle to the NEXT word's first cell (Shift+Tab /
 //   Shift+Enter walk backward); both wrap. The clue order is
 //   across-then-down, sub-sorted by the starting cell's (row, col) — so
