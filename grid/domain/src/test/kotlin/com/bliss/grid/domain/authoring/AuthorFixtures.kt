@@ -3,9 +3,6 @@ package com.bliss.grid.domain.authoring
 import com.bliss.grid.domain.model.Word
 import com.bliss.grid.domain.model.WordClue
 
-internal fun entriesOf(vararg words: String): AuthorEntries =
-    (AuthorEntries.of(words.map { AuthorEntryInput(it, "Indice de $it") }) as AuthorEntriesResult.Valid).entries
-
 /** A word written in capitals is known to the lexicon, one with a leading `?` is not. */
 internal fun authorWord(
     text: String,
