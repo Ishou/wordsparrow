@@ -187,8 +187,11 @@ describe.each(SCREENS)('On a phone, right after arriving — %s', (_, screenOf) 
   it('on a full grid, the first key replaces the letter in hand', async () => {
     await open(screenOf(full));
     expect(inHand().cell).toBe('1,0');
-    press('A');
-    expect(column(0)).toBe('AXX');
+    // Alone, a full grid is checked on arrival and takes no letter until the answer.
+    await waitFor(() => {
+      press('A');
+      expect(column(0)).toBe('AXX');
+    });
   });
 
   it('erasing starts from the cell in hand', async () => {
