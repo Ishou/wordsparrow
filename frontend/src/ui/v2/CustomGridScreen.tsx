@@ -67,8 +67,7 @@ export function CustomGridScreen({ customPuzzles }: { readonly customPuzzles?: C
     try {
       const { id } = await customPuzzles.create(settings);
       forgetCustomGrids(customPuzzles);
-      // The grid takes the place of the choices that made it: Back skips them.
-      // Someone who went elsewhere meanwhile finds the grid under "À finir".
+      // Replaces the choices that made it, so Back skips them; "À finir" still finds it if the player left.
       if (!leftRef.current) await navigate({ to: '/play', search: { grille: id }, replace: true, state: { goesOn: true } });
     } catch (e) {
       const kind = e instanceof CustomPuzzleError ? e.kind : 'failed';
