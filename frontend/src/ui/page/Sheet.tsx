@@ -49,8 +49,10 @@ export interface SheetProps {
 /** A question over the page: it comes from the bottom of a phone, and is a window in the middle of a computer. */
 export function Sheet({ open, onClose, role = 'dialog', finalFocusEl, testId, backdropTestId, ...words }: SheetProps) {
   const drag = useSheetDrag(onClose);
+  // Left to itself, an `alertdialog` looks for a close button to focus: without one, the page behind stays active.
+  const initialFocusEl = role === 'alertdialog' ? () => drag.sheet.current : undefined;
   return (
-    <Dialog.Root open={open} role={role} finalFocusEl={finalFocusEl} onOpenChange={(d) => { if (!d.open) onClose(); }} modal lazyMount unmountOnExit closeOnInteractOutside closeOnEscape preventScroll>
+    <Dialog.Root open={open} role={role} initialFocusEl={initialFocusEl} finalFocusEl={finalFocusEl} onOpenChange={(d) => { if (!d.open) onClose(); }} modal lazyMount unmountOnExit closeOnInteractOutside closeOnEscape preventScroll>
       <Portal>
         <Dialog.Backdrop ref={drag.scrim} className={scrim} data-testid={backdropTestId} />
         <Dialog.Positioner className={positioner}>
