@@ -240,7 +240,6 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   const assistGate = useAssistGate();
   const [signingIn, setSigningIn] = useState(false);
   const askToSignIn = assistGate?.signIn ? () => setSigningIn(true) : undefined;
-  const assistLocked = assistGate != null && !assistGate.signIn;
 
   // Stable ref so callbacks always read the latest validated set.
   const validatedRef = useRef(validatedPositions);
@@ -386,7 +385,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
       info={assistGate ? assistGate.reason : t('play.verify.info')}
       onActivate={requestVerify}
       onSignIn={askToSignIn}
-      disabled={assistLocked || verification.pending || validation.pending}
+      disabled={(assistGate != null && !askToSignIn) || verification.pending || validation.pending}
       busy={verification.pending || validation.pending}
       cooling={(secondsToVerify ?? 0) > 0}
       cooldown={{
@@ -405,8 +404,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
       ariaLabel={t('play.hint.aria.remaining', { remaining: hint.hintsRemaining })}
       info={assistGate ? assistGate.reason : t('play.hint.info')}
       onActivate={requestHint}
-      onSignIn={askToSignIn}
-      disabled={assistLocked || hint.pending || validation.pending}
+      disabled={assistGate != null || hint.pending || validation.pending}
       busy={hint.pending || validation.pending}
       cooling={hint.exhausted && (hint.secondsUntilNextHint ?? 0) > 0}
       cooldown={{
