@@ -62,6 +62,7 @@ ADR-0031  grid/domain/src/**/generation/BitmaskCsp.kt       Recently seen answer
 ADR-0031  grid/application/src/**/puzzle/DailyClueRecurrence.kt  Daily clue recurrence: forbid stored-neighbor pairs within a random 5..10-day window (2026-07-19 amendment, replaces the daily seq TTL)
 ADR-0031  grid/application/src/**/puzzle/EnsureUpcomingDailiesUseCase.kt  Daily pre-gen sources the recurrence window from stored neighbor grids, not the DAILY_SCOPE_ID counter (2026-07-19 amendment)
 ADR-0031  grid/application/src/**/puzzle/LoadOrGeneratePuzzleUseCase.kt   Per-session clue cooldown on GET puzzle: seq TTL bucket keyed by X-Session-Id; regenerates without the cooldown when it blocks every fill
+ADR-0032  .github/workflows/external-watch.yml     Outside-in watch every 15 min (scripts/external-watch.sh): site, API health, one uncached DB read, certificates under 14 days; a failed run e-mails the maintainer (2026-12-29 amendment)
 ADR-0033  frontend/src/**/otel/**                  Frontend OTel public ingest; emits traceparent/tracestate
 ADR-0033  frontend/src/infrastructure/api/**       Browser SDK adds traceparent to sampled cross-origin fetches only (preflight cost)
 ADR-0034  */api/src/**/Module.kt                   CORS: allowHeaders { true } (wildcard predicate)
