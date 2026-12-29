@@ -828,8 +828,9 @@ export interface components {
             /**
              * @description Races only (ADR-0133 §6): true when the caller has a grid of the
              *     current race that they have neither finished nor given up, even if
-             *     `state` is already `COMPLETED` because someone has won. Absent outside
-             *     a race.
+             *     `state` is already `COMPLETED` because someone has won. Always present
+             *     for a race, `false` included, and absent for a shared game: its
+             *     presence tells a race.
              * @example true
              */
             stillToFinish?: boolean;
