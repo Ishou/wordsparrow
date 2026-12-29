@@ -1,7 +1,13 @@
 package com.bliss.grid.infrastructure.persistence
 
+import assertk.assertThat
+import assertk.assertions.isEqualTo
+import com.bliss.grid.application.puzzle.AuthoredEntry
+import com.bliss.grid.application.puzzle.AuthoredPuzzle
 import com.bliss.grid.application.puzzle.AuthoredPuzzleRepository
+import com.bliss.grid.application.puzzle.PuzzleReportReason
 import com.bliss.grid.application.puzzle.PuzzleReportRepository
+import com.bliss.grid.domain.model.Grid
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import org.flywaydb.core.Flyway
@@ -9,11 +15,14 @@ import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.testcontainers.DockerClientFactory
 import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.utility.DockerImageName
 import java.sql.Connection
+import java.time.Instant
+import java.util.UUID
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class PostgresPuzzleReportRepositoryTest : PuzzleReportRepositoryContract() {
@@ -44,6 +53,31 @@ class PostgresPuzzleReportRepositoryTest : PuzzleReportRepositoryContract() {
             .migrate()
         authored = PostgresAuthoredPuzzleRepository(dataSource)
         reports = PostgresPuzzleReportRepository(dataSource)
+    }
+
+    @Test
+    fun `erasing a grid, by its author or by the maintainer, deletes its reports`() {
+        val owner = UUID.randomUUID()
+        val now = Instant.parse("2026-12-29T10:00:00Z")
+        val ids =
+            List(3) { UUID.randomUUID() }.onEach { id ->
+                val grid = Grid.fromPlacements(3, 3, emptyList())
+                onConnection { authored.create(it, AuthoredPuzzle(id, owner, "Camille", listOf(AuthoredEntry("Or", "métal")), grid, now)) }
+                reports.report(id, PuzzleReportReason.INSULT, now)
+            }
+
+        authored.erase(ids[0], now, owner)
+        authored.remove(ids[1], now)
+
+        val left =
+            onConnection { conn ->
+                conn.createStatement().use { stmt ->
+                    stmt.executeQuery("SELECT puzzle_id FROM authored_puzzle_reports").use { rs ->
+                        buildList { while (rs.next()) add(rs.getObject(1, UUID::class.java)) }
+                    }
+                }
+            }
+        assertThat(left).isEqualTo(listOf(ids[2]))
     }
 
     @AfterAll

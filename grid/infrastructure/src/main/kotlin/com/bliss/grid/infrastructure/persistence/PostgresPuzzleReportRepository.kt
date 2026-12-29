@@ -63,10 +63,10 @@ class PostgresPuzzleReportRepository(
     }
 
     private companion object {
-        // The row lock keeps the grid from being deleted between the read and the insert.
+        // The row lock keeps the grid from being erased or deleted between the read and the insert.
         const val REPORT_SQL =
             "INSERT INTO authored_puzzle_reports (puzzle_id, reason, report_count, last_reported_at) " +
-                "SELECT puzzle_id, ?, 1, ? FROM authored_puzzles WHERE puzzle_id = ? AND erased_at IS NULL FOR KEY SHARE " +
+                "SELECT puzzle_id, ?, 1, ? FROM authored_puzzles WHERE puzzle_id = ? AND erased_at IS NULL FOR SHARE " +
                 "ON CONFLICT (puzzle_id, reason) DO UPDATE SET " +
                 "report_count = authored_puzzle_reports.report_count + 1, " +
                 "last_reported_at = GREATEST(authored_puzzle_reports.last_reported_at, EXCLUDED.last_reported_at)"
