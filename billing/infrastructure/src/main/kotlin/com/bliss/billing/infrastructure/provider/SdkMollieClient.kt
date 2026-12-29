@@ -255,7 +255,7 @@ class SdkMollieClient(
             sdk
                 .subscriptions()
                 .all()
-                .request(ListAllSubscriptionsRequest.builder().build())
+                .request(ListAllSubscriptionsRequest.builder().limit(MAX_PAGE_SIZE).build())
                 .callAsIterable()
                 .asSequence()
                 .flatMap { page ->
@@ -369,6 +369,7 @@ class SdkMollieClient(
 
     private companion object {
         const val NOT_FOUND = 404
+        const val MAX_PAGE_SIZE = 250L
         val GONE_CODES = setOf(404, 410, 422)
     }
 }
