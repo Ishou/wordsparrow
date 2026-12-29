@@ -2,6 +2,7 @@ package com.bliss.game.infrastructure
 
 import assertk.assertThat
 import assertk.assertions.contains
+import assertk.assertions.doesNotContain
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isNotNull
@@ -20,6 +21,8 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.io.IOException
 import java.util.UUID
 
@@ -90,14 +93,42 @@ class HttpWordValidatorTest {
         }
 
     @Test
-    fun `non 2xx response raises UpstreamError carrying status and body`() =
+    fun `a malformed answer is reported without its body`() =
+        runTest {
+            val ex =
+                assertThrows<WordValidatorException.UpstreamMalformed> {
+                    validatorOf { respond("""{"letter":"PA" oops""", HttpStatusCode.OK, jsonHeaders) }.isWordCorrect(puzzleId, word)
+                }
+            assertThat(ex.stackTraceToString()).doesNotContain("PA")
+        }
+
+    @Test
+    fun `a refusal is reported by its status and problem type only`() =
+        runTest {
+            val problem =
+                """{"type":"https://bliss.example/errors/invalid-validate-request","status":400,"detail":"got 'PA'"}"""
+            val ex =
+                assertThrows<WordValidatorException.UpstreamError> {
+                    validatorOf { respond(problem, HttpStatusCode.BadRequest, jsonHeaders) }.isWordCorrect(puzzleId, word)
+                }
+            assertThat(ex.status).isEqualTo(400)
+            assertThat(ex.problemType).isEqualTo("https://bliss.example/errors/invalid-validate-request")
+            assertThat(checkNotNull(ex.message)).contains("HTTP 400")
+            assertThat(checkNotNull(ex.message)).contains("invalid-validate-request")
+            assertThat(ex.stackTraceToString()).doesNotContain("PA")
+        }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["", "PA", "[\"PA\"]", "{\"detail\":\"PA\"}", "{\"type\":{\"letter\":\"PA\"}}"])
+    fun `a refusal that is not a problem document is reported by its status`(body: String) =
         runTest {
             val ex =
                 assertThrows<WordValidatorException.UpstreamError> {
-                    validatorOf { respond("unauthorized", HttpStatusCode.Unauthorized, jsonHeaders) }.isWordCorrect(puzzleId, word)
+                    validatorOf { respond(body, HttpStatusCode.Unauthorized, jsonHeaders) }.isWordCorrect(puzzleId, word)
                 }
             assertThat(ex.status).isEqualTo(401)
-            assertThat(ex.body).contains("unauthorized")
+            assertThat(ex.problemType).isNull()
+            assertThat(ex.stackTraceToString()).doesNotContain("PA")
         }
 
     @Test
