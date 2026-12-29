@@ -37,7 +37,12 @@ function open(row: number, col: number) {
 }
 
 describe('arrow keys and definitions', () => {
-  afterEach(() => vi.clearAllMocks());
+  const atFirst = [...found];
+  afterEach(() => {
+    vi.clearAllMocks();
+    found.clear();
+    atFirst.forEach((position) => found.add(position));
+  });
 
   it('stop on a definition with a word left, past the letters already found', () => {
     open(0, 2);
@@ -59,6 +64,34 @@ describe('arrow keys and definitions', () => {
     press('ArrowRight', 'ArrowRight');
     expect(at()).toEqual([0, 8]);
     expect(stopped()).toBeNull();
+  });
+
+  it('go straight into the word when it is the only one left and leaves their way', () => {
+    found.add('1,5').add('2,5');
+    open(0, 2);
+    press('ArrowRight');
+    expect(at()).toEqual([0, 8]);
+    expect(clue()).toBe('Port');
+    expect(stopped()).toBeNull();
+  });
+
+  it('enter a word at its first letter still open, written or not', () => {
+    found.clear();
+    atFirst.filter((position) => !position.startsWith('0,')).concat('1,5', '2,5').forEach((position) => found.add(position));
+    open(0, 6);
+    press('x');
+    fireEvent.click(cell(0, 4));
+    press('ArrowRight');
+    expect(at()).toEqual([0, 6]);
+    expect(clue()).toBe('Port');
+  });
+
+  it('stop when the only word left goes another way', () => {
+    found.add('0,8');
+    open(0, 2);
+    press('ArrowRight');
+    expect(clue()).toBe('Os');
+    expect(stopped()).not.toBeNull();
   });
 
   it('go back where they came from', () => {
