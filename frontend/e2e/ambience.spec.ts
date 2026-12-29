@@ -19,6 +19,19 @@ test('the ambience picked in the settings colours the site at once and is still 
   expect(await systemBar(page)).toBe(dark);
 });
 
+test('one body sets while the other rises, and a second pick in the middle is not lost', async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem('wordsparrow.theme', 'matin'));
+  await page.goto('/reglages');
+  const pick = (name: string) => page.getByRole('radiogroup', { name: 'Ambiance' }).getByRole('radio', { name });
+  await pick('Nuit').check({ force: true });
+  const moving = () => page.evaluate(() => document.getAnimations().map((animation) => (animation as CSSAnimation).animationName).filter((name) => name?.startsWith('sky-body')).sort());
+  await expect.poll(moving).toEqual(['sky-body-rises', 'sky-body-sets']);
+  await pick('Soir').click({ force: true });
+  await expect.poll(() => sky(page)).toMatchObject({ ambiance: 'soir', theme: 'light' });
+  await expect(pick('Soir')).toBeChecked();
+  await expect.poll(moving).toEqual([]);
+});
+
 for (const [hour, ambience] of [['08', 'matin'], ['14', 'apresMidi'], ['20', 'soir'], ['23', 'nuit']] as const) {
   test(`without a choice, the sky follows the hour: ${ambience} at ${hour}:00`, async ({ page }) => {
     await page.clock.setFixedTime(new Date(`2026-05-11T${hour}:00:00`));

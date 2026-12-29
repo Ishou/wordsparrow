@@ -201,6 +201,9 @@ them and never writes its own.
 - What nobody expected comes in under what is already there, never above it, and
   a list takes no more room than was kept for it until the next visit.
 - A short message rises from the bottom, and goes away faster than it came.
+- When the player picks an ambience, the sun or the moon sets, the other rises
+  and the light changes under them. A press made meanwhile ends the change and
+  counts. The sky never changes this way on its own.
 
 ### 6. The home page is the hub
 
