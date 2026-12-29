@@ -5,6 +5,7 @@
 // domain types` Konsist rule (ApiArchitectureTest) enforces the boundary.
 package com.bliss.game.api.dto
 
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -174,6 +175,7 @@ data class LobbySummaryDto(
     val title: String? = null,
     val players: List<LobbySummaryPlayerDto>,
     val owned: Boolean,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val stillToFinish: Boolean? = null,
 )
 
 @Serializable

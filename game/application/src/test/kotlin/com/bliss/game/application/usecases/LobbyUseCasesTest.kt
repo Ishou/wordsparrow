@@ -1177,7 +1177,7 @@ class LobbyUseCasesTest {
             h.start(lobby.id, sessionA, userA).requireSuccess()
             h.relinquishByUser(lobby.id, userA).requireSuccess()
 
-            val summaries = ListLobbiesForUser(h.repo).invoke(userB)
+            val summaries = ListLobbiesForUser(h.repo, h.repo).invoke(userB)
             val summary = summaries.singleOrNull { it.id == lobby.id }
             assertThat(summary).isNotNull()
             assertThat(summary!!.ownerless).isEqualTo(true)

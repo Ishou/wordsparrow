@@ -388,7 +388,7 @@ class SessionsRouteTest {
                 exception<IllegalArgumentException> { call, _ -> call.respond(HttpStatusCode.BadRequest) }
             }
             routing {
-                sessions(ListLobbiesForSession(repo), EraseSessionUseCase(repo), cookies, secrets)
+                sessions(ListLobbiesForSession(repo, repo), EraseSessionUseCase(repo), cookies, secrets)
             }
         }
     }

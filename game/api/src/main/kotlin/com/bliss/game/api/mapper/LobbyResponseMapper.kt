@@ -168,4 +168,5 @@ fun com.bliss.game.application.usecases.LobbySummary.toDto(): com.bliss.game.api
                     .LobbySummaryPlayerDto(it.pseudonym.value, it.self, it.seat)
             },
         owned = owned,
+        stillToFinish = stillToFinish,
     )

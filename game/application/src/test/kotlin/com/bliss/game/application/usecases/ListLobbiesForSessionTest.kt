@@ -85,7 +85,7 @@ class ListLobbiesForSessionTest {
     fun `returns empty list when the session is in no lobby`() =
         runTest {
             val repo = InMemoryLobbyRepository()
-            val useCase = ListLobbiesForSession(repo)
+            val useCase = ListLobbiesForSession(repo, repo)
 
             val out = useCase.invoke(sessionA)
 
@@ -106,7 +106,7 @@ class ListLobbiesForSessionTest {
             repo.save(owned)
             repo.save(ownerless)
 
-            val out = ListLobbiesForSession(repo).invoke(sessionA).associateBy { it.id }
+            val out = ListLobbiesForSession(repo, repo).invoke(sessionA).associateBy { it.id }
 
             assertThat(out.getValue(owned.id).ownerless).isFalse()
             assertThat(out.getValue(ownerless.id).ownerless).isTrue()
@@ -144,7 +144,7 @@ class ListLobbiesForSessionTest {
             repo.save(inProgress)
             repo.save(completed)
 
-            val out = ListLobbiesForSession(repo).invoke(sessionA)
+            val out = ListLobbiesForSession(repo, repo).invoke(sessionA)
 
             assertThat(out).hasSize(2)
             assertThat(out.map { it.state }).containsExactly(
@@ -176,7 +176,7 @@ class ListLobbiesForSessionTest {
             repo.save(waiting)
             repo.save(inProgress)
 
-            val out = ListLobbiesForSession(repo).invoke(sessionA)
+            val out = ListLobbiesForSession(repo, repo).invoke(sessionA)
 
             assertThat(out).hasSize(1)
             assertThat(out[0].id).isEqualTo(inProgress.id)
@@ -198,7 +198,7 @@ class ListLobbiesForSessionTest {
                 )
             repo.save(completed)
 
-            val out = ListLobbiesForSession(repo).invoke(sessionA)
+            val out = ListLobbiesForSession(repo, repo).invoke(sessionA)
 
             assertThat(out).hasSize(1)
             assertThat(out[0].id).isEqualTo(completed.id)
@@ -220,7 +220,7 @@ class ListLobbiesForSessionTest {
             repo.save(oldest)
             repo.save(newest)
 
-            val out = ListLobbiesForSession(repo).invoke(sessionA)
+            val out = ListLobbiesForSession(repo, repo).invoke(sessionA)
 
             assertThat(out.map { it.id }).containsExactly(newest.id, middle.id, oldest.id)
         }
@@ -237,7 +237,7 @@ class ListLobbiesForSessionTest {
                 )
             repo.save(twoPlayer)
 
-            val out = ListLobbiesForSession(repo).invoke(sessionA)
+            val out = ListLobbiesForSession(repo, repo).invoke(sessionA)
 
             assertThat(out).hasSize(1)
             assertThat(out[0].playerCount).isEqualTo(2)
@@ -264,7 +264,7 @@ class ListLobbiesForSessionTest {
             repo.save(titled)
             repo.save(untitled)
 
-            val out = ListLobbiesForSession(repo).invoke(sessionA)
+            val out = ListLobbiesForSession(repo, repo).invoke(sessionA)
 
             assertThat(out).hasSize(2)
             assertThat(out[0].title).isEqualTo(LobbyTitle("Friday night puzzle"))
@@ -289,8 +289,8 @@ class ListLobbiesForSessionTest {
             repo.save(bLobby)
             repo.save(sharedLobby)
 
-            val forA = ListLobbiesForSession(repo).invoke(sessionA)
-            val forC = ListLobbiesForSession(repo).invoke(sessionC)
+            val forA = ListLobbiesForSession(repo, repo).invoke(sessionA)
+            val forC = ListLobbiesForSession(repo, repo).invoke(sessionC)
 
             assertThat(forA.map { it.id }.toSet()).isEqualTo(setOf(aLobby.id, sharedLobby.id))
             assertThat(forC).isEmpty()
@@ -309,7 +309,7 @@ class ListLobbiesForSessionTest {
                 )
             repo.save(ownedButNotJoined)
 
-            val out = ListLobbiesForSession(repo).invoke(sessionA)
+            val out = ListLobbiesForSession(repo, repo).invoke(sessionA)
 
             assertThat(out.map { it.id }).containsExactly(ownedButNotJoined.id)
         }
@@ -320,7 +320,7 @@ class ListLobbiesForSessionTest {
             val repo = InMemoryLobbyRepository()
             repo.save(lobby(LobbyId.generate(), sessionA))
 
-            val out = ListLobbiesForSession(repo).invoke(sessionA)
+            val out = ListLobbiesForSession(repo, repo).invoke(sessionA)
 
             assertThat(out).hasSize(1)
             assertThat(out[0].progress.solvedCells).isEqualTo(0)
@@ -358,7 +358,7 @@ class ListLobbiesForSessionTest {
                 )
             repo.save(withEntries)
 
-            val out = ListLobbiesForSession(repo).invoke(sessionA)
+            val out = ListLobbiesForSession(repo, repo).invoke(sessionA)
 
             assertThat(out).hasSize(1)
             assertThat(out[0].progress.solvedCells).isEqualTo(1)
@@ -397,7 +397,7 @@ class ListLobbiesForSessionTest {
                 )
             repo.save(noAnswers)
 
-            val out = ListLobbiesForSession(repo).invoke(sessionA)
+            val out = ListLobbiesForSession(repo, repo).invoke(sessionA)
 
             assertThat(out).hasSize(1)
             assertThat(out[0].progress.solvedCells).isEqualTo(0)
@@ -416,7 +416,7 @@ class ListLobbiesForSessionTest {
                 )
             repo.save(ownedAndJoined)
 
-            val out = ListLobbiesForSession(repo).invoke(sessionA)
+            val out = ListLobbiesForSession(repo, repo).invoke(sessionA)
 
             assertThat(out.map { it.id }).containsExactly(ownedAndJoined.id)
         }
@@ -445,7 +445,7 @@ class ListLobbiesForSessionTest {
                 ),
             )
 
-            val out = ListLobbiesForSession(repo).invoke(sessionA).single()
+            val out = ListLobbiesForSession(repo, repo).invoke(sessionA).single()
 
             assertThat(out.players).containsExactly(
                 LobbySummaryPlayer(bob, self = false),
@@ -464,7 +464,7 @@ class ListLobbiesForSessionTest {
             repo.save(withSeats(sessionA, null, *seats.toTypedArray()))
             repo.save(withSeats(sessionA, null, *seats.reversed().toTypedArray()))
 
-            val out = ListLobbiesForSession(repo).invoke(sessionA)
+            val out = ListLobbiesForSession(repo, repo).invoke(sessionA)
 
             assertThat(out.map { summary -> summary.players.map { it.pseudonym } }).containsExactly(expected, expected)
         }
@@ -476,7 +476,7 @@ class ListLobbiesForSessionTest {
             repo.save(withSeats(sessionA, null, Player(sessionA, alice, baseInstant)))
             repo.save(withSeats(sessionA, accountA, Player(sessionB, bob, baseInstant)))
 
-            val out = ListLobbiesForSession(repo).invoke(sessionA)
+            val out = ListLobbiesForSession(repo, repo).invoke(sessionA)
 
             assertThat(out.map { it.owned }).containsExactly(true)
         }
@@ -487,7 +487,7 @@ class ListLobbiesForSessionTest {
             val repo = InMemoryLobbyRepository()
             repo.save(withSeats(sessionA, null, Player(sessionB, bob, baseInstant)))
 
-            val out = ListLobbiesForSession(repo).invoke(sessionA).single()
+            val out = ListLobbiesForSession(repo, repo).invoke(sessionA).single()
 
             assertThat(out.owned).isFalse()
             assertThat(out.players).containsExactly(LobbySummaryPlayer(bob, self = false))
@@ -507,8 +507,8 @@ class ListLobbiesForSessionTest {
                 ),
             )
 
-            val forOwner = ListLobbiesForUser(repo).invoke(accountA).single()
-            val forGuest = ListLobbiesForUser(repo).invoke(accountB).single()
+            val forOwner = ListLobbiesForUser(repo, repo).invoke(accountA).single()
+            val forGuest = ListLobbiesForUser(repo, repo).invoke(accountB).single()
 
             assertThat(forOwner.owned).isTrue()
             assertThat(forOwner.players.map { it.self }).containsExactly(true, false)
@@ -522,7 +522,7 @@ class ListLobbiesForSessionTest {
             val repo = InMemoryLobbyRepository()
             repo.save(withSeats(sessionA, accountA, Player(sessionB, bob, baseInstant)))
 
-            val out = ListLobbiesForUser(repo).invoke(accountA).single()
+            val out = ListLobbiesForUser(repo, repo).invoke(accountA).single()
 
             assertThat(out.owned).isTrue()
             assertThat(out.players).containsExactly(LobbySummaryPlayer(bob, self = false))

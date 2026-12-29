@@ -6,6 +6,7 @@ import assertk.assertions.containsExactly
 import assertk.assertions.doesNotContain
 import assertk.assertions.hasSize
 import assertk.assertions.isEqualTo
+import com.bliss.game.api.REST_JSON
 import com.bliss.game.api.dto.LobbySummaryDto
 import com.bliss.game.api.dto.LobbySummaryPlayerDto
 import com.bliss.game.application.auth.CookieVerifier
@@ -18,6 +19,7 @@ import com.bliss.game.domain.Lobby
 import com.bliss.game.domain.LobbyCode
 import com.bliss.game.domain.LobbyId
 import com.bliss.game.domain.LobbyLifecycleState
+import com.bliss.game.domain.LobbyMode
 import com.bliss.game.domain.Player
 import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.SessionId
@@ -33,6 +35,10 @@ import io.ktor.server.routing.routing
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.util.UUID
@@ -116,14 +122,30 @@ class UsersRouteTest {
             assertThat(response.bodyAsText()).contains("[]")
         }
 
+    @Test
+    fun `GET names what is left to finish for a race only`() =
+        testApplication {
+            val repo = InMemoryLobbyRepository()
+            val race = lobby(owner = phoneSession, seatUserId = userId).copy(mode = LobbyMode.RACE)
+            repo.save(race)
+            repo.save(lobby(owner = phoneSession, seatUserId = userId))
+            setupApp(repo, AlwaysValidVerifier(WhoAmI(userId, Pseudonym("Elodie"))))
+
+            val rows = Json.parseToJsonElement(jsonClient().get("/v1/users/me/lobbies").bodyAsText()).jsonArray.map { it.jsonObject }
+
+            assertThat(rows.associate { it.getValue("id").jsonPrimitive.content to it["stillToFinish"]?.jsonPrimitive?.boolean })
+                .contains(race.id.value to false)
+            assertThat(rows.count { "stillToFinish" in it }).isEqualTo(1)
+        }
+
     private fun ApplicationTestBuilder.setupApp(
         repo: InMemoryLobbyRepository,
         verifier: CookieVerifier,
     ) {
         application {
-            install(ServerContentNegotiation) { json(JSON) }
+            install(ServerContentNegotiation) { json(REST_JSON) }
             routing {
-                users(verifier, ListLobbiesForUser(repo))
+                users(verifier, ListLobbiesForUser(repo, repo))
             }
         }
     }
