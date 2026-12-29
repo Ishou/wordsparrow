@@ -422,6 +422,10 @@ ADR-0130  frontend/src/infrastructure/session/localStorageSession.ts   Secret ke
 ADR-0131  frontend/src/**/analytics/**             Route templates, never an address; the opposition switch and Do Not Track stop everything; places in a second Matomo site without a visitor
 ADR-0131  frontend/src/ui/texts/ConfidentialiteScreen.tsx  Holds the switch; says what is measured before it ships
 ADR-0131  docs/analytics/event-taxonomy.md         Audience events leave from the browser only; place names are never listed in the repository
+ADR-0132  grid/api/openapi.yaml                      Player-made grids: POST/GET/DELETE /v1/puzzles/authored, POST /v1/puzzles/{id}/report; creation needs `grilles:generate`, playing needs only the link; 410 once removed
+ADR-0132  grid/domain/**/generation/**             A grid built around 3-12 imposed words: smallest of 10x10, 12x12, 15x12 holding every word, else a failure naming those left out
+ADR-0132  grid/infrastructure/**/persistence/**    Corpus maintenance (blocklist, corrections, previews, clue listing) must skip player-made grids; their text never reaches the corpus or a log
+ADR-0132  frontend/src/**                          The author's screen keeps its draft in the browser; the grid's page names its author, offers the report, and is not indexed
 ADR-0106  terraform/k8s/providers/hetzner/server.tf              `fip_holder = count.index == 0` gates the DNAT + `bliss.io/fip-holder` label to worker[0]. (The "non-holders must alias NO FIP" rule is amended by ADR-0112: each non-holder now aliases its OWN assigned egress FIP — safe because the black hole only happened when the SHARED ingress FIP was aliased on a non-assigned node. DNAT/label stay holder-only.)
 ADR-0106  terraform/k8s/providers/hetzner/cloud-init/worker.yaml.tftpl  `bliss.io/fip-holder=true` node-label set only when `fip_holder` is true
 ADR-0106  terraform/k8s/providers/hetzner/floating-ip.tf          FIP assignment is worker[0] specifically, not "the worker node" — worker_count can be >1 (ADR-0101 R1)

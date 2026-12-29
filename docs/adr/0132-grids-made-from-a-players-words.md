@@ -1,0 +1,127 @@
+# ADR-0132: Grids made from a player's own words
+
+## Status
+
+Accepted (amends ADR-0108 and ADR-0110 for these grids; builds on ADR-0128)
+
+## Context
+
+A subscriber wants to give people they choose a grid that holds their own words
+and clues (issue #1836). Doing it by hand takes hours: most people give up
+before the end. A trial shows that the generator can start from imposed words:
+ten ordinary words fit on a 15×12 grid, usually in under two seconds of one
+core. What limits it is the number of letters, about 40 on 10×10, 60 on 12×12
+and 75 on 15×12.
+
+These are the first grids whose text comes from a player. Three facts follow:
+
+- Corpus maintenance rewrites and deletes stored grids. Blocking a word deletes
+  every undated grid that holds it, and correcting a clue patches every grid
+  that carries it (ADR-0108, ADR-0110). Neither may touch someone's own grid.
+- A player can write a private person's name, or an insult.
+- Whoever opens the link has not asked for this text and may have no account.
+
+## Decision
+
+### 1. The author gives words and clues, the site does the rest
+
+From 3 to 12 entries, each a word of 2 to 15 letters and a clue of at most 30
+characters. Accents are folded, apostrophes dropped, hyphens and spaces kept as
+separators, digits refused.
+
+The author picks no size: the server tries 10×10, 12×12, then 15×12 and keeps the
+first that holds **every** word. When none does, it stores nothing and names the
+words that did not fit. A word is never left out silently.
+
+The author's words need not be in the corpus and skip the blocklist. The words
+the site adds follow every rule of a generated grid.
+
+Drafts stay in the author's browser. Nothing is sent before they ask for the
+grid. A stored grid never changes: correcting a typo makes a new grid.
+
+### 2. It is a kind of puzzle of its own
+
+`POST /v1/puzzles/authored` requires a session holding `grilles:generate`. The
+server mints the id and stores, beside the grid, the owner and their display name
+at that moment. `GET /v1/puzzles/authored` lists the caller's own and
+`DELETE /v1/puzzles/authored/{id}` erases one; both ask for a session only, so
+they survive the end of the subscription.
+
+### 3. The link is the key
+
+`GET /v1/puzzles/{id}` serves the grid to anyone who has its id, with the
+author's display name and never the owner's id. No list, sitemap or search shows
+it, and its page asks not to be indexed. It stays playable after the author's
+subscription ends.
+
+Its players get what an undated grid gives today: `/validate` for all, `/verify`
+with an account. `check-word` stays closed: answers never travel (ADR-0076).
+
+### 4. Anyone can report, the maintainer can remove
+
+`POST /v1/puzzles/{id}/report` takes a reason and no free text, without an
+account. It answers the same whether the grid exists or not. A report raises an
+operational alert that carries the grid's id and none of its text.
+
+With `admin:signalements`, the maintainer lists reported grids, reads them, and
+removes one or dismisses its reports. A removed grid loses its text at once; its
+id then answers 410, so the page can say that it was removed. Deleting by the
+author ends the same way.
+
+### 5. Corpus maintenance leaves these grids alone
+
+Blocklist and clue corrections, their previews and the listing of clues skip
+them. Authors' words and clues never reach the corpus, a training set or a log.
+
+### 6. Erasure
+
+Deleting the account erases its grids, like the custom grids of ADR-0128 §4: the
+links then answer 410 or 404 without a name.
+
+## Threat model
+
+- **Assets.** The dignity of people named in a grid; the author's private words;
+  the paid capability; generation CPU.
+- **Actors.** A subscriber writing abuse; a stranger with a link; a free caller
+  using the API directly; someone flooding reports.
+
+| Attack | Control |
+|---|---|
+| Create without subscribing | `grilles:generate` read from the verified session; unreachable identity means refusal |
+| Find grids that were not shared | Random ids minted by the server; no public list; not indexed |
+| Learn who owns a grid | Only the display name is served |
+| Script in a word or clue | Words reduced to letters; clues are length-bounded, stripped of control characters and rendered as text |
+| Pass a clue off as the site's | The page names its author and offers the report |
+| Exhaust CPU | One generation at a time per account, a time budget for each, 20 stored grids per day per account |
+| Flood the reports | Rate limit per address; one open report line per grid, with a count |
+| Remove a grid by reporting it | A report changes nothing by itself |
+| List or delete another author's grids | Owner compared with the session, else 404 |
+
+**Accepted.** A link can be passed on by whoever receives it. Offensive text is
+visible to them until it is removed: there is no filter, because it would refuse
+ordinary names and miss real insults. A display name can imitate another one, as
+in multiplayer.
+
+## Alternatives considered
+
+- **Best effort: build the grid and list the words left out.** Cheaper, but the
+  missing word is the one the author cared about.
+- **Letting the author pick the size.** One more choice whose right answer the
+  server can compute.
+- **Placing words into the existing layout library.** Tried: every word fitted in
+  one run out of 21.
+- **Reusing `custom_puzzles`.** Its grids belong to one player and allow word
+  confirmation; these are played by others.
+- **Drafts on the server.** They would store private text nobody has shared yet.
+
+## Consequences
+
+- Solo gains a third kind of grid. Code that lists or repairs grids must say what
+  it does with it.
+- The maintainer becomes the moderator of text written by players.
+- 30 characters is tight for a school lesson. Two clues often share a cell, so
+  the limit protects legibility on a phone.
+- Composing a whole grid by hand stays possible later: it would store the same
+  kind of puzzle.
+- Nobody has yet been seen writing ten clues. Creation, opening and completion
+  are counted from the first day to learn whether authors reach the end.
