@@ -1,0 +1,153 @@
+import { useEffect, useRef, useState } from 'react';
+import { css, cx } from 'styled-system/css';
+import type { Puzzle } from '@/domain';
+import { seatOf, type Instant, type LockedCell, type Player, type PlayerId, type Race, type RaceStanding } from '@/domain/game';
+import { useAnnouncer } from '@/ui/components/a11y/Announcer';
+import { posKey } from '@/ui/components/grid/playLayout';
+import { playTime } from '@/ui/home/homeText';
+import { t } from '@/ui/i18n';
+import { GridPicture } from '@/ui/page/GridPicture';
+import { button, onSky, primary } from '@/ui/page/pageStyles';
+import { PlayerFace } from '@/ui/page/PlayerFace';
+import { ResultLayout, ResultLine } from '@/ui/page/ResultLayout';
+import { SkyPage } from '@/ui/page/SkyPage';
+import { count, crowded, list, mainAction, name, others, row } from './resultStyles';
+
+const place = css({ flex: 'none', width: '14px', fontFamily: 'wsDisplay', fontSize: '19px', fontWeight: 'semibold' });
+const muted = css({ flex: 'none', display: 'flex', alignItems: 'center', gap: '9px', color: 'ws.textMuted', fontSize: '15px', fontWeight: 'bold', fontVariantNumeric: 'tabular-nums' });
+const note = css({ display: 'block', color: 'ws.textMuted', fontSize: '13.5px', fontWeight: 'bold', lineHeight: '17px' });
+// On the narrowest phones the name needs its room; the share stays written.
+const bar = css({ '@media (max-width: 359px)': { display: 'none' }, width: '64px', height: '8px', borderRadius: '4px', overflow: 'hidden', bg: 'ws.surfaceSoft', boxShadow: 'inset 0 0 0 1px token(colors.ws.line)' });
+const filled = css({ display: 'block', height: '100%', borderRadius: '4px', bg: 'ws.action' });
+
+export interface RaceResultsProps {
+  /** A race somebody has won. */
+  readonly race: Race;
+  readonly startedAt: Instant;
+  readonly players: ReadonlyArray<Player>;
+  readonly currentPlayerId: PlayerId;
+  readonly isHost: boolean;
+  /** This player's own grid, as they left it. */
+  readonly puzzle: Puzzle | null;
+  readonly entries: ReadonlyArray<{ readonly row: number; readonly column: number; readonly letter: string }>;
+  readonly lockedPositions: ReadonlyArray<LockedCell>;
+  /** How far this device's clock is ahead of the server's. */
+  readonly clockOffsetMs?: number;
+  readonly onFinish: () => void;
+  readonly onRematch: () => void;
+  readonly onReturnToSalon: () => void;
+  readonly onHome: () => void;
+}
+
+function stillPlaying(standings: readonly RaceStanding[], me: PlayerId): string | null {
+  const playing = standings.filter((s) => s.playing);
+  const [first, second, ...more] = playing.filter((s) => s.playerId !== me);
+  if (!first) return playing.length > 0 ? t('v2.multiplayer.race.youPlay') : null;
+  if (!second) return t('v2.multiplayer.race.onePlays', { name: first.pseudonym });
+  if (more.length === 0) return t('v2.multiplayer.race.twoPlay', { first: first.pseudonym, second: second.pseudonym });
+  return t('v2.multiplayer.race.manyPlay', { count: more.length + 2 });
+}
+
+const NEXT_RACE_MS = 10_000;
+
+const secondsTo = (end: number): number => Math.ceil((end - Date.now()) / 1000);
+
+// The device's clock may be wrong, so the wait is never said to be longer than it can be.
+const endOf = (nextStartAt: Instant, clockOffsetMs: number): number => Math.min(Date.parse(nextStartAt) + clockOffsetMs, Date.now() + NEXT_RACE_MS);
+
+/** The end of a race for this player, while others may still be playing (ADR-0133). */
+export function RaceResults({ race, startedAt, players, currentPlayerId, isHost, puzzle, entries, lockedPositions, clockOffsetMs = 0, onFinish, onRematch, onReturnToSalon, onHome }: RaceResultsProps) {
+  const { standings, nextStartAt } = race;
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => title.current?.focus(), []);
+
+  const [seconds, setSeconds] = useState<number | null>(null);
+  useEffect(() => {
+    if (nextStartAt === null) return setSeconds(null);
+    const end = endOf(nextStartAt, clockOffsetMs);
+    const tick = () => setSeconds(secondsTo(end));
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [nextStartAt, clockOffsetMs]);
+  const playing = stillPlaying(standings, currentPlayerId);
+  const mine = standings.find((s) => s.playerId === currentPlayerId);
+  const myPlace = mine?.rank ?? null;
+  const unfinished = mine !== undefined && myPlace === null;
+  const winner = standings.find((s) => s.rank === 1);
+
+  // One message at a time: a second one said at once would erase the first.
+  const { say } = useAnnouncer();
+  const told = useRef<{ readonly place: number | null; readonly next: Instant | null }>({ place: null, next: null });
+  useEffect(() => {
+    const { place: toldPlace, next } = told.current;
+    told.current = { place: myPlace, next: nextStartAt };
+    const left = nextStartAt === null || nextStartAt === next ? 0 : secondsTo(endOf(nextStartAt, clockOffsetMs));
+    const news = [
+      // The title, which has the focus, already says who won.
+      myPlace !== null && myPlace > 1 && myPlace !== toldPlace ? t('v2.multiplayer.race.youFinished', { place: myPlace }) : null,
+      left > 0 ? t('v2.multiplayer.race.sr.nextIn', { count: left }) : null,
+      nextStartAt === null && next !== null ? playing : null,
+    ].filter((text) => text !== null);
+    if (news.length > 0) say(news.join(' '));
+  }, [clockOffsetMs, myPlace, nextStartAt, playing, say]);
+
+  const ranked = [...standings].sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || b.percent - a.percent || a.seat - b.seat);
+  const late = players.filter((p) => !standings.some((s) => s.playerId === p.playerId));
+  const nameOf = (p: { readonly playerId: PlayerId; readonly pseudonym: string }) => (p.playerId === currentPlayerId ? t('v2.multiplayer.salon.you') : p.pseudonym);
+  const found = new Set(lockedPositions.map((c) => posKey(c.row, c.column)));
+  return (
+    <SkyPage backTo="/" wide={mine !== undefined}>
+      <ResultLayout
+        titleRef={title}
+        title={myPlace === 1 ? t('v2.multiplayer.race.youWon') : winner ? t('v2.multiplayer.race.won', { name: winner.pseudonym }) : t('v2.multiplayer.race.wonByGone')}
+        facts={
+          <>
+            {mine ? null : <ResultLine>{t('v2.multiplayer.race.youStartNext')}</ResultLine>}
+            {/* The line keeps its place when it has nothing to say, so the buttons do not move under a finger. */}
+            {seconds === null
+              ? <ResultLine>{playing ?? '\u00a0'}</ResultLine>
+              : <div role="timer"><ResultLine>{seconds > 0 ? t('v2.multiplayer.race.nextIn', { seconds }) : '\u00a0'}</ResultLine></div>}
+          </>
+        }
+        picture={mine && puzzle ? <GridPicture puzzle={puzzle} letters={entries} found={unfinished ? found : undefined} /> : null}
+      >
+        <ul className={cx(list, ranked.length + late.length > 4 && crowded)} aria-label={t('v2.multiplayer.presence.aria.players')}>
+          {ranked.map((s) => {
+            const offline = s.rank === null && !s.playing;
+            return (
+              <li key={s.playerId} className={row}>
+                <span className={place}>{s.rank}</span>
+                <PlayerFace seat={s.seat} pseudonym={s.pseudonym} size={38} offline={offline} />
+                <span className={name}>{nameOf(s)}{offline ? <span className={note}>{t('lobby.playerList.aria.disconnected')}</span> : null}</span>
+                {s.finishedAt === null
+                  ? <span className={muted}><span className={bar}><span className={filled} style={{ width: `${s.percent}%` }} /></span>{t('v2.multiplayer.race.percent', { percent: s.percent })}</span>
+                  : <span className={count}>{playTime((Date.parse(s.finishedAt) - Date.parse(startedAt)) / 1000)}</span>}
+              </li>
+            );
+          })}
+          {late.map((p) => (
+            <li key={p.playerId} className={row}>
+              <span className={place} />
+              <PlayerFace seat={seatOf(players, p)} pseudonym={p.pseudonym} size={38} />
+              <span className={name}>{nameOf(p)}<span className={note}>{t('v2.multiplayer.race.startsNext')}</span></span>
+            </li>
+          ))}
+        </ul>
+        {unfinished || isHost ? (
+          <div className={mainAction}>
+            {unfinished
+              ? <button type="button" className={cx(button, primary)} onClick={onFinish}>{t('v2.multiplayer.race.finish')}</button>
+              : <button type="button" className={cx(button, primary)} onClick={onRematch}>{t('v2.multiplayer.race.rematch')}</button>}
+          </div>
+        ) : null}
+        <div className={others}>
+          {/* Pale for a host still racing: it would end their own race too. */}
+          {unfinished && isHost ? <button type="button" className={cx(button, onSky)} onClick={onRematch}>{t('v2.multiplayer.race.rematch')}</button> : null}
+          {isHost ? <button type="button" className={cx(button, onSky)} onClick={onReturnToSalon}>{t('v2.multiplayer.resultats.cancelRematch')}</button> : null}
+          <button type="button" className={cx(button, onSky)} onClick={onHome}>{t('v2.multiplayer.resultats.home')}</button>
+        </div>
+      </ResultLayout>
+    </SkyPage>
+  );
+}
