@@ -95,6 +95,9 @@ export interface paths {
          *     present in it may take it over — for example via the "Reprendre la
          *     partie" action (ADR-0098 §6).
          *
+         *     A race can also be claimed once it is won (`COMPLETED`), under the same
+         *     conditions: others may still be playing (ADR-0133 §5).
+         *
          *     Cookie-authed; identity comes from the `__Secure-ws_session` cookie,
          *     so there is no request body. The claim is gated by the caller's
          *     active-game quota and runs under the same per-user lock as create
@@ -381,6 +384,13 @@ export interface components {
          */
         LobbyLifecycleState: "WAITING" | "IN_PROGRESS" | "COMPLETED";
         /**
+         * @description `TOGETHER`: one grid that everybody fills. `RACE`: everybody fills their
+         *     own copy of the same grid and the first to finish wins (ADR-0133).
+         *     Mirrors `LobbyMode` in `game/api/asyncapi.yaml`; keep in sync.
+         * @enum {string}
+         */
+        LobbyMode: "TOGETHER" | "RACE";
+        /**
          * @description Dimensions chosen by the lobby owner before start. Mirrors `GridConfig`
          *     in `game/api/asyncapi.yaml`; keep in sync.
          */
@@ -579,8 +589,11 @@ export interface components {
          *     waiting for a WebSocket replay; always emitted (empty list when
          *     no word has been locked). `presence` is the ephemeral cursor map
          *     for currently-connected players; optional and absent or empty
-         *     when state is WAITING/COMPLETED. Mirrors `GameSession` in
-         *     `game/api/asyncapi.yaml`; keep in sync.
+         *     when state is WAITING/COMPLETED, except in a race, where it stays
+         *     filled after the win. In a race, `entries` and
+         *     `lockedPositions` are always empty here: a player's own grid comes
+         *     with `lobbyState` once they have joined (ADR-0133 §2). Mirrors
+         *     `GameSession` in `game/api/asyncapi.yaml`; keep in sync.
          */
         GameSession: {
             puzzle: components["schemas"]["GamePuzzle"];
@@ -593,16 +606,63 @@ export interface components {
              *     diff-friendly snapshots. Empty list when no word has been locked.
              */
             lockedPositions: components["schemas"]["LockedCell"][];
+            /** @description In a race, 3 s after `gameStarted` is sent; a letter that arrives before is dropped (ADR-0133 §5). */
             startedAt: components["schemas"]["Instant"];
-            /** @description Set once the lobby reaches COMPLETED; `null` while IN_PROGRESS. */
+            /**
+             * @description Set once the lobby reaches COMPLETED; `null` while IN_PROGRESS. In a
+             *     race, the time of the win; a player's own time is
+             *     `race.standings[].finishedAt`.
+             */
             completedAt: components["schemas"]["Instant"] | null;
             /**
              * @description Ephemeral cursor positions of currently-connected players.
-             *     Empty or absent when state is WAITING/COMPLETED. Not persisted
+             *     Empty or absent when state is WAITING/COMPLETED, except in a race,
+             *     where it stays filled after the win. Not persisted
              *     (lives in `SessionManager`'s in-memory map per ADR-0018 §3).
              *     Mirrors `lobbyState.game.presence` on the WebSocket snapshot.
              */
             presence?: components["schemas"]["PresenceEntry"][];
+            /** @description Present in a race only (ADR-0133). */
+            race?: components["schemas"]["Race"];
+        };
+        /**
+         * @description What everybody may know of a race (ADR-0133 §3). A `rank` in the
+         *     standings means that the race is won.
+         *     Mirrors `Race` in `game/api/asyncapi.yaml`; keep in sync.
+         */
+        Race: {
+            /**
+             * @description One entry per racer, in the order they joined. One who has finished
+             *     stays until the next race starts, even after leaving; one who leaves
+             *     before finishing has no entry, nor has one whose data was erased. No
+             *     entry either for a player who arrived after the win, who waits for
+             *     the next race, nor for one who has not proved who they are (ADR-0133
+             *     §7). Never more than 8.
+             */
+            standings: components["schemas"]["RaceStanding"][];
+            /** @description When the next race starts by itself: 10 s after the race is won and nobody present is still playing, if two present players have proved who they are. `null` when no countdown is running; then the owner starts. */
+            nextStartAt: components["schemas"]["Instant"] | null;
+        };
+        /**
+         * @description Where one racer is. Carries what is needed to draw them, always, since a
+         *     racer who has finished may no longer be in `players`.
+         */
+        RaceStanding: {
+            playerId: components["schemas"]["PlayerId"];
+            pseudonym: components["schemas"]["Pseudonym"];
+            /** @description The seat held in this race, kept here after leaving. Someone who arrived since may hold the same seat in `players`. */
+            seat: components["schemas"]["Seat"];
+            /**
+             * @description Locked letters over letters of the grid, rounded down. Right words only: a full but wrong grid is below 100.
+             * @example 42
+             */
+            percent: number;
+            /** @description Order of finish, 1 for the winner; no ties. `null` until this racer finishes. A rank never changes, even when a player ahead disappears from the standings. */
+            rank: number | null;
+            /** @description Server time of the finish. `null` until this racer finishes. */
+            finishedAt: components["schemas"]["Instant"] | null;
+            /** @description True while this racer has not finished and is present. The owner who starts again ends their race. */
+            playing: boolean;
         };
         /**
          * @description A single placed letter in the canonical entries list. Used by
@@ -666,6 +726,8 @@ export interface components {
              */
             players: components["schemas"]["Player"][];
             state: components["schemas"]["LobbyLifecycleState"];
+            /** @description Absent from a server that knows no races. */
+            mode?: components["schemas"]["LobbyMode"];
             gridConfig: components["schemas"]["GridConfig"];
             /** @description Null while WAITING; populated while IN_PROGRESS or COMPLETED. */
             game: components["schemas"]["GameSession"] | null;
@@ -714,6 +776,8 @@ export interface components {
              */
             code: string;
             state: components["schemas"]["LobbyLifecycleState"];
+            /** @description Absent from a server that knows no races. */
+            mode?: components["schemas"]["LobbyMode"];
             gridConfig: components["schemas"]["GridConfig"];
             /**
              * @description Number of players currently holding a slot — the total roster
@@ -757,6 +821,13 @@ export interface components {
              * @example true
              */
             owned?: boolean;
+            /**
+             * @description Races only (ADR-0133 §6): true when the caller has a grid of the
+             *     current race that they have not finished, even if `state` is already
+             *     `COMPLETED` because someone has won. Absent outside a race.
+             * @example true
+             */
+            stillToFinish?: boolean;
         };
         /**
          * @description A player as named in a `LobbySummary` row. Carries no session, player
@@ -778,8 +849,8 @@ export interface components {
          *     `totalCells` counts answerable letter cells in the puzzle. Always
          *     present in `LobbySummary` because the endpoint only lists
          *     `IN_PROGRESS` / `COMPLETED` lobbies, both of which carry a
-         *     `GameSession`. Drives the per-row progress bar on the Accueil "Mes
-         *     parties" surface.
+         *     `GameSession`. In a race, it is the progress of the caller's own grid.
+         *     Drives the per-row progress bar on the Accueil "Mes parties" surface.
          */
         LobbyProgress: {
             /**
