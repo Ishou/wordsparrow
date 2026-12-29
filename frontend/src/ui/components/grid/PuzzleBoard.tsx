@@ -146,7 +146,7 @@ const LetterSlot = memo(function LetterSlot({
       onClick={on.click}
       onMouseDown={(e) => e.preventDefault()}
     >
-      <Cell state={state} tinted={tinted} wrong={wrong} selected={focused || currentWord} arrows={arrows} />
+      <Cell state={state} tinted={tinted} wrong={wrong} selected={focused || currentWord} inHand={focused} arrows={arrows} />
       <input
         ref={registerCellRef}
         {...GRID_INPUT_GUARDS}

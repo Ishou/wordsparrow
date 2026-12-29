@@ -289,7 +289,7 @@ Sizes are for a 56 px cell and scale with it:
 | Broken word | only when the whole clue does not fit at 11.5 px |
 | Arrow | leaves the clue cell, where a yellow tab carries it today, for the first cell of the answer: a thin stroke |
 | Current clue | pink like its word, alone when the cell holds two clues |
-| Confirmed letter in the current word | keeps its colour, with a pink ring |
+| Confirmed letter in the current word | keeps its colour, with a pink ring of 2 px; 4 px where the cursor is, as on a definition (29 December 2026) |
 
 The phone panel holds the clue with the letters of its word, then the keyboard.
 The button that changes view sits in the keyboard row, under the thumb, because

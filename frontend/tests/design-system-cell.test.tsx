@@ -34,6 +34,17 @@ describe('Cell', () => {
     expect(container.querySelector('[data-cell-state="solved"]')?.getAttribute('data-selected')).toBeNull();
   });
 
+  it.each([[false], [true]])('draws the cursor stronger on a found letter, whose colour it keeps (found in a shared game: %s)', (tinted) => {
+    const { container, rerender } = render(<Cell state="solved" letter="A" selected tinted={tinted} />);
+    const cell = container.querySelector('[data-cell-state="solved"]')!;
+    const rest = new Set(cell.classList);
+    rerender(<Cell state="solved" letter="A" selected inHand tinted={tinted} />);
+    expect(cell).toHaveAttribute('data-in-hand', 'true');
+    const changed = [...cell.classList].filter((c) => !rest.has(c));
+    expect(changed).toHaveLength(1);
+    expect(changed[0]).toContain('4px');
+  });
+
   it('draws an arrow for each answer that starts in the cell', async () => {
     const { container } = render(<Cell state="empty" arrows={['right', 'down']} />);
     expect([...container.querySelectorAll('[data-arrow]')].map((arrow) => arrow.getAttribute('data-arrow'))).toEqual(['right', 'down']);
