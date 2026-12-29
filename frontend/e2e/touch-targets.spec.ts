@@ -124,3 +124,18 @@ test.describe('what lies over the keys', () => {
     await expect(page.getByRole('dialog').getByText('Connecte-toi pour vérifier ta grille.')).toBeVisible();
   });
 });
+
+test.describe('a press', () => {
+  test.use({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true });
+
+  test('just beside a button counts, even once the button has gone in', async ({ page }) => {
+    await openAs(page, PERSONAS.visitor, '/compte');
+    const signIn = page.getByRole('button', { name: 'Se connecter' });
+    const { x, y, width, height } = (await signIn.boundingBox())!;
+    await page.mouse.move(x + width + 3, y + height / 2);
+    await page.mouse.down();
+    await expect.poll(async () => (await signIn.boundingBox())!.width).toBeLessThan(width * 0.975);
+    await page.mouse.up();
+    await expect(page.getByRole('dialog')).toBeVisible();
+  });
+});

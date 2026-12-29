@@ -5,8 +5,7 @@ export const CELL = 56;
 export const GAP = 2.5;
 export const STRIDE = CELL + GAP;
 
-// Linear per-letter stagger for the home mini-game glow; the play-grid ripple + sound pulse
-// now share the accelerando cadence in application/grid/solvePulse.ts.
+// Per-letter stagger of the home mini-game's glow.
 export const SOLVE_STAGGER_MS = 45;
 
 export function posKey(row: number, col: number): string {

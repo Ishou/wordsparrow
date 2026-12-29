@@ -226,6 +226,24 @@ class MollieBillingAdapterTest {
         }
 
     @Test
+    fun `createSubscription starts one interval after the later of today and the period already paid`() =
+        runTest {
+            val payment = MolliePayment("tr_1", "paid", null, "cust_x", null, metadata(), mandateId = "mdt_1")
+            val expected =
+                mapOf(
+                    null to "2026-08-04",
+                    Instant.parse("2026-07-01T00:00:00Z") to "2026-08-04",
+                    Instant.parse("2026-07-20T00:00:00Z") to "2026-08-20",
+                )
+
+            for ((paidUntil, start) in expected) {
+                val client = FakeMollieClient().apply { payments["tr_1"] = payment }
+                adapter(client, InMemoryMollieCustomerStore()).createSubscription(userId, "tr_1", tier, paidUntil)
+                assertThat(client.lastSubscriptionStartDate).isEqualTo(LocalDate.parse(start))
+            }
+        }
+
+    @Test
     fun `fetchByReference maps a paid first payment to an active state keyed by the payment id`() =
         runTest {
             val client = FakeMollieClient()

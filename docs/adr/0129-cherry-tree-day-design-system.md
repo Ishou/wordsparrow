@@ -304,10 +304,14 @@ keeps the next one waiting: the cursor moves first, the animation follows.
 | Key pressed | goes down at once, comes back up in a `geste`; this amends "keep still" above for the on-screen keys only |
 | Letter written | settles into its cell, `geste` |
 | Letter erased | shrinks and fades, `geste`; its cell is already free |
+| Word confirmed | the whole word rises letter by letter, letters already green included, and turns green, a leaf grows on each new one, `passage`; the cursor is already in the next word |
+| Two words from one letter | the same from that letter outwards, and a flower opens there, `eclosion` |
 | Another word | its pink unfolds in reading order, and the clue comes from the side of the word just left, `geste` |
 
 - Only `transform` and `opacity` move. A cell that changes colour takes its new
   face at once, under its former one, which fades.
+- A confirmed cell carries a leaf for as long as the grid is open: its colour is
+  not the only sign.
 - `src/ui/lib/motion.ts` plays them on the tokens. With reduced motion it plays
   nothing.
 

@@ -2,6 +2,14 @@
 export type Duration = 'geste' | 'passage' | 'eclosion' | 'fete';
 export type Easing = 'arrive' | 'part' | 'rebond' | 'linear';
 
+/** A keyframe whose easing, up to the next one, is a token too. */
+export interface Frame {
+  readonly transform?: string;
+  readonly opacity?: number;
+  readonly offset?: number;
+  readonly easing?: Easing;
+}
+
 export interface Timing {
   readonly duration: Duration;
   /** What comes in slows down, unless said otherwise. */
@@ -38,19 +46,19 @@ function curve(easing: Easing): string {
 const running = new WeakMap<Element, Map<string, Animation>>();
 
 /** Plays once and leaves nothing behind; the same `name` on the same element starts over. */
-export function play(element: Element | null | undefined, name: string, frames: Keyframe[], { duration, easing = 'arrive', delayMs = 0 }: Timing): Animation | null {
+export function play(element: Element | null | undefined, name: string, frames: ReadonlyArray<Frame>, { duration, easing = 'arrive', delayMs = 0 }: Timing): Animation | null {
   const length = ms(duration);
   if (!length || !element?.animate) return null;
   const names = running.get(element) ?? new Map<string, Animation>();
   running.set(element, names);
   names.get(name)?.cancel();
-  const animation = element.animate(frames, { duration: length, delay: delayMs, easing: curve(easing), fill: 'backwards' });
+  const animation = element.animate(frames.map((frame) => ({ ...frame, easing: curve(frame.easing ?? easing) })), { duration: length, delay: delayMs, fill: 'backwards' });
   names.set(name, animation);
   return animation;
 }
 
 /** Shows a decoration for the time of its animation. */
-export function playAndRemove(parent: Element, decoration: HTMLElement | SVGElement, frames: Keyframe[], timing: Timing): void {
+export function playAndRemove(parent: Element, decoration: HTMLElement | SVGElement, frames: ReadonlyArray<Frame>, timing: Timing): void {
   if (!ms(timing.duration)) return;
   decoration.setAttribute('aria-hidden', 'true');
   parent.prepend(decoration);
