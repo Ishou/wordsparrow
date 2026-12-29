@@ -9,6 +9,10 @@ const KIND_BY_STATUS: Readonly<Record<number, AuthoredPuzzleErrorKind>> = {
   404: 'gone',
   410: 'gone',
   422: 'do-not-fit',
+  502: 'lost',
+  504: 'lost',
+  522: 'lost',
+  524: 'lost',
 };
 
 // Two answers share the 429, and a 503 can also come from in front of the server.
@@ -35,7 +39,13 @@ export function createHttpAuthoredPuzzles(
   options: { readonly baseUrl: string } | { readonly client: GridApiClient },
 ): AuthoredPuzzles {
   const client = 'client' in options ? options.client : createGridApiClient({ baseUrl: options.baseUrl });
+  const page = async (cursor?: string) => {
+    const { data, error, response } = await client.GET('/v1/puzzles/authored', { credentials: 'include', params: { query: { cursor } } });
+    if (error || !data) throw refusal(response.status, error);
+    return data;
+  };
   return {
+    latest: async () => (await page()).items,
     async create(entries) {
       const { data, error, response } = await client.POST('/v1/puzzles/authored', {
         credentials: 'include',
@@ -48,10 +58,9 @@ export function createHttpAuthoredPuzzles(
       const grids: AuthoredPuzzleSummary[] = [];
       let cursor: string | undefined;
       do {
-        const { data, error, response } = await client.GET('/v1/puzzles/authored', { credentials: 'include', params: { query: { cursor } } });
-        if (error || !data) throw refusal(response.status, error);
-        grids.push(...data.items);
-        cursor = data.nextCursor ?? undefined;
+        const { items, nextCursor } = await page(cursor);
+        grids.push(...items);
+        cursor = nextCursor ?? undefined;
       } while (cursor);
       return grids;
     },
