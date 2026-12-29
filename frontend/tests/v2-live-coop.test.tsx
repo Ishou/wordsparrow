@@ -278,6 +278,23 @@ describe('v2 LiveCoopScreen', () => {
       expect(word(0)).toBe('AB');
     });
 
+    it('tell only the player who completed the word that it is wrong', () => {
+      const { cellStream } = start();
+      cellStream.dispatch(reject(cellsOf(1)));
+      expect(screen.queryByText('Pas encore ce mot-là')).toBeNull();
+      press('AX');
+      cellStream.dispatch(reject(cellsOf(0)));
+      expect(screen.getByText('Pas encore ce mot-là')).toBeTruthy();
+    });
+
+    it('say nothing to the player whose letter was not the last one of the wrong word', () => {
+      const { cellStream } = start();
+      press('A');
+      act(() => cellStream.dispatch({ type: 'cellUpdated', sessionId: peerId, row: 0, column: 2, letter: 'X' } as GameEvent));
+      act(() => cellStream.dispatch(reject(cellsOf(0))));
+      expect(screen.queryByText('Pas encore ce mot-là')).toBeNull();
+    });
+
     it('go to the next word after two seconds without an answer, and stay there whatever it is', () => {
       vi.useFakeTimers();
       try {

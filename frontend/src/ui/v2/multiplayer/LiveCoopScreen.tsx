@@ -17,6 +17,7 @@ import { PuzzleBoard, type PuzzleBoardHandle } from '@/ui/components/grid/Puzzle
 import { useAdvanceOnValidation } from '@/ui/components/grid/useAdvanceOnValidation';
 import { useTypingAhead, type NoteRefused } from '@/ui/components/grid/useTypingAhead';
 import type { BoardView } from '@/ui/play/PanZoom';
+import { useNotice } from '@/ui/play/useNotice';
 import { useGridSounds } from '@/ui/play/useGridSounds';
 import { clueCard } from '@/ui/play/clueCardModel';
 import { clueOnShow } from '@/ui/play/clueOnShow';
@@ -101,6 +102,9 @@ export function LiveCoopScreen({
   surveyClient,
 }: LiveCoopScreenProps) {
   const boardRef = useRef<PuzzleBoardHandle>(null);
+  const { notice, say } = useNotice();
+  // The verdict on a word goes to every player; only the one who wrote its last letter is told.
+  const writes = useRef(new Map<string, boolean>());
   const isDesktop = useIsDesktop();
   const [view, setView] = useState<BoardView>({ whole: false, single: false, far: false });
 
@@ -148,7 +152,7 @@ export function LiveCoopScreen({
   useGridSounds({ validatedCount: validatedPositions.size, won: false, soundPlayer });
 
   // Discreet "checking…" pulse on a word the local player just completed, until the server locks it (or a safety window passes).
-  const { validating, rejecting, noteLocalFill, noteServerReject } = useCoopValidating(puzzle, validatedPositions);
+  const { validating, noteLocalFill, noteServerReject } = useCoopValidating(puzzle, validatedPositions);
   // Cells written locally but not yet echoed back by the server — lets the rejoin replay resync (below) tell a stale pre-flush snapshot apart from a confirmed value.
   const unconfirmedLocalWritesRef = useRef(new Map<string, string | null>());
   const handleLocalCellChange = useCallback(
@@ -156,7 +160,11 @@ export function LiveCoopScreen({
       unconfirmedLocalWritesRef.current.set(posKey(row, col), letter);
       boardRef.current?.wrote(row, col, letter);
       onCellChange(row, col, letter);
-      if (letter) noteLocalFill(row, col);
+      if (!letter) return;
+      const key = posKey(row, col);
+      writes.current.delete(key);
+      writes.current.set(key, true);
+      noteLocalFill(row, col);
     },
     [onCellChange, noteLocalFill],
   );
@@ -187,19 +195,28 @@ export function LiveCoopScreen({
       applyRemoteCellUpdate(e.row, e.column, e.letter);
     }
   }, [initialEntries, applyRemoteCellUpdate]);
-  // ADR-0085: the same raw stream carries `wordRejected` — shake synchronously off the server verdict.
+  // ADR-0085: the same raw stream carries `wordRejected` — answer synchronously off the server verdict.
   useEffect(() => {
     const unsubscribe = subscribeToRemoteCellUpdates((event) => {
       if (event.type === 'cellUpdated') {
         if (event.sessionId === sessionId) unconfirmedLocalWritesRef.current.delete(posKey(event.row, event.column));
+        const key = posKey(event.row, event.column);
+        writes.current.delete(key);
+        writes.current.set(key, event.sessionId === sessionId);
         applyRemoteCellUpdate(event.row, event.column, event.letter);
       } else if (event.type === 'wordRejected') {
         noteServerReject(event.positions);
+        const word = new Set(event.positions.map((p) => posKey(p.row, p.column)));
+        const byMe = [...writes.current].filter(([key]) => word.has(key)).at(-1)?.[1];
+        if (byMe) {
+          boardRef.current?.leaned(event.positions);
+          say(t('play.word.wrong'));
+        }
         refusedRef.current(event.positions);
       }
     });
     return unsubscribe;
-  }, [subscribeToRemoteCellUpdates, applyRemoteCellUpdate, noteServerReject, sessionId]);
+  }, [subscribeToRemoteCellUpdates, applyRemoteCellUpdate, noteServerReject, sessionId, say]);
 
   // ADR-0098 §6: ownerless is snapshot-authoritative (works on reload/re-entry); a live `ownershipChanged` frame then overrides it (`undefined` = no live signal yet ⇒ fall back to the snapshot).
   const [liveOwnerUserId, setLiveOwnerUserId] = useState<string | null | undefined>(undefined);
@@ -303,6 +320,7 @@ export function LiveCoopScreen({
         />
       }
       messages={connectionNotice && !isCompleted ? <p className={messageInfo} data-testid="connection-notice">{t(connectionNotice === 'lost' ? 'play.connection.lost' : 'lobby.toast.reconnected')}</p> : null}
+      notice={notice}
       keys={isCompleted ? undefined : { onLetter: typeLetter, onBackspace: () => nav.eraseLetter() }}
       over={
         onClaim && isOwnerless ? (
@@ -325,7 +343,6 @@ export function LiveCoopScreen({
           seatAt={seatAt}
           movedByOther={advance.movedByOther}
           validatingPositions={validating}
-          rejectingPositions={rejecting}
           entryAt={entryAt}
           className={viewportFill}
           // Room to bring the first row out from under the claim banner.

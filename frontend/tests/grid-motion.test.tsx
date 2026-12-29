@@ -103,7 +103,7 @@ const CROSS: Puzzle = {
 const ACROSS = ['1,1', '1,2', '1,3'];
 const DOWN = ['0,3', '1,3', '2,3'];
 
-const cross: { lock: (keys: ReadonlyArray<string>) => void } = { lock: () => {} };
+const cross: { lock: (keys: ReadonlyArray<string>) => void; leaned: () => void } = { lock: () => {}, leaned: () => {} };
 function Crossing({ own }: { readonly own?: ReadonlySet<string> }) {
   const board = useRef<PuzzleBoardHandle>(null);
   const [locked, setLocked] = useState<ReadonlySet<string>>(() => new Set());
@@ -112,6 +112,7 @@ function Crossing({ own }: { readonly own?: ReadonlySet<string> }) {
     isCellValidated: (row, col) => locked.has(`${row},${col}`),
   });
   cross.lock = (keys) => act(() => setLocked((prev) => new Set([...prev, ...keys])));
+  cross.leaned = () => board.current?.leaned([{ row: 1, column: 1 }, { row: 1, column: 2 }]);
   return <PuzzleBoard ref={board} puzzle={CROSS} nav={nav} validatedPositions={locked} ownLocks={own} entryAt={new Map()} />;
 }
 const lifts = (played: Played[]) => new Map(played.filter(({ element, frames }) => element.tagName === 'INPUT' && frames.some((f) => String(f.transform).includes('translateY'))).map((p) => [placeOf(p), p.options.delay as number]));
@@ -177,5 +178,11 @@ describe('a confirmed word', () => {
     expect(lifts(played).size).toBe(0);
     expect(played.every(({ frames }) => frames.every((f) => !('transform' in f)))).toBe(true);
     expect(played.length).toBeGreaterThan(0);
+  });
+
+  it('leans the letters of a wrong word, and nothing else', () => {
+    const played = writeLast();
+    act(() => cross.leaned());
+    expect(played.map(placeOf)).toEqual(['1,1', '1,2']);
   });
 });

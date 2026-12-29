@@ -38,6 +38,8 @@ export interface PlayLayoutProps {
   readonly assist?: ReactNode;
   readonly players?: ReactNode;
   readonly messages?: ReactNode;
+  /** A few words over the foot of the grid (see useNotice). */
+  readonly notice?: ReactNode;
   /** Absent when the whole grid is readable as it is. */
   readonly zoom?: ZoomProps;
   /** What the on-screen keys do, until the grid is done. */
@@ -50,7 +52,7 @@ export interface PlayLayoutProps {
 }
 
 /** The play screen, alone or together: the grid first, and the rest under it or beside it. */
-export function PlayLayout({ title, progress, time, onBack, onInvite, soundStore, report, clue, assist, players, messages, zoom, keys, results, over, board }: PlayLayoutProps) {
+export function PlayLayout({ title, progress, time, onBack, onInvite, soundStore, report, clue, assist, players, messages, notice, zoom, keys, results, over, board }: PlayLayoutProps) {
   const isDesktop = useIsDesktop();
   const [reporting, setReporting] = useState(false);
   const onReport = report.client && clue ? () => setReporting(true) : undefined;
@@ -65,7 +67,7 @@ export function PlayLayout({ title, progress, time, onBack, onInvite, soundStore
       <div className={area}>
         {board}
         <div className={side}>
-          {isDesktop ? <div className={above}>{messages}</div> : null}
+          {isDesktop ? <div className={above}>{messages}{notice}</div> : notice}
           {clue ? <ClueCard {...clue} /> : null}
           {isDesktop ? (
             <GameCard title={title} progress={progress} time={time} soundStore={soundStore} onReport={onReport} zoom={zoomToggle}>

@@ -29,6 +29,7 @@ import { useAssistGate } from '@/ui/components/auth';
 import { isoUtcDate } from '@/ui/v2/dailyCalendarModel';
 import { WinScreen } from './WinScreen';
 import { useStoredProgress } from './useStoredProgress';
+import { useNotice } from './useNotice';
 import { useWordConfirmation } from './useWordConfirmation';
 import { useSoloGridAnalytics } from './useSoloGridAnalytics';
 import { useGridSounds } from './useGridSounds';
@@ -100,7 +101,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
     setLockedLoaded(true);
   }, [puzzle.id, loadLocked]);
 
-  // Gate the flatten ripple: only cells validated after a real interaction animate.
+  // Only cells validated after a real interaction animate.
   const userActedRef = useRef(false);
 
   const [wonLive, setWonLive] = useState(false);
@@ -199,12 +200,17 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   );
 
   const refusedRef = useRef<NoteRefused>(() => {});
+  const { notice, say } = useNotice();
   const confirmation = useWordConfirmation({
     puzzle,
     customPuzzles,
     lockedPositions: validatedPositions,
     onCorrect: handleVerifyCorrect,
     onRefused: (cells) => refusedRef.current(cells),
+    onWrong: (cells) => {
+      boardRef.current?.leaned(cells);
+      say(t('play.word.wrong'));
+    },
   });
   confirmWordsAtRef.current = confirmation.confirmWordsAt;
 
@@ -217,10 +223,6 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
     handleVerifyCorrect,
     soundPlayer,
     suppressWordCueRef,
-  );
-  const rejectingPositions = useMemo(
-    () => new Set([...verification.shakingPositions, ...confirmation.rejectingPositions]),
-    [verification.shakingPositions, confirmation.rejectingPositions],
   );
   const assistGate = useAssistGate();
 
@@ -479,6 +481,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
           <p className={messageInfo} role="status" aria-live="polite">{validation.failMessage}</p>
         ) : null
       }
+      notice={notice}
       keys={won ? undefined : { onLetter: typeLetter, onBackspace: playBackspace }}
       results={
         won ? (
@@ -495,7 +498,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
           nav={nav}
           validatedPositions={validatedPositions}
           validatingPositions={confirmation.validatingPositions}
-          rejectingPositions={rejectingPositions}
+          rejectingPositions={verification.shakingPositions}
           entryAt={entryAt}
           solvedDefCells={solvedDefCells}
           className={viewportFill}

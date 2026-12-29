@@ -25,6 +25,7 @@ export function useWordConfirmation({
   lockedPositions,
   onCorrect,
   onRefused,
+  onWrong,
 }: {
   readonly puzzle: Puzzle;
   readonly customPuzzles?: CustomPuzzles;
@@ -32,19 +33,23 @@ export function useWordConfirmation({
   readonly onCorrect: (cells: ReadonlyArray<{ row: number; column: number }>) => void;
   // Wrong, or left without an answer.
   readonly onRefused: (cells: ReadonlyArray<{ row: number; column: number }>) => void;
+  // Wrong, and just completed by the player.
+  readonly onWrong: (cells: ReadonlyArray<{ row: number; column: number }>) => void;
 }) {
   const checker = puzzle.custom?.confirmWords ? customPuzzles : undefined;
   const words = useMemo(() => (checker ? orderClues(puzzle).map((c) => c.cells).filter((w) => w.length > 1) : []), [checker, puzzle]);
-  const { validating, rejecting, noteLocalFill, noteServerReject } = useCoopValidating(puzzle, lockedPositions);
+  const { validating, noteLocalFill, noteServerReject } = useCoopValidating(puzzle, lockedPositions);
   const lockedRef = useRef(lockedPositions);
   lockedRef.current = lockedPositions;
   const onCorrectRef = useRef(onCorrect);
   onCorrectRef.current = onCorrect;
   const onRefusedRef = useRef(onRefused);
   onRefusedRef.current = onRefused;
+  const onWrongRef = useRef(onWrong);
+  onWrongRef.current = onWrong;
 
   const check = useCallback(
-    async (cells: ReadonlyArray<Position>, shakeWhenWrong: boolean) => {
+    async (cells: ReadonlyArray<Position>, justCompleted: boolean) => {
       if (!checker || cells.every((p) => lockedRef.current.has(posKey(p.row, p.col)))) return;
       const word = readWord(cells);
       if (!word) return;
@@ -55,7 +60,8 @@ export function useWordConfirmation({
       // A letter changed while the answer was on its way: that newer word has its own check.
       if (spell(readWord(cells)) !== spell(word)) return;
       if (correct) return onCorrectRef.current(word);
-      if (shakeWhenWrong) noteServerReject(word);
+      noteServerReject(word);
+      if (justCompleted) onWrongRef.current(word);
       onRefusedRef.current(word);
     },
     [checker, puzzle.id, noteServerReject],
@@ -77,5 +83,5 @@ export function useWordConfirmation({
     [checker, words, check, noteLocalFill],
   );
 
-  return { confirmWordsAt, validatingPositions: validating, rejectingPositions: rejecting };
+  return { confirmWordsAt, validatingPositions: validating };
 }
