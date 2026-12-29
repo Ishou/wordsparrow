@@ -4,6 +4,7 @@ import { css } from 'styled-system/css';
 import type { ProgressSyncService } from '@/application/progress';
 import type { Position, Puzzle } from '@/domain';
 import type { CustomPuzzles, PuzzleRepository, PuzzleSolver, RevealedWordCell } from '@/application';
+import type { AuthClient } from '@/application/auth';
 import type { AnalyticsPort } from '@/application/analytics';
 import type { ReportSurface, SurveyClient } from '@/application/survey';
 import type { SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
@@ -27,6 +28,7 @@ import { ACTIVE_ASSIST_MODE } from '@/ui/components/grid/assistMode';
 import { minutesLeft } from '@/ui/components/grid/AssistCooldown';
 import { useAssistGate } from '@/ui/components/auth';
 import { isoUtcDate } from '@/ui/v2/dailyCalendarModel';
+import { SignInSheet } from '@/ui/v2/SignInSheet';
 import { WinScreen } from './WinScreen';
 import { useStoredProgress } from './useStoredProgress';
 import { useNotice } from './useNotice';
@@ -66,9 +68,10 @@ export interface PlayScreenProps {
   readonly reportSurface?: ReportSurface;
   readonly analytics?: AnalyticsPort;
   readonly progressSyncService?: ProgressSyncService;
+  readonly authClient?: AuthClient;
 }
 
-export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzleRepository, customPuzzles, soundPlayer, soundStore, skipFilledStore, vibration, surveyClient, reportSurface = 'daily', analytics, progressSyncService }: PlayScreenProps) {
+export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzleRepository, customPuzzles, soundPlayer, soundStore, skipFilledStore, vibration, surveyClient, reportSurface = 'daily', analytics, progressSyncService, authClient }: PlayScreenProps) {
   const [winDismissed, setWinDismissed] = useState(false);
   const goBack = useGoBack();
   // Read once: midnight must not rename an open grid.
@@ -235,6 +238,9 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   );
   rewrittenRef.current = verification.noteRewritten;
   const assistGate = useAssistGate();
+  const [signingIn, setSigningIn] = useState(false);
+  const askToSignIn = assistGate?.signIn ? () => setSigningIn(true) : undefined;
+  const assistLocked = assistGate != null && !assistGate.signIn;
 
   // Stable ref so callbacks always read the latest validated set.
   const validatedRef = useRef(validatedPositions);
@@ -377,9 +383,10 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
     <AssistButton
       icon={<MagnifyingGlass size={18} weight="bold" aria-hidden="true" />}
       label={t(isDesktop ? 'play.verify.label.wide' : 'play.verify.label')}
-      info={assistGate ? assistGate.title : t('play.verify.info')}
+      info={assistGate ? assistGate.reason : t('play.verify.info')}
       onActivate={requestVerify}
-      disabled={assistGate != null || verification.pending || validation.pending}
+      onSignIn={askToSignIn}
+      disabled={assistLocked || verification.pending || validation.pending}
       busy={verification.pending || validation.pending}
       cooling={(secondsToVerify ?? 0) > 0}
       cooldown={{
@@ -396,9 +403,10 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
       icon={<Lightbulb size={18} weight="fill" aria-hidden="true" />}
       label={t('play.hint.label', { remaining: hint.hintsRemaining })}
       ariaLabel={t('play.hint.aria.remaining', { remaining: hint.hintsRemaining })}
-      info={assistGate ? assistGate.title : t('play.hint.info')}
+      info={assistGate ? assistGate.reason : t('play.hint.info')}
       onActivate={requestHint}
-      disabled={assistGate != null || hint.pending || validation.pending}
+      onSignIn={askToSignIn}
+      disabled={assistLocked || hint.pending || validation.pending}
       busy={hint.pending || validation.pending}
       cooling={hint.exhausted && (hint.secondsUntilNextHint ?? 0) > 0}
       cooldown={{
@@ -466,21 +474,24 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
         />
       }
       over={
-        won && !winDismissed ? (
-          <WinScreen
-            puzzle={puzzle}
-            seconds={clock.now()}
-            finish={finishRef.current}
-            vibration={vibration}
-            puzzleRepository={puzzleRepository}
-            soloEntriesStore={soloEntriesStore}
-            onReplay={handleReplay}
-            onDismiss={() => {
-              finishRef.current = undefined;
-              setWinDismissed(true);
-            }}
-          />
-        ) : null
+        <>
+          {won && !winDismissed ? (
+            <WinScreen
+              puzzle={puzzle}
+              seconds={clock.now()}
+              finish={finishRef.current}
+              vibration={vibration}
+              puzzleRepository={puzzleRepository}
+              soloEntriesStore={soloEntriesStore}
+              onReplay={handleReplay}
+              onDismiss={() => {
+                finishRef.current = undefined;
+                setWinDismissed(true);
+              }}
+            />
+          ) : null}
+          <SignInSheet open={signingIn} authClient={authClient} onClose={() => setSigningIn(false)} title={t('play.verify.signIn.title')} description={t('play.verify.signIn.text')} />
+        </>
       }
     />
   );

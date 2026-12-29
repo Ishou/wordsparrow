@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { PERSONAS, type Persona } from '../personas/personas';
 import { become } from '../personas/seed';
+import { answerWith, GUEST } from './lib/api';
 import { startMultiplayerGame } from './lib/multiHelpers';
 import { ANSWERS, GRID_ID, openGrid, settled, tapCell, wordStart } from './lib/play';
 import { touchZones } from './lib/touch';
@@ -117,11 +118,12 @@ test.describe('what lies over the keys', () => {
     await expect(page.getByRole('textbox', { name: 'Ligne 1, colonne 2', exact: true })).toHaveValue('X');
   });
 
-  test('a guest who taps « Vérifier » is told why it does nothing', async ({ page }) => {
+  test('a guest who taps « Vérifier » can sign in from there', async ({ page }) => {
+    await answerWith(page, GUEST);
     await openGrid(page);
     const check = (await page.getByRole('button', { name: /Vérifier/ }).boundingBox())!;
     await page.touchscreen.tap(check.x + check.width / 2, check.y + check.height / 2);
-    await expect(page.getByRole('dialog').getByText('Connecte-toi pour vérifier ta grille.')).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Connecte-toi pour vérifier ta grille' }).getByRole('link', { name: 'Continuer avec Google' })).toBeVisible();
   });
 });
 

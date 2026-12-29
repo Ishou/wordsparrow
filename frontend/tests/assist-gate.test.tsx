@@ -49,31 +49,23 @@ function withAuth(client: AuthClient) {
 }
 
 describe('useAssistGate', () => {
-  it('returns disabled gate props with sign-in tooltip when status=anon', async () => {
+  it('leads a guest to sign in', async () => {
     const { result } = renderHook(
       () => useAssistGate(),
       { wrapper: withAuth(makeClient({ whoami: null })) },
     );
     await waitFor(() =>
-      expect(result.current).toMatchObject({
-        disabled: true,
-        'aria-disabled': true,
-        title: 'Connecte-toi pour vérifier ta grille.',
-      }),
+      expect(result.current).toEqual({ reason: 'Connecte-toi pour vérifier ta grille.', signIn: true }),
     );
   });
 
-  it('returns disabled gate props with loading tooltip while status=loading', () => {
+  it('says the page is loading until the session is known', () => {
     const latch = new Promise<void>(() => {});
     const { result } = renderHook(
       () => useAssistGate(),
       { wrapper: withAuth(makeClient({ whoami: null, latch })) },
     );
-    expect(result.current).toMatchObject({
-      disabled: true,
-      'aria-disabled': true,
-      title: 'Chargement…',
-    });
+    expect(result.current).toEqual({ reason: 'Chargement…', signIn: false });
   });
 
   it('returns null when authed and holding the hint capability', async () => {
@@ -84,17 +76,13 @@ describe('useAssistGate', () => {
     await waitFor(() => expect(result.current).toBeNull());
   });
 
-  it('returns disabled gate props when authed without the hint capability', async () => {
+  it('does not offer to sign in to someone who already is', async () => {
     const { result } = renderHook(
       () => useAssistGate(),
       { wrapper: withAuth(makeClient({ whoami: USER_NO_HINT })) },
     );
     await waitFor(() =>
-      expect(result.current).toMatchObject({
-        disabled: true,
-        'aria-disabled': true,
-        title: 'Connecte-toi pour vérifier ta grille.',
-      }),
+      expect(result.current).toEqual({ reason: 'Connecte-toi pour vérifier ta grille.', signIn: false }),
     );
   });
 

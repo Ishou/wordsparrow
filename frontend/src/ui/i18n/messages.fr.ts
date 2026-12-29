@@ -130,6 +130,8 @@ export const fr = {
   'play.assist.wait': 'Dans\u00a0{{count}}\u00a0min',
   'play.verify.label': 'Vérifier',
   'play.verify.label.wide': 'Vérifier la grille',
+  'play.verify.signIn.title': 'Connecte-toi pour vérifier ta grille',
+  'play.verify.signIn.text': 'Un compte gratuit suffit. Tu reviens ensuite sur cette grille, avec tes lettres.',
   'play.verify.info':
     'Vérifie les lettres que tu as saisies : les bonnes se verrouillent, les autres sont signalées. Disponible toutes les 30 minutes.',
   'play.hint.info':
@@ -702,7 +704,7 @@ export const fr = {
   'v2.aide.fill.heading': "Remplir",
   'v2.aide.fill.body': "Touche une case, tape une lettre. Au croisement de deux mots, touche la case une deuxième fois pour changer de sens.",
   'v2.aide.verify.heading': "Vérifier",
-  'v2.aide.verify.body': "Les lettres justes sont gardées, les autres sont signalées. Une fois toutes les 30 minutes.",
+  'v2.aide.verify.body': "Si tu bloques, touche « Vérifier » : les lettres justes sont gardées, les autres sont signalées. C’est possible toutes les 30 minutes, avec un compte gratuit.",
   'v2.aide.keyboard.heading': "Au clavier",
   'v2.aide.keyboard.move': "se déplacer",
   'v2.aide.keyboard.turn': "changer de sens",
@@ -715,8 +717,6 @@ export const fr = {
   'v2.aide.kbd.maj': "Maj",
   'v2.aide.kbd.retour': "Retour arrière",
   'v2.aide.kbd.suppr': "Suppr",
-  'v2.aide.validation.heading': "Coup de pouce",
-  'v2.aide.validation.body': "Si tu bloques sur un mot, un bouton d’aide dans le bandeau te donne un coup de main. Il se recharge après chaque utilisation, alors garde-le pour les moments où tu en as vraiment besoin.",
   'v2.aide.multi.heading': "Jouer à plusieurs",
   'v2.aide.multi.body': "Crée une partie à plusieurs depuis l’accueil et partage le lien : tout le monde joue la même grille, en même temps.",
   'v2.aide.install.heading': "Installer l’application",
