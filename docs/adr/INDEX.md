@@ -385,6 +385,7 @@ ADR-0129  frontend/src/ui/lib/playerColor.ts             Eight fixed player colo
 ADR-0129  frontend/src/domain/game/types.ts             `seatOf`: a player's seat gives their colour on every screen, letters of a shared grid included
 ADR-0129  frontend/src/ui/components/grid/**             The grid (§10): close view to play, whole view as a map on a phone; spacing, arrows, current clue
 ADR-0129  frontend/src/ui/lib/motion.ts                  Motion of the game (§12): `transform` and `opacity` only, on the tokens, nothing with reduced motion; never delays a letter
+ADR-0129  frontend/src/ui/components/grid/AssistCooldown.tsx  « Vérifier » at rest (§12): a flower grows with the time left, which is also written
 ADR-0129  frontend/src/ui/components/grid/useGridVerification.ts  A letter « Vérifier » found wrong (§12): leaning, with a cross, until it is written again; never told by its colour alone
 ADR-0129  frontend/src/design-system/components/Cell/**     A confirmed cell carries a leaf (§12): never told by its colour alone
 ADR-0129  frontend/src/design-system/components/DefCell/**  Clue text (§10): three sizes, when a word may be broken; the arrow leaves the clue cell for the answer's first cell

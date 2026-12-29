@@ -24,7 +24,7 @@ import { usePuzzleValidation } from '@/ui/components/grid/usePuzzleValidation';
 import { useHintRequest } from '@/ui/components/grid/useHintRequest';
 import { useGridVerification } from '@/ui/components/grid/useGridVerification';
 import { ACTIVE_ASSIST_MODE } from '@/ui/components/grid/assistMode';
-import { formatMmSs } from '@/ui/components/grid/AssistCooldown';
+import { minutesLeft } from '@/ui/components/grid/AssistCooldown';
 import { useAssistGate } from '@/ui/components/auth';
 import { isoUtcDate } from '@/ui/v2/dailyCalendarModel';
 import { WinScreen } from './WinScreen';
@@ -445,7 +445,8 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
         visible: secondsToVerify !== null,
         secondsRemaining: secondsToVerify,
         intervalSeconds: 1800,
-        label: t('grid.verify.cooldown.label', { time: formatMmSs(secondsToVerify ?? 0) }),
+        what: t('play.verify.label'),
+        label: t('play.assist.wait', { count: minutesLeft(secondsToVerify) }),
         availableAnnouncement: t('grid.verify.cooldown.available'),
       }}
     />
@@ -463,7 +464,8 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
         visible: hint.hintsRemaining < puzzle.hintsAllowed && hint.secondsUntilNextHint !== null,
         secondsRemaining: hint.secondsUntilNextHint,
         intervalSeconds: 600,
-        label: `+1\u00a0dans ${formatMmSs(hint.secondsUntilNextHint ?? 0)}`,
+        what: t('play.hint'),
+        label: t('play.assist.wait', { count: minutesLeft(hint.secondsUntilNextHint) }),
         availableAnnouncement: 'Un indice est de nouveau disponible.',
         progressAnnouncement: `Régénération d’un indice en cours, ${hint.hintsRemaining} sur ${puzzle.hintsAllowed}.`,
       }}

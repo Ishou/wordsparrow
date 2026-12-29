@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { AssistCooldown, formatMmSs } from '@/ui/components/grid/AssistCooldown';
+import { AssistCooldown, minutesLeft } from '@/ui/components/grid/AssistCooldown';
+import { forgetAnimations, recordAnimations } from './fixtures/animations';
 
 describe('AssistCooldown', () => {
   it('renders nothing when not visible', () => {
@@ -9,27 +10,27 @@ describe('AssistCooldown', () => {
         visible={false}
         secondsRemaining={null}
         intervalSeconds={600}
-        label="+1 dans 0:00"
+        label="Dans 1 min"
         availableAnnouncement="Un indice est de nouveau disponible."
       />,
     );
     expect(screen.queryByTestId('assist-cooldown')).toBeNull();
   });
 
-  it('renders the discreet ring + countdown text when visible', () => {
+  it('renders the minutes left when visible', () => {
     render(
       <AssistCooldown
         visible
         secondsRemaining={600}
         intervalSeconds={600}
-        label={`+1 dans ${formatMmSs(600)}`}
+        label={`Dans ${minutesLeft(600)} min`}
         availableAnnouncement="Un indice est de nouveau disponible."
         progressAnnouncement="Régénération d’un indice en cours, 2 sur 3."
       />,
     );
     const cooldown = screen.getByTestId('assist-cooldown');
     expect(cooldown).toBeVisible();
-    expect(cooldown).toHaveTextContent('+1 dans 10:00');
+    expect(cooldown).toHaveTextContent('Dans 10 min');
   });
 
   it('exposes a polite live region carrying the progress announcement, no ticking value', () => {
@@ -38,7 +39,7 @@ describe('AssistCooldown', () => {
         visible
         secondsRemaining={600}
         intervalSeconds={600}
-        label={`+1 dans ${formatMmSs(600)}`}
+        label={`Dans ${minutesLeft(600)} min`}
         availableAnnouncement="Un indice est de nouveau disponible."
         progressAnnouncement="Régénération d’un indice en cours, 2 sur 3."
       />,
@@ -47,35 +48,35 @@ describe('AssistCooldown', () => {
     expect(status).toHaveAttribute('role', 'status');
     expect(status).toHaveAttribute('aria-live', 'polite');
     expect(status).toHaveTextContent('Régénération d’un indice en cours, 2 sur 3.');
-    expect(status.textContent).not.toContain('10:00');
+    expect(status.textContent).not.toContain('10 min');
   });
 
-  it('keeps the live region stable across per-second ticks while the visible text counts down', () => {
+  it('keeps the live region stable across ticks, and the text the same within a minute', () => {
     const { rerender } = render(
       <AssistCooldown
         visible
         secondsRemaining={600}
         intervalSeconds={600}
-        label={`+1 dans ${formatMmSs(600)}`}
+        label={`Dans ${minutesLeft(600)} min`}
         availableAnnouncement="Un indice est de nouveau disponible."
         progressAnnouncement="Régénération d’un indice en cours, 2 sur 3."
       />,
     );
     const statusBefore = screen.getByTestId('assist-cooldown-status').textContent;
-    expect(screen.getByTestId('assist-cooldown')).toHaveTextContent('+1 dans 10:00');
+    expect(screen.getByTestId('assist-cooldown')).toHaveTextContent('Dans 10 min');
 
     rerender(
       <AssistCooldown
         visible
         secondsRemaining={598}
         intervalSeconds={600}
-        label={`+1 dans ${formatMmSs(598)}`}
+        label={`Dans ${minutesLeft(598)} min`}
         availableAnnouncement="Un indice est de nouveau disponible."
         progressAnnouncement="Régénération d’un indice en cours, 2 sur 3."
       />,
     );
 
-    expect(screen.getByTestId('assist-cooldown')).toHaveTextContent('+1 dans 9:58');
+    expect(screen.getByTestId('assist-cooldown')).toHaveTextContent('Dans 10 min');
     expect(screen.getByTestId('assist-cooldown-status').textContent).toBe(statusBefore);
   });
 
@@ -85,7 +86,7 @@ describe('AssistCooldown', () => {
         visible
         secondsRemaining={2}
         intervalSeconds={600}
-        label={`+1 dans ${formatMmSs(2)}`}
+        label={`Dans ${minutesLeft(2)} min`}
         availableAnnouncement="Un indice est de nouveau disponible."
         progressAnnouncement="Régénération d’un indice en cours, 0 sur 3."
       />,
@@ -99,7 +100,7 @@ describe('AssistCooldown', () => {
         visible
         secondsRemaining={0}
         intervalSeconds={600}
-        label={`+1 dans ${formatMmSs(0)}`}
+        label={`Dans ${minutesLeft(0)} min`}
         availableAnnouncement="Un indice est de nouveau disponible."
         progressAnnouncement="Régénération d’un indice en cours, 0 sur 3."
       />,
@@ -107,7 +108,7 @@ describe('AssistCooldown', () => {
     expect(screen.getByTestId('assist-cooldown-status')).toHaveTextContent(
       'Un indice est de nouveau disponible.',
     );
-    expect(screen.queryByText('+1 dans 0:00')).toBeNull();
+    expect(screen.queryByText('Dans 1 min')).toBeNull();
   });
 
   it('verify usage: no progressAnnouncement stays silent while cooling, then announces availability', () => {
@@ -116,11 +117,11 @@ describe('AssistCooldown', () => {
         visible
         secondsRemaining={900}
         intervalSeconds={1800}
-        label={`+ vérification dans ${formatMmSs(900)}`}
+        label={`Dans ${minutesLeft(900)} min`}
         availableAnnouncement="Nouvelle vérification disponible."
       />,
     );
-    expect(screen.getByTestId('assist-cooldown')).toHaveTextContent('+ vérification dans 15:00');
+    expect(screen.getByTestId('assist-cooldown')).toHaveTextContent('Dans 15 min');
     expect(screen.getByTestId('assist-cooldown-status')).toHaveTextContent('');
 
     rerender(
@@ -128,12 +129,33 @@ describe('AssistCooldown', () => {
         visible
         secondsRemaining={0}
         intervalSeconds={1800}
-        label={`+ vérification dans ${formatMmSs(0)}`}
+        label={`Dans ${minutesLeft(0)} min`}
         availableAnnouncement="Nouvelle vérification disponible."
       />,
     );
     expect(screen.getByTestId('assist-cooldown-status')).toHaveTextContent(
       'Nouvelle vérification disponible.',
     );
+  });
+
+  it('gains its petals one by one, only the new one growing', () => {
+    const played = recordAnimations();
+    try {
+      const at = (seconds: number) => <AssistCooldown visible secondsRemaining={seconds} intervalSeconds={600} label="" availableAnnouncement="" />;
+      const { container, rerender } = render(at(600));
+      const petals = () => container.querySelectorAll('[data-petal]').length;
+      expect(petals()).toBe(0);
+      rerender(at(350));
+      expect(petals()).toBe(2);
+      expect(played).toHaveLength(1);
+      rerender(at(349));
+      expect(played).toHaveLength(1);
+      rerender(at(101));
+      expect(petals()).toBe(4);
+      rerender(at(100));
+      expect(petals()).toBe(5);
+    } finally {
+      forgetAnimations();
+    }
   });
 });

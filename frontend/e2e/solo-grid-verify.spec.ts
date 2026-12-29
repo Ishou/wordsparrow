@@ -42,7 +42,7 @@ test('Vérifier keeps the right letters, leaves the wrong one editable, and rest
   await expect(page.getByText(/^\d+ justes, 1 à revoir$/)).toBeVisible();
   // Right or wrong, a check starts the 30 minutes of rest, counted in place of the button.
   await expect(verifyButton(page)).toHaveCount(0);
-  await expect(page.getByText(/^Vérifier dans\s\d+:\d\d$/)).toBeVisible();
+  await expect(page.getByText(/^Vérifier Dans\s\d+\smin$/)).toBeVisible();
 
   await slot(page, last).locator('..').click();
   await page.keyboard.press(last.letter);
