@@ -38,6 +38,7 @@ import com.bliss.game.domain.Position
 import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
+import com.bliss.game.infrastructure.SeatMovesContract
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import kotlinx.coroutines.Deferred
@@ -74,10 +75,10 @@ import java.util.UUID
  * ReentrantLock.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class PostgresLobbyRepositoryTest {
+class PostgresLobbyRepositoryTest : SeatMovesContract() {
     private lateinit var pg: PostgreSQLContainer<*>
     private lateinit var dataSource: HikariDataSource
-    private lateinit var repo: PostgresLobbyRepository
+    override lateinit var repo: PostgresLobbyRepository
 
     private val baseInstant: Instant = Instant.parse("2026-05-11T10:00:00Z")
     private val sessionA = SessionId("0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b")
@@ -1396,6 +1397,16 @@ class PostgresLobbyRepositoryTest {
     }
 
     @Test
+    fun `a sign-in waits for a lobby being saved, and locks in id order`() {
+        val userId = UserId("44444444-4444-4444-4444-444444444444")
+
+        val players =
+            playersAfterWaiting(waitingLobby(LobbyId("AAAAAAAA"))) { repo.rebindAnonSeats(it, sessionA, userId, Pseudonym("Isho")) }
+
+        assertThat(players.map { it.playerId }).containsExactlyInAnyOrder(PlayerId.of(userId, sessionA), PlayerId.of(null, sessionB))
+    }
+
+    @Test
     fun `save persists user_id and findById round-trips it`() =
         runTest {
             val userId = UserId("11111111-1111-1111-1111-111111111111")
@@ -1637,7 +1648,7 @@ class PostgresLobbyRepositoryTest {
         )
     }
 
-    private suspend fun <T> withConn(block: suspend (Connection) -> T): T =
+    override suspend fun <T> withConn(block: suspend (Connection) -> T): T =
         withContext(Dispatchers.IO) {
             dataSource.connection.use { conn ->
                 conn.autoCommit = false

@@ -1,0 +1,188 @@
+package com.bliss.game.infrastructure
+
+import assertk.assertThat
+import assertk.assertions.containsExactlyInAnyOrder
+import assertk.assertions.isEmpty
+import assertk.assertions.isEqualTo
+import assertk.assertions.isTrue
+import com.bliss.game.application.ports.LobbyRepository
+import com.bliss.game.domain.CellEntry
+import com.bliss.game.domain.GamePuzzle
+import com.bliss.game.domain.GameSession
+import com.bliss.game.domain.GridConfig
+import com.bliss.game.domain.Letter
+import com.bliss.game.domain.Lobby
+import com.bliss.game.domain.LobbyCode
+import com.bliss.game.domain.LobbyId
+import com.bliss.game.domain.LobbyLifecycleState
+import com.bliss.game.domain.Player
+import com.bliss.game.domain.PlayerId
+import com.bliss.game.domain.Position
+import com.bliss.game.domain.Pseudonym
+import com.bliss.game.domain.SessionId
+import com.bliss.game.domain.UserId
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Test
+import java.sql.Connection
+import java.time.Instant
+import java.util.UUID
+
+/** What signing in, signing out and deleting an account do to its seats, the same in every store. */
+abstract class SeatMovesContract {
+    protected abstract val repo: LobbyRepository
+
+    protected abstract suspend fun <T> withConn(block: suspend (Connection) -> T): T
+
+    private val start = Instant.parse("2026-05-11T10:00:00Z")
+    private val account = UserId("11111111-1111-1111-1111-111111111111")
+    private val phone = SessionId("0190e3a4-7a2c-7c9e-8f1a-000000000001")
+    private val laptop = SessionId("0190e3a4-7a2c-7c9e-8f1a-000000000002")
+    private val friend = SessionId("0190e3a4-7a2c-7c9e-8f1a-000000000003")
+
+    private val accountSeat = Player(laptop, Pseudonym("Alice"), start, userId = account, seat = 0)
+    private val friendSeat = Player(friend, Pseudonym("Bob"), start.plusSeconds(1), seat = 1)
+    private val guestSeat = Player(phone, Pseudonym("Marmotte"), start.plusSeconds(2), seat = 2)
+    private val name = Pseudonym("Alice")
+
+    @Test
+    fun `signing in gives the guest seat, its letters and its words to the account`() =
+        runTest {
+            val lobby = game(friendSeat, guestSeat)
+            repo.save(lobby)
+
+            assertThat(signIn()).containsExactlyInAnyOrder(lobby.id)
+
+            val expected = guestSeat.copy(userId = account, pseudonym = name)
+            assertThat(reload(lobby)).isEqualTo(
+                lobby.copy(
+                    players = seats(friendSeat, expected),
+                    game = lobby.game!!.copy(lockedPositions = found(friendSeat, expected)),
+                ),
+            )
+        }
+
+    @Test
+    fun `signing in with two seats leaves one, with all that both have done`() =
+        runTest {
+            val lobby = game(accountSeat, friendSeat, guestSeat).copy(ownerUserId = account, ownerSessionId = laptop)
+            repo.save(lobby)
+
+            assertThat(signIn()).containsExactlyInAnyOrder(lobby.id)
+
+            val merged = accountSeat.copy(sessionId = phone)
+            assertThat(reload(lobby)).isEqualTo(
+                lobby.copy(
+                    players = seats(merged, friendSeat),
+                    ownerSessionId = phone,
+                    game =
+                        lobby.game!!.copy(
+                            entries = written(merged, friendSeat, merged),
+                            lockedPositions = found(merged, friendSeat, merged),
+                        ),
+                ),
+            )
+        }
+
+    @Test
+    fun `a game that no account owns stays to be claimed, with one seat or two`() =
+        runTest {
+            val oneSeat = game(friendSeat, guestSeat).copy(ownerSessionId = phone)
+            val twoSeats = game(accountSeat, friendSeat, guestSeat).copy(ownerSessionId = phone)
+            val others = game(accountSeat, friendSeat, guestSeat).copy(ownerSessionId = friend)
+            listOf(oneSeat, twoSeats, others).forEach { repo.save(it) }
+
+            signIn()
+
+            for (lobby in listOf(oneSeat, twoSeats, others)) {
+                assertThat(reload(lobby).isOwnerless()).isTrue()
+                assertThat(reload(lobby).hasJoined(PlayerId.of(account, phone))).isTrue()
+            }
+        }
+
+    @Test
+    fun `a game owned by another account stays so`() =
+        runTest {
+            val other = UserId("22222222-2222-2222-2222-222222222222")
+            val owned = game(accountSeat, friendSeat, guestSeat).copy(ownerUserId = other, ownerSessionId = phone)
+            repo.save(owned)
+
+            signIn()
+
+            assertThat(reload(owned).ownerUserId).isEqualTo(other)
+            assertThat(reload(owned).ownerSessionId).isEqualTo(phone)
+        }
+
+    @Test
+    fun `a game with two seats does not keep the others from moving`() =
+        runTest {
+            val both = game(accountSeat, guestSeat)
+            val guestOnly = game(friendSeat, guestSeat)
+            val without = game(accountSeat, friendSeat)
+            listOf(both, guestOnly, without).forEach { repo.save(it) }
+
+            assertThat(signIn()).containsExactlyInAnyOrder(both.id, guestOnly.id)
+            assertThat(signIn()).isEmpty()
+
+            assertThat(reload(without)).isEqualTo(without)
+        }
+
+    @Test
+    fun `signing out leaves a second seat alone and keeps what the account has done`() =
+        runTest {
+            val lobby = game(accountSeat, friendSeat, guestSeat)
+            repo.save(lobby)
+
+            assertThat(withConn { repo.unbindUserSeats(it, account, Pseudonym("Renard")) }).containsExactlyInAnyOrder(lobby.id)
+
+            assertThat(reload(lobby)).isEqualTo(lobby.withAccountSeat(accountSeat.copy(userId = null, pseudonym = Pseudonym("Renard"))))
+        }
+
+    @Test
+    fun `deleting the account leaves a second seat alone and no trace of the account`() =
+        runTest {
+            val lobby = game(accountSeat, friendSeat, guestSeat)
+            repo.save(lobby)
+
+            assertThat(withConn { repo.anonymizeUserSeats(it, account, Pseudonym("Parti")) }).containsExactlyInAnyOrder(lobby.id)
+
+            assertThat(reload(lobby)).isEqualTo(lobby.withAccountSeat(accountSeat.copy(userId = null, pseudonym = Pseudonym("Parti"))))
+        }
+
+    private suspend fun signIn(): Set<LobbyId> = withConn { repo.rebindAnonSeats(it, phone, account, name) }
+
+    private suspend fun reload(lobby: Lobby): Lobby = repo.findById(lobby.id)!!
+
+    private fun Lobby.withAccountSeat(seat: Player) =
+        copy(
+            players = seats(seat, friendSeat, guestSeat),
+            game = game!!.copy(lockedPositions = found(seat, friendSeat, guestSeat)),
+        )
+
+    private fun seats(vararg players: Player): Map<PlayerId, Player> = players.associateBy { it.playerId }
+
+    // Player number n has written, then found, the cell of column n.
+    private fun written(vararg players: Player): Map<Position, CellEntry> =
+        players.withIndex().associate { (column, player) -> Position(0, column) to CellEntry(player.sessionId, Letter('A'), start) }
+
+    private fun found(vararg players: Player): Map<Position, PlayerId> =
+        players.withIndex().associate { (column, player) -> Position(0, column) to player.playerId }
+
+    private fun game(vararg players: Player): Lobby =
+        Lobby(
+            id = LobbyId.generate(),
+            ownerSessionId = SessionId.ANON,
+            players = seats(*players),
+            state = LobbyLifecycleState.IN_PROGRESS,
+            gridConfig = GridConfig(5, 5),
+            game =
+                GameSession(
+                    puzzle = GamePuzzle(UUID.randomUUID(), "Grille", "fr", 5, 5, emptyList(), emptyList(), start),
+                    entries = written(*players),
+                    startedAt = start,
+                    completedAt = null,
+                    lockedPositions = found(*players),
+                ),
+            lastActivityAt = start,
+            code = LobbyCode.generate(),
+        )
+}

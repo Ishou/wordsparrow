@@ -6,10 +6,11 @@ import com.bliss.game.domain.Lobby
 import com.bliss.game.domain.LobbyCode
 import com.bliss.game.domain.LobbyId
 import com.bliss.game.domain.LobbyLifecycleState
-import com.bliss.game.domain.Player
 import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
+import com.bliss.game.domain.signedIn
+import com.bliss.game.domain.signedOut
 import java.sql.Connection
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
@@ -188,60 +189,20 @@ class InMemoryLobbyRepository : LobbyRepository {
         anonSessionId: SessionId,
         userId: UserId,
         newPseudonym: Pseudonym,
-    ): Set<LobbyId> {
-        val touched = mutableSetOf<LobbyId>()
-        val targets = store.values.filter { it.seatBySession(anonSessionId)?.userId == null }.map { it.id }
-        for (id in targets) {
-            lockFor(id).withLock {
-                val current = store[id] ?: return@withLock
-                val seat = current.seatBySession(anonSessionId) ?: return@withLock
-                if (seat.userId != null) return@withLock
-                // Mid-game sign-in (ADR-0066 (c)/(e)): re-key the seat sessionId->userId and re-attribute its locks to the new playerId.
-                val updated = seat.copy(userId = userId, pseudonym = newPseudonym)
-                store[id] = current.rekeyedSeat(seat, updated)
-                touched += id
-            }
-        }
-        return touched
-    }
+    ): Set<LobbyId> = moveSeats { it.signedIn(anonSessionId, userId, newPseudonym) }
 
     override suspend fun unbindUserSeats(
         conn: Connection,
         userId: UserId,
         anonPseudonym: Pseudonym,
-    ): Set<LobbyId> {
-        val touched = mutableSetOf<LobbyId>()
-        val targets = store.values.filter { lobby -> lobby.players.values.any { it.userId == userId } }.map { it.id }
-        for (id in targets) {
-            lockFor(id).withLock {
-                val current = store[id] ?: return@withLock
-                // One account is one seat (ADR-0066 (e)); clearing userId re-keys it back to the device session.
-                val old = current.players.values.firstOrNull { it.userId == userId } ?: return@withLock
-                store[id] = current.rekeyedSeat(old, old.copy(userId = null, pseudonym = anonPseudonym))
-                touched += id
-            }
-        }
-        return touched
-    }
+    ): Set<LobbyId> = moveSeats { it.signedOut(userId, anonPseudonym) }
 
-    // ADR-0049 user.deleted: anonymise seat with fixed replacement pseudonym; mirror of unbindUserSeats.
+    // ADR-0049 user.deleted: the seat stays, under a replacement name and without the account.
     override suspend fun anonymizeUserSeats(
         conn: Connection,
         userId: UserId,
         replacementPseudonym: Pseudonym,
-    ): Set<LobbyId> {
-        val touched = mutableSetOf<LobbyId>()
-        val targets = store.values.filter { lobby -> lobby.players.values.any { it.userId == userId } }.map { it.id }
-        for (id in targets) {
-            lockFor(id).withLock {
-                val current = store[id] ?: return@withLock
-                val old = current.players.values.firstOrNull { it.userId == userId } ?: return@withLock
-                store[id] = current.rekeyedSeat(old, old.copy(userId = null, pseudonym = replacementPseudonym))
-                touched += id
-            }
-        }
-        return touched
-    }
+    ): Set<LobbyId> = moveSeats { it.signedOut(userId, replacementPseudonym) }
 
     // ADR-0049 user.renamed: refresh pseudonym only; no-op rows do not count as touched.
     override suspend fun refreshUserPseudonym(
@@ -273,17 +234,13 @@ class InMemoryLobbyRepository : LobbyRepository {
         return touched
     }
 
-    // Re-key a seat when its playerId changes (userId stamped/cleared): swap the roster key and re-attribute its locks.
-    private fun Lobby.rekeyedSeat(
-        old: Player,
-        new: Player,
-    ): Lobby {
-        if (old.playerId == new.playerId) return copy(players = players + (new.playerId to new))
-        val nextPlayers = (players - old.playerId) + (new.playerId to new)
-        val nextGame =
-            game?.let { g ->
-                g.copy(lockedPositions = g.lockedPositions.mapValues { (_, pid) -> if (pid == old.playerId) new.playerId else pid })
-            }
-        return copy(players = nextPlayers, game = nextGame)
-    }
+    private fun moveSeats(move: (Lobby) -> Lobby?): Set<LobbyId> =
+        store.keys
+            .filter { id ->
+                lockFor(id).withLock {
+                    val next = store[id]?.let(move)
+                    if (next != null) store[id] = next
+                    next != null
+                }
+            }.toSet()
 }

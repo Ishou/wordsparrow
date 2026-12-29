@@ -249,7 +249,7 @@ interface LobbyRepository {
      */
     suspend fun findIdleInProgress(cutoff: Instant): List<Lobby>
 
-    /** Anon→authed: sets userId + pseudonym on seats where sessionId == anonSessionId AND userId == null. Must be called on a [LobbyWriteCoordinator]-locked [conn]. Idempotent. Returns touched lobby ids. */
+    /** Anon→authed: sets userId + pseudonym on seats where sessionId == anonSessionId AND userId == null; a seat the account already has takes over the letters and words of the guest one. Must be called on a [LobbyWriteCoordinator]-locked [conn]. Idempotent. Returns touched lobby ids. */
     suspend fun rebindAnonSeats(
         conn: Connection,
         anonSessionId: SessionId,
