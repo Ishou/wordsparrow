@@ -8,7 +8,7 @@ import { useWaited } from '@/ui/lib/useWaited';
 import { appears } from '@/ui/page/pageStyles';
 import { WeekStrip } from './WeekStrip';
 import type { StartedGrid } from './homeModel';
-import { focusable, raised, sectionHead, sectionLink, sectionTitle, veil } from './homeStyles';
+import { focusable, raised, sectionHead, sectionLink, sectionTitle, sectionWords, veil } from './homeStyles';
 import { SeeAllLink } from './SeeAllLink';
 import { StartedGridCard } from './StartedGridCard';
 import type { HomeModel } from './useHomeModel';
@@ -112,7 +112,7 @@ export function VisitorSections({ onSignIn }: { readonly onSignIn: () => void })
   return (
     <div className={visitorMain}>
       <AccountCard onSignIn={onSignIn} />
-      <div className={howTo}><Link to="/aide" className={cx(sectionLink, veil, raised, howToLink)}>{t('home.howTo')}<Caret /></Link></div>
+      <div className={howTo}><Link to="/aide" className={cx(sectionWords, veil, raised, howToLink)}>{t('home.howTo')}<Caret /></Link></div>
     </div>
   );
 }

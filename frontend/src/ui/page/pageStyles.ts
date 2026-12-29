@@ -15,7 +15,7 @@ export const rowPastWords = css({ '--past': '0px', marginInline: '-4px' });
 
 export const button = cx(veil, sinks, css({
   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', width: 'calc(100% + 2 * var(--past, 0px))', marginInline: 'calc(-1 * var(--past, 0px))', minHeight: '54px', padding: '8px 16px', border: 0, borderRadius: '18px', fontFamily: 'wsUi', fontSize: '17px', fontWeight: 'black', textAlign: 'center', textDecoration: 'none', cursor: 'pointer',
-  _focusVisible: { outline: '3px solid token(colors.ws.focus)', outlineOffset: '2px' }, _disabled: { opacity: 0.55, cursor: 'not-allowed' },
+  _disabled: { opacity: 0.55, cursor: 'not-allowed' },
 }));
 export const primary = css({ bg: 'ws.action', color: 'ws.onAction' });
 export const quiet = css({ '--veil': 'token(colors.ws.action)', bg: 'ws.surfaceSoft', color: 'ws.text' });
@@ -29,7 +29,7 @@ export const field = css({
 export const errorText = css({ margin: '8px 0 0', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'bold', lineHeight: '20px', color: 'ws.danger' });
 export const textButton = cx(veil, css({
   '--veil': 'token(colors.ws.action)', alignSelf: 'center', minHeight: '44px', padding: '0 10px', border: 0, borderRadius: '12px', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'black', textDecoration: 'underline', textUnderlineOffset: '4px', cursor: 'pointer',
-  _focusVisible: { outline: '3px solid token(colors.ws.focus)', outlineOffset: '2px' }, _disabled: { opacity: 0.55, cursor: 'not-allowed' },
+  _disabled: { opacity: 0.55, cursor: 'not-allowed' },
 }));
 export const deep = css({ '--veil': 'token(colors.ws.onJadeInk)', _dark: { '--veil': 'token(colors.ws.action)' }, bg: 'ws.jadeInk', color: 'ws.onJadeInk' });
 // A second action straight on the page, outside any card.

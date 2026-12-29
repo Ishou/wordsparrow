@@ -33,7 +33,7 @@ type HomeSession = { readonly sessionId: SessionId; readonly pseudonym: Pseudony
 
 const shell = css({ position: 'relative', height: '100%', minHeight: 0, overflow: 'hidden', bg: 'ws.pageBottom', fontFamily: 'wsUi' });
 // The page's only scroller: the document itself never scrolls.
-const scroller = css({ position: 'relative', height: '100%', overflowY: 'auto', scrollPaddingTop: '72px', display: 'flex', flexDirection: 'column', paddingBottom: 'env(safe-area-inset-bottom)', outline: 'none' });
+const scroller = css({ position: 'relative', height: '100%', overflowY: 'auto', scrollPaddingTop: '72px', scrollPaddingBottom: '12px', display: 'flex', flexDirection: 'column', paddingBottom: 'env(safe-area-inset-bottom)', outline: 'none' });
 // A returning player's prerendered page is a newcomer's: index.html hides its words, never the sky, until the real ones are drawn.
 const heldBack = css({ '& > div, & > header > div, & > section > div:not([aria-hidden])': { '[data-returning] &': { visibility: 'hidden' } } });
 // Cards run 3 px past the titles on both sides: with the same edge, their rounded corners make them look set back.

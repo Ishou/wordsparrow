@@ -28,7 +28,7 @@ const sheet = css({
 const head = css({ flex: 'none', padding: '12px 22px 8px', touchAction: 'none', userSelect: 'none', cursor: 'grab', _active: { cursor: 'grabbing' }, lg: { padding: '26px 26px 8px', touchAction: 'auto', userSelect: 'auto', cursor: 'auto' } });
 const grab = css({ display: 'block', width: '42px', height: '5px', margin: '0 auto 20px', borderRadius: '999px', bg: 'ws.line', lg: { display: 'none' } });
 const heading = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '23px', fontWeight: 'semibold', lineHeight: '28px' });
-const body = css({ flex: '0 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: '0 22px calc(env(safe-area-inset-bottom) + 24px)', lg: { padding: '0 26px 26px' } });
+const body = css({ flex: '0 1 auto', minHeight: 0, overflowY: 'auto', scrollPaddingBlock: '12px', overscrollBehavior: 'contain', padding: '0 22px calc(env(safe-area-inset-bottom) + 24px)', lg: { padding: '0 26px 26px' } });
 const text = css({ margin: 0, fontSize: '16px', lineHeight: '24px' });
 const content = css({ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '18px' });
 

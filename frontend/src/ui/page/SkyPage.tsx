@@ -15,7 +15,7 @@ import { roundButton } from './pageStyles';
 
 const shell = css({ position: 'relative', overflow: 'hidden', height: '100%', minHeight: 0, bg: 'ws.pageBottom', fontFamily: 'wsUi', color: 'ws.text' });
 // The page's only scroller: the document itself never scrolls.
-const scroller = css({ position: 'relative', height: '100%', overflowX: 'hidden', overflowY: 'auto', outline: 'none', scrollPaddingTop: 'calc(env(safe-area-inset-top) + 84px)' });
+const scroller = css({ position: 'relative', height: '100%', overflowX: 'hidden', overflowY: 'auto', outline: 'none', scrollPaddingTop: 'calc(env(safe-area-inset-top) + 84px)', scrollPaddingBottom: '12px' });
 const page = css({
   position: 'relative', display: 'flex', flexDirection: 'column', minHeight: '100%',
 });

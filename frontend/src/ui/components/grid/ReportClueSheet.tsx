@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { css, cx } from 'styled-system/css';
 import { t } from '@/ui/i18n';
 import { useToast } from '@/ui/components/primitives';
-import { focusable, veil } from '@/ui/home/homeStyles';
+import { focusRing, veil } from '@/ui/home/homeStyles';
 import { button, errorText, field, fieldLabel, primary, quiet, rowPastWords } from '@/ui/page/pageStyles';
 import { Sheet } from '@/ui/page/Sheet';
 import { useLastCell } from './useLastCell';
@@ -45,7 +45,7 @@ const reasonRow = cx(veil, css({
 const radioInput = css({ flex: 'none', width: '20px', height: '20px', margin: 0, accentColor: 'token(colors.ws.action)', outline: 'none' });
 const noteField = css({ minHeight: '84px', paddingBlock: '12px', resize: 'vertical', lineHeight: '24px' });
 const notice = css({ margin: 0, fontSize: '14px', lineHeight: '20px', color: 'ws.textMuted' });
-const noticeLink = cx(focusable, css({ color: 'ws.text', fontWeight: 'black', textDecoration: 'underline', borderRadius: '6px' }));
+const noticeLink = cx(focusRing, css({ color: 'ws.text', fontWeight: 'black', textDecoration: 'underline', borderRadius: '6px' }));
 const actions = cx(rowPastWords, css({ display: 'flex', gap: '10px' }));
 
 export interface ReportClueSheetProps {
