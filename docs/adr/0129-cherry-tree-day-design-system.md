@@ -309,6 +309,7 @@ keeps the next one waiting: the cursor moves first, the animation follows.
 | Wrong word | its letters lean once, `eclosion`, and a few words say so; nothing is erased |
 | « Vérifier » | one diagonal pass: the right letters turn green with a leaf; the wrong ones turn red, lean and carry a cross until they are written again |
 | « Vérifier » at rest | a flower gains its five petals over the 30 minutes, `eclosion`, beside the minutes left; no running seconds |
+| « Vérifier » back | its icon opens once, `eclosion` |
 | Grid finished | the board becomes its picture and goes to its place, `eclosion`; flowers open and the green leaves in rings around the last letter, then the title and the bird, one `fete` in all. A press or a key shows the end at once. Not played for a grid opened again |
 | Another word | its pink unfolds in reading order, and the clue comes from the side of the word just left, `geste` |
 

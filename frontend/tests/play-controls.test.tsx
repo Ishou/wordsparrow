@@ -7,6 +7,7 @@ import { Keyboard } from '@/ui/play/Keyboard';
 import { clueCard } from '@/ui/play/clueCardModel';
 import { ZoomToggle } from '@/ui/play/ZoomToggle';
 import { expectAxeClean } from '@/test/a11y';
+import { forgetAnimations, recordAnimations } from './fixtures/animations';
 
 const clue: OrderedClue = { key: '0:0:down', startRow: 1, startCol: 0, across: false, text: 'Oiseau des villes', cells: [{ row: 1, col: 0 }, { row: 2, col: 0 }] };
 const nav = (cursor: { row: number; col: number } | null) => ({ getEntryAt: (row: number) => (row === 1 ? 'P' : ''), localCursor: cursor && { position: cursor, direction: 'down' as const }, isCellValidated: (row: number) => row === 1, goTo: vi.fn() });
@@ -63,6 +64,23 @@ describe('ClueCard', () => {
 describe('AssistButton', () => {
   const props = { icon: null, label: 'Vérifier', info: 'Vérifie les lettres', disabled: false, onActivate: vi.fn() };
   const cooldown = { visible: true, intervalSeconds: 1800, label: 'Dans 13 min', availableAnnouncement: 'De nouveau disponible.' };
+
+  it('opens its icon once when the button comes back, and not when it was there from the start', () => {
+    const played = recordAnimations();
+    try {
+      const at = (cooling: boolean) => <AssistButton {...props} cooling={cooling} cooldown={{ ...cooldown, secondsRemaining: cooling ? 1 : 0 }} />;
+      const openings = () => played.filter(({ element }) => element.closest('button')).length;
+      const { rerender } = render(at(false));
+      expect(openings()).toBe(0);
+      rerender(at(true));
+      expect(openings()).toBe(0);
+      rerender(at(false));
+      rerender(at(false));
+      expect(openings()).toBe(1);
+    } finally {
+      forgetAnimations();
+    }
+  });
 
   it('puts the time left in place of the button, then gives the button back', () => {
     const { rerender } = render(<AssistButton {...props} cooling cooldown={{ ...cooldown, secondsRemaining: 724 }} />);
