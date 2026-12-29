@@ -16,10 +16,11 @@ interface AuthoredPuzzleRepository {
     /** `null` when no player ever made a grid with this id. */
     fun find(puzzleId: UUID): AuthoredPuzzleState?
 
-    /** Newest first, without the erased ones. */
+    /** Newest first, without the erased ones; [after] is the last row of the page before. */
     fun listByOwner(
         ownerId: UUID,
         limit: Int,
+        after: PagePosition? = null,
     ): List<AuthoredPuzzleSummary>
 
     /** Erased grids count too, so deleting does not give the quota back. */
@@ -44,6 +45,15 @@ interface AuthoredPuzzleRepository {
 
     /** Account deletion (ADR-0132 §6): nothing is left, not even the ids; returns how many rows went. */
     fun deleteByOwner(ownerId: UUID): Int
+}
+
+/** Where a page ended; the id settles rows of the same instant, ordered as Postgres orders them. */
+data class PagePosition(
+    val at: Instant,
+    val id: UUID,
+) : Comparable<PagePosition> {
+    // UUID.compareTo is signed; the text form sorts like the bytes do.
+    override fun compareTo(other: PagePosition): Int = compareValuesBy(this, other, { it.at }, { it.id.toString() })
 }
 
 sealed interface AuthoredPuzzleState {
@@ -78,6 +88,6 @@ data class AuthoredPuzzleSummary(
     val width: Int,
     val height: Int,
     val totalLetterCells: Int,
-    val words: List<String>,
+    val entries: List<AuthoredEntry>,
     val createdAt: Instant,
 )

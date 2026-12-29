@@ -5,6 +5,7 @@ import com.bliss.grid.application.puzzle.AuthoredPuzzle
 import com.bliss.grid.application.puzzle.AuthoredPuzzleRepository
 import com.bliss.grid.application.puzzle.AuthoredPuzzleState
 import com.bliss.grid.application.puzzle.AuthoredPuzzleSummary
+import com.bliss.grid.application.puzzle.PagePosition
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -44,12 +45,16 @@ class PostgresAuthoredPuzzleRepository(
     override fun listByOwner(
         ownerId: UUID,
         limit: Int,
+        after: PagePosition?,
     ): List<AuthoredPuzzleSummary> =
         query(
             LIST_SQL,
             {
                 it.setObject(1, ownerId)
-                it.setInt(2, limit)
+                it.setTimestamp(2, after?.let { position -> Timestamp.from(position.at) })
+                it.setTimestamp(3, after?.let { position -> Timestamp.from(position.at) })
+                it.setObject(4, after?.id)
+                it.setInt(5, limit)
             },
         ) { rs ->
             AuthoredPuzzleSummary(
@@ -57,7 +62,7 @@ class PostgresAuthoredPuzzleRepository(
                 width = rs.getInt("width"),
                 height = rs.getInt("height"),
                 totalLetterCells = rs.getInt("total_letter_cells"),
-                words = rs.entries().map { it.word },
+                entries = rs.entries(),
                 createdAt = rs.getTimestamp("created_at").toInstant(),
             )
         }
@@ -158,7 +163,9 @@ class PostgresAuthoredPuzzleRepository(
 
         const val LIST_SQL =
             "SELECT puzzle_id, width, height, total_letter_cells, entries, created_at FROM authored_puzzles " +
-                "WHERE owner_id = ? AND erased_at IS NULL ORDER BY created_at DESC, puzzle_id DESC LIMIT ?"
+                "WHERE owner_id = ? AND erased_at IS NULL " +
+                "AND (?::timestamptz IS NULL OR (created_at, puzzle_id) < (?, ?::uuid)) " +
+                "ORDER BY created_at DESC, puzzle_id DESC LIMIT ?"
 
         const val COUNT_SQL = "SELECT count(*) FROM authored_puzzles WHERE owner_id = ? AND created_at >= ?"
 

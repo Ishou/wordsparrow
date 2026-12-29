@@ -158,7 +158,7 @@ fun Route.customPuzzles(
     }
 }
 
-private suspend fun ApplicationCall.requireSession(verifier: CookieVerifier): WhoAmI? {
+internal suspend fun ApplicationCall.requireSession(verifier: CookieVerifier): WhoAmI? {
     val caller = verifier.verify(request.cookies[SESSION_COOKIE_NAME])
     if (caller == null) respondAuthRequired()
     return caller
