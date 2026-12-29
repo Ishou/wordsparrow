@@ -101,6 +101,9 @@ class SubscriptionChangedConsumer(
             // The subscription is closed; the next bind opens another one.
             subscription = null
             null
+        } catch (e: InterruptedException) {
+            // Only cancellation stops the loop; keeping the flag set would make every later wait fail at once.
+            null
         }
 
     private suspend fun handle(msg: Message) {
