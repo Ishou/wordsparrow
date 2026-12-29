@@ -38,6 +38,25 @@ class LongConjugationTest {
         assertThat(Word(text, "clue", lemma, pos = pos).isLongConjugation()).isEqualTo(expected)
     }
 
+    @ParameterizedTest
+    @CsvSource(
+        "MANGER,MANGER,verbe,true",
+        "FINIR,FINIR,verbe,true",
+        "METTRE,METTRE,verbe,true",
+        "OUVRE,OUVRIR,verbe,false",
+        "ET,ET,verbe,false",
+        "TER,TER,abr,false",
+        "TER,TER,'',false",
+    )
+    fun `an infinitive is a verb in its base form with an infinitive ending`(
+        text: String,
+        lemma: String,
+        pos: String,
+        expected: Boolean,
+    ) {
+        assertThat(Word(text, "clue", lemma, pos = pos).isInfinitive()).isEqualTo(expected)
+    }
+
     private val constraints = GridConstraints(width = 9, height = 9, minWordLength = 2)
     private val layout =
         GridGenerator(ListWordRepository(DENSE_SYNTHETIC_WORDS)).let { gen ->
