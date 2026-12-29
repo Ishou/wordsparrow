@@ -114,6 +114,8 @@ test.describe('on a phone', () => {
     await tapCell(cell);
     await page.getByRole('button', { name: 'Options de la grille' }).click();
     await page.getByRole('button', { name: /^Signaler/ }).click();
+    // The menu it comes from is a dialog too, and is still leaving.
+    await expect(page.getByTestId('report-clue-sheet')).toBeVisible();
     await arrived(page);
     const touch = await finger(page);
     await touch.down(195, (await topOf(page)) + 14);
