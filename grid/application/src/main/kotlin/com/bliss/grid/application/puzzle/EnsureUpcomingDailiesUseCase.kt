@@ -118,7 +118,7 @@ class EnsureUpcomingDailiesUseCase(
         return best to totalAttempts
     }
 
-    // Forbid clues used by stored neighbor grids within a random 5..10-day window (ADR-0031 amendment): date-derived, so order-independent and regeneration-safe.
+    // Forbid clues used by stored neighbor grids within a random 14..20-day window (ADR-0031 amendment): date-derived, so order-independent and regeneration-safe.
     private fun cooldownPolicyFor(date: LocalDate): ClueCooldownPolicy {
         val forbidden =
             DailyClueRecurrence.forbiddenPairs(
@@ -183,10 +183,10 @@ class EnsureUpcomingDailiesUseCase(
         const val SEED_DAY_MULTIPLIER: Long = 1_000_000_000L
 
         /** Adjacent days within this many days never share a clue; the hard floor of the recurrence window (ADR-0031 amendment). */
-        const val DEFAULT_RECURRENCE_MIN_GAP_DAYS: Int = 5
+        const val DEFAULT_RECURRENCE_MIN_GAP_DAYS: Int = 14
 
         /** Upper bound of the random per-clue recurrence gap; also the radius of stored neighbors consulted (ADR-0031 amendment). */
-        const val DEFAULT_RECURRENCE_MAX_GAP_DAYS: Int = 10
+        const val DEFAULT_RECURRENCE_MAX_GAP_DAYS: Int = 20
 
         /** 1 preserves single-shot; the daily worker overrides to 8 (ADR-0095). */
         const val DEFAULT_BEST_OF_N: Int = 1

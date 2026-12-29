@@ -6,6 +6,7 @@ import assertk.assertions.doesNotContain
 import assertk.assertions.hasSize
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import assertk.assertions.isGreaterThan
 import assertk.assertions.isLessThan
 import assertk.assertions.isTrue
@@ -296,6 +297,22 @@ class EnsureUpcomingDailiesUseCaseTest {
         val targetPairs = pairsOf(repo.getCurrentForDate(target)!!.puzzle.grid)
         assertThat(targetPairs).doesNotContain(etePair)
         assertThat(targetPairs).doesNotContain(clePair)
+    }
+
+    @Test
+    fun `a clue never comes back within two weeks and is free again after three`() {
+        val repo = TrackingPuzzleRepository()
+        val recent = ClueId("NARFE", "clue of two weeks ago")
+        val old = ClueId("BLIRE", "clue of three weeks ago")
+        repo.seedDaily(today.minusDays(14), storedFromPairs(recent))
+        repo.seedDaily(today.minusDays(21), storedFromPairs(old))
+        val port = RecordingPort(grids = { successfulGrid() })
+
+        newUseCase(repo, port, windowDays = 1).execute(today)
+
+        val policy = port.calls.last().cooldownPolicy
+        assertThat(policy.isOnCooldown(recent)).isTrue()
+        assertThat(policy.isOnCooldown(old)).isFalse()
     }
 
     private fun pairsOf(grid: Grid): List<ClueId> = grid.placements.map { ClueId(it.word.text, it.chosenClue.text) }

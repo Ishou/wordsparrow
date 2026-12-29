@@ -15,11 +15,11 @@ import java.nio.file.Path
 import java.time.LocalDate
 import kotlin.random.Random
 
-// Starvation guard (ADR-0031 amendment): 22x15 must fill at gap 5..10; asserts only vs WORDSPARROW_REAL_CORPUS_DIR because the mock corpus is ~1 clue/word (ADR-0097) and overstates starvation.
+// Starvation guard (ADR-0031 amendment): 22x15 must fill at the default gap; asserts only vs WORDSPARROW_REAL_CORPUS_DIR because the mock corpus is ~1 clue/word (ADR-0097) and overstates starvation.
 @Tag("bench")
 class DailyRecurrenceWindowSweepTest {
     @Test
-    fun `22x15 daily generation survives the 5 to 10 day recurrence window on a production-scale corpus`() {
+    fun `22x15 daily generation survives the default recurrence window on a production-scale corpus`() {
         val corpusDir = System.getenv("WORDSPARROW_REAL_CORPUS_DIR")
         assumeTrue(corpusDir != null, "set WORDSPARROW_REAL_CORPUS_DIR (dir containing words/words-fr.csv) to run")
         val repo = CsvWordRepository.frenchFromDir(Path.of(corpusDir))
