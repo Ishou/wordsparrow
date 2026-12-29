@@ -61,7 +61,7 @@ export interface PlayerSectionsProps {
 
 export function PlayerSections({ model, games, onSignIn }: PlayerSectionsProps) {
   const { title, grids, total, more } = gridList(model);
-  const waiting = model.listsLoading && grids.length === 0;
+  const waiting = model.listsLoading;
   const waited = useWaited(waiting);
   return (
     <div className={rows}>

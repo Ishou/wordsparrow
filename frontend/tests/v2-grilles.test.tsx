@@ -553,6 +553,37 @@ describe('/grilles — custom grids to finish (ADR-0128)', () => {
     await waitFor(() => expect(router.state.location.search).toEqual({ grille: 'fresh' }));
   });
 
+  it('shows the grids to finish all at once, so that none moves under the finger', async () => {
+    const answer = deferred<ReadonlyArray<CustomPuzzleSummary>>();
+    const service = fakeProgressSync();
+    service.hasCaughtUp.mockReturnValue(false);
+    const list = vi.fn(() => answer.promise);
+    renderGrilles({ capabilities: [], customPuzzles: { list }, service, initialEntry: '/grilles/a-finir' });
+    await waitFor(() => expect(list).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.queryByRole('link', { name: TODAY_ROW })).toBeNull();
+    await act(async () => answer.resolve([]));
+    expect(screen.getByRole('status', { name: 'Chargement des grilles' })).toBeInTheDocument();
+    act(() => {
+      service.hasCaughtUp.mockReturnValue(true);
+      service.announce();
+    });
+    expect(await screen.findByRole('link', { name: TODAY_ROW })).toBeInTheDocument();
+  });
+
+  it('shows what is known when a source never answers', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const list = vi.fn(() => new Promise<never>(() => {}));
+      renderGrilles({ capabilities: [], customPuzzles: { list }, initialEntry: '/grilles/a-finir' });
+      await waitFor(() => expect(list).toHaveBeenCalled());
+      act(() => void vi.advanceTimersByTime(8_000));
+      expect(await screen.findByRole('link', { name: TODAY_ROW })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('still shows the dailies when the custom list is out of reach', async () => {
     renderGrilles({ capabilities: [], customPuzzles: { list: () => Promise.reject(new Error('offline')) }, initialEntry: '/grilles/a-finir' });
     expect(await screen.findByRole('link', { name: TODAY_ROW })).toBeTruthy();
