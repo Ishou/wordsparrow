@@ -22,7 +22,7 @@ import { SkyPage } from '@/ui/page/SkyPage';
 import { plainCard } from '@/ui/player/SettingsRow';
 import { useFinale, type Finish } from './useFinale';
 import { useNextDaily } from './useNextDaily';
-import { finishedDay, nextDay, nextGridLabel, nextOpening, shareText } from './winText';
+import { finishedDay, nextDay, nextDayLabel, nextGridLabel, nextOpening, shareText } from './winText';
 
 // Over the whole window, whatever frame the grid was played in.
 const screen = css({ position: 'fixed', inset: 0, zIndex: 60, outline: 'none' });
@@ -31,6 +31,7 @@ const weekTitle = css({ margin: '0 0 6px', fontSize: '15px', fontWeight: 'black'
 const inline = css({ verticalAlign: '-3px' });
 const status = css({ margin: 0, fontSize: '15px', fontWeight: 'bold', textAlign: 'center', _empty: { display: 'none' } });
 const later = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', margin: 0, fontSize: '15px', fontWeight: 'bold', lineHeight: '20px', 'ul + &': { marginTop: '8px' } });
+const unseen = css({ srOnly: true });
 const bud = css({ position: 'relative', display: 'grid', placeItems: 'center', flex: 'none', width: '32px', height: '32px', color: 'ws.text', fontSize: '12px', fontWeight: 'black', '& svg': { position: 'absolute', inset: 0, width: '100%', height: '100%', fill: 'ws.actionSoft' }, '& span': { position: 'relative' } });
 const links = css({ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', columnGap: '20px' });
 
@@ -77,6 +78,7 @@ function DailyWin(props: WinScreenProps) {
   const opening = (
     <p className={later}>
       <span className={bud} aria-hidden="true"><Petals /><span>{nextDay(todayIso).getUTCDate()}</span></span>
+      <span className={unseen}>{nextDayLabel(todayIso)} </span>
       {t(upToDate ? 'play.win.opens.upToDate' : 'play.win.opens', { when: nextOpening(todayIso, new Date()) })}
     </p>
   );

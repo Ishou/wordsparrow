@@ -19,6 +19,9 @@ export function nextGridLabel({ summary: { date }, status, today }: DayInfo, tod
 /** The day of the grid to come. */
 export const nextDay = (todayIso: string): Date => new Date(Date.parse(todayIso) + DAY_MS);
 
+/** "Dimanche 27", the accessible equivalent of the bud's bare day number. */
+export const nextDayLabel = (todayIso: string): string => dayTitle(nextDay(todayIso).toISOString().slice(0, 10));
+
 /** "demain", or the hour when it opens before the player's own day ends: a grid opens at midnight UTC. */
 export function nextOpening(todayIso: string, now: Date): string {
   const at = nextDay(todayIso);
