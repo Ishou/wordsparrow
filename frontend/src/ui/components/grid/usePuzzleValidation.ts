@@ -58,7 +58,7 @@ export function usePuzzleValidation(
         `input[data-cell-kind="letter"][data-row="${cell.position.row}"][data-col="${cell.position.col}"]`,
       );
       const normalized = normalizeAnswerLetter(input?.value ?? '');
-      if (!normalized) continue;
+      if (!normalized) break;
       filled.push({ row: cell.position.row, column: cell.position.col, letter: normalized });
     }
 
