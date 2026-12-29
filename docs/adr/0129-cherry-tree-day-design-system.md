@@ -36,6 +36,10 @@ One colour, one meaning: pink acts and marks what was played, pollen is the
 daily grid and subscriber content, green is custom grids and checking, violet is
 multiplayer, blue is joining with a code.
 
+**Amendment 2026-12-29.** Inside a grid a player made, violet also marks the
+clues of the words that player chose (§10). The two never meet: a multiplayer
+game is never played on such a grid.
+
 ### 3. Roles, not colours
 
 Screens ask for a role; no screen picks a colour itself. What lies behind
@@ -291,6 +295,7 @@ Sizes are for a 56 px cell and scale with it:
 | Broken word | only when the whole clue does not fit at 11.5 px |
 | Arrow | leaves the clue cell, where a yellow tab carries it today, for the first cell of the answer: a thin stroke |
 | Current clue | pink like its word, alone when the cell holds two clues |
+| Clue of a word its author chose | violet where the site's are green, on its half only when the cell holds two; lighter by day and darker at night once found, like the green. The clue panel says « Un mot de Camille », on its top edge, so that nothing moves: never told by colour alone (29 December 2026) |
 | Confirmed letter in the current word | keeps its colour, with a pink ring of 2 px; 4 px where the cursor is, as on a definition (29 December 2026) |
 
 The phone panel holds the clue with the letters of its word, then the keyboard.
