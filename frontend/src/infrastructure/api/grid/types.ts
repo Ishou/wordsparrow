@@ -988,6 +988,16 @@ export interface components {
              * @example Camille
              */
             authorName: string;
+            /**
+             * @description The clues of the author's own words; the site added the others. Each
+             *     id is that of one entry of `clues` in the same response. Ids change
+             *     from one response to the next, so do not keep them. Clients must
+             *     treat absence as "not known", never as "none".
+             * @example [
+             *       "0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6c"
+             *     ]
+             */
+            authorClueIds?: components["schemas"]["ClueId"][];
         };
         /**
          * @description A word and its clue. The word holds 2 to 15 letters once accents are
