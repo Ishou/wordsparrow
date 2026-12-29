@@ -271,7 +271,7 @@ describe('v2 LiveCoopScreen', () => {
     expect(vibration.buzz.mock.calls).toEqual([['key'], ['word']]);
   });
 
-  describe('letters typed before the server answers', () => {
+  describe('a word just completed', () => {
     const cellsOf = (r: number) => [1, 2].map((column) => ({ row: r, column }));
     const twoWords: Puzzle = {
       ...puzzle,
@@ -288,23 +288,67 @@ describe('v2 LiveCoopScreen', () => {
     const reject = (positions: ReadonlyArray<{ row: number; column: number }>) =>
       ({ type: 'wordRejected', positions, rejectedAt: '2026-06-27T15:31:00Z' }) as unknown as GameEvent;
 
-    it('go to the next word once the word locks, and only then to the others', () => {
-      const { rerenderScreen, props } = start();
-      press('ABC');
-      expect(props.onCellChange).toHaveBeenCalledTimes(2);
-      act(() => rerenderScreen({ puzzle: twoWords, lockedPositions: cellsOf(0).map((c) => ({ ...c, lockedBy: selfPlayerId })) }));
-      expect([word(0), word(1)]).toEqual(['AB', 'C']);
-      expect(props.onCellChange).toHaveBeenLastCalledWith(1, 1, 'C');
+    const lock = (letters: ReadonlyArray<{ row: number; column: number }>, lockedBy = selfPlayerId) =>
+      ({ puzzle: twoWords, lockedPositions: letters.map((c) => ({ ...c, lockedBy })) });
+    const echo = (row: number, column: number, letter: string) => ({ type: 'cellUpdated', sessionId: selfId, row, column, letter }) as GameEvent;
+
+    it.each([['the player', selfPlayerId], ['another player', peerPlayerId]])('keeps the cursor once %s has found it, and takes no more letters', (_, finder) => {
+      vi.useFakeTimers();
+      try {
+        const { rerenderScreen, props } = start();
+        press('AB');
+        act(() => rerenderScreen(lock(cellsOf(0), finder)));
+        act(() => { vi.advanceTimersByTime(5000); });
+        expect(letterInput(0, 2)).toHaveFocus();
+        press('CD');
+        fireEvent.keyDown(document.activeElement!, { key: 'Backspace' });
+        expect([word(0), word(1)]).toEqual(['AB', '']);
+        expect(letterInput(0, 2)).toHaveFocus();
+        expect(props.onCellChange).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
-    it('correct the last cell once the word is rejected', () => {
-      const { cellStream } = start();
-      press('AXB');
-      cellStream.dispatch(reject(cellsOf(0)));
+    it.each(['Tab', 'Définition suivante'])('leaves the player to go on by « %s », over the words already found', (way) => {
+      const { rerenderScreen } = start();
+      const go = () => (way === 'Tab' ? fireEvent.keyDown(document.activeElement!, { key: way }) : fireEvent.click(screen.getByRole('button', { name: way })));
+      act(() => rerenderScreen(lock(cellsOf(0))));
+      go();
+      expect(letterInput(1, 1)).toHaveFocus();
+      go();
+      expect(letterInput(1, 1)).toHaveFocus();
+    });
+
+    it('shows the letter the server kept when another one was typed as it locked', () => {
+      const { cellStream, rerenderScreen } = start();
+      press('AB');
+      cellStream.dispatch(echo(0, 1, 'A'));
+      cellStream.dispatch(echo(0, 2, 'B'));
+      press('X');
+      expect(word(0)).toBe('AX');
+      act(() => rerenderScreen(lock(cellsOf(0))));
+      expect(word(0)).toBe('AB');
+      expect(within(screen.getByRole('group', { name: 'Définition' })).getByText('B')).toBeTruthy();
+    });
+
+    it('shows the letter the server kept when the cell locked while the connection was lost', () => {
+      const { rerenderScreen } = start();
+      press('AX');
+      act(() => rerenderScreen({ ...lock(cellsOf(0), peerPlayerId), initialEntries: [{ row: 0, column: 1, letter: 'A' }, { row: 0, column: 2, letter: 'B' }] }));
       expect(word(0)).toBe('AB');
     });
 
-    it('tell only the player who completed the word that it is wrong', () => {
+    it('has its last letter replaced by the next one typed', () => {
+      const { cellStream, props } = start();
+      press('AX');
+      cellStream.dispatch(reject(cellsOf(0)));
+      press('B');
+      expect([word(0), word(1)]).toEqual(['AB', '']);
+      expect(props.onCellChange).toHaveBeenLastCalledWith(0, 2, 'B');
+    });
+
+    it('tells only the player who completed it that it is wrong', () => {
       const { cellStream } = start();
       cellStream.dispatch(reject(cellsOf(1)));
       expect(screen.queryByText('Pas encore ce mot-là')).toBeNull();
@@ -313,34 +357,12 @@ describe('v2 LiveCoopScreen', () => {
       expect(screen.getByText('Pas encore ce mot-là')).toBeTruthy();
     });
 
-    it('say nothing to the player whose letter was not the last one of the wrong word', () => {
+    it('says nothing to the player whose letter was not the last one of the wrong word', () => {
       const { cellStream } = start();
       press('A');
       act(() => cellStream.dispatch({ type: 'cellUpdated', sessionId: peerId, row: 0, column: 2, letter: 'X' } as GameEvent));
       act(() => cellStream.dispatch(reject(cellsOf(0))));
       expect(screen.queryByText('Pas encore ce mot-là')).toBeNull();
-    });
-
-    it('go to the next word after two seconds without an answer, and stay there whatever it is', () => {
-      vi.useFakeTimers();
-      try {
-        const { cellStream } = start();
-        press('ABC');
-        act(() => { vi.advanceTimersByTime(2000); });
-        expect([word(0), word(1)]).toEqual(['AB', 'C']);
-        cellStream.dispatch(reject(cellsOf(0)));
-        press('D');
-        expect([word(0), word(1)]).toEqual(['AB', 'CD']);
-      } finally {
-        vi.useRealTimers();
-      }
-    });
-
-    it('keep waiting when only a word that crosses it is rejected', () => {
-      const { cellStream } = start();
-      press('ABC');
-      cellStream.dispatch(reject([{ row: 0, column: 2 }, { row: 1, column: 2 }]));
-      expect(word(0)).toBe('AB');
     });
   });
 

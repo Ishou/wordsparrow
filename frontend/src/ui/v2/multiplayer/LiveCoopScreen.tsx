@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { css, cx } from 'styled-system/css';
 import { touchRoom } from '@/design-system/touchRoom';
 import type { Position, Puzzle } from '@/domain';
@@ -15,8 +15,7 @@ import { useGridNavigation } from '@/ui/components/grid/useGridNavigation';
 import { orderClues } from '@/ui/components/grid/orderClues';
 import { CELL, GAP, posKey } from '@/ui/components/grid/playLayout';
 import { PuzzleBoard, type PuzzleBoardHandle } from '@/ui/components/grid/PuzzleBoard';
-import { useAdvanceOnValidation } from '@/ui/components/grid/useAdvanceOnValidation';
-import { useTypingAhead, type NoteRefused } from '@/ui/components/grid/useTypingAhead';
+import { useLockedLetters } from '@/ui/components/grid/lockedLetters';
 import type { BoardView } from '@/ui/play/PanZoom';
 import { useNotice } from '@/ui/play/useNotice';
 import { useGridSounds } from '@/ui/play/useGridSounds';
@@ -173,7 +172,7 @@ export function LiveCoopScreen({
   );
 
   const skipFilled = useCallback(() => skipFilledStore?.load() ?? true, [skipFilledStore]);
-  const grid = useGridNavigation(puzzle, {
+  const nav = useGridNavigation(puzzle, {
     onCellChange: isCompleted ? undefined : handleLocalCellChange,
     onFocusChange: isCompleted ? undefined : onLocalFocusChange,
     // Suppress the hook's keyboard-avoidance auto-scroll — the board keeps the cell in hand in view itself.
@@ -181,21 +180,23 @@ export function LiveCoopScreen({
     isCellValidated: (row, col) => validatedRef.current.has(posKey(row, col)),
     skipFilledOnAdvance: skipFilled,
   });
-  const refusedRef = useRef<NoteRefused>(() => {});
-  const nav = useTypingAhead(grid, { enabled: !isCompleted, skipFilled, refusedRef });
 
   // Inbound remote writes land directly on the uncontrolled inputs (ADR-0002 §4), never re-emitting onCellChange.
   const { applyRemoteCellUpdate } = nav;
   // Its identity changes with every letter, which must not end the subscription below.
   const getEntryAtRef = useRef(nav.getEntryAt);
   getEntryAtRef.current = nav.getEntryAt;
+  const serverLetters = useRef(new Map<string, string>());
+  useLockedLetters(validatedPositions, serverLetters, applyRemoteCellUpdate);
   // Rejoin replay resync (skips a cell with an unconfirmed local write — the snapshot can predate the post-reconnect flush and would otherwise revert it until the echo below lands).
   useEffect(() => {
     for (const e of initialEntries) {
       const key = posKey(e.row, e.column);
+      serverLetters.current.set(key, e.letter);
       const pending = unconfirmedLocalWritesRef.current;
       if (pending.has(key)) {
-        if (pending.get(key) !== e.letter) continue;
+        // The server drops what is written on a locked cell.
+        if (pending.get(key) !== e.letter && !validatedRef.current.has(key)) continue;
         pending.delete(key);
       }
       applyRemoteCellUpdate(e.row, e.column, e.letter);
@@ -209,6 +210,7 @@ export function LiveCoopScreen({
         const key = posKey(event.row, event.column);
         writes.current.delete(key);
         writes.current.set(key, event.sessionId === sessionId);
+        serverLetters.current.set(key, event.letter ?? '');
         const before = getEntryAtRef.current(event.row, event.column);
         applyRemoteCellUpdate(event.row, event.column, event.letter);
         if (event.sessionId !== sessionId && event.letter && event.letter !== before) boardRef.current?.received(event.row, event.column);
@@ -220,7 +222,6 @@ export function LiveCoopScreen({
           boardRef.current?.leaned(event.positions);
           say(t('play.word.wrong'));
         }
-        refusedRef.current(event.positions);
       }
     });
     return unsubscribe;
@@ -276,19 +277,9 @@ export function LiveCoopScreen({
     if (isOwnerless) announcer.say(t('v2.multiplayer.coop.ownerless'));
   }, [isOwnerless, announcer]);
 
-  // Shared focus-advance firewall: a server `wordLocked` advances the cursor to the next word, same as solo.
-  const advance = useAdvanceOnValidation({ puzzle, nav: grid, validatedPositions, currentClue: nav.currentClue, completed: isCompleted, ownLocks });
   const orderedClues = useMemo(() => orderClues(puzzle), [puzzle]);
   const { clue: displayClue, stepClue } = useClueOnShow(nav, orderedClues, { entryAt, validatedPositions });
   const card = displayClue ? clueCard(displayClue, nav, () => stepClue(-1), () => stepClue(1), seatAt) : undefined;
-
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent<HTMLInputElement>) => {
-      if (e.key === 'Tab') advance.markJump(e.shiftKey ? -1 : 1);
-      nav.handleKeyDown(e);
-    },
-    [nav, advance],
-  );
 
   return (
     <PlayLayout
@@ -334,7 +325,6 @@ export function LiveCoopScreen({
           validatedPositions={validatedPositions}
           vibration={vibration}
           seatAt={seatAt}
-          movedByOther={advance.movedByOther}
           validatingPositions={validating}
           entryAt={entryAt}
           className={viewportFill}
@@ -345,9 +335,7 @@ export function LiveCoopScreen({
           onViewChange={setView}
           clueKey={displayClue?.key}
           edgeFade
-          onKeyDown={handleKeyDown}
           ownLocks={ownLocks}
-          onBeatComplete={advance.onBeatComplete}
           overlay={
             <CoopPresenceLayer
               subscribeToRemotePresence={subscribeToRemotePresence}
