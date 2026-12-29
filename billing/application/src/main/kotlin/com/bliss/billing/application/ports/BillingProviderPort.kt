@@ -26,10 +26,11 @@ data class ProviderSubscriptionState(
     val cadence: Cadence? = null,
 )
 
-/** Lean provider-side handle enumerated by the reconciliation backstop; only the opaque [externalRef] is load-bearing, [userId] aids log correlation (ADR-0078). */
+/** Lean provider-side handle enumerated by the reconciliation backstop; [userId] aids log correlation (ADR-0078). */
 data class ProviderSubscriptionRef(
     val externalRef: String,
     val userId: UUID?,
+    val createdAt: Instant? = null,
 )
 
 /** Raised by [BillingProviderPort.reactivate] when the customer has no reusable (valid) mandate, so no no-charge resume is possible; the use-case surfaces this to the caller (ADR-0078). */
@@ -77,6 +78,6 @@ interface BillingProviderPort {
         startDate: Instant,
     ): ProviderSubscriptionState
 
-    /** Enumerate every subscription the provider still considers active; the reconciliation backstop cancels any with no live local intent (ADR-0078). */
+    /** Enumerate every subscription the provider still considers active; the reconciliation backstop compares them with our rows (ADR-0078). */
     suspend fun listActiveSubscriptions(): List<ProviderSubscriptionRef>
 }

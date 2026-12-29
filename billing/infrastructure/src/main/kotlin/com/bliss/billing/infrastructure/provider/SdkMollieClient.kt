@@ -325,6 +325,7 @@ class SdkMollieClient(
             metadata = metadata().orElse(null)?.toStringMap() ?: emptyMap(),
             startDate = LocalDate.parse(startDate()),
             canceledAt = canceledAt().toNullable()?.let { OffsetDateTime.parse(it).toInstant() },
+            createdAt = OffsetDateTime.parse(createdAt()).toInstant(),
         )
 
     private fun ListPaymentResponse.toRecord(): MolliePaymentRecord =

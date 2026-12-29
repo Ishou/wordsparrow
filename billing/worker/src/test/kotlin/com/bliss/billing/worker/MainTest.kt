@@ -38,18 +38,21 @@ class MainTest {
     private val orphanUser = UUID.randomUUID()
 
     @Test
-    fun `reconcileAndExit cancels orphans and returns success`() {
-        provider.activeSubscriptions.add(ProviderSubscriptionRef(externalRef = "sub_orphan", userId = UUID.randomUUID()))
+    fun `reconcileAndExit cancels an ended subscription and returns success`() =
+        runTest {
+            val ended = SubscriptionStatus.PENDING_CANCELLATION
+            repository.save(Subscription(orphanUser, Tier.of("supporter"), ended, BillingSource.MOLLIE, "sub_ended", null))
+            provider.activeSubscriptions.add(ProviderSubscriptionRef(externalRef = "sub_ended", userId = orphanUser))
 
-        val exit = reconcileAndExit(provider, repository, clock, Duration.ofHours(24))
+            val exit = reconcileAndExit(provider, repository, clock)
 
-        assertThat(exit).isEqualTo(0)
-        assertThat(provider.cancelCalls).containsExactly("sub_orphan")
-    }
+            assertThat(exit).isEqualTo(0)
+            assertThat(provider.cancelCalls).containsExactly("sub_ended")
+        }
 
     @Test
     fun `reconcileAndExit returns success on an empty provider`() {
-        val exit = reconcileAndExit(provider, repository, clock, Duration.ofHours(24))
+        val exit = reconcileAndExit(provider, repository, clock)
 
         assertThat(exit).isEqualTo(0)
     }
