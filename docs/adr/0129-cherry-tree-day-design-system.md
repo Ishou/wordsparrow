@@ -357,6 +357,10 @@ when a stuck player has nothing else to ask for, and it takes no room from the g
 book on its corner says so, never a light bulb, which promises a hint; the panel opens on
 « Astuce de mots fléchés ». No tip solves a clue of the grid.
 
+This tip is withdrawn (29 December 2026): the time left is text again, with nothing to press.
+« Aide », on the game card and in the menu of the game, already leads to every tip; a second
+mark for the same thing in the header reads as clutter.
+
 ### 13. The cursor stays on a found word (29 December 2026, amends §12)
 
 This replaces « the cursor is already in the next word » in the table of §12. In an

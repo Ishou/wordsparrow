@@ -1,14 +1,11 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { OrderedClue } from '@/ui/components/grid/orderClues';
-import { t } from '@/ui/i18n';
 import { AssistButton } from '@/ui/play/AssistButton';
 import { ClueCard } from '@/ui/play/ClueCard';
 import { Keyboard } from '@/ui/play/Keyboard';
 import { clueCard } from '@/ui/play/clueCardModel';
 import { ZoomToggle } from '@/ui/play/ZoomToggle';
-import { TIPS } from '@/ui/texts/tips';
 import { expectAxeClean } from '@/test/a11y';
 import { forgetAnimations, recordAnimations } from './fixtures/animations';
 
@@ -87,46 +84,12 @@ describe('AssistButton', () => {
 
   it('puts the time left in place of the button, then gives the button back', () => {
     const { rerender } = render(<AssistButton {...props} cooling cooldown={{ ...cooldown, secondsRemaining: 724 }} />);
-    expect(screen.queryByRole('button', { name: 'Vérifier' })).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
     expect(screen.getByText('Dans 13 min')).toBeInTheDocument();
     rerender(<AssistButton {...props} cooling={false} cooldown={{ ...cooldown, secondsRemaining: 0 }} />);
     expect(screen.getByRole('button', { name: 'Vérifier' })).toBeInTheDocument();
     expect(screen.queryByText('Dans 13 min')).toBeNull();
     expect(screen.getByRole('status')).toHaveTextContent('De nouveau disponible.');
-  });
-});
-
-describe('a tip while the check rests', () => {
-  const button = { icon: null, label: 'Vérifier', info: 'Vérifie les lettres', disabled: false, onActivate: vi.fn() };
-  const wait = { visible: true, intervalSeconds: 1800, secondsRemaining: 724, label: 'Dans 13 min', availableAnnouncement: 'De nouveau disponible.' };
-  const show = async (cooling: boolean) => {
-    const router = createRouter({ routeTree: createRootRoute({ component: () => <main><AssistButton {...button} cooling={cooling} cooldown={wait} /></main> }), history: createMemoryHistory() });
-    render(<RouterProvider router={router} />);
-    return screen.findByRole('button', { name: cooling ? /astuce/ : 'Vérifier' });
-  };
-  const titles = TIPS.map(([title]) => t(title));
-
-  it('opens from the time left, another one each time, and leads to all of them', async () => {
-    const trigger = await show(true);
-    expect(trigger).toHaveAccessibleName('Dans 13 min, une astuce en attendant');
-    const seen = new Set<string>();
-    for (let turn = 0; turn < titles.length; turn++) {
-      fireEvent.click(trigger);
-      const tip = await screen.findByRole('dialog');
-      seen.add(within(tip).getByRole('heading').textContent);
-      expect(within(tip).getByText('Astuce de mots fléchés')).toBeInTheDocument();
-      expect(within(tip).getByRole('link', { name: 'Toutes les astuces' })).toHaveAttribute('href', '/aide');
-      fireEvent.click(trigger);
-      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    }
-    expect([...seen].sort()).toEqual([...titles].sort());
-    fireEvent.click(trigger);
-    await expectAxeClean(await screen.findByRole('dialog'));
-  });
-
-  it('is not offered while the check can be used', async () => {
-    await show(false);
-    expect(screen.queryByRole('button', { name: /astuce/ })).toBeNull();
   });
 });
 
