@@ -177,6 +177,7 @@ class SdkMollieClient(
         description: String,
         webhookUrl: String,
         metadata: Map<String, String>,
+        idempotencyKey: String?,
     ): MollieSubscription =
         withContext(Dispatchers.IO) {
             val request =
@@ -199,6 +200,7 @@ class SdkMollieClient(
                 .subscriptions()
                 .create()
                 .customerId(customerId)
+                .apply { idempotencyKey?.let { idempotencyKey(it) } }
                 .subscriptionRequest(request)
                 .call()
                 .subscriptionResponse()
@@ -307,6 +309,8 @@ class SdkMollieClient(
                     LocalDate.parse(it).atStartOfDay(ZoneOffset.UTC).toInstant()
                 },
             metadata = metadata().orElse(null)?.toStringMap() ?: emptyMap(),
+            startDate = LocalDate.parse(startDate()),
+            canceledAt = canceledAt().toNullable()?.let { OffsetDateTime.parse(it).toInstant() },
         )
 
     private fun ListSubscriptionResponse.toDto(): MollieSubscription =
@@ -319,6 +323,8 @@ class SdkMollieClient(
                     LocalDate.parse(it).atStartOfDay(ZoneOffset.UTC).toInstant()
                 },
             metadata = metadata().orElse(null)?.toStringMap() ?: emptyMap(),
+            startDate = LocalDate.parse(startDate()),
+            canceledAt = canceledAt().toNullable()?.let { OffsetDateTime.parse(it).toInstant() },
         )
 
     private fun ListPaymentResponse.toRecord(): MolliePaymentRecord =

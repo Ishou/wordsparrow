@@ -121,4 +121,44 @@ class CancelSubscriptionTest {
 
             assertThat(notifier.cancellationConfirmations).hasSize(0)
         }
+
+    @Test
+    fun `a missing period end is read from the provider before cancelling`() =
+        runTest {
+            repository.save(subscription(userId = userId, externalRef = "sub_1", periodEnd = null))
+            provider.seed(providerState(userId, externalRef = "sub_1"))
+
+            val outcome = useCase.execute(userId) as CancelSubscriptionOutcome.Cancelled
+
+            assertThat(outcome.subscriptionView.periodEnd).isEqualTo(PERIOD_END)
+            assertThat(repository.findByUserId(userId)!!.periodEnd).isEqualTo(PERIOD_END)
+            assertThat(publisher.events.single().periodEnd).isEqualTo(PERIOD_END)
+            assertThat(notifier.cancellationConfirmations.single().periodEnd).isEqualTo(PERIOD_END)
+        }
+
+    @Test
+    fun `a repeated cancellation also recovers the missing period end`() =
+        runTest {
+            val pending = SubscriptionStatus.PENDING_CANCELLATION
+            repository.save(subscription(userId = userId, externalRef = "sub_1", status = pending, periodEnd = null))
+            provider.seed(providerState(userId, externalRef = "sub_1", status = SubscriptionStatus.CANCELED))
+
+            useCase.execute(userId)
+
+            val stored = repository.findByUserId(userId)!!
+            assertThat(stored.status).isEqualTo(pending)
+            assertThat(stored.periodEnd).isEqualTo(PERIOD_END)
+        }
+
+    @Test
+    fun `an unreadable period end never blocks the cancellation`() =
+        runTest {
+            repository.save(subscription(userId = userId, externalRef = "sub_1", periodEnd = null))
+            provider.failFetchFor("sub_1")
+
+            val outcome = useCase.execute(userId)
+
+            assertThat(outcome).isInstanceOf(CancelSubscriptionOutcome.Cancelled::class)
+            assertThat(provider.cancelCalls).isEqualTo(listOf("sub_1"))
+        }
 }

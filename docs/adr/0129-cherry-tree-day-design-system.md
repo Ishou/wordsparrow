@@ -198,7 +198,12 @@ them and never writes its own.
 - The shapes kept for what is still to come breathe together, five times, then
   keep still. What was waited for fades in at the same place; what was there at
   once, or before its shape could be seen, does not move.
+- What nobody expected comes in under what is already there, never above it, and
+  a list takes no more room than was kept for it until the next visit.
 - A short message rises from the bottom, and goes away faster than it came.
+- When the player picks an ambience, the sun or the moon sets, the other rises
+  and the light changes under them. A press made meanwhile ends the change and
+  counts. The sky never changes this way on its own.
 
 ### 6. The home page is the hub
 
@@ -293,7 +298,7 @@ keeps the next one waiting: the cursor moves first, the animation follows.
 | Key pressed | goes down at once, comes back up in a `geste`; this amends "keep still" above for the on-screen keys only |
 | Letter written | settles into its cell, `geste` |
 | Letter erased | shrinks and fades, `geste`; its cell is already free |
-| Word confirmed | rises letter by letter and turns green, a leaf grows on each cell, `passage`; the cursor is already in the next word |
+| Word confirmed | the whole word rises letter by letter, letters already green included, and turns green, a leaf grows on each new one, `passage`; the cursor is already in the next word |
 | Two words from one letter | the same from that letter outwards, and a flower opens there, `eclosion` |
 | Wrong word | its letters lean once, `eclosion`, and a few words say so; nothing is erased |
 | Another word | its pink unfolds in reading order, and the clue comes from the side of the word just left, `geste` |

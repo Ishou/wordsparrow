@@ -149,6 +149,29 @@ describe('a confirmed word', () => {
     expect(flowers(played)).toHaveLength(1);
   });
 
+  it('rises whole, a letter already green in another word included, which grows no second leaf', () => {
+    const played = writeLast();
+    cross.lock(DOWN);
+    press(1, 1);
+    type('b');
+    played.length = 0;
+    cross.lock(ACROSS);
+    expect([...lifts(played).keys()].sort()).toEqual(ACROSS);
+    const leaves = played.filter(({ frames }) => frames.some((f) => String(f.transform).includes('scale(0)')));
+    expect(leaves).toHaveLength(2);
+    expect(flowers(played)).toHaveLength(0);
+  });
+
+  it('rises alone when the word of someone else arrives with it', () => {
+    const played = writeLast(new Set(ACROSS));
+    press(1, 1);
+    type('b');
+    played.length = 0;
+    cross.lock([...ACROSS, ...DOWN]);
+    expect([...lifts(played).keys()].sort()).toEqual(ACROSS);
+    expect(flowers(played)).toHaveLength(0);
+  });
+
   it('only changes colour when someone else found it', () => {
     const played = writeLast(new Set());
     cross.lock(DOWN);

@@ -223,6 +223,7 @@ export const fr = {
   'lobby.sr.wordLocked': 'mot validé : {{word}}',
   'lobby.toast.reconnected': 'Connexion rétablie',
   'lobby.toast.connectionLost': 'Connexion perdue — reconnexion en cours…',
+  'play.connection.lost': 'Connexion perdue, reconnexion…',
   'lobby.error.joinDenied': 'Code invalide ou partie privée. Demande le code à l’organisateur.',
   'lobby.error.cannotJoin': 'Impossible de rejoindre cette partie. Réessaie.',
   'lobby.error.cannotStart': 'Impossible de démarrer la partie. Réessaie.',

@@ -472,6 +472,29 @@ describe('useLobbyConnection error + connection seams', () => {
     });
   });
 
+  it('in a grid, tells the screen instead of raising a toast over the keys, and still announces it', () => {
+    vi.useFakeTimers();
+    const gameClient = makeFakeGameClient();
+    const showToast = vi.fn();
+    const announce = vi.fn();
+    const initialLobby: Lobby = { ...baseLobby, state: 'IN_PROGRESS' };
+    const { result } = renderHook(() => useLobbyConnection(makeArgs(gameClient, { showToast, announce, initialLobby })));
+    act(() => gameClient.dispatchConnectionState('connected'));
+    expect(result.current.connectionNotice).toBeNull();
+    act(() => gameClient.dispatchConnectionState('reconnecting'));
+    act(() => gameClient.dispatchConnectionState('connecting'));
+    act(() => gameClient.dispatchConnectionState('reconnecting'));
+    expect(result.current.connectionNotice).toBe('lost');
+    expect(announce).toHaveBeenCalledExactlyOnceWith('Connexion perdue — reconnexion en cours…');
+    act(() => gameClient.dispatchConnectionState('connected'));
+    expect(result.current.connectionNotice).toBe('restored');
+    expect(announce).toHaveBeenLastCalledWith('Connexion rétablie');
+    act(() => void vi.advanceTimersByTime(3_000));
+    expect(result.current.connectionNotice).toBeNull();
+    expect(showToast).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
   it('treats a terminal disconnected like any other lost state — toast, no bounce seam', () => {
     const gameClient = makeFakeGameClient();
     const showToast = vi.fn();

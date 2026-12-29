@@ -267,6 +267,7 @@ class UserDeletedConsumerTest {
             userId: UUID,
             firstPaymentRef: String,
             tier: Tier,
+            paidUntil: Instant?,
         ): ProviderSubscriptionState = error("unused")
 
         override suspend fun fetchByReference(externalRef: String): ProviderSubscriptionState? = null
@@ -306,6 +307,8 @@ class UserDeletedConsumerTest {
             byUser[next.userId] = next
             return true
         }
+
+        override suspend fun fillMissingPeriodEnd(dated: Subscription): Boolean = error("unused")
 
         override suspend fun delete(userId: UUID) {
             byUser.remove(userId)

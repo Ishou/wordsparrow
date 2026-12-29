@@ -16,12 +16,14 @@ import java.util.UUID
 class FakeBillingProvider : BillingProviderPort {
     private val states = LinkedHashMap<String, ProviderSubscriptionState>()
     private val cancelFailures = mutableSetOf<String>()
+    private val fetchFailures = mutableSetOf<String>()
 
     /** Subscriptions the provider still considers active, enumerated by the reconciliation backstop. */
     val activeSubscriptions = mutableListOf<ProviderSubscriptionRef>()
 
     val cancelCalls = mutableListOf<String>()
     val createSubscriptionCalls = mutableListOf<Triple<UUID, String, Tier>>()
+    var lastPaidUntil: Instant? = null
     var lastCheckout: Triple<UUID, Tier, Cadence>? = null
     var lastCheckoutEmail: String? = null
     var checkoutUrls: CheckoutUrls = CheckoutUrls("https://checkout.test/abc", "https://app.test/merci", "https://app.test/abonnement")
@@ -35,12 +37,23 @@ class FakeBillingProvider : BillingProviderPort {
     /** When true, the next `createSubscription` call throws and resets this flag, simulating a transient Mollie failure. */
     var failCreateSubscriptionOnce = false
 
-    fun seed(state: ProviderSubscriptionState) {
-        states[state.externalRef] = state
+    /** Test seam: run inside `createSubscription` before it returns, letting a test overlap a second delivery. */
+    var duringCreateSubscription: (suspend () -> Unit)? = null
+
+    /** [ref] differs from the state's own reference for a payment that belongs to a subscription. */
+    fun seed(
+        state: ProviderSubscriptionState,
+        ref: String = state.externalRef,
+    ) {
+        states[ref] = state
     }
 
     fun failCancelFor(externalRef: String) {
         cancelFailures.add(externalRef)
+    }
+
+    fun failFetchFor(externalRef: String) {
+        fetchFailures.add(externalRef)
     }
 
     override suspend fun createCheckout(
@@ -62,8 +75,11 @@ class FakeBillingProvider : BillingProviderPort {
         userId: UUID,
         firstPaymentRef: String,
         tier: Tier,
+        paidUntil: Instant?,
     ): ProviderSubscriptionState {
         createSubscriptionCalls.add(Triple(userId, firstPaymentRef, tier))
+        lastPaidUntil = paidUntil
+        duringCreateSubscription?.also { duringCreateSubscription = null }?.invoke()
         if (failCreateSubscriptionOnce) {
             failCreateSubscriptionOnce = false
             throw IllegalStateException("provider create-subscription failed (simulated)")
@@ -79,7 +95,10 @@ class FakeBillingProvider : BillingProviderPort {
             )
     }
 
-    override suspend fun fetchByReference(externalRef: String): ProviderSubscriptionState? = states[externalRef]
+    override suspend fun fetchByReference(externalRef: String): ProviderSubscriptionState? {
+        if (externalRef in fetchFailures) throw IllegalStateException("provider fetch failed for $externalRef")
+        return states[externalRef]
+    }
 
     /** Provider-held customer email per user; defaults to [defaultCustomerEmail], overridable (incl. to null) via [setCustomerEmail]. */
     var defaultCustomerEmail: String? = "joueur@example.com"

@@ -85,15 +85,15 @@ describe('ReportClueSheet', () => {
     await waitFor(() => expect(screen.getByTestId('toast')).toHaveTextContent('Merci, c’est signalé'));
   });
 
-  it('surfaces a distinct rate-limit toast when the client throws ReportRateLimitedError', async () => {
+  it('says in the sheet why it could not be sent when the client throws ReportRateLimitedError', async () => {
     const submit = vi.fn().mockRejectedValue(new ReportRateLimitedError());
     renderSheet(<Opened {...baseProps} surveyClient={stubClient(submit)} />);
     await screen.findByRole('dialog');
     fireEvent.click(screen.getByRole('radio', { name: 'Trop facile' }));
     fireEvent.click(screen.getByRole('button', { name: 'Envoyer' }));
 
-    await waitFor(() => expect(screen.getByTestId('toast')).toHaveTextContent(/Tu as signalé trop de fois/));
-    expect(screen.getByTestId('toast')).toHaveAttribute('data-tone', 'error');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Tu as signalé trop de fois/);
+    expect(screen.getByRole('button', { name: 'Envoyer' })).toBeEnabled();
   });
 
   it('keeps submit disabled until a reason is chosen', async () => {
@@ -133,6 +133,16 @@ describe('ReportClueSheet', () => {
     fireEvent.click(screen.getByRole('button', { name: 'rouvrir' }));
     await screen.findByRole('dialog');
     expect(screen.getByRole('textbox')).toHaveValue('');
+  });
+
+  it('stays open while the report is on its way', async () => {
+    renderSheet(<Opened {...baseProps} surveyClient={stubClient(vi.fn(() => new Promise(() => {})))} />);
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(screen.getByRole('radio', { name: 'Trop facile' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Envoyer' }));
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(screen.getByRole('button', { name: 'Annuler' })).toBeDisabled();
+    expect(dialog).toBeVisible();
   });
 
   it('links to the privacy page from the point-of-collection notice', async () => {
