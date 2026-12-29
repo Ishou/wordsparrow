@@ -224,5 +224,8 @@ plus cliente"
 - The sentences "billing stores no email" and "our copy is deletable on erasure"
   no longer hold for `billing_checkout_consents`.
 - The privacy notice must say that a subscriber's address outlives the account.
-- ADR-0094 §6 is unchanged: the accounting record itself is the merchant's
-  bookkeeping, not these tables.
+- ADR-0094 §6 still holds for accounting documents: the invoices themselves are
+  kept by the merchant's bookkeeping, and billing builds no archive a customer can
+  open. What billing keeps is the evidence needed to link a request to one of
+  those invoices. Keeping that evidence for ten years is a decision of this
+  amendment, not of §6.
