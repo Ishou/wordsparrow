@@ -4,6 +4,7 @@ import com.bliss.game.application.ports.Clock
 import com.bliss.game.application.ports.EraseSessionResult
 import com.bliss.game.application.ports.LobbyRepository
 import com.bliss.game.application.ports.PuzzleProvider
+import com.bliss.game.application.ports.RaceRepository
 import com.bliss.game.domain.BlockCell
 import com.bliss.game.domain.GameClue
 import com.bliss.game.domain.GameClueDirection
@@ -14,9 +15,13 @@ import com.bliss.game.domain.Lobby
 import com.bliss.game.domain.LobbyCode
 import com.bliss.game.domain.LobbyId
 import com.bliss.game.domain.LobbyLifecycleState
+import com.bliss.game.domain.LobbyMode
 import com.bliss.game.domain.Player
+import com.bliss.game.domain.PlayerId
 import com.bliss.game.domain.Position
 import com.bliss.game.domain.Pseudonym
+import com.bliss.game.domain.Race
+import com.bliss.game.domain.RaceGrid
 import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
 import java.sql.Connection
@@ -40,7 +45,10 @@ class FakeClock(
 }
 
 /** Tiny in-memory repository. Mirrors the contract Wave D will implement: per-lobby ReentrantLock. */
-class InMemoryLobbyRepository : LobbyRepository {
+class InMemoryLobbyRepository :
+    LobbyRepository,
+    RaceRepository {
+    private val grids = HashMap<LobbyId, Map<PlayerId, RaceGrid>>()
     private val store = LinkedHashMap<LobbyId, Lobby>()
     private val locks = HashMap<LobbyId, ReentrantLock>()
     private val storeLock = ReentrantLock()
@@ -91,10 +99,27 @@ class InMemoryLobbyRepository : LobbyRepository {
                     locks.remove(id)
                 } else {
                     store[id] = next
+                    if (current.mode == LobbyMode.RACE && next.mode == LobbyMode.RACE) grids[id] = raceOf(current).after(next).grids
                 }
             }
             next
         }
+
+    override suspend fun mutateRace(
+        id: LobbyId,
+        mutator: (Race) -> Race?,
+    ): Race? =
+        lockFor(id).withLock {
+            val current = storeLock.withLock { store[id]?.takeIf { it.mode == LobbyMode.RACE }?.let(::raceOf) } ?: return null
+            mutator(current)?.also { next ->
+                storeLock.withLock {
+                    store[id] = next.lobby
+                    grids[id] = next.grids
+                }
+            }
+        }
+
+    private fun raceOf(lobby: Lobby): Race = Race(lobby, grids[lobby.id].orEmpty())
 
     override suspend fun delete(id: LobbyId) {
         storeLock.withLock {

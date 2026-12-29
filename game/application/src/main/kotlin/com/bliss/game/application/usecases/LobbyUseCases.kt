@@ -30,7 +30,7 @@ import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
-private fun GridConfig.toLabel(): String = "${width}x$height"
+internal fun GridConfig.toLabel(): String = "${width}x$height"
 
 /**
  * Shared collision-bounded `LobbyCode` minter — used by
