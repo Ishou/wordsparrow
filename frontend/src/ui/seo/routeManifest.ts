@@ -124,6 +124,13 @@ export const PARAM_SHELL_ROUTES: ReadonlyArray<ParamShellRoute> = [
     description: fr['seo.shell.join.description'],
   },
   {
+    routePath: '/mes-grilles/$puzzleId',
+    prerenderPath: '/mes-grilles/0190e3a4-7a2c-7c9e-8f13-000000000001',
+    outSlug: 'mes-grilles-shell',
+    title: fr['seo.noindex.made.title'],
+    description: fr['seo.noindex.authored.description'],
+  },
+  {
     routePath: '/pour-toi/$puzzleId',
     prerenderPath: '/pour-toi/0190e3a4-7a2c-7c9e-8f13-000000000001',
     outSlug: 'pour-toi-shell',

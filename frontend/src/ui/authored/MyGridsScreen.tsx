@@ -23,7 +23,7 @@ const name = css({ fontSize: '16px', fontWeight: 'black', lineHeight: '21px', ov
 const detail = css({ display: 'block', marginTop: '2px', fontSize: '14px', fontWeight: 'bold', lineHeight: '18px', color: 'ws.textMuted' });
 const caret = css({ flex: 'none' });
 
-/** The grids a player made, each under its words. */
+/** The grids a player made; each opens on its link, its words and the way to delete it. */
 export function MyGridsScreen({ authoredPuzzles, authClient }: { readonly authoredPuzzles?: AuthoredPuzzles; readonly authClient?: AuthClient }) {
   const { grids, status, retry } = useMyGrids(authoredPuzzles);
   const waited = useWaited(status === 'loading');
@@ -42,7 +42,7 @@ export function MyGridsScreen({ authoredPuzzles, authClient }: { readonly author
           <ul className={cx(list, waited && appears)}>
             {grids.map(({ id, entries, width, height, createdAt }) => (
               <li key={id}>
-                <Link to="/pour-toi/$puzzleId" params={{ puzzleId: id }} className={cx(card, focusable, raised)}>
+                <Link to="/mes-grilles/$puzzleId" params={{ puzzleId: id }} className={cx(card, focusable, raised)}>
                   <Thumb pct={100} />
                   <span className={words}>
                     <span className={name}>{entries.map(({ word }) => word).join(', ')}</span>

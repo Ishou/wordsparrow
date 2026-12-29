@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { PERSONAS } from '../personas/personas';
 import { become } from '../personas/seed';
+import { EXAMPLE } from './lib/authored';
 import { PHONE, settled } from './lib/play';
 
 interface Shift extends PerformanceEntry { readonly sources: ReadonlyArray<{ readonly node: Node | null; readonly previousRect: DOMRect; readonly currentRect: DOMRect }> }
@@ -48,7 +49,7 @@ for (const [device, use] of [['a phone', PHONE], ['a computer', {}]] as const) {
   test.describe(`on ${device}`, () => {
     test.use(use);
 
-    for (const route of ['/reglages', '/compte', '/abonnement', '/grilles', '/grilles/a-finir', '/grilles/multijoueur']) {
+    for (const route of ['/reglages', '/compte', '/abonnement', '/grilles', '/grilles/a-finir', '/grilles/multijoueur', '/mes-grilles', `/mes-grilles/${EXAMPLE}`, `/pour-toi/${EXAMPLE}`]) {
       test(`${route}: what arrives takes the place kept for it`, async ({ page }) => {
         await page.addInitScript(() => localStorage.setItem('wordsparrow.signedInAs', 'Mésange'));
         await become(page, PERSONAS.subscriber, 'apresMidi');

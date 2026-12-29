@@ -37,5 +37,6 @@ export const navigateFallbackDenylist: RegExp[] = [
   /^\/mots-fleches\//,
   /^\/lobby\//,
   /^\/join\//,
+  /^\/mes-grilles\//,
   /^\/pour-toi\//,
 ];
