@@ -1,5 +1,6 @@
 package com.bliss.grid.api.routes
 
+import com.bliss.grid.api.dto.AuthoredPuzzleInfoDto
 import com.bliss.grid.api.dto.CustomPuzzleSettingsDto
 import com.bliss.grid.api.dto.DifficultyDto
 import com.bliss.grid.api.dto.ListDailyPuzzlesResponseDto
@@ -23,6 +24,8 @@ import com.bliss.grid.application.auth.CookieVerifier
 import com.bliss.grid.application.puzzle.CustomPuzzleRepository
 import com.bliss.grid.application.puzzle.DailyPuzzleSelector
 import com.bliss.grid.application.puzzle.FilledCellInput
+import com.bliss.grid.application.puzzle.FindPuzzleUseCase
+import com.bliss.grid.application.puzzle.FoundPuzzle
 import com.bliss.grid.application.puzzle.HintBudgetCalculator
 import com.bliss.grid.application.puzzle.HintUsageRepository
 import com.bliss.grid.application.puzzle.HintWriteCoordinator
@@ -79,6 +82,8 @@ private const val INVALID_PUZZLE_DATE_TYPE: String =
     "https://bliss.example/errors/invalid-puzzle-date"
 internal const val PUZZLE_NOT_FOUND_TYPE: String =
     "https://bliss.example/errors/puzzle-not-found"
+private const val PUZZLE_REMOVED_TYPE: String =
+    "https://bliss.example/errors/puzzle-removed"
 private const val NO_DAILY_PUZZLE_TYPE: String =
     "https://bliss.example/errors/no-daily-puzzle"
 internal const val PUZZLE_GENERATION_FAILED_TYPE: String =
@@ -125,6 +130,7 @@ fun Route.puzzles(
     dailyPuzzleSelector: DailyPuzzleSelector = DailyPuzzleSelector(),
     clock: Clock = Clock.systemUTC(),
     customPuzzles: CustomPuzzleRepository? = null,
+    findPuzzle: FindPuzzleUseCase = FindPuzzleUseCase(puzzleRepository),
     wordValidateServiceToken: String? = System.getenv("WORD_VALIDATE_SERVICE_TOKEN"),
 ) {
     val log = LoggerFactory.getLogger("com.bliss.grid.api.routes.PuzzleRoute")
@@ -340,11 +346,21 @@ fun Route.puzzles(
 
         // Only game-api turns an unknown id into a grid; everyone else reads existing ones (ADR-0128 §3).
         val mayGenerate = serviceTokenMatches(wordValidateServiceToken, call.request.headers["X-Service-Token"])
-        val stored =
+        val found =
             withContext(Dispatchers.IO) {
-                if (mayGenerate) loadOrGenerate.execute(puzzleId, width, height, sessionId) else puzzleRepository.get(puzzleId)
+                findPuzzle.find(puzzleId)
+                    ?: if (mayGenerate) loadOrGenerate.execute(puzzleId, width, height, sessionId)?.let { FoundPuzzle.Live(it) } else null
             }
-        if (stored == null && !mayGenerate) {
+        if (found is FoundPuzzle.Erased) {
+            call.respondProblem(
+                status = HttpStatusCode.Gone,
+                title = "Grille supprimée",
+                type = PUZZLE_REMOVED_TYPE,
+                detail = "Cette grille a été supprimée.",
+            )
+            return@get
+        }
+        if (found == null && !mayGenerate) {
             call.respondProblem(
                 status = HttpStatusCode.NotFound,
                 title = "Grille introuvable",
@@ -353,7 +369,7 @@ fun Route.puzzles(
             )
             return@get
         }
-        if (stored == null) {
+        if (found !is FoundPuzzle.Live) {
             log.warn("puzzle_generation_failed puzzle_id={}", puzzleId)
             call.respondProblem(
                 status = HttpStatusCode.UnprocessableEntity,
@@ -363,6 +379,9 @@ fun Route.puzzles(
             )
             return@get
         }
+        val stored = found.stored
+        // Neither a browser nor a service worker may keep a text its author or the maintainer can erase.
+        if (found.authorName != null) call.response.header(HttpHeaders.CacheControl, "private, no-store")
         val budget =
             hintBudgetFor(
                 cookieVerifier = cookieVerifier,
@@ -393,6 +412,7 @@ fun Route.puzzles(
                 title = stored.title,
                 language = stored.language,
                 custom = custom?.let { CustomPuzzleSettingsDto(it.confirmWords) },
+                authored = found.authorName?.let(::AuthoredPuzzleInfoDto),
             ),
         )
     }

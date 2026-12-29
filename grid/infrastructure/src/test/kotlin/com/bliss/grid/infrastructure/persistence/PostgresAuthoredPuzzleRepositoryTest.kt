@@ -1,0 +1,107 @@
+package com.bliss.grid.infrastructure.persistence
+
+import assertk.assertThat
+import assertk.assertions.isEmpty
+import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
+import assertk.assertions.isTrue
+import com.bliss.grid.application.correction.BlocklistPreview
+import com.bliss.grid.application.correction.CorrectionPreview
+import com.bliss.grid.application.puzzle.AuthoredPuzzleRepository
+import com.bliss.grid.domain.correction.ClueCorrection
+import com.zaxxer.hikari.HikariConfig
+import com.zaxxer.hikari.HikariDataSource
+import org.flywaydb.core.Flyway
+import org.junit.jupiter.api.AfterAll
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.testcontainers.DockerClientFactory
+import org.testcontainers.containers.PostgreSQLContainer
+import org.testcontainers.utility.DockerImageName
+import java.sql.Connection
+import java.util.UUID
+
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class PostgresAuthoredPuzzleRepositoryTest : AuthoredPuzzleRepositoryContract() {
+    private lateinit var pg: PostgreSQLContainer<*>
+    private lateinit var dataSource: HikariDataSource
+    override lateinit var repository: AuthoredPuzzleRepository
+
+    override fun <T> onConnection(block: (Connection) -> T): T = dataSource.connection.use(block)
+
+    @BeforeAll
+    fun startPostgres() {
+        assumeTrue(DockerClientFactory.instance().isDockerAvailable()) { "Docker daemon not available" }
+        pg = PostgreSQLContainer(DockerImageName.parse("postgres:16-alpine")).apply { start() }
+        dataSource =
+            HikariDataSource(
+                HikariConfig().apply {
+                    jdbcUrl = pg.jdbcUrl
+                    username = pg.username
+                    password = pg.password
+                },
+            )
+        Flyway
+            .configure()
+            .dataSource(dataSource)
+            .locations("classpath:db/migration")
+            .load()
+            .migrate()
+        repository = PostgresAuthoredPuzzleRepository(dataSource)
+    }
+
+    @AfterAll
+    fun stopPostgres() {
+        if (::dataSource.isInitialized) dataSource.close()
+        if (::pg.isInitialized) pg.stop()
+    }
+
+    @BeforeEach
+    fun cleanTables() {
+        if (!::dataSource.isInitialized) return
+        onConnection { conn -> conn.createStatement().use { it.executeUpdate("TRUNCATE authored_puzzles, puzzle_verify_usage") } }
+    }
+
+    @Test
+    fun `blocklisting a word never finds nor deletes an author's grid`() {
+        val puzzle = create()
+        val backfill = PostgresBlocklistBackfill(dataSource)
+
+        assertThat(backfill.remainingWork("OR").isEmpty).isTrue()
+        assertThat(backfill.deleteSolo(puzzle.puzzleId)).isFalse()
+        assertThat(PostgresBlocklistPreviewQuery(dataSource).preview("OR")).isEqualTo(BlocklistPreview(0, 0))
+        assertUntouched(puzzle)
+    }
+
+    @Test
+    fun `correcting a clue never rewrites an author's grid`() {
+        val puzzle = create()
+        val correction = ClueCorrection(ClueCorrection.Kind.REPLACE, oldClueText = "métal", newClueText = "Jaune")
+        val backfill = PostgresGridBackfill(dataSource)
+
+        assertThat(backfill.countMatching(correction)).isEqualTo(0)
+        assertThat(backfill.patchBatch(correction, limit = 10).patched).isEqualTo(0)
+        assertThat(PostgresCorrectionPreviewQuery(dataSource).preview("métal", null)).isEqualTo(CorrectionPreview(0, 0))
+        assertUntouched(puzzle)
+    }
+
+    @Test
+    fun `listing the clues in use never shows an author's`() {
+        create()
+
+        assertThat(PostgresGridClueEnumerationQuery(dataSource).enumerate(emptySet())).isEmpty()
+    }
+
+    @Test
+    fun `a grid of an author can be verified though it is not in puzzles`() {
+        val puzzle = create()
+
+        val recorded =
+            onConnection { PostgresVerifyUsageRepository(dataSource).tryRecord(it, puzzle.puzzleId, UUID.randomUUID(), DAY) }
+
+        assertThat(recorded.allowed).isTrue()
+    }
+}

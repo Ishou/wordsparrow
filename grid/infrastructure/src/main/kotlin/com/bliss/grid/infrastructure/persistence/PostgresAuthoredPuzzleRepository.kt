@@ -1,0 +1,178 @@
+package com.bliss.grid.infrastructure.persistence
+
+import com.bliss.grid.application.puzzle.AuthoredEntry
+import com.bliss.grid.application.puzzle.AuthoredPuzzle
+import com.bliss.grid.application.puzzle.AuthoredPuzzleRepository
+import com.bliss.grid.application.puzzle.AuthoredPuzzleState
+import com.bliss.grid.application.puzzle.AuthoredPuzzleSummary
+import com.bliss.grid.application.puzzle.PagePosition
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import java.sql.Connection
+import java.sql.PreparedStatement
+import java.sql.ResultSet
+import java.sql.Timestamp
+import java.time.Instant
+import java.util.UUID
+import javax.sql.DataSource
+
+/** Postgres-backed [AuthoredPuzzleRepository]; erasing nulls the text columns and keeps the row as a tombstone. */
+class PostgresAuthoredPuzzleRepository(
+    private val dataSource: DataSource,
+) : AuthoredPuzzleRepository {
+    override fun create(
+        conn: Connection,
+        puzzle: AuthoredPuzzle,
+    ) {
+        conn.prepareStatement(INSERT_SQL).use { stmt ->
+            stmt.setObject(1, puzzle.puzzleId)
+            stmt.setObject(2, puzzle.ownerId)
+            stmt.setString(3, puzzle.authorName)
+            stmt.setString(4, Json.encodeToString(ENTRIES, puzzle.entries.map { SerializedEntry(it.word, it.clue) }))
+            stmt.setString(5, PAYLOAD_JSON.encodeToString(PuzzlePayload.serializer(), PuzzlePayload.fromGrid(puzzle.grid)))
+            stmt.setInt(6, puzzle.grid.width)
+            stmt.setInt(7, puzzle.grid.height)
+            stmt.setInt(8, puzzle.stored.totalLetterCells)
+            stmt.setTimestamp(9, Timestamp.from(puzzle.createdAt))
+            stmt.executeUpdate()
+        }
+    }
+
+    override fun find(puzzleId: UUID): AuthoredPuzzleState? =
+        query(FIND_SQL, { it.setObject(1, puzzleId) }) { rs -> rs.toState() }.firstOrNull()
+
+    override fun listByOwner(
+        ownerId: UUID,
+        limit: Int,
+        after: PagePosition?,
+    ): List<AuthoredPuzzleSummary> =
+        query(
+            LIST_SQL,
+            {
+                it.setObject(1, ownerId)
+                it.setTimestamp(2, after?.let { position -> Timestamp.from(position.at) })
+                it.setTimestamp(3, after?.let { position -> Timestamp.from(position.at) })
+                it.setObject(4, after?.id)
+                it.setInt(5, limit)
+            },
+        ) { rs ->
+            AuthoredPuzzleSummary(
+                puzzleId = rs.getObject("puzzle_id", UUID::class.java),
+                width = rs.getInt("width"),
+                height = rs.getInt("height"),
+                totalLetterCells = rs.getInt("total_letter_cells"),
+                entries = rs.entries(),
+                createdAt = rs.getTimestamp("created_at").toInstant(),
+            )
+        }
+
+    override fun countCreatedSince(
+        conn: Connection,
+        ownerId: UUID,
+        since: Instant,
+    ): Int =
+        conn.prepareStatement(COUNT_SQL).use { stmt ->
+            stmt.setObject(1, ownerId)
+            stmt.setTimestamp(2, Timestamp.from(since))
+            stmt.executeQuery().use { rs ->
+                rs.next()
+                rs.getInt(1)
+            }
+        }
+
+    override fun erase(
+        puzzleId: UUID,
+        now: Instant,
+        ownerId: UUID,
+    ): Boolean =
+        update("$REMOVE_SQL AND owner_id = ?") {
+            it.setTimestamp(1, Timestamp.from(now))
+            it.setObject(2, puzzleId)
+            it.setObject(3, ownerId)
+        } > 0
+
+    override fun remove(
+        puzzleId: UUID,
+        now: Instant,
+    ): Boolean =
+        update(REMOVE_SQL) {
+            it.setTimestamp(1, Timestamp.from(now))
+            it.setObject(2, puzzleId)
+        } > 0
+
+    override fun deleteByOwner(ownerId: UUID): Int = update(DELETE_SQL) { it.setObject(1, ownerId) }
+
+    private fun <T> query(
+        sql: String,
+        bind: (PreparedStatement) -> Unit,
+        read: (ResultSet) -> T,
+    ): List<T> =
+        dataSource.connection.use { conn ->
+            conn.prepareStatement(sql).use { stmt ->
+                bind(stmt)
+                stmt.executeQuery().use { rs -> buildList { while (rs.next()) add(read(rs)) } }
+            }
+        }
+
+    private fun update(
+        sql: String,
+        bind: (PreparedStatement) -> Unit,
+    ): Int =
+        dataSource.connection.use { conn ->
+            conn.prepareStatement(sql).use { stmt ->
+                bind(stmt)
+                stmt.executeUpdate()
+            }
+        }
+
+    private fun ResultSet.toState(): AuthoredPuzzleState {
+        val payload = getString("payload") ?: return AuthoredPuzzleState.Erased
+        return AuthoredPuzzleState.Live(
+            AuthoredPuzzle(
+                puzzleId = getObject("puzzle_id", UUID::class.java),
+                ownerId = getObject("owner_id", UUID::class.java),
+                authorName = getString("author_name"),
+                entries = entries(),
+                grid = PAYLOAD_JSON.decodeFromString(PuzzlePayload.serializer(), payload).toGrid(),
+                createdAt = getTimestamp("created_at").toInstant(),
+            ),
+        )
+    }
+
+    private fun ResultSet.entries(): List<AuthoredEntry> =
+        Json.decodeFromString(ENTRIES, getString("entries")).map { AuthoredEntry(it.word, it.clue) }
+
+    @Serializable
+    private data class SerializedEntry(
+        val word: String,
+        val clue: String,
+    )
+
+    private companion object {
+        val ENTRIES = ListSerializer(SerializedEntry.serializer())
+        val PAYLOAD_JSON = Json { encodeDefaults = true }
+
+        const val INSERT_SQL =
+            "INSERT INTO authored_puzzles " +
+                "(puzzle_id, owner_id, author_name, entries, payload, width, height, total_letter_cells, created_at) " +
+                "VALUES (?, ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?, ?)"
+
+        const val FIND_SQL =
+            "SELECT puzzle_id, owner_id, author_name, entries, payload, created_at FROM authored_puzzles WHERE puzzle_id = ?"
+
+        const val LIST_SQL =
+            "SELECT puzzle_id, width, height, total_letter_cells, entries, created_at FROM authored_puzzles " +
+                "WHERE owner_id = ? AND erased_at IS NULL " +
+                "AND (?::timestamptz IS NULL OR (created_at, puzzle_id) < (?, ?::uuid)) " +
+                "ORDER BY created_at DESC, puzzle_id DESC LIMIT ?"
+
+        const val COUNT_SQL = "SELECT count(*) FROM authored_puzzles WHERE owner_id = ? AND created_at >= ?"
+
+        const val REMOVE_SQL =
+            "UPDATE authored_puzzles SET author_name = NULL, entries = NULL, payload = NULL, erased_at = ? " +
+                "WHERE puzzle_id = ? AND erased_at IS NULL"
+
+        const val DELETE_SQL = "DELETE FROM authored_puzzles WHERE owner_id = ?"
+    }
+}

@@ -20,9 +20,9 @@ import java.util.UUID
  * Postgres, null → in-memory. Production guarantees `DATABASE_URL` via
  * Helm chart env (deployment-time concern, not app code).
  */
-interface PuzzleRepository {
+interface PuzzleRepository : PuzzleReader {
     /** Snapshot for the supplied id, or `null` if no GET has populated it yet. */
-    fun get(puzzleId: UUID): StoredPuzzle?
+    override fun get(puzzleId: UUID): StoredPuzzle?
 
     /**
      * Atomically returns the existing snapshot or creates one via [factory]

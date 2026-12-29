@@ -21,8 +21,29 @@ const arrived = (page: Page) => sheetOf(page).evaluate(async (sheet) => {
 });
 const topOf = (page: Page) => sheetOf(page).evaluate((sheet) => Math.round(sheet.getBoundingClientRect().top));
 
+/** What the page received of the gesture, in the report of a test that fails. */
+async function noteTouches(page: Page) {
+  await page.evaluate(() => {
+    const touches: string[] = [];
+    Object.assign(window, { touches });
+    for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'lostpointercapture']) {
+      document.addEventListener(type, (event) => {
+        const { clientY, timeStamp, target } = event as PointerEvent;
+        const sheet = document.querySelector<HTMLElement>('[role=dialog]:not([hidden])');
+        touches.push([type, `y ${Math.round(clientY)}`, `at ${Math.round(timeStamp)}`, `on ${getComputedStyle(target as Element).touchAction} ${(target as Element).tagName}`, `sheet ${sheet?.dataset.state} ${Math.round(sheet?.getBoundingClientRect().top ?? 0)}`].join(', '));
+      }, { capture: true });
+    }
+  });
+}
+
+test.afterEach(async ({ page }, info) => {
+  if (info.status === info.expectedStatus) return;
+  console.log((await page.evaluate(() => (window as { touches?: string[] }).touches ?? [])).join('\n'));
+});
+
 /** A finger the browser itself follows, so that it may still take the gesture for a scroll. */
 async function finger(page: Page) {
+  await noteTouches(page);
   const client = await page.context().newCDPSession(page);
   // The finger's own clock: a slow machine must not turn a flick into a slow pull.
   let clock = 0;

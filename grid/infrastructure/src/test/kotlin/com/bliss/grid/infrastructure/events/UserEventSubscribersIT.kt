@@ -15,6 +15,7 @@ import com.bliss.grid.domain.model.Position
 import com.bliss.grid.domain.model.Row
 import com.bliss.grid.domain.model.Word
 import com.bliss.grid.domain.model.WordPlacement
+import com.bliss.grid.infrastructure.persistence.PostgresAuthoredPuzzleRepository
 import com.bliss.grid.infrastructure.persistence.PostgresClueCooldownRepository
 import com.bliss.grid.infrastructure.persistence.PostgresCustomPuzzleRepository
 import com.bliss.grid.infrastructure.persistence.PostgresHintUsageRepository
@@ -103,7 +104,7 @@ class UserEventSubscribersIT {
                 .storageType(StorageType.File)
                 .build(),
         )
-        val erase = EraseUserDataUseCase(hintUsage, verifyUsage, customPuzzles, clueCooldown)
+        val erase = EraseUserDataUseCase(hintUsage, verifyUsage, customPuzzles, PostgresAuthoredPuzzleRepository(dataSource), clueCooldown)
         subscribers = UserEventSubscribers(natsConnection.jetStream(), erase)
         subscribers.start()
     }
@@ -121,7 +122,7 @@ class UserEventSubscribersIT {
     fun cleanTables() {
         if (!::dataSource.isInitialized) return
         dataSource.connection.use { conn ->
-            conn.createStatement().use { it.executeUpdate("TRUNCATE puzzles CASCADE") }
+            conn.createStatement().use { it.executeUpdate("TRUNCATE puzzles, puzzle_verify_usage CASCADE") }
         }
     }
 

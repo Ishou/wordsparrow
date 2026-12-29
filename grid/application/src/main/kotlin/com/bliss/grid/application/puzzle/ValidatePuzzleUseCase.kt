@@ -5,13 +5,13 @@ import java.util.UUID
 
 /** Binary oracle: returns `solved` iff every letter cell is filled and matches the solution; ADR-0076. */
 class ValidatePuzzleUseCase(
-    private val puzzleRepository: PuzzleRepository,
+    private val puzzles: PuzzleReader,
 ) {
     fun execute(
         puzzleId: UUID,
         filled: List<FilledCellInput>,
     ): ValidatePuzzleOutcome {
-        val puzzle = puzzleRepository.get(puzzleId) ?: return ValidatePuzzleOutcome.PuzzleNotFound
+        val puzzle = puzzles.get(puzzleId) ?: return ValidatePuzzleOutcome.PuzzleNotFound
 
         val grid = puzzle.grid
         val byPosition =
