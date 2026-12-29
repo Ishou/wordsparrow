@@ -16,6 +16,8 @@ import com.bliss.billing.application.testdoubles.FixedClock
 import com.bliss.billing.application.testdoubles.InMemoryOutboundEmailStore
 import com.bliss.billing.application.testdoubles.InMemoryRenewalNoticeLedger
 import com.bliss.billing.application.testdoubles.RecordingContractConfirmationNotifier
+import com.bliss.billing.application.usecases.DeletionReplaySummary
+import com.bliss.billing.application.usecases.ReconcileSubscriptions
 import com.bliss.billing.application.usecases.SubscriberEmailResolver
 import com.bliss.billing.domain.BillingSource
 import com.bliss.billing.domain.Cadence
@@ -44,7 +46,7 @@ class MainTest {
             repository.save(Subscription(orphanUser, Tier.of("supporter"), ended, BillingSource.MOLLIE, "sub_ended", null))
             provider.activeSubscriptions.add(ProviderSubscriptionRef(externalRef = "sub_ended", userId = orphanUser))
 
-            val exit = reconcileAndExit(provider, repository, clock)
+            val exit = reconcileAndExit(ReconcileSubscriptions(provider, repository, clock)) { DeletionReplaySummary() }
 
             assertThat(exit).isEqualTo(0)
             assertThat(provider.cancelCalls).containsExactly("sub_ended")
@@ -52,7 +54,7 @@ class MainTest {
 
     @Test
     fun `reconcileAndExit returns success on an empty provider`() {
-        val exit = reconcileAndExit(provider, repository, clock)
+        val exit = reconcileAndExit(ReconcileSubscriptions(provider, repository, clock)) { DeletionReplaySummary() }
 
         assertThat(exit).isEqualTo(0)
     }

@@ -11,11 +11,14 @@ import com.bliss.billing.application.ports.RenewalNoticeLedger
 import com.bliss.billing.application.ports.SubscriptionOffer
 import com.bliss.billing.application.ports.SubscriptionPublisher
 import com.bliss.billing.application.ports.SubscriptionRepository
+import com.bliss.billing.application.usecases.DeletionReplaySummary
 import com.bliss.billing.application.usecases.DrainEmailOutbox
 import com.bliss.billing.application.usecases.ExpireLapsedCancellations
+import com.bliss.billing.application.usecases.HandleUserDeleted
 import com.bliss.billing.application.usecases.LegalEmailNotifier
 import com.bliss.billing.application.usecases.NoOpContractConfirmationNotifier
 import com.bliss.billing.application.usecases.ReconcileSubscriptions
+import com.bliss.billing.application.usecases.ReplayAccountDeletions
 import com.bliss.billing.application.usecases.RestoreMissingPeriodEnds
 import com.bliss.billing.application.usecases.SendRenewalNotices
 import com.bliss.billing.application.usecases.SubscriberEmailResolver
@@ -23,6 +26,7 @@ import com.bliss.billing.domain.Cadence
 import com.bliss.billing.domain.ChatelWindow
 import com.bliss.billing.infrastructure.email.BillingBrevoConfig
 import com.bliss.billing.infrastructure.email.BillingBrevoEmailSender
+import com.bliss.billing.infrastructure.nats.NatsDeletedAccounts
 import com.bliss.billing.infrastructure.nats.NatsSubscriptionPublisher
 import com.bliss.billing.infrastructure.persistence.BillingDatabase
 import com.bliss.billing.infrastructure.persistence.PostgresConsentRepository
@@ -76,12 +80,26 @@ private fun printUsage() {
 
 private fun runReconcile(): Int {
     val database = BillingDatabase(poolName = "billing-worker", maxPoolSize = 2, requireUrl = true).apply { start() }
+    // Opened after the comparison, which must run even when NATS does not answer.
+    val nats = lazy { Nats.connect(natsUrl()) }
     return try {
         val dataSource = database.dataSource() ?: error("BILLING_DATABASE_URL produced a null DataSource")
         val config = MollieConfig.fromEnv()
         val provider = MollieBillingAdapter(SdkMollieClient(config), PostgresMollieCustomerStore(dataSource), config)
-        reconcileAndExit(provider, PostgresSubscriptionRepository(dataSource), Clock { Instant.now() })
+        val repository = PostgresSubscriptionRepository(dataSource)
+        val clock = Clock { Instant.now() }
+        reconcileAndExit(ReconcileSubscriptions(provider, repository, clock)) {
+            val eventIds = EventIdGenerator { Generators.timeBasedEpochGenerator().generate() }
+            val publisher = NatsSubscriptionPublisher(nats.value.jetStream())
+            ReplayAccountDeletions(
+                NatsDeletedAccounts(nats.value.jetStreamManagement()),
+                repository,
+                HandleUserDeleted(provider, repository, publisher, clock, eventIds),
+            ).execute()
+                .also { nats.value.flush(Duration.ofSeconds(5)) }
+        }
     } finally {
+        if (nats.isInitialized()) nats.value.close()
         database.stop()
     }
 }
@@ -208,17 +226,18 @@ internal fun resolveBrevoConfig(env: (String) -> String? = System::getenv): Bill
 }
 
 internal fun reconcileAndExit(
-    provider: BillingProviderPort,
-    repository: SubscriptionRepository,
-    clock: Clock,
+    reconcile: ReconcileSubscriptions,
+    replayDeletions: suspend () -> DeletionReplaySummary,
 ): Int =
     runBlocking {
-        val summary = ReconcileSubscriptions(provider, repository, clock).execute()
+        val summary = reconcile.execute()
+        val replay = replayDeletions()
         log.info(
-            "event=billing_reconcile_done provider_active={} cancelled={} mismatches={}",
+            "event=billing_reconcile_done provider_active={} cancelled={} deletions_completed={} mismatches={}",
             summary.providerActive,
             summary.cancelled,
-            summary.mismatches,
+            replay.completed,
+            summary.mismatches + replay.mismatches,
         )
         0
     }

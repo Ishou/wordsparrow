@@ -10,6 +10,11 @@ import java.util.UUID
 class FakeSubscriptionRepository : SubscriptionRepository {
     private val byUserId = LinkedHashMap<UUID, Subscription>()
 
+    private val changedAt = LinkedHashMap<UUID, Instant>()
+
+    /** Stamp of the next [save]. */
+    var saveStamp: Instant = Instant.EPOCH
+
     /** When true, the next [save] throws and resets this flag. */
     var failSaveOnce = false
 
@@ -21,12 +26,15 @@ class FakeSubscriptionRepository : SubscriptionRepository {
     override suspend fun findByExternalRef(externalRef: String): Subscription? =
         byUserId.values.firstOrNull { it.externalRef == externalRef }
 
+    override suspend fun lastChangedAt(userId: UUID): Instant? = changedAt[userId]
+
     override suspend fun save(subscription: Subscription) {
         if (failSaveOnce) {
             failSaveOnce = false
             throw IllegalStateException("save failed (simulated)")
         }
         byUserId[subscription.userId] = subscription
+        changedAt[subscription.userId] = saveStamp
     }
 
     override suspend fun compareAndSetFromPendingCancellation(next: Subscription): Boolean {
@@ -46,6 +54,7 @@ class FakeSubscriptionRepository : SubscriptionRepository {
 
     override suspend fun delete(userId: UUID) {
         byUserId.remove(userId)
+        changedAt.remove(userId)
     }
 
     override suspend fun listActive(): List<Subscription> =

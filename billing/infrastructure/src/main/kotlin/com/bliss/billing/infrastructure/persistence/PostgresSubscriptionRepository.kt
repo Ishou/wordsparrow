@@ -40,6 +40,18 @@ class PostgresSubscriptionRepository(
             }
         }
 
+    override suspend fun lastChangedAt(userId: UUID): Instant? =
+        withContext(Dispatchers.IO) {
+            dataSource.connection.use { conn ->
+                conn.prepareStatement(SELECT_UPDATED_AT_SQL).use { stmt ->
+                    stmt.setObject(1, userId)
+                    stmt.executeQuery().use { rs ->
+                        if (rs.next()) rs.getObject("updated_at", OffsetDateTime::class.java).toInstant() else null
+                    }
+                }
+            }
+        }
+
     override suspend fun save(subscription: Subscription) {
         withContext(Dispatchers.IO) {
             val ts = now().truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC)
@@ -139,6 +151,9 @@ class PostgresSubscriptionRepository(
         private const val SELECT_BY_EXTERNAL_REF_SQL =
             "SELECT $COLUMNS FROM billing_subscriptions WHERE external_ref = ?"
 
+        private const val SELECT_UPDATED_AT_SQL =
+            "SELECT updated_at FROM billing_subscriptions WHERE user_id = ?"
+
         // listActive mirrors the projection's live set: every state except the terminal CANCELED/EXPIRED (ADR-0078 reconciliation backstop).
         private const val SELECT_ACTIVE_SQL =
             "SELECT $COLUMNS FROM billing_subscriptions WHERE status NOT IN ('canceled', 'expired')"
@@ -154,6 +169,7 @@ class PostgresSubscriptionRepository(
                 "tier = ?, status = ?, source = ?, external_ref = ?, period_end = ?, updated_at = ? " +
                 "WHERE user_id = ? AND status = 'pending_cancellation'"
 
+        // updated_at stays: a repaired date is not a change of the subscription.
         private const val FILL_PERIOD_END_SQL =
             "UPDATE billing_subscriptions SET period_end = ? WHERE user_id = ? AND external_ref = ? AND period_end IS NULL"
         private const val DELETE_SQL =
