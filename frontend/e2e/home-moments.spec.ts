@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { answerWith, GUEST } from './lib/api';
-import { ANSWERS, fillCells, GRID_ID, key, openGrid, PHONE, settled } from './lib/play';
+import { ANSWERS, fillCells, GRID_ID, key, letterAt, openGrid, PHONE, settled, tapCell } from './lib/play';
 
 test.use(PHONE);
 
@@ -53,7 +53,7 @@ test('the bird leaves its place to the flower of a grid just finished, once', as
   const bird = await watchBird(page);
   await openGrid(page);
   await fillCells(page, ANSWERS.filter((answer) => !LAST.includes(answer)));
-  await page.locator(`div[data-row="11"][data-col="${LAST[0]!.col}"]`).click();
+  await tapCell(letterAt(page, 12, LAST[0]!.col + 1));
   for (const { letter } of LAST) await key(page, letter).click();
   // The first press only shows the end of the bloom.
   await page.getByRole('dialog').getByRole('heading').first().click();

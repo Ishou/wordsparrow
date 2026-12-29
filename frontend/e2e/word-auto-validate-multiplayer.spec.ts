@@ -19,6 +19,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { startMultiplayerGame } from './lib/multiHelpers';
+import { tapCell } from './lib/play';
 
 function letterInput(page: Page, row: number, col: number): Locator {
   return page.locator(
@@ -32,7 +33,7 @@ async function typeWordAcross(
   startCol: number,
   letters: readonly string[],
 ): Promise<void> {
-  await letterInput(page, row, startCol).locator('..').click();
+  await tapCell(letterInput(page, row, startCol));
   for (const letter of letters) await page.keyboard.press(letter);
 }
 
@@ -72,7 +73,7 @@ test('writes to a locked cell are silently ignored by the server', async ({ page
   const first = letterInput(page, 0, 1);
   await expect(first).toHaveAttribute('aria-readonly', 'true');
 
-  await first.locator('..').click();
+  await tapCell(first);
   await page.keyboard.press('Z');
   await expect(first).toHaveValue('D');
 });
