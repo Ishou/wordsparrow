@@ -80,9 +80,9 @@ visits; the billing database stays the reference for subscriber counts.
 ## Page views
 
 Tracked automatically by the frontend tracker via TanStack Router on
-every route change. URL is the canonical event title; query parameters
-are stripped client-side before the tracker call to avoid leaking
-shareable lobby IDs as analytics identifiers.
+every route change. The URL sent is the route template (`/join/$code`,
+`/lobby/$lobbyId`, `/mots-fleches/$date`), without query parameters. A
+path that matches no route is sent as `/404`.
 
 ## Versioning workflow
 

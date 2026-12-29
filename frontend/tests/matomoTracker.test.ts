@@ -22,3 +22,26 @@ test('queues _paq synchronously but injects matomo.js only after idle', () => {
   expect(document.querySelector('script[data-matomo="1"]')).not.toBeNull();
   expect(tracker).toBeDefined();
 });
+
+const queued = () => (window as unknown as { _paq: unknown[][] })._paq;
+
+test('an event sent before the first page view does not carry the address of the page', () => {
+  window.history.pushState({}, '', '/join/VALUE');
+  createMatomoTracker({ url: 'https://analytics.example', siteId: '1' }).trackEvent('frontend', 'offer_viewed:v1');
+  const names = queued().map(([name]) => name);
+  expect(names.indexOf('setCustomUrl')).toBeGreaterThan(-1);
+  expect(names.indexOf('setCustomUrl')).toBeLessThan(names.indexOf('trackEvent'));
+  expect(JSON.stringify(queued())).not.toContain('VALUE');
+  window.history.pushState({}, '', '/');
+});
+
+test.each([
+  [`${window.location.origin}/join/VALUE`, true],
+  ['https://elsewhere.example/', false],
+  ['', false],
+])('with the previous page %s, clears it only when it is ours', (previous, cleared) => {
+  vi.spyOn(document, 'referrer', 'get').mockReturnValue(previous);
+  createMatomoTracker({ url: 'https://analytics.example', siteId: '1' });
+  expect(queued().some(([name, value]) => name === 'setReferrerUrl' && value === '')).toBe(cleared);
+  vi.restoreAllMocks();
+});
