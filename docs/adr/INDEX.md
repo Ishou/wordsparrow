@@ -363,7 +363,7 @@ ADR-0127  grid/domain/src/main/kotlin/com/bliss/grid/domain/generation/GridConst
 ADR-0128  grid/api/src/main/kotlin/com/bliss/grid/api/routes/PuzzleRoute.kt  Custom solo grids: creation needs `grilles:generate`; check-word only for the owner of a custom grid created with confirmation, else 404; an unknown id generates only for a service-token caller
 ADR-0128  game/infrastructure/src/main/kotlin/com/bliss/game/infrastructure/HttpPuzzleProvider.kt  Sends the service token when asking grid for a puzzle
 ADR-0129  frontend/panda.config.ts                       Colour families, day/night roles; screens use roles, never raw colours (amends ADR-0072, ADR-0088)
-ADR-0129  frontend/panda.config.ts                       Motion: duration and easing tokens (`geste`, `passage`, `eclosion`, `fete`); reduced motion is set in the tokens only
+ADR-0129  frontend/panda.config.ts                       Motion: duration and easing tokens (`geste`, `passage`, `eclosion`, `fete`); reduced motion is `_motionReduce` (device, unless the player chose), set in the tokens, and in a style only to stop a loop or change what moves
 ADR-0129  frontend/src/infrastructure/session/localStorageReducedMotion.ts  Less motion: the choice of the player (`data-motion`, set pre-paint), otherwise what the device asks for; styles use `_motionReduce`, code `reducedMotion()`, never the media query itself
 ADR-0129  frontend/src/ui/page/Sheet.tsx                 The one sheet: pulled down by its head, a window on a computer; no new screen draws its own
 ADR-0129  frontend/src/ui/lib/pageMoves.ts                A page comes in only when gone on to; the one gone back to stands still, at the height it was left
