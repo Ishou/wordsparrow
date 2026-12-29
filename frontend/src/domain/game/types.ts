@@ -35,6 +35,9 @@ export type Instant = string;
 // ----- Lifecycle enum -----
 export type LobbyLifecycleState = 'WAITING' | 'IN_PROGRESS' | 'COMPLETED';
 
+/** One grid for everybody, or a race where each player fills their own copy (ADR-0133). */
+export type LobbyMode = 'TOGETHER' | 'RACE';
+
 // ----- Core data shapes -----
 export interface Position {
   readonly row: number;
@@ -179,6 +182,22 @@ export interface GameSession {
   readonly startedAt: Instant;
   readonly completedAt: Instant | null;
   readonly presence?: readonly PresenceEntry[];
+  readonly race?: Race;
+}
+
+export interface RaceStanding {
+  readonly playerId: PlayerId;
+  readonly pseudonym: Pseudonym;
+  readonly seat: number;
+  readonly percent: number;
+  readonly rank: number | null;
+  readonly finishedAt: Instant | null;
+  readonly playing: boolean;
+}
+
+export interface Race {
+  readonly standings: readonly RaceStanding[];
+  readonly nextStartAt: Instant | null;
 }
 
 export const MAX_PLAYERS = 8;
@@ -187,6 +206,7 @@ export interface Lobby {
   readonly players: readonly Player[];
   readonly ownerSessionId: SessionId;
   readonly state: LobbyLifecycleState;
+  readonly mode?: LobbyMode;
   readonly gridConfig: GridConfig;
   readonly game: GameSession | null;
   // Six-char Crockford-style join code (ADR-0027). Carried on the REST

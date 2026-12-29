@@ -96,6 +96,7 @@ function makeStubGameClient(): GameClient {
     joinLobby: () => {},
     renameSelf: () => {},
     setGridConfig: () => {},
+    setMode: () => {},
     startGame: () => {},
     cellUpdate: () => {},
     cellFocus: () => {},

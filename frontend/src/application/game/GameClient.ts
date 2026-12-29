@@ -6,10 +6,12 @@ import type {
   Letter,
   LobbyId,
   LobbyLifecycleState,
+  LobbyMode,
   Player,
   PlayerId,
   Position,
   Pseudonym,
+  Race,
   GameSession,
   SessionId,
 } from '@/domain/game';
@@ -64,11 +66,14 @@ export interface GameClient {
   // Owner-only. Server rejects with an `error` frame otherwise.
   setGridConfig(config: GridConfig): void;
 
+  setMode(mode: LobbyMode): void;
+
   // Owner-only. Server rejects with an `error` frame otherwise.
   startGame(): void;
 
   // Player typed (or cleared) a letter. `null` clears the cell.
-  cellUpdate(row: number, column: number, letter: Letter | null): void;
+  // In a race, `puzzleId` names the grid: the next race may start while a letter is on its way.
+  cellUpdate(row: number, column: number, letter: Letter | null, puzzleId?: string): void;
 
   // Player's focus moved to a different cell (or cleared). Carries the
   // direction (`across`/`down`) the player is solving so peers can tint
@@ -119,6 +124,7 @@ export interface LobbyStateEvent {
   readonly players: readonly Player[];
   readonly ownerSessionId: SessionId;
   readonly state: LobbyLifecycleState;
+  readonly mode?: LobbyMode;
   readonly gridConfig: GridConfig;
   // Always present — first-class snapshot field so future server-side
   // mutations propagate via the same channel as every other lobby field.
@@ -256,6 +262,11 @@ export interface GameSolvedEvent {
   readonly finalEntries: readonly CellEntry[];
 }
 
+export interface RaceStateEvent {
+  readonly type: 'raceState';
+  readonly race: Race;
+}
+
 // RFC 7807-shaped error frame. The wire field is `errorType` (not `type`)
 // so it does not collide with the discriminator.
 export interface GameErrorEvent {
@@ -282,4 +293,5 @@ export type GameEvent =
   | WordLockedEvent
   | WordRejectedEvent
   | GameSolvedEvent
+  | RaceStateEvent
   | GameErrorEvent;

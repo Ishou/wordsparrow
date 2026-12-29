@@ -8,6 +8,8 @@ import type {
   Player,
   PlayerId,
   Pseudonym,
+  Race,
+  RaceStanding,
   SessionId,
 } from '@/domain/game';
 
@@ -33,7 +35,13 @@ export interface LobbyView {
   readonly lobby: Lobby;
   readonly durationMs: number | null;
   readonly modalDismissed: boolean;
+  /** In a race, how far this device's clock is ahead of the server's: measured at a start, else bounded so that no wait exceeds the countdown. */
+  readonly clockOffsetMs?: number;
 }
+
+/** A race starts this long after `gameStarted` is sent; its `startedAt` is that instant. */
+export const RACE_COUNTDOWN_MS = 3_000;
+const latestOffset = ({ startedAt }: { readonly startedAt: Instant }, receivedAt: number): number => receivedAt + RACE_COUNTDOWN_MS - Date.parse(startedAt);
 
 // Fallback for the reload-after-completion path: derive `durationMs` from `completedAt − startedAt` when no live `gameSolved` reaches this client; live event still wins (returns `current` when set).
 export function deriveDurationMs(
@@ -42,12 +50,33 @@ export function deriveDurationMs(
   game: GameSession | null,
 ): number | null {
   if (current !== null) return current;
-  if (state !== 'COMPLETED' || !game || game.completedAt == null) return current;
+  // In a race `completedAt` is the winner's time; this player's own comes with `withOwnTime`.
+  if (state !== 'COMPLETED' || !game || game.race || game.completedAt == null) return current;
   const startedMs = Date.parse(game.startedAt);
   const completedMs = Date.parse(game.completedAt);
   if (!Number.isFinite(startedMs) || !Number.isFinite(completedMs)) return current;
   const diff = completedMs - startedMs;
   return diff >= 0 ? diff : 0;
+}
+
+export function standingOf(race: Race | undefined, playerId: PlayerId): RaceStanding | undefined {
+  return race?.standings.find((standing) => standing.playerId === playerId);
+}
+
+/** In a race, the time is this player's own, found again after a reload; null while they have not finished. */
+export function withOwnTime(view: LobbyView, playerId: PlayerId): LobbyView {
+  const { game } = view.lobby;
+  const finishedAt = standingOf(game?.race, playerId)?.finishedAt;
+  if (view.durationMs !== null || !game || finishedAt == null) return view;
+  return { ...view, durationMs: Math.max(0, Date.parse(finishedAt) - Date.parse(game.startedAt)) };
+}
+
+// In a race, the snapshot sent before `joinLobby` is answered holds no letter: it erases nothing.
+function ownGrid(held: GameSession, received: GameSession): Pick<GameSession, 'entries' | 'lockedPositions'> {
+  return {
+    entries: received.entries?.length ? received.entries : held.entries,
+    lockedPositions: received.lockedPositions?.length ? received.lockedPositions : held.lockedPositions,
+  };
 }
 
 // Folds a server→client `GameEvent` into the locally-cached `LobbyView`.
@@ -58,24 +87,27 @@ export function deriveDurationMs(
 // `cellUpdated` is consumed directly by `Grid`'s
 // `subscribeToRemoteCellUpdates` — the reducer leaves it untouched so
 // no React render is triggered per keystroke (ADR-0002 §4).
-export function reduceLobby(current: LobbyView, event: GameEvent): LobbyView {
+export function reduceLobby(current: LobbyView, event: GameEvent, receivedAt: number = Date.now()): LobbyView {
   switch (event.type) {
     case 'lobbyState': {
       // `code` is first-class on the snapshot. `durationMs` is filled from the snapshot only when no live `gameSolved` has populated it yet (reload-into-COMPLETED path); see `deriveDurationMs`.
-      const derivedDurationMs = deriveDurationMs(current.durationMs, event.state, event.game);
-      const held = current.lobby.game?.puzzle;
+      const held = current.lobby.game;
+      const sameGrid = event.game != null && held?.puzzle.id === event.game.puzzle.id;
+      const inRace = event.mode === 'RACE';
+      const derivedDurationMs = deriveDurationMs(inRace && !sameGrid ? null : current.durationMs, event.state, event.game);
       // A grid never changes under its id, and the board takes a new object for another grid.
-      const game = event.game && held?.id === event.game.puzzle.id ? { ...event.game, puzzle: held } : event.game;
+      const game = sameGrid ? { ...event.game, puzzle: held.puzzle, ...(inRace ? ownGrid(held, event.game) : {}) } : event.game;
       return {
         ...current,
         lobby: {
           players: event.players, ownerSessionId: event.ownerSessionId,
-          state: event.state, gridConfig: event.gridConfig, game,
+          state: event.state, mode: event.mode, gridConfig: event.gridConfig, game,
           code: event.code,
           // ADR-0098: the WS snapshot carries no ownerless flag — preserve the REST loader's value so a reload-into-ownerless keeps the claim banner.
           ...(current.lobby.ownerless ? { ownerless: true } : {}),
         },
         durationMs: derivedDurationMs,
+        ...(inRace && event.game ? { clockOffsetMs: Math.min(current.clockOffsetMs ?? 0, latestOffset(event.game, receivedAt)) } : {}),
       };
     }
     case 'playerJoined':
@@ -113,6 +145,7 @@ export function reduceLobby(current: LobbyView, event: GameEvent): LobbyView {
       return {
         ...current,
         durationMs: null,
+        ...(current.lobby.mode === 'RACE' ? { clockOffsetMs: latestOffset(event, receivedAt) } : {}),
         lobby: {
           ...current.lobby,
           state: 'IN_PROGRESS',
@@ -170,16 +203,31 @@ export function reduceLobby(current: LobbyView, event: GameEvent): LobbyView {
         game != null && Number.isFinite(Date.parse(game.startedAt))
           ? (new Date(Date.parse(game.startedAt) + event.durationMs).toISOString() as Instant)
           : null;
+      const wonAt = current.lobby.mode === 'RACE' ? game?.completedAt : null;
       return {
         ...current,
         lobby: {
           ...current.lobby,
           state: 'COMPLETED',
           // The letters typed live never reach this state, so the finished grid comes with the event.
-          ...(game != null ? { game: { ...game, completedAt, entries: event.finalEntries?.length ? event.finalEntries : game.entries } } : {}),
+          ...(game != null ? { game: { ...game, completedAt: wonAt ?? completedAt, entries: event.finalEntries?.length ? event.finalEntries : game.entries } } : {}),
         },
         durationMs: event.durationMs,
         modalDismissed: false,
+      };
+    }
+    case 'raceState': {
+      const { game, state } = current.lobby;
+      if (!game) return current;
+      // The others are told of a win by its rank alone.
+      const winner = event.race.standings.find((standing) => standing.rank != null);
+      return {
+        ...current,
+        lobby: {
+          ...current.lobby,
+          state: winner ? 'COMPLETED' : state,
+          game: { ...game, race: event.race, completedAt: game.completedAt ?? winner?.finishedAt ?? null },
+        },
       };
     }
     default:

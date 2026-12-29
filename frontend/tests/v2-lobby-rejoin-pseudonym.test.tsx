@@ -115,6 +115,7 @@ function makeGameClient(): Dispatchable {
     joinLobby: () => {},
     renameSelf: () => {},
     setGridConfig: () => {},
+    setMode: () => {},
     startGame: () => {},
     cellUpdate: () => {},
     cellFocus: () => {},

@@ -38,6 +38,7 @@ function makeFakeInnerClient() {
     joinLobby: () => {},
     renameSelf: () => {},
     setGridConfig: () => {},
+    setMode: () => {},
     startGame: () => {},
     cellUpdate: (row, column, letter) => {
       // Mirror the bare adapter: sends on a non-open socket throw.
@@ -441,6 +442,23 @@ describe('ReconnectingGameClient', () => {
       game: null,
     });
     expect(fake.cellUpdateCalls).toHaveLength(2);
+  });
+
+  it('drops the letters queued for a race that has given way to the next one', async () => {
+    const fake = makeFakeInnerClient();
+    const client = createReconnectingGameClient({ inner: fake.inner, jitterRatio: 0 });
+    void client.connect(connectArgs);
+    fake.resolveOpen();
+    fake.drop();
+    client.cellUpdate(0, 1, 'A' as never, 'former');
+    client.cellUpdate(0, 2, 'B' as never, 'current');
+    await vi.advanceTimersByTimeAsync(0);
+    fake.resolveOpen();
+    fake.dispatchEvent({
+      type: 'lobbyState', players: [], ownerSessionId: sessionId, state: 'IN_PROGRESS', mode: 'RACE',
+      gridConfig: { width: 5, height: 5 }, code: 'A2B3C4', game: { puzzle: { id: 'current' } } as never,
+    });
+    expect(fake.cellUpdateCalls).toEqual([{ row: 0, column: 2, letter: 'B' }]);
   });
 
   it('queues a cellUpdate made after reconnect but before the lobbyState replay, instead of racing the flush', async () => {

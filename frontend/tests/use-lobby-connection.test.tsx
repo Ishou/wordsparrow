@@ -60,7 +60,7 @@ interface FakeGameClient extends GameClient {
   readonly rematchCalls: { count: number };
   readonly returnToSalonCalls: { count: number };
   readonly leaveCalls: { count: number };
-  readonly cellUpdateCalls: Array<{ row: number; column: number; letter: Letter | null }>;
+  readonly cellUpdateCalls: Array<{ row: number; column: number; letter: Letter | null; puzzleId?: string }>;
   readonly cellFocusCalls: Array<{
     row: number | null;
     column: number | null;
@@ -84,7 +84,7 @@ const makeFakeGameClient = (): FakeGameClient => {
   const rematchCalls = { count: 0 };
   const returnToSalonCalls = { count: 0 };
   const leaveCalls = { count: 0 };
-  const cellUpdateCalls: Array<{ row: number; column: number; letter: Letter | null }> = [];
+  const cellUpdateCalls: Array<{ row: number; column: number; letter: Letter | null; puzzleId?: string }> = [];
   const cellFocusCalls: Array<{
     row: number | null;
     column: number | null;
@@ -112,8 +112,9 @@ const makeFakeGameClient = (): FakeGameClient => {
     joinLobby: () => {},
     renameSelf: (p) => { renameCalls.push(p); },
     setGridConfig: (config) => { setGridConfigCalls.push(config); },
+    setMode: () => {},
     startGame: () => { startGameCalls.count += 1; },
-    cellUpdate: (row, column, letter) => { cellUpdateCalls.push({ row, column, letter }); },
+    cellUpdate: (row, column, letter, puzzleId) => { cellUpdateCalls.push({ row, column, letter, puzzleId }); },
     cellFocus: (row, column, direction) => { cellFocusCalls.push({ row, column, direction }); },
     leaveLobby: () => { leaveCalls.count += 1; },
     rotateCode: () => { rotateCalls.count += 1; },
@@ -517,6 +518,30 @@ describe('useLobbyConnection error + connection seams', () => {
     act(() => gameClient.dispatchConnectionState('disconnected'));
     act(() => gameClient.dispatchConnectionState('reconnecting'));
     expect(showToast).not.toHaveBeenCalled();
+  });
+
+  it('sends the mode, then names the grid of each letter in a race only', () => {
+    const gameClient = makeFakeGameClient();
+    const setMode = vi.spyOn(gameClient, 'setMode');
+    const { result } = renderHook(() => useLobbyConnection(makeArgs(gameClient)));
+    const started: GameEvent = { type: 'gameStarted', puzzle, startedAt: '2026-05-02T15:31:00Z' };
+    act(() => gameClient.dispatch(started));
+    act(() => result.current.actions.cellUpdate(0, 0, 'A'));
+    act(() => result.current.actions.setMode('RACE'));
+    act(() => [{ type: 'lobbyState' as const, ...baseLobby, code: 'A2B3C4', mode: 'RACE' as const }, started].forEach(gameClient.dispatch));
+    act(() => result.current.actions.cellUpdate(0, 0, 'A'));
+    expect(setMode).toHaveBeenCalledWith('RACE');
+    expect(gameClient.cellUpdateCalls.map((call) => call.puzzleId)).toEqual([undefined, 'p1']);
+  });
+
+  it.each(['RACE', 'TOGETHER'] as const)('a seated player asked for proof goes home from a race only: %s', (mode) => {
+    const gameClient = makeFakeGameClient();
+    const args = makeArgs(gameClient, { initialLobby: { ...baseLobby, mode } });
+    const { result } = renderHook(() => useLobbyConnection(args));
+    act(() => gameClient.dispatch({ type: 'error', errorType: 'https://bliss.example/errors/session-secret-mismatch', title: 'Refus', status: 403 }));
+    expect(result.current.joinDeniedCase).toBe(mode === 'RACE' ? 'race-identity' : null);
+    expect(args.onJoinDenied).toHaveBeenCalledTimes(mode === 'RACE' ? 1 : 0);
+    expect(args.showToast).toHaveBeenCalledTimes(mode === 'RACE' ? 0 : 1);
   });
 
   it('flags lobbyGone and stops the retry loop on a 404 protocol error frame', () => {

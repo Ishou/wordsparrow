@@ -19,11 +19,14 @@ export type {
   Lobby,
   LobbyId,
   LobbyLifecycleState,
+  LobbyMode,
   Player,
   PlayerId,
   Position,
   PresenceEntry,
   Pseudonym,
+  Race,
+  RaceStanding,
   SessionId,
 } from './types';
 export { MAX_PLAYERS, MAX_PSEUDONYM_LENGTH, seatOf } from './types';

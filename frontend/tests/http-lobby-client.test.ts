@@ -30,6 +30,7 @@ const lobbyFixture: WireLobby = {
   game: null,
   code: 'A2B3C4',
   ownerless: false,
+  mode: 'RACE',
 };
 
 const problemBody = (status: number, detail: string, type: string): WireProblem => ({
@@ -82,6 +83,7 @@ describe('HttpLobbyClient.createLobby', () => {
       players: lobbyFixture.players,
       ownerSessionId: lobbyFixture.ownerSessionId,
       state: lobbyFixture.state,
+      mode: lobbyFixture.mode,
       gridConfig: lobbyFixture.gridConfig,
       game: lobbyFixture.game,
       code: lobbyFixture.code,

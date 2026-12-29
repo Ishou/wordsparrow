@@ -11,6 +11,7 @@ import {
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 
+import type { GamePuzzle, Race } from '@/domain/game';
 import { handlers } from '@/infrastructure/mocks/handlers';
 import {
   __resetLobbyStore,
@@ -19,6 +20,7 @@ import {
   getLobby,
   updateLobby,
 } from '@/infrastructure/mocks/handlers/lobbyStore';
+import { withRacers } from '@/infrastructure/mocks/handlers/raceStore';
 
 // Contract test for the MSW lobby WebSocket handler. Drives the
 // connect → snapshot → join → bot-joins → start → cellUpdate cycle
@@ -260,6 +262,40 @@ describe('MSW lobby WebSocket handler', () => {
     expect(echoed?.column).toBe(1);
     expect(echoed?.letter).toBe('A');
     expect(echoed?.writtenAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    socket.close();
+  });
+
+  it('plays a race: private letters, friends who finish, a win I survive, then the next race', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { lobbyId, socket, frames } = await createLobbyAndConnect();
+    const last = (type: string) => (frames as Array<{ type: string; puzzle: GamePuzzle; race: Race }>).filter((f) => f.type === type).at(-1)!;
+    const mine = () => last('raceState').race.standings[0];
+    updateLobby(lobbyId, (lobby) => withRacers(lobby, 1));
+    send(socket, { type: 'joinLobby', sessionId, pseudonym });
+    send(socket, { type: 'setMode', mode: 'RACE' });
+    send(socket, { type: 'startGame' });
+    await waitForFrame(frames, 'raceState');
+    const { puzzle } = last('gameStarted');
+    const write = (row: number, column: number, letter: string, puzzleId = puzzle.id) => send(socket, { type: 'cellUpdate', row, column, letter, puzzleId });
+    write(1, 1, 'Z', 'former');
+    [...'DEMO'].forEach((letter, i) => write(0, i + 1, letter));
+    await vi.waitFor(() => expect(mine()).toMatchObject({ playerId: account.userId, percent: 17 }));
+
+    const second = await connect(lobbyId);
+    expect(second.frames[0]).toMatchObject({ mode: 'RACE', game: { entries: [], lockedPositions: [] } });
+    send(second.socket, { type: 'joinLobby', sessionId, pseudonym });
+    await vi.waitFor(() => expect(second.frames.at(-1)).toMatchObject({ game: { entries: { length: 4 }, lockedPositions: { length: 4 } } }));
+    second.socket.close();
+
+    await vi.advanceTimersByTimeAsync(210_000);
+    expect(last('raceState').race).toMatchObject({ nextStartAt: null, standings: [{ rank: null }, { rank: 1 }, { rank: 2 }] });
+    for (const { kind, position } of puzzle.cells) if (kind === 'letter') write(position.row, position.column, 'A');
+    await waitForFrame(frames, 'gameSolved');
+    await vi.waitFor(() => expect(mine()).toMatchObject({ percent: 100, rank: 3, playing: false }));
+
+    await vi.advanceTimersByTimeAsync(12_500);
+    expect(last('gameStarted').puzzle.id).not.toBe(puzzle.id);
+    expect(mine()).toMatchObject({ percent: 0, rank: null });
     socket.close();
   });
 });

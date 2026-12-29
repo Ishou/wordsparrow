@@ -17,7 +17,7 @@ import type {
   GameEvent,
   Unsubscribe,
 } from '@/application/game';
-import type { GridConfig, Letter, Pseudonym, SessionId } from '@/domain/game';
+import type { GridConfig, Letter, LobbyMode, Pseudonym, SessionId } from '@/domain/game';
 
 // Structural subset of the global `WebSocket`. The `this`-less event-handler
 // signatures keep both the DOM `WebSocket` and any test mock assignable.
@@ -45,7 +45,7 @@ const SERVER_EVENT_TYPES = new Set<GameEvent['type']>([
   'lobbyState', 'playerJoined', 'playerLeft', 'playerRenamed',
   'ownershipChanged', 'gameStarted', 'cellUpdated', 'presenceUpdated',
   'typing', 'idle', 'connectionLost', 'cursorBumped',
-  'wordLocked', 'wordRejected', 'gameSolved', 'error',
+  'wordLocked', 'wordRejected', 'gameSolved', 'raceState', 'error',
 ]);
 
 // Outbound `cellFocus` debounce window. ADR-0018 §"Presence" pins the
@@ -215,10 +215,12 @@ export function createWebSocketGameClient(
       sendFrame({ type: 'setGridConfig', width: config.width, height: config.height });
     },
 
+    setMode(mode) { sendFrame({ type: 'setMode', mode }); },
+
     startGame() { sendFrame({ type: 'startGame' }); },
 
-    cellUpdate(row, column, letter: Letter | null) {
-      sendFrame({ type: 'cellUpdate', row, column, letter });
+    cellUpdate(row, column, letter: Letter | null, puzzleId?: string) {
+      sendFrame({ type: 'cellUpdate', row, column, letter, ...(puzzleId != null ? { puzzleId } : {}) });
     },
 
     cellFocus(row, column, direction) {
@@ -305,12 +307,14 @@ interface SetGridConfigFrame {
   readonly width: number;
   readonly height: number;
 }
+interface SetModeFrame { readonly type: 'setMode'; readonly mode: LobbyMode; }
 interface StartGameFrame { readonly type: 'startGame'; }
 interface CellUpdateFrame {
   readonly type: 'cellUpdate';
   readonly row: number;
   readonly column: number;
   readonly letter: Letter | null;
+  readonly puzzleId?: string;
 }
 interface CellFocusFrame {
   readonly type: 'cellFocus';
@@ -324,6 +328,6 @@ interface RematchFrame { readonly type: 'rematch'; }
 interface ReturnToSalonFrame { readonly type: 'returnToSalon'; }
 
 type ClientToServerFrame =
-  | JoinLobbyFrame | RenameSelfFrame | SetGridConfigFrame
+  | JoinLobbyFrame | RenameSelfFrame | SetGridConfigFrame | SetModeFrame
   | StartGameFrame | CellUpdateFrame | CellFocusFrame | LeaveLobbyFrame
   | RotateCodeFrame | RematchFrame | ReturnToSalonFrame;
