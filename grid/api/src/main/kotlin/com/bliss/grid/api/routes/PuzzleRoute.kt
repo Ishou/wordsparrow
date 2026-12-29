@@ -1,5 +1,6 @@
 package com.bliss.grid.api.routes
 
+import com.bliss.grid.api.dto.AuthoredEntryErrorDto
 import com.bliss.grid.api.dto.AuthoredPuzzleInfoDto
 import com.bliss.grid.api.dto.CustomPuzzleSettingsDto
 import com.bliss.grid.api.dto.DifficultyDto
@@ -952,6 +953,8 @@ internal suspend fun io.ktor.server.application.ApplicationCall.respondProblem(
     type: String,
     detail: String?,
     secondsUntilNextVerify: Int? = null,
+    errors: List<AuthoredEntryErrorDto>? = null,
+    leftOutEntryIndexes: List<Int>? = null,
 ) {
     val problem =
         ProblemDetails(
@@ -961,6 +964,8 @@ internal suspend fun io.ktor.server.application.ApplicationCall.respondProblem(
             detail = detail,
             instance = request.local.uri,
             secondsUntilNextVerify = secondsUntilNextVerify,
+            errors = errors,
+            leftOutEntryIndexes = leftOutEntryIndexes,
         )
     respondText(
         text = Json.encodeToString(ProblemDetails.serializer(), problem),

@@ -5,6 +5,18 @@ import kotlinx.serialization.json.JsonElement
 
 /** Wire shapes for grids made from a player's own words (ADR-0132). */
 @Serializable
+data class CreateAuthoredPuzzleRequest(
+    val entries: List<AuthorEntryDto>,
+)
+
+@Serializable
+data class AuthoredEntryErrorDto(
+    val reason: String,
+    val entryIndex: Int? = null,
+    val firstEntryIndex: Int? = null,
+)
+
+@Serializable
 data class ListAuthoredPuzzlesResponseDto(
     val items: List<AuthoredPuzzleSummaryDto>,
     val nextCursor: JsonElement,

@@ -47,16 +47,7 @@ fun Route.customPuzzles(
     mapper: GridToPuzzleMapper = GridToPuzzleMapper(),
 ) {
     post("/v1/puzzles/custom") {
-        val caller = call.requireSession(cookieVerifier) ?: return@post
-        if (GENERATE_CAPABILITY !in caller.capabilities) {
-            call.respondProblem(
-                status = HttpStatusCode.Forbidden,
-                title = "Abonnement requis",
-                type = CAPABILITY_REQUIRED_TYPE,
-                detail = "Les grilles sur mesure sont réservées aux abonnés.",
-            )
-            return@post
-        }
+        val caller = call.requireSubscriber(cookieVerifier) ?: return@post
         val body = call.receiveOrProblem<CreateCustomPuzzleRequest>() ?: return@post
         val allowed = PUZZLE_MIN_DIMENSION..PUZZLE_MAX_DIMENSION
         if (body.width !in allowed || body.height !in allowed) {
@@ -88,13 +79,7 @@ fun Route.customPuzzles(
                         custom = CustomPuzzleSettingsDto(outcome.custom.confirmWords),
                     ),
                 )
-            CreateCustomPuzzleOutcome.AlreadyGenerating ->
-                call.respondProblem(
-                    status = HttpStatusCode.TooManyRequests,
-                    title = "Génération déjà en cours",
-                    type = GENERATION_IN_PROGRESS_TYPE,
-                    detail = "Une grille est déjà en cours de génération pour ce compte.",
-                )
+            CreateCustomPuzzleOutcome.AlreadyGenerating -> call.respondAlreadyGenerating()
             CreateCustomPuzzleOutcome.ServerBusy -> call.respondGenerationBusy()
             CreateCustomPuzzleOutcome.GenerationFailed ->
                 call.respondProblem(
@@ -178,7 +163,27 @@ internal suspend fun ApplicationCall.respondGenerationBusy() {
     )
 }
 
-private suspend fun ApplicationCall.respondAuthRequired() =
+internal suspend fun ApplicationCall.requireSubscriber(verifier: CookieVerifier): WhoAmI? {
+    val caller = requireSession(verifier) ?: return null
+    if (GENERATE_CAPABILITY in caller.capabilities) return caller
+    respondProblem(
+        status = HttpStatusCode.Forbidden,
+        title = "Abonnement requis",
+        type = CAPABILITY_REQUIRED_TYPE,
+        detail = "Les grilles sur mesure sont réservées aux abonnés.",
+    )
+    return null
+}
+
+internal suspend fun ApplicationCall.respondAlreadyGenerating() =
+    respondProblem(
+        status = HttpStatusCode.TooManyRequests,
+        title = "Génération déjà en cours",
+        type = GENERATION_IN_PROGRESS_TYPE,
+        detail = "Une grille est déjà en cours de génération pour ce compte.",
+    )
+
+internal suspend fun ApplicationCall.respondAuthRequired() =
     respondProblem(
         status = HttpStatusCode.Unauthorized,
         title = "Authentification requise",

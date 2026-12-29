@@ -10,9 +10,11 @@ import com.bliss.grid.application.auth.WhoAmI
 import com.bliss.grid.application.puzzle.AuthoredEntry
 import com.bliss.grid.application.puzzle.AuthoredPuzzle
 import com.bliss.grid.application.puzzle.CheckCustomWordUseCase
+import com.bliss.grid.application.puzzle.CreateAuthoredPuzzleUseCase
 import com.bliss.grid.application.puzzle.CreateCustomPuzzleUseCase
 import com.bliss.grid.application.puzzle.FindPuzzleUseCase
 import com.bliss.grid.application.puzzle.GeneratePuzzleUseCase
+import com.bliss.grid.application.puzzle.GenerationSlots
 import com.bliss.grid.application.puzzle.LoadOrGeneratePuzzleUseCase
 import com.bliss.grid.application.puzzle.ResolveWordUseCase
 import com.bliss.grid.application.puzzle.RevealCellHintUseCase
@@ -115,7 +117,11 @@ class AuthoredPuzzleRouteTest {
                     findPuzzle = find,
                     wordValidateServiceToken = SERVICE_TOKEN,
                 )
-                authoredPuzzles(authored, verifier)
+                authoredPuzzles(
+                    CreateAuthoredPuzzleUseCase({ error("not here") }, authored, coordinator, GenerationSlots(), newId = UUID::randomUUID),
+                    authored,
+                    verifier,
+                )
                 customPuzzles(
                     CreateCustomPuzzleUseCase(generator, custom, coordinator, UUID::randomUUID),
                     CheckCustomWordUseCase(custom, validateWord),
