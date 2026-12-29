@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { answerWith, GUEST } from './lib/api';
+import { answerWith, GUEST, signedIn } from './lib/api';
+import { EXAMPLE } from './lib/authored';
 import { openGrid, PHONE, settled, tapCell, wordStart } from './lib/play';
 
 const sheetOf = (page: Page) => page.getByRole('dialog');
@@ -189,4 +190,22 @@ test('with reduced motion it is there at once, and gone at once', async ({ page 
   expect(await durations()).toMatch(/^(1ms|0\.001s)$/);
   await page.keyboard.press('Escape');
   await expect(sheetOf(page)).toBeHidden();
+});
+
+test('a question takes the focus, keeps it, and gives it back', async ({ page }) => {
+  await answerWith(page, signedIn({ capabilities: ['grilles:all', 'grilles:generate'] }));
+  await page.goto(`/mes-grilles/${EXAMPLE}`);
+  await settled(page);
+  const remove = page.getByRole('button', { name: 'Supprimer', exact: true });
+  await remove.click();
+  const question = page.getByRole('alertdialog');
+  await expect(question).toBeFocused();
+  await expect(page.locator('#root')).toHaveAttribute('aria-hidden', 'true');
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press('Tab');
+    expect(await question.evaluate((sheet) => sheet.contains(document.activeElement))).toBe(true);
+  }
+  await page.keyboard.press('Escape');
+  await expect(question).toBeHidden();
+  await expect(remove).toBeFocused();
 });
