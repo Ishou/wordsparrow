@@ -60,7 +60,7 @@ class BeginOidcLoginUseCase(
                 "response_type" to "code",
                 "client_id" to config.clientId,
                 "redirect_uri" to config.redirectUri,
-                // `openid email` (ADR-0082, supersedes ADR-0045): verified email backs invoicing; Apple returns it in the id_token or the first-sign-in "user" field.
+                // `openid email` (ADR-0082, supersedes ADR-0045): a verified email backs invoicing; it is read from the signed id_token only.
                 "scope" to "openid email",
                 "state" to attempt.state.value,
                 "code_challenge" to attempt.pkceVerifier.challenge(),

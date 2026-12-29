@@ -248,9 +248,9 @@ class AppleCallbackRouteTest {
             val session = cookies.firstOrNull { it.name == SessionCookies.NAME }
             assertThat(session).isNotNull()
             assertThat(session!!.value).isEqualTo(newSessionId.toString())
-            // Apple's first-sign-in `user` field email is captured when the id_token omits it (ADR-0082).
             val created = runBlocking { fx.users.findById(UserId(newUserId)) }
-            assertThat(created?.email).isEqualTo("x@y.example")
+            assertThat(created).isNotNull()
+            assertThat(created!!.email, name = "only the signed token gives an email").isNull()
         }
 
     @Test
@@ -265,6 +265,7 @@ class AppleCallbackRouteTest {
                         displayName = DisplayName.of("Joueur"),
                         createdAt = now.minusSeconds(60),
                         lastSeenAt = now.minusSeconds(60),
+                        email = "old@y.example",
                     ),
                 )
             }
@@ -286,6 +287,7 @@ class AppleCallbackRouteTest {
                         Parameters.build {
                             append("code", "auth-code")
                             append("state", state.value)
+                            append("user", """{"email":"x@y.example"}""")
                         },
                 )
             assertThat(response.status).isEqualTo(HttpStatusCode.Found)
@@ -295,6 +297,7 @@ class AppleCallbackRouteTest {
             val linked = runBlocking { userProviders.findByProviderAndSubject(Provider.APPLE, Subject.of("apple-sub-1")) }
             assertThat(linked).isNotNull()
             assertThat(linked!!.userId).isEqualTo(existingUserId)
+            assertThat(runBlocking { users.findById(existingUserId) }?.email).isEqualTo("old@y.example")
         }
 
     @Test

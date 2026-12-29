@@ -226,6 +226,40 @@ class CompleteProviderLinkUseCaseTest {
         }
 
     @Test
+    fun `linking without an email keeps the stored one`() =
+        runTest {
+            val attempts = InMemoryAuthAttemptRepository()
+            attempts.create(linkAttempt())
+            val users =
+                InMemoryUserRepository().apply {
+                    create(
+                        User(
+                            id = linkUserId,
+                            displayName = DisplayName.of("Existing"),
+                            createdAt = now.minusSeconds(86_400),
+                            lastSeenAt = now.minusSeconds(86_400),
+                            email = "old@example.com",
+                        ),
+                    )
+                }
+            val verifier =
+                OidcVerifier { _, provider: OidcProvider ->
+                    OidcIdToken(
+                        subject = Subject.of("google-sub-link-1"),
+                        issuer = provider.issuer,
+                        audience = provider.audience,
+                        issuedAt = now.minusSeconds(10),
+                        expiresAt = now.plusSeconds(3600),
+                        nonce = null,
+                        email = null,
+                    )
+                }
+            val (sut, bundle) = newCase(attempts = attempts, users = users, verifier = verifier)
+            sut.execute(CompleteProviderLinkCommand(state.value, "code-1"))
+            assertThat(bundle.users.findById(linkUserId)!!.email).isEqualTo("old@example.com")
+        }
+
+    @Test
     fun `subject already linked to a different user throws LinkConflict`() =
         runTest {
             val attempts = InMemoryAuthAttemptRepository()
