@@ -537,7 +537,7 @@ export const fr = {
   'v2.abonnement.cta.confirm': 'Confirmer et payer',
   'v2.abonnement.cta.subscribe': "S’abonner",
   'v2.abonnement.confirm.modify': 'Modifier',
-  'v2.abonnement.reassure': 'Prix TTC. Paiement sécurisé, sans engagement, résiliable à tout moment.',
+  'v2.abonnement.reassure': 'Paiement sécurisé, sans engagement, résiliable à tout moment.',
   'v2.abonnement.unavailable': "L’abonnement n’est pas disponible pour le moment.",
   'v2.abonnement.section.title': 'Ton abonnement',
   'v2.abonnement.loading': 'Chargement de ton abonnement…',
@@ -583,9 +583,9 @@ export const fr = {
   'v2.abonnement.sheet.grid.text':
     "Abonne-toi pour jouer toutes les grilles et tout l’historique. La grille du jour et les 7 derniers jours restent gratuits.",
   'v2.abonnement.sheet.generate.text':
-    'De nouvelles grilles quand tu veux, à ta taille, avec les mots validés en direct ou à la fin. Avec l’abonnement, dès 2 € TTC par mois.',
+    'De nouvelles grilles quand tu veux, à ta taille, avec les mots validés en direct ou à la fin. Avec l’abonnement, dès 2 € par mois.',
   'v2.abonnement.sheet.authored.text':
-    'Des grilles avec tes mots, à envoyer par lien. Avec l’abonnement, dès 2 € TTC par mois.',
+    'Des grilles avec tes mots, à envoyer par lien. Avec l’abonnement, dès 2 € par mois.',
   'v2.abonnement.sheet.cta': "Voir l’abonnement",
   'v2.abonnement.succes.title': 'Te voilà abonné·e !',
   'v2.abonnement.succes.body': 'Toutes les grilles sont à toi, et tu peux en générer de nouvelles quand tu veux.',

@@ -122,7 +122,7 @@ describe('AbonnementOffer', () => {
     expect(screen.getByText('2 €')).toBeInTheDocument();
     expect(screen.getByText('20 €')).toBeInTheDocument();
     expect(
-      screen.getByText(/Prix TTC. Paiement sécurisé, sans engagement, résiliable à tout moment/),
+      screen.getByText('Paiement sécurisé, sans engagement, résiliable à tout moment.'),
     ).toBeInTheDocument();
   });
 
