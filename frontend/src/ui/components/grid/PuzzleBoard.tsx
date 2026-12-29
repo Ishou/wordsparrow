@@ -169,11 +169,12 @@ const LetterSlot = memo(function LetterSlot({
   );
 });
 
-const ClueSlot = memo(function ClueSlot({ row, col, clues, currentArrow, solved, textHidden, on }: {
+const ClueSlot = memo(function ClueSlot({ row, col, clues, currentArrow, stoppedOn, solved, textHidden, on }: {
   readonly row: number;
   readonly col: number;
   readonly clues: readonly DefinitionClue[];
   readonly currentArrow: ArrowDirection | null;
+  readonly stoppedOn?: boolean;
   readonly solved?: boolean;
   readonly textHidden: boolean;
   readonly on: CellEvents;
@@ -184,6 +185,7 @@ const ClueSlot = memo(function ClueSlot({ row, col, clues, currentArrow, solved,
       clues={sorted.map((c) => c.text)}
       compoundClues={sorted.map((c) => (c.separators?.length ?? 0) > 0)}
       activeClue={currentArrow === null ? undefined : sorted.findIndex((c) => c.arrow === currentArrow)}
+      inHand={stoppedOn}
       validated={solved}
       textHidden={textHidden}
       onClick={() => on.define({ row, col })}
@@ -487,6 +489,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
             if (cell?.kind === 'definition') {
               return (
                 <ClueSlot
+                  stoppedOn={nav.highlightFor({ row, col }).stoppedOn}
                   key={i}
                   row={row}
                   col={col}
