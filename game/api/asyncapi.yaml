@@ -61,7 +61,7 @@ info:
       - `lobbyState.game` carries the recipient's own `entries` and
         `lockedPositions`, both empty before `joinLobby`;
       - positions in `presenceUpdated` and `game.presence` are always `null`;
-      - `joinLobby` and `cellUpdate` need proof of identity: the account's
+      - `joinLobby`, `cellUpdate` and `giveUp` need proof of identity: the account's
         cookie or `sessionSecret`, else `session-secret-mismatch`;
       - `raceState` follows the frame of the event: `gameStarted` then
         `raceState`, `gameSolved` then `raceState`. A rank in it means that
@@ -124,6 +124,7 @@ channels:
           - { $ref: '#/components/messages/RotateCode' }
           - { $ref: '#/components/messages/Rematch' }
           - { $ref: '#/components/messages/ReturnToSalon' }
+          - { $ref: '#/components/messages/GiveUp' }
     subscribe:
       operationId: serverToClient
       summary: Frames broadcast by the server to subscribed players.
@@ -165,8 +166,9 @@ components:
     CellFocus:      { name: cellFocus,      title: Client cell focus,                  summary: Player moved (or cleared) their cursor.,                                                           payload: { $ref: '#/components/schemas/CellFocusPayload' },     description: Pure presence signal; lets peers render the sender's cursor + active word. Carries zero domain meaning. Clients SHOULD throttle to ~5 Hz (200 ms debounce). }
     LeaveLobby:     { name: leaveLobby,     title: Leave lobby,                        summary: Voluntary disconnect; frees the slot immediately.,                                                 payload: { $ref: '#/components/schemas/LeaveLobbyPayload' } }
     RotateCode:     { name: rotateCode,     title: Rotate join code (owner only),      summary: Owner mints a fresh join code in place; old code stops admitting new joiners.,                     payload: { $ref: '#/components/schemas/RotateCodePayload' },    description: "ADR-0029. Owner-only. Server replies with a refreshed `lobbyState` snapshot whose `code` field carries the new value, and rejects with `not-owner` (403) when sent by anyone else. Already-joined sessions stay joined across rotation; only the join authority changes." }
-    Rematch:        { name: rematch,        title: Rematch (owner only),               summary: Owner starts a fresh game in the same lobby from COMPLETED.,                                        payload: { $ref: '#/components/schemas/RematchPayload' },       description: "ADR-0113. Owner-only, COMPLETED-only. Reuses gridConfig; server broadcasts gameStarted. Rejected with not-owner/invalid-state." }
-    ReturnToSalon:  { name: returnToSalon,  title: Return to salon (owner only),       summary: Owner returns a COMPLETED lobby to WAITING to pick a new grid.,                                     payload: { $ref: '#/components/schemas/ReturnToSalonPayload' }, description: "ADR-0113. Owner-only, COMPLETED-only. Clears the game; server broadcasts a lobbyState snapshot." }
+    Rematch:        { name: rematch,        title: Rematch (owner only),               summary: Owner starts a fresh game in the same lobby from COMPLETED or during a race.,                                        payload: { $ref: '#/components/schemas/RematchPayload' },       description: "ADR-0113. Owner-only, COMPLETED-only except in a race (ADR-0133). Reuses gridConfig; server broadcasts gameStarted. Rejected with not-owner/invalid-state." }
+    ReturnToSalon:  { name: returnToSalon,  title: Return to salon (owner only),       summary: Owner returns a COMPLETED lobby or a race to WAITING.,                                     payload: { $ref: '#/components/schemas/ReturnToSalonPayload' }, description: "ADR-0113. Owner-only, COMPLETED-only except in a race (ADR-0133). Clears the game; server broadcasts a lobbyState snapshot." }
+    GiveUp:         { name: giveUp,         title: Give up a race,                     summary: A racer stops their own race; final until the next one.,                                           payload: { $ref: '#/components/schemas/GiveUpPayload' },         description: "ADR-0133. Races only. Server broadcasts `raceState`. Rejected with `session-secret-mismatch` without proof of identity, or `invalid-state` without a grid in the current race; dropped once finished or given up." }
     LobbyState:     { name: lobbyState,     title: Lobby snapshot,                     summary: Full lobby state; fires on join and on reconnect.,                                                 payload: { $ref: '#/components/schemas/LobbyStatePayload' } }
     PlayerJoined:   { name: playerJoined,   title: Player joined,                                                                                                                                  payload: { $ref: '#/components/schemas/PlayerJoinedPayload' } }
     PlayerLeft:     { name: playerLeft,     title: Player left,                                                                                                                                    payload: { $ref: '#/components/schemas/PlayerLeftPayload' } }
@@ -182,7 +184,7 @@ components:
     WordLocked:     { name: wordLocked,     title: Word validated and locked,          summary: Server-authoritative lock for cells whose containing word was just completed correctly., payload: { $ref: '#/components/schemas/WordLockedPayload' },      description: "Emitted when the last letter of a word is filled and every cell in that word matches the canonical solution. Locked positions are server-enforced — subsequent `cellUpdate` frames targeting any of them are silently ignored (no `cellUpdated` rebroadcast). Locks are monotonically additive within a game session and are surfaced on snapshot via `lobbyState.game.lockedPositions`. Incorrect completions emit no event (intentional: wrong answers are indistinguishable from in-progress ones)." }
     WordRejected:   { name: wordRejected,   title: Word completed but incorrect,       summary: Server-authoritative signal that a just-completed word does not match the solution., payload: { $ref: '#/components/schemas/WordRejectedPayload' },  description: "Mirror of `wordLocked` for the negative verdict (ADR-0085). Emitted when the last letter of a word is filled and the word does NOT match the canonical solution, so clients can render immediate wrong-answer feedback (a shake) synchronously — the same round-trip that `wordLocked` uses for the positive case, replacing the client-side timeout guess. Ephemeral: it changes no lobby state and is NOT surfaced on `lobbyState`. Carries only the positions the player just filled (never a letter or the solution); it leaks nothing beyond what filled-but-not-locked already implies. Supersedes ADR-0076 §9's 'no wrong-word event' for the co-op path only." }
     GameSolved:     { name: gameSolved,     title: Game solved,                        summary: All cells match the canonical solution; lobby is COMPLETED.,                                       payload: { $ref: '#/components/schemas/GameSolvedPayload' } }
-    RaceState:      { name: raceState,      title: Race standings,                     summary: Where every racer is and when the next race starts.,                                               payload: { $ref: '#/components/schemas/RaceStatePayload' },     description: "ADR-0133. Races only; broadcast to everybody and replaced whole each time: at the start, when a percentage, a rank or a presence changes, when the countdown starts or stops, and after a rename, a sign-in, a sign-out, a departure or an erasure. Always after the frame of the event itself. Carries no letter and no position." }
+    RaceState:      { name: raceState,      title: Race standings,                     summary: Where every racer is and when the next race starts.,                                               payload: { $ref: '#/components/schemas/RaceStatePayload' },     description: "ADR-0133. Races only; broadcast to everybody and replaced whole each time: at the start, when a percentage, a rank or a presence changes, when someone gives up, when the countdown starts or stops, and after a rename, a sign-in, a sign-out, a departure or an erasure. Always after the frame of the event itself. Carries no letter and no position." }
     Error:          { name: error,          title: Error frame,                        summary: RFC 7807 problem document for a rejected client frame.,                                            payload: { $ref: '#/components/schemas/ErrorPayload' },         description: Mirrors the REST error envelope. Closing the socket is at the server's discretion. }
 
   schemas:
@@ -471,7 +473,9 @@ components:
       required: [standings, nextStartAt]
       description: |
         What everybody may know of a race (ADR-0133 §3). A `rank` in the
-        standings means that the race is won.
+        standings means that the race is won, and it stays won if the winner's
+        data is erased. No winner: the lobby is still `IN_PROGRESS`, and nobody
+        is `playing`.
       properties:
         standings:
           type: array
@@ -484,7 +488,7 @@ components:
             entry either for a player who arrived after the win, who waits for
             the next race, nor for one who has not proved who they are (ADR-0133
             §7). Never more than 8.
-        nextStartAt: { $ref: '#/components/schemas/Instant', nullable: true, description: 'When the next race starts by itself: 10 s after the race is won and nobody present is still playing, if two present players have proved who they are. `null` when no countdown is running; then the owner starts.' }
+        nextStartAt: { $ref: '#/components/schemas/Instant', nullable: true, description: 'When the next race starts by itself: 10 s after nobody present is still playing, won or not, if two present players have proved who they are. `null` when no countdown is running; then the owner starts.' }
     RaceStanding:
       type: object
       required: [playerId, pseudonym, seat, percent, rank, finishedAt, playing]
@@ -498,7 +502,8 @@ components:
         percent:    { type: integer, minimum: 0, maximum: 100, description: 'Locked letters over letters of the grid, rounded down. Right words only: a full but wrong grid is below 100.', example: 42 }
         rank:       { type: integer, minimum: 1, nullable: true, description: 'Order of finish, 1 for the winner; no ties. `null` until this racer finishes. A rank never changes, even when a player ahead disappears from the standings.' }
         finishedAt: { $ref: '#/components/schemas/Instant', nullable: true, description: Server time of the finish. `null` until this racer finishes. }
-        playing:    { type: boolean, description: True while this racer has not finished and is present. The owner who starts again ends their race. }
+        playing:    { type: boolean, description: 'True while this racer has not finished, has not given up and is present. The owner who starts again ends their race.' }
+        gaveUp:     { type: boolean, description: 'True once this racer has given up, until the next race. Absent means false.' }
     # ----- Client → server payloads -----
     JoinLobbyPayload:
       type: object
@@ -562,7 +567,7 @@ components:
         row:    { type: integer, minimum: 0 }
         column: { type: integer, minimum: 0 }
         letter: { $ref: '#/components/schemas/Letter' }
-        puzzleId: { type: string, format: uuid, description: 'The puzzle this letter is meant for; sent in a race (ADR-0133). Without it, the letter goes to the current grid. The server silently drops a letter meant for another puzzle than the current one, such as one typed before the owner started again.' }
+        puzzleId: { type: string, format: uuid, description: 'The puzzle this letter is meant for; sent in a race (ADR-0133). Without it, the letter goes to the current grid. The server silently drops a letter meant for another puzzle than the current one, such as one typed before the owner started again. In a race, it also drops one sent after `giveUp`.' }
       example: { type: cellUpdate, row: 0, column: 3, letter: P }
     CellFocusPayload:
       type: object
@@ -603,11 +608,12 @@ components:
       description: |
         ADR-0113. Owner-only, COMPLETED-only. Starts a fresh game in the same
         lobby reusing the current gridConfig; server broadcasts `gameStarted`.
-        Rejected with `not-owner` (403) or `invalid-state`. In a race, allowed as
-        soon as someone has won: it ends the race of those still `playing`, and
-        needs two present players who have proved who they are (ADR-0133).
+        Rejected with `not-owner` (403) or `invalid-state`. In a race, allowed at
+        any time: it ends the race of those still `playing`, and needs two
+        present players who have proved who they are (ADR-0133).
       properties:
         type: { type: string, enum: [rematch] }
+        puzzleId: { $ref: '#/components/schemas/EndedPuzzleId' }
       example: { type: rematch }
     ReturnToSalonPayload:
       type: object
@@ -616,11 +622,27 @@ components:
         ADR-0113. Owner-only, COMPLETED-only. Returns the lobby to WAITING
         (clears the game, keeps players/code/gridConfig); server broadcasts a
         refreshed `lobbyState`. Rejected with `not-owner` (403) or `invalid-state`.
-        In a race, allowed as soon as someone has won: it ends the race of those
-        still `playing` (ADR-0133).
+        In a race, allowed at any time: it ends the race of those still
+        `playing` (ADR-0133).
       properties:
         type: { type: string, enum: [returnToSalon] }
+        puzzleId: { $ref: '#/components/schemas/EndedPuzzleId' }
       example: { type: returnToSalon }
+    EndedPuzzleId:
+      type: string
+      format: uuid
+      description: |
+        The puzzle of the race to end. Races only, and required there until
+        someone has won. Rejected with `invalid-state` when missing then, or when
+        it is not the current one, so that a second click never ends the race
+        that has just begun (ADR-0133).
+    GiveUpPayload:
+      type: object
+      required: [type, puzzleId]
+      properties:
+        type: { type: string, enum: [giveUp] }
+        puzzleId: { type: string, format: uuid, description: 'The puzzle to give up. The server silently drops it when it is not the current one.' }
+      example: { type: giveUp, puzzleId: 0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6c }
 
     # ----- Server → client payloads -----
     LobbyStatePayload:

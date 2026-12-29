@@ -627,7 +627,9 @@ export interface components {
         };
         /**
          * @description What everybody may know of a race (ADR-0133 §3). A `rank` in the
-         *     standings means that the race is won.
+         *     standings means that the race is won, and it stays won if the winner's
+         *     data is erased. No winner: the lobby is still `IN_PROGRESS`, and nobody
+         *     is `playing`.
          *     Mirrors `Race` in `game/api/asyncapi.yaml`; keep in sync.
          */
         Race: {
@@ -640,7 +642,7 @@ export interface components {
              *     §7). Never more than 8.
              */
             standings: components["schemas"]["RaceStanding"][];
-            /** @description When the next race starts by itself: 10 s after the race is won and nobody present is still playing, if two present players have proved who they are. `null` when no countdown is running; then the owner starts. */
+            /** @description When the next race starts by itself: 10 s after nobody present is still playing, won or not, if two present players have proved who they are. `null` when no countdown is running; then the owner starts. */
             nextStartAt: components["schemas"]["Instant"] | null;
         };
         /**
@@ -661,8 +663,10 @@ export interface components {
             rank: number | null;
             /** @description Server time of the finish. `null` until this racer finishes. */
             finishedAt: components["schemas"]["Instant"] | null;
-            /** @description True while this racer has not finished and is present. The owner who starts again ends their race. */
+            /** @description True while this racer has not finished, has not given up and is present. The owner who starts again ends their race. */
             playing: boolean;
+            /** @description True once this racer has given up, until the next race. Absent means false. */
+            gaveUp?: boolean;
         };
         /**
          * @description A single placed letter in the canonical entries list. Used by
@@ -823,8 +827,9 @@ export interface components {
             owned?: boolean;
             /**
              * @description Races only (ADR-0133 §6): true when the caller has a grid of the
-             *     current race that they have not finished, even if `state` is already
-             *     `COMPLETED` because someone has won. Absent outside a race.
+             *     current race that they have neither finished nor given up, even if
+             *     `state` is already `COMPLETED` because someone has won. Absent outside
+             *     a race.
              * @example true
              */
             stillToFinish?: boolean;

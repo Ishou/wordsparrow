@@ -1114,7 +1114,9 @@ components:
       required: [standings, nextStartAt]
       description: |
         What everybody may know of a race (ADR-0133 §3). A `rank` in the
-        standings means that the race is won.
+        standings means that the race is won, and it stays won if the winner's
+        data is erased. No winner: the lobby is still `IN_PROGRESS`, and nobody
+        is `playing`.
         Mirrors `Race` in `game/api/asyncapi.yaml`; keep in sync.
       properties:
         standings:
@@ -1129,7 +1131,7 @@ components:
             entry either for a player who arrived after the win, who waits for
             the next race, nor for one who has not proved who they are (ADR-0133
             §7). Never more than 8.
-        nextStartAt: { allOf: [{ $ref: '#/components/schemas/Instant' }], nullable: true, description: 'When the next race starts by itself: 10 s after the race is won and nobody present is still playing, if two present players have proved who they are. `null` when no countdown is running; then the owner starts.' }
+        nextStartAt: { allOf: [{ $ref: '#/components/schemas/Instant' }], nullable: true, description: 'When the next race starts by itself: 10 s after nobody present is still playing, won or not, if two present players have proved who they are. `null` when no countdown is running; then the owner starts.' }
 
     RaceStanding:
       type: object
@@ -1144,7 +1146,8 @@ components:
         percent:    { type: integer, minimum: 0, maximum: 100, description: 'Locked letters over letters of the grid, rounded down. Right words only: a full but wrong grid is below 100.', example: 42 }
         rank:       { type: integer, minimum: 1, nullable: true, description: 'Order of finish, 1 for the winner; no ties. `null` until this racer finishes. A rank never changes, even when a player ahead disappears from the standings.' }
         finishedAt: { allOf: [{ $ref: '#/components/schemas/Instant' }], nullable: true, description: Server time of the finish. `null` until this racer finishes. }
-        playing:    { type: boolean, description: True while this racer has not finished and is present. The owner who starts again ends their race. }
+        playing:    { type: boolean, description: 'True while this racer has not finished, has not given up and is present. The owner who starts again ends their race.' }
+        gaveUp:     { type: boolean, description: 'True once this racer has given up, until the next race. Absent means false.' }
 
     CellEntry:
       type: object
@@ -1369,8 +1372,9 @@ components:
           type: boolean
           description: |
             Races only (ADR-0133 §6): true when the caller has a grid of the
-            current race that they have not finished, even if `state` is already
-            `COMPLETED` because someone has won. Absent outside a race.
+            current race that they have neither finished nor given up, even if
+            `state` is already `COMPLETED` because someone has won. Absent outside
+            a race.
           example: true
 
     LobbySummaryPlayer:
