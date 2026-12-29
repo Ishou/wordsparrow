@@ -21,6 +21,7 @@ import { useGridSounds } from '@/ui/play/useGridSounds';
 import { clueCard } from '@/ui/play/clueCardModel';
 import { clueOnShow } from '@/ui/play/clueOnShow';
 import { foundBy } from '@/ui/play/foundBy';
+import { messageInfo } from '@/ui/play/messageStyles';
 import { PlayLayout } from '@/ui/play/PlayLayout';
 import { playingWith } from '@/ui/grids/gamesModel';
 import { percent } from '@/ui/home/homeModel';
@@ -66,6 +67,8 @@ export interface LiveCoopScreenProps {
   readonly ownerless?: boolean;
   // ADR-0098 §6: claim ownership of a now-ownerless game.
   readonly onClaim?: () => Promise<void>;
+  /** Announced by its owner; shown where a message hides neither the keys nor the grid. */
+  readonly connectionNotice?: 'lost' | 'restored' | null;
   readonly soundPlayer?: SoundPlayer;
   readonly soundStore?: SoundStore;
   readonly skipFilledStore?: SkipFilledStore;
@@ -91,6 +94,7 @@ export function LiveCoopScreen({
   onInvite,
   ownerless = false,
   onClaim,
+  connectionNotice = null,
   soundPlayer,
   soundStore,
   skipFilledStore,
@@ -298,6 +302,7 @@ export function LiveCoopScreen({
           scoresByPlayerId={scoresByPlayerId}
         />
       }
+      messages={connectionNotice && !isCompleted ? <p className={messageInfo} data-testid="connection-notice">{t(connectionNotice === 'lost' ? 'play.connection.lost' : 'lobby.toast.reconnected')}</p> : null}
       keys={isCompleted ? undefined : { onLetter: typeLetter, onBackspace: () => nav.eraseLetter() }}
       over={
         onClaim && isOwnerless ? (

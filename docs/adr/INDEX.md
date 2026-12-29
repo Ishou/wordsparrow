@@ -372,6 +372,7 @@ ADR-0129  frontend/src/ui/i18n/messages.fr.ts             Words: the site says ย
 ADR-0129  frontend/src/ui/home/**                        Home is the hub, no navigation bar; branch, flowers and bird are decoration only; legal links stay visible
 ADR-0129  frontend/src/ui/home/HomeBackdrop.tsx           The sky is the background of the whole home page, down to the ground: no edge, slower than the content, moved by CSS only
 ADR-0129  frontend/src/ui/home/homeStyles.ts             What can be pressed takes `focusable` (veil on hover, focus ring); nothing moves under the pointer, and what has its own ground takes `sinks` when pressed
+ADR-0129  frontend/src/ui/lib/changeSky.ts               Picking an ambience goes through `changeSky`: one body sets, the other rises, and a press meanwhile still counts
 ADR-0129  frontend/src/design-system/touchRoom.ts        Room for a finger around a control (ยง8): half the way to its neighbour; the container sets a gap under 8 px
 ADR-0129  frontend/src/ui/lib/useWaited.ts               What was waited for fades in (`appears`, `partsAppear`); what was there at once does not move
 ADR-0129  frontend/src/ui/page/pageStyles.ts             Rounded shapes go past the words above them, never set back: `pastWords`, `rowPastWords`, and `cardPastWords` in homeStyles.ts

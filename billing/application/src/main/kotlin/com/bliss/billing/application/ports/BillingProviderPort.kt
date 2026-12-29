@@ -52,7 +52,7 @@ interface BillingProviderPort {
         email: String?,
     ): CheckoutUrls
 
-    /** Create the recurring subscription from a paid first-payment context (the mandate it established); returns the authoritative state keyed by the new subscription's [ProviderSubscriptionState.externalRef] (ADR-0078). */
+    /** Create the recurring subscription from a paid first-payment context (the mandate it established); returns the authoritative state keyed by the new subscription's [ProviderSubscriptionState.externalRef]; repeated calls for one [firstPaymentRef] must not open a second one (ADR-0078). */
     suspend fun createSubscription(
         userId: UUID,
         firstPaymentRef: String,
