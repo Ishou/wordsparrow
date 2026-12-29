@@ -45,6 +45,10 @@ tags:
       the countdown to the next regenerated credit (null when the budget is
       full). The regen countdown is a timing integer only — it adds no
       canonical letters to the wire (ADR-0076).
+  - name: moderation
+    description: |
+      What the maintainer does with the grids players make from their own
+      words (ADR-0132). Every route needs `admin:signalements`, else 403.
   - name: puzzles
     description: Read access and validation for mots-fléchés puzzles.
   - name: sessions
@@ -576,6 +580,211 @@ paths:
           description: |
             No grid with this id that still has its text. RFC 7807;
             `type` is `https://bliss.example/errors/puzzle-not-found`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /v1/puzzles/{puzzleId}/report:
+    post:
+      operationId: reportPuzzle
+      summary: Report a grid made by a player.
+      description: |
+        Needs no account. The answer is the same whether or not such a grid
+        exists, and a report changes nothing by itself (ADR-0132 §4).
+      tags: [puzzles]
+      parameters:
+        - $ref: '#/components/parameters/PuzzleId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportPuzzleRequest'
+      responses:
+        '204':
+          description: Report received.
+        '400':
+          description: |
+            Request is malformed. RFC 7807. Variants:
+            - Path parameter `puzzleId` is not a valid UUID
+              (`type` = `https://bliss.example/errors/invalid-puzzle-id`).
+            - Request body missing, unparseable or with an unknown reason
+              (`type` = `https://bliss.example/errors/invalid-request-body`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          description: |
+            Too many reports from this address. RFC 7807;
+            `type` is `https://bliss.example/errors/too-many-reports`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /v1/moderation/puzzles:
+    get:
+      operationId: listReportedPuzzles
+      summary: List the reported grids made by players.
+      description: |
+        Maintainer-only (`admin:signalements`). One page of the grids that still
+        have open reports, the latest reported first (ADR-0132 §4). Pass
+        `nextCursor` back as `cursor` for the next page. A grid reported again
+        meanwhile moves back to the first page.
+      tags: [moderation]
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: query
+          name: cursor
+          required: false
+          description: Opaque `nextCursor` of an earlier response.
+          schema:
+            type: string
+        - in: query
+          name: limit
+          required: false
+          description: The most grids to return.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 100
+      responses:
+        '200':
+          description: List resolved; empty when nothing waits.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListReportedPuzzlesResponse'
+        '400':
+          description: |
+            `cursor` or `limit` is malformed. RFC 7807; `type` is
+            `https://bliss.example/errors/invalid-query-parameter`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: |
+            The caller lacks the `admin:signalements` capability. RFC 7807;
+            `type` is `https://bliss.example/errors/capability-required`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /v1/moderation/puzzles/{puzzleId}:
+    get:
+      operationId: readAuthoredPuzzle
+      summary: Read the words and clues of a grid made by a player.
+      description: |
+        Maintainer-only (`admin:signalements`). Serves any such grid, reported or
+        not.
+      tags: [moderation]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/PuzzleId'
+      responses:
+        '200':
+          description: The text of the grid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModeratedPuzzle'
+        '400':
+          description: |
+            Path parameter `puzzleId` is not a valid UUID. RFC 7807;
+            `type` is `https://bliss.example/errors/invalid-puzzle-id`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: |
+            The caller lacks the `admin:signalements` capability. RFC 7807;
+            `type` is `https://bliss.example/errors/capability-required`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: |
+            No grid with this id that still has its text. RFC 7807;
+            `type` is `https://bliss.example/errors/puzzle-not-found`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    delete:
+      operationId: removeAuthoredPuzzle
+      summary: Remove a grid made by a player.
+      description: |
+        Maintainer-only (`admin:signalements`). Erases the text of the grid at
+        once and closes its reports; its link then answers 410.
+      tags: [moderation]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/PuzzleId'
+      responses:
+        '204':
+          description: Grid removed.
+        '400':
+          description: |
+            Path parameter `puzzleId` is not a valid UUID. RFC 7807;
+            `type` is `https://bliss.example/errors/invalid-puzzle-id`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: |
+            The caller lacks the `admin:signalements` capability. RFC 7807;
+            `type` is `https://bliss.example/errors/capability-required`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: |
+            No grid with this id that still has its text. RFC 7807;
+            `type` is `https://bliss.example/errors/puzzle-not-found`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /v1/moderation/puzzles/{puzzleId}/reports:
+    delete:
+      operationId: dismissPuzzleReports
+      summary: Dismiss the open reports of a grid.
+      description: |
+        Maintainer-only (`admin:signalements`). The grid stays; a later report
+        opens a new line. Answers 204 when nothing was open.
+      tags: [moderation]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/PuzzleId'
+      responses:
+        '204':
+          description: No open report left.
+        '400':
+          description: |
+            Path parameter `puzzleId` is not a valid UUID. RFC 7807;
+            `type` is `https://bliss.example/errors/invalid-puzzle-id`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: |
+            The caller lacks the `admin:signalements` capability. RFC 7807;
+            `type` is `https://bliss.example/errors/capability-required`.
           content:
             application/problem+json:
               schema:
@@ -2113,6 +2322,92 @@ components:
           description: |
             The author's words and clues as they typed them, in their order, so
             that they can start from them again.
+          items:
+            $ref: '#/components/schemas/AuthorEntryInput'
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-29T19:30:00Z'
+
+    PuzzleReportReason:
+      type: string
+      enum: [insult, private_person, sexual_or_violent, other]
+      x-enum-varnames: [INSULT, PRIVATE_PERSON, SEXUAL_OR_VIOLENT, OTHER]
+      description: Why a grid made by a player is reported.
+      example: insult
+
+    ReportPuzzleRequest:
+      type: object
+      description: The reason, and no free text.
+      required: [reason]
+      properties:
+        reason:
+          $ref: '#/components/schemas/PuzzleReportReason'
+
+    PuzzleReportCount:
+      type: object
+      description: How many open reports give this reason.
+      required: [reason, count]
+      properties:
+        reason:
+          $ref: '#/components/schemas/PuzzleReportReason'
+        count:
+          type: integer
+          minimum: 1
+          example: 2
+
+    ListReportedPuzzlesResponse:
+      type: object
+      description: One page of reported grids, the latest reported first.
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/ReportedPuzzle'
+        nextCursor:
+          type: string
+          nullable: true
+          description: Opaque cursor of the next page; `null` on the last one.
+
+    ReportedPuzzle:
+      type: object
+      description: A grid with open reports, without its text.
+      required: [id, authorName, reports, lastReportedAt, createdAt]
+      properties:
+        id:
+          $ref: '#/components/schemas/PuzzleId'
+        authorName:
+          type: string
+          example: Camille
+        reports:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/PuzzleReportCount'
+        lastReportedAt:
+          type: string
+          format: date-time
+          example: '2026-12-30T08:12:00Z'
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-29T19:30:00Z'
+
+    ModeratedPuzzle:
+      type: object
+      description: What the maintainer reads to judge a grid.
+      required: [id, authorName, entries, createdAt]
+      properties:
+        id:
+          $ref: '#/components/schemas/PuzzleId'
+        authorName:
+          type: string
+          example: Camille
+        entries:
+          type: array
+          description: The author's words and clues; the site chose the others.
           items:
             $ref: '#/components/schemas/AuthorEntryInput'
         createdAt:
