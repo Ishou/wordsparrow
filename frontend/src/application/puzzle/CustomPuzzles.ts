@@ -13,7 +13,7 @@ export interface CustomPuzzleSummary extends CustomPuzzleSettings {
   readonly createdAt: string;
 }
 
-export type CustomPuzzleErrorKind = 'subscription-required' | 'signed-out' | 'already-generating' | 'failed';
+export type CustomPuzzleErrorKind = 'subscription-required' | 'signed-out' | 'already-generating' | 'busy' | 'failed';
 
 export class CustomPuzzleError extends Error {
   readonly kind: CustomPuzzleErrorKind;

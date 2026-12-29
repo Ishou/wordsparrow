@@ -46,8 +46,10 @@ describe('HttpCustomPuzzles', () => {
     [429, 'already-generating'],
     [422, 'failed'],
     [500, 'failed'],
-  ])('tells a %i apart as %s', async (status, kind) => {
-    server.use(http.post('*/v1/puzzles/custom', () => HttpResponse.json({ title: 'x', status }, { status })));
+    [503, 'failed'],
+    [503, 'busy', 'https://bliss.example/errors/generation-busy'],
+  ])('tells a %i apart as %s', async (status, kind, type = 'about:blank') => {
+    server.use(http.post('*/v1/puzzles/custom', () => HttpResponse.json({ type, title: 'x', status }, { status })));
     await expect(custom.create(SETTINGS)).rejects.toMatchObject({ kind });
   });
 });
