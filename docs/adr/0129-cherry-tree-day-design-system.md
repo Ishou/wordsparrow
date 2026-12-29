@@ -402,6 +402,9 @@ distances.
   beside the content where its margin leaves room: from 1,100 px next to a
   narrow column, from 1,400 px next to a wide one. It is full enough to fill that
   side by itself: nothing else is added there. The bird stays on the home.
+- Below 1,100 px the same bough stands at the foot of a page that ends early,
+  where 170 px or more are left. It never goes behind words or a card, and is
+  never faded to fit: its flowers would turn grey.
 - The colours of the sky stay as high on the page as before: small text sits on
   the pale part.
 - With reduced motion, or in a browser without scroll timelines, all of it stays

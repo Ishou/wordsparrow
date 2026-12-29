@@ -9,6 +9,7 @@ import { useArrives } from '@/ui/lib/pageMoves';
 import { BackLink } from '@/ui/v2/BackLink';
 import { SkipLink } from '@/ui/v2/SkipLink';
 import { floatingBar, floatingItem, leavesOnScroll, useScrolled } from './floating';
+import { BoughAtFoot } from './Bough';
 import { PageSky } from './PageSky';
 import { roundButton } from './pageStyles';
 
@@ -16,8 +17,9 @@ const shell = css({ position: 'relative', overflow: 'hidden', height: '100%', mi
 // The page's only scroller: the document itself never scrolls.
 const scroller = css({ position: 'relative', height: '100%', overflowX: 'hidden', overflowY: 'auto', outline: 'none', scrollPaddingTop: 'calc(env(safe-area-inset-top) + 84px)' });
 const page = css({
-  position: 'relative', minHeight: '100%', paddingBottom: 'calc(env(safe-area-inset-bottom) + 32px)',
+  position: 'relative', display: 'flex', flexDirection: 'column', minHeight: '100%',
 });
+const content = css({ flex: 'none', paddingBottom: 'calc(env(safe-area-inset-bottom) + 32px)' });
 const column = css({ position: 'relative', width: '100%', maxWidth: '600px', marginInline: 'auto', paddingInline: '20px' });
 // The words come in alone: the sky they stand on is already there.
 const arrival = css({ '&[data-arrives]': { animation: 'wsPageIn token(durations.passage) token(easings.arrive)' } });
@@ -67,10 +69,11 @@ export function SkyPage({ title, backTo, wide = false, inDialog = false, childre
               {wide ? <Link to="/" className={cx(brand, leavesOnScroll, focusable)} aria-label={t('home.sky.brandAria')}><Lockup tone="sky" iconSize={33} textSize={20} gap={7} /></Link> : null}
             </div>
           </header>
-          <div className={cx(column, wide && wideColumn, arrival)} {...arriving}>
+          <div className={cx(column, wide && wideColumn, content, arrival)} {...arriving}>
             {wide && title !== undefined ? <div className={wideTitle}><h1 className={heading}>{title}</h1></div> : null}
             {children}
           </div>
+          <BoughAtFoot />
         </div>
       </Scroller>
     </div>

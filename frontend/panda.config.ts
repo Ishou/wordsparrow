@@ -453,6 +453,7 @@ export default defineConfig({
       wsFade: { from: { opacity: '0' }, to: { opacity: '1' } },
       wsFadeOut: { from: { opacity: 'var(--lit-from, 1)' }, to: { opacity: '0' } },
       wsPageIn: { from: { transform: 'translateX(28px)', opacity: '0.4' } },
+      wsBoughIn: { from: { opacity: '0' } },
       // The home, once a day: the sun comes up, the flowers open, the bird flies in.
       wsBodyIn: { from: { translate: '0 32px', opacity: '0' } },
       wsFlowerIn: { from: { scale: '0', rotate: '-40deg' } },
