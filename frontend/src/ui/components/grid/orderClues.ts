@@ -54,8 +54,8 @@ export function orderClues(puzzle: Puzzle): OrderedClue[] {
   return list;
 }
 
-/** Index of the clue a grid opens on: the word last written in, or the next one with a letter to find. */
-export function openingClue(clues: ReadonlyArray<OrderedClue>, isFilled: (cell: Position) => boolean, lastWritten?: Position): number {
+/** Index of the clue a grid opens on: the word last written in, or the next one with a letter to find; on a full grid, the first one not confirmed. */
+export function openingClue(clues: ReadonlyArray<OrderedClue>, isFilled: (cell: Position) => boolean, lastWritten?: Position, isLocked = isFilled): number {
   const written = (i: number) => clues[i]!.cells.filter(isFilled).length;
   const isOpen = (i: number) => written(i) < clues[i]!.cells.length;
   const here = clues.flatMap(({ cells }, i) => (cells.some(({ row, col }) => row === lastWritten?.row && col === lastWritten.col) ? [i] : []));
@@ -64,5 +64,5 @@ export function openingClue(clues: ReadonlyArray<OrderedClue>, isFilled: (cell: 
   if (inProgress !== undefined) return inProgress;
   const from = here[0] ?? 0;
   for (let i = 0; i < clues.length; i++) if (isOpen((from + i) % clues.length)) return (from + i) % clues.length;
-  return 0;
+  return Math.max(0, clues.findIndex(({ cells }) => !cells.every(isLocked)));
 }

@@ -393,6 +393,7 @@ ADR-0129  frontend/src/ui/components/grid/useGridVerification.ts  A letter « V�
 ADR-0129  frontend/src/design-system/components/Cell/**     A confirmed cell carries a leaf (§12): never told by its colour alone
 ADR-0129  frontend/src/design-system/components/DefCell/**  Clue text (§10): three sizes, when a word may be broken; the arrow leaves the clue cell for the answer's first cell
 ADR-0129  frontend/src/ui/play/**                        Phone panel (§10): view button in the keyboard, « Vérifier » or the players in the header
+ADR-0129  frontend/src/ui/play/clueOnShow.ts                A grid opens with the next cell of the clue on show in hand (§10), alone or together: taken once, never on a finished grid
 ADR-0130  game/application/src/main/kotlin/com/bliss/game/application/usecases/SessionSecrets.kt   First secret of a guest session is remembered as SHA-256, then required (amends ADR-0018 §6, §7)
 ADR-0130  game/api/src/main/kotlin/com/bliss/game/api/routes/SessionsRoute.kt   Listing and erasing a guest session check X-Session-Secret
 ADR-0130  game/api/src/main/kotlin/com/bliss/game/api/routes/LobbyRebindRoute.kt   Rebinding a guest session to an account checks X-Session-Secret

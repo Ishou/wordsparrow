@@ -49,6 +49,22 @@ export async function tapCell(cell: Locator): Promise<void> {
 /** What the grid shows through. */
 export const gridView = (page: Page): Locator => page.locator('div:has(> div[style*="scale("])');
 
+/** The cell in hand. */
+export const inHand = (page: Page): Locator => page.locator('input:focus');
+
+/** Notes every place the grid takes from its first frame on, for `placesTaken` to read. */
+export const watchPlaces = (page: Page): Promise<unknown> => page.addInitScript(() => {
+  const places = new Set<string>();
+  Object.assign(window, { places });
+  const look = () => {
+    const stage = document.querySelector<HTMLElement>('div[style*="scale("]');
+    if (stage) places.add(getComputedStyle(stage).transform);
+    requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+});
+export const placesTaken = (page: Page): Promise<string[]> => page.evaluate(() => [...(window as unknown as { places: Set<string> }).places]);
+
 /** Waits for the grid to stop gliding. */
 export const still = (page: Page): Promise<unknown> =>
   gridView(page).evaluate((view) => Promise.allSettled(view.firstElementChild!.getAnimations().map((a) => a.finished)));

@@ -96,11 +96,8 @@ describe('grid — word-transition announcement', () => {
         <Grid puzzle={samplePuzzle} />
       </AnnouncerProvider>,
     );
-    // down-1 first cell is at (1,2). Focus first, then click to toggle direction=down.
+    // down-1 first cell is at (1,2).
     const downCell = inputAt(container, 1, 2);
-    act(() => {
-      downCell.focus();
-    });
     act(() => {
       // First click on the first-cell of down-1 sets direction=down.
       downCell.click();
