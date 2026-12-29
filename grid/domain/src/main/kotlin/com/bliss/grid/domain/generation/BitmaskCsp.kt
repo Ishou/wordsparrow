@@ -32,8 +32,8 @@ internal class BitmaskCsp(
     /** Cached `crossings[sid]` flat list, per-slot bitset of "in worklist" flags. */
     private val inWorklist: BooleanArray = BooleanArray(slots.size)
 
-    /** Number of slots already bound to a word. */
-    private var assignedCount: Int = 0
+    /** Number of slots already bound to a word; the caller may have bound some before the search. */
+    private var assignedCount: Int = slots.count { it.isAssigned }
 
     /** Per-search backtrack counter. */
     var backtracks: Int = 0
