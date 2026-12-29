@@ -10,8 +10,9 @@ import org.junit.jupiter.api.Test
 import kotlin.random.Random
 
 class BitmaskCspTest {
-    private fun mkLexicon(words: List<String>): Lexicon =
-        Lexicon(ListWordRepository(words.map { Word(text = it, clues = listOf(WordClue("c-$it"))) }))
+    private fun mkLexicon(words: List<String>): Lexicon = lexiconOf(words.map { Word(text = it, clues = listOf(WordClue("c-$it"))) })
+
+    private fun lexiconOf(words: List<Word>): Lexicon = Lexicon(ListWordRepository(words))
 
     private fun cellsFrom(layout: String): CellArray {
         val rows = layout.trimIndent().lines().filter { it.isNotBlank() }
@@ -36,7 +37,7 @@ class BitmaskCspTest {
                 ..
                 """,
             )
-        // Every AA..ZZ combo so any letter fits; tag one noun and one adjective, rest verbe.
+        // Every AA..ZZ combo so any letter fits; tag one noun and one adjective, rest conjugated verbs.
         val words =
             buildList {
                 for (a in 'A'..'Z') {
@@ -50,7 +51,7 @@ class BitmaskCspTest {
                             } else {
                                 "verbe"
                             }
-                        add(Word(text = t, clues = listOf(WordClue("c")), pos = pos))
+                        add(Word(text = t, clues = listOf(WordClue("c")), lemma = "${t}ER", pos = pos))
                     }
                 }
             }
@@ -77,6 +78,11 @@ class BitmaskCspTest {
     private fun orderedOnCorner(
         words: List<String>,
         policy: ClueCooldownPolicy = ClueCooldownPolicy.Inert,
+    ): List<String> = orderedOnCorner(mkLexicon(words), policy)
+
+    private fun orderedOnCorner(
+        lex: Lexicon,
+        policy: ClueCooldownPolicy = ClueCooldownPolicy.Inert,
     ): List<String> {
         val cells =
             cellsFrom(
@@ -85,7 +91,6 @@ class BitmaskCspTest {
                 ..
                 """,
             )
-        val lex = mkLexicon(words)
         val build = SlotRegistry.build(cells, lex, minLen = 2)
         require(build != null) { "layout should build" }
         val csp =
@@ -98,6 +103,26 @@ class BitmaskCspTest {
             )
         assertThat(csp.initialArcConsistency()).isTrue()
         return csp.orderValues(0).map { lex.wordAt(build.slots[0].length, it).text }
+    }
+
+    @Test
+    fun `orderValues tries infinitives with the adjectives, after nouns and before other verb forms`() {
+        fun word(
+            text: String,
+            pos: String,
+            lemma: String = text,
+        ) = Word(text = text, clues = listOf(WordClue("c-$text")), lemma = lemma, pos = pos)
+        // Conjugated forms in -E cross best, so only their rank can hold them back.
+        val conjugated = ('A'..'Z').map { word("${it}E", "verbe", lemma = "${it}ER") }
+        val conjugatedWithoutLemma = word("ET", "verbe")
+
+        val order =
+            orderedOnCorner(
+                lexiconOf(conjugated + conjugatedWithoutLemma + word("ER", "verbe") + word("AL", "adj") + word("EN", "nom")),
+            )
+
+        assertThat(order.first()).isEqualTo("EN")
+        assertThat(order.subList(1, 3).toSet()).isEqualTo(setOf("ER", "AL"))
     }
 
     @Test

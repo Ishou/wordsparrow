@@ -65,6 +65,9 @@ import java.util.UUID
 class PuzzleRouteTest {
     private val validId = "0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b"
 
+    // The full size takes the mock word list half a minute to fill.
+    private val smallGrid = "$validId?width=11&height=11"
+
     @Test
     fun `responds 200 with a puzzle whose body matches the OpenAPI shape`() =
         testApplication {
@@ -95,7 +98,7 @@ class PuzzleRouteTest {
             assertThat(unknown.bodyAsText()).contains(PUZZLE_NOT_FOUND_TYPE)
             assertThat(wrongToken.status).isEqualTo(HttpStatusCode.NotFound)
 
-            assertThat(client.getPuzzleAsGame(validId).status).isEqualTo(HttpStatusCode.OK)
+            assertThat(client.getPuzzleAsGame(smallGrid).status).isEqualTo(HttpStatusCode.OK)
             assertThat(client.get("/v1/puzzles/$validId").status).isEqualTo(HttpStatusCode.OK)
         }
 
@@ -106,7 +109,7 @@ class PuzzleRouteTest {
 
             val json =
                 Json
-                    .parseToJsonElement(client.getPuzzleAsGame(validId).bodyAsText())
+                    .parseToJsonElement(client.getPuzzleAsGame(smallGrid).bodyAsText())
                     .jsonObject
             val clues = json["clues"]!!.jsonArray
             val cells = json["cells"]!!.jsonArray
@@ -131,7 +134,7 @@ class PuzzleRouteTest {
 
             val json =
                 Json
-                    .parseToJsonElement(client.getPuzzleAsGame(validId).bodyAsText())
+                    .parseToJsonElement(client.getPuzzleAsGame(smallGrid).bodyAsText())
                     .jsonObject
             val cells = json["cells"]!!.jsonArray
             val width = json["width"]!!.jsonPrimitive.content.toInt()
@@ -168,8 +171,8 @@ class PuzzleRouteTest {
             application { module() }
 
             val secondId = "0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6c"
-            val first = client.getPuzzleAsGame(validId).bodyAsText()
-            val second = client.getPuzzleAsGame(secondId).bodyAsText()
+            val first = client.getPuzzleAsGame(smallGrid).bodyAsText()
+            val second = client.getPuzzleAsGame("$secondId?width=11&height=11").bodyAsText()
 
             val firstCells =
                 Json
@@ -192,8 +195,8 @@ class PuzzleRouteTest {
         testApplication {
             application { module() }
 
-            val first = Json.parseToJsonElement(client.getPuzzleAsGame(validId).bodyAsText()).jsonObject
-            val second = Json.parseToJsonElement(client.getPuzzleAsGame(validId).bodyAsText()).jsonObject
+            val first = Json.parseToJsonElement(client.getPuzzleAsGame(smallGrid).bodyAsText()).jsonObject
+            val second = Json.parseToJsonElement(client.getPuzzleAsGame(smallGrid).bodyAsText()).jsonObject
 
             // Stable canonical layout: same dimensions, same letter-cell
             // positions. The puzzle store wired up by Module is doing its
@@ -223,7 +226,7 @@ class PuzzleRouteTest {
         testApplication {
             application { module() }
 
-            val body = client.getPuzzleAsGame(validId).bodyAsText()
+            val body = client.getPuzzleAsGame(smallGrid).bodyAsText()
             val json = Json.parseToJsonElement(body).jsonObject
 
             assertThat(json["hintsAllowed"]!!.jsonPrimitive.content.toInt()).isEqualTo(3)
@@ -234,7 +237,7 @@ class PuzzleRouteTest {
         testApplication {
             application { module() }
 
-            val body = client.getPuzzleAsGame(validId).bodyAsText()
+            val body = client.getPuzzleAsGame(smallGrid).bodyAsText()
             val json = Json.parseToJsonElement(body).jsonObject
 
             // The Module json config sets `explicitNulls = false`, so null-valued
@@ -641,7 +644,7 @@ class PuzzleRouteTest {
         testApplication {
             application { module() }
 
-            val body = client.getPuzzleAsGame(validId).bodyAsText()
+            val body = client.getPuzzleAsGame(smallGrid).bodyAsText()
             val cells = Json.parseToJsonElement(body).jsonObject["cells"]!!.jsonArray
 
             cells
@@ -656,7 +659,7 @@ class PuzzleRouteTest {
     fun `response body deserializes as PuzzleResponse - schema drift guard`() =
         testApplication {
             application { module() }
-            val body = client.getPuzzleAsGame(validId).bodyAsText()
+            val body = client.getPuzzleAsGame(smallGrid).bodyAsText()
             // Throws SerializationException if wire shape diverges from the DTO (ADR-0003 §9).
             val puzzle = Json { ignoreUnknownKeys = true }.decodeFromString<PuzzleResponse>(body)
             assertThat(puzzle.id).isEqualTo(validId)
@@ -746,7 +749,7 @@ class PuzzleRouteTest {
                 }
             }
 
-            val response = client.getPuzzleAsGame(validId)
+            val response = client.getPuzzleAsGame(smallGrid)
 
             assertThat(response.status).isEqualTo(HttpStatusCode.UnprocessableEntity)
             assertThat(response.headers["Content-Type"]!!).startsWith("application/problem+json")

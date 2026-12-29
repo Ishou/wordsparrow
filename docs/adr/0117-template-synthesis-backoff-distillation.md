@@ -376,3 +376,26 @@ most a quarter of 20 fills, and otherwise the layout it started from.
 A failed fill moves on to another layout, so 150 grids out of 150 filled through the library
 path, in 223 ms at the median and 2.1 s at most. Taking every second refinement would bring
 interior pairs to 0.2, but 27% of fills would fail.
+
+### Infinitives are tried with the adjectives (2026-12-29)
+
+Value ordering ranked words as nouns, adjectives, then everything else. Infinitives sat in
+the last group with conjugated forms and abbreviations. Yet an infinitive is a dictionary
+form with a plain clue, and its -ER or -IR ending is something a solver can guess.
+
+`BitmaskCsp.orderValues` now ranks infinitives with adjectives. Nouns still come first, and
+recently seen answers still come last. `isInfinitive` checks the ending as well as the
+lemma, because a verb row without a lemma has its own text as lemma.
+
+Shares are of answers of three letters or more. 11×11 and 15×12 walk consecutive days with
+the daily clue cooldown; 22×15 and 28×20 run without one:
+
+| Size | Grids | Infinitives | Nouns | Adjectives | Participles | Conjugated | Median CPU | p95 |
+|---|---|---|---|---|---|---|---|---|
+| 11×11 | 200 | 4.0% → 5.4% | 67.6% → 67.3% | 7.2% → 7.9% | 9.4% → 8.4% | 5.8% → 5.8% | 110 → 96 ms | 0.7 → 0.5 s |
+| 15×12 | 500 | 3.6% → 4.4% | 69.6% → 69.3% | 7.4% → 7.2% | 9.0% → 8.6% | 5.7% → 5.7% | 90 → 100 ms | 0.7 → 0.7 s |
+| 22×15 | 120 | 2.6% → 4.4% | 74.2% → 74.1% | 6.1% → 6.1% | 7.7% → 6.5% | 5.1% → 5.0% | 174 → 209 ms | 0.9 → 0.9 s |
+| 28×20 | 120 | 2.4% → 3.5% | 76.7% → 76.6% | 5.7% → 5.6% | 5.9% → 5.4% | 5.1% → 4.8% | 519 → 445 ms | 3.1 → 2.6 s |
+
+Every grid filled, before and after. Mean length and clue cells do not move (15×12: 5.34 →
+5.33 letters, 32.3 → 32.3 cells). Infinitives mostly replace participles.

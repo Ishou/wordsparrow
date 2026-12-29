@@ -15,3 +15,8 @@ internal fun Word.isLongConjugation(): Boolean =
         text.length >= LONG_CONJUGATION_MIN_LENGTH &&
         text != lemma &&
         (PLAIN_ENDINGS.none(text::endsWith) || FINITE_ENDINGS.any(text::endsWith))
+
+private val INFINITIVE_ENDINGS = listOf("ER", "IR", "RE")
+
+/** The ending is checked too: a verb row without a lemma has its own text as lemma, whatever its form. */
+internal fun Word.isInfinitive(): Boolean = pos == "verbe" && text == lemma && INFINITIVE_ENDINGS.any(text::endsWith)
