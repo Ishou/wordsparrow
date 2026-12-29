@@ -6,6 +6,7 @@ import { AnnouncerProvider } from '@/ui/components/a11y/Announcer';
 import { PuzzleBoard, type PuzzleBoardHandle } from '@/ui/components/grid/PuzzleBoard';
 import { useAdvanceOnValidation } from '@/ui/components/grid/useAdvanceOnValidation';
 import { useGridNavigation, type GridNavigation } from '@/ui/components/grid/useGridNavigation';
+import { forgetAnimations, recordAnimations } from './fixtures/animations';
 
 // Twelve words of eleven letters, one per row: far more than the frame shows at once.
 const cells: Cell[] = Array.from({ length: 12 }, (_, row) => [
@@ -46,11 +47,15 @@ const stage = () => [...document.querySelectorAll('div')].find((el) => el.style.
 const place = () => stage().style.transform;
 const press = (row: number, col: number) => fireEvent.click(input(row, col).parentElement!, { clientX: 200, clientY: 150 });
 /** Locks these cells, then lets the beat and the cursor's walk to the next word end. */
-const find = (cells: ReadonlyArray<string>, seat: number) => act(async () => game.current!.find(cells, seat));
-const drag = () => {
-  fireEvent.pointerDown(stage(), { pointerId: 1, clientX: 200, clientY: 200 });
-  fireEvent.pointerMove(stage(), { pointerId: 1, clientX: 180, clientY: -200 });
-  fireEvent.pointerUp(stage(), { pointerId: 1, clientX: 180, clientY: -200 });
+const find = async (cells: ReadonlyArray<string>, seat: number) => {
+  act(() => game.current!.find(cells, seat));
+  await act(() => new Promise((ended) => setTimeout(ended)));
+};
+const drag = (by = -400) => {
+  const cell = input(0, 11).parentElement!;
+  fireEvent.pointerDown(cell, { pointerId: 1, clientX: 200, clientY: 200 });
+  fireEvent.pointerMove(cell, { pointerId: 1, clientX: 180, clientY: 200 + by });
+  fireEvent.pointerUp(cell, { pointerId: 1, clientX: 180, clientY: 200 + by });
 };
 
 beforeEach(() => {
@@ -66,6 +71,49 @@ afterEach(() => {
 });
 
 describe('the view of a player', () => {
+  const SOLVED = [1, 2, 3, 4, 5, 6, 7, 8].flatMap(word);
+
+  describe('after a word of theirs is confirmed', () => {
+    // The next word, below the solved ones, is far out of sight.
+    beforeEach(async () => {
+      recordAnimations();
+      await find(SOLVED, ME);
+      vi.useFakeTimers();
+      press(0, 11);
+      act(() => { vi.advanceTimersByTime(1000); });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      forgetAnimations();
+    });
+
+    it('stays on it for a moment, then goes to the next one', () => {
+      const atWord = place();
+      act(() => game.current!.find(word(0), ME));
+      expect(input(9, 1)).toHaveFocus();
+      expect(place()).toBe(atWord);
+      act(() => { vi.advanceTimersByTime(420); });
+      expect(place()).not.toBe(atWord);
+    });
+
+    it('leaves at once when they write', () => {
+      const atWord = place();
+      act(() => game.current!.find(word(0), ME));
+      act(() => game.current!.nav.enterLetter('E'));
+      expect(place()).not.toBe(atWord);
+    });
+
+    it('stays where they drag it meanwhile', () => {
+      const atWord = place();
+      act(() => game.current!.find(word(0), ME));
+      drag(-120);
+      const dragged = place();
+      expect(dragged).not.toBe(atWord);
+      act(() => { vi.advanceTimersByTime(420); });
+      expect(place()).toBe(dragged);
+    });
+  });
+
   it('follows their word, but not at every letter', () => {
     press(0, 1);
     const places = [place()];
@@ -87,8 +135,6 @@ describe('the view of a player', () => {
     act(() => game.current!.nav.enterLetter('E'));
     expect(place()).not.toBe(dragged);
   });
-
-  const SOLVED = [1, 2, 3, 4, 5, 6, 7, 8].flatMap(word);
 
   it('stays for a word found by another player, however many solved words the cursor passes', async () => {
     await find(SOLVED, OTHER);
