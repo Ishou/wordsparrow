@@ -68,6 +68,10 @@ removes one or dismisses its reports. A removed grid loses its text at once; its
 id then answers 410, so the page can say that it was removed. Deleting by the
 author ends the same way.
 
+**Amendment 2026-12-29.** The maintainer can also read and remove a grid by its
+id without a report in the application: a complaint can arrive by e-mail. Only
+reported grids are listed, so there is no way to browse the others.
+
 ### 5. Corpus maintenance leaves these grids alone
 
 Blocklist and clue corrections, their previews and the listing of clues skip

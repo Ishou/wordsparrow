@@ -61,7 +61,7 @@
   },
   "annotations": {
     "summary": "A grid made by a player was reported",
-    "description": "Search the logs for authored_puzzle_reported: the line names the grid and the reason, never its text. The admin:signalements capability lists reported grids, reads one, then removes it or dismisses its reports (ADR-0132 §4); the listing/removal endpoints ship in a later PR. Reports wait there until dealt with, so a missed e-mail loses nothing."
+    "description": "Search the logs for authored_puzzle_reported: the line names the grid and the reason, never its text. The admin:signalements capability lists reported grids, reads one, then removes it or dismisses its reports (ADR-0132 §4). Reports wait there until dealt with, so a missed e-mail loses nothing."
   },
   "notificationSettings": {
     "renotify": {
