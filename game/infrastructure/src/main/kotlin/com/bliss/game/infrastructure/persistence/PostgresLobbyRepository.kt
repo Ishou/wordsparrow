@@ -722,16 +722,30 @@ class PostgresLobbyRepository(
         userId: UserId,
         newPseudonym: Pseudonym,
     ): Set<LobbyId> {
+        // Locked before the update: a lobby being saved would write the old name back, and two transactions could deadlock.
+        val locked = mutableListOf<String>()
+        conn
+            .prepareStatement(
+                "SELECT l.id FROM lobbies l " +
+                    "WHERE EXISTS (SELECT 1 FROM lobby_players lp WHERE lp.lobby_id = l.id AND lp.user_id = ?) " +
+                    "ORDER BY l.id FOR UPDATE OF l",
+            ).use { ps ->
+                ps.setObject(1, UUID.fromString(userId.value))
+                ps.executeQuery().use { rs ->
+                    while (rs.next()) locked += rs.getString("id")
+                }
+            }
         val touched = mutableSetOf<LobbyId>()
         conn
             .prepareStatement(
                 "UPDATE lobby_players SET pseudonym = ? " +
-                    "WHERE user_id = ? AND pseudonym <> ? " +
+                    "WHERE user_id = ? AND pseudonym <> ? AND lobby_id = ANY(?) " +
                     "RETURNING lobby_id",
             ).use { ps ->
                 ps.setString(1, newPseudonym.value)
                 ps.setObject(2, UUID.fromString(userId.value))
                 ps.setString(3, newPseudonym.value)
+                ps.setArray(4, conn.createArrayOf("text", locked.toTypedArray()))
                 ps.executeQuery().use { rs ->
                     while (rs.next()) touched += LobbyId(rs.getString("lobby_id"))
                 }
