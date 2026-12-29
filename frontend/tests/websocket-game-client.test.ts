@@ -130,6 +130,14 @@ describe('WebSocketGameClient client→server frames', () => {
     expect(JSON.parse(ws.sent[2]!)).toEqual({ type: 'returnToSalon' });
   });
 
+  it('names the race it gives up or ends (ADR-0133)', async () => {
+    const { client, ws } = await connectAndOpen();
+    client.giveUp('p1');
+    client.rematch('p1');
+    client.returnToSalon('p1');
+    expect(ws.sent.slice(1).map((frame) => JSON.parse(frame))).toEqual(['giveUp', 'rematch', 'returnToSalon'].map((type) => ({ type, puzzleId: 'p1' })));
+  });
+
   it('throws when called before the socket is open', () => {
     const client = makeClient();
     expect(() => client.cellUpdate(0, 0, null)).toThrow(/not open/);

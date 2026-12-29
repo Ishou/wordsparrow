@@ -71,6 +71,7 @@ function makeStubGameClient() {
     rotateCode: () => {},
     rematch: () => {},
     returnToSalon: () => {},
+    giveUp: () => {},
     disconnect: () => { calls.disconnect += 1; },
     subscribe: (h) => { subscribers.add(h); return () => { subscribers.delete(h); }; },
     subscribeConnectionState: (h) => {

@@ -115,6 +115,9 @@ export function createReconnectingGameClient(
     { row: number; column: number; letter: Parameters<GameClient['cellUpdate']>[2]; puzzleId?: string }
   >();
 
+  // The race given up during an outage, sent after the rejoin if it is still the current one.
+  let pendingGiveUp: string | null = null;
+
   let state: ConnectionState = 'disconnected';
   const subscribers = new Set<(s: ConnectionState) => void>();
   const setState = (next: ConnectionState) => {
@@ -167,6 +170,14 @@ export function createReconnectingGameClient(
     }, delay);
   };
 
+  const giveUp = (puzzleId: string) => {
+    try {
+      inner.giveUp(puzzleId);
+    } catch {
+      pendingGiveUp = puzzleId;
+    }
+  };
+
   const flushPendingCellWrites = () => {
     for (const [key, write] of pendingCellWrites) {
       try {
@@ -188,8 +199,10 @@ export function createReconnectingGameClient(
     for (const [key, { puzzleId }] of pendingCellWrites) {
       if (puzzleId != null && puzzleId !== event.game?.puzzle.id) pendingCellWrites.delete(key);
     }
-    if (pendingCellWrites.size === 0) return;
     flushPendingCellWrites();
+    const givenUp = pendingGiveUp;
+    pendingGiveUp = null;
+    if (givenUp !== null && givenUp === event.game?.puzzle.id) giveUp(givenUp);
   });
 
   // Mirror the inner client's connection state into the wrapper's, with
@@ -248,6 +261,7 @@ export function createReconnectingGameClient(
       voluntaryClose = true;
       clearPendingTimer();
       pendingCellWrites.clear();
+      pendingGiveUp = null;
       awaitingReplay = false;
       inner.disconnect();
       // Defensive: ensure the wrapper's externally-visible state
@@ -288,8 +302,9 @@ export function createReconnectingGameClient(
     },
     leaveLobby() { inner.leaveLobby(); },
     rotateCode() { inner.rotateCode(); },
-    rematch() { inner.rematch(); },
-    returnToSalon() { inner.returnToSalon(); },
+    rematch(puzzleId) { inner.rematch(puzzleId); },
+    returnToSalon(puzzleId) { inner.returnToSalon(puzzleId); },
+    giveUp,
 
     subscribe(handler: (event: GameEvent) => void): Unsubscribe {
       return inner.subscribe(handler);

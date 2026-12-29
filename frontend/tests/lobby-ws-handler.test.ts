@@ -20,7 +20,7 @@ import {
   getLobby,
   updateLobby,
 } from '@/infrastructure/mocks/handlers/lobbyStore';
-import { withRacers } from '@/infrastructure/mocks/handlers/raceStore';
+import { giveUpRace, withRacers } from '@/infrastructure/mocks/handlers/raceStore';
 
 // Contract test for the MSW lobby WebSocket handler. Drives the
 // connect → snapshot → join → bot-joins → start → cellUpdate cycle
@@ -323,6 +323,45 @@ describe('MSW lobby WebSocket handler', () => {
     send(socket, { type: 'returnToSalon' });
     await vi.waitFor(() => expect(of('lobbyState')).toHaveLength(before + 1));
     expect(of('lobbyState').at(-1)).toMatchObject({ mode, state: 'WAITING', game: null });
+    socket.close();
+  });
+
+  it('lets me give up a race, then starts the next one though nobody won', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { lobbyId, socket, frames } = await createLobbyAndConnect();
+    const of = (type: string) => (frames as Array<{ type: string; puzzle: GamePuzzle; race: Race }>).filter((f) => f.type === type);
+    const race = () => of('raceState').at(-1)!.race;
+    send(socket, { type: 'joinLobby', sessionId, pseudonym });
+    send(socket, { type: 'setMode', mode: 'RACE' });
+    send(socket, { type: 'startGame' });
+    await waitForFrame(frames, 'raceState');
+    const puzzleId = of('gameStarted')[0]!.puzzle.id;
+    send(socket, { type: 'giveUp', puzzleId: 'former' });
+    send(socket, { type: 'giveUp', puzzleId });
+    await vi.waitFor(() => expect(race()).toMatchObject({ nextStartAt: null, standings: [{ playing: false, gaveUp: true, rank: null }, { playing: true }] }));
+    expect(of('raceState')).toHaveLength(2);
+
+    updateLobby(lobbyId, (lobby) => giveUpRace(lobby, BOT_SESSION_ID));
+    expect(getLobby(lobbyId)).toMatchObject({ state: 'IN_PROGRESS', game: { race: { nextStartAt: expect.any(String), standings: [{ gaveUp: true }, { gaveUp: true }] } } });
+    await vi.advanceTimersByTimeAsync(12_500);
+    expect(of('gameStarted')).toHaveLength(2);
+    expect(race().standings.every(({ playing, gaveUp }) => playing && !gaveUp)).toBe(true);
+    socket.close();
+  });
+
+  it('lets the host end a race before anybody wins, once it is named', async () => {
+    const { socket, frames } = await createLobbyAndConnect();
+    const started = () => (frames as Array<{ type: string; puzzle: GamePuzzle }>).filter((f) => f.type === 'gameStarted');
+    send(socket, { type: 'setMode', mode: 'RACE' });
+    send(socket, { type: 'startGame' });
+    await waitForFrame(frames, 'gameStarted');
+    const puzzleId = started()[0]!.puzzle.id;
+    for (const id of [undefined, 'former', puzzleId, puzzleId]) send(socket, { type: 'rematch', puzzleId: id });
+    send(socket, { type: 'returnToSalon', puzzleId });
+    await vi.waitFor(() => expect(frames.at(-1)).toMatchObject({ type: 'lobbyState', state: 'IN_PROGRESS' }));
+    expect(started()).toHaveLength(2);
+    send(socket, { type: 'returnToSalon', puzzleId: started()[1]!.puzzle.id });
+    await vi.waitFor(() => expect(frames.at(-1)).toMatchObject({ type: 'lobbyState', state: 'WAITING', game: null }));
     socket.close();
   });
 });

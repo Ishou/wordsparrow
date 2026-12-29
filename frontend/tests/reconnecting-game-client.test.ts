@@ -16,6 +16,7 @@ import type { LobbyId, Pseudonym, SessionId } from '@/domain/game';
 function makeFakeInnerClient() {
   const connectCalls: Array<{ lobbyId: LobbyId; code?: string }> = [];
   const disconnectCalls = { count: 0 };
+  const giveUpCalls: string[] = [];
   const cellUpdateCalls: Array<{ row: number; column: number; letter: string | null }> = [];
   const connectionSubscribers = new Set<(s: ConnectionState) => void>();
   const eventSubscribers = new Set<(e: GameEvent) => void>();
@@ -56,6 +57,10 @@ function makeFakeInnerClient() {
     rotateCode: () => {},
     rematch: () => {},
     returnToSalon: () => {},
+    giveUp: (puzzleId) => {
+      if (connectionState !== 'connected') throw new Error('WebSocketGameClient: socket is not open');
+      giveUpCalls.push(puzzleId);
+    },
     disconnect: () => {
       disconnectCalls.count += 1;
       setConnectionState('disconnected');
@@ -76,6 +81,7 @@ function makeFakeInnerClient() {
     connectCalls,
     disconnectCalls,
     cellUpdateCalls,
+    giveUpCalls,
     dispatchEvent: (event: GameEvent) => {
       for (const h of [...eventSubscribers]) h(event);
     },
@@ -522,6 +528,32 @@ describe('ReconnectingGameClient', () => {
       game: null,
     });
     expect(fake.cellUpdateCalls).toEqual([]);
+  });
+
+  it.each([
+    ['still on', 'p2', ['p1', 'p2']],
+    ['followed by another', 'p3', ['p1']],
+    ['left for the waiting room', null, ['p1']],
+  ])('gives up a race at once, or after the rejoin when it was lost meanwhile, only once: %s', async (_, current, sent) => {
+    const fake = makeFakeInnerClient();
+    const client = createReconnectingGameClient({ inner: fake.inner, baseDelayMs: 500, jitterRatio: 0 });
+    const p = client.connect(connectArgs);
+    fake.resolveOpen();
+    await p;
+    client.giveUp('p1');
+    expect(fake.giveUpCalls).toEqual(['p1']);
+
+    fake.drop();
+    client.giveUp('p2');
+    await vi.advanceTimersByTimeAsync(0);
+    fake.resolveOpen();
+    expect(fake.giveUpCalls).toEqual(['p1']);
+    const snapshot = (id: string | null) => ({
+      type: 'lobbyState', players: [], ownerSessionId: sessionId, state: id ? 'IN_PROGRESS' : 'WAITING', gridConfig: { width: 5, height: 5 }, code: 'A2B3C4', game: id && { puzzle: { id } },
+    }) as unknown as GameEvent;
+    fake.dispatchEvent(snapshot(current));
+    fake.dispatchEvent(snapshot('p2'));
+    expect(fake.giveUpCalls).toEqual(sent);
   });
 
   it('silently drops cellFocus during an outage (ephemeral presence, never queued)', async () => {

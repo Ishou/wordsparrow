@@ -84,6 +84,7 @@ export interface LobbyActions {
   // Owner-only (ADR-0113), valid only from COMPLETED — server drives the actual restart / return.
   readonly rematch: () => void;
   readonly returnToSalon: () => void;
+  readonly giveUp: () => void;
   // See ShareInviteResult (shareInvite.ts) for the gating rule; `null` when there's no code to share yet.
   readonly copyShareUrl: () => Promise<ShareInviteResult | null>;
   // Voluntary leave: frees the slot server-side. Navigation is the caller's concern — the hook owns no navigate seam.
@@ -464,15 +465,19 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
     gameClient.leaveLobby();
   }, [gameClient]);
 
+  const racePuzzleId = inRace ? lobby.game?.puzzle.id : undefined;
   const rematch = useCallback(() => {
-    gameClient.rematch();
-  }, [gameClient]);
+    gameClient.rematch(racePuzzleId);
+  }, [gameClient, racePuzzleId]);
 
   const returnToSalon = useCallback(() => {
-    gameClient.returnToSalon();
-  }, [gameClient]);
+    gameClient.returnToSalon(racePuzzleId);
+  }, [gameClient, racePuzzleId]);
 
-  const racePuzzleId = inRace ? lobby.game?.puzzle.id : undefined;
+  const giveUp = useCallback(() => {
+    if (racePuzzleId !== undefined) gameClient.giveUp(racePuzzleId);
+  }, [gameClient, racePuzzleId]);
+
   const cellUpdate = useCallback((row: number, col: number, letter: string | null) => {
     // The Grid hook reports `string | null`; `cellUpdate` expects
     // `Letter | null`. The hook normalizes to a single uppercase letter
@@ -567,6 +572,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
       rotateCode,
       rematch,
       returnToSalon,
+      giveUp,
       copyShareUrl,
       leave,
       clearPseudonymError,
@@ -584,6 +590,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
       rotateCode,
       rematch,
       returnToSalon,
+      giveUp,
       copyShareUrl,
       leave,
       clearPseudonymError,
