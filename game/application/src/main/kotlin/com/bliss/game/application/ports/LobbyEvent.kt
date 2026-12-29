@@ -6,6 +6,7 @@ import com.bliss.game.domain.GameSession
 import com.bliss.game.domain.GridConfig
 import com.bliss.game.domain.Letter
 import com.bliss.game.domain.LobbyCode
+import com.bliss.game.domain.LobbyMode
 import com.bliss.game.domain.Player
 import com.bliss.game.domain.PlayerId
 import com.bliss.game.domain.Position
@@ -41,6 +42,11 @@ sealed interface LobbyEvent {
      */
     data class GridConfigChanged(
         val config: GridConfig,
+    ) : LobbyEvent
+
+    /** Owner chose a shared game or a race (ADR-0133). No dedicated wire frame, as for [GridConfigChanged]. */
+    data class ModeChanged(
+        val mode: LobbyMode,
     ) : LobbyEvent
 
     /** Owner rotated the join code (ADR-0029). Wire mapping mirrors [GridConfigChanged]: the route re-broadcasts the [LobbyState] snapshot. */

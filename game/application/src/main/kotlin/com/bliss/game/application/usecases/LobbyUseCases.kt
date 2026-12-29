@@ -16,6 +16,7 @@ import com.bliss.game.domain.Lobby
 import com.bliss.game.domain.LobbyCode
 import com.bliss.game.domain.LobbyId
 import com.bliss.game.domain.LobbyLifecycleState
+import com.bliss.game.domain.LobbyMode
 import com.bliss.game.domain.Player
 import com.bliss.game.domain.PlayerId
 import com.bliss.game.domain.Position
@@ -23,12 +24,11 @@ import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
 import com.bliss.game.domain.analytics.AnalyticsEvent
-import com.bliss.game.domain.wordsContaining
-import kotlinx.coroutines.CancellationException
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.time.Duration
 import java.time.Instant
+import java.util.UUID
 
 private fun GridConfig.toLabel(): String = "${width}x$height"
 
@@ -589,16 +589,19 @@ class ClaimLobbyOwnershipUseCase(
 class UpdateCellUseCase(
     private val repo: LobbyRepository,
     private val clock: Clock,
-    private val wordValidator: WordValidator,
+    wordValidator: WordValidator,
     private val analyticsEventSink: AnalyticsEventSink = AnalyticsEventSink.Noop,
-    private val log: Logger = LoggerFactory.getLogger(UpdateCellUseCase::class.java),
+    log: Logger = LoggerFactory.getLogger(UpdateCellUseCase::class.java),
 ) {
+    private val words = WordChecker(wordValidator, log)
+
     suspend operator fun invoke(
         lobbyId: LobbyId,
         sessionId: SessionId,
         playerId: PlayerId,
         position: Position,
         letter: Letter?,
+        puzzleId: UUID? = null,
     ): UseCaseOutcome<Lobby> {
         // Step 1: write the cell entry; locked cells short-circuit. Completion is decided in step 3 once the winning word locks.
         var writtenAt: Instant? = null
@@ -606,9 +609,11 @@ class UpdateCellUseCase(
         var solved: Pair<Long, Map<Position, CellEntry>>? = null
         val updated =
             repo.mutate(lobbyId) { lobby ->
-                if (lobby.state != LobbyLifecycleState.IN_PROGRESS) return@mutate lobby
+                // A race keeps its letters in its private grids: see WriteRaceLetterUseCase.
+                if (lobby.mode == LobbyMode.RACE || lobby.state != LobbyLifecycleState.IN_PROGRESS) return@mutate lobby
                 if (!lobby.hasJoined(playerId)) return@mutate lobby
                 val session = lobby.game ?: return@mutate lobby
+                if (puzzleId != null && puzzleId != session.puzzle.id) return@mutate lobby
                 // Locked cells silently ignore writes — no event, no broadcast, no lastActivityAt
                 // bump (so peers' idle timers do not reset on attempts to overwrite a sage cell).
                 if (position in session.lockedPositions) return@mutate lobby
@@ -628,43 +633,11 @@ class UpdateCellUseCase(
 
         val events = mutableListOf<LobbyEvent>(LobbyEvent.CellUpdated(sessionId, position, letter, stamp))
 
-        // Step 2: only ask grid about the words that contain the just-written
-        // position. If none of them are fully filled, skip the HTTP call.
+        // Step 2: ask grid about the words this letter completes, outside the lock.
         val session = updated.game ?: return success(updated, events).withSolved(solved)
-        val candidateWords = candidateWordsToCheck(session, position, entriesAfter)
-        if (candidateWords.isEmpty() || letter == null) {
-            return success(updated, events).withSolved(solved)
-        }
-
-        // Validator failure is non-fatal (cell already committed) but logged so a total lock outage is never silent (ADR-0084).
-        // newLocks holds only freshly-transitioned positions — words crossing an already-locked word reuse cells already known client-side.
-        // A validator exception is non-fatal and yields neither a lock nor a reject (continue).
-        val newLocks = mutableSetOf<Position>()
-        val rejectedPositions = mutableSetOf<Position>()
-        for (word in candidateWords) {
-            val correct =
-                try {
-                    wordValidator.isWordCorrect(session.puzzle.id, lettersOf(word, entriesAfter))
-                } catch (cause: CancellationException) {
-                    throw cause
-                } catch (cause: Exception) {
-                    // ERROR not WARN: a validation dependency that rejects/errors us means co-op word-checking is broken for players — an incident (it must trip the ERROR-log-burst alert), not a recoverable blip.
-                    log.error(
-                        "coop.word_validate_failed lobbyId={} puzzleId={} position={} cause={}",
-                        lobbyId.value,
-                        session.puzzle.id,
-                        position,
-                        cause.message,
-                        cause,
-                    )
-                    continue
-                }
-            if (correct) {
-                newLocks += word.filter { it !in session.lockedPositions }
-            } else {
-                rejectedPositions += word.filter { it !in session.lockedPositions }
-            }
-        }
+        if (letter == null) return success(updated, events).withSolved(solved)
+        val letters = entriesAfter.mapValues { it.value.letter }
+        val (newLocks, rejectedPositions) = words.check(lobbyId, session.puzzle, position, letters, session.lockedPositions.keys)
         // ADR-0085: broadcast wrong-completion cells so clients shake synchronously, mirror of WordLocked.
         if (rejectedPositions.isNotEmpty()) events += LobbyEvent.WordRejected(rejectedPositions, stamp)
         if (newLocks.isEmpty()) return success(updated, events).withSolved(solved)
@@ -682,10 +655,7 @@ class UpdateCellUseCase(
             // First-writer-wins (ADR-0086): re-filter against the live lock map so a
             // position a crossing word locked between step 1 and here keeps its owner.
             val stillCorrect =
-                newLocks
-                    .filter { pos ->
-                        pos !in s.lockedPositions && s.entries[pos]?.letter == entriesAfter[pos]?.letter
-                    }.toSet()
+                newLocks.filter { (pos, checked) -> pos !in s.lockedPositions && s.entries[pos]?.letter == checked }.keys
             if (stillCorrect.isEmpty()) return@mutate lobby
             actualLocks = stillCorrect
             val locked = s.copy(lockedPositions = s.lockedPositions + stillCorrect.associateWith { playerId })
@@ -732,41 +702,14 @@ class UpdateCellUseCase(
             }
         }
 
-    /**
-     * Returns the words containing [justWritten] that are now fully filled and not yet
-     * locked. We only ask the validator about these — the request is bounded by the
-     * candidate-word count (1 or 2 per cell, matching across × down), not by grid size.
-     */
-    private fun candidateWordsToCheck(
-        session: GameSession,
-        justWritten: Position,
-        entries: Map<Position, CellEntry>,
-    ): List<List<Position>> {
-        val candidates = mutableListOf<List<Position>>()
-        for (word in session.puzzle.wordsContaining(justWritten)) {
-            // Skip only if the entire word is already locked — a perpendicular
-            // word crossing a locked one reuses one cell but its other cells
-            // still need to be validated. Skipping on `any` (the previous
-            // behavior) silently dropped every word that crossed a lock.
-            if (word.all { it in session.lockedPositions }) continue
-            if (word.all { entries[it] != null }) candidates += word
-        }
-        return candidates
-    }
-
-    private fun lettersOf(
-        word: List<Position>,
-        entries: Map<Position, CellEntry>,
-    ): Map<Position, Letter> = word.associateWith { entries.getValue(it).letter }
-
     private fun passthroughOrFailure(
         lobby: Lobby,
         playerId: PlayerId,
     ): UseCaseOutcome<Lobby> =
         when {
-            lobby.state != LobbyLifecycleState.IN_PROGRESS -> failure(UseCaseError.InvalidState)
+            lobby.mode == LobbyMode.RACE || lobby.state != LobbyLifecycleState.IN_PROGRESS -> failure(UseCaseError.InvalidState)
             !lobby.hasJoined(playerId) -> failure(UseCaseError.PlayerNotInLobby)
-            // Otherwise the short-circuit was a locked-cell no-op: success with no events.
+            // Otherwise the cell is locked, or the letter was for another puzzle: success with no events.
             else -> success(lobby, emptyList())
         }
 }

@@ -95,6 +95,7 @@ internal fun LobbyEvent.toFrameOrNull(): ServerToClientFrame? =
         // GridConfigChanged: AsyncAPI has no dedicated wire frame; the route
         // re-broadcasts the full LobbyState snapshot instead (see LobbyEvent.kt).
         is LobbyEvent.GridConfigChanged -> null
+        is LobbyEvent.ModeChanged -> null
         // CodeRotated (ADR-0029): same posture — snapshot rebroadcast.
         is LobbyEvent.CodeRotated -> null
         // ReturnedToSalon (ADR-0113): no dedicated frame; the route rebroadcasts the lobbyState snapshot.
