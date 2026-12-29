@@ -166,8 +166,96 @@ describe('PanZoom, on the pixels of the screen', () => {
     fireEvent.wheel(stageOf(container), { deltaY: -37, clientX: 120, clientY: 90 });
     expect((camera(container).scale * 60) % 1).not.toBeCloseTo(0);
     act(() => vi.advanceTimersByTime(1000));
-    expect(camera(container).scale * 60).toBeCloseTo(67);
+    expect(camera(container).scale * 60).toBeCloseTo(68);
     vi.useRealTimers();
+  });
+});
+
+describe('PanZoom, at rest after a zoom', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+  const wheel = (container: HTMLElement, deltaY: number, clientX = 200, clientY = 250) => fireEvent.wheel(stageOf(container), { deltaY, clientX, clientY });
+  const pause = () => act(() => vi.advanceTimersByTime(1000));
+
+  it('keeps the point of the last gesture where it is', () => {
+    const { container } = open();
+    wheel(container, -37, 390, 480);
+    const before = camera(container);
+    pause();
+    const after = camera(container);
+    expect(after.scale).not.toBe(before.scale);
+    // Half a pixel at most: the place of the grid is a whole pixel of the screen.
+    expect(Math.abs(after.x + ((390 - before.x) / before.scale) * after.scale - 390)).toBeLessThanOrEqual(1);
+    expect(Math.abs(after.y + ((480 - before.y) / before.scale) * after.scale - 480)).toBeLessThanOrEqual(1);
+  });
+
+  it.each([['closer', -1], ['away', 1]])('goes %s at every slow step, however small', (_, way) => {
+    const { container } = open();
+    // Each step alone is a fifth of a pixel per cell.
+    for (let step = 1; step <= 3; step++) {
+      wheel(container, way);
+      pause();
+      expect(camera(container).scale * 60).toBeCloseTo(60 - way * step);
+    }
+  });
+
+  it('stays at the closest scale once there', () => {
+    const { container } = open({ maxScale: 1.51 });
+    for (let step = 0; step < 9; step++) wheel(container, -100);
+    pause();
+    expect(camera(container).scale * 60).toBeCloseTo(90);
+    wheel(container, -100);
+    pause();
+    expect(camera(container).scale * 60).toBeCloseTo(90);
+  });
+
+  it('comes to whole pixels when a finger stops a glide midway, once it is lifted', () => {
+    const { ref, container } = open();
+    act(() => ref.current!.toggle(WORD));
+    const onScreen = vi.spyOn(window, 'getComputedStyle').mockReturnValue({ transform: 'matrix(0.8488, 0, 0, 0.8488, -100, -50)' } as CSSStyleDeclaration);
+    const stage = stageOf(container);
+    fireEvent.pointerDown(stage, { pointerId: 1, clientX: 200, clientY: 200 });
+    fireEvent.pointerMove(stage, { pointerId: 1, clientX: 180, clientY: 200 });
+    onScreen.mockRestore();
+    pause();
+    expect(camera(container).scale).toBe(0.8488);
+    fireEvent.pointerUp(stage, { pointerId: 1 });
+    pause();
+    expect(camera(container).scale * 60).toBeCloseTo(51);
+  });
+
+  it('stays whole when the fingers open a little as they leave', () => {
+    const { ref, container } = open();
+    act(() => ref.current!.toggle(WORD));
+    pause();
+    const whole = camera(container);
+    const stage = stageOf(container);
+    const second = (clientX: number) => fireEvent.pointerMove(stage, { pointerId: 2, clientX, clientY: 200 });
+    fireEvent.pointerDown(stage, { pointerId: 1, clientX: 100, clientY: 200 });
+    fireEvent.pointerDown(stage, { pointerId: 2, clientX: 250, clientY: 200 });
+    for (const x of [250, 230, 210, 211]) second(x);
+    expect(camera(container).scale).toBeGreaterThan(whole.scale);
+    fireEvent.pointerUp(stage, { pointerId: 2 });
+    fireEvent.pointerUp(stage, { pointerId: 1 });
+    pause();
+    expect(camera(container)).toEqual(whole);
+  });
+
+  it('leaves the whole view at a slow step closer', () => {
+    const { ref, container } = open();
+    act(() => ref.current!.toggle(WORD));
+    pause();
+    wheel(container, -1);
+    pause();
+    expect(camera(container).scale * 60).toBeCloseTo(WHOLE * 60 + 1);
+  });
+
+  it('leaves a dragged grid where it was dropped', () => {
+    const { container } = open();
+    drag(container, -80);
+    const dropped = camera(container);
+    pause();
+    expect(camera(container)).toEqual(dropped);
   });
 });
 
