@@ -50,7 +50,7 @@ const LONGEST_TAP_MOVE = 2;
 export const boardSize = ({ columns, rows, cell, stride }: Board) => ({ width: (columns - 1) * stride + cell, height: (rows - 1) * stride + cell });
 
 /** The nearest scale that puts the cells a whole number of screen pixels apart, so that every gap is drawn the same. */
-export const crisp = (scale: number, board: Board, round = Math.round): number => Math.max(1, round(scale * board.stride * board.dpr)) / (board.stride * board.dpr);
+export const crisp = (scale: number, board: Board, round = Math.round): number => Math.max(1, round(Number((scale * board.stride * board.dpr).toFixed(6)))) / (board.stride * board.dpr);
 
 export function wholeScale(frame: Frame, board: Board): number {
   const { width, height } = boardSize(board);

@@ -133,6 +133,8 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
   const promote = useCallback(() => {
     if (stRef.current) stRef.current.style.willChange = 'transform';
   }, []);
+  // The zoom under way: the scale it started from, its last point, and whether it tried to go past the whole grid.
+  const zoom = useRef<{ readonly from: number; readonly at: { readonly x: number; readonly y: number }; readonly pastWhole: boolean } | null>(null);
   const rest = useRef(() => {});
   const settle = useCallback((glideMs = 0) => {
     window.clearTimeout(idle.current);
@@ -188,10 +190,19 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
 
   // A pinch or a wheel stops at any scale; at rest the gaps are all drawn the same.
   rest.current = () => {
+    // A finger still down settles the grid when it leaves.
+    if (pointers.current.size > 0) return;
     const { scale } = camera.current;
     const now = frame();
-    const next = crisp(scale, board);
-    if (Math.abs(next - scale) > 1e-6) show(approach(camera.current, next, { x: now.width / 2, y: now.height / 2 }, now, board));
+    // Without a zoom, a glide may have been stopped midway.
+    const { from = scale, at = { x: now.width / 2, y: now.height / 2 }, pastWhole = false } = zoom.current ?? {};
+    zoom.current = null;
+    // Fingers that brought the whole grid open a little as they leave.
+    const backToWhole = pastWhole && crisp(scale, board, Math.floor) <= wholeScale(now, board);
+    // On in the direction of the gesture: a slow one would be undone at each pause.
+    const round = backToWhole || scale < from ? Math.floor : scale > from ? Math.ceil : Math.round;
+    const next = Math.min(crisp(scale, board, round), crisp(maxScale, board, Math.floor));
+    if (Math.abs(next - scale) > 1e-6) show(approach(camera.current, next, at, now, board));
   };
 
   /** Stops a glide where it is, for the finger to take over. */
@@ -204,7 +215,9 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
     (scale: number, x: number, y: number) => {
       const now = frame();
       scaleChosen.current = true;
-      show(approach(camera.current, Math.min(maxScale, Math.max(wholeScale(now, board), scale)), { x, y }, now, board));
+      const whole = wholeScale(now, board);
+      zoom.current = { from: zoom.current?.from ?? camera.current.scale, at: { x, y }, pastWhole: scale < whole || (zoom.current?.pastWhole ?? false) };
+      show(approach(camera.current, Math.min(maxScale, Math.max(whole, scale)), { x, y }, now, board));
     },
     [board, frame, maxScale, show],
   );
