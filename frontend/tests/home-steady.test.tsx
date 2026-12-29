@@ -187,7 +187,7 @@ describe('the home while its sources answer one after the other', () => {
     const home = open(memory({ player: 'u-1', subscriber: true, dailies: DAYS.slice(0, 7), customs: [], games: { width: window.innerWidth, rows: [60, 80], seeAll: false } }));
     await home.whoami.answer(player);
     await home.games.fail();
-    expect(screen.getByText('Tes parties ne répondent pas.')).toBeInTheDocument();
+    expect(screen.getByText('Impossible de charger tes parties.')).toBeInTheDocument();
     act(() => screen.getByRole('button', { name: 'Réessayer' }).click());
     expect(home.listMyLobbiesForUser).toHaveBeenCalledTimes(2);
   });

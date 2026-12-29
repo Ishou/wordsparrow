@@ -84,7 +84,7 @@ describe('when the session is not known', () => {
   it('says so when no player was seen, and checks again', async () => {
     const router = await open('/mes-grilles/mine', {}, vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(PLAYER), 'Camille');
     await press('Reprendre mes mots');
-    expect(await screen.findByText('Ton compte ne répond pas. Réessaie.')).toBeInTheDocument();
+    expect(await screen.findByText('Impossible de vérifier ton compte. Réessaie.')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/mes-grilles/mine');
     await press('Reprendre mes mots');
     await waitFor(() => expect(kept()).toEqual({ entries, open: BLANK }));
