@@ -12,4 +12,5 @@ export const NOOP_ANALYTICS: AnalyticsPort = {
 
 export type { AudienceChoice } from './AudienceChoice';
 export * from './daysPlayed';
+export * from './placeCount';
 export * from './productEvents';

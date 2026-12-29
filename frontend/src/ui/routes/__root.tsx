@@ -94,6 +94,8 @@ export interface AppRouterContext {
   readonly surveyAnonStore?: SurveyAnonStore;
   // Analytics port (ADR-0025). Optional; defaults to a no-op in tests.
   readonly analytics?: AnalyticsPort;
+  // Place written in the link shared after a win (ADR-0131 §6); absent where places are not counted.
+  readonly winSharePlace?: string;
   // Objection to the audience measurement (ADR-0131); optional so Vitest fixtures can omit it.
   readonly audienceChoice?: AudienceChoice;
   // Billing-api adapter (ADR-0078). Optional so route-level Vitest fixtures can omit it.

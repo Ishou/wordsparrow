@@ -296,7 +296,8 @@ export function initOtelTracer(config: OtelTracerConfig | null): void {
         // otherwise every fetch instrumentation creates a span for the
         // span export call, which itself triggers another span, etc.
         // OTel doesn't auto-detect this loop, so filter it explicitly.
-        ignoreUrls: [/\/v1\/traces$/],
+        // Counts of shared links (ADR-0131 §5) leave no trace of their own either.
+        ignoreUrls: [/\/v1\/traces$/, /\/matomo\.php$/],
       }),
       new DocumentLoadInstrumentation({
         applyCustomAttributesOnSpan: {

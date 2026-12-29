@@ -16,7 +16,7 @@ import type { SoundPlayer } from '@/application/session/SoundPlayer';
 import { StrictMode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { countDaysPlayed } from '@/application/analytics';
+import { countDaysPlayed, countPlace } from '@/application/analytics';
 import { joinArrival } from '@/ui/home/homeMoments';
 import { App } from '@/ui/App';
 import { createAppRouter } from '@/ui/router';
@@ -41,6 +41,7 @@ import {
   createMatomoTracker,
   readMatomoConfigFromEnv,
 } from '@/infrastructure/analytics/matomoTracker';
+import { SHARED_WIN, createPlaceSender, readPlacesConfigFromEnv, takeArrivalPlace } from '@/infrastructure/analytics/arrivalPlace';
 import { audienceAllowed, createAudienceChoice, eraseDaysPlayed, localDay, localStorageDaysPlayed } from '@/infrastructure/analytics/localStorageAudience';
 import {
   initOtelTracer,
@@ -185,6 +186,9 @@ async function enableMocks(): Promise<void> {
     await w.__mswReady__;
   }
 }
+
+// Before the tracer and the router, so that neither ever reads the place in the address.
+const arrivalPlace = takeArrivalPlace();
 
 // Initialise OTel before the first fetch so the FetchInstrumentation can
 // patch the global. Noop when VITE_OTEL_OTLP_ENDPOINT is unset
@@ -335,8 +339,10 @@ enableMocks()
       import.meta.env.VITE_BILLING_API_BASE_URL ?? 'https://billing.wordsparrow.io';
     const billingClient = createHttpBillingClient({ baseUrl: billingApiBaseUrl });
     // Analytics port (ADR-0025).
-    const analytics = countDaysPlayed(tracker, { store: localStorageDaysPlayed, today: localDay, allowed: () => matomo !== null && audienceAllowed() });
-    const baseContext = { authClient, getPseudonym, surveyClient, correctionClient, surveyAnonStore: surveyAnonRatedStore, analytics, audienceChoice, progressSyncService, homeMemory: localStorageHome, billingClient, themeStore, soundStore, skipFilledStore, reducedMotionStore: localStorageReducedMotion, vibration: createVibration(), soundPlayer };
+    const places = readPlacesConfigFromEnv();
+    const audience = countDaysPlayed(tracker, { store: localStorageDaysPlayed, today: localDay, allowed: () => matomo !== null && audienceAllowed() });
+    const analytics = countPlace(audience, arrivalPlace, createPlaceSender(places, audienceAllowed));
+    const baseContext = { authClient, getPseudonym, surveyClient, correctionClient, surveyAnonStore: surveyAnonRatedStore, analytics, audienceChoice, winSharePlace: places ? SHARED_WIN : undefined, progressSyncService, homeMemory: localStorageHome, billingClient, themeStore, soundStore, skipFilledStore, reducedMotionStore: localStorageReducedMotion, vibration: createVibration(), soundPlayer };
     const context = multiplayer
       ? (() => {
           const gameApiBaseUrl = import.meta.env.VITE_GAME_API_BASE_URL;

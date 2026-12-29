@@ -35,6 +35,7 @@ adressée à cette adresse.
 | État de salon multijoueur (salons, joueurs, lettres saisies), stocké côté serveur | Synchroniser la grille en temps réel et reprendre après rechargement | Salons en attente supprimés après 30 min d'inactivité ; salons terminés conservés 7 jours ; salons en cours conservés jusqu'au départ de tous les joueurs |
 | Mesures d'audience anonymisées (Matomo auto-hébergé) | Comprendre l'usage du service pour l'améliorer | 13 mois (recommandation CNIL) |
 | Jours où une grille a été commencée (`wordsparrow.audience.days`) dans `localStorage` : des dates seulement, sans identifiant ni grille. Seul leur nombre (1, 2, 3, 4 ou plus) est envoyé à la mesure d'audience | Savoir si les joueurs reviennent | 14 jours ; les dates plus anciennes partent à l'ouverture suivante du site |
+| Endroit où un lien a été partagé, lu une fois dans l'adresse (`de=`) ou déduit d'un lien d'invitation ; le même pour tous ceux qui suivent ce lien | Compter à part, sans visiteur, les arrivées, les grilles commencées et terminées par endroit | Rien sur votre appareil. Dans Matomo : 13 mois |
 | Refus de la mesure d'audience (`wordsparrow.audience`) dans `localStorage`, seulement si vous l'avez coupée | Respecter votre choix | Jusqu'à ce que vous la rétablissiez ou vidiez le stockage du navigateur |
 
 La même mémoire courte est tenue de façon **globale** pour la grille du jour (un seau partagé, sans identifiant individuel) afin que les libellés varient d'un jour sur l'autre.
@@ -82,6 +83,11 @@ parce que sa configuration respecte les conditions de l'exemption :
 - absence de recoupement avec d'autres traitements,
 - pas de transmission à des tiers,
 - pas de profilage individuel.
+
+Le comptage des endroits où un lien a été partagé s'en écarte : la CNIL ne
+range pas la mesure des provenances dans cette exemption. Il est donc tenu à
+part, sans identifiant ni stockage, et le raisonnement est public dans
+l'ADR-0131. L'interrupteur « Mesure d'audience » le coupe aussi.
 
 **Consentement** (RGPD article 6.1.a). Le traitement des données d'identité
 (UUID interne, pseudonyme, horodatages, cookie de session) lié à un compte
@@ -219,6 +225,7 @@ WordSparrow is operated by Colin Auberger, contact: `contact@wordsparrow.io`.
 | Multiplayer lobby state (lobbies, players, placed letters), stored server-side | Real-time grid sync and resume after reload | Lobbies still waiting for players are dropped after 30 min of inactivity; finished lobbies are kept 7 days; in-progress lobbies are kept until everyone leaves |
 | Anonymized audience metrics (self-hosted Matomo) | Understand usage to improve the service | 13 months (CNIL guidance) |
 | Days a grid was started (`wordsparrow.audience.days`) in `localStorage`: dates only, no identifier, no grid. Only their number (1, 2, 3, 4 or more) is sent to the audience measurement | Know whether players come back | 14 days; older dates go the next time the site is opened |
+| Place where a link was shared, read once from the address (`de=`) or inferred from an invitation link; the same for everyone who follows that link | Count apart, without a visitor, the arrivals and the grids started and finished per place | Nothing on your device. In Matomo: 13 months |
 | Objection to the audience measurement (`wordsparrow.audience`) in `localStorage`, only if you turned it off | Respect your choice | Until you turn it back on or clear the browser storage |
 
 The same short-term memory is also kept **globally** for the daily puzzle (one shared bucket, no individual identifier) so that clue labels vary day over day.
@@ -259,6 +266,11 @@ service and measuring its audience anonymously. Audience measurement is
 exempt from consent under the French CNIL deliberation 2020-091 because the
 configuration meets the exemption conditions (anonymized IP, no cross-site
 profiling, no third-party sharing, no individual profiling).
+
+Counting the places where a link was shared departs from it: the CNIL does not
+put the measure of origins inside that exemption. It is therefore kept apart,
+without identifier or storage, and the reasoning is public in ADR-0131. The
+"Mesure d'audience" switch stops it too.
 
 **Consent** (GDPR Article 6.1.a). Processing of identity data (internal
 UUID, display name, timestamps, session cookie) associated with a player

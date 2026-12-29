@@ -48,6 +48,8 @@ interface ImportMetaEnv {
    * environment; ships dark, releases bright. Flag retirement: 2026-10-01.
    */
   readonly VITE_FEATURE_EMAIL_AUTH: 'true' | 'false';
+  /** Matomo site that counts shared links apart from the audience (ADR-0131 §5). Empty: nothing is counted. */
+  readonly VITE_MATOMO_PLACES_SITE_ID?: string;
 }
 interface ImportMeta {
   readonly env: ImportMetaEnv;

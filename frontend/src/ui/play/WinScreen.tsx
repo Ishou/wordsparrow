@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Dialog } from '@ark-ui/react/dialog';
 import { ShareNetwork } from '@phosphor-icons/react';
-import { Link } from '@tanstack/react-router';
+import { Link, useRouteContext } from '@tanstack/react-router';
 import { css, cx } from 'styled-system/css';
 import type { PuzzleRepository } from '@/application';
 import type { Vibration } from '@/application/session/Vibration';
@@ -63,10 +63,11 @@ function CustomWin(props: WinScreenProps) {
 function DailyWin(props: WinScreenProps) {
   const { puzzle, seconds, puzzleRepository, soloEntriesStore } = props;
   const { todayIso, date, next, week, loading } = useNextDaily({ puzzleId: puzzle.id, isSubscriber: useSubscriber(), puzzleRepository, soloEntriesStore });
+  const { winSharePlace } = useRouteContext({ from: '__root__' });
   const [copied, setCopied] = useState(false);
   const share = () => {
     if (date === null) return;
-    shareOrCopyInviteUrl(`${window.location.origin}/play?date=${date}`, shareText(date, seconds))
+    shareOrCopyInviteUrl(`${window.location.origin}/play?date=${date}${winSharePlace ? `&de=${winSharePlace}` : ''}`, shareText(date, seconds))
       .then((result) => setCopied(result === 'copied'))
       .catch(() => setCopied(false));
   };
