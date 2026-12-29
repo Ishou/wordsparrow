@@ -2,6 +2,8 @@ package com.bliss.game.api
 
 import com.bliss.game.api.dto.ServerToClientFrame
 import com.bliss.game.domain.LobbyId
+import com.bliss.game.domain.PlayerId
+import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
 import io.ktor.server.websocket.DefaultWebSocketServerSession
 import io.ktor.websocket.CloseReason
@@ -11,6 +13,7 @@ import kotlinx.serialization.json.Json
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.util.Collections
+import java.util.IdentityHashMap
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -227,21 +230,33 @@ class SessionManager(
             }
         }
 
-    /**
-     * Sends [frame] to every session currently registered for [lobbyId].
-     * Per-session send failures are caught and logged so a single flaky
-     * client cannot block the broadcast to the rest of the lobby.
-     *
-     * The set is iterated via a snapshot copy (`toList`) so concurrent
-     * register / unregister calls during the broadcast are safe.
-     */
+    /** Sends [frame] to every session currently registered for [lobbyId]. */
     suspend fun broadcast(
         lobbyId: LobbyId,
         frame: ServerToClientFrame,
     ) {
+        sendEach(lobbyId) { frame }
+    }
+
+    /**
+     * Sends to every session registered for [lobbyId] the frame [frameFor] gives
+     * for its player: `null` as player before joinLobby, `null` as frame for
+     * nothing to send.
+     *
+     * Per-session send failures are caught and logged so a single flaky client
+     * cannot block the rest of the lobby. The set is iterated via a snapshot copy
+     * (`toList`) so concurrent register / unregister calls are safe.
+     */
+    suspend fun sendEach(
+        lobbyId: LobbyId,
+        frameFor: (PlayerId?) -> ServerToClientFrame?,
+    ) {
         val sessions = connections[lobbyId]?.toList() ?: return
-        val payload = json.encodeToString(ServerToClientFrame.serializer(), frame)
+        // A frame shared by several sessions is encoded once.
+        val payloads = IdentityHashMap<ServerToClientFrame, String>()
         for (session in sessions) {
+            val frame = frameFor(playerOf(lobbyId, session)) ?: continue
+            val payload = payloads.getOrPut(frame) { json.encodeToString(ServerToClientFrame.serializer(), frame) }
             try {
                 session.send(payload)
             } catch (cause: Throwable) {
@@ -254,6 +269,12 @@ class SessionManager(
             }
         }
     }
+
+    // The same identity as the one that writes in the grid (ADR-0066 (e)).
+    private fun playerOf(
+        lobbyId: LobbyId,
+        session: DefaultWebSocketServerSession,
+    ): PlayerId? = sessionToSessionId[lobbyId]?.get(session)?.let { PlayerId.of(sessionToUserId[session], SessionId(it)) }
 
     fun connectedCount(lobbyId: LobbyId): Int = connections[lobbyId]?.size ?: 0
 

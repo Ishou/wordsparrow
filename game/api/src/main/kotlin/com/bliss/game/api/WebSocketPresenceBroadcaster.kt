@@ -1,11 +1,11 @@
 package com.bliss.game.api
 
-import com.bliss.game.api.routes.toFrameOrNull
+import com.bliss.game.api.routes.publish
 import com.bliss.game.application.ports.LobbyEvent
 import com.bliss.game.application.ports.PresenceBroadcaster
 import com.bliss.game.domain.LobbyId
 
-/** Routes [LobbyEvent] presence edges to [SessionManager.broadcast] via the shared mapper. */
+/** Routes [LobbyEvent] presence edges through the shared [publish]. */
 class WebSocketPresenceBroadcaster(
     private val sessions: SessionManager,
 ) : PresenceBroadcaster {
@@ -13,7 +13,6 @@ class WebSocketPresenceBroadcaster(
         lobbyId: LobbyId,
         event: LobbyEvent,
     ) {
-        val frame = event.toFrameOrNull() ?: return
-        sessions.broadcast(lobbyId, frame)
+        sessions.publish(lobbyId, listOf(event))
     }
 }
