@@ -3,12 +3,15 @@ import type { ArrowDirection, DefinitionClue } from '@/domain';
 // Fixed board geometry shared by the solo + co-op grids: the grid never reflows — PanZoom scales/pans it.
 const CELL = 56;
 const GAP = 2;
+const EDGE = 1.5;
 
 export interface BoardGeometry {
   readonly cell: number;
   readonly gap: number;
   /** From one cell to the next. */
   readonly stride: number;
+  /** Of a letter cell, at its foot and on its right. */
+  readonly edge: number;
   /** Pixels of the screen in one px. */
   readonly dpr: number;
 }
@@ -16,7 +19,7 @@ export interface BoardGeometry {
 /** The browser rounds each cell to the pixels of the screen: any fraction left here makes some gaps wider than others. */
 export function boardGeometry(dpr: number): BoardGeometry {
   const whole = (px: number) => Math.max(1, Math.round(px * dpr));
-  return { cell: whole(CELL) / dpr, gap: whole(GAP) / dpr, stride: (whole(CELL) + whole(GAP)) / dpr, dpr };
+  return { cell: whole(CELL) / dpr, gap: whole(GAP) / dpr, stride: (whole(CELL) + whole(GAP)) / dpr, edge: Math.max(1, Math.ceil(EDGE * dpr - 0.5)) / dpr, dpr };
 }
 
 // Per-letter stagger of the home mini-game's glow.

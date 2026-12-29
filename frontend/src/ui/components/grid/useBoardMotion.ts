@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react';
 import { css, cx } from 'styled-system/css';
+import { cellEdge, cellFace, onCellFace } from '@/design-system';
 import { ms, play, playAndRemove, type Frame } from '@/ui/lib/motion';
 import { posKey } from './playLayout';
 import type { Clue, GridNavigation } from './useGridNavigation';
@@ -16,16 +17,10 @@ const PACE_OF = 8;
 
 const over = css({ position: 'absolute', inset: 0, borderRadius: '8px', pointerEvents: 'none' });
 // What the cell looked like before, laid over its new face and fading: the colours come in without being repainted.
-const former = {
-  word: css({ bg: 'ws.actionSoft', boxShadow: 'inset 0 -2.5px 0 token(colors.ws.cellWordEdge)' }),
-  plain: css({ bg: 'ws.cell', boxShadow: 'inset 0 -2.5px 0 token(colors.ws.cellEdge)' }),
-  solved: css({ bg: 'ws.cellSolved', boxShadow: 'inset 0 -2.5px 0 token(colors.ws.cellSolvedEdge)' }),
-  wrong: css({ bg: 'ws.cellWrong', boxShadow: 'inset 0 -2.5px 0 token(colors.ws.cellWrongEdge)' }),
-  seat: css({ bg: 'var(--player-color)', boxShadow: 'inset 0 -2.5px 0 rgba(33,75,64,0.28)' }),
-};
+const former = (face: keyof typeof cellFace) => cx(over, cellFace[face], cellEdge);
 // A wrong letter keeps its ink until the pass reaches it.
 const INK = 'var(--colors-ws-text)';
-const ghost = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', paddingBottom: '2px', fontFamily: 'wsDisplay', fontWeight: 'semibold', fontSize: '1.95em', lineHeight: 1, color: 'ws.text', zIndex: 1 });
+const ghost = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'wsDisplay', fontWeight: 'semibold', fontSize: '1.95em', lineHeight: 1, color: 'ws.text', zIndex: 1 });
 
 // Over the cells and under the letters, which stay readable; as wide as the cells next to it.
 const bloom = css({ position: 'absolute', width: '96px', height: '96px', marginLeft: '-48px', marginTop: '-48px', zIndex: 1, pointerEvents: 'none', '& svg': { display: 'block' } });
@@ -80,7 +75,7 @@ export function useBoardMotion(boardRef: RefObject<HTMLElement | null>, { allClu
       return;
     }
     const erased = shown.current.get(posKey(row, col));
-    if (erased) playAndRemove(input.parentElement!, decoration(cx(over, ghost), erased), [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.6)' }], { duration: 'geste', easing: 'part' });
+    if (erased) playAndRemove(input.parentElement!, decoration(cx(over, ghost, onCellFace), erased), [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.6)' }], { duration: 'geste', easing: 'part' });
   }, [inputOf]);
 
   const received = useCallback((row: number, col: number) => {
@@ -93,8 +88,8 @@ export function useBoardMotion(boardRef: RefObject<HTMLElement | null>, { allClu
       const key = posKey(row, col);
       const face = inputOf(row, col)?.parentElement?.querySelector('[data-cell-state]');
       if (key === cursor || !face) return;
-      const look = face.querySelector('[data-cross]') ? former.wrong : !isCellValidated(row, col) ? former.plain : seatAt?.has(key) ? former.seat : former.solved;
-      playAndRemove(face, decoration(cx(over, look)), FADE_OUT, { duration: 'geste', delayMs: i * step });
+      const look = face.querySelector('[data-cross]') ? 'wrong' : !isCellValidated(row, col) ? 'plain' : seatAt?.has(key) ? 'seat' : 'solved';
+      playAndRemove(face, decoration(former(look)), FADE_OUT, { duration: 'geste', delayMs: i * step });
     });
   }, [inputOf, isCellValidated, seatAt]);
 
@@ -108,9 +103,9 @@ export function useBoardMotion(boardRef: RefObject<HTMLElement | null>, { allClu
     const { face } = cellAt(key);
     // The cell of the cursor keeps its face.
     if (!face || face.dataset.cellState === 'active') return;
-    const look = currentClue && has(currentClue, key) ? former.word : former.plain;
+    const look = currentClue && has(currentClue, key) ? 'word' : 'plain';
     const duration = mine ? 'geste' : 'passage';
-    playAndRemove(face, decoration(cx(over, look)), FADE_OUT, { duration, delayMs, easing: 'linear' });
+    playAndRemove(face, decoration(former(look)), FADE_OUT, { duration, delayMs, easing: 'linear' });
     play(face.querySelector('[data-cross]'), 'cross', FADE_IN, { duration, delayMs });
     play(face.querySelector('[data-leaf]'), 'leaf', mine ? LEAF : FADE_IN, { duration: 'passage', delayMs, easing: mine ? 'arrive' : 'linear' });
   }, [cellAt, currentClue]);

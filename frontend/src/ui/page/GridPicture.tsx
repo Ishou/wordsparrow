@@ -6,6 +6,8 @@ import { Defs } from '@/ui/home/HomeGreetingArt';
 
 const CELL = 24;
 const PITCH = 25;
+// At the foot and on the right of a letter cell, as on the board it takes the place of.
+const FACE = CELL - 0.65;
 const BIRD = 46;
 // Room above the first row for the bird to stand on it.
 const PERCH = 24;
@@ -67,8 +69,8 @@ export function GridPicture({ puzzle, letters, seatAt, own, fresh = false, found
           const seat = seatAt?.get(key);
           return (
             <g key={key} data-seat={seat}>
-              <rect className={edge} x={x} y={y + 1.2} width={CELL} height={CELL} rx="3.5" />
-              <rect className={seat !== undefined ? undefined : own?.has(key) ? ownPaper : paper} fill={seat === undefined ? undefined : `var(--colors-ws-seat${seat % 8})`} x={x} y={y} width={CELL} height={CELL} rx="3.5" />
+              <rect className={edge} x={x} y={y} width={CELL} height={CELL} rx="3.5" />
+              <rect className={seat !== undefined ? undefined : own?.has(key) ? ownPaper : paper} fill={seat === undefined ? undefined : `var(--colors-ws-seat${seat % 8})`} x={x} y={y} width={FACE} height={FACE} rx="3.5" />
               {fresh ? <rect data-green="" data-row={row} data-col={col} className={green} x={x} y={y} width={CELL} height={CELL} rx="3.5" /> : null}
               <text className={seat === undefined ? ink : inkOnSeat} x={x + CELL / 2} y={y + 17}>{letterAt.get(key)}</text>
             </g>

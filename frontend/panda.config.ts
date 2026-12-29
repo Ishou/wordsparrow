@@ -156,6 +156,8 @@ export default defineConfig({
         // pick a different family name like `interaction` first.)
       },
       spacing: {
+        // At the foot and on the right of a letter cell; the board overrides it in whole pixels of the screen.
+        cellEdge: { value: '1.5px' },
         xs: { value: '0.25rem' },
         sm: { value: '0.5rem' },
         md: { value: '1rem' },

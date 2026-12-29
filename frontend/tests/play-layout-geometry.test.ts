@@ -7,9 +7,11 @@ const isWhole = (n: number) => Math.abs(n - Math.round(n)) < 1e-6;
 
 describe('the cells of the grid on a screen', () => {
   it.each(SCREENS)('fall on whole pixels of the screen at %s pixels per px', (dpr) => {
-    const { cell, gap, stride } = boardGeometry(dpr);
+    const { cell, gap, stride, edge } = boardGeometry(dpr);
     expect(isWhole(cell * dpr)).toBe(true);
     expect(isWhole(gap * dpr)).toBe(true);
+    expect(isWhole(edge * dpr)).toBe(true);
+    expect(edge).toBeLessThanOrEqual(gap);
     expect(gap * dpr).toBeGreaterThanOrEqual(1);
     expect(stride).toBeCloseTo(cell + gap);
     expect(Math.abs(cell - 56)).toBeLessThanOrEqual(0.5 / dpr + 1e-9);

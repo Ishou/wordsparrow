@@ -1,0 +1,17 @@
+import { css } from 'styled-system/css';
+
+/** The face of a letter cell: its colours, and the one of its edge. */
+export const cellFace = {
+  plain: css({ bg: 'ws.cell', color: 'ws.text', '--edge': 'token(colors.ws.cellEdge)' }),
+  word: css({ bg: 'ws.actionSoft', color: 'ws.text', '--edge': 'token(colors.ws.cellWordEdge)' }),
+  active: css({ bg: 'ws.action', color: 'ws.onAction' }),
+  solved: css({ bg: 'ws.cellSolved', color: 'ws.text', '--edge': 'token(colors.ws.cellSolvedEdge)' }),
+  wrong: css({ bg: 'ws.cellWrong', color: 'ws.cellWrongInk', '--edge': 'token(colors.ws.cellWrongEdge)' }),
+  // ADR-0129 §7: a letter found in a shared game wears its finder's seat colour, the same in every ambience.
+  seat: css({ bg: 'var(--player-color)', color: 'ws.onSeat', '--edge': 'rgba(33,75,64,0.28)' }),
+};
+
+export const cellEdge = css({ boxShadow: 'inset calc(-1 * token(spacing.cellEdge)) calc(-1 * token(spacing.cellEdge)) 0 var(--edge)' });
+
+/** Centres a capital on the face, inside the edge: the font draws it a little low in its line. */
+export const onCellFace = css({ paddingBottom: 'calc(token(spacing.cellEdge) + 0.065em)', paddingRight: 'cellEdge' });
