@@ -19,10 +19,7 @@ internal data class Spot(
     val across: Boolean,
 )
 
-/**
- * A grid being laid out around the words of its author. Cells are indexed row by row.
- * Row 0 and column 0 alternate clue cells and letters, as in every grid (ADR-0039).
- */
+/** A grid laid out around an author's words; row 0/column 0 alternate clue and letter cells per ADR-0039. */
 internal class AuthorBoard(
     val width: Int,
     val height: Int,
