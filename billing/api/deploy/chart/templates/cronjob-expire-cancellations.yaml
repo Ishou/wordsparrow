@@ -7,7 +7,8 @@ CronJob (ADR-0042 pattern). Identity maps subscription status alone to
 entitlement (no periodEnd), so a résiliation that stays `pending_cancellation`
 would keep a user premium forever; this sweep flips lapsed rows to `expired`
 and publishes SubscriptionChanged so identity drops them to FREE at period_end.
-Needs only the DB + NATS (no Mollie/email wiring). Not gated by email.enabled —
+A row expires only once Mollie has stopped charging, so the job carries the
+Mollie wiring next to the DB and NATS. Not gated by email.enabled —
 this is entitlement correctness, not a legal-email path.
 */}}
 apiVersion: batch/v1
@@ -49,12 +50,24 @@ spec:
                     secretKeyRef:
                       name: {{ .Values.database.clusterName }}-app
                       key: uri
+                # Mollie URLs are required at boot by MollieConfig.fromEnv; the sweep only reads and cancels.
+                - name: BILLING_CHECKOUT_SUCCESS_URL
+                  value: {{ required "checkout.successUrl is required" .Values.checkout.successUrl | quote }}
+                - name: BILLING_CHECKOUT_CANCEL_URL
+                  value: {{ required "checkout.cancelUrl is required" .Values.checkout.cancelUrl | quote }}
+                - name: BILLING_WEBHOOK_URL
+                  value: {{ required "checkout.webhookUrl is required" .Values.checkout.webhookUrl | quote }}
                 # JetStream endpoint the sweep publishes SubscriptionChanged(expired) to; mirrors the api Deployment's NATS_URL.
                 - name: NATS_URL
                   value: {{ .Values.expireCancellations.natsUrl | quote }}
                 {{- with .Values.renewalNotices.env }}
                 {{- toYaml . | nindent 16 }}
                 {{- end }}
+              {{- with .Values.envFromSecret }}
+              envFrom:
+                # Secret carries MOLLIE_API_KEY; bootstrapped per ADR-0009 §10.
+                - secretRef: {name: {{ . }}}
+              {{- end }}
               {{- with .Values.expireCancellations.resources }}
               resources: {{- toYaml . | nindent 16 }}
               {{- end }}

@@ -80,7 +80,7 @@ private fun runReconcile(): Int {
         val dataSource = database.dataSource() ?: error("BILLING_DATABASE_URL produced a null DataSource")
         val config = MollieConfig.fromEnv()
         val provider = MollieBillingAdapter(SdkMollieClient(config), PostgresMollieCustomerStore(dataSource), config)
-        reconcileAndExit(provider, PostgresSubscriptionRepository(dataSource), Clock { Instant.now() }, agingThreshold())
+        reconcileAndExit(provider, PostgresSubscriptionRepository(dataSource), Clock { Instant.now() })
     } finally {
         database.stop()
     }
@@ -128,7 +128,7 @@ private fun runDrainEmailOutbox(): Int {
     }
 }
 
-// Expiry sweep: needs only the DB + NATS (no Mollie provider); publishes SubscriptionChanged(status=expired) so identity drops entitlement at period_end.
+// Expiry sweep: stops the provider first, then publishes SubscriptionChanged(status=expired) so identity drops entitlement at period_end.
 private fun runExpireLapsedCancellations(): Int {
     val database = BillingDatabase(poolName = "billing-worker", maxPoolSize = 2, requireUrl = true).apply { start() }
     val natsConnection = Nats.connect(natsUrl())
@@ -136,8 +136,10 @@ private fun runExpireLapsedCancellations(): Int {
         val dataSource = database.dataSource() ?: error("BILLING_DATABASE_URL produced a null DataSource")
         val publisher = NatsSubscriptionPublisher(natsConnection.jetStream())
         val eventIds = EventIdGenerator { Generators.timeBasedEpochGenerator().generate() }
-        val exit =
-            expireLapsedCancellationsAndExit(PostgresSubscriptionRepository(dataSource), publisher, Clock { Instant.now() }, eventIds)
+        val config = MollieConfig.fromEnv()
+        val provider = MollieBillingAdapter(SdkMollieClient(config), PostgresMollieCustomerStore(dataSource), config)
+        val repository = PostgresSubscriptionRepository(dataSource)
+        val exit = expireLapsedCancellationsAndExit(provider, repository, publisher, Clock { Instant.now() }, eventIds)
         // Async publishes must reach the server before this short-lived Job exits, or the expiry events are lost.
         natsConnection.flush(Duration.ofSeconds(5))
         exit
@@ -148,8 +150,6 @@ private fun runExpireLapsedCancellations(): Int {
 }
 
 private fun natsUrl(): String = System.getenv("NATS_URL") ?: "nats://bliss-nats.wordsparrow:4222"
-
-private fun agingThreshold(): Duration = Duration.ofHours(System.getenv("BILLING_RECONCILE_AGING_HOURS")?.toLongOrNull() ?: 24L)
 
 private fun chatelWindow(): ChatelWindow {
     val minDays = System.getenv("BILLING_CHATEL_MIN_DAYS")?.toLongOrNull()
@@ -213,28 +213,32 @@ internal fun reconcileAndExit(
     provider: BillingProviderPort,
     repository: SubscriptionRepository,
     clock: Clock,
-    agingThreshold: Duration,
 ): Int =
     runBlocking {
-        val summary = ReconcileSubscriptions(provider, repository, clock, agingThreshold).execute()
+        val summary = ReconcileSubscriptions(provider, repository, clock).execute()
         log.info(
-            "event=billing_reconcile_done provider_active={} orphans_cancelled={} aging_pending_cancellations={}",
-            summary.providerActiveCount,
-            summary.orphansCancelled,
-            summary.agingPendingCancellations,
+            "event=billing_reconcile_done provider_active={} cancelled={} mismatches={}",
+            summary.providerActive,
+            summary.cancelled,
+            summary.mismatches,
         )
         0
     }
 
 internal fun expireLapsedCancellationsAndExit(
+    provider: BillingProviderPort,
     repository: SubscriptionRepository,
     publisher: SubscriptionPublisher,
     clock: Clock,
     eventIds: EventIdGenerator,
 ): Int =
     runBlocking {
-        val summary = ExpireLapsedCancellations(repository, publisher, clock, eventIds).execute()
-        log.info("event=billing_expire_lapsed_cancellations_done expired={}", summary.expired)
+        val summary = ExpireLapsedCancellations(provider, repository, publisher, clock, eventIds).execute()
+        log.info(
+            "event=billing_expire_lapsed_cancellations_done expired={} postponed={}",
+            summary.expired,
+            summary.postponed,
+        )
         0
     }
 

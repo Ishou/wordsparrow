@@ -170,7 +170,7 @@ expireCancellations:
   enabled: false
   # 04:30 UTC — after renewal-notices (04:00) so the two daily worker passes don't overlap.
   schedule: "30 4 * * *"
-  # 5 minutes: one indexed DB scan plus one JetStream publish per lapsed row; generous for the test-phase volume.
+  # 5 minutes: one indexed DB scan, then one or two Mollie calls and one publish per lapsed row; generous for the test-phase volume.
   activeDeadlineSeconds: 300
   # JetStream endpoint; mirrors the api Deployment's NATS_URL env (bliss-nats in the wordsparrow namespace, ADR-0049).
   natsUrl: "nats://bliss-nats.wordsparrow:4222"

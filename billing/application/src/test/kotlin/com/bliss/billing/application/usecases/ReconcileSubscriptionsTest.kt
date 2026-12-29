@@ -2,7 +2,7 @@ package com.bliss.billing.application.usecases
 
 import assertk.assertThat
 import assertk.assertions.containsExactly
-import assertk.assertions.hasSize
+import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import com.bliss.billing.application.ports.ProviderSubscriptionRef
 import com.bliss.billing.application.testdoubles.FakeBillingProvider
@@ -11,110 +11,123 @@ import com.bliss.billing.application.testdoubles.FixedClock
 import com.bliss.billing.domain.SubscriptionStatus
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import java.time.Duration
+import java.time.Instant
 import java.util.UUID
 
 class ReconcileSubscriptionsTest {
     private val provider = FakeBillingProvider()
     private val repository = FakeSubscriptionRepository()
-    private val clock = FixedClock(FIXED_NOW)
-    private val useCase = ReconcileSubscriptions(provider, repository, clock, agingThreshold = Duration.ofHours(24))
+    private val useCase = ReconcileSubscriptions(provider, repository, FixedClock(FIXED_NOW))
 
     private val userId = UUID.randomUUID()
 
-    @Test
-    fun `cancels a provider-active subscription with no local row`() =
+    private fun providerCharges(
+        externalRef: String,
+        createdAt: Instant? = FIXED_NOW.minus(Duration.ofDays(30)),
+    ) {
+        provider.activeSubscriptions.add(ProviderSubscriptionRef(externalRef, userId, createdAt))
+    }
+
+    @ParameterizedTest
+    @EnumSource(SubscriptionStatus::class, names = ["PENDING_CANCELLATION", "CANCELED"])
+    fun `cancels at the provider a subscription whose end is already recorded here`(status: SubscriptionStatus) =
         runTest {
-            provider.activeSubscriptions.add(ProviderSubscriptionRef(externalRef = "sub_orphan", userId = userId))
+            repository.save(subscription(userId, externalRef = "sub_ended", status = status))
+            providerCharges("sub_ended")
 
-            val summary = useCase.execute()
+            assertThat(useCase.execute()).isEqualTo(ReconciliationSummary(providerActive = 1, cancelled = 1))
+            assertThat(provider.cancelCalls).containsExactly("sub_ended")
+        }
 
-            assertThat(provider.cancelCalls).containsExactly("sub_orphan")
-            assertThat(summary.orphansCancelled).isEqualTo(1)
+    @ParameterizedTest
+    @EnumSource(SubscriptionStatus::class, names = ["ACTIVE", "PAST_DUE"])
+    fun `leaves a subscription that is live on both sides alone`(status: SubscriptionStatus) =
+        runTest {
+            repository.save(subscription(userId, externalRef = "sub_live", status = status))
+            providerCharges("sub_live")
+
+            assertThat(useCase.execute()).isEqualTo(ReconciliationSummary(providerActive = 1))
+            assertThat(provider.cancelCalls).isEmpty()
         }
 
     @Test
-    fun `does not cancel a provider-active subscription backed by a live local row`() =
+    fun `only reports a provider subscription with no local row`() =
         runTest {
-            repository.save(subscription(userId = userId, externalRef = "sub_live", status = SubscriptionStatus.ACTIVE))
-            provider.activeSubscriptions.add(ProviderSubscriptionRef(externalRef = "sub_live", userId = userId))
+            providerCharges("sub_unknown")
 
-            val summary = useCase.execute()
-
-            assertThat(provider.cancelCalls).hasSize(0)
-            assertThat(summary.orphansCancelled).isEqualTo(0)
+            assertThat(useCase.execute()).isEqualTo(ReconciliationSummary(providerActive = 1, mismatches = 1))
+            assertThat(provider.cancelCalls).isEmpty()
         }
 
     @Test
-    fun `does not cancel a provider sub backed by a past-due local row`() =
+    fun `only reports an expired row the provider still charges, since a failed charge also expires a row`() =
         runTest {
-            repository.save(subscription(userId = userId, externalRef = "sub_due", status = SubscriptionStatus.PAST_DUE))
-            provider.activeSubscriptions.add(ProviderSubscriptionRef(externalRef = "sub_due", userId = userId))
+            repository.save(subscription(userId, externalRef = "sub_expired", status = SubscriptionStatus.EXPIRED))
+            providerCharges("sub_expired")
 
-            useCase.execute()
-
-            assertThat(provider.cancelCalls).hasSize(0)
+            assertThat(useCase.execute()).isEqualTo(ReconciliationSummary(providerActive = 1, mismatches = 1))
+            assertThat(provider.cancelCalls).isEmpty()
+            assertThat(repository.findByUserId(userId)?.status).isEqualTo(SubscriptionStatus.EXPIRED)
         }
 
     @Test
-    fun `cancels a provider sub whose local row is pending cancellation`() =
+    fun `does not report a subscription the payment webhook may still be recording`() =
+        runTest {
+            providerCharges("sub_new", createdAt = FIXED_NOW.minus(Duration.ofHours(1)))
+
+            assertThat(useCase.execute()).isEqualTo(ReconciliationSummary(providerActive = 1))
+        }
+
+    @Test
+    fun `reports a live row the provider no longer charges and keeps the access`() =
+        runTest {
+            repository.save(subscription(userId, externalRef = "sub_gone", status = SubscriptionStatus.ACTIVE))
+
+            assertThat(useCase.execute()).isEqualTo(ReconciliationSummary(providerActive = 0, mismatches = 1))
+            assertThat(repository.findByUserId(userId)?.status).isEqualTo(SubscriptionStatus.ACTIVE)
+        }
+
+    @Test
+    fun `does not report a row cancelled while the provider was being listed`() =
+        runTest {
+            repository.save(subscription(userId, externalRef = "sub_racing", status = SubscriptionStatus.ACTIVE))
+            provider.duringListActive = {
+                repository.save(subscription(userId, externalRef = "sub_racing", status = SubscriptionStatus.PENDING_CANCELLATION))
+            }
+
+            assertThat(useCase.execute()).isEqualTo(ReconciliationSummary(providerActive = 0))
+        }
+
+    @Test
+    fun `a cancel that fails is reported and does not stop the others`() =
+        runTest {
+            val other = UUID.randomUUID()
+            repository.save(subscription(userId, externalRef = "sub_down", status = SubscriptionStatus.PENDING_CANCELLATION))
+            repository.save(subscription(other, externalRef = "sub_next", status = SubscriptionStatus.PENDING_CANCELLATION))
+            providerCharges("sub_down")
+            providerCharges("sub_next")
+            provider.failCancelFor("sub_down")
+
+            assertThat(useCase.execute()).isEqualTo(ReconciliationSummary(providerActive = 2, cancelled = 1, mismatches = 1))
+            assertThat(provider.cancelCalls).containsExactly("sub_next")
+        }
+
+    @Test
+    fun `reports a late cancel, since the player may have been charged after the end`() =
         runTest {
             repository.save(
-                subscription(userId = userId, externalRef = "sub_pending", status = SubscriptionStatus.PENDING_CANCELLATION),
+                subscription(
+                    userId,
+                    externalRef = "sub_late",
+                    status = SubscriptionStatus.PENDING_CANCELLATION,
+                    periodEnd = FIXED_NOW.minusSeconds(1),
+                ),
             )
-            provider.activeSubscriptions.add(ProviderSubscriptionRef(externalRef = "sub_pending", userId = userId))
+            providerCharges("sub_late")
 
-            useCase.execute()
-
-            assertThat(provider.cancelCalls).containsExactly("sub_pending")
-        }
-
-    @Test
-    fun `cancels a provider sub whose local row is terminal`() =
-        runTest {
-            repository.save(subscription(userId = userId, externalRef = "sub_dead", status = SubscriptionStatus.CANCELED))
-            provider.activeSubscriptions.add(ProviderSubscriptionRef(externalRef = "sub_dead", userId = userId))
-
-            useCase.execute()
-
-            assertThat(provider.cancelCalls).containsExactly("sub_dead")
-        }
-
-    @Test
-    fun `alerts on a pending cancellation row older than the threshold`() =
-        runTest {
-            repository.saveStamp = FIXED_NOW.minus(Duration.ofHours(25))
-            repository.save(
-                subscription(userId = userId, externalRef = "sub_aging", status = SubscriptionStatus.PENDING_CANCELLATION),
-            )
-
-            val summary = useCase.execute()
-
-            assertThat(summary.agingPendingCancellations).isEqualTo(1)
-        }
-
-    @Test
-    fun `does not alert on a pending cancellation row within the threshold`() =
-        runTest {
-            repository.saveStamp = FIXED_NOW.minus(Duration.ofHours(1))
-            repository.save(
-                subscription(userId = userId, externalRef = "sub_fresh", status = SubscriptionStatus.PENDING_CANCELLATION),
-            )
-
-            val summary = useCase.execute()
-
-            assertThat(summary.agingPendingCancellations).isEqualTo(0)
-        }
-
-    @Test
-    fun `running twice has the same effect as running once`() =
-        runTest {
-            provider.activeSubscriptions.add(ProviderSubscriptionRef(externalRef = "sub_orphan", userId = userId))
-
-            val first = useCase.execute()
-            val second = useCase.execute()
-
-            assertThat(first).isEqualTo(second)
-            assertThat(provider.cancelCalls).containsExactly("sub_orphan", "sub_orphan")
+            assertThat(useCase.execute()).isEqualTo(ReconciliationSummary(providerActive = 1, cancelled = 1, mismatches = 1))
         }
 }

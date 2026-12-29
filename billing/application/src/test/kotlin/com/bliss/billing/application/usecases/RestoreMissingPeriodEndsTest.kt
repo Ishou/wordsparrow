@@ -72,7 +72,7 @@ class RestoreMissingPeriodEndsTest {
             val pending = SubscriptionStatus.PENDING_CANCELLATION
             repository.save(subscription(userId = userId, status = pending, periodEnd = null))
             provider.seed(providerState(userId, status = SubscriptionStatus.CANCELED, periodEnd = FIXED_NOW.minusSeconds(1)))
-            val expire = ExpireLapsedCancellations(repository, publisher, clock, eventIds)
+            val expire = ExpireLapsedCancellations(provider, repository, publisher, clock, eventIds)
             assertThat(expire.execute().expired).isEqualTo(0)
 
             useCase.execute()

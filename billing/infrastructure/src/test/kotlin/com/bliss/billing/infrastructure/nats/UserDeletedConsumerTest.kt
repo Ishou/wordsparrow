@@ -393,9 +393,6 @@ class UserDeletedConsumerTest {
 
         override suspend fun listActive(): List<Subscription> = byUser.values.toList()
 
-        override suspend fun listPendingCancellationBefore(cutoff: Instant): List<Subscription> =
-            byUser.values.filter { it.status == SubscriptionStatus.PENDING_CANCELLATION }
-
         override suspend fun listPendingCancellationExpiredAt(now: Instant): List<Subscription> =
             byUser.values.filter {
                 it.status == SubscriptionStatus.PENDING_CANCELLATION && it.periodEnd?.isAfter(now) == false

@@ -46,6 +46,7 @@ data class MollieSubscription(
     val metadata: Map<String, String>,
     val startDate: LocalDate? = null,
     val canceledAt: Instant? = null,
+    val createdAt: Instant? = null,
 )
 
 /** Raised by the boundary when a cancel targets a resource Mollie no longer has (404/410) or already cancelled (422), so cancel stays idempotent. */
@@ -106,7 +107,7 @@ interface MollieClient {
     /** The customer's mandates (auto-paginated); reactivation reuses the first `valid` one to create a recurring subscription without a new checkout (ADR-0078). */
     suspend fun listMandates(customerId: String): List<MollieMandate>
 
-    /** Every subscription across the organization (auto-paginated); the reconciliation backstop filters these by provider status. */
+    /** Every subscription across the organization (auto-paginated); read in the largest pages Mollie serves, one after the other. */
     suspend fun listAllSubscriptions(): List<MollieSubscription>
 
     /** Cancel at the provider. Throws [MollieResourceGoneException] when the subscription is already gone/cancelled. */

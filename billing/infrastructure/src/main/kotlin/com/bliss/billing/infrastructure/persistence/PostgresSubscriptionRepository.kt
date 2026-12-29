@@ -110,18 +110,6 @@ class PostgresSubscriptionRepository(
             }
         }
 
-    override suspend fun listPendingCancellationBefore(cutoff: Instant): List<Subscription> =
-        withContext(Dispatchers.IO) {
-            dataSource.connection.use { conn ->
-                conn.prepareStatement(SELECT_AGING_PENDING_SQL).use { stmt ->
-                    stmt.setObject(1, cutoff.atOffset(ZoneOffset.UTC))
-                    stmt.executeQuery().use { rs ->
-                        buildList { while (rs.next()) add(rs.toSubscription()) }
-                    }
-                }
-            }
-        }
-
     override suspend fun listPendingCancellationExpiredAt(now: Instant): List<Subscription> =
         withContext(Dispatchers.IO) {
             dataSource.connection.use { conn ->
@@ -155,10 +143,6 @@ class PostgresSubscriptionRepository(
         private const val SELECT_ACTIVE_SQL =
             "SELECT $COLUMNS FROM billing_subscriptions WHERE status NOT IN ('canceled', 'expired')"
 
-        // Aging deletion tombstones: pending_cancellation rows the backstop alerts on (ADR-0078, ADR-0032).
-        private const val SELECT_AGING_PENDING_SQL =
-            "SELECT $COLUMNS FROM billing_subscriptions WHERE status = 'pending_cancellation' AND updated_at < ?"
-
         // Lapsed scheduled non-renewals: pending_cancellation rows whose paid period has ended; the sweep expires them (CGV Art. 14.1).
         private const val SELECT_LAPSED_PENDING_SQL =
             "SELECT $COLUMNS FROM billing_subscriptions " +
@@ -170,7 +154,6 @@ class PostgresSubscriptionRepository(
                 "tier = ?, status = ?, source = ?, external_ref = ?, period_end = ?, updated_at = ? " +
                 "WHERE user_id = ? AND status = 'pending_cancellation'"
 
-        // updated_at stays: it ages the pending_cancellation alert, which a repaired date must not reset.
         private const val FILL_PERIOD_END_SQL =
             "UPDATE billing_subscriptions SET period_end = ? WHERE user_id = ? AND external_ref = ? AND period_end IS NULL"
         private const val DELETE_SQL =
