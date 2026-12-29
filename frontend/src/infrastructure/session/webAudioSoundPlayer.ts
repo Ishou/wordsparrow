@@ -70,9 +70,9 @@ function wordPulse(cellCount: number): readonly Note[] {
   return notes;
 }
 
-// The verify sweep: one accelerando across the submitted cells in reading order — a rising tick
+// The verify sweep: one accelerando across the submitted cells in the order given — a rising tick
 // for each correct cell, a thud where each wrong one sits — landing on the triumphant climax if
-// clean, or the warning "aw" if any were wrong. `verdicts` is reading-order correct/wrong flags.
+// clean, or the warning "aw" if any were wrong. `verdicts` holds the correct/wrong flags.
 function verifySweep(verdicts: readonly boolean[]): readonly Note[] {
   const n = verdicts.length;
   const delays = solvePulseCellDelaysMs(n);

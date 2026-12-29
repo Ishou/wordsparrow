@@ -233,6 +233,10 @@ export default defineConfig({
           cell: { value: { base: '#FFFDF8', _dark: '#3E4F7A' } },
           cellEdge: { value: { base: '#DDD5BF', _dark: '#26345A' } },
           cellWordEdge: { value: { base: '#E9BCCB', _dark: '#472C49' } },
+          // A letter « Vérifier » found wrong, until it is written again: face, edge, letter and cross.
+          cellWrong: { value: { base: '#FBE4DB', _dark: '#5A2B2B' } },
+          cellWrongEdge: { value: { base: '#E9BFAF', _dark: '#3F1D1F' } },
+          cellWrongInk: { value: { base: '#A8391F', _dark: '#FFB09B' } },
           cellSolvedEdge: { value: { base: '#BCD0AA', _dark: '#21403A' } },
           // Arrow into the first cell of an answer: over 3:1 on every tile, and on the eight seats.
           arrow: { value: { base: '#7A5400', _dark: '#F2CF6E' } },

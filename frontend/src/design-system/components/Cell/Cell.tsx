@@ -22,6 +22,7 @@ const face = {
   word: css({ bg: 'ws.actionSoft', color: 'ws.text', '--edge': 'token(colors.ws.cellWordEdge)' }),
   active: css({ bg: 'ws.action', color: 'ws.onAction' }),
   solved: css({ bg: 'ws.cellSolved', color: 'ws.text', '--edge': 'token(colors.ws.cellSolvedEdge)' }),
+  wrong: css({ bg: 'ws.cellWrong', color: 'ws.cellWrongInk', '--edge': 'token(colors.ws.cellWrongEdge)' }),
   // ADR-0129 §7: a letter found in a shared game wears its finder's seat colour, the same in every ambience.
   seat: css({ bg: 'var(--player-color)', color: 'ws.onSeat', '--edge': 'rgba(33,75,64,0.28)' }),
 };
@@ -34,12 +35,16 @@ const line = {
   seatRing: css({ boxShadow: 'inset 0 0 0 2px token(colors.ws.seatRing)' }),
 };
 
-const FACES = { empty: 'plain', filled: 'plain', solved: 'solved', activeWord: 'word', active: 'active' } as const;
+const FACES = { empty: 'plain', filled: 'plain', solved: 'solved', activeWord: 'word', active: 'active', wrong: 'wrong' } as const;
 
 // A found letter shows by its shape too, not by its colour alone.
-const leaf = css({ position: 'absolute', top: '7%', right: '7%', width: '21%', height: '21%', transformOrigin: '10% 95%', pointerEvents: 'none' });
+const mark = css({ position: 'absolute', top: '7%', right: '7%', width: '21%', height: '21%', pointerEvents: 'none' });
+const leaf = css({ transformOrigin: '10% 95%' });
 const leafOnPlain = css({ fill: 'ws.leaf' });
 const leafOnSeat = css({ fill: 'ws.onSeat' });
+const cross = css({ fill: 'none', strokeWidth: '2.6', strokeLinecap: 'round' });
+const crossOnPlain = css({ stroke: 'ws.cellWrongInk' });
+const crossOnActive = css({ stroke: 'ws.onAction' });
 
 export type CellState = keyof typeof FACES;
 
@@ -50,11 +55,13 @@ export interface CellProps {
   readonly tinted?: boolean;
   // When solved/locked, mark this cell as part of the currently-selected word.
   readonly selected?: boolean;
+  /** The letter is known to be wrong; shows in any state. */
+  readonly wrong?: boolean;
   /** Answers that start in this cell. */
   readonly arrows?: readonly AnswerDirection[];
 }
 
-export function Cell({ state, letter, tinted, selected, arrows = [] }: CellProps) {
+export function Cell({ state, letter, tinted, selected, wrong = false, arrows = [] }: CellProps) {
   const solved = state === 'solved';
   const showSelected = solved && selected === true;
   const onSeat = solved && tinted === true;
@@ -69,7 +76,8 @@ export function Cell({ state, letter, tinted, selected, arrows = [] }: CellProps
       )}
     >
       <AnswerArrows directions={arrows} on={onSeat ? 'seat' : state === 'active' ? 'active' : 'plain'} />
-      {solved ? <svg viewBox="0 0 12 12" aria-hidden="true" data-leaf="" className={cx(leaf, onSeat ? leafOnSeat : leafOnPlain)}><path d="M1 11C1 4.5 4.5 1 11 1 11 7.5 7.5 11 1 11Z" /></svg> : null}
+      {solved ? <svg viewBox="0 0 12 12" aria-hidden="true" data-leaf="" className={cx(mark, leaf, onSeat ? leafOnSeat : leafOnPlain)}><path d="M1 11C1 4.5 4.5 1 11 1 11 7.5 7.5 11 1 11Z" /></svg> : null}
+      {wrong ? <svg viewBox="0 0 12 12" aria-hidden="true" data-cross="" className={cx(mark, cross, state === 'active' ? crossOnActive : crossOnPlain)}><path d="M2 2 10 10M10 2 2 10" /></svg> : null}
       {state !== 'empty' && letter ? <span>{letter}</span> : null}
     </div>
   );

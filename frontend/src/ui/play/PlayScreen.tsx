@@ -130,10 +130,12 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   }, [puzzle, soloEntriesStore, checkGrid]);
 
   const confirmWordsAtRef = useRef<(row: number, col: number) => void>(() => {});
+  const rewrittenRef = useRef<(row: number, col: number) => void>(() => {});
   const handleCellChange = useCallback(
     (row: number, col: number, letter: string | null) => {
       userActedRef.current = true;
       boardRef.current?.wrote(row, col, letter);
+      rewrittenRef.current(row, col);
       reportPlayerAction();
       soloEntriesStore.save(puzzle.id, row, col, letter);
       checkGrid();
@@ -223,7 +225,13 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
     handleVerifyCorrect,
     soundPlayer,
     suppressWordCueRef,
+    ({ right, wrong }) => {
+      if (right + wrong === 0) return say(t('play.verify.nothing'));
+      boardRef.current?.checked();
+      say(`${t('play.verify.right', { count: right })}, ${wrong === 0 ? t('play.verify.allRight') : t('play.verify.wrong', { count: wrong })}`);
+    },
   );
+  rewrittenRef.current = verification.noteRewritten;
   const assistGate = useAssistGate();
 
   // Stable ref so callbacks always read the latest validated set.
@@ -398,6 +406,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
       const letter = stored.get(posKey(position.row, position.col)) ?? '';
       if (kind !== 'letter' || inputAt(position.row, position.col)?.value === letter) continue;
       applyRemoteCellUpdate(position.row, position.col, letter || null);
+      rewrittenRef.current(position.row, position.col);
       changed = true;
     }
     setLockedAssistCells(loadLocked(puzzle.id));
@@ -498,7 +507,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
           nav={nav}
           validatedPositions={validatedPositions}
           validatingPositions={confirmation.validatingPositions}
-          rejectingPositions={verification.shakingPositions}
+          wrongPositions={verification.wrongPositions}
           entryAt={entryAt}
           solvedDefCells={solvedDefCells}
           className={viewportFill}

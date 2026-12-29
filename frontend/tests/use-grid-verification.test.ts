@@ -89,7 +89,7 @@ describe('useGridVerification', () => {
     expect(solver.verify).not.toHaveBeenCalled();
   });
 
-  it('locks correct:true cells via onCorrect and flags correct:false cells shaking', async () => {
+  it('locks correct:true cells via onCorrect and keeps the wrong ones marked until they are written again', async () => {
     vi.useFakeTimers();
     mountInput(0, 1, 'A');
     mountInput(0, 2, 'X');
@@ -113,12 +113,10 @@ describe('useGridVerification', () => {
     });
 
     expect(onCorrect).toHaveBeenCalledWith([{ row: 0, column: 1 }]);
-    // The wrong cell shakes at its position in the sweep — advance past its stagger delay.
-    await act(async () => {
-      vi.advanceTimersByTime(300);
-    });
-    expect(result.current.shakingPositions.has('0,2')).toBe(true);
-    expect(result.current.shakingPositions.has('0,1')).toBe(false);
+    act(() => { vi.advanceTimersByTime(60_000); });
+    expect([...result.current.wrongPositions]).toEqual(['0,2']);
+    act(() => result.current.noteRewritten(0, 2));
+    expect(result.current.wrongPositions.size).toBe(0);
   });
 
   it('plays the verify sweep in reading order and flags the generic word cue to skip', async () => {
@@ -149,40 +147,52 @@ describe('useGridVerification', () => {
       await Promise.resolve();
     });
 
-    // Sweep is reading-order (0,1 then 0,2), so verdicts are [correct, wrong].
+    // One diagonal after the other (0,1 then 0,2), so verdicts are [correct, wrong].
     expect(soundPlayer.playVerifySweep).toHaveBeenCalledWith([true, false]);
     expect(soundPlayer.playWordValidated).not.toHaveBeenCalled();
     // A lock will fire, so the generic word cue is suppressed once.
     expect(suppressWordCueRef.current).toBe(true);
   });
 
-  it('clears the shake after the shake window elapses', async () => {
-    vi.useFakeTimers();
-    mountInput(0, 1, 'X');
+  it('gives no answer for a letter changed or erased while the server was looking', async () => {
+    const inputs = [mountInput(0, 1, 'A'), mountInput(0, 2, 'X'), mountInput(0, 3, 'C')];
     const solver = makeSolver();
-    (solver.verify as ReturnType<typeof vi.fn>).mockResolvedValue({
-      cells: [{ row: 0, column: 1, correct: false }],
-      secondsUntilNextVerify: 1800,
-    } satisfies VerifyResult);
-    const { result } = renderHook(() =>
-      useGridVerification(puzzle, solver, new Set(), vi.fn()),
-    );
+    let answer!: (result: VerifyResult) => void;
+    (solver.verify as ReturnType<typeof vi.fn>).mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    const [onCorrect, onVerdict] = [vi.fn(), vi.fn()];
+    const { result } = renderHook(() => useGridVerification(puzzle, solver, new Set(), onCorrect, undefined, undefined, onVerdict));
+    act(() => result.current.verify());
+    inputs[0]!.value = 'Z';
+    inputs[1]!.value = '';
+    await act(async () => answer({ cells: [1, 2, 3].map((column) => ({ row: 0, column, correct: column !== 2 })), secondsUntilNextVerify: 1800 }));
+    expect(onCorrect).toHaveBeenCalledWith([{ row: 0, column: 3 }]);
+    expect([...result.current.wrongPositions]).toEqual([]);
+    expect(onVerdict).toHaveBeenCalledWith({ right: 1, wrong: 0 });
+  });
 
+  it('says nothing when every letter it looked at has changed since', async () => {
+    const input = mountInput(0, 1, 'A');
+    const solver = makeSolver();
+    (solver.verify as ReturnType<typeof vi.fn>).mockResolvedValue({ cells: [{ row: 0, column: 1, correct: true }], secondsUntilNextVerify: 1800 } satisfies VerifyResult);
+    const onVerdict = vi.fn();
+    const { result } = renderHook(() => useGridVerification(puzzle, solver, new Set(), vi.fn(), undefined, undefined, onVerdict));
     await act(async () => {
       result.current.verify();
-      await Promise.resolve();
-      await Promise.resolve();
+      input.value = 'B';
     });
-    // Staggered shake-add fires on its (zero) delay timer.
-    await act(async () => {
-      vi.advanceTimersByTime(20);
-    });
-    expect(result.current.shakingPositions.has('0,1')).toBe(true);
+    expect(result.current.secondsUntilNextVerify).toBe(1800);
+    expect(onVerdict).not.toHaveBeenCalled();
+  });
 
-    await act(async () => {
-      vi.advanceTimersByTime(600);
-    });
-    expect(result.current.shakingPositions.size).toBe(0);
+  it('sounds one diagonal after the other, like the pass over the grid', async () => {
+    const square = { ...puzzle, cells: [[0, 1], [0, 3], [1, 0]].map(([row, col]) => ({ kind: 'letter' as const, position: { row: row!, col: col! }, entry: '' as const })) };
+    const solver = makeSolver();
+    square.cells.forEach(({ position: { row, col } }) => mountInput(row, col, 'A'));
+    (solver.verify as ReturnType<typeof vi.fn>).mockResolvedValue({ cells: square.cells.map(({ position: { row, col } }) => ({ row, column: col, correct: col !== 3 })), secondsUntilNextVerify: 1800 } satisfies VerifyResult);
+    const soundPlayer = { playWordValidated: vi.fn(), playVerifySweep: vi.fn(), playPuzzleSolved: vi.fn() };
+    const { result } = renderHook(() => useGridVerification(square, solver, new Set(), vi.fn(), soundPlayer));
+    await act(async () => result.current.verify());
+    expect(soundPlayer.playVerifySweep).toHaveBeenCalledWith([true, true, false]);
   });
 
   it('seeds the cooldown from secondsUntilNextVerify on success and blocks a repeat call while cooling', async () => {
@@ -240,14 +250,16 @@ describe('useGridVerification', () => {
 
   it('does not call solver.verify when there is nothing filled and unlocked', () => {
     const solver = makeSolver();
+    const onVerdict = vi.fn();
     const { result } = renderHook(() =>
-      useGridVerification(puzzle, solver, new Set(), vi.fn()),
+      useGridVerification(puzzle, solver, new Set(), vi.fn(), undefined, undefined, onVerdict),
     );
 
     act(() => {
       result.current.verify();
     });
     expect(solver.verify).not.toHaveBeenCalled();
+    expect(onVerdict).toHaveBeenCalledWith({ right: 0, wrong: 0 });
   });
 
   it('on 429 (cooldown-active): shows the cooldown pill, seeds the ticker, and makes no grid change', async () => {
@@ -270,7 +282,7 @@ describe('useGridVerification', () => {
     expect(result.current.errorMessage).toBe('Vérification bientôt disponible');
     expect(result.current.secondsUntilNextVerify).toBe(900);
     expect(onCorrect).not.toHaveBeenCalled();
-    expect(result.current.shakingPositions.size).toBe(0);
+    expect(result.current.wrongPositions.size).toBe(0);
   });
 
   it('surfaces the sign-in prompt on VerifyRequestError(auth-required), for a while', async () => {
@@ -295,7 +307,7 @@ describe('useGridVerification', () => {
     expect(result.current.errorMessage).toBeNull();
   });
 
-  it('resets pending/cooldown/shake/error on puzzle change', async () => {
+  it('resets pending/cooldown/wrong letters/error on puzzle change', async () => {
     vi.useFakeTimers();
     mountInput(0, 1, 'X');
     const solver = makeSolver();
@@ -317,12 +329,12 @@ describe('useGridVerification', () => {
       vi.advanceTimersByTime(20);
     });
     expect(result.current.secondsUntilNextVerify).toBe(1800);
-    expect(result.current.shakingPositions.size).toBe(1);
+    expect(result.current.wrongPositions.size).toBe(1);
 
     rerender({ p: { ...puzzle, id: 'other-puzzle' } });
 
     expect(result.current.secondsUntilNextVerify).toBeNull();
-    expect(result.current.shakingPositions.size).toBe(0);
+    expect(result.current.wrongPositions.size).toBe(0);
     expect(result.current.pending).toBe(false);
     expect(result.current.errorMessage).toBeNull();
   });

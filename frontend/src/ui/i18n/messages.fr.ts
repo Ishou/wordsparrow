@@ -121,6 +121,11 @@ export const fr = {
   'play.hint.aria.remaining': 'Indice — {{remaining}} restants',
   'play.hint.label': 'Indice · {{remaining}}',
   'play.word.wrong': 'Pas encore ce mot-là',
+  'play.verify.nothing': 'Pose d’abord quelques lettres',
+  'play.verify.right_one': '{{count}} juste',
+  'play.verify.right_other': '{{count}} justes',
+  'play.verify.wrong': '{{count}} à revoir',
+  'play.verify.allRight': 'rien à revoir',
   'play.verify.label': 'Vérifier',
   'play.verify.label.wide': 'Vérifier la grille',
   'play.verify.info':

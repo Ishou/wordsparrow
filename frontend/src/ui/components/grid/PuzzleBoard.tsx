@@ -26,6 +26,8 @@ import type { Word } from '@/ui/play/camera';
 import { SeparatorOverlay } from './SeparatorOverlay';
 import { useBoardMotion, type BoardMotion } from './useBoardMotion';
 
+const NONE: ReadonlySet<string> = new Set();
+
 const boardWrap = css({ position: 'relative', width: 'max-content' });
 const srOnly = css({ srOnly: true });
 const boardGrid = css({ display: 'grid', position: 'relative', zIndex: 1 });
@@ -35,16 +37,6 @@ const spacer = css({ borderRadius: '8px' });
 const cellWrap = css({ position: 'relative', cursor: 'pointer' });
 // Discreet "checking with the server" ring on a completed word awaiting its verdict; outline (not box-shadow) so it never clobbers the cell's state ring.
 const cellValidating = css({ borderRadius: '8px', outline: '2px solid', outlineOffset: '-2px', outlineColor: 'rgba(79,110,92,0.5)', animation: 'wsValidating 1.1s ease-in-out infinite', _motionReduce: { animation: 'none' } });
-// Quick rotational wobble on a completed-but-wrong word's cells ("not quite"); reduced motion swaps to a static outline (ADR-0050).
-const cellShake = css({
-  zIndex: 1,
-  animation: 'wsShake 0.4s ease-in-out both',
-  '@media (prefers-reduced-motion: reduce)': {
-    animation: 'none',
-    outline: '2px solid token(colors.ws.sakuraDark)',
-    outlineOffset: '-2px',
-  },
-});
 const letterInput = css({
   position: 'absolute',
   inset: 0,
@@ -75,6 +67,9 @@ const letterInput = css({
 const letterInputIdle = css({ color: 'ws.text' });
 const letterInputOnActive = css({ color: 'ws.onAction' });
 const letterInputOnSeat = css({ color: 'ws.onSeat' });
+const letterInputWrong = css({ color: 'ws.cellWrongInk' });
+// The end of its animation, in useBoardMotion.
+const leaning = css({ transform: 'rotate(-9deg) translateY(1px)' });
 
 // One letter slot: keycap (state visuals) + transparent input (live value).
 function LetterSlot({
@@ -87,7 +82,7 @@ function LetterSlot({
   highlight,
   nav,
   onKeyDown,
-  rejectShake,
+  wrong,
   seat,
   arrows,
 }: {
@@ -104,8 +99,8 @@ function LetterSlot({
   readonly highlight: CellHighlight;
   readonly nav: GridNavigation;
   readonly onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => void;
-  // true while this cell's word wobbles after a wrong completion.
-  readonly rejectShake?: boolean;
+  // « Vérifier » found this letter wrong, and it has not been written again.
+  readonly wrong: boolean;
   readonly arrows?: readonly AnswerDirection[];
 }) {
   // Live per-cell mirror (not the frozen `entry` seed prop) — updates the tier as the player types. Callers must seed the mirror at mount for resumed cells (see LiveCoopScreen/PlayScreen's rejoin-resync effect).
@@ -116,14 +111,16 @@ function LetterSlot({
       ? 'active'
       : highlight.currentWord
         ? 'activeWord'
-        : liveEntry !== ''
-          ? 'filled'
-          : 'empty';
+        : wrong
+          ? 'wrong'
+          : liveEntry !== ''
+            ? 'filled'
+            : 'empty';
   const tinted = validated && seat !== undefined;
   return (
     // mousedown-preventDefault keeps pan-start on a cell from stealing focus.
     <div
-      className={cx(cellWrap, rejectShake && cellShake, validating && !validated && cellValidating)}
+      className={cx(cellWrap, validating && !validated && cellValidating)}
       style={tinted ? seatColorVars(seat) : undefined}
       data-row={row}
       data-col={col}
@@ -131,7 +128,7 @@ function LetterSlot({
       onClick={nav.handleClick}
       onMouseDown={(e) => e.preventDefault()}
     >
-      <Cell state={state} tinted={tinted} selected={highlight.focused || highlight.currentWord} arrows={arrows} />
+      <Cell state={state} tinted={tinted} wrong={wrong} selected={highlight.focused || highlight.currentWord} arrows={arrows} />
       <input
         ref={nav.registerCellRef}
         {...GRID_INPUT_GUARDS}
@@ -139,8 +136,9 @@ function LetterSlot({
         defaultValue={entry}
         readOnly={validated || touchPrimary}
         aria-readonly={validated || undefined}
+        aria-invalid={wrong || undefined}
         tabIndex={validated ? -1 : undefined}
-        className={cx(letterInput, state === 'active' ? letterInputOnActive : tinted ? letterInputOnSeat : letterInputIdle)}
+        className={cx(letterInput, state === 'active' ? letterInputOnActive : tinted ? letterInputOnSeat : wrong ? letterInputWrong : letterInputIdle, wrong && leaning)}
         data-row={row}
         data-col={col}
         data-cell-kind="letter"
@@ -166,6 +164,8 @@ export interface PuzzleBoardHandle {
   readonly wrote: (row: number, col: number, letter: string | null) => void;
   // The word the player completed is wrong.
   readonly leaned: BoardMotion['leaned'];
+  // The confirmed and the wrong letters about to change are the answer to « Vérifier ».
+  readonly checked: () => void;
 }
 
 export interface PuzzleBoardProps {
@@ -186,8 +186,8 @@ export interface PuzzleBoardProps {
   readonly entryAt: ReadonlyMap<string, string>;
   // Definition cells whose every clue word is fully solved → lit "done" surface (solo only).
   readonly solvedDefCells?: ReadonlySet<string>;
-  // Cells of a completed-but-wrong word currently wobbling (solo only).
-  readonly rejectingPositions?: ReadonlySet<string>;
+  // Letters « Vérifier » found wrong, until they are written again (solo only).
+  readonly wrongPositions?: ReadonlySet<string>;
   // Forwarded to PanZoom's viewport element — the screen owns sizing + background.
   readonly className?: string;
   // PanZoom pan-inset overrides.
@@ -220,7 +220,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     validatingPositions,
     entryAt,
     solvedDefCells,
-    rejectingPositions,
+    wrongPositions = NONE,
     className,
     padTop,
     padBottom,
@@ -260,7 +260,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
   }, [nav.allClues]);
 
   const boardRef = useRef<HTMLDivElement>(null);
-  const { wrote: moveLetter, chose, found, leaned } = useBoardMotion(boardRef, nav, seatAt);
+  const { wrote: moveLetter, chose, found, checked, leaned } = useBoardMotion(boardRef, nav, seatAt);
 
   // Seeds prev with the hydration set so an in-progress board (coop rejoin / solo resume) never celebrates already-solved cells.
   const prevValidatedRef = useRef<ReadonlySet<string>>(validatedPositions);
@@ -275,6 +275,8 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     return waited;
   };
   const beatTimer = useRef<number | undefined>(undefined);
+  const checking = useRef(false);
+  const prevWrongRef = useRef(wrongPositions);
   solvedRef.current = (added) => {
     // Hydration restore (solo resume / pre-user-action): absorb the cells silently.
     if (celebrateGuard?.() === false) return;
@@ -282,8 +284,8 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     // After a lost connection, words of several players can arrive at once.
     const own = new Set([...added].filter((k) => !ownLocks || ownLocks.has(k)));
     const mine = own.size > 0;
-    if (own.size < added.size) found(new Set([...added].filter((k) => !own.has(k))), validatedPositions, false);
-    const two = mine && found(own, validatedPositions, true);
+    if (!checking.current && own.size < added.size) found(new Set([...added].filter((k) => !own.has(k))), validatedPositions, false);
+    const two = !checking.current && mine && found(own, validatedPositions, true);
     if (mine) stay.current.until = performance.now() + ms('eclosion');
     if (mine) navigator.vibrate?.(two ? [14, 50, 14] : 14);
   };
@@ -292,8 +294,12 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     const prev = prevValidatedRef.current;
     prevValidatedRef.current = validatedPositions;
     const added = new Set([...validatedPositions].filter((k) => !prev.has(k)));
+    const wasWrong = prevWrongRef.current;
+    prevWrongRef.current = wrongPositions;
+    if (checking.current) checked(added, wrongPositions, wasWrong);
     if (added.size > 0) solvedRef.current(added);
-  }, [validatedPositions]);
+    checking.current = false;
+  }, [validatedPositions, wrongPositions, checked]);
   const onBeatCompleteRef = useRef(onBeatComplete);
   onBeatCompleteRef.current = onBeatComplete;
   useEffect(() => {
@@ -389,6 +395,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
         wrote.current = true;
         moveLetter(...cell);
       },
+      checked: () => { checking.current = true; },
       leaned,
     }),
     [moveLetter, leaned],
@@ -446,7 +453,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
                   highlight={nav.highlightFor({ row, col })}
                   nav={nav}
                   onKeyDown={onKeyDown ?? nav.handleKeyDown}
-                  rejectShake={rejectingPositions?.has(k)}
+                  wrong={wrongPositions.has(k) && !validatedPositions.has(k)}
                   seat={seatAt?.get(k)}
                   arrows={arrowsAt.get(k)}
                 />
