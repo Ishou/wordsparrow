@@ -186,6 +186,16 @@ describe('v2 LiveCoopScreen', () => {
     expect(props.onCellChange).not.toHaveBeenCalled();
   });
 
+  it('listens once for the letters of the others, however many come', () => {
+    const cellStream = makeStream();
+    const subscribe = vi.fn(cellStream.subscribe);
+    renderScreen({ subscribeToRemoteCellUpdates: subscribe });
+    const before = subscribe.mock.calls.length;
+    for (const letter of ['A', 'B']) act(() => cellStream.dispatch({ type: 'cellUpdated', sessionId: peerId, row: 0, column: 2, letter } as GameEvent));
+    expect(letterInput(0, 2)).toHaveValue('B');
+    expect(subscribe).toHaveBeenCalledTimes(before);
+  });
+
   it('lets the letter of another player fade in, and not the echo of ours', () => {
     const played = recordAnimations();
     try {

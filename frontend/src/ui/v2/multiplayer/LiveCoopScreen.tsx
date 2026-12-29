@@ -182,7 +182,10 @@ export function LiveCoopScreen({
   const nav = useTypingAhead(grid, { enabled: !isCompleted, skipFilled, refusedRef });
 
   // Inbound remote writes land directly on the uncontrolled inputs (ADR-0002 §4), never re-emitting onCellChange.
-  const { applyRemoteCellUpdate, getEntryAt } = nav;
+  const { applyRemoteCellUpdate } = nav;
+  // Its identity changes with every letter, which must not end the subscription below.
+  const getEntryAtRef = useRef(nav.getEntryAt);
+  getEntryAtRef.current = nav.getEntryAt;
   // Rejoin replay resync (skips a cell with an unconfirmed local write — the snapshot can predate the post-reconnect flush and would otherwise revert it until the echo below lands).
   useEffect(() => {
     for (const e of initialEntries) {
@@ -203,7 +206,7 @@ export function LiveCoopScreen({
         const key = posKey(event.row, event.column);
         writes.current.delete(key);
         writes.current.set(key, event.sessionId === sessionId);
-        const before = getEntryAt(event.row, event.column);
+        const before = getEntryAtRef.current(event.row, event.column);
         applyRemoteCellUpdate(event.row, event.column, event.letter);
         if (event.sessionId !== sessionId && event.letter && event.letter !== before) boardRef.current?.received(event.row, event.column);
       } else if (event.type === 'wordRejected') {
@@ -218,7 +221,7 @@ export function LiveCoopScreen({
       }
     });
     return unsubscribe;
-  }, [subscribeToRemoteCellUpdates, applyRemoteCellUpdate, getEntryAt, noteServerReject, sessionId, say]);
+  }, [subscribeToRemoteCellUpdates, applyRemoteCellUpdate, noteServerReject, sessionId, say]);
 
   // ADR-0098 §6: ownerless is snapshot-authoritative (works on reload/re-entry); a live `ownershipChanged` frame then overrides it (`undefined` = no live signal yet ⇒ fall back to the snapshot).
   const [liveOwnerUserId, setLiveOwnerUserId] = useState<string | null | undefined>(undefined);
