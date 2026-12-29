@@ -56,7 +56,7 @@ export function createHttpAuthoredPuzzles(
     },
     async remove(puzzleId) {
       const { error, response } = await client.DELETE('/v1/puzzles/authored/{puzzleId}', { credentials: 'include', params: { path: { puzzleId } } });
-      if (error) throw refusal(response.status, error);
+      if (!response.ok) throw refusal(response.status, error);
     },
     async open(puzzleId) {
       const { data, error, response } = await client.GET('/v1/puzzles/{puzzleId}', { credentials: 'include', params: { path: { puzzleId } } });
@@ -65,7 +65,7 @@ export function createHttpAuthoredPuzzles(
     },
     async report(puzzleId, reason) {
       const { error, response } = await client.POST('/v1/puzzles/{puzzleId}/report', { params: { path: { puzzleId } }, body: { reason } });
-      if (error) throw refusal(response.status, error);
+      if (!response.ok) throw refusal(response.status, error);
     },
   };
 }

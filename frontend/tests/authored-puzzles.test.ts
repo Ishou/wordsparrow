@@ -57,11 +57,25 @@ describe('asking for a player-made grid', () => {
   });
 });
 
+describe('an error without a body', () => {
+  it.each([401, 500, 502])('a %i is not taken for a grid erased or reported', async (status) => {
+    const empty = () => new HttpResponse(null, { status });
+    server.use(http.delete(`${URL}/:id`, empty), http.post('http://grid.test/v1/puzzles/:id/report', empty));
+    await expect(puzzles.remove('0190e3a4-7a2c-7c9e-8f13-00000000dead')).rejects.toBeInstanceOf(AuthoredPuzzleError);
+    await expect(puzzles.report('0190e3a4-7a2c-7c9e-8f13-00000000dead', 'insult')).rejects.toBeInstanceOf(AuthoredPuzzleError);
+  });
+});
+
 describe('a connection lost while the grid is made', () => {
   const lists = (...answers: ReturnType<typeof item>[][]) => http.get(URL, () => HttpResponse.json({ items: answers.length > 1 ? answers.shift() : answers[0], nextCursor: null }));
 
   it('finds the grid that was made all the same', async () => {
     server.use(http.post(URL, () => HttpResponse.error()), lists([item('old')], [item('new'), item('old')]));
+    await expect(createAuthored(puzzles, entries)).resolves.toMatchObject({ id: 'new' });
+  });
+
+  it('finds it too when something in front of the server gave up', async () => {
+    server.use(http.post(URL, () => new HttpResponse('<html></html>', { status: 504 })), lists([], [item('new')]));
     await expect(createAuthored(puzzles, entries)).resolves.toMatchObject({ id: 'new' });
   });
 
