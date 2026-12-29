@@ -68,6 +68,8 @@ class IdentityDatabase(
                 if (password != null) this.password = password
                 maximumPoolSize = maxPoolSize
                 poolName = this@IdentityDatabase.poolName
+                // Its detail quotes the row, and personal data never reaches a log.
+                addDataSourceProperty("logServerErrorDetail", "false")
             }
         log.info("database_pool_configured pool={} max_pool_size={}", poolName, maxPoolSize)
         return HikariDataSource(config)

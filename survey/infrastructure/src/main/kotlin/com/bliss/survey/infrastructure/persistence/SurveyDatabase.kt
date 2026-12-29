@@ -24,6 +24,8 @@ object SurveyDatabase {
                 this.password = password
                 this.maximumPoolSize = maxPoolSize
                 this.poolName = "survey"
+                // Its detail quotes the row, and personal data never reaches a log.
+                addDataSourceProperty("logServerErrorDetail", "false")
             }
         val ds = HikariDataSource(config)
         runMigrations(ds)
