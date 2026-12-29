@@ -56,6 +56,10 @@ describe('playerColorVars', () => {
 });
 
 describe('playerInitial', () => {
+  it('keeps an emoji whole', () => {
+    expect(playerInitial('🦊 Renard')).toBe('🦊');
+  });
+
   it('returns the uppercase first character', () => {
     expect(playerInitial('alice')).toBe('A');
     expect(playerInitial('Marc')).toBe('M');
