@@ -49,6 +49,7 @@ import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
 import com.bliss.game.infrastructure.InMemoryLobbyRepository
 import com.bliss.game.infrastructure.InMemorySessionSecretRepository
+import com.bliss.game.infrastructure.PuzzleProviderException
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.WebSockets
@@ -72,6 +73,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.jupiter.api.Test
+import java.io.IOException
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
@@ -1315,7 +1317,67 @@ class LobbyWebSocketRouteTest {
                 .contains(LobbyEvent.ConnectionLost(SessionId(sessionA)))
         }
 
+    @Test
+    fun `a start or a rematch without a grid is refused, and the host may try again`() {
+        var grid: GamePuzzle? = null
+        runWith(fetch = { grid ?: throw PuzzleProviderException.UpstreamUnavailable(IOException()) }) { harness ->
+            val lobbyId = harness.seedLobby()
+            harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
+                receiveText() // initial snapshot
+                sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
+                sendText("""{"type":"startGame"}""")
+                assertThat(receiveUntil("error")).contains("\"status\":503")
+                assertThat(harness.repo.findById(lobbyId)!!.state).isEqualTo(LobbyLifecycleState.WAITING)
+
+                grid = SamplePuzzles.solvable()
+                sendText("""{"type":"startGame"}""")
+                drainUntil("gameStarted")
+                sendText("""{"type":"cellUpdate","row":0,"column":3,"letter":"P"}""")
+                sendText("""{"type":"cellUpdate","row":0,"column":4,"letter":"A"}""")
+                drainUntil("gameSolved")
+                grid = null
+                sendText("""{"type":"rematch"}""")
+                assertThat(receiveUntil("error")).contains("\"status\":503")
+                assertThat(harness.repo.findById(lobbyId)!!.state).isEqualTo(LobbyLifecycleState.COMPLETED)
+            }
+        }
+    }
+
     // ---------- rematch auto-restart (ADR-0113) ----------
+
+    @Test
+    fun `an auto-restart without a grid leaves the other lobbies alone`() {
+        var grid: GamePuzzle? = SamplePuzzles.solvable()
+        runWith(
+            rematchDelay = 200.milliseconds,
+            fetch = { grid ?: throw PuzzleProviderException.UpstreamUnavailable(IOException()) },
+            ownScope = false,
+        ) { harness ->
+            val lobbyId = harness.seedLobby()
+            harness.startGame(lobbyId)
+            grid = null
+            harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
+                receiveText() // initial snapshot
+                sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
+                sendText("""{"type":"cellUpdate","row":0,"column":3,"letter":"P"}""")
+                sendText("""{"type":"cellUpdate","row":0,"column":4,"letter":"A"}""")
+                drainUntil("gameSolved")
+                delay(600)
+            }
+
+            val other = harness.seedLobby()
+            harness.client.webSocket("/v1/lobbies/${other.value}/ws") {
+                receiveText() // initial snapshot
+                sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
+                harness.client.webSocket("/v1/lobbies/${other.value}/ws") {
+                    receiveText() // initial snapshot
+                    sendText("""{"type":"joinLobby","sessionId":"$sessionB","pseudonym":"$pseudoB","code":"${harness.codeFor(other)}"}""")
+                    drainUntil("playerJoined")
+                }
+                drainUntil("playerLeft")
+            }
+        }
+    }
 
     @Test
     fun `a solved co-op grid auto-restarts a fresh game after the delay`() =
@@ -1408,6 +1470,8 @@ class LobbyWebSocketRouteTest {
         reconnectGrace: Duration = Duration.ZERO,
         rematchDelay: Duration = REMATCH_AUTO_START_DELAY,
         puzzle: GamePuzzle = SamplePuzzles.tiny(),
+        fetch: () -> GamePuzzle = { puzzle },
+        ownScope: Boolean = true,
         block: suspend (Harness) -> Unit,
     ) = testApplication {
         val clock: Clock = SystemClock
@@ -1418,7 +1482,7 @@ class LobbyWebSocketRouteTest {
                     width: Int,
                     height: Int,
                     ownerSessionId: SessionId,
-                ): GamePuzzle = puzzle
+                ): GamePuzzle = fetch()
             }
         val createLobby = CreateLobbyUseCase(repo, clock)
         val startGameUseCase = StartGameUseCase(repo, provider, clock)
@@ -1453,7 +1517,7 @@ class LobbyWebSocketRouteTest {
                     repo,
                     SessionSecrets(InMemorySessionSecretRepository()),
                     testRaces(repo, sessionManager),
-                    backgroundScope = backgroundScope,
+                    backgroundScope = if (ownScope) backgroundScope else defaultBackgroundScope,
                     reconnectGrace = reconnectGrace,
                     rematchDelay = rematchDelay,
                     cookieVerifier = FixedCookieVerifier("owner-cookie", UserId("11111111-1111-1111-1111-111111111111")),

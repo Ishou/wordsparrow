@@ -4,6 +4,7 @@
 // is owned by this module — no cross-context import.
 package com.bliss.game.infrastructure
 
+import com.bliss.game.application.ports.PuzzleFetchException
 import com.bliss.game.application.ports.PuzzleProvider
 import com.bliss.game.domain.GamePuzzle
 import com.bliss.game.domain.SessionId
@@ -90,14 +91,13 @@ class HttpPuzzleProvider(
 }
 
 /**
- * Failure modes raised by [HttpPuzzleProvider]. The application layer translates these to
- * [com.bliss.game.application.usecases.UseCaseError] in StartGameUseCase (Wave D · PR #4).
+ * Failure modes raised by [HttpPuzzleProvider], all a [PuzzleFetchException] for the rest of the context.
  * They never carry the answer's body, nor a parser's message, which quotes it.
  */
 sealed class PuzzleProviderException(
     message: String,
     cause: Throwable? = null,
-) : RuntimeException(message, cause) {
+) : PuzzleFetchException(message, cause) {
     class UpstreamError(
         val status: Int,
     ) : PuzzleProviderException("grid responded with HTTP $status: ${HttpStatusCode.fromValue(status).description}")
