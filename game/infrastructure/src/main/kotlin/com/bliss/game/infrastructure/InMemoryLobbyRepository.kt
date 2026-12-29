@@ -2,11 +2,16 @@ package com.bliss.game.infrastructure
 
 import com.bliss.game.application.ports.EraseSessionResult
 import com.bliss.game.application.ports.LobbyRepository
+import com.bliss.game.application.ports.RaceRepository
 import com.bliss.game.domain.Lobby
 import com.bliss.game.domain.LobbyCode
 import com.bliss.game.domain.LobbyId
 import com.bliss.game.domain.LobbyLifecycleState
+import com.bliss.game.domain.LobbyMode
+import com.bliss.game.domain.PlayerId
 import com.bliss.game.domain.Pseudonym
+import com.bliss.game.domain.Race
+import com.bliss.game.domain.RaceGrid
 import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
 import com.bliss.game.domain.signedIn
@@ -18,9 +23,12 @@ import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
 // In-memory adapter; state is lost on restart — acceptable until the Postgres adapter lands.
-class InMemoryLobbyRepository : LobbyRepository {
+class InMemoryLobbyRepository :
+    LobbyRepository,
+    RaceRepository {
     private val store: ConcurrentHashMap<LobbyId, Lobby> = ConcurrentHashMap()
     private val locks: ConcurrentHashMap<LobbyId, ReentrantLock> = ConcurrentHashMap()
+    private val raceGrids: ConcurrentHashMap<LobbyId, Map<PlayerId, RaceGrid>> = ConcurrentHashMap()
 
     private fun lockFor(id: LobbyId): ReentrantLock = locks.computeIfAbsent(id) { ReentrantLock() }
 
@@ -61,17 +69,34 @@ class InMemoryLobbyRepository : LobbyRepository {
             if (next == null) {
                 store.remove(id)
                 locks.remove(id)
+                raceGrids.remove(id)
                 null
             } else {
                 store[id] = next
+                if (current.mode == LobbyMode.RACE && next.mode == LobbyMode.RACE) raceGrids[id] = raceOf(current).after(next).grids
                 next
             }
         }
+
+    override suspend fun mutateRace(
+        id: LobbyId,
+        mutator: (Race) -> Race?,
+    ): Race? =
+        lockFor(id).withLock {
+            val current = store[id]?.takeIf { it.mode == LobbyMode.RACE } ?: return@withLock null
+            mutator(raceOf(current))?.also { next ->
+                store[id] = next.lobby
+                raceGrids[id] = next.grids
+            }
+        }
+
+    private fun raceOf(lobby: Lobby): Race = Race(lobby, raceGrids[lobby.id].orEmpty())
 
     override suspend fun delete(id: LobbyId) {
         lockFor(id).withLock {
             store.remove(id)
             locks.remove(id)
+            raceGrids.remove(id)
         }
     }
 
@@ -141,6 +166,7 @@ class InMemoryLobbyRepository : LobbyRepository {
                 if (remaining.isEmpty() && (ownsLobby || current.isOwnerless())) {
                     store.remove(id)
                     locks.remove(id)
+                    raceGrids.remove(id)
                     deletedLobbies += 1
                     return@withLock
                 }

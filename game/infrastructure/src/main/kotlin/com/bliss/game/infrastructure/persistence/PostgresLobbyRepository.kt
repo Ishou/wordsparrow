@@ -3,6 +3,7 @@ package com.bliss.game.infrastructure.persistence
 import com.bliss.game.application.ports.ClaimOutcome
 import com.bliss.game.application.ports.EraseSessionResult
 import com.bliss.game.application.ports.LobbyRepository
+import com.bliss.game.application.ports.RaceRepository
 import com.bliss.game.application.ports.RelinquishOutcome
 import com.bliss.game.domain.BlockCell
 import com.bliss.game.domain.CellEntry
@@ -21,17 +22,20 @@ import com.bliss.game.domain.Lobby
 import com.bliss.game.domain.LobbyCode
 import com.bliss.game.domain.LobbyId
 import com.bliss.game.domain.LobbyLifecycleState
+import com.bliss.game.domain.LobbyMode
 import com.bliss.game.domain.LobbyTitle
 import com.bliss.game.domain.Player
 import com.bliss.game.domain.PlayerId
 import com.bliss.game.domain.Position
 import com.bliss.game.domain.Pseudonym
+import com.bliss.game.domain.Race
 import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
 import com.bliss.game.domain.signedIn
 import com.bliss.game.domain.signedOut
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -70,7 +74,10 @@ class PostgresLobbyRepository(
             ignoreUnknownKeys = true
             encodeDefaults = true
         },
-) : LobbyRepository {
+) : LobbyRepository,
+    RaceRepository {
+    private val raceGrids = PostgresRaceGrids(json)
+
     override suspend fun findById(id: LobbyId): Lobby? =
         withContext(Dispatchers.IO) {
             ds.connection.use { conn ->
@@ -180,9 +187,38 @@ class PostgresLobbyRepository(
                     } else {
                         upsertLobby(conn, next)
                         rewriteChildren(conn, next)
+                        raceGrids.follow(conn, current, next)
                         conn.commit()
                         next
                     }
+                } catch (e: Exception) {
+                    conn.rollback()
+                    throw e
+                } finally {
+                    conn.autoCommit = true
+                }
+            }
+        }
+
+    override suspend fun mutateRace(
+        id: LobbyId,
+        mutator: (Race) -> Race?,
+    ): Race? =
+        withContext(Dispatchers.IO) {
+            ds.connection.use { conn ->
+                conn.autoCommit = false
+                try {
+                    val current = lockAndLoad(conn, id)?.takeIf { it.mode == LobbyMode.RACE }?.let { raceGrids.load(conn, it) }
+                    val next = current?.let(mutator)
+                    if (next == null) {
+                        conn.rollback()
+                    } else {
+                        upsertLobby(conn, next.lobby)
+                        rewriteChildren(conn, next.lobby)
+                        raceGrids.replace(conn, current, next)
+                        conn.commit()
+                    }
+                    next
                 } catch (e: Exception) {
                     conn.rollback()
                     throw e
@@ -239,6 +275,7 @@ class PostgresLobbyRepository(
                             ps.executeUpdate()
                         }
                     val reloaded = loadLobby(conn, id)!!
+                    raceGrids.follow(conn, current, reloaded)
                     // ADR-0055/0098: relinquishing a solo game leaves an ownerless empty ghost -- delete it now, children cascade.
                     if (reloaded.isDefunct()) deleteLobbyRow(conn, id)
                     conn.commit()
@@ -289,6 +326,7 @@ class PostgresLobbyRepository(
                             ps.executeUpdate()
                         }
                     val reloaded = loadLobby(conn, id)!!
+                    raceGrids.follow(conn, current, reloaded)
                     // ADR-0055/0098: a REST relinquish of a solo game leaves an ownerless empty ghost -- delete it now.
                     if (reloaded.isDefunct()) deleteLobbyRow(conn, id)
                     conn.commit()
@@ -762,7 +800,7 @@ class PostgresLobbyRepository(
         conn
             .prepareStatement(
                 "SELECT id, code, owner_session_id, owner_user_id, state, grid_width, grid_height, " +
-                    "title, game_payload, last_activity_at, completed_at " +
+                    "title, game_payload, last_activity_at, completed_at, mode " +
                     "FROM lobbies WHERE id = ?",
             ).use { ps ->
                 ps.setString(1, id.value)
@@ -778,7 +816,7 @@ class PostgresLobbyRepository(
         conn
             .prepareStatement(
                 "SELECT id, code, owner_session_id, owner_user_id, state, grid_width, grid_height, " +
-                    "title, game_payload, last_activity_at, completed_at " +
+                    "title, game_payload, last_activity_at, completed_at, mode " +
                     "FROM lobbies WHERE id = ? FOR UPDATE",
             ).use { ps ->
                 ps.setString(1, id.value)
@@ -807,6 +845,7 @@ class PostgresLobbyRepository(
             players = players,
             game = game,
             lastActivityAt = rs.getTimestamp("last_activity_at").toInstant(),
+            mode = LobbyMode.valueOf(rs.getString("mode")),
         )
     }
 
@@ -884,8 +923,8 @@ class PostgresLobbyRepository(
                 """
                 INSERT INTO lobbies
                   (id, code, owner_session_id, owner_user_id, state, grid_width, grid_height,
-                   title, game_payload, last_activity_at, completed_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   title, game_payload, last_activity_at, completed_at, mode)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (id) DO UPDATE SET
                   code             = EXCLUDED.code,
                   owner_session_id = EXCLUDED.owner_session_id,
@@ -895,7 +934,8 @@ class PostgresLobbyRepository(
                   title            = EXCLUDED.title,
                   game_payload     = EXCLUDED.game_payload,
                   last_activity_at = EXCLUDED.last_activity_at,
-                  completed_at     = EXCLUDED.completed_at
+                  completed_at     = EXCLUDED.completed_at,
+                  mode             = EXCLUDED.mode
                 """.trimIndent(),
                 // owner_user_id excluded from DO UPDATE — write-once at create; a post-leave save must not null it (ADR-0066 amendment 2026-07-05).
             ).use { ps ->
@@ -914,6 +954,7 @@ class PostgresLobbyRepository(
                 ps.setTimestamp(10, Timestamp.from(lobby.lastActivityAt))
                 val completedAt = game?.completedAt
                 if (completedAt != null) ps.setTimestamp(11, Timestamp.from(completedAt)) else ps.setNull(11, java.sql.Types.TIMESTAMP)
+                ps.setString(12, lobby.mode.name)
                 ps.executeUpdate()
             }
     }
@@ -1005,12 +1046,15 @@ class PostgresLobbyRepository(
  * JSONB-friendly projection of [GameSession] minus `entries`. Entries are stored
  * normalised in `lobby_cell_entries` so resume hydration is a plain join.
  */
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 @Serializable
 private data class GameSessionPayload(
     val puzzle: PuzzlePayload,
     val startedAt: String,
     val completedAt: String? = null,
     val lockedPositions: List<LockedCellPayload> = emptyList(),
+    // Never written for a shared game, whose stored payload stays as it was.
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val ranksGiven: Int = 0,
 ) {
     fun toDomain(entries: Map<Position, CellEntry>): GameSession =
         GameSession(
@@ -1019,6 +1063,7 @@ private data class GameSessionPayload(
             startedAt = Instant.parse(startedAt),
             completedAt = completedAt?.let { Instant.parse(it) },
             lockedPositions = lockedPositions.associate { it.toDomain() },
+            ranksGiven = ranksGiven,
         )
 
     companion object {
@@ -1031,6 +1076,7 @@ private data class GameSessionPayload(
                     game.lockedPositions.map { (pos, owner) ->
                         LockedCellPayload(pos.row, pos.column, owner.value)
                     },
+                ranksGiven = game.ranksGiven,
             )
     }
 }
