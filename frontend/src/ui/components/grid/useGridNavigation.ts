@@ -765,7 +765,9 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
         const shown = others.find(ahead) ?? others[0];
         if (shown) {
           take(shown);
-          return setStop(here);
+          // One word, straight ahead: stopping would offer no choice.
+          if (others.length > 1 || !ahead(shown)) setStop(here);
+          return;
         }
       }
       // Nothing left straight ahead: the nearest open cell on that side, or the cursor would be stuck.
