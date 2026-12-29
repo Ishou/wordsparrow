@@ -91,8 +91,8 @@ describe('PlayerSections', () => {
   const catchUp = [26, 25, 24, 23, 22].map(missed);
   const solved = { status: 'solved', seconds: null } as const;
 
-  it('lists the three latest grids to finish and leads to the others', async () => {
-    expect(await list({ started })).toEqual({ heading: 'À finir', dates: ['26', '25', '24'] });
+  it('lists the four latest grids to finish and leads to the others', async () => {
+    expect(await list({ started })).toEqual({ heading: 'À finir', dates: ['26', '25', '24', '23'] });
     expect(screen.getByRole('link', { name: 'Voir les 5' })).toHaveAttribute('href', '/grilles/a-finir');
   });
 
@@ -102,7 +102,7 @@ describe('PlayerSections', () => {
   });
 
   it('does not repeat the grid the main button opens', async () => {
-    expect((await list({ started, today: solved, action: { kind: 'finish-other', grid: started[0] } })).dates).toEqual(['25', '24', '23']);
+    expect((await list({ started, today: solved, action: { kind: 'finish-other', grid: started[0] } })).dates).toEqual(['25', '24', '23', '22']);
   });
 
   it('leads nowhere else when the only grid is shown', async () => {
@@ -111,23 +111,25 @@ describe('PlayerSections', () => {
   });
 
   it('offers missed days when nothing is started', async () => {
-    expect(await list({ catchUp })).toEqual({ heading: 'À rattraper', dates: ['26', '25', '24'] });
+    expect(await list({ catchUp })).toEqual({ heading: 'À rattraper', dates: ['26', '25', '24', '23'] });
   });
 
-  it('completes one or two started grids with missed days', async () => {
-    expect(await list({ started: started.slice(0, 2), catchUp: catchUp.slice(2) })).toEqual({ heading: 'À jouer', dates: ['26', '25', '24'] });
+  it('completes a few started grids with missed days', async () => {
+    expect(await list({ started: started.slice(0, 2), catchUp: catchUp.slice(2) })).toEqual({ heading: 'À jouer', dates: ['26', '25', '24', '23'] });
     expect(screen.getByRole('link', { name: 'Voir les 2' })).toHaveAttribute('href', '/grilles/a-finir');
   });
 
-  it('offers a guest an account to keep their grids', async () => {
+  it('offers a guest an account right after three of their grids', async () => {
     const onSignIn = vi.fn();
-    await show(<PlayerSections model={model({ started })} onSignIn={onSignIn} />);
+    const main = await show(<PlayerSections model={model({ started })} onSignIn={onSignIn} />);
+    expect(within(main).getAllByRole('listitem')).toHaveLength(3);
+    expect(within(main).getAllByRole('listitem').at(-1)!.compareDocumentPosition(screen.getByRole('button', { name: /^Garde tes grilles/ }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     fireEvent.click(screen.getByRole('button', { name: /^Garde tes grilles/ }));
     expect(onSignIn).toHaveBeenCalledOnce();
   });
 
   it('skips the missed day already offered once today is done', async () => {
-    expect((await list({ catchUp, today: solved, action: { kind: 'none' } })).dates).toEqual(['25', '24', '23']);
+    expect((await list({ catchUp, today: solved, action: { kind: 'none' } })).dates).toEqual(['25', '24', '23', '22']);
   });
 
   it('shows no list when there is nothing to finish or catch up on', async () => {

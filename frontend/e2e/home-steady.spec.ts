@@ -2,14 +2,21 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { PERSONAS } from '../personas/personas';
+import { become } from '../personas/seed';
 import { answerNow, answerWith, PLAYER, signedIn } from './lib/api';
 import { settled } from './lib/play';
 
 const GAMES = PERSONAS.subscriber.games!;
 const LATE = 1500;
 
-/** Every link and button that changed place once it was on screen, until the games are in. */
-async function movedWhileLoading(page: Page, meanwhile?: () => Promise<void>): Promise<ReadonlyArray<string>> {
+async function gamesCome(page: Page, meanwhile?: () => Promise<void>): Promise<void> {
+  await expect(page.getByRole('heading', { name: 'Tes parties' })).toBeVisible();
+  await meanwhile?.();
+  await expect(page.locator('main a[href^="/lobby/"], main button:has-text("Partie")').first()).toBeAttached();
+}
+
+/** Every link and button that changed place once it was on screen, until what is awaited has arrived. */
+async function movedWhileLoading(page: Page, arrived: () => Promise<void>): Promise<ReadonlyArray<string>> {
   await page.addInitScript(() => {
     const first = new Map<Element, { readonly top: number; readonly left: number; readonly right: number }>();
     const moved = new Set<string>();
@@ -35,9 +42,7 @@ async function movedWhileLoading(page: Page, meanwhile?: () => Promise<void>): P
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Cette semaine' })).toBeVisible();
   await settled(page);
-  await expect(page.getByRole('heading', { name: 'Tes parties' })).toBeVisible();
-  await meanwhile?.();
-  await expect(page.locator('main a[href^="/lobby/"], main button:has-text("Partie")').first()).toBeAttached();
+  await arrived();
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   await settled(page);
   expect(await page.evaluate(() => (window as unknown as { __watched: Map<Element, unknown> }).__watched.size)).toBeGreaterThan(5);
@@ -61,32 +66,42 @@ for (const [device, viewport] of Object.entries({ phone: { width: 390, height: 8
         localStorage.setItem('wordsparrow.home', JSON.stringify({ games: kept }));
       }, [PLAYER.displayName, { width: viewport.width, ...games }] as const);
       await answerWith(page, [...signedIn(), { path: '/v1/users/me/lobbies', body: 'until' in games ? GAMES.slice(0, 1) : GAMES, lateMs: LATE }]);
-      expect(await movedWhileLoading(page)).toEqual([]);
+      expect(await movedWhileLoading(page, () => gamesCome(page))).toEqual([]);
     });
   });
 }
 
-test('the games come back by themselves after the server was away, and move nothing', async ({ page }) => {
+for (const { width, rows } of [{ width: 390, rows: [61, 60] }, { width: 1280, rows: [61, 60] }, { width: 1280, rows: [60] }]) test(`the games come back by themselves after the server was away, and move nothing, ${rows.length} at ${width} px`, async ({ page }) => {
   const path = '/v1/users/me/lobbies';
-  await page.setViewportSize({ width: 390, height: 1400 });
+  await page.setViewportSize({ width, height: 1400 });
   await page.clock.install();
   await page.addInitScript(([name, kept]) => {
     localStorage.setItem('wordsparrow.signedInAs', name);
     localStorage.setItem('wordsparrow.home', JSON.stringify({ games: kept }));
-  }, [PLAYER.displayName, { width: 390, rows: [60, 60], seeAll: true }] as const);
+  }, [PLAYER.displayName, { width, rows, seeAll: true }] as const);
   await answerWith(page, [...signedIn(), { path, status: 503 }]);
   const message = page.getByText('Impossible de charger tes parties.');
-  expect(await movedWhileLoading(page, async () => {
+  const cardOf = (name: string) => page.locator('section', { has: page.getByRole('heading', { name }) }).locator('> div').nth(1).boundingBox();
+  // On a computer the two cards share a row, whatever is in the second.
+  const level = async () => {
+    const [week, games] = [await cardOf('Cette semaine'), await cardOf('Tes parties')];
+    if (width >= 1024) expect([games!.y, games!.height]).toEqual([week!.y, week!.height]);
+    return games!.height;
+  };
+  expect(await movedWhileLoading(page, () => gamesCome(page, async () => {
     await expect(page.getByText('Chargement des parties')).toBeVisible();
     await expect(message).toBeHidden();
+    const height = await level();
     await page.clock.fastForward(46_000);
     await expect(message).toBeVisible();
+    expect(await level()).toBe(height);
     await page.getByRole('button', { name: 'Réessayer' }).focus();
     await answerNow(page, [{ path, body: GAMES }]);
     await page.clock.fastForward(46_000);
     await expect(message).toBeHidden();
     await expect(page.getByRole('heading', { name: 'Tes parties' })).toBeFocused();
-  })).toEqual([]);
+    expect(await level()).toBe(height);
+  }))).toEqual([]);
 });
 
 test('the page of all games says that they could not be loaded, and shows them once they can be', async ({ page }) => {
@@ -106,6 +121,36 @@ test('the page of all games says that they could not be loaded, and shows them o
   await page.clock.fastForward(46_000);
   await expect(page.locator('main a[href^="/lobby/"]').first()).toBeVisible();
 });
+
+for (const outcome of ['fail', 'come after the home stopped waiting']) {
+  test(`a guest’s week and account keep their place when the grids ${outcome}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 1100 });
+    await become(page, { access: 'guest', past: [0, 40] }, 'apresMidi');
+    await page.addInitScript(() => {
+      const send = window.fetch;
+      const answer = new Promise<boolean>((give) => Object.assign(window, { __answerGrids: give }));
+      window.fetch = async (input, init) => {
+        const asked = input instanceof Request ? input.url : String(input);
+        return !asked.includes('/puzzles/daily/list') || (await answer) ? send(input, init) : new Response('{}', { status: 500 });
+      };
+    });
+    const answerGrids = (well: boolean) => page.evaluate((given) => (window as unknown as { __answerGrids: (well: boolean) => void }).__answerGrids(given), well);
+    const grids = page.getByRole('heading', { name: /^À (jouer|finir)$/ });
+    const account = page.getByRole('button', { name: /^Garde tes grilles/ });
+    const week = page.locator('section', { has: page.getByRole('heading', { name: 'Cette semaine' }) });
+    expect(await movedWhileLoading(page, async () => {
+      if (outcome === 'fail') await answerGrids(false);
+      // The home waits 8 s.
+      await expect(grids).toHaveCount(0, { timeout: 12_000 });
+      const alone = [await account.boundingBox(), await week.boundingBox()];
+      expect(alone.map((box) => [Math.round(box!.x), Math.round(box!.width)])).toEqual([[914, 250], [117, 1046]]);
+      if (outcome === 'fail') return;
+      await answerGrids(true);
+      await expect(grids).toHaveCount(1);
+      expect([await account.boundingBox(), await week.boundingBox()]).toEqual(alone);
+    })).toEqual([]);
+  });
+}
 
 for (const width of [390, 1280]) test(`the ways to play hold in their cards when the text is twice as big, ${width} px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });

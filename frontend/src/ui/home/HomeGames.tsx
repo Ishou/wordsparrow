@@ -15,9 +15,11 @@ import { sectionHead, sectionTitle } from './homeStyles';
 import { SeeAllLink } from './SeeAllLink';
 
 const section = css({ minWidth: 0, display: 'flex', flexDirection: 'column' });
+// Beside the week, whatever their number: one game stands in the middle of a card as tall.
+const beside = css({ lg: { gridColumn: 'span 2' } });
 // Under all the rest but the small links of the foot.
 const below = css({ order: 1 });
-const card = css({ padding: '4px 18px', borderRadius: '22px', bg: 'ws.surface', boxShadow: 'wsCard', lg: { paddingInline: '20px' } });
+const card = css({ flex: 1, display: 'grid', alignContent: 'center', padding: '4px 18px', borderRadius: '22px', bg: 'ws.surface', boxShadow: 'wsCard', lg: { paddingInline: '20px' } });
 const row = css({ display: 'flex', alignItems: 'center', gap: '12px', '&:not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' } });
 const lines = css({ display: 'grid', gap: '8px' });
 const unreachable = css({ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'bold', lineHeight: '20px', textAlign: 'center', color: 'ws.textMuted' });
@@ -65,7 +67,7 @@ export function HomeGames({ unexpected = false, ...deps }: HomeGamesProps) {
   if (missing ? !kept?.rows.length : all.length === 0) return games.dialogs;
   const rows = kept?.width === window.innerWidth ? kept.rows : (kept?.rows ?? []).map(() => ROW_HEIGHT);
   return (
-    <section className={cx(section, unexpected && below)} data-beside={unexpected ? undefined : ''}>
+    <section className={cx(section, unexpected ? below : beside)} data-beside={unexpected ? undefined : ''}>
       <div className={sectionHead}>
         <h2 ref={titleRef} tabIndex={-1} className={cx(sectionTitle, title)}>{t('home.games.title')}</h2>
         {(missing ? kept?.seeAll : seeAll) ? <SeeAllLink to="/grilles/multijoueur" count={all.length} state={!missing ? 'known' : games.loading ? 'waiting' : 'late'} /> : null}

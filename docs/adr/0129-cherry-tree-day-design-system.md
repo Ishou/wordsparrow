@@ -248,6 +248,15 @@ There is no navigation bar in the target design. Home leads everywhere; other
 pages have a back button. The bar leaves each page when that page is redesigned.
 The privacy, legal, terms and help links stay visible on the home page.
 
+On a computer (from 1024 px; 29 December 2026) every row of the home stands on
+the same four columns, 16 px apart: the week and the games take two each, a grid
+to play takes one, « Jouer autrement » fills four. The cards of a row are as tall
+as each other, even a single game beside the week. A row with fewer cards stays
+on the left: a card drawn out to fill the row would look like another kind of card.
+A guest's account comes right after the grids it would keep, in the fourth place
+at most. The order in the page is the order on the screen at every width, without
+CSS that reorders, so that the Tab key and a screen reader follow what is seen.
+
 ### 7. Player colours
 
 Eight fixed colours, one per seat, replace the hue derived from the player:

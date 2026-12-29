@@ -30,7 +30,7 @@ const srOnly = css({ srOnly: true });
 const unreachable = css({ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', '& button': { alignSelf: 'flex-start', marginLeft: '-8px' } });
 const cards = css({ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '12px', lg: { display: 'grid', gap: '14px' } });
 const two = css({ lg: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } });
-// Three as on the home: a day with its month and year holds on one line.
+// Three, not the home's four: a day with its month and year holds on one line.
 const three = css({ lg: { gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', '--waiting': '99px' } });
 const startedItem = css({ display: 'grid' });
 const sections = css({ display: 'flex', flexDirection: 'column', gap: '24px' });
