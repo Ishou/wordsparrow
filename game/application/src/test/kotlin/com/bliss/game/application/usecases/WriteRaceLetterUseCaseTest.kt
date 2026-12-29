@@ -5,6 +5,7 @@ import assertk.assertions.containsExactly
 import assertk.assertions.hasSize
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
+import assertk.assertions.isInstanceOf
 import assertk.assertions.isNotNull
 import assertk.assertions.isNull
 import com.bliss.game.application.ports.AnalyticsEventSink
@@ -89,6 +90,13 @@ class WriteRaceLetterUseCaseTest {
         WriteRaceLetterUseCase(repo, clock, validator, sink)
             .invoke(waiting.id, player.sessionId, player.playerId, proved, position, letter?.let(::Letter), puzzleId)
 
+    private val outage = FakeWordValidator(failingPositions = setOf(pPos))
+
+    private suspend fun recheck(
+        validator: WordValidator = answers,
+        proved: Boolean = true,
+    ): UseCaseOutcome<Race> = WriteRaceLetterUseCase(repo, clock, validator, sink).recheck(waiting.id, sessionB, bob.playerId, proved)
+
     private suspend fun finish(player: Player): List<LobbyEvent> {
         write(player, pPos, 'P')
         clock.advance(Duration.ofSeconds(10))
@@ -170,7 +178,8 @@ class WriteRaceLetterUseCaseTest {
             val events = write(bob, aPos, 'A').events()
             assertThat(events.last()).isEqualTo(LobbyEvent.WordRejected(setOf(pPos, aPos), clock.now()))
 
-            assertThat(write(bob, pPos, 'P', validator = FakeWordValidator(failingPositions = setOf(pPos))).events()).hasSize(1)
+            assertThat(write(bob, pPos, 'P', validator = outage).events().drop(1))
+                .containsExactly(LobbyEvent.WordsUnchecked)
             assertThat(gridOf(bob).entries[pPos]?.letter).isEqualTo(Letter('P'))
             assertThat(gridOf(bob).locked).isEmpty()
         }
@@ -235,7 +244,6 @@ class WriteRaceLetterUseCaseTest {
         runTest {
             racing()
             write(bob, pPos, 'P')
-            val outage = FakeWordValidator(failingPositions = setOf(pPos))
             val nextRace =
                 duringCheck {
                     val next = puzzle.copy(id = UUID(0, 1))
@@ -247,7 +255,7 @@ class WriteRaceLetterUseCaseTest {
 
             val events = write(bob, aPos, 'A', validator = nextRace).events()
 
-            assertThat(events).hasSize(1)
+            assertThat(events).containsExactly(LobbyEvent.CellUpdated(sessionB, aPos, Letter('A'), clock.now().minusSeconds(4)))
             assertThat(gridOf(bob).entries.mapValues { it.value.letter }).isEqualTo(mapOf(pPos to Letter('P'), aPos to Letter('A')))
             assertThat(gridOf(bob).locked).isEmpty()
         }
@@ -265,6 +273,55 @@ class WriteRaceLetterUseCaseTest {
             assertThat(write(bob, sPos, 'X', validator = both).events()[1]).isEqualTo(LobbyEvent.WordRejected(setOf(sPos), clock.now()))
             assertThat(write(bob, sPos, 'S', validator = both).events()[1])
                 .isEqualTo(LobbyEvent.WordLocked(setOf(sPos), bob.playerId, clock.now()))
+        }
+
+    @Test
+    fun `checking again locks the full words left behind, finishes the grid, and says nothing of the wrong ones`() =
+        runTest {
+            racing()
+            write(bob, pPos, 'X')
+            write(bob, aPos, 'A')
+            assertThat(recheck().events()).isEmpty()
+
+            write(bob, pPos, 'P', validator = outage)
+            assertThat(recheck(outage).events()).containsExactly(LobbyEvent.WordsUnchecked)
+            assertThat(gridOf(bob).locked).isEmpty()
+
+            val events = recheck().events()
+            assertThat(events[0]).isEqualTo(LobbyEvent.WordLocked(setOf(pPos, aPos), bob.playerId, clock.now()))
+            assertThat(events[1]).isInstanceOf<LobbyEvent.GameSolved>()
+            assertThat(gridOf(bob).finish?.rank).isEqualTo(1)
+            assertThat(recheck().events()).isEmpty()
+        }
+
+    @Test
+    fun `checking again needs proof, and asks nothing for a grid given up`() =
+        runTest {
+            racing()
+            write(bob, pPos, 'P', validator = outage)
+            write(bob, aPos, 'A', validator = outage)
+            assertThat(recheck(proved = false).error()).isEqualTo(UseCaseError.SessionSecretMismatch)
+
+            repo.mutateRace(waiting.id) { it.giveUp(bob.playerId, puzzle.id, clock.now()) }
+            assertThat(recheck(outage).events()).isEmpty()
+        }
+
+    @Test
+    fun `what a letter does is told in its turn, after the check`() =
+        runTest {
+            racing()
+            write(bob, pPos, 'P')
+            val order = mutableListOf<String>()
+            val turn =
+                RaceTurn { step ->
+                    order += "turn"
+                    step().also { order += "locked ${gridOf(bob).locked.size}" }
+                }
+
+            WriteRaceLetterUseCase(repo, clock, duringCheck { order += "check" })
+                .invoke(waiting.id, sessionB, bob.playerId, true, aPos, Letter('A'), null, turn)
+
+            assertThat(order).containsExactly("check", "turn", "locked 2")
         }
 
     @Test

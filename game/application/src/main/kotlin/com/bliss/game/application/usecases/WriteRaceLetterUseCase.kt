@@ -40,6 +40,7 @@ class WriteRaceLetterUseCase(
         position: Position,
         letter: Letter?,
         puzzleId: UUID? = null,
+        turn: RaceTurn = RaceTurn.Immediate,
     ): UseCaseOutcome<Race> {
         if (!proved) return failure(UseCaseError.SessionSecretMismatch)
         var found: Race? = null
@@ -53,24 +54,54 @@ class WriteRaceLetterUseCase(
                 target?.let { race.write(playerId, it, position, letter, clock.now()) }
             } ?: return found.droppedOrRefused(playerId, puzzleId)
         val writtenAt = written.lobby.lastActivityAt
-        val events = mutableListOf<LobbyEvent>(LobbyEvent.CellUpdated(sessionId, position, letter, writtenAt))
-        if (letter == null) return success(written, events)
+        val event = LobbyEvent.CellUpdated(sessionId, position, letter, writtenAt)
+        if (letter == null) return turn.run { success(written, listOf(event)) }
 
         val puzzle = written.lobby.game!!.puzzle
         val grid = written.grids.getValue(playerId)
         val verdict = words.check(lobbyId, puzzle, position, grid.entries.mapValues { it.value.letter }, grid.locked)
-        if (verdict.rejected.isNotEmpty()) events += LobbyEvent.WordRejected(verdict.rejected, writtenAt)
-        if (verdict.correct.isEmpty()) return success(written, events)
+        val rejected = verdict.rejected.takeIf { it.isNotEmpty() }?.let { LobbyEvent.WordRejected(it, writtenAt) }
+        return turn.run { lock(written, playerId, sessionId, verdict, listOfNotNull(event, rejected)) }
+    }
 
+    /** Checks again every full word of [playerId] not locked yet: the letters already there ask nothing by themselves. */
+    suspend fun recheck(
+        lobbyId: LobbyId,
+        sessionId: SessionId,
+        playerId: PlayerId,
+        proved: Boolean,
+        turn: RaceTurn = RaceTurn.Immediate,
+    ): UseCaseOutcome<Race> {
+        if (!proved) return failure(UseCaseError.SessionSecretMismatch)
+        val race = races.findRace(lobbyId) ?: return failure(UseCaseError.InvalidState)
+        val puzzle = race.lobby.game?.puzzle
+        val grid = race.grids[playerId]
+        if (puzzle == null || grid == null || grid.gaveUp || grid.finish != null) return success(race, emptyList())
+        val verdict = words.check(lobbyId, puzzle, written = null, grid.entries.mapValues { it.value.letter }, grid.locked)
+        return turn.run { lock(race, playerId, sessionId, verdict, emptyList()) }
+    }
+
+    /** Locks the right words of [verdict] if they are still there, in the race it was asked for, and adds what follows to [events]. */
+    private suspend fun lock(
+        checked: Race,
+        playerId: PlayerId,
+        sessionId: SessionId,
+        verdict: WordVerdict,
+        events: List<LobbyEvent>,
+    ): UseCaseOutcome<Race> {
+        val told = if (verdict.unanswered) events + LobbyEvent.WordsUnchecked else events
+        if (verdict.correct.isEmpty()) return success(checked, told)
+        val puzzleId =
+            checked.lobby.game!!
+                .puzzle.id
         var before = emptySet<Position>()
         val race =
-            races.mutateRace(lobbyId) { current ->
+            races.mutateRace(checked.lobby.id) { current ->
                 before = current.grids[playerId]?.locked.orEmpty()
-                current.lock(playerId, puzzle.id, verdict.correct, clock.now())
-            } ?: return success(written, events)
-        events += LobbyEvent.WordLocked(race.grids.getValue(playerId).locked - before, playerId, race.lobby.lastActivityAt)
-        finishOf(race, playerId, sessionId)?.let { events += it }
-        return success(race, events)
+                current.lock(playerId, puzzleId, verdict.correct, clock.now())
+            } ?: return success(checked, told)
+        val locked = LobbyEvent.WordLocked(race.grids.getValue(playerId).locked - before, playerId, race.lobby.lastActivityAt)
+        return success(race, told + listOfNotNull(locked, finishOf(race, playerId, sessionId)))
     }
 
     private fun finishOf(
