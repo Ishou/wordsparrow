@@ -1,0 +1,74 @@
+{{- if .Values.reconcile.enabled -}}
+{{/*
+Daily comparison with the payment provider (ADR-0078, 2026-12-29 amendment).
+
+Runs the `:billing:worker` `--reconcile` CLI (ADR-0042 pattern): cancels at the
+provider what our own records say has ended, finishes account deletions that left
+a subscription behind, and logs every other difference as `billing_mismatch`.
+*/}}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "bliss-billing-api.fullname" . }}-reconcile
+  labels: {{- include "bliss-billing-api.labels" . | nindent 4 }}
+    app.kubernetes.io/component: reconcile
+spec:
+  schedule: {{ .Values.reconcile.schedule | quote }}
+  # Forbid: a pass is safe to repeat, but an overlap doubles the calls to the provider.
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: {{ .Values.reconcile.activeDeadlineSeconds }}
+      # No retries: the next day's pass starts from scratch, and a refused provider call is not repeated at once.
+      backoffLimit: 0
+      template:
+        metadata:
+          labels: {{- include "bliss-billing-api.selectorLabels" . | nindent 12 }}
+            app.kubernetes.io/component: reconcile
+        spec:
+          serviceAccountName: {{ include "bliss-billing-api.serviceAccountName" . }}
+          restartPolicy: Never
+          securityContext: {{- toYaml .Values.podSecurityContext | nindent 12 }}
+          containers:
+            - name: worker
+              image: {{ include "bliss-billing-api.workerImage" . | quote }}
+              imagePullPolicy: {{ .Values.renewalNotices.image.pullPolicy }}
+              securityContext: {{- toYaml .Values.containerSecurityContext | nindent 16 }}
+              command: ["/app/bin/billing-worker"]
+              args: ["--reconcile"]
+              env:
+                # CNPG-managed connection string (same key the api Deployment uses).
+                - name: BILLING_DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ .Values.database.clusterName }}-app
+                      key: uri
+                # Mollie URLs are required at boot by MollieConfig.fromEnv; the job only lists and cancels.
+                - name: BILLING_CHECKOUT_SUCCESS_URL
+                  value: {{ required "checkout.successUrl is required" .Values.checkout.successUrl | quote }}
+                - name: BILLING_CHECKOUT_CANCEL_URL
+                  value: {{ required "checkout.cancelUrl is required" .Values.checkout.cancelUrl | quote }}
+                - name: BILLING_WEBHOOK_URL
+                  value: {{ required "checkout.webhookUrl is required" .Values.checkout.webhookUrl | quote }}
+                # JetStream endpoint: account deletions are read from it, SubscriptionChanged is published to it; mirrors the api Deployment's NATS_URL.
+                - name: NATS_URL
+                  value: {{ .Values.reconcile.natsUrl | quote }}
+                {{- with .Values.renewalNotices.env }}
+                {{- toYaml . | nindent 16 }}
+                {{- end }}
+              {{- with .Values.envFromSecret }}
+              envFrom:
+                # Secret carries MOLLIE_API_KEY; bootstrapped per ADR-0009 §10.
+                - secretRef: {name: {{ . }}}
+              {{- end }}
+              {{- with .Values.reconcile.resources }}
+              resources: {{- toYaml . | nindent 16 }}
+              {{- end }}
+              # readOnlyRootFilesystem requires a writable /tmp (JVM PerfData etc).
+              volumeMounts:
+                - {name: tmp, mountPath: /tmp}
+          volumes:
+            - {name: tmp, emptyDir: {}}
+{{- end }}
