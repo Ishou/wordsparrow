@@ -16,8 +16,8 @@ const LEAVES = [[79.4, 193.3, 1, -135], [92.8, 135.6, 0.87, -15], [190.1, 117.8,
 const PETALS = [[250, 268, 20], [176, 292, -30]] as const;
 
 const whole = css({ position: 'absolute', left: 0, bottom: 0, maxWidth: '300px', aspectRatio: '300 / 330' });
-// Nothing under a page still empty: the room there would not last.
-const foot = css({ position: 'relative', flex: '1 1 20px', marginTop: '-20px', containerType: 'size', visibility: 'hidden', pointerEvents: 'none', '@media (min-width: 1100px)': { display: 'none' }, '*:empty + &': { display: 'none' } });
+// Nothing under a page still empty or waiting for its content: the room there would not last.
+const foot = css({ position: 'relative', flex: '1 1 20px', marginTop: '-20px', containerType: 'size', visibility: 'hidden', pointerEvents: 'none', '@media (min-width: 1100px)': { display: 'none' }, '*:is(:empty, :has([aria-busy="true"]:not(button, a))) + &': { display: 'none' } });
 const atFoot = css({ display: 'none', '@container (min-height: 170px)': { display: 'block', visibility: 'visible', width: 'min(230px, 60cqw, (100cqh - 12px) * 0.9)' } });
 const besideColumn = css({ width: 'calc(50% - 340px)', '@media (max-width: 1099px)': { display: 'none' } });
 const besideWideColumn = css({ width: 'calc(50% - 540px)', '@media (max-width: 1399px)': { display: 'none' } });

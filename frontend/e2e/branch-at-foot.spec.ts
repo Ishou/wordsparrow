@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { PERSONAS } from '../personas/personas';
+import { become } from '../personas/seed';
 import { answerWith, GUEST, signedIn } from './lib/api';
 import { settled } from './lib/play';
 
@@ -54,4 +56,32 @@ for (const [path, stays] of [['/sur-mesure', true], ['/join', true], ['/reglages
     const seen = await page.evaluate(() => [...new Set((window as unknown as { seen: string[] }).seen)]);
     expect(seen).toEqual([stays ? 'shown 1' : 'none']);
   });
+}
+
+for (const persona of ['beginner', 'subscriber'] as const) {
+  for (const path of ['/grilles', '/grilles/a-finir', '/grilles/multijoueur', '/compte']) {
+    test(`the branch never changes size nor leaves while ${path} fills, for ${persona}`, async ({ page }) => {
+      await become(page, PERSONAS[persona], 'apresMidi');
+      await page.addInitScript(() => {
+        const widths: number[] = [];
+        Object.assign(window, { widths });
+        const look = () => {
+          const width = Math.round(document.querySelector('main svg[viewBox="0 0 300 330"]')?.getBoundingClientRect().width ?? 0);
+          if (width !== (widths.at(-1) ?? 0)) widths.push(width);
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+        const send = window.fetch;
+        window.fetch = async (...request) => {
+          if (String(request[0] instanceof Request ? request[0].url : request[0]).includes('/v1/')) await new Promise((next) => setTimeout(next, 700));
+          return send(...request);
+        };
+      });
+      await page.setViewportSize({ width: 390, height: 664 });
+      await page.goto(path);
+      await page.waitForTimeout(2200);
+      await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
+      expect((await page.evaluate(() => (window as unknown as { widths: number[] }).widths)).length).toBeLessThan(2);
+    });
+  }
 }
