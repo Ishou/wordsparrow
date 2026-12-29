@@ -51,7 +51,7 @@ class WriteRaceLetterUseCase(
                         ?.puzzle
                         ?.id
                 target?.let { race.write(playerId, it, position, letter, clock.now()) }
-            } ?: return droppedOrRefused(found, playerId, puzzleId)
+            } ?: return found.droppedOrRefused(playerId, puzzleId)
         val writtenAt = written.lobby.lastActivityAt
         val events = mutableListOf<LobbyEvent>(LobbyEvent.CellUpdated(sessionId, position, letter, writtenAt))
         if (letter == null) return success(written, events)
@@ -73,25 +73,6 @@ class WriteRaceLetterUseCase(
         return success(race, events)
     }
 
-    /** A letter that comes too early, for another puzzle or for a locked cell is dropped without a word. */
-    private fun droppedOrRefused(
-        race: Race?,
-        playerId: PlayerId,
-        puzzleId: UUID?,
-    ): UseCaseOutcome<Race> =
-        when {
-            race == null -> failure(UseCaseError.InvalidState)
-            puzzleId != null &&
-                puzzleId !=
-                race.lobby.game
-                    ?.puzzle
-                    ?.id
-            -> success(race, emptyList())
-            playerId in race.grids -> success(race, emptyList())
-            !race.lobby.hasJoined(playerId) -> failure(UseCaseError.PlayerNotInLobby)
-            else -> failure(UseCaseError.InvalidState)
-        }
-
     private fun finishOf(
         race: Race,
         playerId: PlayerId,
@@ -111,3 +92,16 @@ class WriteRaceLetterUseCase(
         return LobbyEvent.GameSolved(durationMs, entries)
     }
 }
+
+/** What to answer when a rule did not apply: nothing for another puzzle or for a racer whose grid is as it should be, else a refusal. */
+internal fun Race?.droppedOrRefused(
+    playerId: PlayerId,
+    puzzleId: UUID?,
+): UseCaseOutcome<Race> =
+    when {
+        this == null -> failure(UseCaseError.InvalidState)
+        puzzleId != null && puzzleId != lobby.game?.puzzle?.id -> success(this, emptyList())
+        playerId in grids -> success(this, emptyList())
+        !lobby.hasJoined(playerId) -> failure(UseCaseError.PlayerNotInLobby)
+        else -> failure(UseCaseError.InvalidState)
+    }
