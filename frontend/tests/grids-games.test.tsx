@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { RouterProvider, createMemoryHistory, createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/ui/lib/shareInvite', () => ({ shareOrCopyInviteUrl: vi.fn(async () => 'copied' as const) }));
@@ -35,7 +35,7 @@ function show(node: ReactNode) {
   const root = createRootRoute();
   const router = createRouter({
     routeTree: root.addChildren([
-      createRoute({ getParentRoute: () => root, path: '/', component: () => <ToastProvider><main><h1>Page</h1>{node}</main><Toast /></ToastProvider> }),
+      createRoute({ getParentRoute: () => root, path: '/', component: () => <ToastProvider><main id="main-content" tabIndex={-1}><h1>Page</h1>{node}</main><Toast /></ToastProvider> }),
       createRoute({ getParentRoute: () => root, path: '/lobby/$lobbyId', component: () => <p>la partie</p> }),
     ]),
     history: createMemoryHistory({ initialEntries: ['/'] }),
@@ -169,6 +169,33 @@ describe('GameActions', () => {
       await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
     }
     expect(dialog).toHaveAttribute('data-state', 'open');
+  });
+
+  it.each([['while the question goes away', 0], ['later', 50]])('leaves the focus on the page when the row of the game goes %s', async (_when, wait) => {
+    let read = () => {};
+    function Games() {
+      const [gone, setGone] = useState(false);
+      read = () => setGone(true);
+      return gone ? null : <GameActions game={game()} name="Avec Léa" onLeave={async () => {}} />;
+    }
+    show(<Games />);
+    await choose('Quitter');
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Quitter' }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, wait)));
+    act(() => read());
+    await waitFor(() => expect(screen.getByRole('main')).toHaveFocus());
+  });
+
+  it('gives the focus back to the button when a game still there is kept after all', async () => {
+    actions();
+    await choose('Quitter');
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Quitter' }));
+    await waitFor(() => expect(screen.getByRole('main')).toHaveFocus());
+    await choose('Quitter');
+    const dialog = await screen.findByRole('alertdialog');
+    await waitFor(() => expect(dialog).toHaveFocus());
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Avec Léa : inviter ou quitter' })).toHaveFocus());
   });
 
   it('leaves once, and stays open for a retry when that fails', async () => {
