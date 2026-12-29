@@ -133,7 +133,7 @@ export function LockupScreen() {
           <div className={contextCard}>
             <div className={contextLabel}>{t('play.lockup.splash.label')}</div>
             <div style={{ borderRadius: 20, background: 'linear-gradient(165deg,#2A5A4C,#1C4338)', padding: '48px 20px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 20, boxShadow: '0 4px 18px rgba(33,75,64,0.22)' }}>
-              <SparrowMark size={110} colorway="sakura" variant="strong" tilt />
+              <SparrowMark size={110} tone="dark" />
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
                 <Wordmark size={36} tone="dark" />
                 <span style={{ fontFamily: "'Nunito Variable', system-ui, sans-serif", fontSize: 13, color: '#CDE9DA', opacity: 0.75, letterSpacing: '0.04em' }}>{t('play.lockup.splash.tagline')}</span>
@@ -145,7 +145,7 @@ export function LockupScreen() {
           <div className={contextCard}>
             <div className={contextLabel}>{t('play.lockup.appStore.label')}</div>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16, paddingBottom: 18, borderBottom: '1px solid rgba(33,75,64,0.10)' }}>
-              <SparrowMark size={54} colorway="sakura" variant="strong" tilt tile="jade" />
+              <img src="/icon-192.png" width={54} height={54} alt="" style={{ borderRadius: 13 }} />
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4, paddingTop: 2 }}>
                 <Wordmark size={20} tone="jade" />
                 <span style={{ fontFamily: "'Nunito Variable', system-ui, sans-serif", fontSize: 12, color: '#4C4824', opacity: 0.7 }}>{t('play.lockup.appStore.tagline')}</span>

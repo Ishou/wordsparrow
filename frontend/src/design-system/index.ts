@@ -23,8 +23,6 @@ export {
   type SparrowMarkProps,
   type WordmarkProps,
   type LockupProps,
-  type MarkColorway,
-  type MarkVariant,
-  type MarkTile,
   type WordmarkTone,
 } from './components/Lockup/Lockup';
+export { SparrowShapes, type SparrowShapesProps } from './components/Lockup/SparrowShapes';
