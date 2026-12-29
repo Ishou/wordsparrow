@@ -12,7 +12,7 @@ import type { SkipFilledStore } from '@/application/session/SkipFilledStore';
 import type { SurveyClient } from '@/application/survey';
 import { t } from '@/ui/i18n';
 import { useGridNavigation } from '@/ui/components/grid/useGridNavigation';
-import { openingClue, orderClues } from '@/ui/components/grid/orderClues';
+import { orderClues } from '@/ui/components/grid/orderClues';
 import { CELL, GAP, posKey } from '@/ui/components/grid/playLayout';
 import { PuzzleBoard, type PuzzleBoardHandle } from '@/ui/components/grid/PuzzleBoard';
 import { useAdvanceOnValidation } from '@/ui/components/grid/useAdvanceOnValidation';
@@ -21,7 +21,7 @@ import type { BoardView } from '@/ui/play/PanZoom';
 import { useNotice } from '@/ui/play/useNotice';
 import { useGridSounds } from '@/ui/play/useGridSounds';
 import { clueCard } from '@/ui/play/clueCardModel';
-import { clueOnShow } from '@/ui/play/clueOnShow';
+import { useClueOnShow } from '@/ui/play/clueOnShow';
 import { foundBy } from '@/ui/play/foundBy';
 import { messageInfo } from '@/ui/play/messageStyles';
 import { PlayLayout } from '@/ui/play/PlayLayout';
@@ -276,26 +276,10 @@ export function LiveCoopScreen({
     if (isOwnerless) announcer.say(t('v2.multiplayer.coop.ownerless'));
   }, [isOwnerless, announcer]);
 
-  const clue = nav.currentClue;
   // Shared focus-advance firewall: a server `wordLocked` advances the cursor to the next word, same as solo.
-  const advance = useAdvanceOnValidation({ puzzle, nav: grid, validatedPositions, currentClue: clue, completed: isCompleted, ownLocks });
+  const advance = useAdvanceOnValidation({ puzzle, nav: grid, validatedPositions, currentClue: nav.currentClue, completed: isCompleted, ownLocks });
   const orderedClues = useMemo(() => orderClues(puzzle), [puzzle]);
-  // Clue ordinal among all across-then-down clues — drives the rail counter, same as solo PlayScreen.
-  const clueOrdinal = useMemo(() => {
-    if (!clue) return -1;
-    const k = `${clue.definition.position.row}:${clue.definition.position.col}:${clue.clue.arrow}`;
-    return orderedClues.findIndex((c) => c.key === k);
-  }, [clue, orderedClues]);
-
-  // Rail stays mounted from init (before any focus) so the board fit reserves its height and never shifts when it later appears — same sticky-fallback as solo PlayScreen. Shows the live clue on focus, the last clue on blur, the first unfilled clue on load.
-  const [lastOrdinal, setLastOrdinal] = useState(() => openingClue(orderedClues, ({ row, col }) => entryAt.has(posKey(row, col))));
-  useEffect(() => {
-    if (clueOrdinal >= 0) setLastOrdinal(clueOrdinal);
-  }, [clueOrdinal]);
-  const displayOrdinal = clueOrdinal >= 0 ? clueOrdinal : lastOrdinal;
-  const displayClue = orderedClues[displayOrdinal];
-
-  const { stepClue, typeLetter } = clueOnShow(nav, orderedClues, displayOrdinal);
+  const { clue: displayClue, stepClue } = useClueOnShow(nav, orderedClues, { entryAt, validatedPositions });
   const card = displayClue ? clueCard(displayClue, nav, () => stepClue(-1), () => stepClue(1), seatAt) : undefined;
 
   const handleKeyDown = useCallback(
@@ -329,7 +313,7 @@ export function LiveCoopScreen({
       }
       messages={connectionNotice && !isCompleted ? <p className={messageInfo} data-testid="connection-notice">{t(connectionNotice === 'lost' ? 'play.connection.lost' : 'lobby.toast.reconnected')}</p> : null}
       notice={notice}
-      keys={isCompleted ? undefined : { onLetter: typeLetter, onBackspace: () => nav.eraseLetter() }}
+      keys={isCompleted ? undefined : { onLetter: nav.enterLetter, onBackspace: () => nav.eraseLetter() }}
       over={
         onClaim && isOwnerless ? (
           <div className={claimBanner}>

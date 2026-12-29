@@ -1,14 +1,59 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { boxOf, clueCard, key, letterAt, letters, openGrid, PHONE, tapCell, wordStart } from './lib/play';
+import { startMultiplayerGame } from './lib/multiHelpers';
+import { boxOf, clueCard, inHand, key, letterAt, letters, openGrid, PHONE, placesTaken, settled, tapCell, watchPlaces, wordStart } from './lib/play';
+
+const COMPUTER = { viewport: { width: 1280, height: 800 }, hasTouch: false, isMobile: false };
+
+/** The cell in hand is the next one of the clue on show, a key writes there, and the grid has stood still since its first frame. */
+async function expectReady(page: Page, written: string, touch: boolean): Promise<void> {
+  await expect(inHand(page)).toHaveCount(1);
+  const cell = page.getByLabel((await inHand(page).getAttribute('aria-label'))!, { exact: true });
+  await expect(cell.locator('..').locator('[data-cell-state="active"]')).toHaveCount(1);
+  const tiles = clueCard(page).locator('[aria-hidden="true"] button');
+  await expect(tiles.nth(written.length)).toHaveAttribute('data-current', 'true');
+  await page.waitForTimeout(500);
+  expect(await placesTaken(page)).toHaveLength(1);
+  if (touch) await key(page, 'B').tap();
+  else await page.keyboard.press('b');
+  await expect(cell).toHaveValue('B');
+  await expect(tiles.filter({ hasText: /./ })).toHaveText([...written, 'B']);
+}
+
+for (const [device, use] of [['a phone', PHONE], ['a computer', COMPUTER], ['a small window', { ...COMPUTER, viewport: { width: 1024, height: 700 } }]] as const) {
+  test.describe(`arriving on a grid, on ${device}`, () => {
+    test.use(use);
+    test.beforeEach(({ page }) => watchPlaces(page));
+
+    test('a new one', async ({ page }) => {
+      await openGrid(page);
+      await expectReady(page, '', use.hasTouch);
+    });
+
+    test('one already begun', async ({ page }) => {
+      await openGrid(page);
+      await tapCell(wordStart(page));
+      for (const letter of 'IC') {
+        if (use.hasTouch) await key(page, letter).tap();
+        else await page.keyboard.press(letter);
+      }
+      await page.reload();
+      await expect(letters(page).first()).toBeVisible();
+      await settled(page);
+      await expect(clueCard(page)).toContainText('Adverbe de lieu');
+      await expectReady(page, 'IC', use.hasTouch);
+    });
+
+    test('one shared with others', async ({ page }) => {
+      await startMultiplayerGame(page);
+      await settled(page);
+      await expectReady(page, '', use.hasTouch);
+    });
+  });
+}
 
 test.describe('on a phone', () => {
   test.use(PHONE);
-
-  test('opening the grid waits for a tap, with no cell in hand', async ({ page }) => {
-    await openGrid(page);
-    await expect(page.locator('input:focus')).toHaveCount(0);
-  });
 
   test('tapping a cell then the keys writes a word, and the last letter can be erased', async ({ page }) => {
     await openGrid(page);
@@ -18,7 +63,7 @@ test.describe('on a phone', () => {
     await key(page, 'B').click();
     await expect(first).toHaveValue('B');
     await expect(first).not.toBeFocused();
-    const second = page.locator('input:focus');
+    const second = inHand(page);
     const name = await second.getAttribute('aria-label');
     await key(page, 'O').click();
     await expect(page.getByLabel(name!, { exact: true })).toHaveValue('O');
@@ -28,7 +73,7 @@ test.describe('on a phone', () => {
     await expect(first).toHaveValue('B');
   });
 
-  test.describe('before any cell is in hand', () => {
+  test.describe('right after arriving', () => {
     test.use({ viewport: { width: 390, height: 664 } });
 
     /** Taps the keys and reads the letters back in the tiles of the clue card, whose clue must not change. */
@@ -41,13 +86,11 @@ test.describe('on a phone', () => {
       await expect(clue).toHaveText(text!);
       expect(await letters(page).evaluateAll((cells) => cells.filter((c) => (c as HTMLInputElement).value).length)).toBe(before + 3);
       // Read-only, so that the phone's own keyboard stays away.
-      await expect(page.locator('input:focus')).toHaveAttribute('readonly');
+      await expect(inHand(page)).toHaveAttribute('readonly');
     }
 
     test('the keys write the clue on show', async ({ page }) => {
       await openGrid(page);
-      await key(page, 'Effacer').tap();
-      await expect(page.locator('input:focus')).toHaveCount(0);
       await writeOnTheClue(page);
     });
 
@@ -90,11 +133,11 @@ test.describe('on a phone', () => {
 });
 
 test.describe('on a computer', () => {
-  test.use({ viewport: { width: 1280, height: 800 }, hasTouch: false, isMobile: false });
+  test.use(COMPUTER);
 
   test('the grid opens ready to type, without on-screen keys', async ({ page }) => {
     await openGrid(page);
-    const cell = page.locator('input:focus');
+    const cell = inHand(page);
     await expect(cell).toHaveCount(1);
     const name = await cell.getAttribute('aria-label');
     await page.keyboard.press('b');

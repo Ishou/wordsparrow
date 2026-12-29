@@ -1,32 +1,51 @@
-import type { OrderedClue } from '@/ui/components/grid/orderClues';
+import { useEffect, useRef, useState } from 'react';
+import type { Position } from '@/domain';
+import { openingClue, type OrderedClue } from '@/ui/components/grid/orderClues';
+import { posKey } from '@/ui/components/grid/playLayout';
 import type { GridNavigation } from '@/ui/components/grid/useGridNavigation';
 
-type Nav = Pick<GridNavigation, 'localCursor' | 'getEntryAt' | 'isCellValidated' | 'goTo' | 'cycleClue' | 'enterLetter'>;
+type Nav = Pick<GridNavigation, 'currentClue' | 'localCursor' | 'getEntryAt' | 'isCellValidated' | 'goTo' | 'cycleClue'>;
 
 /** The cell to write next in this word: the first empty one, or the first open one once the word is full. */
-export function nextCell(nav: Pick<Nav, 'getEntryAt' | 'isCellValidated'>, { cells }: OrderedClue) {
+export function nextCell(nav: Pick<Nav, 'getEntryAt' | 'isCellValidated'>, cells: ReadonlyArray<Position>): Position | undefined {
   const open = cells.filter((p) => !nav.isCellValidated(p.row, p.col));
   return open.find((p) => nav.getEntryAt(p.row, p.col) === '') ?? open[0];
 }
 
-/** The arrows and the on-screen letters, which start from the clue on show while no cell is in hand. */
-export function clueOnShow(nav: Nav, clues: ReadonlyArray<OrderedClue>, shown: number) {
-  /** Takes the cell to write next in this word, and says whether it is empty. */
-  const take = (clue: OrderedClue): boolean => {
-    const cell = nextCell(nav, clue) ?? clue.cells[0]!;
-    nav.goTo(cell, clue.across ? 'across' : 'down');
-    return nav.getEntryAt(cell.row, cell.col) === '';
+interface Arrival {
+  readonly entryAt: ReadonlyMap<string, string>;
+  readonly validatedPositions: ReadonlySet<string>;
+  readonly lastWritten?: Position;
+}
+
+/** The clue on show: the one in hand, or the last one that was; the grid opens with its next cell in hand. */
+export function useClueOnShow(nav: Nav, clues: ReadonlyArray<OrderedClue>, { entryAt, validatedPositions, lastWritten }: Arrival) {
+  const { currentClue } = nav;
+  const inHand = currentClue ? clues.findIndex(({ key }) => key === `${currentClue.definition.position.row}:${currentClue.definition.position.col}:${currentClue.clue.arrow}`) : -1;
+  const [last, setLast] = useState(() => {
+    const isLocked = ({ row, col }: Position) => validatedPositions.has(posKey(row, col));
+    return openingClue(clues, (cell) => isLocked(cell) || !!entryAt.get(posKey(cell.row, cell.col)), lastWritten, isLocked);
+  });
+  useEffect(() => {
+    if (inHand >= 0) setLast(inHand);
+  }, [inHand]);
+  const shown = inHand >= 0 ? inHand : last;
+  const clue = clues[shown];
+
+  // Once: whatever arrives later, the cursor belongs to the player.
+  const arrived = useRef(false);
+  useEffect(() => {
+    if (arrived.current) return;
+    arrived.current = true;
+    const cell = clue && nextCell(nav, clue.cells);
+    if (cell) nav.goTo(cell, clue.across ? 'across' : 'down');
+  }, [nav, clue]);
+
+  const stepClue = (dir: 1 | -1) => {
+    if (nav.localCursor) return nav.cycleClue(dir);
+    // A finished grid opens with no cell in hand.
+    const next = clues[(shown + dir + clues.length) % clues.length];
+    if (next) nav.goTo(nextCell(nav, next.cells) ?? next.cells[0]!, next.across ? 'across' : 'down');
   };
-  return {
-    stepClue: (dir: 1 | -1) => {
-      const next = clues[(shown + dir + clues.length) % clues.length];
-      if (nav.localCursor) nav.cycleClue(dir);
-      else if (next) take(next);
-    },
-    typeLetter: (letter: string) => {
-      const clue = clues[shown];
-      // A full word keeps its letters: the first key only shows which one the next would replace.
-      if (nav.localCursor || !clue || take(clue)) nav.enterLetter(letter);
-    },
-  };
+  return { clue, stepClue };
 }

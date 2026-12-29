@@ -256,6 +256,17 @@ about 3 px: no drawing makes them readable. So the two views have two jobs.
 - **Whole view, a map.** Clue cells carry no text. Pressing a cell goes back to
   the close view there. On a computer the grid stays whole, with its clues, for as
   long as the cells are at least 44 px.
+- **On arrival, ready to write.** The next cell of the clue on show is in hand, along
+  its word, on a phone as on a computer, alone or together: a key writes there. It is
+  taken once, without moving the view; a dialog open over the grid keeps the focus, and
+  a finished grid opens with no cell in hand. On a phone the cells are read-only, so its
+  own keyboard stays away. This amends step 9 of the manual script of ADR-0050, where
+  the focus stayed on the page.
+- **The arrow keys stop on a definition** that has a word left to find, other than the
+  one in hand; it is framed in pink and the panel shows that word, where a letter goes.
+  From there, an arrow takes the word that leaves its way, or goes straight on. Letters
+  and definitions already found are passed over. With nothing left straight ahead, the
+  cursor goes to the nearest open cell on that side: no arrow leads to a dead end.
 
 This section is the target, not a description of the code of 28 December 2026. It
 replaces the 5 px gap, the arrow tabs drawn on clue cells, the

@@ -27,6 +27,8 @@ export interface CellHighlight {
   // renderer uses this to highlight the matching sub-clue inside a
   // stacked definition cell (ADR-0005 §3a).
   readonly currentArrow: ArrowDirection | null;
+  // The keyboard arrows stopped on this definition cell: the cursor is drawn there, and the letters go to the word of `currentArrow`.
+  readonly stoppedOn?: boolean;
 }
 
 export interface GridNavigation {
@@ -116,9 +118,23 @@ export interface GridNavigation {
 //   button maps to Enter, so the same path serves the
 //   `enterKeyHint="next"` affordance for soft keyboards.
 
+const leavesRight = (arrow: ArrowDirection) => arrow === 'right' || arrow === 'right-down';
+const DIALOG = '[role="dialog"], [role="alertdialog"]';
 const key = (p: Position) => `${p.row},${p.col}`;
 const same = (a: Position | null, b: Position | null) =>
   a !== null && b !== null && a.row === b.row && a.col === b.col;
+
+/** The nearest of these cells on the side an arrow points to; of two as near, the more in line with it. */
+function nearestOnSide(cells: ReadonlyArray<Position>, from: Position, dr: number, dc: number): Position | null {
+  const ahead = (p: Position) => (p.row - from.row) * dr + (p.col - from.col) * dc;
+  const aside = (p: Position) => Math.abs((p.row - from.row) * dc) + Math.abs((p.col - from.col) * dr);
+  return cells
+    .filter((p) => ahead(p) > 0)
+    .reduce<Position | null>((best, p) => {
+      const gap = best ? ahead(p) + aside(p) - ahead(best) - aside(best) : -1;
+      return gap < 0 || (gap === 0 && aside(p) < aside(best!)) ? p : best;
+    }, null);
+}
 const posOf = (el: HTMLElement): Position | null => {
   const r = el.dataset.row, c = el.dataset.col;
   return r === undefined || c === undefined ? null : { row: Number(r), col: Number(c) };
@@ -470,8 +486,14 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
     }, SCROLL_DELAY_MS);
   }, []);
 
+  const [stop, setStop] = useState<Position | null>(null);
+  const stopRef = useRef(stop);
+  stopRef.current = stop;
+
   const focusCell = useCallback((p: Position) => {
-    refs.current.get(key(p))?.focus();
+    setStop(null);
+    // A dialog over the grid keeps the focus.
+    if (!document.activeElement?.closest(DIALOG)) refs.current.get(key(p))?.focus();
     // Sync mirror eagerly so re-entrant enterLetter calls in the same React tick see the updated position.
     stateRef.current = { ...stateRef.current, focused: p };
     setFocused(p);
@@ -500,7 +522,7 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
       // independent of any focus churn that platform quirks introduce.
       const isRepeatClick = lastClickedRef.current !== null && same(lastClickedRef.current, p);
       lastClickedRef.current = p;
-      const { direction: dir } = stateRef.current;
+      const { focused: inHand, direction: dir } = stateRef.current;
       const allClues = lookup.cluesAt(p.row, p.col);
       let next = dir;
       if (isRepeatClick) {
@@ -515,7 +537,7 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
           if (onCurrent) next = dir === 'across' ? 'down' : 'across';
           else next = allClues[0].direction;
         }
-      } else {
+      } else if (!same(inHand, p) || !lookup.clueAt(p.row, p.col, dir)) {
         // First click on this cell — pick a clue using a three-tier
         // priority. Tier 1 (smart-start): clues where the player has
         // already filled every prefix cell — `prefixFilled` returns
@@ -542,6 +564,7 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
           next = onCurrent ? dir : candidates[0].direction;
         }
       }
+      setStop(null);
       setDirection(next);
       // Focus the cell's input. The cell wrapper's mousedown handler
       // calls `event.preventDefault()` to stop the browser's default
@@ -616,7 +639,7 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
     const next = event.relatedTarget;
     if (next instanceof HTMLElement) {
       // Whatever a dialog focuses, a radio included, the letters typed next must not reach the grid behind it.
-      if (next.closest('[role="dialog"], [role="alertdialog"]')) return;
+      if (next.closest(DIALOG)) return;
       if (next.closest('[data-cell-kind="letter"]')) return;
       if (next instanceof HTMLInputElement) {
         const t = next.type;
@@ -659,6 +682,7 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
   }, [focused, direction, lookup]);
 
   const toggleDirection = useCallback(() => {
+    setStop(null);
     setDirection((prev) => (prev === 'across' ? 'down' : 'across'));
   }, []);
 
@@ -718,26 +742,46 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
     [focused, direction, puzzle],
   );
 
+  const take = useCallback((clue: Clue) => {
+    setDirection(clue.direction);
+    focusCell(firstLandingCell(clue));
+  }, [firstLandingCell, focusCell]);
+
+  // Straight on to the next open cell or the next definition with a word left to find; solved ones are skipped, so a run of them doesn't trap the cursor.
   const moveByVector = useCallback(
     (dr: number, dc: number) => {
-      const f = stateRef.current.focused;
+      const { focused: f, direction: dir } = stateRef.current;
       if (!f) return;
-      let row = f.row + dr, col = f.col + dc;
-      while (row >= 0 && row < puzzle.height && col >= 0 && col < puzzle.width) {
-        // Skip validated (locked) letters too, so a run of solved cells doesn't trap the cursor — landing direct here keeps the jump in the arrow's direction.
-        if (lookup.cellAt(row, col)?.kind === 'letter' && !isCellValidatedRef.current?.(row, col)) {
-          // A block-sandwiched cell may hold a word on one axis only; if the active direction has none here, adopt the surviving one so the word highlights.
-          const dir = stateRef.current.direction;
-          if (!lookup.clueAt(row, col, dir)) {
-            const other = dir === 'across' ? 'down' : 'across';
-            if (lookup.clueAt(row, col, other)) setDirection(other);
-          }
-          return focusCell({ row, col });
+      const isOpen = (p: Position) => lookup.cellAt(p.row, p.col)?.kind === 'letter' && !isCellValidatedRef.current?.(p.row, p.col);
+      const ahead = (clue: Clue) => (dc > 0 && leavesRight(clue.clue.arrow)) || (dr > 0 && !leavesRight(clue.clue.arrow));
+      const toFind = (p: Position) => lookup.cluesByDefCell(p.row, p.col).filter((clue) => clue.cells.some((c) => isOpen(c.position)));
+      const from = stopRef.current ?? f;
+      const next = stopRef.current && toFind(from).find(ahead);
+      if (next) return take(next);
+      const inHand = lookup.clueAt(f.row, f.col, dir);
+      let target: Position | null = null;
+      for (let row = from.row + dr, col = from.col + dc; !target && row >= 0 && row < puzzle.height && col >= 0 && col < puzzle.width; row += dr, col += dc) {
+        const here = { row, col };
+        if (isOpen(here)) target = here;
+        // Its only word in hand already: stopping there would show nothing new.
+        const others = toFind(here).filter((clue) => clue !== inHand);
+        const shown = others.find(ahead) ?? others[0];
+        if (shown) {
+          take(shown);
+          return setStop(here);
         }
-        row += dr; col += dc;
       }
+      // Nothing left straight ahead: the nearest open cell on that side, or the cursor would be stuck.
+      target ??= nearestOnSide(puzzle.cells.map((c) => c.position).filter(isOpen), from, dr, dc);
+      if (!target) return;
+      // A block-sandwiched cell may hold a word on one axis only; if the active direction has none here, adopt the surviving one so the word highlights.
+      if (!lookup.clueAt(target.row, target.col, dir)) {
+        const other = dir === 'across' ? 'down' : 'across';
+        if (lookup.clueAt(target.row, target.col, other)) setDirection(other);
+      }
+      focusCell(target);
     },
-    [focusCell, lookup, puzzle.height, puzzle.width],
+    [focusCell, lookup, puzzle, take],
   );
 
   const enterLetter = useCallback(
@@ -747,6 +791,7 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
       if (!f) return;
       const letter = stripDiacritics(char);
       if (letter.length !== 1 || !LETTER_RE.test(letter)) return;
+      setStop(null);
       const el = refs.current.get(key(f));
       // Locked cells never mutate; touch read-only must still accept the on-screen keyboard, so gate on validation, not el.readOnly.
       if (el && !isCellValidatedRef.current?.(f.row, f.col)) {
@@ -803,6 +848,7 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
   }, [focusCell]);
 
   const clearCell = useCallback((at: Position): boolean => {
+    setStop(null);
     const el = refs.current.get(key(at));
     if (!el || el.value === '' || isCellValidatedRef.current?.(at.row, at.col)) return false;
     el.value = '';
@@ -837,14 +883,14 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
       const { focused: f, direction: dir } = stateRef.current;
       if (!f) return;
       if (direction === 'left' || direction === 'right') {
-        if (dir !== 'across' && lookup.clueAt(f.row, f.col, 'across')) {
+        if (!stopRef.current && dir !== 'across' && lookup.clueAt(f.row, f.col, 'across')) {
           setDirection('across');
           return;
         }
         moveByVector(0, direction === 'right' ? 1 : -1);
         return;
       }
-      if (dir !== 'down' && lookup.clueAt(f.row, f.col, 'down')) {
+      if (!stopRef.current && dir !== 'down' && lookup.clueAt(f.row, f.col, 'down')) {
         setDirection('down');
         return;
       }
@@ -1057,12 +1103,13 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
       const def = currentClue.definition.position;
       const isDef = def.row === p.row && def.col === p.col;
       return {
-        currentWord: inWord && !isFocused,
-        focused: isFocused,
+        currentWord: inWord && (!isFocused || stop !== null),
+        focused: isFocused && stop === null,
         currentArrow: isDef ? currentClue.clue.arrow : null,
+        stoppedOn: stop !== null && same(stop, p),
       };
     },
-    [currentClue, currentWordRange, focused],
+    [currentClue, currentWordRange, focused, stop],
   );
 
   // Inbound remote-update path. Mirrors the local-write side-effects on the

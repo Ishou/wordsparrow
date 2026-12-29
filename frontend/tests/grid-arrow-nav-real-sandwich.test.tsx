@@ -39,8 +39,9 @@ describe('real daily — .X.X. top row (down-only cells)', () => {
     click(inputAt(container, 5, 4)!);
     expect(wrapAt(container, 5, 3)?.dataset.inWord).toBe('true');
     expect(defAt(container, 4, 0)?.dataset.currentClue).toBe('true');
-    // Now jump over the def at (5,5) onto the down-only cell (5,6).
-    fireEvent.keyDown(inputAt(container, 5, 4)!, { key: 'ArrowRight' });
+    // First onto the def at (5,5), then past it onto the down-only cell (5,6).
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });
     expect(document.activeElement).toBe(inputAt(container, 5, 6));
     // The down word must light up; the across word must not.
     expect(wrapAt(container, 6, 6)?.dataset.inWord).toBe('true');

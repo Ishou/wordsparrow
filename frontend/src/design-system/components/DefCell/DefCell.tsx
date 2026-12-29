@@ -19,6 +19,8 @@ const divided = css({ borderTop: '1px solid rgba(255,255,255,0.3)' });
 const waiting = css({ bg: 'ws.clueSurface', color: 'ws.clueText' });
 const found = css({ bg: 'ws.clueSurfaceDone', color: 'ws.jadeInk' });
 const current = css({ bg: 'ws.action', color: 'ws.onAction' });
+// The cursor, when the arrow keys stop here: as solid as the letter cell in hand.
+const cursor = css({ _after: { content: '""', position: 'absolute', inset: 0, borderRadius: 'inherit', border: '4px solid token(colors.ws.action)', pointerEvents: 'none' } });
 
 // The whole clue for screen readers and touch exploration, as large as the part it names.
 const spoken = css({ position: 'absolute', inset: 0, overflow: 'hidden', opacity: 0, fontSize: '10px' });
@@ -41,6 +43,8 @@ export interface DefCellProps {
   readonly compoundClues?: readonly boolean[];
   /** Index of the clue being answered. */
   readonly activeClue?: number;
+  /** The arrow keys stopped on this cell. */
+  readonly inHand?: boolean;
   /** Every answer of this cell is found. */
   readonly validated?: boolean;
   /** Leaves the text out of the drawing, for a grid too small to read; the clue keeps its accessible name. */
@@ -61,12 +65,13 @@ function Drawing({ text, box }: { readonly text: string; readonly box: 'whole' |
   );
 }
 
-export function DefCell({ clues, compoundClues, activeClue, validated = false, textHidden = false, onClick }: DefCellProps) {
+export function DefCell({ clues, compoundClues, activeClue, inHand = false, validated = false, textHidden = false, onClick }: DefCellProps) {
   const shared = clues.length > 1;
   return (
     <div
       data-defcell={shared ? 'split' : 'single'}
-      className={cell}
+      data-in-hand={inHand || undefined}
+      className={cx(cell, inHand && cursor)}
       onClick={onClick}
       onMouseDown={onClick && ((e) => e.preventDefault())}
     >

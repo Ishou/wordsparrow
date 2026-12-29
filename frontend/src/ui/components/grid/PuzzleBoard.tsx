@@ -1,5 +1,6 @@
 import {
   forwardRef,
+  memo,
   useEffect,
   useId,
   useImperativeHandle,
@@ -7,23 +8,26 @@ import {
   useMemo,
   useRef,
   useState,
+  type FocusEvent,
+  type FormEvent,
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
 } from 'react';
 import { css, cx } from 'styled-system/css';
 import type { Vibration } from '@/application/session/Vibration';
-import type { Cell as DomainCell, Position, Puzzle } from '@/domain';
+import type { ArrowDirection, Cell as DomainCell, DefinitionClue, Position, Puzzle } from '@/domain';
 import { Cell, DefCell, type AnswerDirection, type CellState } from '@/design-system';
 import { ms } from '@/ui/lib/motion';
 import { seatColorVars } from '@/ui/lib/playerColor';
-import { type CellHighlight, type Clue, type GridNavigation } from './useGridNavigation';
+import type { Clue, GridNavigation } from './useGridNavigation';
 import { t } from '@/ui/i18n';
 import { GRID_INPUT_GUARDS } from './gridInputGuards';
 import { useTouchPrimary } from '@/ui/components/keyboard/useTouchPrimary';
 import { CELL, GAP, STRIDE, posKey, exitsRight } from './playLayout';
 import { PanZoom, type BoardView, type PanZoomHandle } from '@/ui/play/PanZoom';
 import type { Word } from '@/ui/play/camera';
+import { nextCell } from '@/ui/play/clueOnShow';
 import { SeparatorOverlay } from './SeparatorOverlay';
 import { useBoardMotion, type BoardMotion } from './useBoardMotion';
 
@@ -72,17 +76,29 @@ const letterInputWrong = css({ color: 'ws.cellWrongInk' });
 // The end of its animation, in useBoardMotion.
 const leaning = css({ transform: 'rotate(-9deg) translateY(1px)' });
 
+/** What the cells call; never changes, so that a letter or a tick of the clock redraws only the cells it concerns. */
+interface CellEvents {
+  readonly click: (e: MouseEvent<HTMLDivElement>) => void;
+  readonly define: (position: Position) => void;
+  readonly focus: (e: FocusEvent<HTMLInputElement>) => void;
+  readonly blur: (e: FocusEvent<HTMLInputElement>) => void;
+  readonly input: (e: FormEvent<HTMLInputElement>) => void;
+  readonly keyDown: (e: KeyboardEvent<HTMLInputElement>) => void;
+}
+
 // One letter slot: keycap (state visuals) + transparent input (live value).
-function LetterSlot({
+const LetterSlot = memo(function LetterSlot({
   row,
   col,
   entry,
   validated,
   validating,
   touchPrimary,
-  highlight,
-  nav,
-  onKeyDown,
+  written,
+  focused,
+  currentWord,
+  registerCellRef,
+  on,
   wrong,
   seat,
   arrows,
@@ -97,24 +113,25 @@ function LetterSlot({
   readonly validating?: boolean;
   // On touch the cell is read-only so no editing caret/selection appears; letters arrive from the on-screen keyboard.
   readonly touchPrimary: boolean;
-  readonly highlight: CellHighlight;
-  readonly nav: GridNavigation;
-  readonly onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => void;
+  // The live letter, not the `entry` it was opened with: a resumed cell must be seeded before it shows as written.
+  readonly written: boolean;
+  readonly focused: boolean;
+  readonly currentWord: boolean;
+  readonly registerCellRef: GridNavigation['registerCellRef'];
+  readonly on: CellEvents;
   // « Vérifier » found this letter wrong, and it has not been written again.
   readonly wrong: boolean;
   readonly arrows?: readonly AnswerDirection[];
 }) {
-  // Live per-cell mirror (not the frozen `entry` seed prop) — updates the tier as the player types. Callers must seed the mirror at mount for resumed cells (see LiveCoopScreen/PlayScreen's rejoin-resync effect).
-  const liveEntry = nav.getEntryAt(row, col);
   const state: CellState = validated
     ? 'solved'
-    : highlight.focused
+    : focused
       ? 'active'
-      : highlight.currentWord
+      : currentWord
         ? 'activeWord'
         : wrong
           ? 'wrong'
-          : liveEntry !== ''
+          : written
             ? 'filled'
             : 'empty';
   const tinted = validated && seat !== undefined;
@@ -126,12 +143,12 @@ function LetterSlot({
       data-row={row}
       data-col={col}
       data-validating={validating && !validated ? 'true' : undefined}
-      onClick={nav.handleClick}
+      onClick={on.click}
       onMouseDown={(e) => e.preventDefault()}
     >
-      <Cell state={state} tinted={tinted} wrong={wrong} selected={highlight.focused || highlight.currentWord} arrows={arrows} />
+      <Cell state={state} tinted={tinted} wrong={wrong} selected={focused || currentWord} arrows={arrows} />
       <input
-        ref={nav.registerCellRef}
+        ref={registerCellRef}
         {...GRID_INPUT_GUARDS}
         aria-label={`Ligne ${row + 1}, colonne ${col + 1}`}
         defaultValue={entry}
@@ -143,14 +160,38 @@ function LetterSlot({
         data-row={row}
         data-col={col}
         data-cell-kind="letter"
-        onKeyDown={onKeyDown}
-        onFocus={nav.handleFocus}
-        onBlur={nav.handleBlur}
-        onInput={nav.handleInput}
+        onKeyDown={on.keyDown}
+        onFocus={on.focus}
+        onBlur={on.blur}
+        onInput={on.input}
       />
     </div>
   );
-}
+});
+
+const ClueSlot = memo(function ClueSlot({ row, col, clues, currentArrow, stoppedOn, solved, textHidden, on }: {
+  readonly row: number;
+  readonly col: number;
+  readonly clues: readonly DefinitionClue[];
+  readonly currentArrow: ArrowDirection | null;
+  readonly stoppedOn?: boolean;
+  readonly solved?: boolean;
+  readonly textHidden: boolean;
+  readonly on: CellEvents;
+}) {
+  const sorted = [...clues].sort((x, y) => Number(!exitsRight(x.arrow)) - Number(!exitsRight(y.arrow)));
+  return (
+    <DefCell
+      clues={sorted.map((c) => c.text)}
+      compoundClues={sorted.map((c) => (c.separators?.length ?? 0) > 0)}
+      activeClue={currentArrow === null ? undefined : sorted.findIndex((c) => c.arrow === currentArrow)}
+      inHand={stoppedOn}
+      validated={solved}
+      textHidden={textHidden}
+      onClick={() => on.define({ row, col })}
+    />
+  );
+});
 
 function wordAt({ definition, direction, cells }: Clue, { row, col }: Position): Word {
   const across = direction === 'across';
@@ -322,9 +363,9 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
 
   const { currentClue, localCursor, getEntryAt } = nav;
   const cursor = localCursor?.position;
-  const isEmpty = ({ position: { row, col } }: { readonly position: Position }) => !entryAt.get(posKey(row, col)) && !validatedPositions.has(posKey(row, col));
+  const onArrival = { getEntryAt: (row: number, col: number) => entryAt.get(posKey(row, col)) ?? '', isCellValidated: (row: number, col: number) => validatedPositions.has(posKey(row, col)) };
   const resting = nav.allClues.find(({ definition: { position }, clue }) => `${position.row}:${position.col}:${clue.arrow}` === clueKey);
-  const inHand = currentClue && cursor ? wordAt(currentClue, cursor) : resting && wordAt(resting, (resting.cells.find(isEmpty) ?? resting.cells[0]!).position);
+  const inHand = currentClue && cursor ? wordAt(currentClue, cursor) : resting && wordAt(resting, nextCell(onArrival, resting.cells.map((c) => c.position)) ?? resting.cells[0]!.position);
   const inHandRef = useRef(inHand);
   inHandRef.current = inHand;
 
@@ -378,6 +419,17 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     const waited = leaveNow();
     pzRef.current?.follow(word, waited || (!byPress && !sameWord) ? 'choose' : byPress ? 'tap' : word.at < before!.at ? 'back' : 'write');
   }, [currentClue, cell, getEntryAt, movedByOther]);
+
+  const live = useRef({ nav, onKeyDown });
+  live.current = { nav, onKeyDown };
+  const on = useMemo<CellEvents>(() => ({
+    click: (e) => live.current.nav.handleClick(e),
+    define: (position) => live.current.nav.handleDefinitionClick(position),
+    focus: (e) => live.current.nav.handleFocus(e),
+    blur: (e) => live.current.nav.handleBlur(e),
+    input: (e) => live.current.nav.handleInput(e),
+    keyDown: (e) => (live.current.onKeyDown ?? live.current.nav.handleKeyDown)(e),
+  }), []);
 
   // On the whole view, a press only says where to look closer; the cell already in hand must not turn to its other word.
   const onPress = (e: MouseEvent<HTMLDivElement>) => {
@@ -435,22 +487,23 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
             const col = i % puzzle.width;
             const cell = byPos.get(posKey(row, col));
             if (cell?.kind === 'definition') {
-              const sorted = [...cell.clues].sort((x, y) => Number(!exitsRight(x.arrow)) - Number(!exitsRight(y.arrow)));
-              const { currentArrow } = nav.highlightFor({ row, col });
               return (
-                <DefCell
+                <ClueSlot
+                  stoppedOn={nav.highlightFor({ row, col }).stoppedOn}
                   key={i}
-                  clues={sorted.map((c) => c.text)}
-                  compoundClues={sorted.map((c) => (c.separators?.length ?? 0) > 0)}
-                  activeClue={currentArrow === null ? undefined : sorted.findIndex((c) => c.arrow === currentArrow)}
-                  validated={solvedDefCells?.has(posKey(row, col))}
+                  row={row}
+                  col={col}
+                  clues={cell.clues}
+                  currentArrow={nav.highlightFor({ row, col }).currentArrow}
+                  solved={solvedDefCells?.has(posKey(row, col))}
                   textHidden={far}
-                  onClick={() => nav.handleDefinitionClick({ row, col })}
+                  on={on}
                 />
               );
             }
             if (cell?.kind === 'letter') {
               const k = posKey(row, col);
+              const { focused, currentWord } = nav.highlightFor({ row, col });
               return (
                 <LetterSlot
                   key={i}
@@ -460,9 +513,11 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
                   validated={validatedPositions.has(k)}
                   validating={validatingPositions?.has(k) ?? false}
                   touchPrimary={touchPrimary}
-                  highlight={nav.highlightFor({ row, col })}
-                  nav={nav}
-                  onKeyDown={onKeyDown ?? nav.handleKeyDown}
+                  written={getEntryAt(row, col) !== ''}
+                  focused={focused}
+                  currentWord={currentWord}
+                  registerCellRef={nav.registerCellRef}
+                  on={on}
                   wrong={wrongPositions.has(k) && !validatedPositions.has(k)}
                   seat={seatAt?.get(k)}
                   arrows={arrowsAt.get(k)}

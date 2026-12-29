@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { css } from 'styled-system/css';
 import { CELL, GAP, STRIDE } from './playLayout';
 import type { Clue } from './useGridNavigation';
@@ -30,7 +31,7 @@ const CHIP_LONG = 16;
 const CHIP_THICK = 6;
 
 // Visual-only: the "mot composé" a11y cue lives on the clue's DefCell accessible name, not here.
-export function SeparatorOverlay({ clues }: { clues: readonly Clue[] }) {
+export const SeparatorOverlay = memo(function SeparatorOverlay({ clues }: { clues: readonly Clue[] }) {
   const marks = clues.flatMap((c) =>
     (c.clue.separators ?? []).flatMap((offset) => {
       const prev = c.cells[offset - 1];
@@ -55,4 +56,4 @@ export function SeparatorOverlay({ clues }: { clues: readonly Clue[] }) {
     }),
   );
   return <>{marks}</>;
-}
+});

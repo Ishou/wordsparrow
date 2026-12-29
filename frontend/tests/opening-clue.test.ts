@@ -37,4 +37,8 @@ describe('the clue a grid opens on', () => {
   it('is the first one again on a finished grid', () => {
     expect(openingClue(clues, () => true, { row: 1, col: 1 })).toBe(0);
   });
+
+  it('is the first one not confirmed on a full grid', () => {
+    expect(openingClue(clues, () => true, undefined, filled('0,1', '0,2', '0,3', '1,1'))).toBe(1);
+  });
 });

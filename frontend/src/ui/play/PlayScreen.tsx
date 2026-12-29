@@ -14,7 +14,7 @@ import type { SkipFilledStore } from '@/application/session/SkipFilledStore';
 import { Button } from '@/design-system';
 import { t } from '@/ui/i18n';
 import { useGridNavigation, type Direction } from '@/ui/components/grid/useGridNavigation';
-import { openingClue, orderClues } from '@/ui/components/grid/orderClues';
+import { orderClues } from '@/ui/components/grid/orderClues';
 import { posKey } from '@/ui/components/grid/playLayout';
 import type { BoardView } from './PanZoom';
 import { PuzzleBoard, type PuzzleBoardHandle } from '@/ui/components/grid/PuzzleBoard';
@@ -37,11 +37,10 @@ import { useSoloGridAnalytics } from './useSoloGridAnalytics';
 import { useGridSounds } from './useGridSounds';
 import { AssistButton } from './AssistButton';
 import { clueCard } from './clueCardModel';
-import { clueOnShow, nextCell } from './clueOnShow';
+import { useClueOnShow } from './clueOnShow';
 import { messageError, messageInfo } from './messageStyles';
 import { PlayLayout } from './PlayLayout';
-import { TimeLabel } from './TimeLabel';
-import { formatClock } from '@/ui/lib/formatClock';
+import { PlayClockLabel, usePlayClock, useTicking } from './PlayClock';
 import { useGoBack } from '@/ui/lib/useBackNavigation';
 import { useIsDesktop } from '@/ui/lib/useIsDesktop';
 import { dayTitle, percent } from '@/ui/home/homeModel';
@@ -71,8 +70,6 @@ export interface PlayScreenProps {
 }
 
 export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzleRepository, customPuzzles, soundPlayer, soundStore, skipFilledStore, vibration, surveyClient, reportSurface = 'daily', analytics, progressSyncService }: PlayScreenProps) {
-  // Resume from the persisted elapsed time (synced across devices via the progress blob) instead of restarting at 0.
-  const [seconds, setSeconds] = useState(() => soloEntriesStore.loadElapsed(puzzle.id));
   const [winDismissed, setWinDismissed] = useState(false);
   const goBack = useGoBack();
   // Read once: midnight must not rename an open grid.
@@ -98,22 +95,22 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
     [soloEntriesStore],
   );
   const [lockedAssistCells, setLockedAssistCells] = useState<ReadonlySet<string>>(() => loadLocked(puzzle.id));
-  const [lockedLoaded, setLockedLoaded] = useState(true);
   useEffect(() => {
     setLockedAssistCells(loadLocked(puzzle.id));
-    setLockedLoaded(true);
   }, [puzzle.id, loadLocked]);
 
   // Only cells validated after a real interaction animate.
   const userActedRef = useRef(false);
 
   const [wonLive, setWonLive] = useState(false);
+  // Resume from the persisted elapsed time (synced across devices via the progress blob) instead of restarting at 0.
+  const clock = usePlayClock(() => soloEntriesStore.loadElapsed(puzzle.id));
   const reportPlayerAction = useSoloGridAnalytics({
     analytics,
     grid: puzzle,
     resumed: initialEntries.length > 0,
     finished: wonLive,
-    seconds,
+    seconds: clock.now,
   });
 
   // On a solved verdict, lock every cell so Accueil's "Grille du jour" reads it as done and it syncs across devices (ADR-0075).
@@ -287,6 +284,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   const letterCount = letterCells.length;
   const progress = percent(letterCells.filter(({ row, col }) => nav.getEntryAt(row, col) !== '' || validatedPositions.has(posKey(row, col))).length, letterCount);
   const won = letterCount > 0 && validatedPositions.size >= letterCount;
+  useTicking(clock, !won);
   // Read while the board still stands where it was played, and dropped once the result has been seen.
   const finishRef = useRef<Finish | undefined>(undefined);
   const wasWon = useRef(won);
@@ -320,26 +318,9 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
     return done;
   }, [orderedClues, validatedPositions]);
 
-  const clue = nav.currentClue;
-  const clueOrdinal = useMemo(() => {
-    if (!clue) return -1;
-    const k = `${clue.definition.position.row}:${clue.definition.position.col}:${clue.clue.arrow}`;
-    return orderedClues.findIndex((c) => c.key === k);
-  }, [clue, orderedClues]);
-
-  // Rail stays mounted: shows live clue on focus, last clue on blur, where the player left off on load.
-  const [lastOrdinal, setLastOrdinal] = useState(() => {
-    // The store keeps the letters in the order they were written.
-    const last = initialEntries[initialEntries.length - 1];
-    return openingClue(orderedClues, ({ row, col }) => entryAt.has(posKey(row, col)), last && { row: last.row, col: last.column });
-  });
-  useEffect(() => {
-    if (clueOrdinal >= 0) setLastOrdinal(clueOrdinal);
-  }, [clueOrdinal]);
-  const displayOrdinal = clueOrdinal >= 0 ? clueOrdinal : lastOrdinal;
-  const displayClue = orderedClues[displayOrdinal];
-
-  const { stepClue, typeLetter } = clueOnShow(nav, orderedClues, displayOrdinal);
+  // The store keeps the letters in the order they were written.
+  const lastEntry = initialEntries[initialEntries.length - 1];
+  const { clue: displayClue, stepClue } = useClueOnShow(nav, orderedClues, { entryAt, validatedPositions, lastWritten: lastEntry && { row: lastEntry.row, col: lastEntry.column } });
   const jumpToClue = (dir: 1 | -1) => {
     advance.markJump(dir);
     stepClue(dir);
@@ -370,30 +351,6 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
     if (won && userActedRef.current) setWonLive(true);
   }, [won]);
 
-  // Desktop only: touch devices pop the native keyboard on programmatic focus despite inputMode="none".
-  const didAutoFocusRef = useRef(false);
-  useEffect(() => {
-    if (didAutoFocusRef.current || won || !lockedLoaded || touchPrimary) return;
-    const cl = [displayClue, ...orderedClues].find((c) => c && nextCell(nav, c));
-    const target = cl && nextCell(nav, cl);
-    if (!cl || !target) return;
-    didAutoFocusRef.current = true;
-    inputAt(target.row, target.col)?.focus();
-    // Toggle direction when the auto-focused clue is vertical (hook starts at 'across').
-    if (!cl.across) nav.toggleDirection();
-  }, [displayClue, orderedClues, won, lockedLoaded, nav, touchPrimary]);
-
-  const timeLabel = formatClock(seconds);
-
-  useEffect(() => {
-    if (won) return;
-    const id = window.setInterval(() => setSeconds((s) => s + 1), 1000);
-    return () => window.clearInterval(id);
-  }, [won]);
-
-  // Latest tick, so the coalesced writers read it without re-subscribing every second.
-  const secondsRef = useRef(seconds);
-  secondsRef.current = seconds;
   const reloadingRef = useRef(false);
   const reloadGrid = useCallback(() => {
     // Leaving the page saves the time once more, which must not be the time from before the restart.
@@ -420,14 +377,14 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
       changed = true;
     }
     setLockedAssistCells(loadLocked(puzzle.id));
-    setSeconds((s) => Math.max(s, soloEntriesStore.loadElapsed(puzzle.id)));
+    clock.set(Math.max(clock.now(), soloEntriesStore.loadElapsed(puzzle.id)));
     if (changed) checkGrid();
   });
 
   // Coalesce localStorage writes: every 5s while running, plus on hide/unmount so a reload resumes the time.
   useEffect(() => {
     const persist = () => {
-      if (!reloadingRef.current) soloEntriesStore.saveElapsed(puzzle.id, secondsRef.current);
+      if (!reloadingRef.current) soloEntriesStore.saveElapsed(puzzle.id, clock.now());
     };
     const onHide = () => {
       if (document.visibilityState === 'hidden') persist();
@@ -439,7 +396,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
       document.removeEventListener('visibilitychange', onHide);
       persist();
     };
-  }, [soloEntriesStore, puzzle.id, won]);
+  }, [soloEntriesStore, puzzle.id, won, clock]);
 
   const secondsToVerify = verification.secondsUntilNextVerify;
   const assist = won ? null : ACTIVE_ASSIST_MODE === 'verify' ? (
@@ -487,7 +444,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
     <PlayLayout
       title={title}
       progress={progress}
-      time={<TimeLabel label={timeLabel} />}
+      time={<PlayClockLabel clock={clock} />}
       onBack={goBack}
       soundStore={soundStore}
       report={{ client: surveyClient, surface: reportSurface, puzzleId: puzzle.id }}
@@ -504,7 +461,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
       }
       notice={notice}
       // They stay under the result, which fades in over them: without them the board would move just as it leaves.
-      keys={won && !finishRef.current ? undefined : { onLetter: typeLetter, onBackspace: playBackspace }}
+      keys={won && !finishRef.current ? undefined : { onLetter: nav.enterLetter, onBackspace: playBackspace }}
       results={
         won ? (
           <Button variant="secondary" className={resultsBtn} onClick={() => setWinDismissed(false)}>
@@ -540,7 +497,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
         won && !winDismissed ? (
           <WinScreen
             puzzle={puzzle}
-            seconds={seconds}
+            seconds={clock.now()}
             finish={finishRef.current}
             vibration={vibration}
             puzzleRepository={puzzleRepository}

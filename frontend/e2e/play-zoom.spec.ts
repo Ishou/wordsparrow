@@ -1,7 +1,7 @@
 // The close view a phone plays in, and the whole grid it can step back to.
 import { expect, test, type Page } from '@playwright/test';
 
-import { boxOf, clueCard, gridView, key, letterAt, letters, openGrid, PHONE, still, tapCell, wordStart, zoomIn, zoomOut } from './lib/play';
+import { boxOf, clueCard, gridView, inHand, key, letterAt, letters, openGrid, PHONE, still, tapCell, wordStart, zoomIn, zoomOut } from './lib/play';
 
 const width = async (page: Page) => (await boxOf(letters(page).first())).width;
 const place = (page: Page) => gridView(page).evaluate((view) => (view.firstElementChild as HTMLElement).style.transform);
@@ -14,7 +14,6 @@ async function drag(page: Page, dx: number, dy: number): Promise<void> {
   await page.mouse.up();
 }
 
-const inHand = (page: Page) => page.locator('input:focus');
 /** The cell in hand, whole and on its own, inside what the grid shows through. */
 async function expectInHandShown(page: Page): Promise<void> {
   await still(page);
