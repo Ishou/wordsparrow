@@ -6,7 +6,7 @@ const EMPTY: KeptHome = { player: null, subscriber: false, dailies: [], customs:
 
 type Fields = Readonly<Record<string, unknown>>;
 const isObject = (value: unknown): value is Fields => typeof value === 'object' && value !== null;
-const isDay = (value: unknown): boolean => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+const isDay = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
 const isCount = (value: unknown): boolean => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 const isDaily = (value: unknown): value is DailySummary => isObject(value) && typeof value.id === 'string' && isDay(value.date) && isCount(value.totalLetterCells);
 const isCustom = (value: unknown): value is CustomPuzzleSummary =>
@@ -25,6 +25,7 @@ function read(): KeptHome | null {
       dailies: listOf(kept.dailies, isDaily),
       customs: listOf(kept.customs, isCustom),
       ...(isToday(kept.today) && { today: kept.today }),
+      ...(isDay(kept.bloomed) && { bloomed: kept.bloomed }),
       ...(isGames(kept.games) && { games: kept.games }),
       ...(kept.playedTogether === true && { playedTogether: true }),
     };

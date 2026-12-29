@@ -23,6 +23,8 @@ export interface KeptHome {
   readonly dailies: ReadonlyArray<DailySummary>;
   readonly customs: ReadonlyArray<CustomPuzzleSummary>;
   readonly today?: KeptToday;
+  /** The last day whose flower was seen opening here. */
+  readonly bloomed?: string;
   readonly games?: KeptGames;
   /** A guest played a shared game here; stays true once these games are gone. */
   readonly playedTogether?: boolean;

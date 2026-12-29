@@ -204,6 +204,12 @@ them and never writes its own.
 - When the player picks an ambience, the sun or the moon sets, the other rises
   and the light changes under them. A press made meanwhile ends the change and
   counts. The sky never changes this way on its own.
+- The home has two moments, and neither delays a press. Once a day at most, the
+  sun comes up, the flowers open one after the other and the bird flies in;
+  `index.html` decides before the first paint, so that the bird is never there
+  before it flies in. The first home after today's grid is finished opens its
+  flower, and the bird leaves it the place. Neither plays on the way back. The
+  bird hops when it is touched.
 
 ### 6. The home page is the hub
 
