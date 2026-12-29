@@ -21,6 +21,10 @@ The external workflow (`apply-signoz-alerts.yml`) and `apply.sh` have been remov
 | [`files/backup-check-failed.json`](./files/backup-check-failed.json)               | logs: `count()` of `backup-check failed`                                  | `> 0` (in_total) | 1h | critical |
 | [`files/backup-check-silent.json`](./files/backup-check-silent.json)               | logs: `count()` of `backup-check ok kind=freshness`                            | `< 1` (in_total) or absent | 26h    | critical |
 | [`files/daily-puzzles-stale.json`](./files/daily-puzzles-stale.json)               | logs: `count()` of clean `ensure_upcoming_dailies_summary`                | `< 1` (in_total) or absent | 26h | warning |
+| [`files/identity-email-budget-exhausted.json`](./files/identity-email-budget-exhausted.json) | logs: `count()` of `otp_*budget_exhausted`                      | `> 0` (in_total) | 1h | warning |
+| [`files/billing-needs-action.json`](./files/billing-needs-action.json)             | logs: `count()` of `billing_email_undeliverable`, `billing_email_failed`, `billing_payment_while_subscribed`, `billing_replaced_cancel_failed` | `> 0` (in_total) | 1h | critical |
+| [`files/billing-renewal-notices-stale.json`](./files/billing-renewal-notices-stale.json) | logs: `count()` of `billing_renewal_notices_done`                   | `< 1` (in_total) or absent | 26h | warning |
+| [`files/billing-expiry-stale.json`](./files/billing-expiry-stale.json)             | logs: `count()` of `billing_expire_lapsed_cancellations_done`             | `< 1` (in_total) or absent | 26h | warning |
 
 The NATS three are `promql_rule` with `compositeQuery.queryType=promql`;
 `frontend-error-burst` is a `threshold_rule` over the traces signal
@@ -31,7 +35,7 @@ its email means "users' browsers are crashing", not "the API had a bad
 minute". Notification channel binding is out-of-band in the SigNoz UI
 (see the sibling `api-5xx-error-rate.md` for the `gmail-relay` channel).
 
-`backup-check-silent` and `daily-puzzles-stale` fire on a zero count
+`backup-check-silent`, `daily-puzzles-stale` and the two `billing-*-stale` rules fire on a zero count
 (`below 1`) and on an empty result (`alertOnAbsent`, with `absentFor` in
 minutes), so they do not depend on which one SigNoz returns when no log matches. PromQL on
 `kube_cronjob_status_last_successful_time` would always fire here:

@@ -36,6 +36,7 @@ import com.fasterxml.uuid.Generators
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.embeddedServer
 import io.nats.client.Nats
+import io.nats.client.Options
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import java.time.Instant
@@ -58,7 +59,15 @@ fun main() {
     val receiptProvider = MollieReceiptAdapter(mollieClient, customerStore)
 
     // ADR-0049 — connect to NATS before Ktor serves so the SubscriptionChanged publisher is ready on first request.
-    val natsConn = Nats.connect(config.natsUrl)
+    // Unlimited reconnects: the default closes the connection for good after a two-minute NATS outage.
+    val natsConn =
+        Nats.connect(
+            Options
+                .Builder()
+                .server(config.natsUrl)
+                .maxReconnects(-1)
+                .build(),
+        )
     val publisher = NatsSubscriptionPublisher(natsConn.jetStream())
 
     val clock = Clock { Instant.now() }

@@ -102,3 +102,44 @@ patch without an ADR amendment.
   threat model — anyone with cluster-pod-network access can publish or
   consume. The defense is the kubernetes network boundary, not the
   application layer.
+
+## Amendment 2026-12-29: the listening api owns its durable; one replica listens
+
+### Context
+A push durable without a deliver group accepts one listener, so an api with two
+replicas that binds once at boot can end a rolling update with none. A durable
+provisioned outside the api can also be missing when the api binds.
+
+NATS (checked on server 2.10.29 and 2.14.0, jnats 2.25.3) accepts a deliver
+group added to an existing durable, then stops delivering to it: interest stays
+registered under the old group. A deliver subject cannot change while a listener
+is bound.
+
+### Decision
+A consumer whose handler gains nothing from parallel replicas follows this shape
+(billing's `UserDeletedConsumer` is the reference):
+
+- **The api creates its durable** with an idempotent `addOrUpdateConsumer`, at
+  boot and every 30 seconds. No bootstrap Job.
+- **One replica listens, the others stand by.** On each pass a replica without a
+  subscription binds unless the durable reports `push_bound`. Failures log an
+  `event=..._consumer_unavailable` error and are retried.
+- **No deliver group**, and never one added to a live durable; a consumer that
+  needs one takes a new durable name.
+- **The deliver policy is `all`**, so a new durable replays the stream's
+  retention. Two replicas can briefly both bind. Handlers must be idempotent.
+- **Retries back off** through `nakWithDelay`; a plain `nak` spends every attempt
+  within milliseconds.
+
+Consumers that already use a deliver group (`game`, `grid`) keep it.
+
+| Durable name | Subject | Owner |
+| --- | --- | --- |
+| `billing-api-user-deleted` | `wordsparrow.user.deleted` | billing-api |
+| `identity-api-subscription-changed` | `wordsparrow.user.subscription-changed` | identity-api |
+
+### Consequences
+- A rolling update pauses consumption for at most 30 seconds; events wait in the
+  stream.
+- A consumer provisioned by a Job (`survey`) moves to this shape without renaming
+  its durable.
