@@ -1,4 +1,4 @@
-import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DailySummary, PuzzleRepository } from '@/application';
@@ -8,7 +8,7 @@ import { expectAxeClean } from '@/test/a11y';
 import { overBoard } from '@/ui/play/useFinale';
 import { WinScreen, type WinScreenProps } from '@/ui/play/WinScreen';
 import { useNextDaily } from '@/ui/play/useNextDaily';
-import { finishedDay, nextGridLabel, shareText } from '@/ui/play/winText';
+import { finishedDay, nextGridLabel, nextOpening, shareText } from '@/ui/play/winText';
 import { dayMonthFr, isoUtcDate, type DayInfo } from '@/ui/v2/dailyCalendarModel';
 import { forgetAnimations, recordAnimations, type Played } from './fixtures/animations';
 
@@ -215,11 +215,33 @@ describe('WinScreen', () => {
     expect(screen.queryByText('Cette semaine')).toBeNull();
   });
 
+  it('says under the week when the next grid opens', async () => {
+    await renderWin();
+    const week = (await screen.findByRole('heading', { name: 'Cette semaine' })).closest('section')!;
+    expect(within(week).getByText(`Nouvelle grille ${nextOpening(daysAgo(0), new Date())}`)).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('Tu es à jour');
+  });
+
+  it('says so to a player without any grid left to open, and only shows the calendar', async () => {
+    await renderWin({}, [daily('today', 0), daily('locked', 20)]);
+    expect(await screen.findByText(/^Tu es à jour, nouvelle grille /)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Voir le calendrier' })).toHaveAttribute('href', '/grilles');
+    expect(screen.queryByRole('link', { name: 'Choisir une autre grille' })).toBeNull();
+  });
+
+  it('does not call a player up to date on a list cut short', async () => {
+    const listDailySummaries = vi.fn().mockResolvedValueOnce({ items: [daily('today', 0)], hasMore: true }).mockRejectedValue(new Error('down'));
+    await renderWin({ puzzleRepository: { ...repositoryOf([]), listDailySummaries } });
+    expect(await screen.findByRole('link', { name: 'Choisir une autre grille' })).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('Tu es à jour');
+  });
+
   it('leads from a custom grid to another one', async () => {
     await renderWin({ puzzle: puzzleOf({ confirmWords: true }) });
     expect(screen.getByText('Grille 2 × 2, en 14 min 32')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Nouvelle grille' })).toHaveAttribute('href', '/sur-mesure');
     expect(screen.queryByText('Cette semaine')).toBeNull();
+    expect(document.body).not.toHaveTextContent(/nouvelle grille (demain|à)/i);
   });
 
   it('is axe-clean', async () => {
@@ -241,6 +263,18 @@ describe('the words of a finished grid', () => {
     [info('2026-12-01', 'progress'), 'Finir la grille du 1er décembre'],
   ])('names the next grid', (day, label) => {
     expect(nextGridLabel(day, '2026-12-27')).toBe(label);
+  });
+
+  // The grid opens at midnight UTC, which is not midnight for the player.
+  it.each([
+    ['Europe/Paris', '2026-12-27T19:00:00Z', 'demain'],
+    ['Europe/Paris', '2026-12-27T23:30:00Z', 'à 1 h'],
+    ['America/Montreal', '2026-12-27T15:00:00Z', 'à 19 h'],
+    ['Asia/Kolkata', '2026-12-27T20:00:00Z', 'à 5 h 30'],
+  ])('says when the next grid opens in %s at %s', (zone, now, when) => {
+    vi.stubEnv('TZ', zone);
+    expect(nextOpening('2026-12-27', new Date(now))).toBe(when);
+    vi.unstubAllEnvs();
   });
 
   it('gives an older day its month', () => {
