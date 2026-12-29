@@ -4,6 +4,7 @@ import assertk.assertThat
 import assertk.assertions.isEqualTo
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
@@ -71,5 +72,18 @@ class GenerationSlotsTest {
             }
 
             assertThat(List(2) { search(1.seconds) }.map { it.await().first }).isEqualTo(listOf("found", "found"))
+        }
+
+    @Test
+    fun `searches cancelled while they run or wait give everything back`() =
+        runTest {
+            val waiting = UUID.randomUUID()
+            val running = List(2) { search(60.seconds) }
+            val third = search(1.seconds, waiting)
+            delay(2.seconds)
+            (running + third).forEach { it.cancelAndJoin() }
+
+            assertThat(search(1.seconds, waiting).await()).isEqualTo("found" to 3_000L)
+            assertThat(List(2) { search(1.seconds) }.map { it.await() }).isEqualTo(List(2) { "found" to 4_000L })
         }
 }
