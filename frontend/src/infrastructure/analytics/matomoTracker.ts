@@ -11,7 +11,8 @@
 
 declare global {
   interface Window {
-    _paq?: unknown[];
+    // An array until matomo.js loads, then the object it puts in its place.
+    _paq?: { push(call: unknown[]): unknown };
   }
 }
 
@@ -57,21 +58,23 @@ export function createMatomoTracker(config: MatomoTrackerConfig | null): MatomoT
   const { url, siteId } = config;
   if (typeof window === 'undefined') return noopTracker;
 
-  const paq = (window._paq = window._paq ?? []);
+  const queue: unknown[][] = [];
+  window._paq ??= queue;
+  const send = (call: unknown[]) => { (window._paq ?? queue).push(call); };
   const trackerUrl = url.replace(/\/$/, '') + '/matomo.php';
   const scriptUrl = url.replace(/\/$/, '') + '/matomo.js';
 
   // Load order matters — Matomo's queued helper expects these calls before
   // the script tag is injected.
-  paq.push(['disableCookies']);
-  paq.push(['setDoNotTrack', true]);
-  paq.push(['setTrackerUrl', trackerUrl]);
-  paq.push(['setSiteId', siteId]);
+  send(['disableCookies']);
+  send(['setDoNotTrack', true]);
+  send(['setTrackerUrl', trackerUrl]);
+  send(['setSiteId', siteId]);
   // Without these two, matomo.js reads the address bar and the previous page by itself.
-  paq.push(['setCustomUrl', '/']);
-  if (document.referrer.startsWith(`${window.location.origin}/`)) paq.push(['setReferrerUrl', '']);
-  paq.push(['enableHeartBeatTimer', 15]);
-  paq.push(['enableLinkTracking']);
+  send(['setCustomUrl', '/']);
+  if (document.referrer.startsWith(`${window.location.origin}/`)) send(['setReferrerUrl', '']);
+  send(['enableHeartBeatTimer', 15]);
+  send(['enableLinkTracking']);
 
   // Defer matomo.js off the critical path; _paq buffers calls until it loads.
   const injectScript = () => {
@@ -90,15 +93,15 @@ export function createMatomoTracker(config: MatomoTrackerConfig | null): MatomoT
 
   return {
     trackPageView(routeUrl, title) {
-      paq.push(['setCustomUrl', routeUrl]);
-      if (title) paq.push(['setDocumentTitle', title]);
-      paq.push(['trackPageView']);
+      send(['setCustomUrl', routeUrl]);
+      if (title) send(['setDocumentTitle', title]);
+      send(['trackPageView']);
     },
     trackEvent(category, action, name, value) {
       const args: Array<unknown> = ['trackEvent', category, action];
       if (name !== undefined) args.push(name);
       if (value !== undefined) args.push(value);
-      paq.push(args);
+      send(args);
     },
   };
 }
