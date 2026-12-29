@@ -11,7 +11,7 @@ import { NoticePage } from '@/ui/page/NoticePage';
 import { LoaderRetry } from '@/ui/v2/LoaderRetry';
 import { useOptionalAuth } from '@/ui/components/auth';
 import { useLobbyConnection, type LobbyConnection } from '@/ui/components/lobby/useLobbyConnection';
-import { ownState, withLocalPlayer } from '@/ui/components/lobby/lobbyView';
+import { ownState, standingOf, withLocalPlayer } from '@/ui/components/lobby/lobbyView';
 import { useCountdownTicker } from '@/ui/components/grid';
 import { HostSignInSheet } from '@/ui/home/HostSignInSheet';
 import { useToast } from '@/ui/components/primitives';
@@ -131,12 +131,15 @@ function V2LobbyPage() {
   const { game } = lobby;
   const inRace = lobby.mode === 'RACE';
   const state = ownState(lobby, currentPlayerId);
-  const secondsToStart = useRaceStart(inRace && state === 'IN_PROGRESS' && game ? Date.parse(game.startedAt) + (view.clockOffsetMs ?? 0) : null);
-  const raceWon = inRace && lobby.state === 'COMPLETED';
+  const isHost = sessionId === lobby.ownerSessionId;
+  const host = lobby.players.find((p) => p.sessionId === lobby.ownerSessionId);
+  const skippedBy = view.raceSkipped && host && !isHost ? t('v2.multiplayer.race.hostSkips', { name: host.pseudonym }) : null;
+  const secondsToStart = useRaceStart(inRace && state === 'IN_PROGRESS' && game ? Date.parse(game.startedAt) + (view.clockOffsetMs ?? 0) : null, skippedBy);
+  const raceUnderWay = inRace && game !== null && secondsToStart === 0;
   const [racedBefore, setRacedBefore] = useState(false);
   useEffect(() => {
-    if (raceWon) setRacedBefore(true);
-  }, [raceWon]);
+    if (raceUnderWay) setRacedBefore(true);
+  }, [raceUnderWay]);
   const left = gridLeft?.startedAt === game?.startedAt ? gridLeft : null;
   const ownEntries = left?.snapshot === initialEntries ? left.entries : initialEntries;
 
@@ -157,7 +160,7 @@ function V2LobbyPage() {
   }, [guestPlays, homeMemory]);
 
   // Coop win cue on the live IN_PROGRESS→COMPLETED transition (the screen unmounts into Résultats).
-  useCoopWinCue(state, ctx.soundPlayer);
+  useCoopWinCue(inRace && standingOf(game?.race, currentPlayerId)?.rank == null ? 'IN_PROGRESS' : state, ctx.soundPlayer);
 
   const countLetter = useGroupGridAnalytics({ analytics: ctx.analytics, lobby: { ...lobby, state }, durationMs: view.durationMs, sessionId, playerId: currentPlayerId });
   const { cellUpdate } = actions;
@@ -198,7 +201,6 @@ function V2LobbyPage() {
     setRematchSeed(Math.max(0, REMATCH_AUTO_START_SECONDS - Math.floor((Date.now() - completedMs) / 1000)));
   }, [completedAt]);
   const secondsUntilRematch = useCountdownTicker(rematchSeed);
-  const isHost = sessionId === lobby.ownerSessionId;
 
   // ADR-0098 §6 / ADR-0083: claiming needs an account, so a guest is prompted to sign in first (mirrors the create-coop gate — playing stays open); a signed-in claim hits the endpoint and a 403/409 surfaces a toast.
   const handleClaim = useCallback(async () => {
@@ -250,7 +252,7 @@ function V2LobbyPage() {
   }
 
   if (secondsToStart > 0) {
-    return <RaceStart seconds={secondsToStart} again={racedBefore} players={rosterPlayers} currentPlayerId={currentPlayerId} />;
+    return <RaceStart seconds={secondsToStart} again={racedBefore} why={skippedBy} players={rosterPlayers} currentPlayerId={currentPlayerId} />;
   }
 
   if (state === 'IN_PROGRESS' && game && gridPuzzle && !left?.atResults) {
@@ -291,7 +293,7 @@ function V2LobbyPage() {
     );
   }
 
-  if (raceWon && game?.race) {
+  if (inRace && game?.race) {
     return (
       <RaceResults
         state={lobby.state}

@@ -11,8 +11,8 @@ import { PlayWaiting } from '@/ui/play/PlayWaiting';
 const LONGEST = RACE_COUNTDOWN_MS / 1000;
 const secondsBefore = (startsAtMs: number) => Math.min(LONGEST, Math.max(0, Math.ceil((startsAtMs - Date.now()) / 1000)));
 
-/** The seconds left before a race starts, 0 once it has; says both ends of the wait. */
-export function useRaceStart(startsAtMs: number | null): number {
+/** The seconds left before a race starts, 0 once it has; says both ends of the wait, after why it began. */
+export function useRaceStart(startsAtMs: number | null, why: string | null): number {
   const [tick, setTick] = useState(0);
   const { say } = useAnnouncer();
   const seconds = startsAtMs === null ? 0 : secondsBefore(startsAtMs);
@@ -23,11 +23,11 @@ export function useRaceStart(startsAtMs: number | null): number {
   }, [startsAtMs, seconds, tick]);
   const before = useRef(0);
   useEffect(() => {
-    if (seconds === LONGEST && before.current === 0) say(t('v2.multiplayer.race.sr.startsIn', { count: LONGEST }));
+    if (seconds === LONGEST && before.current === 0) say([why, t('v2.multiplayer.race.sr.startsIn', { count: LONGEST })].filter(Boolean).join('. '));
     // Apart from the polite messages: the first clue, said at the same instant, would erase it.
     if (seconds === 0 && before.current > 0) say(t('v2.multiplayer.race.sr.go'), { assertive: true });
     before.current = seconds;
-  }, [seconds, say]);
+  }, [seconds, say, why]);
   return seconds;
 }
 
@@ -37,10 +37,12 @@ const racer = css({ display: 'flex', flexDirection: 'column', alignItems: 'cente
 const name = css({ maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' });
 
 /** 3, 2, 1: nobody sees a clue before the others (ADR-0133). */
-export function RaceStart({ seconds, again, players, currentPlayerId }: {
+export function RaceStart({ seconds, again, why, players, currentPlayerId }: {
   readonly seconds: number;
   /** Not the first race of these players. */
   readonly again: boolean;
+  /** What cut the former race short, if anything did. */
+  readonly why: string | null;
   readonly players: ReadonlyArray<Player>;
   readonly currentPlayerId: PlayerId;
 }) {
@@ -49,7 +51,7 @@ export function RaceStart({ seconds, again, players, currentPlayerId }: {
     play(digitRef.current, 'digit', [{ transform: 'scale(1.15)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 'passage' });
   }, [seconds]);
   return (
-    <PlayWaiting title={t(again ? 'v2.multiplayer.race.again' : 'v2.multiplayer.race.title')} titleAlone text={t('v2.multiplayer.race.sameGrid')} announced={false}>
+    <PlayWaiting title={t(again ? 'v2.multiplayer.race.again' : 'v2.multiplayer.race.title')} titleAlone text={why ?? t('v2.multiplayer.race.sameGrid')} announced={false}>
       <span ref={digitRef} className={digit} aria-hidden="true">{seconds}</span>
       <ul className={faces} aria-label={t('v2.multiplayer.presence.aria.players')}>
         {players.map((p) => (

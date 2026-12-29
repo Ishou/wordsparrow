@@ -512,6 +512,8 @@ export const fr = {
   'v2.multiplayer.race.salon.confirm': 'Revenir au salon',
   'v2.multiplayer.race.end.keep': 'Continuer la course',
   'v2.multiplayer.race.end.ahead': '{{name}} en est à {{percent}}\u00a0%.',
+  'v2.multiplayer.race.standingGaveUp': '{{name}} : a abandonné',
+  'v2.multiplayer.race.hostSkips': '{{name}} passe à la course suivante',
   'v2.abonnement.tier.complet': 'Accès complet',
   'v2.abonnement.tier.gratuit': 'Gratuit',
   'v2.abonnement.tier.gratuitTous': 'Gratuit, pour tout le monde',
