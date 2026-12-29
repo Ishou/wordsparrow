@@ -105,7 +105,7 @@ class UserEventSubscribersIT {
                 .build(),
         )
         val erase = EraseUserDataUseCase(hintUsage, verifyUsage, customPuzzles, PostgresAuthoredPuzzleRepository(dataSource), clueCooldown)
-        subscribers = UserEventSubscribers(natsConnection.jetStream(), erase)
+        subscribers = UserEventSubscribers(natsConnection.jetStream(), erase, eraseAgainAfter = Duration.ofSeconds(2))
         subscribers.start()
     }
 
@@ -163,6 +163,23 @@ class UserEventSubscribersIT {
         assertThat(clueCooldown.snapshot(deletedUser).currentSeq).isEqualTo(0L)
         assertThat(clueCooldown.snapshot(survivor).currentSeq).isEqualTo(1L)
     }
+
+    @Test
+    fun `a grid stored after the first erasure is erased by the second, which ends the event`() {
+        val user = UUID.randomUUID()
+        val earlier = seedCustomPuzzle(user)
+        publishUserDeleted(user)
+        waitUntil(Duration.ofSeconds(5)) { customPuzzles.find(earlier) == null }
+
+        val later = seedCustomPuzzle(user)
+        waitUntil(Duration.ofSeconds(10)) { customPuzzles.find(later) == null && unfinishedEvents() == 0L }
+
+        assertThat(customPuzzles.find(later)).isNull()
+        assertThat(unfinishedEvents()).isEqualTo(0L)
+    }
+
+    private fun unfinishedEvents(): Long =
+        natsConnection.jetStreamManagement().getConsumerInfo("WORDSPARROW_USER_EVENTS", "grid-user-deleted").numAckPending
 
     private fun publishUserDeleted(userId: UUID) {
         val payload = """{"userId":"$userId","deletedAt":"${Instant.now()}"}"""
