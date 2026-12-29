@@ -535,6 +535,11 @@ The workflow omits `publish-status-address` on purpose: the per-Ingress
 mechanism, so the install-time belt-and-braces `--set` is not re-applied on
 every upgrade.
 
+### Matomo (`deploy-matomo` workflow)
+
+Changes to `infra/matomo/**` deploy on merge. What the image does and does
+not update: [`infra/matomo/README.md`](../infra/matomo/README.md) §Updates.
+
 ### Floating IP / DNS records
 
 > **Rule.** Every `Ingress` resource in this repo MUST carry

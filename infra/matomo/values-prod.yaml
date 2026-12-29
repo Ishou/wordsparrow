@@ -2,7 +2,7 @@
 matomo:
   image:
     requireDigest: true
-    digest: ""  # Set by deployment workflow; helm aborts if empty.
+    digest: "sha256:f1ce5d6f3462d2f3e62839ebfa9653134c36772111bd3ff7cdd57ed7b17ab051"
   resources:
     requests: {cpu: 100m, memory: 512Mi}
     limits: {cpu: 1000m, memory: 1Gi}
@@ -18,7 +18,7 @@ matomo:
 mariadb:
   image:
     requireDigest: true
-    digest: ""
+    digest: ""  # The deploy workflow passes the running one; helm aborts if empty.
   resources:
     requests: {cpu: 100m, memory: 512Mi}
     limits: {cpu: 1000m, memory: 1Gi}
