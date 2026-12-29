@@ -28,7 +28,7 @@ export function ResultLayout({ title, facts, picture, prominent = false, childre
         {facts}
       </div>
       <div className={cx(frame, prominent ? large : small)}>{picture}</div>
-      <div className={rest}>{children}</div>
+      <div className={rest} data-after="">{children}</div>
     </div>
   );
 }

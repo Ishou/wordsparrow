@@ -166,6 +166,8 @@ export interface PuzzleBoardHandle {
   readonly leaned: BoardMotion['leaned'];
   // The confirmed and the wrong letters about to change are the answer to « Vérifier ».
   readonly checked: () => void;
+  // Where the grid stands in the window.
+  readonly place: () => DOMRect | undefined;
 }
 
 export interface PuzzleBoardProps {
@@ -395,6 +397,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
         wrote.current = true;
         moveLetter(...cell);
       },
+      place: () => boardRef.current?.getBoundingClientRect(),
       checked: () => { checking.current = true; },
       leaned,
     }),

@@ -55,6 +55,8 @@ test('the bird leaves its place to the flower of a grid just finished, once', as
   await fillCells(page, ANSWERS.filter((answer) => !LAST.includes(answer)));
   await page.locator(`div[data-row="11"][data-col="${LAST[0]!.col}"]`).click();
   for (const { letter } of LAST) await key(page, letter).click();
+  // The first press only shows the end of the bloom.
+  await page.getByRole('dialog').getByRole('heading').first().click();
   await page.getByRole('dialog').getByRole('link', { name: 'Retour' }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect.poll(bird).toEqual(['wsBirdMoves']);

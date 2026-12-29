@@ -1,14 +1,16 @@
 import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DailySummary, PuzzleRepository } from '@/application';
 import type { SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
 import type { Puzzle } from '@/domain';
 import { expectAxeClean } from '@/test/a11y';
+import { overBoard } from '@/ui/play/useFinale';
 import { WinScreen, type WinScreenProps } from '@/ui/play/WinScreen';
 import { useNextDaily } from '@/ui/play/useNextDaily';
 import { finishedDay, nextGridLabel, shareText } from '@/ui/play/winText';
 import { dayMonthFr, isoUtcDate, type DayInfo } from '@/ui/v2/dailyCalendarModel';
+import { forgetAnimations, recordAnimations, type Played } from './fixtures/animations';
 
 function daysAgo(n: number): string {
   return isoUtcDate(new Date(Date.now() - n * 86_400_000));
@@ -87,12 +89,76 @@ const puzzleOf = (custom?: Puzzle['custom']): Puzzle => ({
 
 async function renderWin(overrides: Partial<WinScreenProps> = {}, items: ReadonlyArray<DailySummary> = [daily('today', 0), daily('open', 2)]) {
   const store = { ...storeWith(['today']), load: (id: string) => (id === 'today' ? [{ row: 0, column: 1, letter: 'Z' }] : []) } as unknown as SoloEntriesStore;
-  const props: WinScreenProps = { puzzle: puzzleOf(), seconds: 872, celebrate: false, puzzleRepository: repositoryOf(items), soloEntriesStore: store, onReplay: vi.fn(), onDismiss: vi.fn(), ...overrides };
+  const props: WinScreenProps = { puzzle: puzzleOf(), seconds: 872, puzzleRepository: repositoryOf(items), soloEntriesStore: store, onReplay: vi.fn(), onDismiss: vi.fn(), ...overrides };
   const router = createRouter({ routeTree: createRootRoute({ component: () => <main><WinScreen {...props} /></main> }), history: createMemoryHistory() });
   const view = render(<RouterProvider router={router} />);
   await screen.findByRole('dialog', { name: 'Grille terminée' });
   return { props, ...view };
 }
+
+describe('a grid just finished', () => {
+  const finish = { from: { row: 0, col: 1 }, place: new DOMRect(-100, 40, 560, 560) };
+  const startOf = (played: Played[], find: string) => played.find(({ element }) => element.matches(find))?.options.delay;
+  let vibrate: ReturnType<typeof vi.fn>;
+  beforeEach(() => {
+    vibrate = vi.fn();
+    vi.stubGlobal('navigator', { ...navigator, vibrate });
+  });
+  afterEach(forgetAnimations);
+
+  it('blooms from the last cell written, then the words and the bird come, all in one fete', async () => {
+    const played = recordAnimations();
+    await renderWin({ finish });
+    const [near, far] = [...document.querySelectorAll('[data-green]')].map((el) => played.find(({ element }) => element === el)!.options.delay as number);
+    expect(near).toBe(0);
+    expect(far).toBeGreaterThan(near!);
+    expect(startOf(played, 'h1')).toBe(420);
+    expect(startOf(played, '[data-bird]')).toBe(1180);
+    expect(Math.max(...played.map(({ options }) => Number(options.delay) + Number(options.duration)))).toBe(1600);
+    expect(vibrate).toHaveBeenCalledWith([18, 70, 18, 70, 40]);
+  });
+
+  const pressWith = (key: string) => (button: HTMLElement) => fireEvent.keyDown(button, { key });
+  it.each([
+    { how: 'press', press: (button: HTMLElement) => fireEvent.pointerDown(button) },
+    { how: 'Enter', press: pressWith('Enter') },
+    { how: 'space bar', press: pressWith(' ') },
+  ])('is shown at once at the first $how, which presses nothing else', async ({ press }) => {
+    const played = recordAnimations();
+    const { props } = await renderWin({ finish });
+    const replay = screen.getByRole('button', { name: 'Recommencer' });
+    press(replay);
+    fireEvent.click(replay);
+    expect(played.length).toBeGreaterThan(5);
+    expect(played.every(({ skipped }) => skipped)).toBe(true);
+    expect(props.onReplay).not.toHaveBeenCalled();
+    press(replay);
+    fireEvent.click(replay);
+    expect(props.onReplay).toHaveBeenCalledOnce();
+  });
+
+  it('is shown at once at any key, which leaves the next press alone', async () => {
+    const played = recordAnimations();
+    const { props } = await renderWin({ finish });
+    const replay = screen.getByRole('button', { name: 'Recommencer' });
+    fireEvent.keyDown(replay, { key: 'Tab' });
+    expect(played.every(({ skipped }) => skipped)).toBe(true);
+    fireEvent.click(replay);
+    expect(props.onReplay).toHaveBeenCalledOnce();
+  });
+
+  it.each([{ why: 'opened again', given: {}, reduced: false }, { why: 'with reduced motion', given: { finish }, reduced: true }])('moves nothing when $why', async ({ given, reduced }) => {
+    const played = recordAnimations({ reduced });
+    await renderWin(given);
+    expect(played).toEqual([]);
+  });
+
+  it('starts over the board, whatever its size', () => {
+    const view = { y: -24, width: 100, height: 124 };
+    expect(overBoard(new DOMRect(10, 200, 100, 124), view, new DOMRect(-50, 80, 200, 200))).toBe('translate(-60px, -168px) scale(2)');
+    expect(overBoard(new DOMRect(0, 0, 0, 0), view, new DOMRect(0, 0, 200, 200))).toBeUndefined();
+  });
+});
 
 describe('WinScreen', () => {
   afterEach(() => vi.unstubAllGlobals());

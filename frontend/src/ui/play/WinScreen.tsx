@@ -18,12 +18,12 @@ import { button, onSky, primary, textButton } from '@/ui/page/pageStyles';
 import { ResultLayout, ResultLine } from '@/ui/page/ResultLayout';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { plainCard } from '@/ui/player/SettingsRow';
+import { useFinale, type Finish } from './useFinale';
 import { useNextDaily } from './useNextDaily';
 import { finishedDay, nextGridLabel, shareText } from './winText';
 
 // Over the whole window, whatever frame the grid was played in.
 const screen = css({ position: 'fixed', inset: 0, zIndex: 60, outline: 'none' });
-const fadesIn = css({ animation: 'wsFade 0.4s ease both', _motionReduce: { animation: 'none' } });
 const weekCard = cx(plainCard, css({ '--day-disc': 'color-mix(in srgb, token(colors.ws.line) 50%, token(colors.ws.surface))', padding: '10px 14px 12px', '@media (max-width: 343px)': { paddingInline: '4px' } }));
 const weekTitle = css({ margin: '0 0 6px', fontSize: '15px', fontWeight: 'black', lineHeight: '20px', textAlign: 'center' });
 const inline = css({ verticalAlign: '-3px' });
@@ -35,8 +35,8 @@ export interface WinScreenProps {
   readonly puzzle: Puzzle;
   // Time played, 0 when none was recorded.
   readonly seconds: number;
-  /** The grid was finished just now, rather than opened again. */
-  readonly celebrate: boolean;
+  /** Set when the grid was finished just now, rather than opened again. */
+  readonly finish?: Finish;
   readonly puzzleRepository: PuzzleRepository;
   readonly soloEntriesStore: SoloEntriesStore;
   readonly onReplay: () => void;
@@ -96,18 +96,19 @@ function DailyWin(props: WinScreenProps) {
   );
 }
 
-function Win({ puzzle, seconds, celebrate, soloEntriesStore, onReplay, onDismiss, day, children }: WinScreenProps & { readonly day: ReactNode; readonly children: ReactNode }) {
+function Win({ puzzle, seconds, finish, soloEntriesStore, onReplay, onDismiss, day, children }: WinScreenProps & { readonly day: ReactNode; readonly children: ReactNode }) {
   const time = seconds > 0 ? playTime(seconds) : null;
   const dialog = useRef<HTMLDivElement>(null);
+  const finale = useFinale(dialog, finish);
   const [letters] = useState(() => soloEntriesStore.load(puzzle.id));
   return (
     <Dialog.Root open modal closeOnInteractOutside={false} initialFocusEl={() => dialog.current} onOpenChange={({ open }) => { if (!open) onDismiss(); }}>
-      <Dialog.Content ref={dialog} className={cx(screen, celebrate && fadesIn)} aria-label={t('play.win.aria.dialog')}>
+      <Dialog.Content ref={dialog} className={screen} {...finale} aria-label={t('play.win.aria.dialog')}>
         <SkyPage backTo="/" wide inDialog>
           <ResultLayout
             title={t('play.win.headline')}
             facts={day === null && time === null ? null : <ResultLine>{day}{time === null ? null : t(day === null ? 'play.win.time' : 'play.win.inTime', { time })}</ResultLine>}
-            picture={<GridPicture puzzle={puzzle} letters={letters} opens={celebrate} />}
+            picture={<GridPicture puzzle={puzzle} letters={letters} fresh={finish !== undefined} />}
             prominent
           >
             {children}

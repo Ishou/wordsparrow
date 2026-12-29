@@ -90,6 +90,18 @@ describe('PlayScreen — letters typed before the server answers', () => {
     expect(lockedCount()).toBe(6);
   });
 
+  it('leaves the keys under the result of a grid just finished, until it is closed', async () => {
+    const { answer } = await openWaiting();
+    const keys = () => screen.queryAllByRole('button', { name: 'Effacer', hidden: true });
+    press([...'ABCDEF']);
+    await answer(true);
+    await answer(true);
+    await screen.findByRole('dialog', { name: 'Grille terminée' });
+    expect(keys()).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Revoir la grille' }));
+    expect(keys()).toEqual([]);
+  });
+
   it('corrects the last cell with them once the word is wrong, each with its own answer', async () => {
     const { answer } = await openWaiting();
     press([...'ABXCD']);

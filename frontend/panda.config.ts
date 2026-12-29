@@ -461,11 +461,6 @@ export default defineConfig({
       wsPetalFalls: { '15%, 75%': { opacity: '1' }, '100%': { translate: '-46px 74px', rotate: '210deg' } },
       wsInk: { '0%, 99%': { color: 'var(--colors-ws-text)' } },
       wsSpin: { from: { transform: 'rotate(0deg)' }, to: { transform: 'rotate(360deg)' } },
-      wsFlowerOpen: {
-        '0%': { transform: 'scale(0) rotate(-40deg)' },
-        '70%': { transform: 'scale(1.12) rotate(4deg)' },
-        '100%': { transform: 'scale(1) rotate(0deg)' },
-      },
       // Settings bottom sheet entrance: rises from the bottom edge.
       wsSheetUp: {
         from: { transform: 'translateY(100%)' },
