@@ -53,10 +53,9 @@ describe('cold-load shell coverage registry', () => {
 describe('_redirects shell targets', () => {
   const redirects = readFileSync(resolve(__dirname, '../public/_redirects'), 'utf8');
 
-  it('rewrites /lobby/* and /join/* to their prerendered shells, never to /', () => {
-    expect(redirects).toMatch(/^\/lobby\/\*\s+\/lobby-shell\s+200$/m);
-    expect(redirects).toMatch(/^\/join\/\*\s+\/join-shell\s+200$/m);
-    expect(redirects).not.toMatch(/^\/(lobby|join)\/\*\s+\/\s+200$/m);
+  it.each(PARAM_SHELL_ROUTES.map(({ routePath, outSlug }) => [routePath.split('/')[1]!, outSlug]))('rewrites /%s/* to its prerendered shell, never to /', (folder, shell) => {
+    expect(redirects).toMatch(new RegExp(`^/${folder}/\\*\\s+/${shell}\\s+200$`, 'm'));
+    expect(redirects).not.toMatch(new RegExp(`^/${folder}/\\*\\s+/\\s+200$`, 'm'));
   });
 
   it.each([...CLIENT_REDIRECT_PATHS])('308s %s, with and without a trailing slash', (path) => {

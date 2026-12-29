@@ -122,6 +122,13 @@ export const PARAM_SHELL_ROUTES: ReadonlyArray<ParamShellRoute> = [
     title: fr['seo.shell.join.title'],
     description: fr['seo.shell.join.description'],
   },
+  {
+    routePath: '/pour-toi/$puzzleId',
+    prerenderPath: '/pour-toi/0190e3a4-7a2c-7c9e-8f13-000000000001',
+    outSlug: 'pour-toi-shell',
+    title: fr['seo.noindex.received.title'],
+    description: fr['seo.noindex.received.description'],
+  },
 ];
 
 // Derived from the sources below so this list can't drift from what actually emits noindex.

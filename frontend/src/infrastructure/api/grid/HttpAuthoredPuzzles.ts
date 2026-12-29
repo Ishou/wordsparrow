@@ -16,6 +16,7 @@ const KIND_BY_TYPE: Readonly<Record<string, AuthoredPuzzleErrorKind>> = {
   'authored-daily-quota-reached': 'enough-for-today',
   'generation-in-progress': 'already-generating',
   'generation-busy': 'busy',
+  'invalid-puzzle-id': 'gone',
 };
 
 interface Refusal {
@@ -61,6 +62,7 @@ export function createHttpAuthoredPuzzles(
     async open(puzzleId) {
       const { data, error, response } = await client.GET('/v1/puzzles/{puzzleId}', { credentials: 'include', params: { path: { puzzleId } } });
       if (error || !data) throw refusal(response.status, error as Refusal);
+      if (!data.authored) throw new AuthoredPuzzleError('gone', 'not a grid made by a player');
       return apiPuzzleToDomain(data);
     },
     async report(puzzleId, reason) {

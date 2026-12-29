@@ -51,9 +51,14 @@ describe('asking for a player-made grid', () => {
     expect((await puzzles.list()).map(({ id }) => id)).toEqual(['a', 'b']);
   });
 
-  it.each([404, 410])('a %i is a grid that is gone', async (status) => {
-    server.use(http.get('http://grid.test/v1/puzzles/:id', () => problem(status)));
+  it.each([[400, 'invalid-puzzle-id'], [404, 'puzzle-not-found'], [410, 'puzzle-removed']])('a %i %s is a grid that is gone', async (status, type) => {
+    server.use(http.get('http://grid.test/v1/puzzles/:id', () => problem(status, { type: `https://x/${type}` })));
     await expect(puzzles.open('0190e3a4-7a2c-7c9e-8f13-00000000dead')).rejects.toMatchObject({ kind: 'gone' });
+  });
+
+  it('never opens a grid that no player made', async () => {
+    server.use(http.get('http://grid.test/v1/puzzles/:id', () => HttpResponse.json({ ...made, authored: undefined })));
+    await expect(puzzles.open('0190e3a4-7a2c-7c9e-8f13-000000000002')).rejects.toMatchObject({ kind: 'gone' });
   });
 });
 

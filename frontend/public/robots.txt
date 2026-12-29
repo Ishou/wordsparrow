@@ -2,6 +2,7 @@ User-agent: *
 Allow: /
 Disallow: /lobby/
 Disallow: /join/
+Disallow: /pour-toi/
 Disallow: /privacy
 
 Sitemap: https://wordsparrow.io/sitemap.xml

@@ -72,6 +72,7 @@ player objects (ADR-0131 §3). Add none.
 | `frontend:grid_resumed:v1` | First letter or hint of a visit in a solo grid that already held letters; opening it without playing does not count | `gridSize`, `mode` (`"solo"` \| `"custom"` \| `"authored"`) |
 | `frontend:grid_finished:v1` | A grid is solved during the visit; reopening a solved grid does not count. Together: for each player who wrote in it and is still there | `gridSize`, `mode` (`"solo"` \| `"custom"` \| `"authored"` \| `"group"`); event value = seconds played |
 | `frontend:day_played:v1` | First `grid_started` of a day in this browser | `days` (`1` \| `2` \| `3` \| `4+`): days with a start out of the last fourteen, this one included |
+| `frontend:authored_opened:v1` | The page of the link shows who made the grid; not when a player comes back to letters already written | (no properties) |
 | `frontend:offer_viewed:v1` | The subscription offer is shown to a non-subscriber | `visitor` (`"guest"` \| `"signed_in"`) |
 | `frontend:checkout_started:v1` | The payment session is created, just before the redirect | `cadence` (`"monthly"` \| `"yearly"`) |
 | `frontend:subscribed:v1` | The payment return page sees the paid access | `tier` (`"subscriber"`) |

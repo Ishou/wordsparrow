@@ -8,6 +8,7 @@ import { Route as PlayRoute } from './routes/play';
 import { Route as FinishRoute } from './routes/finish';
 import { TabsRoute as GrillesTabsRoute, Route as GrillesRoute, AFinirRoute as GrillesAFinirRoute, MultijoueurRoute as GrillesMultijoueurRoute } from './routes/grilles';
 import { Route as SurMesureRoute } from './routes/sur-mesure';
+import { Route as PourToiRoute } from './routes/pour-toi.$puzzleId';
 import { Route as ReglagesRoute } from './routes/reglages';
 import { Route as AideRoute } from './routes/aide';
 import { Route as CompteRoute } from './routes/compte';
@@ -55,6 +56,7 @@ export function createAppRouter({ context, multiplayer, emailAuth }: CreateAppRo
     FinishRoute,
     GrillesTabsRoute.addChildren([GrillesRoute, GrillesAFinirRoute, GrillesMultijoueurRoute]),
     SurMesureRoute,
+    PourToiRoute,
     ReglagesRoute,
     AideRoute,
     CompteRoute,

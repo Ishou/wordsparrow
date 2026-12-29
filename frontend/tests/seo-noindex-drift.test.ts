@@ -72,6 +72,6 @@ describe('noindex ⇔ manifest drift', () => {
     expect(robots).toContain('Disallow: /privacy');
     // noindex pages must stay crawlable or the noindex meta is never seen.
     const disallowed = [...robots.matchAll(/^Disallow: (.+)$/gm)].map((m) => m[1].trim());
-    expect(disallowed.sort()).toEqual(['/join/', '/lobby/', '/privacy']);
+    expect(disallowed.sort()).toEqual(['/join/', '/lobby/', '/pour-toi/', '/privacy']);
   });
 });
