@@ -7,7 +7,6 @@ import com.bliss.grid.application.puzzle.AuthoredPuzzleState
 import com.bliss.grid.application.puzzle.AuthoredPuzzleSummary
 import com.bliss.grid.application.puzzle.PagePosition
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.sql.Connection
@@ -162,7 +161,7 @@ class PostgresAuthoredPuzzleRepository(
                 ownerId = getObject("owner_id", UUID::class.java),
                 authorName = getString("author_name"),
                 entries = entries(),
-                grid = stored { PAYLOAD_JSON.decodeFromString(PuzzlePayload.serializer(), payload) }.toGrid(),
+                grid = stored { PAYLOAD_JSON.decodeFromString(PuzzlePayload.serializer(), payload).toGrid() },
                 createdAt = getTimestamp("created_at").toInstant(),
             ),
         )
@@ -171,11 +170,11 @@ class PostgresAuthoredPuzzleRepository(
     private fun ResultSet.entries(): List<AuthoredEntry> =
         stored { Json.decodeFromString(ENTRIES, getString("entries")) }.map { AuthoredEntry(it.word, it.clue) }
 
-    /** The decoder's own error quotes what it read, and an author's words never reach a log (ADR-0132 §5). */
+    /** The errors of the decoder and of the domain quote what they read, and an author's words never reach a log (ADR-0132 §5). */
     private inline fun <T> stored(decode: () -> T): T =
         try {
             decode()
-        } catch (_: SerializationException) {
+        } catch (_: IllegalArgumentException) {
             error("a stored authored puzzle is unreadable")
         }
 

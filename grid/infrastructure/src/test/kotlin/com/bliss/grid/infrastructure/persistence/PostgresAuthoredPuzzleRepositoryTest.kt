@@ -69,8 +69,13 @@ class PostgresAuthoredPuzzleRepositoryTest : AuthoredPuzzleRepositoryContract() 
     @Test
     fun `neither a refused row nor an unreadable one puts its words in the error`() {
         val puzzle = create()
+        val refusedByTheDomain = create()
         onConnection { conn ->
-            conn.createStatement().use { it.executeUpdate("UPDATE authored_puzzles SET entries = '[{\"klue\":\"SECRET\"}]'") }
+            val broken = "SET payload = replace(payload::text, '\"OR\"', '\"SECRET3\"')::jsonb WHERE puzzle_id = '${refusedByTheDomain.puzzleId}'"
+            conn.createStatement().use { it.executeUpdate("UPDATE authored_puzzles $broken") }
+            conn.createStatement().use {
+                it.executeUpdate("UPDATE authored_puzzles SET entries = '[{\"klue\":\"SECRET\"}]' WHERE puzzle_id = '${puzzle.puzzleId}'")
+            }
         }
         val database = BlissDatabase(poolName = "authored-errors", maxPoolSize = 2, requireUrl = true)
         System.setProperty("DATABASE_URL", pg.jdbcUrl.replace("jdbc:postgresql://", "postgres://${pg.username}:${pg.password}@"))
@@ -79,6 +84,7 @@ class PostgresAuthoredPuzzleRepositoryTest : AuthoredPuzzleRepositoryContract() 
                 database.start()
                 listOf(
                     runCatching { repository.find(puzzle.puzzleId) },
+                    runCatching { repository.find(refusedByTheDomain.puzzleId) },
                     runCatching {
                         database.dataSource()!!.connection.use { conn ->
                             conn.createStatement().use { it.executeUpdate("INSERT INTO authored_puzzles (author_name) VALUES ('SECRET')") }
