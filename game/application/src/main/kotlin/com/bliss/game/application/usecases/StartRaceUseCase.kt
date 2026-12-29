@@ -5,6 +5,7 @@ import com.bliss.game.application.ports.Clock
 import com.bliss.game.application.ports.LobbyEvent
 import com.bliss.game.application.ports.PuzzleProvider
 import com.bliss.game.application.ports.RaceRepository
+import com.bliss.game.domain.GamePuzzle
 import com.bliss.game.domain.LobbyId
 import com.bliss.game.domain.PlayerId
 import com.bliss.game.domain.Race
@@ -27,17 +28,19 @@ class StartRaceUseCase(
         sessionId: SessionId,
         userId: UserId?,
         ended: UUID?,
+        turn: RaceTurn = RaceTurn.Immediate,
         racers: () -> Set<PlayerId>,
     ): UseCaseOutcome<Race> =
-        start(lobbyId, ended, racers) { race -> UseCaseError.NotOwner.takeUnless { race.lobby.isCurrentOwner(sessionId, userId) } }
+        start(lobbyId, ended, racers, turn) { race -> UseCaseError.NotOwner.takeUnless { race.lobby.isCurrentOwner(sessionId, userId) } }
 
     /** The countdown after the race on [ended] is over: starts only if it could begin again now. */
     suspend fun byCountdown(
         lobbyId: LobbyId,
         ended: UUID,
+        turn: RaceTurn = RaceTurn.Immediate,
         racers: () -> Set<PlayerId>,
     ): UseCaseOutcome<Race> =
-        start(lobbyId, ended, racers) { race ->
+        start(lobbyId, ended, racers, turn) { race ->
             UseCaseError.InvalidState.takeIf { race.nextStartAt(null, RaceEvent.ABSENCE, racers(), clock.now()) == null }
         }
 
@@ -45,6 +48,7 @@ class StartRaceUseCase(
         lobbyId: LobbyId,
         ended: UUID?,
         racers: () -> Set<PlayerId>,
+        turn: RaceTurn,
         refusal: (Race) -> UseCaseError?,
     ): UseCaseOutcome<Race> {
         val current = races.findRace(lobbyId) ?: return failure(UseCaseError.InvalidState)
@@ -53,6 +57,16 @@ class StartRaceUseCase(
         val lobby = current.lobby
         // Fetched outside the lock, so everything is checked again under it.
         val puzzle = puzzleProvider.fetch(lobby.gridConfig.width, lobby.gridConfig.height, lobby.ownerSessionId)
+        return turn.run { commit(lobbyId, puzzle, ended, racers, refusal) }
+    }
+
+    private suspend fun commit(
+        lobbyId: LobbyId,
+        puzzle: GamePuzzle,
+        ended: UUID?,
+        racers: () -> Set<PlayerId>,
+        refusal: (Race) -> UseCaseError?,
+    ): UseCaseOutcome<Race> {
         var refused: UseCaseError? = null
         val race =
             races.mutateRace(lobbyId) { race ->

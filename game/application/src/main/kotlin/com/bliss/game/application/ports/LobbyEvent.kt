@@ -92,6 +92,9 @@ sealed interface LobbyEvent {
         val rejectedAt: Instant,
     ) : LobbyEvent
 
+    /** Grid could not say whether some full words are right, so they are to be checked again. No wire frame. */
+    data object WordsUnchecked : LobbyEvent
+
     /**
      * Wire mapping: the API layer sends a WebSocket close frame (no `lobbyClosed` broadcast to
      * remaining members — there are none). No `lobbyClosed` entry is needed in `asyncapi.yaml`.
