@@ -240,14 +240,23 @@ class PostgresEmailOtpChallengeRepositoryTest {
         }
 
     @Test
-    fun `deleteExpired removes only expired challenges`() =
+    fun `deleteCreatedBefore removes only the challenges older than the limit`() =
         runTest {
-            val active = challenge(id = UUID.randomUUID(), expiresAt = now.plusSeconds(300))
-            val expired = challenge(id = UUID.randomUUID(), email = bob, expiresAt = now.minusSeconds(1))
-            repo.create(active)
-            repo.create(expired)
-            repo.deleteExpired(now)
-            assertThat(repo.findActiveByEmail(alice, now)).isEqualTo(active)
-            assertThat(repo.countCreatedSince(bob, now.minusSeconds(600))).isEqualTo(0)
+            repo.create(challenge(id = UUID.randomUUID(), createdAt = now.minusSeconds(61)))
+            repo.create(challenge(id = UUID.randomUUID(), createdAt = now.minusSeconds(60)))
+            assertThat(repo.deleteCreatedBefore(now.minusSeconds(60))).isEqualTo(1)
+            assertThat(repo.countAllCreatedSince(now.minusSeconds(600))).isEqualTo(1)
+        }
+
+    @Test
+    fun `forget drops the address and keeps the challenge in the budgets`() =
+        runTest {
+            repo.create(challenge(id = UUID.randomUUID()))
+            repo.create(challenge(id = UUID.randomUUID(), email = bob))
+            repo.forget(alice)
+            assertThat(repo.countCreatedSince(alice, now.minusSeconds(600))).isEqualTo(0)
+            assertThat(repo.findActiveByEmail(alice, now)).isNull()
+            assertThat(repo.countCreatedSince(bob, now.minusSeconds(600))).isEqualTo(1)
+            assertThat(repo.countAllCreatedSince(now.minusSeconds(600))).isEqualTo(2)
         }
 }

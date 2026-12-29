@@ -10,8 +10,8 @@
 ## En bref
 
 WordSparrow (mots fléchés en ligne) collecte le strict minimum nécessaire pour
-faire fonctionner le service. Aucun compte obligatoire (la connexion via
-Google est facultative), aucun cookie publicitaire, aucun partage avec des
+faire fonctionner le service. Aucun compte obligatoire (la connexion, par
+Google ou par e-mail, est facultative), aucun cookie publicitaire, aucun partage avec des
 annonceurs. Vous pouvez à tout moment effacer vos données depuis les
 paramètres du jeu.
 
@@ -37,18 +37,26 @@ adressée à cette adresse.
 | Jours où une grille a été commencée (`wordsparrow.audience.days`) dans `localStorage` : des dates seulement, sans identifiant ni grille. Seul leur nombre (1, 2, 3, 4 ou plus) est envoyé à la mesure d'audience | Savoir si les joueurs reviennent | 14 jours ; les dates plus anciennes partent à l'ouverture suivante du site |
 | Endroit où un lien a été partagé, lu une fois dans l'adresse (`de=`) ou déduit d'un lien d'invitation ; le même pour tous ceux qui suivent ce lien | Compter à part, sans visiteur, les arrivées, les grilles commencées et terminées par endroit | Rien sur votre appareil. Dans Matomo : 13 mois |
 | Refus de la mesure d'audience (`wordsparrow.audience`) dans `localStorage`, seulement si vous l'avez coupée | Respecter votre choix | Jusqu'à ce que vous la rétablissiez ou vidiez le stockage du navigateur |
+| Adresse e-mail du compte, seulement si vous vous connectez | Retrouver votre compte, envoyer le code de connexion par e-mail, et facturer un abonnement si vous en prenez un | Dans le compte, tant qu'il existe |
+| Adresse e-mail d'une demande de code de connexion | Vérifier le code et limiter le nombre d'envois | 31 jours ; l'adresse en est retirée tout de suite si vous supprimez votre compte |
+| Adresse e-mail jointe à une souscription, seulement si vous vous abonnez | Facturation, confirmation du contrat, reçus, avis avant reconduction, confirmation de résiliation | Durée légale de conservation des documents comptables |
 
 La même mémoire courte est tenue de façon **globale** pour la grille du jour (un seau partagé, sans identifiant individuel) afin que les libellés varient d'un jour sur l'autre.
 
 ## Compte joueur et connexion
 
-**Compte joueur.** Si vous vous connectez via Google, nous créons un compte
-joueur avec : un identifiant interne (UUID, sans lien avec votre compte
-Google) ; un pseudonyme modifiable (par défaut : un nom d'animal aléatoire
+**Compte joueur.** Si vous vous connectez, via Google ou avec un code reçu
+par e-mail, nous créons un compte joueur avec : un identifiant interne (UUID,
+sans lien avec votre compte Google) ; votre adresse e-mail ; un pseudonyme modifiable (par défaut : un nom d'animal aléatoire
 repris de votre session anonyme) ; la date de création et de dernière
-connexion. Nous ne stockons **pas** votre email, votre nom, votre photo de
-profil ou toute autre donnée de votre compte Google. Le périmètre OAuth
-utilisé est `openid` uniquement.
+connexion. Nous ne stockons **pas** votre nom, votre photo de profil ou toute
+autre donnée de votre compte Google. Le périmètre OAuth utilisé est
+`openid email`.
+
+**Adresse e-mail.** Elle sert à retrouver votre compte et, si vous vous
+connectez par e-mail, à vous envoyer un code. Si vous prenez un abonnement,
+elle sert aussi à la facturation et aux messages que la loi impose. Elle n'est
+jamais utilisée à des fins commerciales ni de prospection.
 
 **Sessions.** Un cookie `__Secure-ws_session` (HttpOnly, Secure, durée
 7 jours) contient un identifiant de session opaque (un jeton aléatoire, sans
@@ -56,7 +64,8 @@ donnée personnelle à l'intérieur). Il est révoqué à la déconnexion et
 supprimé lors de la suppression du compte.
 
 **Sous-traitants.** Lors de la connexion, Google reçoit votre choix
-d'autorisation. Aucune donnée n'est partagée en dehors du flux OAuth.
+d'autorisation. Brevo reçoit votre adresse pour envoyer nos e-mails, et Mollie
+la reçoit si vous vous abonnez.
 
 **Droit à l'effacement.** Le bouton « Supprimer mon compte » accessible
 depuis le menu « Mon compte » supprime immédiatement vos données identité —
@@ -64,9 +73,9 @@ sans période de rétention ni conservation différée.
 
 ### Ce que nous **ne** collectons **pas**
 
-- Pas de compte obligatoire, aucun mot de passe, aucune adresse e-mail — la
-  connexion via Google est facultative et crée un compte joueur tel que
-  décrit ci-dessus.
+- Pas de compte obligatoire, aucun mot de passe, aucune adresse e-mail tant
+  que vous ne vous connectez pas — la connexion est facultative et crée un
+  compte joueur tel que décrit ci-dessus.
 - Aucun cookie de tracking publicitaire.
 - Aucune adresse IP n'est conservée par l'application (Matomo
   l'anonymise au niveau des deux derniers octets avant tout stockage).
@@ -153,6 +162,10 @@ maintenue dans
 - **Google LLC** (États-Unis) — fournisseur d'identité OAuth. Reçoit
   votre choix d'autorisation lors de la connexion ; traité selon son
   propre DPA RGPD.
+- **Brevo** (France) — envoi des e-mails : code de connexion et messages liés à
+  l'abonnement. Reçoit votre adresse e-mail et le contenu du message.
+- **Mollie B.V.** (Pays-Bas) — paiement de l'abonnement. Reçoit votre adresse
+  e-mail si vous vous abonnez.
 
 Aucune donnée n'est transférée hors UE par WordSparrow elle-même ; les
 serveurs sont situés en Allemagne (Hetzner). Cloudflare opère un réseau
@@ -203,7 +216,8 @@ Git.
 ## In short
 
 WordSparrow (online French crossword puzzles) collects the minimum needed to
-run the service. No mandatory accounts (Google sign-in is optional), no
+run the service. No mandatory accounts (sign-in, with Google or by email, is
+optional), no
 advertising cookies, no sharing with advertisers. You can erase your data at
 any time from the game settings.
 
@@ -227,24 +241,32 @@ WordSparrow is operated by Colin Auberger, contact: `contact@wordsparrow.io`.
 | Days a grid was started (`wordsparrow.audience.days`) in `localStorage`: dates only, no identifier, no grid. Only their number (1, 2, 3, 4 or more) is sent to the audience measurement | Know whether players come back | 14 days; older dates go the next time the site is opened |
 | Place where a link was shared, read once from the address (`de=`) or inferred from an invitation link; the same for everyone who follows that link | Count apart, without a visitor, the arrivals and the grids started and finished per place | Nothing on your device. In Matomo: 13 months |
 | Objection to the audience measurement (`wordsparrow.audience`) in `localStorage`, only if you turned it off | Respect your choice | Until you turn it back on or clear the browser storage |
+| Account email address, only if you sign in | Find your account again, send the email sign-in code, and bill a subscription if you take one | In the account, for as long as it exists |
+| Email address of a sign-in code request | Check the code and limit the number of emails sent | 31 days; the address is removed at once if you delete your account |
+| Email address attached to a subscription, only if you subscribe | Billing, contract confirmation, receipts, notice before renewal, confirmation of cancellation | Statutory retention period of accounting records |
 
 The same short-term memory is also kept **globally** for the daily puzzle (one shared bucket, no individual identifier) so that clue labels vary day over day.
 
 ## Player account and sign-in
 
-**Player account.** When you sign in with Google we create a player account
-with: an internal identifier (UUID, unrelated to your Google account ID); an
-editable display name (defaulting to a random animal name carried over from
+**Player account.** When you sign in, with Google or with a code sent by email,
+we create a player account with: an internal identifier (UUID, unrelated to
+your Google account ID); your email address; an editable display name (defaulting to a random animal name carried over from
 your anonymous session); creation and last-seen timestamps. We do **not**
-store your email, name, profile picture, or any other Google account data.
-The OAuth scope is `openid` only.
+store your name, profile picture, or any other Google account data. The OAuth
+scope is `openid email`.
+
+**Email address.** It is used to find your account again and, if you sign in by
+email, to send you a code. If you take a subscription, it is also used for
+billing and for the messages required by law. It is never used for marketing.
 
 **Sessions.** A `__Secure-ws_session` cookie (HttpOnly, Secure, 7-day
 lifetime) holds an opaque session ID (a random token with no personal data
 inside). It is revoked on sign-out and deleted when the account is deleted.
 
 **Sub-processors.** During sign-in Google receives your authorisation
-choice. No data is shared outside the OAuth flow itself.
+choice. Brevo receives your address to send our emails, and Mollie receives it
+if you subscribe.
 
 **Right to erasure.** The "Delete my account" button in the "Mon compte"
 menu immediately deletes your identity data — with no retention period and
@@ -252,8 +274,8 @@ no delayed deletion.
 
 ### What we do **not** collect
 
-- No mandatory accounts, no passwords, no email addresses — sign-in with
-  Google is optional and creates a player account as described above.
+- No mandatory accounts, no passwords, no email address unless you sign in —
+  sign-in is optional and creates a player account as described above.
 - No advertising or tracking cookies.
 - No IP addresses retained by the application (Matomo anonymizes the
   last two octets before any storage).
@@ -329,6 +351,10 @@ authoritative list.
   Contractual Clauses).
 - **Google LLC** (USA) — OAuth identity provider. Receives your
   authorisation choice at sign-in; processed under its own GDPR DPA.
+- **Brevo** (France) — email delivery: sign-in code and subscription messages.
+  Receives your email address and the content of the message.
+- **Mollie B.V.** (Netherlands) — subscription payments. Receives your email
+  address if you subscribe.
 
 WordSparrow itself does not transfer data outside the EU; servers are in
 Germany (Hetzner). Cloudflare runs a global network but maintains

@@ -43,7 +43,6 @@ export function AideScreen() {
         <div className={textCard}>
           <TextSection heading={t('v2.aide.fill.heading')}><p>{t('v2.aide.fill.body')}</p></TextSection>
           <TextSection heading={t('v2.aide.verify.heading')}><p>{t('v2.aide.verify.body')}</p></TextSection>
-          <TextSection heading={t('v2.aide.validation.heading')}><p>{t('v2.aide.validation.body')}</p></TextSection>
         </div>
         <div className={textCard}>
           <TextSection heading={t('v2.aide.keyboard.heading')}>

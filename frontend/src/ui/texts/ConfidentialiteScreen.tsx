@@ -31,6 +31,11 @@ export function ConfidentialiteScreen() {
         {audienceChoice ? <AudienceSwitch choice={audienceChoice} /> : null}
       </TextSection>
 
+      <TextSection heading={t('v2.confidentialite.email.heading')}>
+        <p>{t('v2.confidentialite.email.p1')}</p>
+        <p>{t('v2.confidentialite.email.p2')}</p>
+      </TextSection>
+
       <TextSection heading={t('v2.confidentialite.facturation.heading')}>
         <p>{t('v2.confidentialite.facturation.p1')}</p>
         <p>{t('v2.confidentialite.facturation.p2')}</p>

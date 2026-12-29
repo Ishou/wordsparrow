@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { answerWith, GUEST, signedIn } from './lib/api';
-import { ANSWERS, fillCells, tapCell } from './lib/play';
+import { ANSWERS, fillCells, settled, tapCell } from './lib/play';
 import { fr } from '../src/ui/i18n/messages.fr';
 
 // Solo grid verification (ADR-0099): Vérifier checks filled, not-yet-locked cells — correct ones lock, wrong ones stay editable.
@@ -58,9 +58,34 @@ test('checking a fully right grid wins it', async ({ page }) => {
   await expect(page.getByRole('heading', { name: WIN_HEADING })).toBeVisible();
 });
 
-test('a guest is told why Vérifier does not answer', async ({ page }) => {
+test('a guest signs in from Vérifier and finds the same grid again, letters kept', async ({ page }) => {
   await answerWith(page, GUEST);
-  await gotoPlay(page);
-  await expect(verifyButton(page)).toBeDisabled();
-  await expect(verifyButton(page)).toHaveAccessibleDescription('Connecte-toi pour vérifier ta grille.');
+  await page.setViewportSize({ width: 420, height: 880 });
+  const grid = '/play?date=2026-05-04';
+  await page.goto(grid);
+  await settled(page);
+  await tapCell(slot(page, WORD[0]!));
+  for (const { letter } of WORD) await page.keyboard.press(letter);
+  await expect(verifyButton(page)).toBeEnabled();
+
+  await verifyButton(page).focus();
+  await page.keyboard.press('Enter');
+  const sheet = page.getByRole('dialog', { name: 'Connecte-toi pour vérifier ta grille' });
+  await expect(sheet).toHaveAccessibleDescription(/avec tes lettres/);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(verifyButton(page)).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await expect(sheet.getByRole('link', { name: 'Recevoir un code par e-mail' })).toHaveAttribute('href', `/connexion?returnTo=${encodeURIComponent(grid)}`);
+  const google = await sheet.getByRole('link', { name: 'Continuer avec Google' }).getAttribute('href');
+  const returnTo = new URL(google!).searchParams.get('return_to')!;
+  expect(returnTo).toBe(page.url());
+
+  const back = await page.context().newPage();
+  await answerWith(back, signedIn());
+  await back.goto(returnTo);
+  for (const cell of WORD) await expect(slot(back, cell)).toHaveValue(cell.letter);
+  await verifyButton(back).click();
+  await expect(back.locator('input[aria-readonly="true"]')).toHaveCount(WORD.length);
 });

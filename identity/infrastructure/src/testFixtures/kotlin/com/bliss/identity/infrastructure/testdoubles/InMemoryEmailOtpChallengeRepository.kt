@@ -8,6 +8,7 @@ import java.time.Instant
 
 class InMemoryEmailOtpChallengeRepository : EmailOtpChallengeRepository {
     private val byId = LinkedHashMap<ChallengeId, EmailOtpChallenge>()
+    private val forgotten = mutableSetOf<ChallengeId>()
 
     override suspend fun create(challenge: EmailOtpChallenge) {
         byId[challenge.id] = challenge
@@ -18,7 +19,7 @@ class InMemoryEmailOtpChallengeRepository : EmailOtpChallengeRepository {
         now: Instant,
     ): EmailOtpChallenge? =
         byId.values
-            .filter { it.email == email && !it.isExpired(now) && !it.isConsumed() }
+            .filter { it.isFor(email) && !it.isExpired(now) && !it.isConsumed() }
             .maxByOrNull { it.createdAt }
 
     override suspend fun save(challenge: EmailOtpChallenge) {
@@ -28,7 +29,7 @@ class InMemoryEmailOtpChallengeRepository : EmailOtpChallengeRepository {
     override suspend fun countCreatedSince(
         email: EmailAddress,
         since: Instant,
-    ): Int = byId.values.count { it.email == email && !it.createdAt.isBefore(since) }
+    ): Int = byId.values.count { it.isFor(email) && !it.createdAt.isBefore(since) }
 
     override suspend fun countAllCreatedSince(since: Instant): Int = byId.values.count { !it.createdAt.isBefore(since) }
 
@@ -36,11 +37,17 @@ class InMemoryEmailOtpChallengeRepository : EmailOtpChallengeRepository {
         byId.values.count { !it.accountExisted && !it.createdAt.isBefore(since) }
 
     override suspend fun latestCreatedAt(email: EmailAddress): Instant? =
-        byId.values.filter { it.email == email }.maxOfOrNull { it.createdAt }
+        byId.values.filter { it.isFor(email) }.maxOfOrNull { it.createdAt }
 
-    override suspend fun deleteExpired(now: Instant) {
-        byId.values
-            .filter { it.isExpired(now) }
-            .forEach { byId.remove(it.id) }
+    override suspend fun forget(email: EmailAddress) {
+        forgotten += byId.values.filter { it.email == email }.map { it.id }
     }
+
+    override suspend fun deleteCreatedBefore(limit: Instant): Int {
+        val old = byId.values.filter { it.createdAt.isBefore(limit) }
+        old.forEach { byId.remove(it.id) }
+        return old.size
+    }
+
+    private fun EmailOtpChallenge.isFor(address: EmailAddress) = email == address && id !in forgotten
 }

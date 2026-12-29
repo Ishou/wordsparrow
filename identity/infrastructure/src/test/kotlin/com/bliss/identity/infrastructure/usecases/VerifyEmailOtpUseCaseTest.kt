@@ -334,6 +334,8 @@ class VerifyEmailOtpUseCaseTest {
 
         override suspend fun latestCreatedAt(email: EmailAddress): Instant? = null
 
-        override suspend fun deleteExpired(now: Instant) = Unit
+        override suspend fun forget(email: EmailAddress) = Unit
+
+        override suspend fun deleteCreatedBefore(limit: Instant): Int = 0
     }
 }

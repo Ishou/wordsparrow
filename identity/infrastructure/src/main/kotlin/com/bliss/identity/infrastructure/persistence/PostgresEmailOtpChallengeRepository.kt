@@ -114,11 +114,21 @@ class PostgresEmailOtpChallengeRepository(
             }
         }
 
-    override suspend fun deleteExpired(now: Instant): Unit =
+    override suspend fun forget(email: EmailAddress): Unit =
         withContext(Dispatchers.IO) {
             dataSource.connection.use { conn ->
-                conn.prepareStatement(DELETE_EXPIRED_SQL).use { stmt ->
-                    stmt.setObject(1, now.atUtc())
+                conn.prepareStatement(FORGET_SQL).use { stmt ->
+                    stmt.setString(1, email.value)
+                    stmt.executeUpdate()
+                }
+            }
+        }
+
+    override suspend fun deleteCreatedBefore(limit: Instant): Int =
+        withContext(Dispatchers.IO) {
+            dataSource.connection.use { conn ->
+                conn.prepareStatement(DELETE_CREATED_BEFORE_SQL).use { stmt ->
+                    stmt.setObject(1, limit.atUtc())
                     stmt.executeUpdate()
                 }
             }
@@ -170,7 +180,9 @@ class PostgresEmailOtpChallengeRepository(
                 "WHERE created_at >= ? AND account_existed = false"
         private const val LATEST_CREATED_SQL =
             "SELECT max(created_at) FROM identity_email_otp_challenges WHERE email = ?"
-        private const val DELETE_EXPIRED_SQL =
-            "DELETE FROM identity_email_otp_challenges WHERE expires_at <= ?"
+        private const val FORGET_SQL =
+            "UPDATE identity_email_otp_challenges SET email = '' WHERE email = ?"
+        private const val DELETE_CREATED_BEFORE_SQL =
+            "DELETE FROM identity_email_otp_challenges WHERE created_at < ?"
     }
 }

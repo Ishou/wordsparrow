@@ -17,6 +17,7 @@ import com.bliss.identity.application.usecases.ListProgressChangesUseCase
 import com.bliss.identity.application.usecases.ListProgressUseCase
 import com.bliss.identity.application.usecases.LogoutAllUseCase
 import com.bliss.identity.application.usecases.LogoutUseCase
+import com.bliss.identity.application.usecases.PurgeSignInCodesUseCase
 import com.bliss.identity.application.usecases.PutProgressUseCase
 import com.bliss.identity.application.usecases.RequestEmailOtpUseCase
 import com.bliss.identity.application.usecases.UpdateMeUseCase
@@ -68,6 +69,7 @@ class Wiring private constructor(
     private val _requestEmailOtp: RequestEmailOtpUseCase?,
     private val _verifyEmailOtp: VerifyEmailOtpUseCase?,
     private val _logoutAll: LogoutAllUseCase?,
+    private val _purgeSignInCodes: PurgeSignInCodesUseCase?,
 ) {
     val beginOidcLogin: BeginOidcLoginUseCase get() = require(_beginOidcLogin, "BeginOidcLoginUseCase")
     val completeOidcLogin: CompleteOidcLoginUseCase get() = require(_completeOidcLogin, "CompleteOidcLoginUseCase")
@@ -85,6 +87,7 @@ class Wiring private constructor(
     val requestEmailOtp: RequestEmailOtpUseCase get() = require(_requestEmailOtp, "RequestEmailOtpUseCase")
     val verifyEmailOtp: VerifyEmailOtpUseCase get() = require(_verifyEmailOtp, "VerifyEmailOtpUseCase")
     val logoutAll: LogoutAllUseCase get() = require(_logoutAll, "LogoutAllUseCase")
+    val purgeSignInCodes: PurgeSignInCodesUseCase get() = require(_purgeSignInCodes, "PurgeSignInCodesUseCase")
 
     // Nullable peek accessors so Module.kt can mount only the routes whose use case is wired,
     // letting tests supply a slim Wiring.forTesting(...) for the route under test.
@@ -206,13 +209,13 @@ class Wiring private constructor(
                     completeProviderLink = completeProviderLinkUseCase,
                 )
 
+            val challenges = PostgresEmailOtpChallengeRepository(dataSource)
             // Flag retirement: 2026-10-01
             val emailOtpEnabled = System.getenv("IDENTITY_EMAIL_OTP_ENABLED")?.toBooleanStrictOrNull() == true
             var requestEmailOtp: RequestEmailOtpUseCase? = null
             var verifyEmailOtp: VerifyEmailOtpUseCase? = null
             if (emailOtpEnabled) {
                 val brevo = config.brevo ?: error("IDENTITY_EMAIL_OTP_ENABLED=true requires BREVO_API_KEY")
-                val challenges = PostgresEmailOtpChallengeRepository(dataSource)
                 val hasher = Sha256TokenHasher()
                 val emailSender = BrevoEmailSender(httpClientEngine, brevo)
                 val monthlyCap = System.getenv("IDENTITY_OTP_MONTHLY_CAP")?.toIntOrNull() ?: 4500
@@ -252,7 +255,7 @@ class Wiring private constructor(
                 _logout = LogoutUseCase(sessions, clock),
                 _getMe = GetMeUseCase(users, userProviders, subscriptions),
                 _updateMe = UpdateMeUseCase(users, renamedBroadcaster, clock),
-                _deleteUser = DeleteUserUseCase(users, deletedBroadcaster, clock),
+                _deleteUser = DeleteUserUseCase(users, deletedBroadcaster, challenges, clock),
                 _listProgress = ListProgressUseCase(progress),
                 _listProgressChanges = ListProgressChangesUseCase(progress, clock),
                 _getProgress = GetProgressUseCase(progress),
@@ -262,6 +265,7 @@ class Wiring private constructor(
                 _requestEmailOtp = requestEmailOtp,
                 _verifyEmailOtp = verifyEmailOtp,
                 _logoutAll = LogoutAllUseCase(sessions, clock),
+                _purgeSignInCodes = PurgeSignInCodesUseCase(challenges, clock),
             )
         }
 
@@ -302,6 +306,7 @@ class Wiring private constructor(
                 _requestEmailOtp = requestEmailOtp,
                 _verifyEmailOtp = verifyEmailOtp,
                 _logoutAll = logoutAll,
+                _purgeSignInCodes = null,
             )
     }
 }
