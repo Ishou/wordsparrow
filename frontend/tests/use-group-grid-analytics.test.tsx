@@ -99,3 +99,51 @@ describe('useGroupGridAnalytics', () => {
     expect(page.events()).toEqual([START, FINISH, START, FINISH]);
   });
 });
+
+describe('useGroupGridAnalytics in a race', () => {
+  const RACE_START = ['grid_started:v1', 'gridSize=7x9;mode=race', undefined];
+  const RACE_FINISH = ['grid_finished:v1', 'gridSize=7x9;mode=race', 252];
+  const standing = (playerId: string, rank: number | null, more = {}) => ({ playerId, pseudonym: playerId, seat: 0, percent: 40, rank, finishedAt: rank === null ? null : REMATCH, playing: rank === null, ...more });
+  const race = (state: Lobby['state'], mine: number | null, entries: unknown[] = [], more = {}) => {
+    const { game, ...rest } = lobby(state, entries);
+    return { ...rest, mode: 'RACE', game: { ...game, race: { standings: [standing('friend', state === 'COMPLETED' && mine !== 1 ? 1 : null), standing('me', mine, more)], nextStartAt: null } } } as unknown as Lobby;
+  };
+  const ranks = (of: Lobby) => ({ type: 'raceState', race: of.game!.race }) as unknown as GameEvent;
+
+  it('counts my start, then my own finish only', () => {
+    const page = open(race('IN_PROGRESS', null));
+    page.write();
+    page.receive(ranks(race('COMPLETED', null)));
+    expect(page.events()).toEqual([RACE_START]);
+    page.receive(solved);
+    page.receive(ranks(race('COMPLETED', 2)));
+    page.receive(snapshot(race('COMPLETED', 2, [letterOf(ME)])));
+    expect(page.events()).toEqual([RACE_START, RACE_FINISH]);
+  });
+
+  it('counts one start for a player who goes on from another device', () => {
+    const page = open(race('IN_PROGRESS', null, [letterOf('my-phone' as SessionId)]));
+    page.write();
+    expect(page.events()).toEqual([]);
+    page.receive(solved);
+    page.receive(ranks(race('COMPLETED', 1)));
+    expect(page.events()).toEqual([RACE_FINISH]);
+  });
+
+  it('counts no finish for who gives up, whatever happens to the race then', () => {
+    const page = open(race('IN_PROGRESS', null));
+    page.write();
+    const gaveUp = { gaveUp: true, playing: false };
+    page.receive(ranks(race('IN_PROGRESS', null, [], gaveUp)));
+    page.receive(ranks(race('COMPLETED', null, [], gaveUp)));
+    page.receive(snapshot(race('COMPLETED', null, [letterOf(ME)], gaveUp)));
+    expect(page.events()).toEqual([RACE_START]);
+  });
+
+  it('counts the next race anew', () => {
+    const page = open(race('COMPLETED', 1, [letterOf(ME)]));
+    page.receive(started(REMATCH));
+    page.write();
+    expect(page.events()).toEqual([RACE_START]);
+  });
+});

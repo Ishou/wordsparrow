@@ -23,7 +23,7 @@ describe('countDaysPlayed', () => {
   it('sends the first start of a day, alone or together, and only that one', () => {
     const { analytics, days, all } = visit('2026-12-29');
     trackSoloGridStarted(analytics, grid);
-    trackGroupGridStarted(analytics, grid);
+    trackGroupGridStarted(analytics, grid, 'race');
     expect(days()).toEqual(['days=1']);
     expect(all.map(([, action]) => action)).toEqual(['grid_started:v1', 'day_played:v1', 'grid_started:v1']);
 

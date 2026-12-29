@@ -39,13 +39,14 @@ export function trackSoloGridFinished(analytics: AnalyticsPort, grid: GridSize, 
 }
 
 type Size = Pick<GridSize, 'width' | 'height'>;
+type GroupMode = 'group' | 'race';
 
-export function trackGroupGridStarted(analytics: AnalyticsPort, grid: Size): void {
-  emit(analytics, GRID_STARTED, { gridSize: `${grid.width}x${grid.height}`, mode: 'group' });
+export function trackGroupGridStarted(analytics: AnalyticsPort, grid: Size, mode: GroupMode): void {
+  emit(analytics, GRID_STARTED, { gridSize: `${grid.width}x${grid.height}`, mode });
 }
 
-export function trackGroupGridFinished(analytics: AnalyticsPort, grid: Size, seconds: number): void {
-  emit(analytics, GRID_FINISHED, { gridSize: `${grid.width}x${grid.height}`, mode: 'group' }, seconds);
+export function trackGroupGridFinished(analytics: AnalyticsPort, grid: Size, mode: GroupMode, seconds: number): void {
+  emit(analytics, GRID_FINISHED, { gridSize: `${grid.width}x${grid.height}`, mode }, seconds);
 }
 
 export function trackAuthoredCreated(analytics: AnalyticsPort, grid: Size): void {
