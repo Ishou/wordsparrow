@@ -13,4 +13,6 @@ sealed class VerifyEmailOtpError(
     class Expired : VerifyEmailOtpError("Challenge has expired.")
 
     class Locked : VerifyEmailOtpError("Challenge is locked after too many attempts.")
+
+    class SecondEmailLink : VerifyEmailOtpError("The account already has an email link.")
 }
