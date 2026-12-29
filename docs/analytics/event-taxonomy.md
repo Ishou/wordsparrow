@@ -40,6 +40,9 @@ Examples:
 Phase 4 wires these events. The list is intentionally small; future
 events go through the same naming and review process.
 
+The `game:` and `grid:` rows below are switched off in production: both charts
+empty `MATOMO_URL`, because a server cannot see that a player objects (ADR-0131 §3).
+
 ### `game:` (multiplayer lifecycle, server-emitted)
 
 | Event | When | Properties |
@@ -73,7 +76,7 @@ events go through the same naming and review process.
 `custom` is a grid a subscriber started at their own size (ADR-0128).
 
 Properties are sent as the Matomo event name, `key=value` pairs joined by
-`;`. Multiplayer starts and finishes are the server's `game:` events.
+`;`. Multiplayer starts and finishes are not counted for now.
 Reloading the payment return page repeats `subscribed`, so read it as unique
 visits; the billing database stays the reference for subscriber counts.
 
