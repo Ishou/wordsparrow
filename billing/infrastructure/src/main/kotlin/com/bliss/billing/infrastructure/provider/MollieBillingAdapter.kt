@@ -76,6 +76,8 @@ class MollieBillingAdapter(
                 description = config.descriptionFor(cadence),
                 webhookUrl = config.webhookUrl,
                 metadata = metadataOf(userId, tier, cadence),
+                // Overlapping deliveries and retries of one payment must get the same subscription back.
+                idempotencyKey = payment.id,
             )
         val status =
             checkNotNull(MollieStatusMapping.fromSubscriptionStatus(subscription.status)) {
@@ -141,6 +143,8 @@ class MollieBillingAdapter(
                 description = config.descriptionFor(cadence),
                 webhookUrl = config.webhookUrl,
                 metadata = metadataOf(userId, tier, cadence),
+                // No key: the loser of two concurrent reactivations cancels its own subscription, which a shared key would make the winner's.
+                idempotencyKey = null,
             )
         val status =
             checkNotNull(MollieStatusMapping.fromSubscriptionStatus(subscription.status)) {

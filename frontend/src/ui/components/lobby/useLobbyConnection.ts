@@ -50,6 +50,8 @@ export interface LobbyConnectionArgs {
 export interface LobbyConnection {
   readonly view: LobbyView;
   readonly connectionState: ConnectionState;
+  /** In a grid, what the screen says of the connection itself: a toast would lie over the keys. */
+  readonly connectionNotice: 'lost' | 'restored' | null;
   readonly pseudonymError: string | null;
   readonly joinDenied: string | null;
   readonly joinConfirmed: boolean;
@@ -108,6 +110,8 @@ const isRejoinDenialFrame = (event: GameEvent): boolean =>
   (event.errorType === 'https://bliss.example/errors/wrong-code' ||
     event.errorType === 'https://bliss.example/errors/lobby-full');
 
+const RESTORED_MS = 3_000;
+
 export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
   const {
     lobbyId,
@@ -134,6 +138,12 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
     modalDismissed: false,
   }));
   const [connectionState, setConnectionState] = useState<ConnectionState>('connecting');
+  const [connectionNotice, setConnectionNotice] = useState<LobbyConnection['connectionNotice']>(null);
+  useEffect(() => {
+    if (connectionNotice !== 'restored') return;
+    const timer = setTimeout(() => setConnectionNotice(null), RESTORED_MS);
+    return () => clearTimeout(timer);
+  }, [connectionNotice]);
   // Inline pseudonym-rename error surfaced by the WaitingRoom editor.
   // The server emits an `invalid-pseudonym` error frame when the rename
   // payload fails the `Pseudonym` invariants (over MAX_LENGTH, empty,
@@ -198,6 +208,10 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
   const hasConnectedRef = useRef(false);
   // One toast per LOST transition (ADR-0050 one-shot rule) — the retry loop's reconnecting/connecting churn stays silent.
   const connectionLostRef = useRef(false);
+  const inGridRef = useRef(false);
+  inGridRef.current = view.lobby.state === 'IN_PROGRESS';
+  // The good news comes where the bad one was.
+  const lostInGridRef = useRef(false);
   // Terminal server verdict received — the teardown disconnect must not re-trigger the lost-toast.
   const terminalRef = useRef(false);
 
@@ -318,15 +332,26 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
       if (state === 'connected') {
         if (connectionLostRef.current) {
           connectionLostRef.current = false;
-          // show() replaces the sticky lost-toast (single-slot) and auto-dismisses; Toast owns its own aria-live region.
-          showToast({ text: t('lobby.toast.reconnected'), tone: 'info' });
+          if (lostInGridRef.current) {
+            setConnectionNotice('restored');
+            announce(t('lobby.toast.reconnected'));
+          } else {
+            // show() replaces the sticky lost-toast (single-slot) and auto-dismisses; Toast owns its own aria-live region.
+            showToast({ text: t('lobby.toast.reconnected'), tone: 'info' });
+          }
         }
         hasConnectedRef.current = true;
         return;
       }
       if (!hasConnectedRef.current || connectionLostRef.current) return;
       connectionLostRef.current = true;
-      showToast({ text: t('lobby.toast.connectionLost'), tone: 'info', duration: null });
+      lostInGridRef.current = inGridRef.current;
+      if (inGridRef.current) {
+        setConnectionNotice('lost');
+        announce(t('lobby.toast.connectionLost'));
+      } else {
+        showToast({ text: t('lobby.toast.connectionLost'), tone: 'info', duration: null });
+      }
     });
     // ADR-0027: read the code stash the navigation populated. Read is
     // non-destructive so React StrictMode's mount-unmount-remount
@@ -550,6 +575,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
   return {
     view,
     connectionState,
+    connectionNotice,
     pseudonymError,
     joinDenied,
     joinConfirmed,

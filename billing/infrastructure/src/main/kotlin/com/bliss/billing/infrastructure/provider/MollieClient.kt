@@ -84,7 +84,7 @@ interface MollieClient {
         limit: Int,
     ): MolliePaymentPage
 
-    /** Create the recurring subscription against an existing mandate (first payment must already be paid); [startDate] (YYYY-MM-DD, null = today) defers the first recurring charge to avoid double-billing period one. */
+    /** Create the recurring subscription against an existing mandate (first payment must already be paid); [startDate] (YYYY-MM-DD, null = today) defers the first recurring charge to avoid double-billing period one. Calls sharing an [idempotencyKey] get the same subscription back. */
     suspend fun createSubscription(
         customerId: String,
         mandateId: String,
@@ -95,6 +95,7 @@ interface MollieClient {
         description: String,
         webhookUrl: String,
         metadata: Map<String, String>,
+        idempotencyKey: String?,
     ): MollieSubscription
 
     suspend fun getSubscription(

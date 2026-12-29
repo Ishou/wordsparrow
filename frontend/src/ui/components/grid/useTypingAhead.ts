@@ -4,7 +4,7 @@ import { posKey } from './playLayout';
 import { inputAt } from './useAdvanceOnValidation';
 import type { GridNavigation } from './useGridNavigation';
 
-// Giving up spoils a word that may be right, so a slow connection gets time; the word pulses meanwhile and any command key ends the wait.
+// The answer says whether the next letters correct this word or start another; past this delay, the word is taken as right.
 const MAX_WAIT_MS = 2000;
 // The keys the grid acts on; the others, Shift included, leave the letters waiting.
 const COMMANDS = new Set(['Backspace', 'Delete', 'Tab', 'Enter', 'Escape', ' ', 'Spacebar', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
@@ -19,7 +19,7 @@ interface Options {
   readonly refusedRef: RefObject<NoteRefused>;
 }
 
-/** Holds the letters typed after a completed word until the server answers, then types them where the cursor has gone. */
+/** Holds the letters typed after a completed word until the server answers, then types them where the cursor has gone; without an answer, in the next words. */
 export function useTypingAhead(nav: GridNavigation, { enabled, skipFilled, refusedRef }: Options): GridNavigation {
   const navRef = useRef(nav);
   navRef.current = nav;
@@ -34,9 +34,6 @@ export function useTypingAhead(nav: GridNavigation, { enabled, skipFilled, refus
     wordRef.current = null;
     return heldRef.current.splice(0);
   }, []);
-  const giveUp = useCallback(() => {
-    for (const letter of stopWaiting()) navRef.current.enterLetter(letter);
-  }, [stopWaiting]);
   useEffect(() => () => void stopWaiting(), [stopWaiting]);
   useEffect(() => {
     if (!enabled) stopWaiting();
@@ -62,11 +59,51 @@ export function useTypingAhead(nav: GridNavigation, { enabled, skipFilled, refus
     if (!atEnd && !(before === '' && skipFilled())) return;
     if (!word.every((p) => inputAt(p.row, p.col)?.value)) return;
     wordRef.current = word;
-    if (heldRef.current.length === 0) {
-      window.clearTimeout(timerRef.current);
-      timerRef.current = undefined;
+    window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(goAhead, MAX_WAIT_MS);
+  };
+
+  const goAhead = () => {
+    if (!wordRef.current || isConfirmed()) return;
+    // A dialog or a button may have the focus: moving on would take it back.
+    if (!document.activeElement?.matches('input[data-cell-kind="letter"]')) {
+      timerRef.current = window.setTimeout(goAhead, MAX_WAIT_MS);
+      return;
     }
-    timerRef.current ??= window.setTimeout(() => { if (!isConfirmed()) giveUp(); }, MAX_WAIT_MS);
+    const letters = stopWaiting();
+    goToNextWord();
+    writeOn(letters);
+  };
+
+  /** Leaves this word for the next one with an empty cell; stays when there is none, where a letter can only be a correction. */
+  const goToNextWord = () => {
+    const { inHandNow, allClues, getEntryAt, isCellValidated, goTo } = navRef.current;
+    const inHand = inHandNow();
+    if (!inHand) return;
+    const at = allClues.indexOf(inHand.clue);
+    for (const clue of [...allClues.slice(at + 1), ...allClues.slice(0, at)]) {
+      const empty = clue.cells.find(({ position: { row, col } }) => !isCellValidated(row, col) && getEntryAt(row, col) === '');
+      if (empty) return goTo(empty.position, clue.direction);
+    }
+  };
+
+  const writeOn = (letters: ReadonlyArray<string>) => {
+    for (const letter of letters) {
+      if (wordRef.current) {
+        stopWaiting();
+        goToNextWord();
+      }
+      write(() => navRef.current.enterLetter(letter));
+    }
+  };
+
+  /** Places the waiting letters at once, for a command that comes after them. */
+  const giveUp = () => {
+    const full = wordRef.current !== null;
+    const letters = stopWaiting();
+    if (full && letters.length > 0) goToNextWord();
+    writeOn(letters);
+    stopWaiting();
   };
 
   refusedRef.current = (positions) => {
@@ -114,8 +151,11 @@ export function useTypingAhead(nav: GridNavigation, { enabled, skipFilled, refus
     handleFocus: (event: FocusEvent<HTMLInputElement>) => {
       const { row, col } = event.currentTarget.dataset;
       const at = nav.localCursor?.position;
+      const touched = event.currentTarget;
       if (wordRef.current && !isConfirmed() && (at?.row !== Number(row) || at.col !== Number(col))) giveUp();
-      nav.handleFocus(event);
+      // Writing the waiting letters took the focus away.
+      if (document.activeElement !== touched) touched.focus();
+      else nav.handleFocus(event);
     },
     eraseLetter: byHand(nav.eraseLetter),
     cycleClue: byHand(nav.cycleClue),
@@ -143,7 +183,12 @@ export function useTypingAhead(nav: GridNavigation, { enabled, skipFilled, refus
         cell.value = nav.getEntryAt(Number(cell.dataset.row), Number(cell.dataset.col));
         heldRef.current.push(data);
       } else if (typed) write(() => nav.handleInput(event));
-      else {
+      else if (heldRef.current.length > 0 && inputType.startsWith('delete')) {
+        // The browser has erased this cell, but the last letter typed is among those that wait.
+        cell.value = nav.getEntryAt(Number(cell.dataset.row), Number(cell.dataset.col));
+        giveUp();
+        nav.eraseLetter();
+      } else {
         // The browser has already changed the cell: the held letters must not hide it from the grid.
         const { value } = cell;
         giveUp();

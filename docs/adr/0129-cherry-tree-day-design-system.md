@@ -198,6 +198,8 @@ them and never writes its own.
 - The shapes kept for what is still to come breathe together, five times, then
   keep still. What was waited for fades in at the same place; what was there at
   once, or before its shape could be seen, does not move.
+- What nobody expected comes in under what is already there, never above it, and
+  a list takes no more room than was kept for it until the next visit.
 - A short message rises from the bottom, and goes away faster than it came.
 
 ### 6. The home page is the hub
