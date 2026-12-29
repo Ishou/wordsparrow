@@ -3,17 +3,33 @@ package com.bliss.identity.infrastructure.nats
 import io.nats.client.Connection
 import io.nats.client.api.AckPolicy
 import io.nats.client.api.ConsumerConfiguration
+import io.nats.client.api.ConsumerInfo
 import java.time.Duration
 
-/** Constants + durable provisioning for identity's first inbound consumer (ADR-0080, ADR-0049). */
+/** Durable consumer owned by the listening api (ADR-0049, ADR-0080). */
 object SubscriptionChangedConsumerConfig {
     const val SUBJECT: String = "wordsparrow.user.subscription-changed"
     const val STREAM_NAME: String = "WORDSPARROW_USER_EVENTS"
     const val DURABLE_NAME: String = "identity-api-subscription-changed"
 
-    // Deterministic so addOrUpdateConsumer is idempotent across replicas and helm upgrades.
+    // Fixed, so a listener keeps receiving after the durable is re-created.
     const val DELIVER_SUBJECT: String = "_DELIVER.identity-api.subscription-changed"
 
+    private val RETRY_DELAYS: List<Duration> =
+        listOf(
+            Duration.ofSeconds(10),
+            Duration.ofMinutes(1),
+            Duration.ofMinutes(10),
+            Duration.ofHours(1),
+            Duration.ofHours(6),
+            Duration.ofHours(12),
+        )
+
+    val MAX_DELIVER: Long = RETRY_DELAYS.size + 1L
+
+    fun retryDelay(deliveredCount: Long): Duration = RETRY_DELAYS.getOrElse(deliveredCount.toInt() - 1) { RETRY_DELAYS.first() }
+
+    // No deliver group: NATS accepts one on a live durable but then stops delivering (ADR-0049).
     fun consumerConfiguration(): ConsumerConfiguration =
         ConsumerConfiguration
             .builder()
@@ -21,12 +37,13 @@ object SubscriptionChangedConsumerConfig {
             .filterSubject(SUBJECT)
             .ackPolicy(AckPolicy.Explicit)
             .ackWait(Duration.ofSeconds(30))
-            .maxDeliver(5)
+            .maxDeliver(MAX_DELIVER)
             .deliverSubject(DELIVER_SUBJECT)
             .build()
 
-    /** Create-or-update the durable; idempotent across helm upgrades. Invoked by the chart's bootstrap Job only. */
-    fun bootstrap(nats: Connection) {
-        nats.jetStreamManagement().addOrUpdateConsumer(STREAM_NAME, consumerConfiguration())
-    }
+    /** Creates the durable, or leaves an identical one untouched. */
+    fun ensure(
+        nats: Connection,
+        configuration: ConsumerConfiguration = consumerConfiguration(),
+    ): ConsumerInfo = nats.jetStreamManagement().addOrUpdateConsumer(STREAM_NAME, configuration)
 }

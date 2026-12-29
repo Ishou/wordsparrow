@@ -202,3 +202,11 @@ learn billing exists.
   server-side (ADR-0078); the client only decides *visibility*, and guests are
   routed through sign-in before any checkout. Billing GA promotes the
   capability to all players (see ADR-0079 / identity `capabilitiesFor`).
+
+- **Amended (consumer lifecycle, 2026-12-29):** identity-api creates and
+  re-checks its own `identity-api-subscription-changed` durable, following
+  ADR-0049's 2026-12-29 amendment; the chart's bootstrap Job is retired. One
+  replica listens and the others stand by. The durable keeps its name and has no
+  deliver group, which also applies one user's changes in order. A failed change
+  is retried for about 19 hours; last-write-wins on `changedAt` makes a replay or
+  a late retry harmless. The threat model above is unchanged.

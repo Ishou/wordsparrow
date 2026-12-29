@@ -3,6 +3,8 @@ package com.bliss.identity.infrastructure.nats
 import assertk.assertThat
 import assertk.assertions.containsExactlyInAnyOrder
 import assertk.assertions.isEqualTo
+import assertk.assertions.isNull
+import com.bliss.identity.application.ports.SubscriptionTierRepository
 import com.bliss.identity.application.usecases.ApplySubscriptionChangeUseCase
 import com.bliss.identity.application.usecases.WhoAmIQuery
 import com.bliss.identity.application.usecases.WhoAmIUseCase
@@ -13,6 +15,7 @@ import com.bliss.identity.domain.user.DisplayName
 import com.bliss.identity.domain.user.SubscriptionTier
 import com.bliss.identity.domain.user.User
 import com.bliss.identity.domain.user.UserId
+import com.bliss.identity.domain.user.UserSubscription
 import com.bliss.identity.infrastructure.persistence.InMemorySessionRepository
 import com.bliss.identity.infrastructure.persistence.InMemorySubscriptionTierRepository
 import com.bliss.identity.infrastructure.persistence.InMemoryUserRepository
@@ -20,6 +23,7 @@ import com.bliss.identity.infrastructure.testdoubles.FixedClock
 import io.nats.client.Connection
 import io.nats.client.Nats
 import io.nats.client.Options
+import io.nats.client.api.ConsumerConfiguration
 import io.nats.client.api.RetentionPolicy
 import io.nats.client.api.StorageType
 import io.nats.client.api.StreamConfiguration
@@ -30,6 +34,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.testcontainers.DockerClientFactory
@@ -39,6 +44,7 @@ import org.testcontainers.utility.DockerImageName
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class SubscriptionChangedConsumerTest {
@@ -78,6 +84,11 @@ class SubscriptionChangedConsumerTest {
         )
     }
 
+    @BeforeEach
+    fun emptyStream() {
+        nats.jetStreamManagement().purgeStream(SubscriptionChangedConsumer.STREAM_NAME)
+    }
+
     @AfterAll
     fun stopNats() {
         if (::nats.isInitialized) nats.close()
@@ -113,8 +124,7 @@ class SubscriptionChangedConsumerTest {
             sessions.create(Session(sessionId, userId, now, now, null))
             val apply = ApplySubscriptionChangeUseCase(users, subscriptions)
             val whoAmI = WhoAmIUseCase(users, sessions, FixedClock(now), Duration.ofDays(7), subscriptions)
-            SubscriptionChangedConsumerConfig.bootstrap(nats)
-            val consumer = SubscriptionChangedConsumer(nats, apply, scope, pollWait = Duration.ofMillis(200))
+            val consumer = consumerFor(apply, uniqueDurable())
             consumer.start()
 
             publish("subscriber", "active", now)
@@ -143,4 +153,93 @@ class SubscriptionChangedConsumerTest {
 
             consumer.stop()
         }
+
+    @Test
+    fun `a change published before the durable exists is applied once the consumer starts`() =
+        runBlocking {
+            val subscriptions = InMemorySubscriptionTierRepository()
+            publish("subscriber", "active", now.plusSeconds(120))
+
+            val consumer = consumerFor(applying(subscriptions), uniqueDurable())
+            consumer.start()
+
+            awaitTier(subscriptions, SubscriptionTier.SUBSCRIBER)
+            consumer.stop()
+        }
+
+    @Test
+    fun `a standby replica takes over when the listening one stops`() =
+        runBlocking {
+            val durable = uniqueDurable()
+            val (firstTiers, secondTiers) = List(2) { InMemorySubscriptionTierRepository() }
+            val first = consumerFor(applying(firstTiers), durable)
+            val second = consumerFor(applying(secondTiers), durable)
+            first.start()
+            awaitTrue { isBound(durable) }
+            second.start()
+            delay(1000)
+            publish("subscriber", "active", now.plusSeconds(180))
+            awaitTier(firstTiers, SubscriptionTier.SUBSCRIBER)
+            assertThat(secondTiers.find(userId)).isNull()
+
+            first.stop()
+            publish("subscriber", "active", now.plusSeconds(240))
+            awaitTier(secondTiers, SubscriptionTier.SUBSCRIBER)
+            second.stop()
+        }
+
+    @Test
+    fun `a change that fails to apply is retried`() =
+        runBlocking {
+            val subscriptions = InMemorySubscriptionTierRepository()
+            val failures = AtomicInteger(2)
+            val flaky =
+                object : SubscriptionTierRepository by subscriptions {
+                    override suspend fun upsert(subscription: UserSubscription) {
+                        if (failures.getAndDecrement() > 0) error("database unavailable")
+                        subscriptions.upsert(subscription)
+                    }
+                }
+            publish("subscriber", "active", now.plusSeconds(300))
+            val consumer = consumerFor(applying(flaky), uniqueDurable())
+            consumer.start()
+
+            awaitTier(subscriptions, SubscriptionTier.SUBSCRIBER)
+            consumer.stop()
+        }
+
+    private suspend fun applying(subscriptions: SubscriptionTierRepository): ApplySubscriptionChangeUseCase {
+        val users = InMemoryUserRepository()
+        users.create(User(userId, DisplayName.of("Alice"), now, now))
+        return ApplySubscriptionChangeUseCase(users, subscriptions)
+    }
+
+    private fun consumerFor(
+        apply: ApplySubscriptionChangeUseCase,
+        durable: String,
+    ) = SubscriptionChangedConsumer(
+        nats = nats,
+        applyChange = apply,
+        scope = scope,
+        configuration =
+            ConsumerConfiguration
+                .builder(SubscriptionChangedConsumerConfig.consumerConfiguration())
+                .durable(durable)
+                .deliverSubject("_DELIVER.$durable")
+                .build(),
+        retryDelay = { Duration.ofMillis(50) },
+        bindInterval = Duration.ofMillis(300),
+        pollWait = Duration.ofMillis(200),
+    )
+
+    private fun uniqueDurable(): String = "identity-api-test-${UUID.randomUUID()}"
+
+    private fun isBound(durable: String): Boolean =
+        runCatching { nats.jetStreamManagement().getConsumerInfo(SubscriptionChangedConsumer.STREAM_NAME, durable).isPushBound }
+            .getOrDefault(false)
+
+    private suspend fun awaitTrue(predicate: () -> Boolean) {
+        val deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos()
+        while (!predicate() && System.nanoTime() < deadline) delay(50)
+    }
 }
