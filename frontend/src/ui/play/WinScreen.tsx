@@ -92,7 +92,7 @@ function DailyWin(props: WinScreenProps) {
         </section>
       ) : opening}
       {next !== null ? (
-        <Link to="/play" search={next.today ? {} : { date: next.summary.date }} preload="intent" replace className={cx(button, primary)}>{nextGridLabel(next, todayIso)}</Link>
+        <Link to="/play" search={next.today ? {} : { date: next.summary.date }} preload="intent" replace state={{ goesOn: true }} className={cx(button, primary)}>{nextGridLabel(next, todayIso)}</Link>
       ) : loading ? (
         <button type="button" className={cx(button, primary)} disabled aria-label={t('common.loading')}><Skeleton width={150} height={18} style={{ background: 'color-mix(in srgb, currentColor 45%, transparent)' }} /></button>
       ) : (

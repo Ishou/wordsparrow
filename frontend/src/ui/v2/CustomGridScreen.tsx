@@ -69,7 +69,7 @@ export function CustomGridScreen({ customPuzzles }: { readonly customPuzzles?: C
       forgetCustomGrids(customPuzzles);
       // The grid takes the place of the choices that made it: Back skips them.
       // Someone who went elsewhere meanwhile finds the grid under "À finir".
-      if (!leftRef.current) await navigate({ to: '/play', search: { grille: id }, replace: true });
+      if (!leftRef.current) await navigate({ to: '/play', search: { grille: id }, replace: true, state: { goesOn: true } });
     } catch (e) {
       const kind = e instanceof CustomPuzzleError ? e.kind : 'failed';
       if (kind === 'subscription-required') setSheetOpen(true);
