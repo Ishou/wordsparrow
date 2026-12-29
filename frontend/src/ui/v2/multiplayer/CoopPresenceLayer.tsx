@@ -3,6 +3,7 @@ import type { GameEvent, Unsubscribe } from '@/application/game';
 import { seatOf, type Player, type SessionId } from '@/domain/game';
 import { useRemotePresences } from '@/ui/components/grid/PresenceOverlay';
 import { posKey } from '@/ui/components/grid/playLayout';
+import { useBoardGeometry } from '@/ui/components/grid/useBoardGeometry';
 import { playerInitial, seatColorVars } from '@/ui/lib/playerColor';
 
 const layer = css({ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 2 });
@@ -21,16 +22,13 @@ export interface CoopPresenceLayerProps {
   readonly currentSessionId: SessionId;
   readonly playersBySessionId: ReadonlyMap<SessionId, Player>;
   readonly validatedPositions: ReadonlySet<string>;
-  // Fixed board geometry (px) shared with the LiveCoopScreen board grid.
-  readonly cellSize: number;
-  readonly gap: number;
 }
 
 /** Where the other players are: a ring that goes from cell to cell, in the colour of their seat. */
-export function CoopPresenceLayer({ subscribeToRemotePresence, currentSessionId, playersBySessionId, validatedPositions, cellSize, gap }: CoopPresenceLayerProps) {
+export function CoopPresenceLayer({ subscribeToRemotePresence, currentSessionId, playersBySessionId, validatedPositions }: CoopPresenceLayerProps) {
   const presences = useRemotePresences(subscribeToRemotePresence, currentSessionId);
   const players = [...playersBySessionId.values()];
-  const stride = cellSize + gap;
+  const { cell, stride } = useBoardGeometry();
   return (
     <div className={layer} aria-hidden="true">
       {presences.map(({ sessionId, position: { row, col } }) => {
@@ -38,7 +36,7 @@ export function CoopPresenceLayer({ subscribeToRemotePresence, currentSessionId,
         // A found letter already has the colour of its finder.
         if (!player || validatedPositions.has(posKey(row, col))) return null;
         return (
-          <div key={sessionId} data-cursor="" className={cursor} style={{ ...seatColorVars(seatOf(players, player)), width: cellSize, height: cellSize, transform: `translate(${col * stride}px, ${row * stride}px)` }}>
+          <div key={sessionId} data-cursor="" className={cursor} style={{ ...seatColorVars(seatOf(players, player)), width: cell, height: cell, transform: `translate(${col * stride}px, ${row * stride}px)` }}>
             <span className={badge}>{playerInitial(player.pseudonym)}</span>
           </div>
         );

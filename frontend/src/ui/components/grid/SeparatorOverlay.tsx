@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { css } from 'styled-system/css';
-import { CELL, GAP, STRIDE } from './playLayout';
 import type { Clue } from './useGridNavigation';
+import { useBoardGeometry } from './useBoardGeometry';
 
 const slot = css({
   position: 'absolute',
@@ -16,7 +16,7 @@ const slot = css({
 
 // Gold "trait d'union" chip — miel (secondary) gradient, distinct from the pink clue arrows.
 const chip = css({
-  // The slot is only GAP-wide on one axis; without this the flex item shrinks to it.
+  // The slot is only as wide as the gap on one axis; without this the flex item shrinks to it.
   flexShrink: 0,
   borderRadius: 'full',
   background:
@@ -32,16 +32,17 @@ const CHIP_THICK = 6;
 
 // Visual-only: the "mot composé" a11y cue lives on the clue's DefCell accessible name, not here.
 export const SeparatorOverlay = memo(function SeparatorOverlay({ clues }: { clues: readonly Clue[] }) {
+  const { cell, gap, stride } = useBoardGeometry();
   const marks = clues.flatMap((c) =>
     (c.clue.separators ?? []).flatMap((offset) => {
       const prev = c.cells[offset - 1];
       if (!prev) return [];
       const { row, col } = prev.position;
       const horizontal = c.direction === 'across';
-      const left = horizontal ? col * STRIDE + CELL : col * STRIDE;
-      const top = horizontal ? row * STRIDE : row * STRIDE + CELL;
-      const width = horizontal ? GAP : CELL;
-      const height = horizontal ? CELL : GAP;
+      const left = horizontal ? col * stride + cell : col * stride;
+      const top = horizontal ? row * stride : row * stride + cell;
+      const width = horizontal ? gap : cell;
+      const height = horizontal ? cell : gap;
       return [
         <span
           key={`${row},${col},${c.direction}`}

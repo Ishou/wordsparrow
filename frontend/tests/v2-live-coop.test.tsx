@@ -422,7 +422,7 @@ describe('v2 CoopPresenceLayer', () => {
   function open(validated: ReadonlySet<string> = new Set()) {
     const stream = makeStream();
     const { container } = render(
-      <CoopPresenceLayer subscribeToRemotePresence={stream.subscribe} currentSessionId={selfId} playersBySessionId={playersBySessionId} validatedPositions={validated} cellSize={56} gap={5} />,
+      <CoopPresenceLayer subscribeToRemotePresence={stream.subscribe} currentSessionId={selfId} playersBySessionId={playersBySessionId} validatedPositions={validated} />,
     );
     const go = (sessionId: SessionId, column: number | null) => act(() => stream.dispatch({ type: 'presenceUpdated', sessionId, row: column === null ? null : 0, column, direction: column === null ? null : 'across' } as GameEvent));
     return { go, cursors: () => [...container.querySelectorAll<HTMLElement>('[data-cursor]')] };
@@ -434,7 +434,7 @@ describe('v2 CoopPresenceLayer', () => {
     go(selfId, 2);
     expect(cursors()).toEqual([]);
     go(peerId, 1);
-    expect(cursors().map((c) => [c.textContent, c.style.transform])).toEqual([['A', 'translate(61px, 0px)']]);
+    expect(cursors().map((c) => [c.textContent, c.style.transform])).toEqual([['A', 'translate(58px, 0px)']]);
   });
 
   it('moves the same cursor from cell to cell, so that it can glide', () => {
@@ -443,7 +443,7 @@ describe('v2 CoopPresenceLayer', () => {
     const [cursor] = cursors();
     go(peerId, 2);
     expect(cursors()).toEqual([cursor]);
-    expect(cursor!.style.transform).toBe('translate(122px, 0px)');
+    expect(cursor!.style.transform).toBe('translate(116px, 0px)');
   });
 
   it('leaves with the player, and does not cover a found letter', () => {

@@ -22,6 +22,8 @@ export interface Board {
   readonly rows: number;
   readonly cell: number;
   readonly stride: number;
+  /** Pixels of the screen in one px. */
+  readonly dpr: number;
 }
 
 /** A word and the cell in hand: rows or columns `from` to `to` of a `line`. */
@@ -37,7 +39,8 @@ export interface Word {
 /** How the cell in hand changed: written, erased, or in another word reached by its clue or by a press on the cell. */
 export type Move = 'write' | 'back' | 'choose' | 'tap';
 
-const CLOSE_CELL_PX = 56;
+/** The grid is laid out at the size it is played at. */
+export const CLOSE_SCALE = 1;
 // Under this size the clues can no longer be read.
 const READABLE_CELL_PX = 44;
 // Keeps a cell clear of the faded edge.
@@ -46,11 +49,15 @@ const LONGEST_TAP_MOVE = 2;
 
 export const boardSize = ({ columns, rows, cell, stride }: Board) => ({ width: (columns - 1) * stride + cell, height: (rows - 1) * stride + cell });
 
-export const closeScale = ({ cell }: Board): number => CLOSE_CELL_PX / cell;
+/** The nearest scale that puts the cells a whole number of screen pixels apart, so that every gap is drawn the same. */
+export const crisp = (scale: number, board: Board, round = Math.round): number => Math.max(1, round(scale * board.stride * board.dpr)) / (board.stride * board.dpr);
 
 export function wholeScale(frame: Frame, board: Board): number {
   const { width, height } = boardSize(board);
-  return Math.max(0.05, Math.min((frame.width - 2 * frame.side) / width, (frame.height - frame.top - frame.bottom) / height));
+  const within = (margins: number) => Math.min((frame.width - 2 * frame.side * margins) / width, (frame.height - (frame.top + frame.bottom) * margins) / height);
+  // Rounded up, the grid may take up to half of its margins, no more.
+  const nearest = crisp(within(1), board);
+  return nearest <= within(0.5) ? nearest : crisp(within(1), board, Math.floor);
 }
 
 /** A grid readable as a whole has no close view. */
@@ -85,7 +92,8 @@ function axes({ scale, x, y }: Camera, frame: Frame, board: Board): { readonly x
 
 function hold({ view, length, before, after }: Axis, offset: number): number {
   const room = view - before - after;
-  return length <= room ? before + (room - length) / 2 : Math.min(before, Math.max(view - after - length, offset));
+  // `wholeScale` lets the whole grid into half of its margins; it stays centred there.
+  return length <= view - (before + after) / 2 ? before + (room - length) / 2 : Math.min(before, Math.max(view - after - length, offset));
 }
 
 /** Keeps the grid in its frame: centred when it is smaller, without a gap past its edges when it is larger. */

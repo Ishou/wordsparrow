@@ -23,11 +23,12 @@ import type { Clue, GridNavigation } from './useGridNavigation';
 import { t } from '@/ui/i18n';
 import { GRID_INPUT_GUARDS } from './gridInputGuards';
 import { useTouchPrimary } from '@/ui/components/keyboard/useTouchPrimary';
-import { CELL, GAP, STRIDE, posKey, stacked } from './playLayout';
+import { posKey, stacked } from './playLayout';
 import { PanZoom, type BoardView, type PanZoomHandle } from '@/ui/play/PanZoom';
 import type { Word } from '@/ui/play/camera';
 import { nextCell } from '@/ui/play/clueOnShow';
 import { SeparatorOverlay } from './SeparatorOverlay';
+import { useBoardGeometry } from './useBoardGeometry';
 import { useBoardMotion, type BoardMotion } from './useBoardMotion';
 
 const NONE: ReadonlySet<string> = new Set();
@@ -279,7 +280,9 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
   const touchPrimary = useTouchPrimary();
   const keysId = useId();
 
-  const board = useMemo(() => ({ columns: puzzle.width, rows: puzzle.height, cell: CELL, stride: STRIDE }), [puzzle.width, puzzle.height]);
+  const geometry = useBoardGeometry();
+  const { cell: size, gap } = geometry;
+  const board = useMemo(() => ({ columns: puzzle.width, rows: puzzle.height, ...geometry }), [puzzle.width, puzzle.height, geometry]);
 
   const byPos = useMemo(() => {
     const m = new Map<string, DomainCell>();
@@ -438,7 +441,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     >
       <div ref={boardRef} className={boardWrap} role="group" aria-label={t('grid.aria.label')} aria-describedby={keysId} onClickCapture={onPress}>
         <span id={keysId} className={srOnly}>{t('grid.aria.keys')}</span>
-        <div className={boardGrid} style={{ gridTemplateColumns: `repeat(${puzzle.width}, ${CELL}px)`, gridAutoRows: `${CELL}px`, gap: `${GAP}px` }}>
+        <div className={boardGrid} style={{ gridTemplateColumns: `repeat(${puzzle.width}, ${size}px)`, gridAutoRows: `${size}px`, gap: `${gap}px` }}>
           {Array.from({ length: puzzle.height * puzzle.width }, (_, i) => {
             const row = Math.floor(i / puzzle.width);
             const col = i % puzzle.width;
