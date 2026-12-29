@@ -14,6 +14,7 @@ import type { SoundPlayer } from '@/application/session/SoundPlayer';
 import { StrictMode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
+import { joinArrival } from '@/ui/home/homeMoments';
 import { App } from '@/ui/App';
 import { createAppRouter } from '@/ui/router';
 import {
@@ -422,6 +423,7 @@ enableMocks()
         },
       });
       const repeatEarlyPress = takeEarlyPress(container);
+      joinArrival();
       // At once: a press between the two would reach neither the old page nor the new one.
       flushSync(() => root.render(
         <StrictMode>
