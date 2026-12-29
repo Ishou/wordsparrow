@@ -106,13 +106,13 @@ describe('the cursor after a word is found', () => {
     expect(cursors()).toEqual([]);
   });
 
-  it.each([['x', [0, 5]], ['ArrowRight', [0, 4]], ['ArrowDown', [1, 4]]])('stops on a definition left to find, then goes on with « %s »', (then, [row, col]) => {
+  it.each([['x', [0, 5]], ['ArrowRight', [0, 5]], ['ArrowDown', [1, 4]]])('goes into the next word with an arrow key, then goes on with « %s »', (then, [row, col]) => {
     const { take, lock, clue } = open({ puzzle: TWO_BY_TWO });
     take(0, 1);
     press('A', 'B');
     lock('0,1', '0,2');
     press('ArrowRight');
-    expect(document.querySelector('[data-defcell][data-in-hand]')).toHaveTextContent('à côté');
+    expect(cell(0, 4)).toHaveFocus();
     expect(clue()).toBe('à côté');
     press(then);
     expect(cell(row!, col!)).toHaveFocus();
