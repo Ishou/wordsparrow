@@ -45,3 +45,12 @@ test.each([
   expect(queued().some(([name, value]) => name === 'setReferrerUrl' && value === '')).toBe(cleared);
   vi.restoreAllMocks();
 });
+
+test('what is measured after matomo.js has replaced the queue still reaches it', () => {
+  const tracker = createMatomoTracker({ url: 'https://analytics.example', siteId: '1' });
+  const received: unknown[][] = [];
+  (window as unknown as { _paq: { push(call: unknown[]): void } })._paq = { push: (call) => { received.push(call); } };
+  tracker.trackEvent('frontend', 'grid_started:v1');
+  tracker.trackPageView('/play');
+  expect(received).toEqual([['trackEvent', 'frontend', 'grid_started:v1'], ['setCustomUrl', '/play'], ['trackPageView']]);
+});
