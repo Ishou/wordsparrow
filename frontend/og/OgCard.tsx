@@ -1,5 +1,5 @@
 import { css, cx } from 'styled-system/css';
-import { Cell, DefCell, Lockup, type AnswerDirection, type CellState } from '@/design-system';
+import { Cell, DefCell, Wordmark, type AnswerDirection, type CellState } from '@/design-system';
 import { HomeSkyArt } from '@/ui/home/HomeSkyArt';
 import { SkyBody } from '@/ui/home/SkyBody';
 import { OG_IMAGES, type OgImageName } from '@/ui/seo/ogImages';
@@ -68,7 +68,7 @@ export function OgCard({ name }: { readonly name: OgImageName }) {
         </>
       )}
       <div className={cx(words, square && besideBoard)}>
-        <Lockup tone="sky" iconSize={74} textSize={52} gap={16} />
+        <Wordmark tone="sky" size={58} />
         <h1 className={title}>{heading}</h1>
         {detail ? <p className={line}>{detail}</p> : null}
       </div>

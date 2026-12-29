@@ -2,7 +2,7 @@ import { css } from 'styled-system/css';
 import { Lockup, SparrowMark, Wordmark } from '@/design-system';
 import { t } from '@/ui/i18n';
 
-// App Lockup design screen: sparrow-tile mark + bichrome wordmark, horizontal / vertical.
+// App Lockup design screen: bird mark + bichrome wordmark, horizontal / vertical.
 
 const page = css({ minHeight: '100vh', bg: '#E7E3D7', padding: '52px 28px 90px', fontFamily: 'wsUi', color: 'ws.jadeInk' });
 const inner = css({ maxWidth: '1120px', marginInline: 'auto' });
