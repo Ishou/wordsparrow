@@ -745,7 +745,7 @@ export const fr = {
   'v2.confidentialite.email.p2': "Nos e-mails sont envoyés par notre prestataire, Brevo, à qui ton adresse est transmise pour cela.",
   'v2.confidentialite.facturation.heading': "Facturation et paiement",
   'v2.confidentialite.facturation.p1': "Si tu prends un abonnement, ton adresse e-mail sert aussi à la facturation et à t’envoyer la confirmation de ton contrat, tes reçus, la confirmation d’une résiliation et les informations légales liées à ton abonnement (avis avant reconduction, changement de tarif).",
-  'v2.confidentialite.facturation.p2': "Pour gérer l’abonnement et les paiements, cette adresse est transmise à notre prestataire de paiement, Mollie. Jointe à ton abonnement, elle est conservée pendant la durée légale de conservation des documents comptables. Elle n’est jamais utilisée à des fins commerciales ni de prospection.",
+  'v2.confidentialite.facturation.p2': "Pour gérer l’abonnement et les paiements, cette adresse est transmise à notre prestataire de paiement, Mollie. Jointe à ton abonnement, elle est gardée dix ans, même si tu supprimes ton compte, pour retrouver une facture ou répondre à un litige ou à un contrôle. Elle n’est jamais utilisée à des fins commerciales ni de prospection.",
   'v2.confidentialite.droits.heading': "Tes droits",
   'v2.confidentialite.droits.pre': "Accès, rectification, suppression, opposition, portabilité, limitation — c’est toi qui décides. Le responsable de traitement est ",
   'v2.confidentialite.droits.mid': " (voir les mentions légales). Pour exercer tes droits, écris à ",

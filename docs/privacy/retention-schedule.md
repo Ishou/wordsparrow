@@ -13,10 +13,13 @@
 | `puzzle_hint_usage` rows | Postgres (CNPG) | **90 days from `updated_at`** | k8s CronJob (Phase 7), nightly `DELETE WHERE updated_at < now() - interval '90 days'` |
 | Account email address (`identity_users.email`) | Postgres (CNPG, identity) | While the account exists | Removed with the account row (ADR-0082) |
 | Sign-in code request (`identity_email_otp_challenges`) | Postgres (CNPG, identity) | 31 days from its creation; the address is blanked at once when the account is deleted | identity-api, at start and once a day (ADR-0093) |
-| Email address of a subscription (`billing_checkout_consents.email`) | Postgres (CNPG, billing) | Statutory retention period of accounting records | Kept with the consent record (ADR-0094 §1) |
 | Lobby row (`lobbies`) | Postgres (CNPG, `game-api` schema) | WAITING: 30 min idle; IN_PROGRESS: never evicted; COMPLETED: 7 days | k8s CronJob (ADR-0055 §c), nightly sweep |
 | Lobby membership row (`lobby_players`) | Postgres | Lifetime of the parent lobby (`ON DELETE CASCADE`) | Inherits lobby retention |
 | Cell entry row (`lobby_cell_entries`) | Postgres | Lifetime of the parent lobby; `written_by_session_id` is NULLed on RGPD erasure (letter retained for puzzle coherence, attribution dropped) | Inherits lobby retention; ADR-0055 three-rule cascade for erasure |
+| Checkout consent and email address of a subscriber (`billing_checkout_consents`) | Postgres (CNPG, billing) | **10 years**, even after the account is deleted, as invoicing evidence and for nothing else | **None yet**: no job deletes these rows (ADR-0082, 2026-12-29 amendment) |
+| Checkout consent and email address when the checkout was never paid (`billing_checkout_consents`) | Postgres (CNPG, billing) | No period set; not covered by the invoicing period | **None yet** (ADR-0082, 2026-12-29 amendment) |
+| Subscription emails sent, renewal notices, provider customer reference (`billing_outbound_emails`, `billing_renewal_notices`, `billing_customers`) | Postgres (CNPG, billing) | **10 years** for a subscriber, on the same basis; no email address in these tables | **None yet** |
+| Subscription state (`billing_subscriptions`) | Postgres (CNPG, billing) | While the account exists | Deleted when the account is, once the payment provider has confirmed the cancellation (ADR-0078) |
 | Days a grid was started (`wordsparrow.audience.days`) | Browser `localStorage` | **14 days**, dates only | Older dates are dropped when the site opens and at each start; erased by "Erase my data", by the audience switch and by Do Not Track (ADR-0131 §4) |
 | Objection to the audience measurement (`wordsparrow.audience`) | Browser `localStorage` | Until the player turns the measurement back on or clears browser storage | User-controlled; written only when it is off (ADR-0131 §2) |
 | Matomo visit + event data | MariaDB (k3s, dedicated to Matomo) | **13 months** | Matomo admin UI: Privacy → Anonymize previous logs |
@@ -68,6 +71,13 @@ failure surfaces "Veuillez réessayer"):
 Aggregate Matomo data (e.g. "10 grids solved on 2026-05-08") remains
 because it cannot be attributed to an individual visitor; this is
 disclosed in the privacy notice.
+
+### Account deletion and subscriptions
+
+Deleting an account does not delete the billing evidence of a player who
+subscribed. It is kept ten years to answer a request for an invoice, a dispute
+or an inspection, and is used for nothing else. The legal reading is recorded in
+ADR-0082 (2026-12-29 amendment) and awaits the accountant's confirmation.
 
 ### IP addresses
 

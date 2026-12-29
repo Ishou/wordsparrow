@@ -173,3 +173,59 @@ accountant validation.
 ADR-0045's Status is set to `Superseded by ADR-0082`; its body is left
 intact as the historical record of the minimization stance and why it was
 load-bearing.
+
+## Amendment 2026-12-29: billing keeps the subscriber's address as invoicing evidence
+
+> Legal reading by the project, not by a lawyer: to be confirmed by the
+> accountant.
+
+### Context
+This ADR said that billing stores no email and that our copy is deletable on
+erasure. ADR-0094 then let billing keep consent records and send its own legal
+emails, and the address given at checkout is stored with the consent. Deleting
+an account erases the address held by `identity` and the row in
+`billing_subscriptions`. It does not touch the other billing tables:
+
+| Table | What stays after the account is deleted |
+| --- | --- |
+| `billing_checkout_consents` | user id, address, accepted terms and their version, dates |
+| `billing_outbound_emails` | user id, subject and text of each legal email, status, dates; no recipient address |
+| `billing_renewal_notices` | user id, provider reference, end of period, date sent |
+| `billing_customers` | user id and provider customer reference |
+
+A customer may ask for an invoice after leaving (ADR-0094 §5). Without the
+address, nothing links that request to a payment.
+
+The CNIL gives billing data as its example of intermediate archiving: they are
+kept ten years under the Code de commerce, "même si la personne concernée n'est
+plus cliente"
+([durées de conservation](https://www.cnil.fr/fr/les-durees-de-conservation-des-donnees)).
+
+### Decision
+- **For a player who subscribed, billing keeps these records for ten years**,
+  account deleted or not, as evidence of the contract and of its invoicing.
+- **They serve nothing else once the account is deleted**: answer a request for
+  an invoice, a dispute or an inspection, and finish sending a legal email
+  already due under that contract. No marketing, no statistics, no attempt to
+  find the player again.
+- **A checkout that was never paid is not covered.** It has no invoice, so this
+  basis does not justify keeping its address.
+- The address held by `identity` is still erased with the account.
+
+### What the code does today
+- Nothing deletes these rows after ten years. The first ones reach that age in
+  2036; the deletion must exist before then.
+- They sit in the same database as live subscriptions, without the separate,
+  restricted access that intermediate archiving calls for.
+- A checkout started and never paid also leaves its address in
+  `billing_checkout_consents`, and nothing removes it.
+
+### Consequences
+- The sentences "billing stores no email" and "our copy is deletable on erasure"
+  no longer hold for `billing_checkout_consents`.
+- The privacy notice must say that a subscriber's address outlives the account.
+- ADR-0094 §6 still holds for accounting documents: the invoices themselves are
+  kept by the merchant's bookkeeping, and billing builds no archive a customer can
+  open. What billing keeps is the evidence needed to link a request to one of
+  those invoices. Keeping that evidence for ten years is a decision of this
+  amendment, not of §6.
