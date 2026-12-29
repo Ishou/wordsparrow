@@ -4,6 +4,7 @@ import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.contains
 import assertk.assertions.hasSize
+import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isNotNull
 import assertk.assertions.isNull
@@ -12,12 +13,16 @@ import com.bliss.identity.application.ports.UserDeletedBroadcaster
 import com.bliss.identity.application.usecases.DeleteUserCommand
 import com.bliss.identity.application.usecases.DeleteUserError
 import com.bliss.identity.application.usecases.DeleteUserUseCase
+import com.bliss.identity.domain.auth.ChallengeId
+import com.bliss.identity.domain.auth.EmailOtpChallenge
 import com.bliss.identity.domain.user.DisplayName
+import com.bliss.identity.domain.user.EmailAddress
 import com.bliss.identity.domain.user.User
 import com.bliss.identity.domain.user.UserId
 import com.bliss.identity.infrastructure.events.InMemoryUserDeletedBroadcaster
 import com.bliss.identity.infrastructure.persistence.InMemoryUserRepository
 import com.bliss.identity.infrastructure.testdoubles.FixedClock
+import com.bliss.identity.infrastructure.testdoubles.InMemoryEmailOtpChallengeRepository
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import java.time.Instant
@@ -26,6 +31,7 @@ import java.util.UUID
 class DeleteUserUseCaseTest {
     private val now: Instant = Instant.parse("2026-05-17T12:00:00Z")
     private val userId = UserId(UUID.randomUUID())
+    private val signInCodes = InMemoryEmailOtpChallengeRepository()
 
     @Test
     fun `unknown user throws UserNotFound`() =
@@ -34,6 +40,7 @@ class DeleteUserUseCaseTest {
                 DeleteUserUseCase(
                     users = InMemoryUserRepository(),
                     broadcaster = InMemoryUserDeletedBroadcaster(),
+                    signInCodes = signInCodes,
                     clock = FixedClock(now),
                 )
             assertFailure { sut.execute(DeleteUserCommand(userId)) }
@@ -46,10 +53,33 @@ class DeleteUserUseCaseTest {
             val users = InMemoryUserRepository()
             users.create(User(userId, DisplayName.of("Alice"), now, now))
             val broadcaster = InMemoryUserDeletedBroadcaster()
-            val sut = DeleteUserUseCase(users = users, broadcaster = broadcaster, clock = FixedClock(now))
+            val sut = DeleteUserUseCase(users = users, broadcaster = broadcaster, signInCodes = signInCodes, clock = FixedClock(now))
             sut.execute(DeleteUserCommand(userId))
             assertThat(broadcaster.captured()).hasSize(1)
             assertThat(broadcaster.captured()).contains(userId to now)
+            assertThat(users.findById(userId)).isNull()
+        }
+
+    @Test
+    fun `the sign-in codes of the account lose its address`() =
+        runTest {
+            val users = InMemoryUserRepository()
+            users.create(User(userId, DisplayName.of("Alice"), now, now, email = "Alice@example.com"))
+            val alice = EmailAddress.of("alice@example.com")
+            signInCodes.create(
+                EmailOtpChallenge(ChallengeId(UUID.randomUUID()), alice, "code", "binding", 0, false, now, now.plusSeconds(600), null),
+            )
+            DeleteUserUseCase(users, InMemoryUserDeletedBroadcaster(), signInCodes, FixedClock(now)).execute(DeleteUserCommand(userId))
+            assertThat(signInCodes.countCreatedSince(alice, now)).isEqualTo(0)
+            assertThat(signInCodes.countAllCreatedSince(now)).isEqualTo(1)
+        }
+
+    @Test
+    fun `an address our format refuses does not block the deletion`() =
+        runTest {
+            val users = InMemoryUserRepository()
+            users.create(User(userId, DisplayName.of("Alice"), now, now, email = "not an address"))
+            DeleteUserUseCase(users, InMemoryUserDeletedBroadcaster(), signInCodes, FixedClock(now)).execute(DeleteUserCommand(userId))
             assertThat(users.findById(userId)).isNull()
         }
 
@@ -66,7 +96,7 @@ class DeleteUserUseCaseTest {
                         deletedAt: Instant,
                     ): Unit = throw downstreamError
                 }
-            val sut = DeleteUserUseCase(users = users, broadcaster = flakyBroadcaster, clock = FixedClock(now))
+            val sut = DeleteUserUseCase(users = users, broadcaster = flakyBroadcaster, signInCodes = signInCodes, clock = FixedClock(now))
             val failure = assertFailure { sut.execute(DeleteUserCommand(userId)) }
             failure.isInstanceOf(DeleteUserError.BroadcastFailed::class)
             failure.given { thrown ->
@@ -87,7 +117,8 @@ class DeleteUserUseCaseTest {
                         deletedAt: Instant,
                     ): Unit = throw kotlin.coroutines.cancellation.CancellationException("cancelled")
                 }
-            val sut = DeleteUserUseCase(users = users, broadcaster = cancellingBroadcaster, clock = FixedClock(now))
+            val sut =
+                DeleteUserUseCase(users = users, broadcaster = cancellingBroadcaster, signInCodes = signInCodes, clock = FixedClock(now))
             assertFailure { sut.execute(DeleteUserCommand(userId)) }
                 .isInstanceOf(kotlin.coroutines.cancellation.CancellationException::class)
             assertThat(users.findById(userId)).isNotNull()
