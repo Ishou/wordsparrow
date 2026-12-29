@@ -60,11 +60,22 @@ class InMemoryAuthoredPuzzleRepository : AuthoredPuzzleRepository {
     override fun erase(
         puzzleId: UUID,
         now: Instant,
-        ownerId: UUID?,
+        ownerId: UUID,
+    ): Boolean = eraseIf(puzzleId) { it.ownerId == ownerId }
+
+    override fun remove(
+        puzzleId: UUID,
+        now: Instant,
+    ): Boolean = eraseIf(puzzleId) { true }
+
+    // The time of erasure is not kept here: nothing reads it back.
+    private fun eraseIf(
+        puzzleId: UUID,
+        allowed: (Row) -> Boolean,
     ): Boolean {
         var erased = false
         rows.computeIfPresent(puzzleId) { _, row ->
-            erased = row.puzzle != null && (ownerId == null || row.ownerId == ownerId)
+            erased = row.puzzle != null && allowed(row)
             if (erased) row.copy(puzzle = null) else row
         }
         return erased

@@ -83,12 +83,12 @@ abstract class AuthoredPuzzleRepositoryContract {
     }
 
     @Test
-    fun `only the owner erases, unless no owner is asked for`() {
+    fun `only the owner erases, and the maintainer removes any`() {
         val puzzle = create()
 
         assertThat(repository.erase(puzzle.puzzleId, DAY, UUID.randomUUID())).isFalse()
         assertUntouched(puzzle)
-        assertThat(repository.erase(puzzle.puzzleId, DAY)).isTrue()
+        assertThat(repository.remove(puzzle.puzzleId, DAY)).isTrue()
     }
 
     @Test
@@ -102,7 +102,7 @@ abstract class AuthoredPuzzleRepositoryContract {
     @Test
     fun `account deletion leaves nothing, erased grids included`() {
         val live = create().puzzleId
-        val erased = create().puzzleId.also { repository.erase(it, DAY) }
+        val erased = create().puzzleId.also { repository.erase(it, DAY, owner) }
         val other = create(ownerId = UUID.randomUUID())
 
         assertThat(repository.deleteByOwner(owner)).isEqualTo(2)

@@ -29,11 +29,17 @@ interface AuthoredPuzzleRepository {
         since: Instant,
     ): Int
 
-    /** Drops every text of the grid and keeps its id; false when there is no such grid, or not one of [ownerId]. */
+    /** The author erases: every text of the grid goes, its id and [now], the time of erasure, stay; false when it is not a grid of [ownerId]. */
     fun erase(
         puzzleId: UUID,
         now: Instant,
-        ownerId: UUID? = null,
+        ownerId: UUID,
+    ): Boolean
+
+    /** The maintainer removes, whoever the owner is; otherwise the same as [erase]. */
+    fun remove(
+        puzzleId: UUID,
+        now: Instant,
     ): Boolean
 
     /** Account deletion (ADR-0132 §6): nothing is left, not even the ids; returns how many rows went. */
