@@ -1,0 +1,75 @@
+{
+  "alert": "BlissAuthoredPuzzleReported",
+  "alertType": "LOGS_BASED_ALERT",
+  "description": "A reader reported a grid made from a player's own words (ADR-0132). The maintainer reads it, then removes it or dismisses its reports.",
+  "ruleType": "threshold_rule",
+  "version": "v5",
+  "schemaVersion": "v2alpha1",
+  "condition": {
+    "compositeQuery": {
+      "queryType": "builder",
+      "panelType": "graph",
+      "queries": [
+        {
+          "type": "builder_query",
+          "spec": {
+            "name": "A",
+            "stepInterval": 0,
+            "signal": "logs",
+            "source": "",
+            "aggregations": [
+              {
+                "expression": "count()"
+              }
+            ],
+            "filter": {
+              "expression": "service.name = 'grid-api' AND body LIKE '%event=authored_puzzle_reported%'"
+            },
+            "having": {
+              "expression": ""
+            }
+          }
+        }
+      ]
+    },
+    "selectedQueryName": "A",
+    "thresholds": {
+      "kind": "basic",
+      "spec": [
+        {
+          "name": "warning",
+          "op": "above",
+          "matchType": "in_total",
+          "target": 0,
+          "channels": [
+            "alerts@wordsparrow.io"
+          ]
+        }
+      ]
+    }
+  },
+  "evaluation": {
+    "kind": "rolling",
+    "spec": {
+      "evalWindow": "1h",
+      "frequency": "5m"
+    }
+  },
+  "labels": {
+    "severity": "warning",
+    "component": "grid"
+  },
+  "annotations": {
+    "summary": "A grid made by a player was reported",
+    "description": "Search the logs for authored_puzzle_reported: the line names the grid and the reason, never its text. GET /v1/moderation/puzzles lists the reported grids; read one, then DELETE it or DELETE its reports. Reports wait there until dealt with, so a missed e-mail loses nothing."
+  },
+  "notificationSettings": {
+    "renotify": {
+      "enabled": true,
+      "interval": "24h",
+      "alertStates": [
+        "firing"
+      ]
+    }
+  }
+}
