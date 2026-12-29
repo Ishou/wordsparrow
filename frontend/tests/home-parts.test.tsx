@@ -67,25 +67,26 @@ describe('StartedGridCard', () => {
 });
 
 describe('ModeCards', () => {
-  it('opens the ways to play together, joins a game, and leads to a custom grid', async () => {
+  it('leads to the ways to play together, alone, and to write a grid', async () => {
     const onTogether = vi.fn();
-    const { container } = await show(<ModeCards multiplayer={{ onTogether, joinTo: '/' }} />);
-    fireEvent.click(screen.getByRole('button', { name: /À plusieurs/ }));
+    const { container } = await show(<ModeCards onTogether={onTogether} />);
+    fireEvent.click(screen.getByRole('button', { name: /Joue à plusieurs/ }));
     expect(onTogether).toHaveBeenCalledOnce();
-    expect(screen.getByRole('link', { name: /Rejoindre/ })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Sur mesure/ })).toHaveAttribute('href', '/sur-mesure');
-    expect(screen.getByRole('link', { name: /Crée ta grille/ })).toHaveAttribute('href', '/creer');
+    expect(screen.getByRole('link', { name: /Joue à l’infini/ })).toHaveAttribute('href', '/sur-mesure');
+    expect(screen.getByRole('link', { name: /Compose ta grille/ })).toHaveAttribute('href', '/creer');
+    const names = [...container.querySelectorAll('a, button')].map((card) => card.textContent);
+    expect(names).toEqual([/^Joue à plusieurs/, /^Joue à l’infini/, /^Compose ta grille/].map((name) => expect.stringMatching(name)));
     await expectAxeClean(container);
   });
 
   it('opens the offer when custom grids are kept for subscribers', async () => {
     const onCustomLocked = vi.fn();
     await show(<ModeCards onCustomLocked={onCustomLocked} />);
-    fireEvent.click(screen.getByRole('button', { name: /Sur mesure.*réservé aux abonnés/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Joue à l’infini.*réservé aux abonnés/ }));
     expect(onCustomLocked).toHaveBeenCalledOnce();
     // Its page shows a made grid, and the way to the offer.
-    expect(screen.getByRole('link', { name: /Crée ta grille.*réservé aux abonnés/ })).toHaveAttribute('href', '/creer');
-    expect(screen.queryByRole('button', { name: /À plusieurs/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /Compose ta grille.*réservé aux abonnés/ })).toHaveAttribute('href', '/creer');
+    expect(screen.queryByRole('button', { name: /Joue à plusieurs/ })).toBeNull();
   });
 });
 

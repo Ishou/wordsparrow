@@ -77,7 +77,7 @@ describe('a session that changes while someone writes', () => {
   const session = async (next: () => Promise<unknown>, api: Parameters<typeof open>[1] = {}) => {
     const whoami = vi.fn().mockResolvedValueOnce(SUBSCRIBER).mockImplementation(next);
     const router = await open('/creer', api, whoami, 'Camille');
-    await page('Crée ta grille');
+    await page('Compose ta grille');
     return { router, whoami };
   };
 
@@ -146,7 +146,7 @@ describe('leaving the page while the grid is made', () => {
     await finish();
     expect(router.state.location.pathname).toBe('/mes-grilles');
     await back();
-    await page('Crée ta grille');
+    await page('Compose ta grille');
     expect(screen.queryByRole('button', { name: /^Enlever/ })).toBeNull();
   });
 
@@ -157,7 +157,7 @@ describe('leaving the page while the grid is made', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Beaucoup de grilles');
     await act(() => router.navigate({ to: '/mes-grilles' }));
     await back();
-    await page('Crée ta grille');
+    await page('Compose ta grille');
     expect(screen.queryByRole('alert')).toBeNull();
     expect(kept()).toHaveLength(5);
   });

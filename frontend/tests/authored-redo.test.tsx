@@ -25,7 +25,7 @@ it.each([['there is no draft', undefined], ['it is empty', { entries: [], open: 
 
 it('asks before it replaces the words of another grid', async () => {
   const leaves = await redo({ entries: [LEA], open: { word: 'Ju', clue: '' } });
-  expect(await screen.findByRole('alertdialog', { name: 'Remplacer tes mots en cours ?' })).toHaveTextContent('Dans « Crée ta grille », il y a déjà 2 mots : ils seront remplacés.');
+  expect(await screen.findByRole('alertdialog', { name: 'Remplacer tes mots en cours ?' })).toHaveTextContent('Dans « Compose ta grille », il y a déjà 2 mots : ils seront remplacés.');
   expect(kept()?.entries).toEqual([LEA]);
   await press('Remplacer');
   await leaves();
@@ -35,7 +35,7 @@ it('asks before it replaces the words of another grid', async () => {
 it('goes back to the words being written, even a single one just started', async () => {
   const started = { entries: [], open: { word: 'Ju', clue: '' } };
   const leaves = await redo(started);
-  expect(await screen.findByRole('alertdialog')).toHaveTextContent('Dans « Crée ta grille », il y a déjà un mot : il sera remplacé.');
+  expect(await screen.findByRole('alertdialog')).toHaveTextContent('Dans « Compose ta grille », il y a déjà un mot : il sera remplacé.');
   await press('Garder mes mots en cours');
   await leaves();
   expect(kept()).toEqual(started);

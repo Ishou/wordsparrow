@@ -331,7 +331,6 @@ export default defineConfig({
           focus: { value: { base: '#1F3550', _dark: '#F2CF6E' } },
           // One colour per mode, white icon on top, the same day and night.
           modeMulti: { value: { base: '#665688', _dark: '#665688' } },
-          modeJoin: { value: { base: '#2B6793', _dark: '#2B6793' } },
           modeCustom: { value: { base: '#35705A', _dark: '#35705A' } },
           // One colour per seat of a multiplayer game, the same day and night.
           seat0: { value: '#A5CB7C' },
