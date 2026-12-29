@@ -73,6 +73,9 @@ author ends the same way.
 Blocklist and clue corrections, their previews and the listing of clues skip
 them. Authors' words and clues never reach the corpus, a training set or a log.
 
+**Amendment 2026-12-29.** They are stored in a table of their own, so no
+maintenance query on `puzzles` can meet them; only the read by id joins the two.
+
 ### 6. Erasure
 
 Deleting the account erases its grids, like the custom grids of ADR-0128 §4: the
