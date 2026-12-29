@@ -219,11 +219,12 @@ fun Application.module() {
         )
     blissDb.start()
     val pgDataSource = blissDb.dataSource()
+    val inMemorySecrets = InMemorySessionSecretRepository()
     val lobbyRepository: LobbyRepository =
         if (pgDataSource != null) {
             PostgresLobbyRepository(pgDataSource)
         } else {
-            InMemoryLobbyRepository()
+            InMemoryLobbyRepository(inMemorySecrets)
         }
     val lobbyWriteCoordinator: LobbyWriteCoordinator =
         if (pgDataSource != null) {
@@ -232,7 +233,7 @@ fun Application.module() {
             InMemoryLobbyWriteCoordinator()
         }
     val sessionSecretRepository: SessionSecretRepository =
-        if (pgDataSource != null) PostgresSessionSecretRepository(pgDataSource) else InMemorySessionSecretRepository()
+        if (pgDataSource != null) PostgresSessionSecretRepository(pgDataSource) else inMemorySecrets
     val sessionSecrets = SessionSecrets(sessionSecretRepository)
     moduleLog.info(
         "game-api LobbyRepository backend: {}",

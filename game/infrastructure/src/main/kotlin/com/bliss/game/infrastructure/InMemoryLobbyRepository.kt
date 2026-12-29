@@ -14,6 +14,7 @@ import com.bliss.game.domain.Race
 import com.bliss.game.domain.RaceGrid
 import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
+import com.bliss.game.domain.accountDeleted
 import com.bliss.game.domain.signedIn
 import com.bliss.game.domain.signedOut
 import java.sql.Connection
@@ -23,8 +24,9 @@ import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
 // In-memory adapter; state is lost on restart — acceptable until the Postgres adapter lands.
-class InMemoryLobbyRepository :
-    LobbyRepository,
+class InMemoryLobbyRepository(
+    private val secrets: InMemorySessionSecretRepository = InMemorySessionSecretRepository(),
+) : LobbyRepository,
     RaceRepository {
     private val store: ConcurrentHashMap<LobbyId, Lobby> = ConcurrentHashMap()
     private val locks: ConcurrentHashMap<LobbyId, ReentrantLock> = ConcurrentHashMap()
@@ -155,6 +157,9 @@ class InMemoryLobbyRepository :
         var vacatedLobbies = 0
         var removedPlayerships = 0
         var anonymisedEntries = 0
+        changeGrids { grid ->
+            grid.takeUnless { it.player.sessionId == sessionId && (it.player.userId == null || it.player.userId == userId) }
+        }
         val targets = store.values.filter { it.seatHeldBy(sessionId, userId) != null }.map { it.id }
         for (id in targets) {
             lockFor(id).withLock {
@@ -215,20 +220,20 @@ class InMemoryLobbyRepository :
         anonSessionId: SessionId,
         userId: UserId,
         newPseudonym: Pseudonym,
-    ): Set<LobbyId> = moveSeats { it.signedIn(anonSessionId, userId, newPseudonym) }
+    ): Set<LobbyId> = moveSeats({ it.signedIn(anonSessionId, userId, newPseudonym) }) { it.signedIn(anonSessionId, userId, newPseudonym) }
 
     override suspend fun unbindUserSeats(
         conn: Connection,
         userId: UserId,
         anonPseudonym: Pseudonym,
-    ): Set<LobbyId> = moveSeats { it.signedOut(userId, anonPseudonym) }
+    ): Set<LobbyId> = moveSeats({ it.signedOut(userId, anonPseudonym, secrets::knows) }) { it.signedOut(userId, anonPseudonym) }
 
     // ADR-0049 user.deleted: the seat stays, under a replacement name and without the account.
     override suspend fun anonymizeUserSeats(
         conn: Connection,
         userId: UserId,
         replacementPseudonym: Pseudonym,
-    ): Set<LobbyId> = moveSeats { it.signedOut(userId, replacementPseudonym) }
+    ): Set<LobbyId> = moveSeats({ it.accountDeleted(userId, replacementPseudonym) }) { it.signedOut(userId, replacementPseudonym) }
 
     // ADR-0049 user.renamed: refresh pseudonym only; no-op rows do not count as touched.
     override suspend fun refreshUserPseudonym(
@@ -257,15 +262,36 @@ class InMemoryLobbyRepository :
                 touched += id
             }
         }
-        return touched
+        return touched +
+            changeGrids { grid ->
+                if (grid.player.userId == userId) grid.copy(player = grid.player.copy(pseudonym = newPseudonym)) else grid
+            }
     }
 
-    private fun moveSeats(move: (Lobby) -> Lobby?): Set<LobbyId> =
+    // Every race, whether or not the player still has a seat there.
+    private fun changeGrids(change: (RaceGrid) -> RaceGrid?): Set<LobbyId> =
+        raceGrids.keys
+            .filter { id ->
+                lockFor(id).withLock {
+                    val before = raceGrids[id].orEmpty()
+                    val after = before.values.mapNotNull(change).associateBy { it.player.playerId }
+                    if (after != before) raceGrids[id] = after
+                    after != before
+                }
+            }.toSet()
+
+    private fun moveSeats(
+        moveRace: (Race) -> Race?,
+        move: (Lobby) -> Lobby?,
+    ): Set<LobbyId> =
         store.keys
             .filter { id ->
                 lockFor(id).withLock {
-                    val next = store[id]?.let(move)
+                    val current = store[id] ?: return@withLock false
+                    val race = if (current.mode == LobbyMode.RACE) moveRace(raceOf(current)) else null
+                    val next = if (current.mode == LobbyMode.RACE) race?.lobby else move(current)
                     if (next != null) store[id] = next
+                    if (race != null) raceGrids[id] = race.grids
                     next != null
                 }
             }.toSet()

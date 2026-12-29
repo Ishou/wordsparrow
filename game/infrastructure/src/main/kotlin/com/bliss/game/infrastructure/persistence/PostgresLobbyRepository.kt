@@ -31,6 +31,7 @@ import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.Race
 import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
+import com.bliss.game.domain.accountDeleted
 import com.bliss.game.domain.signedIn
 import com.bliss.game.domain.signedOut
 import kotlinx.coroutines.Dispatchers
@@ -429,20 +430,25 @@ class PostgresLobbyRepository(
         // so two concurrent erasures (different sessionIds touching overlapping
         // lobbies) cannot deadlock by acquiring locks in opposite orders.
         val lobbyIds = mutableListOf<LobbyId>()
+        val held = "session_id = ? AND (user_id IS NULL OR user_id = ?)"
         conn
             .prepareStatement(
-                "SELECT l.id FROM lobbies l " +
-                    "JOIN lobby_players lp ON lp.lobby_id = l.id " +
-                    "WHERE lp.session_id = ? AND (lp.user_id IS NULL OR lp.user_id = ?) " +
+                "WITH seats AS (SELECT lobby_id FROM lobby_players WHERE $held), " +
+                    "grids AS (SELECT lobby_id FROM race_grids WHERE $held) " +
+                    "SELECT l.id, l.id IN (SELECT lobby_id FROM seats) AS seated FROM lobbies l " +
+                    "WHERE l.id IN (SELECT lobby_id FROM seats UNION SELECT lobby_id FROM grids) " +
                     "ORDER BY l.id " +
                     "FOR UPDATE OF l",
             ).use { ps ->
-                ps.setObject(1, sessionUuid)
-                ps.setObject(2, userUuid, Types.OTHER)
+                for (first in listOf(1, 3)) {
+                    ps.setObject(first, sessionUuid)
+                    ps.setObject(first + 1, userUuid, Types.OTHER)
+                }
                 ps.executeQuery().use { rs ->
-                    while (rs.next()) lobbyIds += LobbyId(rs.getString("id"))
+                    while (rs.next()) if (rs.getBoolean("seated")) lobbyIds += LobbyId(rs.getString("id"))
                 }
             }
+        raceGrids.erase(conn, held, sessionUuid, userUuid)
         if (lobbyIds.isEmpty()) return EraseSessionResult.Empty
 
         var deletedLobbies = 0
@@ -696,22 +702,37 @@ class PostgresLobbyRepository(
         userId: UserId,
         newPseudonym: Pseudonym,
     ): Set<LobbyId> =
-        moveSeats(conn, "lp.session_id = ? AND lp.user_id IS NULL", anonSessionId.value) {
-            it.signedIn(anonSessionId, userId, newPseudonym)
-        }
+        moveSeats(
+            conn,
+            "session_id = ? AND user_id IS NULL",
+            anonSessionId.value,
+            { it.signedIn(anonSessionId, userId, newPseudonym) },
+        ) { it.signedIn(anonSessionId, userId, newPseudonym) }
 
     override suspend fun unbindUserSeats(
         conn: Connection,
         userId: UserId,
         anonPseudonym: Pseudonym,
-    ): Set<LobbyId> = moveSeats(conn, "lp.user_id = ?", userId.value) { it.signedOut(userId, anonPseudonym) }
+    ): Set<LobbyId> =
+        moveSeats(
+            conn,
+            "user_id = ?",
+            userId.value,
+            { race -> race.signedOut(userId, anonPseudonym) { raceGrids.isProved(conn, it) } },
+        ) { it.signedOut(userId, anonPseudonym) }
 
     // ADR-0049 user.deleted: the seat stays, under a replacement name and without the account.
     override suspend fun anonymizeUserSeats(
         conn: Connection,
         userId: UserId,
         replacementPseudonym: Pseudonym,
-    ): Set<LobbyId> = moveSeats(conn, "lp.user_id = ?", userId.value) { it.signedOut(userId, replacementPseudonym) }
+    ): Set<LobbyId> =
+        moveSeats(
+            conn,
+            "user_id = ?",
+            userId.value,
+            { it.accountDeleted(userId, replacementPseudonym) },
+        ) { it.signedOut(userId, replacementPseudonym) }
 
     // ADR-0049 user.renamed: refresh pseudonym only; WHERE excludes already-renamed rows so retry returns empty.
     override suspend fun refreshUserPseudonym(
@@ -724,10 +745,12 @@ class PostgresLobbyRepository(
         conn
             .prepareStatement(
                 "SELECT l.id FROM lobbies l " +
-                    "WHERE EXISTS (SELECT 1 FROM lobby_players lp WHERE lp.lobby_id = l.id AND lp.user_id = ?) " +
+                    "WHERE l.id IN (SELECT lobby_id FROM lobby_players WHERE user_id = ? " +
+                    "UNION SELECT lobby_id FROM race_grids WHERE user_id = ?) " +
                     "ORDER BY l.id FOR UPDATE OF l",
             ).use { ps ->
                 ps.setObject(1, UUID.fromString(userId.value))
+                ps.setObject(2, UUID.fromString(userId.value))
                 ps.executeQuery().use { rs ->
                     while (rs.next()) locked += rs.getString("id")
                 }
@@ -747,7 +770,7 @@ class PostgresLobbyRepository(
                     while (rs.next()) touched += LobbyId(rs.getString("lobby_id"))
                 }
             }
-        return touched
+        return touched + raceGrids.rename(conn, locked, userId, newPseudonym)
     }
 
     // ---- internals -----------------------------------------------------
@@ -757,16 +780,19 @@ class PostgresLobbyRepository(
         conn: Connection,
         seatFilter: String,
         seatKey: String,
+        moveRace: (Race) -> Race?,
         move: (Lobby) -> Lobby?,
     ): Set<LobbyId> {
         val ids = mutableListOf<LobbyId>()
         conn
             .prepareStatement(
                 "SELECT l.id FROM lobbies l " +
-                    "WHERE EXISTS (SELECT 1 FROM lobby_players lp WHERE lp.lobby_id = l.id AND $seatFilter) " +
+                    "WHERE l.id IN (SELECT lobby_id FROM lobby_players WHERE $seatFilter " +
+                    "UNION SELECT lobby_id FROM race_grids WHERE $seatFilter) " +
                     "ORDER BY l.id FOR UPDATE OF l",
             ).use { ps ->
                 ps.setObject(1, UUID.fromString(seatKey))
+                ps.setObject(2, UUID.fromString(seatKey))
                 ps.executeQuery().use { rs ->
                     while (rs.next()) ids += LobbyId(rs.getString("id"))
                 }
@@ -774,9 +800,12 @@ class PostgresLobbyRepository(
         val touched = mutableSetOf<LobbyId>()
         for (id in ids) {
             val current = loadLobby(conn, id) ?: continue
-            val next = move(current) ?: continue
+            val race = if (current.mode == LobbyMode.RACE) raceGrids.load(conn, current) else null
+            val movedRace = race?.let(moveRace)
+            val next = (if (race == null) move(current) else movedRace?.lobby) ?: continue
             upsertLobby(conn, next)
             rewriteChildren(conn, next)
+            if (race != null && movedRace != null) raceGrids.replace(conn, race, movedRace)
             touched += id
         }
         return touched

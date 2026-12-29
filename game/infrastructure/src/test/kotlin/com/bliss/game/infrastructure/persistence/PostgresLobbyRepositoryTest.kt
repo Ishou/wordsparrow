@@ -32,6 +32,7 @@ import com.bliss.game.domain.Lobby
 import com.bliss.game.domain.LobbyCode
 import com.bliss.game.domain.LobbyId
 import com.bliss.game.domain.LobbyLifecycleState
+import com.bliss.game.domain.LobbyMode
 import com.bliss.game.domain.LobbyTitle
 import com.bliss.game.domain.Player
 import com.bliss.game.domain.PlayerId
@@ -89,7 +90,15 @@ class PostgresLobbyRepositoryTest : SeatMovesContract() {
     private val sessionC = SessionId("0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6d")
 
     @Nested
-    inner class Races : RaceRepositoryContract<PostgresLobbyRepository>({ repo })
+    inner class Races : RaceRepositoryContract<PostgresLobbyRepository>({ repo }, { PostgresSessionSecretRepository(dataSource) }) {
+        override suspend fun <R> withConn(block: suspend (Connection) -> R): R = this@PostgresLobbyRepositoryTest.withConn(block)
+
+        @Test
+        fun `the rows of the race before are gone from the table once the next one starts`() =
+            runTest {
+                assertThat(countChildRows("race_grids", twoRaces().lobby.id)).isEqualTo(2)
+            }
+    }
 
     @BeforeAll
     fun startPostgres() {
@@ -1403,6 +1412,15 @@ class PostgresLobbyRepositoryTest : SeatMovesContract() {
     }
 
     @Test
+    fun `refreshUserPseudonym waits in the same way for a race its player has left`() {
+        val racer = UserId("44444444-4444-4444-4444-444444444444")
+        val game = inProgressLobby(LobbyId("AAAAAAAA"))
+        val race = game.copy(mode = LobbyMode.RACE, game = game.game!!.copy(entries = emptyMap(), lockedPositions = emptyMap()))
+
+        playersAfterWaiting(race, finisher = racer) { repo.refreshUserPseudonym(it, racer, Pseudonym("IshoRenamed")) }
+    }
+
+    @Test
     fun `a sign-in waits for a lobby being saved, and locks in id order`() {
         val userId = UserId("44444444-4444-4444-4444-444444444444")
 
@@ -1471,6 +1489,7 @@ class PostgresLobbyRepositoryTest : SeatMovesContract() {
     /** Runs [move] while Bob joins [lobby], and checks that it holds no later lobby meanwhile; returns the players at the end. */
     private fun playersAfterWaiting(
         lobby: Lobby,
+        finisher: UserId? = null,
         move: suspend (Connection) -> Set<LobbyId>,
     ): List<Player> =
         runBlocking {
@@ -1478,6 +1497,13 @@ class PostgresLobbyRepositoryTest : SeatMovesContract() {
             val bob = Player(sessionB, Pseudonym("Bob"), baseInstant.plusSeconds(1), seat = 1)
             // Saved in the other order, so that only a sort can lock them in id order.
             listOf(later, lobby).forEach { repo.save(it) }
+            if (finisher != null) {
+                val left =
+                    "INSERT INTO race_grids (lobby_id, puzzle_id, session_id, user_id, pseudonym, seat, joined_at, letters, " +
+                        "rank, finished_at) " +
+                        "SELECT id, '${lobby.game!!.puzzle.id}', '${sessionC.value}', '${finisher.value}', 'Isho', 2, now(), '[]', 1, now() FROM lobbies"
+                dataSource.connection.use { conn -> conn.createStatement().use { it.executeUpdate(left) } }
+            }
             coroutineScope {
                 lateinit var moved: Deferred<Set<LobbyId>>
                 repo.mutate(lobby.id) { current ->
