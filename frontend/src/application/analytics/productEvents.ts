@@ -48,6 +48,10 @@ export function trackGroupGridFinished(analytics: AnalyticsPort, grid: Size, sec
   emit(analytics, GRID_FINISHED, { gridSize: `${grid.width}x${grid.height}`, mode: 'group' }, seconds);
 }
 
+export function trackAuthoredCreated(analytics: AnalyticsPort, grid: Size): void {
+  emit(analytics, 'authored_created:v1', { gridSize: `${grid.width}x${grid.height}` });
+}
+
 export function trackAuthoredSent(analytics: AnalyticsPort): void {
   emit(analytics, 'authored_sent:v1', {});
 }

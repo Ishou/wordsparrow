@@ -21,5 +21,6 @@ export { CustomPuzzleError } from './CustomPuzzles';
 export type { CustomPuzzleErrorKind, CustomPuzzles, CustomPuzzleSettings, CustomPuzzleSummary } from './CustomPuzzles';
 export { fetchAllDailySummaries } from './fetchAllDailySummaries';
 export { AuthoredPuzzleError } from './AuthoredPuzzles';
-export { authoredCreation } from './authoredCreation';
+export { authoredMakings } from './authoredMaking';
+export type { AuthoredMaking, AuthoredMakings } from './authoredMaking';
 export type { AuthoredDrafts, AuthoredPuzzleErrorKind, AuthoredPuzzles, AuthoredPuzzleSummary, Draft, GridReportReason } from './AuthoredPuzzles';

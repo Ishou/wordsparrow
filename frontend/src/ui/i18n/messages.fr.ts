@@ -554,6 +554,8 @@ export const fr = {
   'v2.abonnement.sheet.generate.title': 'Des grilles sur mesure',
   'v2.abonnement.sheet.generate.text':
     'Ta taille, tes règles, autant de fois que tu veux. Avec l’abonnement, dès 2 € TTC par mois.',
+  'v2.abonnement.sheet.authored.text':
+    'Des grilles avec tes mots, à envoyer par lien. Avec l’abonnement, dès 2 € TTC par mois.',
   'v2.abonnement.sheet.cta': "Voir l’abonnement",
   'v2.abonnement.succes.title': 'Te voilà abonné·e !',
   'v2.abonnement.succes.body': 'Toutes les grilles sont à toi, et tu peux en générer de nouvelles quand tu veux.',

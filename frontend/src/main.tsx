@@ -17,6 +17,7 @@ import type { SoundPlayer } from '@/application/session/SoundPlayer';
 import { StrictMode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
+import { authoredMakings } from '@/application';
 import { countDaysPlayed, countPlace } from '@/application/analytics';
 import { joinArrival } from '@/ui/home/homeMoments';
 import { App } from '@/ui/App';
@@ -346,7 +347,7 @@ enableMocks()
     const places = readPlacesConfigFromEnv();
     const audience = countDaysPlayed(tracker, { store: localStorageDaysPlayed, today: localDay, allowed: () => matomo !== null && audienceAllowed() });
     const analytics = countPlace(audience, arrivalPlace, createPlaceSender(places, audienceAllowed));
-    const baseContext = { authoredPuzzles, authoredDrafts: localStorageAuthored, authClient, getPseudonym, surveyClient, correctionClient, surveyAnonStore: surveyAnonRatedStore, analytics, audienceChoice, winSharePlace: places ? SHARED_WIN : undefined, progressSyncService, homeMemory: localStorageHome, billingClient, themeStore, soundStore, skipFilledStore, reducedMotionStore: localStorageReducedMotion, vibration: createVibration(), soundPlayer };
+    const baseContext = { authoredPuzzles, authoredDrafts: localStorageAuthored, authoredMakings: authoredMakings({ puzzles: authoredPuzzles, drafts: localStorageAuthored, analytics }), authClient, getPseudonym, surveyClient, correctionClient, surveyAnonStore: surveyAnonRatedStore, analytics, audienceChoice, winSharePlace: places ? SHARED_WIN : undefined, progressSyncService, homeMemory: localStorageHome, billingClient, themeStore, soundStore, skipFilledStore, reducedMotionStore: localStorageReducedMotion, vibration: createVibration(), soundPlayer };
     const context = multiplayer
       ? (() => {
           const gameApiBaseUrl = import.meta.env.VITE_GAME_API_BASE_URL;

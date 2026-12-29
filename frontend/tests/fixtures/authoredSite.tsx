@@ -1,7 +1,9 @@
 import { render } from '@testing-library/react';
 import { RouterProvider } from '@tanstack/react-router';
-import { AuthoredPuzzleError, type AuthoredPuzzleErrorKind, type AuthoredPuzzles } from '@/application';
+import { authoredMakings as makingsOf, AuthoredPuzzleError, type AuthoredPuzzleErrorKind, type AuthoredPuzzles } from '@/application';
+import { NOOP_ANALYTICS } from '@/application/analytics';
 import type { Puzzle } from '@/domain';
+import { localStorageAuthored } from '@/infrastructure/session/localStorageAuthored';
 import { AuthProvider } from '@/ui/components/auth';
 import { ToastProvider } from '@/ui/components/primitives';
 import { createAppRouter } from '@/ui/router';
@@ -24,8 +26,9 @@ export const PLAYER = { userId: 'player-1', displayName: 'Camille', capabilities
 
 /** The whole site at one address, for a player who made that grid. */
 export async function open(path: string, api: Partial<AuthoredPuzzles> = {}, whoami: () => Promise<unknown> = async () => PLAYER, lastName: string | null = null) {
-  const authoredPuzzles = { open: async () => puzzle, list: async () => [summary], remove: async () => {}, ...api };
-  const context = { authoredPuzzles, soloEntriesStore: createInMemorySoloEntriesStore() } as unknown as AppRouterContext;
+  const authoredPuzzles = { open: async () => puzzle, list: async () => [summary], latest: async () => [summary], remove: async () => {}, ...api };
+  const authoredMakings = makingsOf({ puzzles: authoredPuzzles as AuthoredPuzzles, drafts: localStorageAuthored, analytics: NOOP_ANALYTICS });
+  const context = { authoredPuzzles, authoredDrafts: localStorageAuthored, authoredMakings, soloEntriesStore: createInMemorySoloEntriesStore() } as unknown as AppRouterContext;
   window.history.replaceState({}, '', path);
   const router = createAppRouter({ context, multiplayer: false, emailAuth: false });
   render(<AuthProvider authClient={{ whoami } as never} getPseudonym={() => 'Lapin 1'} signInMemory={{ load: () => lastName, remember: () => {} } as never}><ToastProvider><RouterProvider router={router} /></ToastProvider></AuthProvider>);
