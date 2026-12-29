@@ -107,6 +107,10 @@ emailOtp:
   enabled: false
   senderEmail: "no-reply@wordsparrow.io"
   senderName: "WordSparrow"
+  # Codes sent per UTC day and month (ADR-0093); dailyCap minus newAccountDailyCap is what returning players always keep.
+  dailyCap: 150
+  newAccountDailyCap: 50
+  newAccountMonthlyCap: 1500
 # Name of a Kubernetes Secret to envFrom into the pod. ADR-0009 §10:
 # bootstrapped via `kubectl create secret`, never committed. Carries OIDC
 # client credentials (Google + Apple), COOKIE_DOMAIN, and

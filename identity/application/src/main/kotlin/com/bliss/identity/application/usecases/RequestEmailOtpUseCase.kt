@@ -42,6 +42,7 @@ class RequestEmailOtpUseCase(
     private val monthlyCap: Int = 4500,
     private val dailyBudget: Int = 150,
     private val newAccountDailyBudget: Int = 50,
+    private val newAccountMonthlyBudget: Int = 1500,
 ) {
     suspend fun execute(command: RequestEmailOtpCommand): RequestEmailOtpResult {
         val email = EmailAddress.of(command.email)
@@ -72,9 +73,15 @@ class RequestEmailOtpUseCase(
         }
 
         val accountExisted = users.findByEmail(email).isNotEmpty()
-        if (!accountExisted && challenges.countNewAccountCreatedSince(dayStart) >= newAccountDailyBudget) {
-            log.warn("otp_new_account_budget_exhausted cap={}", newAccountDailyBudget)
-            return RequestEmailOtpResult.BudgetExhausted
+        if (!accountExisted) {
+            if (challenges.countNewAccountCreatedSince(dayStart) >= newAccountDailyBudget) {
+                log.warn("otp_new_account_budget_exhausted cap={}", newAccountDailyBudget)
+                return RequestEmailOtpResult.BudgetExhausted
+            }
+            if (challenges.countNewAccountCreatedSince(monthStart) >= newAccountMonthlyBudget) {
+                log.warn("otp_new_account_monthly_budget_exhausted cap={}", newAccountMonthlyBudget)
+                return RequestEmailOtpResult.BudgetExhausted
+            }
         }
 
         val latestCreatedAt = challenges.latestCreatedAt(email)
