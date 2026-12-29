@@ -71,8 +71,9 @@ class PostgresAuthoredPuzzleRepositoryTest : AuthoredPuzzleRepositoryContract() 
         val puzzle = create()
         val refusedByTheDomain = create()
         onConnection { conn ->
-            val broken = "SET payload = replace(payload::text, '\"OR\"', '\"SECRET3\"')::jsonb WHERE puzzle_id = '${refusedByTheDomain.puzzleId}'"
-            conn.createStatement().use { it.executeUpdate("UPDATE authored_puzzles $broken") }
+            val word = "replace(payload::text, '\"OR\"', '\"SECRET3\"')::jsonb"
+            val refused = "SET payload = $word WHERE puzzle_id = '${refusedByTheDomain.puzzleId}'"
+            conn.createStatement().use { it.executeUpdate("UPDATE authored_puzzles $refused") }
             conn.createStatement().use {
                 it.executeUpdate("UPDATE authored_puzzles SET entries = '[{\"klue\":\"SECRET\"}]' WHERE puzzle_id = '${puzzle.puzzleId}'")
             }
