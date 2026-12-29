@@ -47,7 +47,7 @@ test('Vérifier keeps the right letters, leaves the wrong one editable, and rest
   await tapCell(slot(page, last));
   await page.getByRole('button', { name: /une astuce en attendant$/ }).click();
   const tip = page.getByRole('dialog');
-  await expect(tip.getByRole('link', { name: 'Toutes les astuces' })).toBeVisible();
+  await expect(tip.getByRole('link', { name: 'Toutes les astuces' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(tip).toBeHidden();
   await expect(slot(page, last)).toBeFocused();
