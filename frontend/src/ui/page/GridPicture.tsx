@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { css } from 'styled-system/css';
-import type { Puzzle } from '@/domain';
+import type { DefinitionCell, Puzzle } from '@/domain';
 import { posKey, stacked } from '@/ui/components/grid/playLayout';
 import { Defs } from '@/ui/home/HomeGreetingArt';
 
@@ -32,12 +32,28 @@ export interface GridPictureProps {
   readonly own?: ReadonlySet<string>;
   /** Just finished: its cells start in the green they were played in (see useFinale). */
   readonly fresh?: boolean;
+  /** The letters found on a grid left unfinished: a definition is in flower once all its words are. */
+  readonly found?: ReadonlySet<string>;
+}
+
+// From a definition: where its word starts, then which way it goes.
+const WORD_PATH = { right: [0, 1, 0, 1], down: [1, 0, 1, 0], 'right-down': [0, 1, 1, 0], 'down-right': [1, 0, 0, 1] } as const;
+
+function allFound({ position, clues }: DefinitionCell, letters: ReadonlySet<string>, found: ReadonlySet<string>): boolean {
+  return clues.every(({ arrow }) => {
+    const [startRow, startCol, down, across] = WORD_PATH[arrow];
+    for (let row = position.row + startRow, col = position.col + startCol; letters.has(posKey(row, col)); row += down, col += across) {
+      if (!found.has(posKey(row, col))) return false;
+    }
+    return true;
+  });
 }
 
 /** A finished grid seen from afar. Decoration: the words around it carry the facts. */
-export function GridPicture({ puzzle, letters, seatAt, own, fresh = false }: GridPictureProps) {
+export function GridPicture({ puzzle, letters, seatAt, own, fresh = false, found }: GridPictureProps) {
   const id = `${useId().replace(/:/g, '')}-`;
   const letterAt = new Map(letters.map((l) => [posKey(l.row, l.column), l.letter]));
+  const letterCells = new Set(puzzle.cells.filter((c) => c.kind === 'letter').map((c) => posKey(c.position.row, c.position.col)));
   const width = puzzle.width * PITCH - 1;
   const height = puzzle.height * PITCH;
   const top = seatAt ? 0 : -PERCH;
@@ -63,7 +79,7 @@ export function GridPicture({ puzzle, letters, seatAt, own, fresh = false }: Gri
           <g key={key}>
             <rect data-clue={first} className={first === 'author' ? authorClue : clue} x={x} y={y} width={CELL} height={CELL} rx="3.5" />
             {second && second !== first ? <path data-clue={second} className={second === 'author' ? authorClue : clue} d={`M${x} ${y + CELL / 2}h${CELL}v${CELL / 2 - 3.5}a3.5 3.5 0 0 1 -3.5 3.5h${7 - CELL}a3.5 3.5 0 0 1 -3.5 -3.5z`} /> : null}
-            {cell.kind === 'definition' && !seatAt && !own ? (
+            {cell.kind === 'definition' && !seatAt && !own && (!found || allFound(cell, letterCells, found)) ? (
               <g transform={`translate(${x + CELL / 2} ${y + CELL / 2}) scale(0.58)`}>
                 <g className={flower} data-flower="" data-row={row} data-col={col}>
                   {[0, 72, 144, 216, 288].map((a) => <circle key={a} cy="-9.4" r="9.6" fill={PETALS[(row * 2 + col) % 3 === 0 ? 1 : 0]} transform={`rotate(${a})`} />)}

@@ -11,17 +11,9 @@ import { button, onSky, primary } from '@/ui/page/pageStyles';
 import { PlayerFace } from '@/ui/page/PlayerFace';
 import { ResultLayout, ResultLine } from '@/ui/page/ResultLayout';
 import { SkyPage } from '@/ui/page/SkyPage';
-import { plainCard } from '@/ui/player/SettingsRow';
+import { count, crowded, list, mainAction, name, others, row } from './resultStyles';
 
-const list = cx(plainCard, css({ listStyle: 'none', margin: 0, padding: '6px 18px', '& > :not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' } }));
-const row = css({ display: 'flex', alignItems: 'center', gap: '12px', minHeight: '58px', padding: '6px 0' });
-const crowded = css({ '& > li': { minHeight: '48px', padding: '4px 0' } });
-const name = css({ flex: 1, minWidth: 0, fontSize: '16px', fontWeight: 'black', lineHeight: '20px', overflowWrap: 'anywhere' });
 const hostBadge = css({ flex: 'none', padding: '4px 10px', borderRadius: '9px', bg: 'ws.markerSoft', color: 'ws.onMarkerSoft', fontSize: '13.5px', fontWeight: 'black' });
-const count = css({ flex: 'none', fontSize: '15px', fontWeight: 'black', fontVariantNumeric: 'tabular-nums' });
-// Stays in view under a long list: the next game starts by itself within seconds.
-const mainAction = css({ position: 'sticky', bottom: '14px', zIndex: 1, borderRadius: '18px', boxShadow: '0 10px 20px -8px rgba(33,75,64,0.45)' });
-const others = css({ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' });
 
 export interface ResultatsScreenProps {
   // Null when the server gave no usable time.
