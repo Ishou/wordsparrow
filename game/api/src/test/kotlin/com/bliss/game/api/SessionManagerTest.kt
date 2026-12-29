@@ -2,6 +2,8 @@ package com.bliss.game.api
 
 import assertk.assertThat
 import assertk.assertions.contains
+import assertk.assertions.containsExactly
+import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isNull
@@ -315,7 +317,7 @@ class SessionManagerTest {
             harness.manager.bindSession(lobbyId, harness.sessions[0], accountSession)
             harness.manager.bindSession(lobbyId, harness.sessions[1], guestSession)
 
-            harness.manager.sendEach(lobbyId) { player -> marker(player?.value ?: "not joined") }
+            harness.manager.sendEach(lobbyId) { to -> marker(to?.playerId?.value ?: "not joined") }
 
             assertThat(harness.awaitOwnFrame(harness.sessions[0])).contains(account.value)
             assertThat(harness.awaitOwnFrame(harness.sessions[1])).contains(guestSession)
@@ -333,7 +335,7 @@ class SessionManagerTest {
             }
             harness.manager.bindSession(lobbyId, harness.sessions[2], "0190e3a4-7a2c-7c9e-8f1a-000000000009")
 
-            harness.manager.sendEach(lobbyId) { player -> marker("private").takeIf { player?.value == account.value } }
+            harness.manager.sendEach(lobbyId) { to -> marker("private").takeIf { to?.playerId?.value == account.value } }
             harness.manager.broadcast(lobbyId, marker("public"))
 
             devices.forEach { assertThat(harness.awaitOwnFrame(it)).contains("private") }
@@ -345,9 +347,44 @@ class SessionManagerTest {
         withSessions(count = 1) { harness ->
             harness.manager.bindUserId(lobbyId, harness.sessions.single(), UserId("0190e3a4-7a2c-4c9e-8f1a-9b2d3e4f5a6b"))
 
-            harness.manager.sendEach(lobbyId) { player -> marker(player?.value ?: "not joined") }
+            harness.manager.sendEach(lobbyId) { to -> marker(to?.playerId?.value ?: "not joined") }
 
             assertThat(harness.awaitOwnFrame(harness.sessions.single())).contains("not joined")
+        }
+
+    @Test
+    fun `the proof belongs to the connection that gave it, not to its player`() =
+        withSessions(count = 2) { harness ->
+            val guest = "0190e3a4-7a2c-7c9e-8f1a-000000000002"
+            harness.manager.bindSession(lobbyId, harness.sessions[0], guest)
+            assertThat(harness.manager.provedPlayers(lobbyId)).isEmpty()
+            harness.manager.bindSession(lobbyId, harness.sessions[1], guest, proved = true)
+
+            harness.manager.sendEach(lobbyId) { to -> marker(if (to?.proved == true) "private" else "public") }
+
+            assertThat(harness.awaitOwnFrame(harness.sessions[0])).contains("public")
+            assertThat(harness.awaitOwnFrame(harness.sessions[1])).contains("private")
+            assertThat(harness.manager.provedPlayers(lobbyId).map { it.value }).containsExactly(guest)
+        }
+
+    @Test
+    fun `joining again on the same connection replaces its proof`() =
+        withSessions(count = 1) { harness ->
+            val session = harness.sessions.single()
+            harness.manager.bindSession(lobbyId, session, "0190e3a4-7a2c-7c9e-8f1a-000000000001", proved = true)
+            harness.manager.bindSession(lobbyId, session, "0190e3a4-7a2c-7c9e-8f1a-000000000002")
+
+            assertThat(harness.manager.provedPlayers(lobbyId)).isEmpty()
+        }
+
+    @Test
+    fun `a frame that cannot be built costs only its recipient`() =
+        withSessions(count = 2) { harness ->
+            harness.manager.bindSession(lobbyId, harness.sessions[0], "0190e3a4-7a2c-7c9e-8f1a-000000000001")
+
+            harness.manager.sendEach(lobbyId) { to -> if (to != null) error("no frame") else marker("public") }
+
+            assertThat(harness.awaitOwnFrame(harness.sessions[1])).contains("public")
         }
 
     private fun marker(text: String) = ServerToClientFrame.PlayerRenamed(playerId = text, sessionId = text, newPseudonym = text)

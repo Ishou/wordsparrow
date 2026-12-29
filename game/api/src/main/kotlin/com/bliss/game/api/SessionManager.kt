@@ -9,6 +9,8 @@ import io.ktor.server.websocket.DefaultWebSocketServerSession
 import io.ktor.websocket.CloseReason
 import io.ktor.websocket.close
 import io.ktor.websocket.send
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.Json
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
@@ -37,6 +39,11 @@ class SessionManager(
     private val log: Logger = LoggerFactory.getLogger(SessionManager::class.java),
     private val json: Json = DEFAULT_JSON,
 ) {
+    private data class Bound(
+        val sessionId: String,
+        val proved: Boolean,
+    )
+
     private val connections = ConcurrentHashMap<LobbyId, MutableSet<DefaultWebSocketServerSession>>()
     private val perLobbyLock = ConcurrentHashMap<LobbyId, Any>()
 
@@ -60,7 +67,7 @@ class SessionManager(
     // the same browser still attached?" — the multi-tab desync that PR #lobby-state-sync
     // fixes hinged on broadcasting `playerLeft` even when another tab still
     // held the slot.
-    private val sessionToSessionId = ConcurrentHashMap<LobbyId, MutableMap<DefaultWebSocketServerSession, String>>()
+    private val sessionToSessionId = ConcurrentHashMap<LobbyId, MutableMap<DefaultWebSocketServerSession, Bound>>()
     private val sessionIdToSessions = ConcurrentHashMap<LobbyId, MutableMap<String, MutableSet<DefaultWebSocketServerSession>>>()
 
     // Cross-lobby user → sockets index for revocation; anonymous sockets are not indexed.
@@ -98,7 +105,7 @@ class SessionManager(
         session: DefaultWebSocketServerSession,
     ): String? =
         synchronized(lockFor(lobbyId)) {
-            val boundSessionId = sessionToSessionId[lobbyId]?.remove(session)
+            val boundSessionId = sessionToSessionId[lobbyId]?.remove(session)?.sessionId
             if (boundSessionId != null) {
                 val byId = sessionIdToSessions[lobbyId]
                 val sockets = byId?.get(boundSessionId)
@@ -181,16 +188,19 @@ class SessionManager(
      * second [bindSession] call on the same [session] with a different
      * [sessionId] replaces the prior binding (the route never does this
      * today, but the behavior is documented for future-proofing).
+     * [proved] says whether this connection itself has proved to be that player
+     * (ADR-0133 §7); another connection of the same player says nothing about it.
      */
     fun bindSession(
         lobbyId: LobbyId,
         session: DefaultWebSocketServerSession,
         sessionId: String,
+        proved: Boolean = false,
     ) {
         synchronized(lockFor(lobbyId)) {
             val byId = sessionIdToSessions.computeIfAbsent(lobbyId) { ConcurrentHashMap() }
             val bySession = sessionToSessionId.computeIfAbsent(lobbyId) { ConcurrentHashMap() }
-            val previous = bySession.put(session, sessionId)
+            val previous = bySession.put(session, Bound(sessionId, proved))?.sessionId
             if (previous != null && previous != sessionId) {
                 byId[previous]?.let { sockets ->
                     sockets.remove(session)
@@ -240,41 +250,70 @@ class SessionManager(
 
     /**
      * Sends to every session registered for [lobbyId] the frame [frameFor] gives
-     * for its player: `null` as player before joinLobby, `null` as frame for
-     * nothing to send.
+     * for it: `null` as recipient before joinLobby, `null` as frame for nothing
+     * to send.
      *
-     * Per-session send failures are caught and logged so a single flaky client
-     * cannot block the rest of the lobby. The set is iterated via a snapshot copy
-     * (`toList`) so concurrent register / unregister calls are safe.
+     * One bad frame or one flaky client never costs the others theirs. The set is
+     * iterated via a snapshot copy (`toList`) so concurrent register / unregister
+     * calls are safe.
      */
     suspend fun sendEach(
         lobbyId: LobbyId,
-        frameFor: (PlayerId?) -> ServerToClientFrame?,
+        frameFor: (Recipient?) -> ServerToClientFrame?,
     ) {
         val sessions = connections[lobbyId]?.toList() ?: return
         // A frame shared by several sessions is encoded once.
         val payloads = IdentityHashMap<ServerToClientFrame, String>()
-        for (session in sessions) {
-            val frame = frameFor(playerOf(lobbyId, session)) ?: continue
-            val payload = payloads.getOrPut(frame) { json.encodeToString(ServerToClientFrame.serializer(), frame) }
-            try {
-                session.send(payload)
-            } catch (cause: Throwable) {
-                log.warn(
-                    "ws.broadcast.send_failed lobbyId={} frameType={} cause={}",
-                    lobbyId.value,
-                    frame::class.simpleName,
-                    cause.message,
-                )
+        val due =
+            sessions.mapNotNull { session ->
+                try {
+                    val frame = frameFor(recipientOf(lobbyId, session)) ?: return@mapNotNull null
+                    session to payloads.getOrPut(frame) { json.encodeToString(ServerToClientFrame.serializer(), frame) }
+                } catch (cause: Exception) {
+                    log.warn("ws.broadcast.frame_failed lobbyId={} cause={}", lobbyId.value, cause.message)
+                    null
+                }
             }
+        due.forEach { (session, payload) -> deliver(lobbyId, session, payload) }
+    }
+
+    /** Sends [frame] to [session] alone; like [sendEach], it only logs a failure. */
+    suspend fun sendTo(
+        lobbyId: LobbyId,
+        session: DefaultWebSocketServerSession,
+        frame: ServerToClientFrame,
+    ) = deliver(lobbyId, session, json.encodeToString(ServerToClientFrame.serializer(), frame))
+
+    // A send never waits for the network: the ping, not this, cuts a connection that takes nothing.
+    private suspend fun deliver(
+        lobbyId: LobbyId,
+        session: DefaultWebSocketServerSession,
+        payload: String,
+    ) {
+        try {
+            session.send(payload)
+        } catch (cause: Throwable) {
+            currentCoroutineContext().ensureActive()
+            log.warn("ws.send.failed lobbyId={} cause={}", lobbyId.value, cause.message)
         }
     }
 
-    // The same identity as the one that writes in the grid (ADR-0066 (e)).
-    private fun playerOf(
+    /** Who [session] sends as; the same identity as the one that writes in the grid (ADR-0066 (e)). Null before joinLobby. */
+    fun recipientOf(
         lobbyId: LobbyId,
         session: DefaultWebSocketServerSession,
-    ): PlayerId? = sessionToSessionId[lobbyId]?.get(session)?.let { PlayerId.of(sessionToUserId[session], SessionId(it)) }
+    ): Recipient? =
+        sessionToSessionId[lobbyId]?.get(session)?.let { bound ->
+            Recipient(PlayerId.of(sessionToUserId[session], SessionId(bound.sessionId)), bound.proved)
+        }
+
+    /** The players who have proved who they are on at least one live connection of [lobbyId]. */
+    fun provedPlayers(lobbyId: LobbyId): Set<PlayerId> =
+        connections[lobbyId]
+            .orEmpty()
+            .mapNotNull { recipientOf(lobbyId, it) }
+            .filter { it.proved }
+            .mapTo(mutableSetOf()) { it.playerId }
 
     fun connectedCount(lobbyId: LobbyId): Int = connections[lobbyId]?.size ?: 0
 
@@ -321,6 +360,12 @@ class SessionManager(
             }
     }
 }
+
+/** The player behind a connection that has joined, and whether that connection has proved it (ADR-0133 §7). */
+data class Recipient(
+    val playerId: PlayerId,
+    val proved: Boolean,
+)
 
 /**
  * Cursor position carried by [SessionManager.presenceState]. Co-located with
