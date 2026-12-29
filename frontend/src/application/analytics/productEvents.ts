@@ -48,6 +48,10 @@ export function trackGroupGridFinished(analytics: AnalyticsPort, grid: Size, sec
   emit(analytics, GRID_FINISHED, { gridSize: `${grid.width}x${grid.height}`, mode: 'group' }, seconds);
 }
 
+export function trackAuthoredOpened(analytics: AnalyticsPort): void {
+  emit(analytics, 'authored_opened:v1', {});
+}
+
 export const isGridStart = (category: string, action: string): boolean => category === CATEGORY && action === GRID_STARTED;
 export const isGridFinish = (category: string, action: string): boolean => category === CATEGORY && action === GRID_FINISHED;
 

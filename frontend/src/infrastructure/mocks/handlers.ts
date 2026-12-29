@@ -40,6 +40,7 @@ import { http, HttpResponse } from 'msw';
 import type { components } from '@/infrastructure/api/grid/types';
 import puzzleFixtureJson from './fixtures/puzzle.json';
 
+import { authoredHandlers } from './handlers/authored';
 import { gameHandlers, gameWsHandler } from './handlers/game';
 import { surveyApiHandlers } from './handlers/survey';
 
@@ -169,6 +170,7 @@ function verifyCooldownSecondsFor(puzzleId: string): number | null {
  * URL) and any same-origin proxy a future ADR introduces.
  */
 const gridHandlers = [
+  ...authoredHandlers,
   // GET /v1/words/sample — bare SampleWord[] (ADR-0073), clamps count/minLen/maxLen like the server.
   http.get('*/v1/words/sample', ({ request }) => {
     const url = new URL(request.url);

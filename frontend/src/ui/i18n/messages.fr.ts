@@ -1144,6 +1144,12 @@ export const fr = {
   'route.contribuerPairs.legend.bothGood': 'les deux bonnes',
 
   // Grids made from a player's own words (ADR-0132)
+  'authored.making.first': 'Tes mots prennent leur place.',
+  'authored.making.long': 'Encore quelques secondes.',
+  'authored.received.title': '{{author}} t’a fait une grille',
+  'authored.received.waiting': 'Quelqu’un t’a fait une grille',
+  'authored.received.play': 'Jouer',
+  'authored.received.report': 'Signaler cette grille',
   'authored.play.title': 'Signée {{author}}',
   'authored.win.tell': 'Le dire à {{author}}',
   'authored.win.tell.text': 'J’ai fini ta grille en {{time}}.',
@@ -1156,5 +1162,10 @@ export const fr = {
   'authored.report.private_person': 'Elle vise quelqu’un',
   'authored.report.sexual_or_violent': 'Du sexe ou de la violence',
   'authored.report.other': 'Autre chose',
+  'authored.gone.title': 'Grille introuvable',
+  'authored.gone.text': 'Le lien est peut-être incomplet, ou la grille a été supprimée. Redemande le lien à la personne qui te l’a envoyé.',
+  'authored.gone.cta': 'Jouer la grille du jour',
   'play.menu.report.grid': 'Toute la grille',
+  'seo.noindex.received.title': 'Une grille pour toi | WordSparrow',
+  'seo.noindex.received.description': 'Une grille de mots fléchés faite pour toi.',
 } as const;

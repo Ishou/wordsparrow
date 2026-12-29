@@ -53,8 +53,8 @@ const AUTH_GATED_ROUTES: ReadonlySet<string> = new Set([
   ...PARAM_SHELL_ROUTES.map((r) => r.prerenderPath),
 ]);
 
-// Hang the lobby REST read so pendingComponent renders instead of the 503 catch-all's errorComponent.
-const LOBBY_SHELL_PATHS: ReadonlySet<string> = new Set(
+// Hang what they load so pendingComponent renders instead of the 503 catch-all's errorComponent.
+const PARAM_SHELL_PATHS: ReadonlySet<string> = new Set(
   PARAM_SHELL_ROUTES.map((r) => r.prerenderPath),
 );
 
@@ -206,14 +206,14 @@ async function loadRoute(
       await page.route('**/v1/auth/**', () => { /* hang */ });
       await page.route('**/v1/survey/**', () => { /* hang */ });
     }
-    if (LOBBY_SHELL_PATHS.has(route.path)) {
+    if (PARAM_SHELL_PATHS.has(route.path)) {
       await page.route('**/v1/lobbies/**', () => { /* hang */ });
     }
     await page.goto(`${baseUrl}${route.path}`, {
       waitUntil: 'domcontentloaded',
       timeout: 30_000,
     });
-    if (LOBBY_SHELL_PATHS.has(route.path)) {
+    if (PARAM_SHELL_PATHS.has(route.path)) {
       // head() never fires while the loader hangs, so canonical/title are unreachable — the pendingComponent's status node is the ready-signal.
       await page.waitForSelector('[role="status"]', { timeout: 10_000 });
       return await contentOf(page);
@@ -296,7 +296,7 @@ async function prerenderRoute(
   route: { path: string; title: string; outSlug?: string; description?: string; puzzleBody?: string },
 ): Promise<PrerenderError | null> {
   try {
-    let fullHtml = await loadRoute(context, baseUrl, route, 'fixture');
+    let fullHtml = await loadRoute(context, baseUrl, route, route.outSlug == null ? 'fixture' : 'hang');
     if (route.outSlug != null && route.description != null) {
       fullHtml = injectShellHead(fullHtml, { title: route.title, description: route.description });
     }

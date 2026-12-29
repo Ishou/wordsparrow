@@ -1,6 +1,6 @@
 import { HeadContent, Outlet, createRootRouteWithContext } from '@tanstack/react-router';
 import { css } from 'styled-system/css';
-import type { CustomPuzzles, PuzzleRepository, PuzzleSolver, WordsRepository } from '@/application';
+import type { AuthoredPuzzles, CustomPuzzles, PuzzleRepository, PuzzleSolver, WordsRepository } from '@/application';
 import type { AnalyticsPort, AudienceChoice } from '@/application/analytics';
 import type { AuthClient } from '@/application/auth';
 import type { BillingClient } from '@/application/billing';
@@ -52,6 +52,8 @@ export interface AppRouterContext {
   readonly puzzleSolver: PuzzleSolver;
   // Subscriber-made solo grids (ADR-0128); optional so route-level Vitest fixtures can omit it.
   readonly customPuzzles?: CustomPuzzles;
+  // Grids made from a player's own words (ADR-0132); optional like the above.
+  readonly authoredPuzzles?: AuthoredPuzzles;
   // Optional: route-level Vitest fixtures can omit it; teaser falls back to inline pairs (ADR-0073).
   readonly wordsRepository?: WordsRepository;
   readonly sessionClient: SessionClient;

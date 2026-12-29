@@ -14,6 +14,7 @@ const PETALS = ['#EFA3BA', '#F6C3D1'] as const;
 const picture = css({ display: 'block', overflow: 'visible', transformOrigin: '0 0', width: '100%', maxHeight: 'var(--picture-max, none)', userSelect: 'none' });
 const edge = css({ fill: 'ws.sable' });
 const paper = css({ fill: 'ws.surface' });
+const ownPaper = css({ fill: 'ws.actionSoft' });
 const clue = css({ fill: 'ws.clueSurface' });
 const ink = css({ fill: 'ws.text', fontFamily: 'wsDisplay', fontSize: '14px', fontWeight: 'medium', textAnchor: 'middle' });
 const inkOnSeat = css({ fill: 'ws.onSeat', fontFamily: 'wsDisplay', fontSize: '14px', fontWeight: 'medium', textAnchor: 'middle' });
@@ -26,12 +27,14 @@ export interface GridPictureProps {
   readonly letters: ReadonlyArray<{ readonly row: number; readonly column: number; readonly letter: string }>;
   /** Seat of the player who found each letter, keyed as on the board; without it the definitions are in flower. */
   readonly seatAt?: ReadonlyMap<string, number>;
+  /** The author's own letters, on a grid nobody has played: no flower yet. */
+  readonly own?: ReadonlySet<string>;
   /** Just finished: its cells start in the green they were played in (see useFinale). */
   readonly fresh?: boolean;
 }
 
 /** A finished grid seen from afar. Decoration: the words around it carry the facts. */
-export function GridPicture({ puzzle, letters, seatAt, fresh = false }: GridPictureProps) {
+export function GridPicture({ puzzle, letters, seatAt, own, fresh = false }: GridPictureProps) {
   const id = `${useId().replace(/:/g, '')}-`;
   const letterAt = new Map(letters.map((l) => [posKey(l.row, l.column), l.letter]));
   const width = puzzle.width * PITCH - 1;
@@ -48,7 +51,7 @@ export function GridPicture({ puzzle, letters, seatAt, fresh = false }: GridPict
           return (
             <g key={key} data-seat={seat}>
               <rect className={edge} x={x} y={y + 1.2} width={CELL} height={CELL} rx="3.5" />
-              <rect className={seat === undefined ? paper : undefined} fill={seat === undefined ? undefined : `var(--colors-ws-seat${seat % 8})`} x={x} y={y} width={CELL} height={CELL} rx="3.5" />
+              <rect className={seat !== undefined ? undefined : own?.has(key) ? ownPaper : paper} fill={seat === undefined ? undefined : `var(--colors-ws-seat${seat % 8})`} x={x} y={y} width={CELL} height={CELL} rx="3.5" />
               {fresh ? <rect data-green="" data-row={row} data-col={col} className={green} x={x} y={y} width={CELL} height={CELL} rx="3.5" /> : null}
               <text className={seat === undefined ? ink : inkOnSeat} x={x + CELL / 2} y={y + 17}>{letterAt.get(key)}</text>
             </g>
@@ -57,7 +60,7 @@ export function GridPicture({ puzzle, letters, seatAt, fresh = false }: GridPict
         return (
           <g key={key}>
             <rect className={clue} x={x} y={y} width={CELL} height={CELL} rx="3.5" />
-            {cell.kind === 'definition' && !seatAt ? (
+            {cell.kind === 'definition' && !seatAt && !own ? (
               <g transform={`translate(${x + CELL / 2} ${y + CELL / 2}) scale(0.58)`}>
                 <g className={flower} data-flower="" data-row={row} data-col={col}>
                   {[0, 72, 144, 216, 288].map((a) => <circle key={a} cy="-9.4" r="9.6" fill={PETALS[(row * 2 + col) % 3 === 0 ? 1 : 0]} transform={`rotate(${a})`} />)}

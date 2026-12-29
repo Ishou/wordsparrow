@@ -28,6 +28,7 @@ import {
   createHttpBillingClient,
   createHttpLobbyClient,
   createHttpPuzzleRepository,
+  createHttpAuthoredPuzzles,
   createHttpCustomPuzzles,
   createHttpPuzzleSolver,
   createHttpSurveyClient,
@@ -218,6 +219,7 @@ enableMocks()
       baseUrl: gridApiBaseUrl,
     });
     const customPuzzles = createHttpCustomPuzzles({ baseUrl: gridApiBaseUrl });
+    const authoredPuzzles = createHttpAuthoredPuzzles({ baseUrl: gridApiBaseUrl });
     const wordsRepository = createHttpWordsRepository({
       baseUrl: gridApiBaseUrl,
     });
@@ -342,7 +344,7 @@ enableMocks()
     const places = readPlacesConfigFromEnv();
     const audience = countDaysPlayed(tracker, { store: localStorageDaysPlayed, today: localDay, allowed: () => matomo !== null && audienceAllowed() });
     const analytics = countPlace(audience, arrivalPlace, createPlaceSender(places, audienceAllowed));
-    const baseContext = { authClient, getPseudonym, surveyClient, correctionClient, surveyAnonStore: surveyAnonRatedStore, analytics, audienceChoice, winSharePlace: places ? SHARED_WIN : undefined, progressSyncService, homeMemory: localStorageHome, billingClient, themeStore, soundStore, skipFilledStore, reducedMotionStore: localStorageReducedMotion, vibration: createVibration(), soundPlayer };
+    const baseContext = { authoredPuzzles, authClient, getPseudonym, surveyClient, correctionClient, surveyAnonStore: surveyAnonRatedStore, analytics, audienceChoice, winSharePlace: places ? SHARED_WIN : undefined, progressSyncService, homeMemory: localStorageHome, billingClient, themeStore, soundStore, skipFilledStore, reducedMotionStore: localStorageReducedMotion, vibration: createVibration(), soundPlayer };
     const context = multiplayer
       ? (() => {
           const gameApiBaseUrl = import.meta.env.VITE_GAME_API_BASE_URL;
