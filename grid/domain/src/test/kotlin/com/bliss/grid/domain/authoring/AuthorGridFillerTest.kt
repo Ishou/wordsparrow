@@ -21,9 +21,11 @@ class AuthorGridFillerTest {
 
     private fun fill(
         lexicon: Lexicon,
+        words: List<AuthorWord> = this.words,
+        seed: Int = 1,
         deadlineNs: Long = Long.MAX_VALUE,
     ): Grid? {
-        val random = Random(1)
+        val random = Random(seed)
         val board =
             generateSequence { AuthorBoard(9, 9, LetterFragments(lexicon), random) }
                 .filter { it.placeAll(words) }
@@ -32,16 +34,37 @@ class AuthorGridFillerTest {
     }
 
     @Test
-    fun `the fill keeps the author's words and clues and adds no answer or clue twice`() {
-        // The corpus has RISETTE too, and gives another word the author's clue for RISETTE.
-        val shared = listOf(Word("RISETTE", "Sens de corpus"), Word("SATIRE", "Sens de RISETTE"))
-        val grid = checkNotNull(fill(Lexicon(ListWordRepository(shared + sixLetterWords + yWords))))
+    fun `the fill keeps the author's words and clues, known to the corpus or not`() {
+        val corpus = Word("RISETTE", "Sens de corpus")
+        val grid = checkNotNull(fill(Lexicon(ListWordRepository(sixLetterWords + yWords + corpus))))
         for (word in words) {
             val placed = grid.placements.filter { it.word.text == word.word.text }
             assertThat(placed.map { it.chosenClue.text }).isEqualTo(listOf(word.entry.clue))
         }
         assertThat(GridValidator().validate(grid)).isEmpty()
-        assertThat(grid.placements.groupBy { it.chosenClue.readingKey }.filterValues { it.size > 1 }).isEmpty()
+    }
+
+    @Test
+    fun `no other slot takes an author's word or clue`() {
+        // Short words come back often: over these seeds, nearly one grid in three would repeat one of them.
+        val (shorter, short) = listOf(2, 3).map { length -> sixLetterWords.filter { it.text.length == length }.take(3) }
+        val words = short.zip(shorter) { word, other -> authorWord(word.text, other.clues.first().text) }
+        val lexicon = Lexicon(ListWordRepository(sixLetterWords))
+        for (seed in 1..30) {
+            val grid = checkNotNull(fill(lexicon, words, seed))
+            assertThat(
+                grid.placements
+                    .groupBy { it.word.text }
+                    .filterValues { it.size > 1 }
+                    .keys,
+            ).isEmpty()
+            assertThat(
+                grid.placements
+                    .groupBy { it.chosenClue.readingKey }
+                    .filterValues { it.size > 1 }
+                    .keys,
+            ).isEmpty()
+        }
     }
 
     @Test

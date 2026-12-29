@@ -76,6 +76,15 @@ class LayoutAnnealerTest {
     }
 
     @Test
+    fun `it stops during the search once out of time`() {
+        val random = Random(2)
+        val board = AuthorBoard(11, 10, fragments, random).apply { placeAll(words) }
+        var reads = 0
+        LayoutAnnealer(board, LayoutCost(board, PatternCandidates(lexicon)), random) { ++reads == 3 }.improve(6_000, 6.0, 0.24)
+        assertThat(reads).isEqualTo(3)
+    }
+
+    @Test
     fun `the same seed gives the same layout`() {
         assertThat(improve(2).first.drawn()).isEqualTo(improve(2).first.drawn())
     }
