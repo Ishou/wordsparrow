@@ -372,17 +372,26 @@ ADR-0129  frontend/src/ui/i18n/messages.fr.ts             Words: the site says �
 ADR-0129  frontend/src/ui/home/**                        Home is the hub, no navigation bar; branch, flowers and bird are decoration only; legal links stay visible
 ADR-0129  frontend/src/ui/home/HomeBackdrop.tsx           The sky is the background of the whole home page, down to the ground: no edge, slower than the content, moved by CSS only
 ADR-0129  frontend/src/ui/home/homeStyles.ts             What can be pressed takes `focusable` (veil on hover, focus ring); nothing moves under the pointer, and what has its own ground takes `sinks` when pressed
+ADR-0129  frontend/src/ui/lib/changeSky.ts               Picking an ambience goes through `changeSky`: one body sets, the other rises, and a press meanwhile still counts
 ADR-0129  frontend/src/design-system/touchRoom.ts        Room for a finger around a control (§8): half the way to its neighbour; the container sets a gap under 8 px
 ADR-0129  frontend/src/ui/lib/useWaited.ts               What was waited for fades in (`appears`, `partsAppear`); what was there at once does not move
 ADR-0129  frontend/src/ui/page/pageStyles.ts             Rounded shapes go past the words above them, never set back: `pastWords`, `rowPastWords`, and `cardPastWords` in homeStyles.ts
 ADR-0129  frontend/src/design-system/components/DefCell/clueLayout.ts  Clue font (§11): size and lines come from the character widths written by scripts/fonts/clue_font.py, never from measuring the page
 ADR-0129  frontend/src/ui/page/**                        Controls float over a page that dissolves under them; no band and no tint behind them
 ADR-0129  frontend/src/ui/v2/**                          Design system « une journée dans le cerisier »: roles, shapes, motion, 44 px targets
+ADR-0129  frontend/src/ui/home/HomeGames.tsx             What nobody expected comes in under the rest (§5): the games take only the room kept from the last visit
 ADR-0129  frontend/src/ui/lib/playerColor.ts             Eight fixed player colours, one per seat; pink reserved for the current word (amends ADR-0086)
 ADR-0129  frontend/src/domain/game/types.ts             `seatOf`: a player's seat gives their colour on every screen, letters of a shared grid included
 ADR-0129  frontend/src/ui/components/grid/**             The grid (§10): close view to play, whole view as a map on a phone; spacing, arrows, current clue
 ADR-0129  frontend/src/ui/lib/motion.ts                  Motion of the game (§12): `transform` and `opacity` only, on the tokens, nothing with reduced motion; never delays a letter
+ADR-0129  frontend/src/ui/v2/multiplayer/**               What another player does (§12) shows quietly: it fades in, never rises nor vibrates, and waits while the player writes
 ADR-0129  frontend/src/ui/play/useFinale.ts              A finished grid (§12): one `fete`, once, skipped by any press or key; never for a grid opened again
+ADR-0129  frontend/src/ui/play/AssistCooldown.tsx         « Vérifier » at rest (§12): a flower grows with the time left, which is also written
+ADR-0129  frontend/src/ui/play/useGridVerification.ts    A letter « Vérifier » found wrong (§12): leaning, with a cross, until it is written again; never told by its colour alone
+ADR-0129  frontend/src/ui/components/grid/AssistCooldown.tsx  « Vérifier » at rest (§12): a flower grows with the time left, which is also written
+ADR-0129  frontend/src/ui/components/grid/useGridVerification.ts  A letter « Vérifier » found wrong (§12): leaning, with a cross, until it is written again; never told by its colour alone
+ADR-0129  frontend/src/ui/components/grid/useGridVerification.ts  A letter « Vérifier » found wrong (§12): leaning, with a cross, until it is written again; never told by its colour alone
+ADR-0129  frontend/src/design-system/components/Cell/**     A confirmed cell carries a leaf (§12): never told by its colour alone
 ADR-0129  frontend/src/design-system/components/DefCell/**  Clue text (§10): three sizes, when a word may be broken; the arrow leaves the clue cell for the answer's first cell
 ADR-0129  frontend/src/ui/play/**                        Phone panel (§10): view button in the keyboard, « Vérifier » or the players in the header
 ADR-0130  game/application/src/main/kotlin/com/bliss/game/application/usecases/SessionSecrets.kt   First secret of a guest session is remembered as SHA-256, then required (amends ADR-0018 §6, §7)

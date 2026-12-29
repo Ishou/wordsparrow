@@ -7,6 +7,8 @@ import com.bliss.billing.application.ports.ConsentRepository
 import com.bliss.billing.application.ports.SubscriptionRepository
 import com.bliss.billing.domain.Cadence
 import com.bliss.billing.domain.CheckoutConsent
+import com.bliss.billing.domain.Subscription
+import com.bliss.billing.domain.SubscriptionStatus
 import com.bliss.billing.domain.Tier
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
@@ -33,20 +35,28 @@ class CreateCheckoutSession(
         consent: CheckoutConsent?,
     ): CreateCheckoutSessionOutcome {
         // A scheduled non-renewal past its paid period no longer blocks a fresh subscribe, else the user is stranded once access lapses.
-        if (repository.findByUserId(userId)?.blocksNewSubscription(clock.now()) == true) {
+        if (repository.findByUserId(userId)?.withKnownPeriodEnd()?.blocksNewSubscription(clock.now()) == true) {
             return CreateCheckoutSessionOutcome.AlreadySubscribed
         }
         if (consent != null) {
             consentRepository.record(userId, consent, email, clock.now())
         }
-        val urls =
-            try {
-                provider.createCheckout(userId, tier, cadence, email)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                throw ProviderUnavailable(e)
-            }
-        return CreateCheckoutSessionOutcome.Success(urls)
+        return CreateCheckoutSessionOutcome.Success(atProvider { createCheckout(userId, tier, cadence, email) })
     }
+
+    // Without a date a still-running period would be sold twice; storing it also makes the subscription resumable.
+    private suspend fun Subscription.withKnownPeriodEnd(): Subscription {
+        if (status != SubscriptionStatus.PENDING_CANCELLATION || periodEnd != null) return this
+        val known = atProvider { fetchByReference(externalRef) }?.periodEnd ?: return this
+        return copy(periodEnd = known).also { repository.compareAndSetFromPendingCancellation(it) }
+    }
+
+    private suspend fun <T> atProvider(call: suspend BillingProviderPort.() -> T): T =
+        try {
+            provider.call()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw ProviderUnavailable(e)
+        }
 }

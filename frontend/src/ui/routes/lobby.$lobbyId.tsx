@@ -90,6 +90,7 @@ function V2LobbyPage() {
   const {
     view,
     connectionState,
+    connectionNotice,
     pseudonymError,
     joinDenied,
     joinConfirmed,
@@ -237,6 +238,7 @@ function V2LobbyPage() {
           onLeave={handleLeaveGame}
           onInvite={lobby.code != null && rosterPlayers.length < MAX_PLAYERS ? handleInvite : undefined}
           ownerless={lobby.ownerless}
+          connectionNotice={connectionNotice}
           onClaim={handleClaim}
           soundPlayer={ctx.soundPlayer}
           soundStore={ctx.soundStore}
