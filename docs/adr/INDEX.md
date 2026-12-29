@@ -430,6 +430,14 @@ ADR-0132  grid/infrastructure/**/events/UserEventSubscribers.kt  Amendment 2026-
 ADR-0132  grid/application/**/puzzle/EraseUserDataUseCase.kt  Hints are erased first: that waits for the player's lock, so a creation already storing its grid is erased too
 ADR-0132  grid/application/**/puzzle/GenerationSlots.kt  One generation at a time per account on each server, not across replicas; 20 stored player-made grids per day, counted in the database, holds across them
 ADR-0132  frontend/src/**                          The author's screen keeps its draft in the browser; the grid's page names its author, offers the report, and is not indexed
+ADR-0133  game/api/asyncapi.yaml                  Races: one private grid per player; a new server frame says whether it is private in a race (§2)
+ADR-0133  game/api/openapi.yaml                   Races: the REST snapshot has no letters (§2); `stillToFinish` keeps a won race among the games to finish (§6)
+ADR-0133  game/domain/**                          Races: `Lobby` never holds the letters of a race; ranks one by one under the lock, no ties (§2, §4)
+ADR-0133  game/application/**/usecases/LobbyUseCases.kt  Races: every start needs two present players; no row and no race without proof of identity (§5, §7)
+ADR-0133  game/application/**/usecases/LobbyGarbageCollector.kt  Races: a letter accepted in a race is activity of the lobby (§6)
+ADR-0133  game/api/**/routes/LobbyWebSocketRoute.kt  Races: letters, locks and end go to their player only; the 10 s to the next race begin once nobody present is still playing (§5)
+ADR-0133  game/infrastructure/**/persistence/**   `race_grids` follows sign-in, sign-out and renaming; a finisher who leaves keeps their row until the next race; deletion and erasure remove it (§5, §7)
+ADR-0133  frontend/src/ui/v2/multiplayer/**       Races: the choice of mode shows only when the server sends `mode`; the host sees who is still playing before starting again
 ADR-0106  terraform/k8s/providers/hetzner/server.tf              `fip_holder = count.index == 0` gates the DNAT + `bliss.io/fip-holder` label to worker[0]. (The "non-holders must alias NO FIP" rule is amended by ADR-0112: each non-holder now aliases its OWN assigned egress FIP — safe because the black hole only happened when the SHARED ingress FIP was aliased on a non-assigned node. DNAT/label stay holder-only.)
 ADR-0106  terraform/k8s/providers/hetzner/cloud-init/worker.yaml.tftpl  `bliss.io/fip-holder=true` node-label set only when `fip_holder` is true
 ADR-0106  terraform/k8s/providers/hetzner/floating-ip.tf          FIP assignment is worker[0] specifically, not "the worker node" — worker_count can be >1 (ADR-0101 R1)
