@@ -505,4 +505,65 @@ class MollieBillingAdapterTest {
         runTest {
             assertThat(adapter(FakeMollieClient(), InMemoryMollieCustomerStore()).fetchCustomerEmail(userId)).isEqualTo(null)
         }
+
+    private val chargeDay = LocalDate.parse("2026-07-04")
+
+    private fun date(raw: String): Instant = Instant.parse("${raw}T00:00:00Z")
+
+    private fun recurring(
+        status: String = "active",
+        next: String? = null,
+        cadence: String = "monthly",
+        canceledAt: String? = null,
+        start: LocalDate = chargeDay.minusMonths(5),
+    ) = FakeMollieClient().apply {
+        payments["tr_9"] = MolliePayment("tr_9", "paid", null, "cust_x", "sub_y", metadata(cadence))
+        subscriptions["sub_y"] =
+            MollieSubscription(
+                "sub_y",
+                "cust_x",
+                status,
+                next?.let(::date),
+                metadata(cadence),
+                startDate = start,
+                canceledAt = canceledAt?.let(Instant::parse),
+            )
+    }
+
+    private suspend fun FakeMollieClient.periodEndOf(ref: String): Instant? =
+        adapter(this, InMemoryMollieCustomerStore()).fetchByReference(ref)!!.periodEnd
+
+    @Test
+    fun `a paid recurring payment carries the next charge date of its subscription`() =
+        runTest {
+            assertThat(recurring(next = "2026-08-04").periodEndOf("tr_9")).isEqualTo(date("2026-08-04"))
+        }
+
+    @Test
+    fun `a next charge date not yet moved past the charge day counts one interval further`() =
+        runTest {
+            assertThat(recurring(next = "2026-07-04").periodEndOf("tr_9")).isEqualTo(date("2026-08-04"))
+            val yearly = recurring(next = "2026-07-04", cadence = "yearly", start = chargeDay)
+            assertThat(yearly.periodEndOf("tr_9")).isEqualTo(date("2027-07-04"))
+        }
+
+    @Test
+    fun `a failed recurring payment opens no new period`() =
+        runTest {
+            val client = recurring(next = "2026-08-04")
+            client.payments["tr_9"] = client.payments.getValue("tr_9").copy(status = "failed")
+
+            assertThat(client.periodEndOf("tr_9")).isNull()
+        }
+
+    @Test
+    fun `a cancelled subscription ends on the first charge it no longer takes`() =
+        runTest {
+            val cancelled = recurring(status = "canceled", canceledAt = "2026-06-20T08:00:00Z")
+            assertThat(cancelled.periodEndOf("cust_x:sub_y")).isEqualTo(date("2026-07-04"))
+
+            val beforeFirstCharge =
+                recurring(status = "canceled", canceledAt = "2026-06-20T08:00:00Z", start = LocalDate.parse("2026-07-31"))
+            assertThat(beforeFirstCharge.periodEndOf("cust_x:sub_y")).isEqualTo(date("2026-07-31"))
+        }
 }

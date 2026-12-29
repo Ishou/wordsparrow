@@ -76,6 +76,18 @@ class PostgresSubscriptionRepository(
             }
         }
 
+    override suspend fun fillMissingPeriodEnd(dated: Subscription): Boolean =
+        withContext(Dispatchers.IO) {
+            dataSource.connection.use { conn ->
+                conn.prepareStatement(FILL_PERIOD_END_SQL).use { stmt ->
+                    stmt.setObject(1, dated.periodEnd?.truncatedTo(ChronoUnit.MICROS)?.atOffset(ZoneOffset.UTC))
+                    stmt.setObject(2, dated.userId)
+                    stmt.setString(3, dated.externalRef)
+                    stmt.executeUpdate() > 0
+                }
+            }
+        }
+
     override suspend fun delete(userId: UUID) {
         withContext(Dispatchers.IO) {
             dataSource.connection.use { conn ->
@@ -157,6 +169,10 @@ class PostgresSubscriptionRepository(
             "UPDATE billing_subscriptions SET " +
                 "tier = ?, status = ?, source = ?, external_ref = ?, period_end = ?, updated_at = ? " +
                 "WHERE user_id = ? AND status = 'pending_cancellation'"
+
+        // updated_at stays: it ages the pending_cancellation alert, which a repaired date must not reset.
+        private const val FILL_PERIOD_END_SQL =
+            "UPDATE billing_subscriptions SET period_end = ? WHERE user_id = ? AND external_ref = ? AND period_end IS NULL"
         private const val DELETE_SQL =
             "DELETE FROM billing_subscriptions WHERE user_id = ?"
         private const val UPSERT_SQL =

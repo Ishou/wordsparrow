@@ -436,4 +436,19 @@ class IngestProviderEventTest {
             assertThat(outcome).isEqualTo(IngestOutcome.Unchanged)
             assertThat(repository.findByExternalRef(subscriptionRef)!!.status).isEqualTo(SubscriptionStatus.EXPIRED)
         }
+
+    @Test
+    fun `a state without a period end never erases the known one`() =
+        runTest {
+            for (status in listOf(SubscriptionStatus.ACTIVE, SubscriptionStatus.PAST_DUE, SubscriptionStatus.EXPIRED)) {
+                repository.save(subscription(userId = userId, externalRef = subscriptionRef))
+                provider.seed(providerState(userId, externalRef = subscriptionRef, status = status, periodEnd = null))
+
+                useCase.execute(subscriptionRef)
+
+                val stored = repository.findByUserId(userId)!!
+                assertThat(stored.status).isEqualTo(status)
+                assertThat(stored.periodEnd).isEqualTo(PERIOD_END)
+            }
+        }
 }

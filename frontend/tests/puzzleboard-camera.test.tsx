@@ -29,7 +29,7 @@ function Game() {
   const [seatAt, setSeatAt] = useState<ReadonlyMap<string, number>>(() => new Map());
   const validated = useMemo(() => new Set(seatAt.keys()), [seatAt]);
   const ownLocks = useMemo(() => new Set([...seatAt].filter(([, seat]) => seat === ME).map(([cell]) => cell)), [seatAt]);
-  const nav = useGridNavigation(PUZZLE, { onCellChange: () => board.current?.keepUp(), isCellValidated: (row, col) => validated.has(`${row},${col}`) });
+  const nav = useGridNavigation(PUZZLE, { onCellChange: (row, col, letter) => board.current?.wrote(row, col, letter), isCellValidated: (row, col) => validated.has(`${row},${col}`) });
   const advance = useAdvanceOnValidation({ puzzle: PUZZLE, nav, validatedPositions: validated, currentClue: nav.currentClue, completed: false, ownLocks });
   useLayoutEffect(() => {
     game.current = {

@@ -16,6 +16,7 @@ import java.util.UUID
 class FakeBillingProvider : BillingProviderPort {
     private val states = LinkedHashMap<String, ProviderSubscriptionState>()
     private val cancelFailures = mutableSetOf<String>()
+    private val fetchFailures = mutableSetOf<String>()
 
     /** Subscriptions the provider still considers active, enumerated by the reconciliation backstop. */
     val activeSubscriptions = mutableListOf<ProviderSubscriptionRef>()
@@ -49,6 +50,10 @@ class FakeBillingProvider : BillingProviderPort {
 
     fun failCancelFor(externalRef: String) {
         cancelFailures.add(externalRef)
+    }
+
+    fun failFetchFor(externalRef: String) {
+        fetchFailures.add(externalRef)
     }
 
     override suspend fun createCheckout(
@@ -90,7 +95,10 @@ class FakeBillingProvider : BillingProviderPort {
             )
     }
 
-    override suspend fun fetchByReference(externalRef: String): ProviderSubscriptionState? = states[externalRef]
+    override suspend fun fetchByReference(externalRef: String): ProviderSubscriptionState? {
+        if (externalRef in fetchFailures) throw IllegalStateException("provider fetch failed for $externalRef")
+        return states[externalRef]
+    }
 
     /** Provider-held customer email per user; defaults to [defaultCustomerEmail], overridable (incl. to null) via [setCustomerEmail]. */
     var defaultCustomerEmail: String? = "joueur@example.com"

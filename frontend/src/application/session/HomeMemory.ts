@@ -11,6 +11,8 @@ export interface KeptGames {
   readonly width: number;
   readonly rows: ReadonlyArray<number>;
   readonly seeAll: boolean;
+  /** When each of them goes from the list by itself; null for one still played. */
+  readonly until?: ReadonlyArray<number | null>;
 }
 
 /** What a grid is, never how far the player got: progress is always read from the device's own grids. */
@@ -42,6 +44,14 @@ export function rememberSharedGame(memory: HomeMemory): void {
   const expected = Boolean(kept?.games?.rows.length);
   if (kept?.playedTogether && expected) return;
   memory.remember({ playedTogether: true, ...(!expected && { games: ONE_EXPECTED }) });
+}
+
+/** The games to expect now, without those that have gone since. */
+export function keptGames(memory: HomeMemory | undefined, now: number): KeptGames | undefined {
+  const games = memory?.load()?.games;
+  if (!games?.until) return games;
+  const { until } = games;
+  return { ...games, rows: games.rows.filter((_, i) => (until[i] ?? Infinity) > now) };
 }
 
 /** A game left for good is not listed: its place would show, then close. */

@@ -2,7 +2,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { startMultiplayerGame } from './lib/multiHelpers';
-import { settled } from './lib/play';
+import { boxOf, gridView, key, settled } from './lib/play';
 
 interface GameWsTestApi {
   setOutage(value: boolean): void;
@@ -59,10 +59,10 @@ function lobbyIdFromUrl(page: Page): string {
   return match[1]!;
 }
 
-const lostToast = (page: Page) =>
-  page.getByTestId('toast').filter({ hasText: 'Connexion perdue' });
-const restoredToast = (page: Page) =>
-  page.getByTestId('toast').filter({ hasText: 'Connexion rétablie' });
+const lostNotice = (page: Page) =>
+  page.getByTestId('connection-notice').filter({ hasText: 'Connexion perdue' });
+const restoredNotice = (page: Page) =>
+  page.getByTestId('connection-notice').filter({ hasText: 'Connexion rétablie' });
 
 test('a one-shot getLobby network failure recovers silently — zero visible change', async ({ page }) => {
   // Record any forbidden copy that ever hits the DOM, even transiently.
@@ -100,7 +100,7 @@ test('a one-shot getLobby network failure recovers silently — zero visible cha
   expect(seen).toEqual([]);
 });
 
-test('an outage past the old 32s budget: one sticky toast, no navigation, resync, toast cleared', async ({ page }) => {
+test('an outage past the old 32s budget: one lasting notice, no navigation, resync, notice cleared', async ({ page }) => {
   test.setTimeout(150_000);
   await startMultiplayerGame(page);
   const lobbyUrl = page.url();
@@ -114,24 +114,24 @@ test('an outage past the old 32s budget: one sticky toast, no navigation, resync
     window.__gameWsTest__.dropAll();
   });
 
-  // The sticky lost-toast appears once the silent instant retry has failed.
-  await expect(lostToast(page)).toBeVisible({ timeout: 10_000 });
+  // The word of a lost connection appears once the silent instant retry has failed.
+  await expect(lostNotice(page)).toBeVisible({ timeout: 10_000 });
 
   // A "remote participant" fills a cell while we are offline — only the rejoin replay can bring it to this client.
   await page.evaluate((id) => window.__gameWsTest__.injectEntry(id, 0, 2, 'E'), lobbyId);
 
-  // Outlast the retired 6-attempt/~32s budget: still in the game, still ONE toast, never « introuvable ».
+  // Outlast the retired 6-attempt/~32s budget: still in the game, still ONE notice, never « introuvable ».
   await page.waitForTimeout(33_000);
-  await expect(lostToast(page)).toHaveCount(1);
+  await expect(lostNotice(page)).toHaveCount(1);
   expect(page.url()).toBe(lobbyUrl);
   await expect(letterInput(page, 0, 1)).toBeVisible();
   await expect(page.getByText('Partie introuvable')).toHaveCount(0);
 
   await page.evaluate(() => window.__gameWsTest__.setOutage(false));
 
-  // Recovery: brief « rétablie » toast replaces the sticky one; the board resyncs the remote write.
-  await expect(restoredToast(page)).toBeVisible({ timeout: 20_000 });
-  await expect(lostToast(page)).toHaveCount(0);
+  // Recovery: a brief « rétablie » replaces it; the board resyncs the remote write.
+  await expect(restoredNotice(page)).toBeVisible({ timeout: 20_000 });
+  await expect(lostNotice(page)).toHaveCount(0);
   await expect(letterInput(page, 0, 2)).toHaveValue('E');
   await expect(letterInput(page, 0, 1)).toHaveValue('D');
 });
@@ -147,7 +147,7 @@ test('two cells typed during an outage reach the server after reconnect and stay
     window.__gameWsTest__.setOutage(true);
     window.__gameWsTest__.dropAll();
   });
-  await expect(lostToast(page)).toBeVisible({ timeout: 10_000 });
+  await expect(lostNotice(page)).toBeVisible({ timeout: 10_000 });
 
   // The grid stays interactive while offline.
   await typeAcross(page, 0, 1, ['D', 'E']);
@@ -155,7 +155,7 @@ test('two cells typed during an outage reach the server after reconnect and stay
   await expect(letterInput(page, 0, 2)).toHaveValue('E');
 
   await page.evaluate(() => window.__gameWsTest__.setOutage(false));
-  await expect(restoredToast(page)).toBeVisible({ timeout: 20_000 });
+  await expect(restoredNotice(page)).toBeVisible({ timeout: 20_000 });
 
   // The queued writes were flushed after the replay snapshot: the mock server's persisted session carries both.
   await expect
@@ -211,6 +211,39 @@ test('evicted while offline (reconnect-grace elapsed) lands on the honest "la pa
   await expect(page.getByText('La partie a continué sans toi')).toBeVisible({ timeout: 10_000 });
   // Honest in-place screen: no bounce to Accueil, no wrong-code toast, no reconnexion toast left behind.
   expect(page.url()).toBe(lobbyUrl);
-  await expect(lostToast(page)).toHaveCount(0);
+  await expect(lostNotice(page)).toHaveCount(0);
   await expect(page.getByText('Code invalide ou partie privée', { exact: false })).toHaveCount(0);
 });
+
+for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }, { width: 1280, height: 800 }]) {
+  test.describe(`${viewport.width} px wide`, () => {
+    test.use({ viewport, isMobile: viewport.width < 1024, hasTouch: viewport.width < 1024 });
+
+    test('the word of a lost connection hides neither the keys, the clue nor the grid, and moves none of them', async ({ page }) => {
+      await startMultiplayerGame(page);
+      await settled(page);
+      const parts = [page.getByRole('group', { name: 'Définition', exact: true }), gridView(page), ...(viewport.width < 1024 ? [key(page, 'A'), key(page, 'N')] : [])];
+      const places = () => Promise.all(parts.map(boxOf));
+      const before = await places();
+
+      await page.evaluate(() => {
+        window.__gameWsTest__.setOutage(true);
+        window.__gameWsTest__.dropAll();
+      });
+      await expect(lostNotice(page)).toBeVisible({ timeout: 10_000 });
+      await expect(page.locator('[aria-live="polite"]').filter({ hasText: 'Connexion perdue' })).toHaveCount(1);
+      await expect(page.getByTestId('toast')).toHaveCount(0);
+      const word = await boxOf(lostNotice(page));
+      const after = await places();
+      expect(after).toEqual(before);
+      for (const part of after) {
+        const apart = word.y + word.height <= part.y || part.y + part.height <= word.y || word.x + word.width <= part.x || part.x + part.width <= word.x;
+        expect(apart).toBe(true);
+      }
+      for (const button of await page.getByRole('banner').getByRole('button').all()) {
+        const { x, width } = await boxOf(button);
+        expect(word.x + word.width <= x || x + width <= word.x).toBe(true);
+      }
+    });
+  });
+}

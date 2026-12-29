@@ -19,7 +19,9 @@ import { useTypingAhead, type NoteRefused } from '@/ui/components/grid/useTyping
 import type { BoardView } from '@/ui/play/PanZoom';
 import { useGridSounds } from '@/ui/play/useGridSounds';
 import { clueCard } from '@/ui/play/clueCardModel';
+import { clueOnShow } from '@/ui/play/clueOnShow';
 import { foundBy } from '@/ui/play/foundBy';
+import { messageInfo } from '@/ui/play/messageStyles';
 import { PlayLayout } from '@/ui/play/PlayLayout';
 import { playingWith } from '@/ui/grids/gamesModel';
 import { percent } from '@/ui/home/homeModel';
@@ -65,6 +67,8 @@ export interface LiveCoopScreenProps {
   readonly ownerless?: boolean;
   // ADR-0098 §6: claim ownership of a now-ownerless game.
   readonly onClaim?: () => Promise<void>;
+  /** Announced by its owner; shown where a message hides neither the keys nor the grid. */
+  readonly connectionNotice?: 'lost' | 'restored' | null;
   readonly soundPlayer?: SoundPlayer;
   readonly soundStore?: SoundStore;
   readonly skipFilledStore?: SkipFilledStore;
@@ -90,6 +94,7 @@ export function LiveCoopScreen({
   onInvite,
   ownerless = false,
   onClaim,
+  connectionNotice = null,
   soundPlayer,
   soundStore,
   skipFilledStore,
@@ -149,7 +154,7 @@ export function LiveCoopScreen({
   const handleLocalCellChange = useCallback(
     (row: number, col: number, letter: string | null) => {
       unconfirmedLocalWritesRef.current.set(posKey(row, col), letter);
-      boardRef.current?.keepUp();
+      boardRef.current?.wrote(row, col, letter);
       onCellChange(row, col, letter);
       if (letter) noteLocalFill(row, col);
     },
@@ -265,7 +270,8 @@ export function LiveCoopScreen({
   const displayOrdinal = clueOrdinal >= 0 ? clueOrdinal : lastOrdinal;
   const displayClue = orderedClues[displayOrdinal];
 
-  const card = displayClue ? clueCard(displayClue, nav, () => nav.cycleClue(-1), () => nav.cycleClue(1), seatAt) : undefined;
+  const { stepClue, typeLetter } = clueOnShow(nav, orderedClues, displayOrdinal);
+  const card = displayClue ? clueCard(displayClue, nav, () => stepClue(-1), () => stepClue(1), seatAt) : undefined;
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLInputElement>) => {
@@ -296,7 +302,8 @@ export function LiveCoopScreen({
           scoresByPlayerId={scoresByPlayerId}
         />
       }
-      keys={isCompleted ? undefined : { onLetter: (l) => nav.enterLetter(l), onBackspace: () => nav.eraseLetter() }}
+      messages={connectionNotice && !isCompleted ? <p className={messageInfo} data-testid="connection-notice">{t(connectionNotice === 'lost' ? 'play.connection.lost' : 'lobby.toast.reconnected')}</p> : null}
+      keys={isCompleted ? undefined : { onLetter: typeLetter, onBackspace: () => nav.eraseLetter() }}
       over={
         onClaim && isOwnerless ? (
           <div className={claimBanner}>

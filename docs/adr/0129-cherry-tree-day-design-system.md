@@ -198,6 +198,8 @@ them and never writes its own.
 - The shapes kept for what is still to come breathe together, five times, then
   keep still. What was waited for fades in at the same place; what was there at
   once, or before its shape could be seen, does not move.
+- What nobody expected comes in under what is already there, never above it, and
+  a list takes no more room than was kept for it until the next visit.
 - A short message rises from the bottom, and goes away faster than it came.
 
 ### 6. The home page is the hub
@@ -282,6 +284,23 @@ in the same place.
 
 This takes the place of the Hanken Grotesk of §5, and of the measuring that fitted
 it, in the change that draws the grid with it. Until then §5 stands as written.
+
+### 12. The grid in motion
+
+A grid takes some 150 letters, so what answers a letter lasts a `geste` and never
+keeps the next one waiting: the cursor moves first, the animation follows.
+
+| Gesture | Motion |
+|---|---|
+| Key pressed | goes down at once, comes back up in a `geste`; this amends "keep still" above for the on-screen keys only |
+| Letter written | settles into its cell, `geste` |
+| Letter erased | shrinks and fades, `geste`; its cell is already free |
+| Another word | its pink unfolds in reading order, and the clue comes from the side of the word just left, `geste` |
+
+- Only `transform` and `opacity` move. A cell that changes colour takes its new
+  face at once, under its former one, which fades.
+- `src/ui/lib/motion.ts` plays them on the tokens. With reduced motion it plays
+  nothing.
 
 ## Alternatives
 

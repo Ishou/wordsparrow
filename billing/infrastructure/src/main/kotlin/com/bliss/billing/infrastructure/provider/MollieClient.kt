@@ -1,6 +1,7 @@
 package com.bliss.billing.infrastructure.provider
 
 import java.time.Instant
+import java.time.LocalDate
 
 /** Provider payment snapshot, reduced to primitives so no Mollie SDK type leaks past this boundary (ADR-0078). */
 data class MolliePayment(
@@ -43,6 +44,8 @@ data class MollieSubscription(
     val status: String,
     val nextPaymentDate: Instant?,
     val metadata: Map<String, String>,
+    val startDate: LocalDate? = null,
+    val canceledAt: Instant? = null,
 )
 
 /** Raised by the boundary when a cancel targets a resource Mollie no longer has (404/410) or already cancelled (422), so cancel stays idempotent. */
