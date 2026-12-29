@@ -11,7 +11,7 @@ export const settingsCard = cx(plainCard, lines);
 export const cardTitle = css({ margin: '0 0 8px calc(3px - 0.07em)', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', lineHeight: '20px', color: 'ws.text' });
 
 const row = css({ display: 'flex', alignItems: 'center', gap: '14px', width: '100%', minHeight: '64px', padding: '8px 0', border: 0, borderRadius: '12px', bg: 'transparent', color: 'inherit', fontFamily: 'inherit', textAlign: 'left', textDecoration: 'none' });
-const pressed = css({ cursor: 'pointer' });
+const pressed = css({ cursor: 'pointer', _disabled: { opacity: 0.55, cursor: 'default' } });
 // 3 px past the lines and titles of the card, like the switch on the right.
 const tile = css({ marginLeft: '-3px', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '42px', height: '42px', flex: 'none', borderRadius: '14px' });
 const words = css({ flex: 1, minWidth: 0 });
@@ -51,16 +51,17 @@ export interface SettingsRowProps extends RowFaceProps {
   readonly to?: LinkProps['to'];
   readonly href?: string;
   readonly onClick?: () => void;
+  readonly disabled?: boolean;
   /** False for an action that stays on the page. */
   readonly chevron?: boolean;
 }
 
 /** One line of a settings card: a link, a button, or plain information. */
-export function SettingsRow({ to, href, onClick, chevron = true, ...face }: SettingsRowProps) {
+export function SettingsRow({ to, href, onClick, disabled, chevron = true, ...face }: SettingsRowProps) {
   const cls = cx(row, pressed, focusable, lineVeil);
   const content = <><RowFace {...face} />{chevron ? <CaretRight className={caret} size={17} weight="bold" aria-hidden="true" /> : null}</>;
   if (to != null) return <li><Link to={to} className={cls}>{content}</Link></li>;
   if (href != null) return <li><a href={href} className={cls}>{content}</a></li>;
-  if (onClick != null) return <li><button type="button" className={cls} onClick={onClick}>{content}</button></li>;
+  if (onClick != null) return <li><button type="button" className={cls} onClick={onClick} disabled={disabled}>{content}</button></li>;
   return <li><div className={row}><RowFace {...face} /></div></li>;
 }

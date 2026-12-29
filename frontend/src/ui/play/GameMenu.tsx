@@ -8,20 +8,37 @@ import { useLastCell } from '@/ui/components/grid/useLastCell';
 import { focusable } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
 import { roundButton } from '@/ui/page/pageStyles';
-import { SettingsRow } from '@/ui/player/SettingsRow';
+import { SettingsRow, type SettingsRowProps } from '@/ui/player/SettingsRow';
 import { SwitchRow } from '@/ui/player/SwitchRow';
 
-const panel = css({ width: '250px', padding: '4px 16px', borderRadius: '22px', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', boxShadow: '0 20px 44px -14px rgba(20,40,50,0.5)', outline: 'none', zIndex: 20, animation: 'wsFade 150ms ease-out', _motionReduce: { animation: 'none' }, '&[hidden]': { display: 'none' } });
+const panel = css({ width: '250px', maxHeight: 'var(--available-height)', overflowY: 'auto', padding: '4px 16px', borderRadius: '22px', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', boxShadow: '0 20px 44px -14px rgba(20,40,50,0.5)', outline: 'none', zIndex: 20, animation: 'wsFade 150ms ease-out', _motionReduce: { animation: 'none' }, '&[hidden]': { display: 'none' } });
 const rows = css({ listStyle: 'none', margin: 0, padding: 0, '& > :not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' } });
 
+// Taller than the line it ends, without making it higher.
+const onCard = css({ alignSelf: 'center', margin: '-11px -12px -11px -8px', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '44px', height: '44px', flex: 'none', padding: 0, border: 0, borderRadius: '12px', bg: 'transparent', color: 'inherit', cursor: 'pointer' });
+
+/** One more thing to do in this game, which may ask a question first. */
+export type GameAction = Pick<SettingsRowProps, 'icon' | 'sub' | 'disabled'> & { readonly label: string; readonly onClick: () => void };
+
+export interface GameMenuProps {
+  readonly soundStore?: SoundStore;
+  readonly onInvite?: () => void;
+  readonly onReport?: () => void;
+  readonly reportsGrid?: boolean;
+  readonly actions?: readonly GameAction[];
+  /** On a computer the card shows all the rest: only the actions are left. */
+  readonly actionsOnly?: boolean;
+}
+
 /** What a player reaches for now and then; closing it gives the grid its cursor back. */
-export function GameMenu({ soundStore, onInvite, onReport, reportsGrid = false }: { readonly soundStore?: SoundStore; readonly onInvite?: () => void; readonly onReport?: () => void; readonly reportsGrid?: boolean }) {
+export function GameMenu({ soundStore, onInvite, onReport, reportsGrid = false, actions = [], actionsOnly = false }: GameMenuProps) {
   const [open, setOpen] = useState(false);
   const lastCell = useLastCell();
+  const name = t(actionsOnly ? 'v2.multiplayer.race.menu' : 'play.menu');
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const reports = useRef(false);
-  const report = () => {
-    reports.current = true;
+  const next = useRef<(() => void) | null>(null);
+  const closeThen = (action: () => void) => () => {
+    next.current = action;
     setOpen(false);
   };
   // At once: the browser only lets a page share or copy right after a press.
@@ -29,25 +46,26 @@ export function GameMenu({ soundStore, onInvite, onReport, reportsGrid = false }
     onInvite?.();
     setOpen(false);
   };
-  // Two open dialogs fight over the focus, so the report waits for the menu to be gone.
+  // Two open dialogs fight over the focus, so what the player chose waits for the menu to be gone.
   const afterClosing = () => {
-    if (!reports.current) return;
-    reports.current = false;
-    onReport?.();
+    const chosen = next.current;
+    next.current = null;
+    chosen?.();
   };
   return (
     <Popover.Root open={open} onOpenChange={(d) => setOpen(d.open)} onExitComplete={afterClosing} modal lazyMount unmountOnExit positioning={{ placement: 'bottom-end', gutter: 6 }} finalFocusEl={() => lastCell() ?? triggerRef.current}>
-      <Popover.Trigger ref={triggerRef} type="button" className={cx(roundButton, focusable)} aria-label={t('play.menu')}>
+      <Popover.Trigger ref={triggerRef} type="button" className={cx(actionsOnly ? onCard : roundButton, focusable)} aria-label={name}>
         <DotsThree size={24} weight="bold" aria-hidden="true" />
       </Popover.Trigger>
       <Portal>
         <Popover.Positioner>
-          <Popover.Content className={panel} aria-label={t('play.menu')}>
+          <Popover.Content className={panel} aria-label={name}>
             <ul className={rows}>
               {onInvite ? <SettingsRow icon={UserPlus} tone="vert" label={t('grids.games.invite')} onClick={invite} chevron={false} /> : null}
               {soundStore ? <li><SwitchRow icon={SpeakerHigh} tone="ciel" store={soundStore} label={t('v2.reglages.sound.label')} /></li> : null}
-              {onReport ? <SettingsRow icon={Flag} tone="rose" label={t('signalement.trigger')} sub={t(reportsGrid ? 'play.menu.report.grid' : 'play.menu.report.sub')} onClick={report} chevron={false} /> : null}
-              <SettingsRow icon={Question} tone="sable" label={t('play.menu.help')} to="/aide" chevron={false} />
+              {onReport ? <SettingsRow icon={Flag} tone="rose" label={t('signalement.trigger')} sub={t(reportsGrid ? 'play.menu.report.grid' : 'play.menu.report.sub')} onClick={closeThen(onReport)} chevron={false} /> : null}
+              {actionsOnly ? null : <SettingsRow icon={Question} tone="sable" label={t('play.menu.help')} to="/aide" chevron={false} />}
+              {actions.map(({ onClick, ...action }) => <SettingsRow key={action.label} {...action} tone="sable" onClick={closeThen(onClick)} chevron={false} />)}
             </ul>
           </Popover.Content>
         </Popover.Positioner>

@@ -10,6 +10,7 @@ import { button, quiet } from '@/ui/page/pageStyles';
 import { AppShell } from '@/ui/v2/AppShell';
 import { ClueCard, type ClueCardProps } from './ClueCard';
 import { GameCard } from './GameCard';
+import type { GameAction } from './GameMenu';
 import { Keyboard, type KeyboardProps } from './Keyboard';
 import { PlayHeader } from './PlayHeader';
 import { ZoomToggle, type ZoomProps } from './ZoomToggle';
@@ -48,6 +49,8 @@ export interface PlayLayoutProps {
   readonly time: ReactNode;
   readonly onBack: () => void;
   readonly onInvite?: () => void;
+  /** At the end of the menu. */
+  readonly actions?: readonly GameAction[];
   readonly soundStore?: SoundStore;
   readonly report: { readonly client?: SurveyClient; readonly surface: ReportSurface; readonly puzzleId: string };
   /** In place of the report of a clue, where another player wrote them. */
@@ -72,7 +75,7 @@ export interface PlayLayoutProps {
 }
 
 /** The play screen, alone or together: the grid first, and the rest under it or beside it. */
-export function PlayLayout({ title, progress, time, onBack, onInvite, soundStore, report, onReportGrid, clue, assist, players, onResults, messages, notice, zoom, keys, results, over, board }: PlayLayoutProps) {
+export function PlayLayout({ title, progress, time, onBack, onInvite, actions, soundStore, report, onReportGrid, clue, assist, players, onResults, messages, notice, zoom, keys, results, over, board }: PlayLayoutProps) {
   const isDesktop = useIsDesktop();
   const mouseFirst = useMouseFirst();
   const [reporting, setReporting] = useState(false);
@@ -85,7 +88,7 @@ export function PlayLayout({ title, progress, time, onBack, onInvite, soundStore
     <AppShell
       variant="overlay"
       topBar={
-        <PlayHeader title={title} progress={progress} time={time} messages={messages} assist={assist} players={players} onResults={onResults} onBack={onBack} onInvite={onInvite} soundStore={soundStore} onReport={onReport} reportsGrid={onReportGrid !== undefined} />
+        <PlayHeader title={title} progress={progress} time={time} messages={messages} assist={assist} players={players} onResults={onResults} onBack={onBack} onInvite={onInvite} soundStore={soundStore} onReport={onReport} reportsGrid={onReportGrid !== undefined} actions={actions} />
       }
     >
       {over}
@@ -95,7 +98,7 @@ export function PlayLayout({ title, progress, time, onBack, onInvite, soundStore
           <div className={column}>
             {besideClue ? <div className={clueRow}>{card}{zoomToggle}</div> : card}
             {isDesktop ? (
-              <GameCard title={title} progress={progress} time={time} soundStore={soundStore} onReport={onReport} zoom={zoomToggle}>
+              <GameCard title={title} progress={progress} time={time} soundStore={soundStore} onReport={onReport} zoom={zoomToggle} actions={actions}>
                 {players}
                 {assist}
                 {onResults ? <button type="button" className={cx(button, quiet)} onClick={onResults}><Trophy size={20} weight="fill" aria-hidden="true" />{t('v2.multiplayer.race.seeResult')}</button> : null}

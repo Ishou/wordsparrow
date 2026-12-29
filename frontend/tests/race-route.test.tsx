@@ -30,6 +30,7 @@ const started = { type: 'gameStarted', puzzle, startedAt: inMs(3000) } as unknow
 const raceState = (now: ReturnType<typeof race>) => ({ type: 'raceState', race: now }) as unknown as GameEvent;
 
 let wins = 0;
+let sent: unknown[][] = [];
 let tracked: string[] = [];
 let connection: (state: string) => void = () => {};
 
@@ -40,7 +41,7 @@ async function openLobby(lobby: unknown) {
       if (name === 'subscribeDrops') return () => () => {};
       if (name === 'subscribe') return (h: (e: GameEvent) => void) => { handlers.add(h); return () => handlers.delete(h); };
       if (name === 'subscribeConnectionState') return (h: (s: string) => void) => { connection = (now) => act(() => h(now)); h('connected'); return () => {}; };
-      return name === 'connect' ? () => Promise.resolve() : () => {};
+      return name === 'connect' ? () => Promise.resolve() : (...args: unknown[]) => { sent.push([name, ...args]); };
     },
   });
   const authClient = { whoami: () => Promise.resolve(null), signInUrl: () => '/' };
@@ -67,7 +68,7 @@ const spoken = (how = 'polite') => [...document.querySelectorAll(`[aria-live=${h
 const racing = (now: ReturnType<typeof race>, state = 'IN_PROGRESS') =>
   ({ ...waiting, state, game: { puzzle, entries: [], lockedPositions: [], startedAt: inMs(-60_000), completedAt: null, race: now } });
 
-beforeEach(() => { wins = 0; tracked = []; vi.useFakeTimers({ now: NOW }); });
+beforeEach(() => { wins = 0; tracked = []; sent = []; vi.useFakeTimers({ now: NOW }); });
 afterEach(() => vi.useRealTimers());
 
 describe('the start of a race', () => {
@@ -332,5 +333,99 @@ describe('a race the host cuts short', () => {
     send(next);
     expect(screen.getByText('La même grille pour chacun')).toBeInTheDocument();
     expect(spoken()).toBe('La course part dans 3 secondes');
+  });
+});
+
+describe('the ways out of a race', () => {
+  const sentAs = (name: string) => sent.filter(([to]) => to === name);
+  const asGuest = (now: ReturnType<typeof race>, state?: string) => ({ ...racing(now, state), ownerSessionId: 'lea' });
+  async function openMenu() {
+    fireEvent.click(screen.getByRole('button', { name: 'Options de la grille' }));
+    await wait(50);
+    return within(screen.getByRole('dialog', { name: 'Options de la grille' })).getAllByRole('listitem').map((row) => row.textContent).filter((text) => text !== 'Aide' && text !== 'Inviter');
+  }
+  async function choose(name: RegExp) {
+    await openMenu();
+    fireEvent.click(screen.getByRole('button', { name }));
+    await wait(300);
+    return screen.getByRole('alertdialog');
+  }
+
+  it.each([
+    ['the host', racing(under), ['Passer à la course suivantePour tout le monde', 'Revenir au salonPour tout le monde', 'Abandonner la courseLes autres continuent']],
+    ['the host once won', racing(theyWon, 'COMPLETED'), ['Abandonner la course']],
+    ['the host with nobody else there', racing(race(under.standings[0]!, { ...under.standings[1]!, playing: false })), ['Revenir au salonPour tout le monde', 'Abandonner la course']],
+    ['a guest', asGuest(under), ['Abandonner la courseLes autres continuent']],
+    ['a shared game', { ...racing(under), mode: 'TOGETHER', game: { ...racing(under).game, race: undefined } }, []],
+  ])('are, at the end of the menu, those of %s', async (_who, lobby, rows) => {
+    await openLobby(lobby);
+    expect(await openMenu()).toEqual(rows);
+  });
+
+  it('wait for the connection', async () => {
+    await openLobby(racing(under));
+    connection('disconnected');
+    await openMenu();
+    const rows = screen.getAllByRole('button', { name: /hors ligne$/ });
+    expect(rows).toHaveLength(3);
+    rows.forEach((row) => expect(row).toBeDisabled());
+  });
+
+  it('gives up after a question, and shows the letters of the grid as it was left', async () => {
+    const { send, container } = await openLobby(racing(under));
+    type('a');
+    const question = await choose(/^Abandonner la course/);
+    expect(sentAs('giveUp')).toEqual([]);
+    fireEvent.click(within(question).getByRole('button', { name: 'Abandonner' }));
+    expect(sentAs('giveUp')).toEqual([['giveUp', 'p1']]);
+    await wait(500);
+    expect(cells()[0]).toHaveValue('A');
+    send(raceState(without(under)));
+    expect(screen.getByRole('heading', { level: 1, name: 'Tu as abandonné' })).toBeInTheDocument();
+    expect([...container.querySelectorAll('svg text')].map((letter) => letter.textContent)).toContain('A');
+  });
+
+  it('gives the cell back to who keeps playing', async () => {
+    await openLobby(racing(under));
+    type('a');
+    const question = await choose(/^Abandonner la course/);
+    fireEvent.click(within(question).getByRole('button', { name: 'Continuer ma grille' }));
+    await wait(500);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(cells()[1]).toHaveFocus();
+    expect(sentAs('giveUp')).toEqual([]);
+  });
+
+  it.each([[/^Passer à la course suivante/, 'Passer à la suivante', 'rematch'], [/^Revenir au salon/, 'Revenir au salon', 'returnToSalon']])('ask the host before %s', async (row, yes, frame) => {
+    await openLobby(racing(under));
+    const question = await choose(row);
+    expect(sentAs(frame)).toEqual([]);
+    fireEvent.click(within(question).getByRole('button', { name: yes }));
+    expect(sentAs(frame)).toEqual([[frame, 'p1']]);
+  });
+
+  it('drop the host’s question once the race is won, and with the grid it was about', async () => {
+    const { send } = await openLobby(racing(under));
+    await choose(/^Passer à la course suivante/);
+    send(raceState(theyWon));
+    await wait(500);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await choose(/^Abandonner la course/);
+    send({ ...started, puzzle: { ...puzzle, id: 'p2' }, startedAt: new Date(Date.now() + 3000).toISOString() } as unknown as GameEvent, raceState(under));
+    await wait(3500);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('are told to the others once', async () => {
+    const lea = { ...under.standings[1]!, playing: false, gaveUp: true };
+    const { send, unmount } = await openLobby(racing(under));
+    send(raceState(race(under.standings[0]!, lea)));
+    expect(screen.getByText('Lea a abandonné')).toBeInTheDocument();
+    await wait(3000);
+    send(raceState(race({ ...under.standings[0]!, percent: 10 }, lea)));
+    expect(screen.queryByText('Lea a abandonné')).toBeNull();
+    unmount();
+    await openLobby(racing(race(under.standings[0]!, lea)));
+    expect(screen.queryByText('Lea a abandonné')).toBeNull();
   });
 });
