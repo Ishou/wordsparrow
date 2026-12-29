@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { CaretRight } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
-import type { AuthoredPuzzles } from '@/application';
+import type { AuthoredMakings, AuthoredPuzzles } from '@/application';
 import type { AuthClient } from '@/application/auth';
+import type { AuthoredEntry } from '@/domain';
 import { Skeleton } from '@/design-system';
 import { focusable, raised } from '@/ui/home/homeStyles';
 import { Thumb } from '@/ui/home/StartedGridCard';
@@ -14,6 +15,7 @@ import { NoticeCard } from '@/ui/page/NoticePage';
 import { appears } from '@/ui/page/pageStyles';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { SignInSheet } from '@/ui/v2/SignInSheet';
+import { useMaking } from './useMaking';
 import { useMyGrids } from './useMyGrids';
 
 const list = css({ listStyle: 'none', margin: '0 -3px 16px', padding: 0, display: 'flex', flexDirection: 'column', gap: '12px' });
@@ -23,9 +25,17 @@ const name = css({ fontSize: '16px', fontWeight: 'black', lineHeight: '21px', ov
 const detail = css({ display: 'block', marginTop: '2px', fontSize: '14px', fontWeight: 'bold', lineHeight: '18px', color: 'ws.textMuted' });
 const caret = css({ flex: 'none' });
 
+const wordsOf = (entries: readonly AuthoredEntry[]) => entries.map(({ word }) => word).join(', ');
+
 /** The grids a player made; each opens on its link, its words and the way to delete it. */
-export function MyGridsScreen({ authoredPuzzles, authClient }: { readonly authoredPuzzles?: AuthoredPuzzles; readonly authClient?: AuthClient }) {
-  const { grids, status, retry } = useMyGrids(authoredPuzzles);
+export function MyGridsScreen({ authoredPuzzles, authoredMakings, authClient }: { readonly authoredPuzzles?: AuthoredPuzzles; readonly authoredMakings?: AuthoredMakings; readonly authClient?: AuthClient }) {
+  const { words: beingMade, made, failure, rest } = useMaking(authoredMakings);
+  const { grids, status, before, retry } = useMyGrids(authoredPuzzles, beingMade !== null && !made);
+  const shown = made !== undefined && !before;
+  useEffect(() => { if (shown) rest(); }, [shown, rest]);
+  const line = beingMade && !shown
+    ? { title: wordsOf(beingMade), text: t('authored.making') }
+    : failure ? { title: t('authored.making.failed'), text: t('authored.making.kept') } : undefined;
   const waited = useWaited(status === 'loading');
   const [signingIn, setSigningIn] = useState(false);
   const signIn = { title: t('authored.mine.signIn.title'), text: t('authored.mine.signIn.text') };
@@ -37,15 +47,23 @@ export function MyGridsScreen({ authoredPuzzles, authClient }: { readonly author
         <NoticeCard level={2} title={t('route.play.loadError.title')} text={t('authored.mine.error')} action={{ label: t('common.retry'), onClick: retry }} />
       ) : status === 'guest' ? (
         <NoticeCard level={2} {...signIn} action={{ label: t('player.signIn'), onClick: () => setSigningIn(true) }} />
-      ) : grids.length === 0 ? <p role="status">{t('authored.mine.empty.title')}</p> : (
+      ) : grids.length === 0 && !line ? <p role="status">{t('authored.mine.empty.title')}</p> : (
         <>
           <ul className={cx(list, waited && appears)}>
+            {line ? (
+              <li>
+                <div role="status" className={card}>
+                  <Thumb pct={0} />
+                  <span className={words}><span className={name}>{line.title}</span><span className={detail}>{line.text}</span></span>
+                </div>
+              </li>
+            ) : null}
             {grids.map(({ id, entries, width, height, createdAt }) => (
               <li key={id}>
                 <Link to="/mes-grilles/$puzzleId" params={{ puzzleId: id }} className={cx(card, focusable, raised)}>
                   <Thumb pct={100} />
                   <span className={words}>
-                    <span className={name}>{entries.map(({ word }) => word).join(', ')}</span>
+                    <span className={name}>{wordsOf(entries)}</span>
                     <span className={detail}>{relativeTimeFr(createdAt)}, {width} × {height}</span>
                   </span>
                   <CaretRight className={caret} size={16} weight="bold" aria-hidden="true" />

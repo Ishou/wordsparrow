@@ -13,8 +13,8 @@ export const MyGridsRoute = createRoute({
   getParentRoute: () => AppLayoutRoute,
   path: 'mes-grilles',
   component: function MyGrids() {
-    const { authoredPuzzles, authClient } = MyGridsRoute.useRouteContext();
-    return <MyGridsScreen authoredPuzzles={authoredPuzzles} authClient={authClient} />;
+    const { authoredPuzzles, authoredMakings, authClient } = MyGridsRoute.useRouteContext();
+    return <MyGridsScreen authoredPuzzles={authoredPuzzles} authoredMakings={authoredMakings} authClient={authClient} />;
   },
   head: () => noindexHead(t('seo.noindex.mine.title'), t('seo.noindex.authored.description')),
 });

@@ -9,10 +9,11 @@ interface Answer {
   readonly player: string;
   readonly grids: readonly AuthoredPuzzleSummary[];
   readonly status: 'ready' | 'guest' | 'failed';
+  readonly before: boolean;
 }
 
-/** The grids the signed-in player made, newest first; they stay theirs after the subscription (ADR-0132 §2). */
-export function useMyGrids(authoredPuzzles: AuthoredPuzzles | undefined) {
+/** The grids the signed-in player made, newest first; they stay theirs after the subscription (ADR-0132 §2). Read again once none is being made. */
+export function useMyGrids(authoredPuzzles: AuthoredPuzzles | undefined, beingMade = false) {
   const auth = useOptionalAuth();
   const session = auth?.state;
   const player = usePlayerId();
@@ -23,16 +24,18 @@ export function useMyGrids(authoredPuzzles: AuthoredPuzzles | undefined) {
     if (player === undefined || !authoredPuzzles) return;
     let left = false;
     authoredPuzzles.list().then(
-      (grids) => { if (!left) setAnswer({ player, grids, status: 'ready' }); },
-      (error: unknown) => { if (!left) setAnswer({ player, grids: NONE, status: error instanceof AuthoredPuzzleError && error.kind === 'signed-out' ? 'guest' : 'failed' }); },
+      (grids) => { if (!left) setAnswer({ player, grids, status: 'ready', before: beingMade }); },
+      (error: unknown) => { if (!left) setAnswer({ player, grids: NONE, status: error instanceof AuthoredPuzzleError && error.kind === 'signed-out' ? 'guest' : 'failed', before: beingMade }); },
     );
     return () => { left = true; };
-  }, [authoredPuzzles, player, asked]);
+  }, [authoredPuzzles, player, asked, beingMade]);
 
   const known = player !== undefined && answer?.player === player ? answer : undefined;
   return {
     grids: known?.grids ?? NONE,
     status: known?.status ?? (player !== undefined || session?.status === 'loading' ? 'loading' : signedOut || !session ? 'guest' : 'failed'),
+    /** Read before the grid being made was there. */
+    before: known?.before ?? true,
     retry: () => {
       setAnswer(undefined);
       if (player === undefined) void auth?.refresh();
