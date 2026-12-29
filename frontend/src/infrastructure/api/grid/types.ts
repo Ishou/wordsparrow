@@ -164,7 +164,7 @@ export interface paths {
          *     the rest from the corpus and stores the grid (ADR-0132). The server mints
          *     the id; the grid never changes afterwards.
          *
-         *     The answer can take up to about 25 seconds. A caller that loses the
+         *     The answer can take up to about 35 seconds. A caller that loses the
          *     connection finds the grid, if one was built, in `listAuthoredPuzzles`.
          *
          *     Requires a session holding the `grilles:generate` capability.
@@ -2171,6 +2171,23 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /**
+             * @description Too many grids are being built at the moment; nothing was built.
+             *     RFC 7807; `type` is `https://bliss.example/errors/generation-busy`.
+             */
+            503: {
+                headers: {
+                    /**
+                     * @description Seconds to wait before trying again.
+                     * @example 20
+                     */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     listAuthoredPuzzles: {
@@ -2306,6 +2323,23 @@ export interface operations {
              */
             429: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description Too many grids are being built at the moment; nothing was built.
+             *     RFC 7807; `type` is `https://bliss.example/errors/generation-busy`.
+             */
+            503: {
+                headers: {
+                    /**
+                     * @description Seconds to wait before trying again.
+                     * @example 20
+                     */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
