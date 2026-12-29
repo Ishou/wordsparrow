@@ -46,6 +46,12 @@ export function ConfidentialiteScreen() {
         <p>{t('v2.confidentialite.signalements.p2')}</p>
       </TextSection>
 
+      <TextSection heading={t('v2.confidentialite.creees.heading')}>
+        <p>{t('v2.confidentialite.creees.p1')}</p>
+        <p>{t('v2.confidentialite.creees.p2')}</p>
+        <p>{t('v2.confidentialite.creees.p3')}</p>
+      </TextSection>
+
       <TextSection heading={t('v2.confidentialite.droits.heading')}>
         <p>
           {t('v2.confidentialite.droits.pre')}<strong>ISHO IT</strong>{t('v2.confidentialite.droits.mid')}
