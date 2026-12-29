@@ -285,6 +285,14 @@ about 3 px: no drawing makes them readable. So the two views have two jobs.
   goes straight to its first open cell, written or not (29 December 2026). Letters
   and definitions already found are passed over. With nothing left straight ahead, the
   cursor goes to the nearest open cell on that side: no arrow leads to a dead end.
+- **The way out with a keyboard** (29 December 2026). For Tab the grid is one stop, the
+  letter in hand, and it comes last, after the menu, the clue panel and the buttons;
+  on a touch screen the keys on screen follow it, so that a screen reader goes from the
+  clue to the grid. Once inside, Tab and Shift+Tab go from word to word. Escape goes to « Retour »,
+  so that Escape then Enter leaves the page; Escape again, from any control, comes back
+  to the same letter. What is open over the page takes Escape first. A finished grid
+  keeps its stop, for those who read it with a screen reader. This amends step 2 of the
+  manual script of ADR-0050, where Tab met the grid before the controls.
 
 This section is the target, not a description of the code of 28 December 2026. It
 replaces the 5 px gap, the arrow tabs drawn on clue cells, the

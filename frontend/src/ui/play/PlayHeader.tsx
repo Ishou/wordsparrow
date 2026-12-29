@@ -31,7 +31,7 @@ export function PlayBar({ onBack, children }: { readonly onBack: () => void; rea
   const isDesktop = useIsDesktop();
   return (
     <header className={bar}>
-      <button type="button" className={cx(roundButton, focusable)} onClick={onBack} aria-label={t('common.back')}>
+      <button type="button" data-way-back className={cx(roundButton, focusable)} onClick={onBack} aria-label={t('common.back')}>
         <ArrowLeft size={21} weight="bold" aria-hidden="true" />
       </button>
       {isDesktop ? <SkyBody now={new Date()} className={wideSky} /> : null}
