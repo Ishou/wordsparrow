@@ -42,6 +42,35 @@
 - **DPA.** Cloudflare's standard DPA applies. Reference:
   <https://www.cloudflare.com/cloudflare-customer-dpa/>.
 
+### Google LLC
+
+- **Role.** Identity provider, only for players who sign in with Google
+  (ADR-0044).
+- **Location.** United States (corporate seat).
+- **Categories of data processed.** The player's authorisation choice. Google
+  returns an account identifier and the email address (`openid email`,
+  ADR-0082).
+- **DPA.** See [`privacy-notice.md`](./privacy-notice.md).
+
+### Brevo
+
+- **Role.** Sends our emails: sign-in codes (ADR-0092) and the messages tied
+  to a subscription (ADR-0094).
+- **Location.** France; data hosted in the EU by default (ADR-0092).
+- **Categories of data processed.** Recipient email address and the content of
+  the message.
+- **Lawful basis for transfer.** None required: intra-EU.
+- **DPA.** Offered by Brevo (ADR-0092).
+
+### Mollie B.V.
+
+- **Role.** Payment provider of the subscription (ADR-0078).
+- **Location.** Netherlands.
+- **Categories of data processed.** Email address of players who subscribe,
+  payment details they give to Mollie, payment history.
+- **Lawful basis for transfer.** None required: established in the EU.
+- **DPA.** Data-residency terms are tracked in ADR-0078.
+
 ## Vendors **not** in scope
 
 The following are explicitly **not** sub-processors at this time. If
@@ -54,7 +83,7 @@ they ever are, this file changes:
 - **Sentry, Datadog, New Relic, any APM** — observability rollout
   (ADR-0007) is a separate concern; if a vendor is selected there,
   this file is updated as part of that PR.
-- **Email / SMS providers** — WordSparrow has no notification system.
+- **SMS providers, marketing email** — WordSparrow sends neither.
 - **LLM providers (OpenAI, Anthropic, Mistral, Cohere)** — clue
   generation is an offline batch pipeline (ADR-0013). LLM calls happen
   on the operator's machine over individual API keys, with input limited

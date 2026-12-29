@@ -39,11 +39,11 @@ describe('SignInBanner', () => {
   });
 
   // ADR-0082 "Transparency": the sign-in surface must disclose email collection.
-  it('discloses that signing in registers the player email for billing', async () => {
+  it('discloses that signing in stores the player email, and what for', async () => {
     const authClient = stubAuthClient();
     await act(async () => { render(<SignInBanner authClient={authClient} onClick={() => {}} />); });
     expect(
-      screen.getByText(/adresse e-mail est alors enregistrée pour la facturation/i),
+      screen.getByText(/retrouver ton compte, ton adresse e-mail est enregistrée ; elle sert aussi à la facturation/i),
     ).toBeInTheDocument();
   });
 });
