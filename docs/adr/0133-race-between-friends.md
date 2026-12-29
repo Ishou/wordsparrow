@@ -185,3 +185,48 @@ is sent for the player's own finish. No new identifier.
 - **The race's grids inside `Lobby`.** One table less, but every snapshot, present
   and future, would have to remember to remove the letters.
 - **Hiding letters in the browser.** They would still have been sent.
+
+## Amendment 2026-12-29 — giving up, and the next race at any time
+
+### Problem
+
+A race ends when someone wins. If everybody is stuck before that, nothing ends it.
+
+### Decision
+
+1. **Giving up.** A racer who has not finished may give up, before or after the win,
+   with the `giveUp` frame. It is final for this race: their grid no longer changes,
+   and they are no longer playing. They keep their seat, see the standings, and race
+   again in the next one. They are never shown the solution. The standings say
+   `gaveUp`.
+2. **Playing** now means: has not finished, has not given up, and is present.
+3. **The countdown of §5** begins once nobody present is still playing, won or not.
+   Giving up may begin it, like a finish, a departure or an absence. It stops when
+   somebody present is playing again, a late player before the win included.
+4. **A race without a winner is not a new state.** The lobby stays `IN_PROGRESS`:
+   `COMPLETED` still means that someone has won, with a rank 1 and the time of the win.
+   The screen reads it so: `IN_PROGRESS`, no rank, and nobody playing. A racer who
+   comes back before the next race may still finish, and win.
+5. **The host may start the next race, or go back to the waiting room, at any time.**
+   Before the win, both end everybody's race without a winner, and the screen asks the
+   same question first. Starting still needs two present players who have proved who
+   they are.
+6. **Naming the race.** `giveUp`, `rematch` and `returnToSalon` name the puzzle they
+   end. Before the win, the host's two frames are refused with `invalid-state` without
+   the current one, so a second click never ends the race that has just begun.
+   `giveUp` for another puzzle is dropped, like a letter (§2).
+
+What follows from the rules above:
+
+- Giving up needs the proof of §7, as a letter does, and is activity of the lobby.
+- Someone who gives up and then leaves has no row any more, like any racer who has not
+  finished; so there are never more than eight. Back before the win, they are a late
+  player with an empty grid.
+- When one player has two rows (§7), the finished one is kept, else one not given up,
+  else the one with more locked letters.
+- If the winner's data is erased, nobody has rank 1 any more, but the race stays won:
+  the page says so without a name.
+- `stillToFinish` is false for a player who has given up.
+- Until someone wins, the race counts as an active game of its host (ADR-0098).
+- No new frame for the others: `raceState` says it all. Nothing is measured.
+- Storage: one column added to `race_grids`, which the previous version ignores.

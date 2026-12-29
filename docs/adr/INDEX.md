@@ -438,6 +438,8 @@ ADR-0133  game/application/**/usecases/LobbyGarbageCollector.kt  Races: a letter
 ADR-0133  game/api/**/routes/LobbyWebSocketRoute.kt  Races: letters, locks and end go to their player only; the 10 s to the next race begin once nobody present is still playing (§5)
 ADR-0133  game/infrastructure/**/persistence/**   `race_grids` follows sign-in, sign-out and renaming; a finisher who leaves keeps their row until the next race; deletion and erasure remove it (§5, §7)
 ADR-0133  frontend/src/ui/v2/multiplayer/**       Races: the choice of mode shows only when the server sends `mode`; the host sees who is still playing before starting again
+ADR-0133  game/domain/**/Race.kt                  Races: giving up is final; a race without a winner stays IN_PROGRESS, COMPLETED still means won (2026-12-29 amendment)
+ADR-0133  game/application/**/usecases/**         Races: the host ends a race at any time, naming its puzzle before the win (2026-12-29 amendment)
 ADR-0106  terraform/k8s/providers/hetzner/server.tf              `fip_holder = count.index == 0` gates the DNAT + `bliss.io/fip-holder` label to worker[0]. (The "non-holders must alias NO FIP" rule is amended by ADR-0112: each non-holder now aliases its OWN assigned egress FIP — safe because the black hole only happened when the SHARED ingress FIP was aliased on a non-assigned node. DNAT/label stay holder-only.)
 ADR-0106  terraform/k8s/providers/hetzner/cloud-init/worker.yaml.tftpl  `bliss.io/fip-holder=true` node-label set only when `fip_holder` is true
 ADR-0106  terraform/k8s/providers/hetzner/floating-ip.tf          FIP assignment is worker[0] specifically, not "the worker node" — worker_count can be >1 (ADR-0101 R1)
