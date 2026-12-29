@@ -27,6 +27,7 @@ import { skyText } from './homeSkyText';
 import { HostSignInSheet } from './HostSignInSheet';
 import { column, homeTimeline, homeTimelineScope } from './homeStyles';
 import { ModeCards } from './ModeCards';
+import { TogetherSheet } from './TogetherSheet';
 import { useHomeModel } from './useHomeModel';
 
 type HomeSession = { readonly sessionId: SessionId; readonly pseudonym: Pseudonym };
@@ -53,9 +54,12 @@ export interface HomeScreenProps {
 }
 
 export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, lobbyClient, getSession, progressSyncService, homeMemory }: HomeScreenProps) {
-  const [sheet, setSheet] = useState<'host' | 'account' | 'offer' | null>(null);
+  const [sheet, setSheet] = useState<'together' | 'host' | 'account' | 'offer' | null>(null);
+  const [createFailed, setCreateFailed] = useState(false);
   const { scroller: main, scrolled, onScroll } = useScrolled();
   const closeSheet = () => setSheet(null);
+  // These sheets follow the choices, which are gone when they close.
+  const togetherCard = () => main.current?.querySelector<HTMLElement>('[data-early="new-game"]') ?? null;
   const auth = useOptionalAuth();
   const { authClient } = useRouteContext({ from: '__root__' });
   const model = useHomeModel({ puzzleRepository, soloEntriesStore, customPuzzles, progressSyncService, homeMemory });
@@ -72,10 +76,11 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
     // Safety net for a session that expired between load and tap (ADR-0083).
     onError: (cause) => {
       if (cause instanceof LobbyClientError && cause.kind === 'unauthorized') setSheet('host');
+      else setCreateFailed(true);
     },
   });
-  const coopPending = coop.pending || coop.startingNew;
   const createGame = () => {
+    setCreateFailed(false);
     // Only a confirmed guest is stopped here (ADR-0083); the server decides for a session still loading.
     if (auth?.state.status === 'anon') setSheet('host');
     else coop.createOrResume();
@@ -113,7 +118,7 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
             />
           ) : <VisitorSections onSignIn={() => setSheet('account')} />}
           <ModeCards
-            multiplayer={multiplayerOn ? { onCreate: createGame, pending: coopPending, joinTo: '/join' } : undefined}
+            multiplayer={multiplayerOn ? { onTogether: () => { setCreateFailed(false); setSheet('together'); }, joinTo: '/join' } : undefined}
             onCustomLocked={customLocked ? () => setSheet('offer') : undefined}
           />
           {gamesExpected ? null : games}
@@ -121,10 +126,11 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
         </div>
       </main>
 
-      <HostSignInSheet open={sheet === 'host'} authClient={authClient} onClose={closeSheet} />
+      <TogetherSheet open={sheet === 'together' && !coop.ownedGame} onClose={() => { coop.abandon(); closeSheet(); }} onCreate={createGame} pending={coop.pending} failed={createFailed} />
+      <HostSignInSheet open={sheet === 'host'} authClient={authClient} onClose={closeSheet} finalFocusEl={togetherCard} />
       <SignInSheet open={sheet === 'account'} authClient={authClient} onClose={closeSheet} title={t('home.account.title')} description={t('home.account.text')} />
       <AbonnementSheet open={sheet === 'offer'} context="generate" onClose={closeSheet} />
-      <OwnedGameModal lobby={coop.ownedGame} onRejoindre={coop.rejoindre} onStartNew={coop.startNewGame} onClose={coop.dismiss} startingNew={coop.startingNew} />
+      <OwnedGameModal lobby={sheet === 'host' ? null : coop.ownedGame} onRejoindre={coop.rejoindre} onStartNew={coop.startNewGame} onClose={() => { coop.dismiss(); closeSheet(); }} startingNew={coop.startingNew} finalFocusEl={togetherCard} />
     </div>
   );
 }

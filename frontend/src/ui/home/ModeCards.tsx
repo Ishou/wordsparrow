@@ -54,7 +54,7 @@ function Face({ hue, icon: ModeIcon, title, short, long, locked }: FaceProps) {
 
 export interface ModeCardsProps {
   /** Absent when multiplayer is off: neither card is shown. */
-  readonly multiplayer?: { readonly onCreate: () => void; readonly pending: boolean; readonly joinTo: LinkProps['to'] };
+  readonly multiplayer?: { readonly onTogether: () => void; readonly joinTo: LinkProps['to'] };
   /** Set when the player lacks the subscription: the card opens the offer. */
   readonly onCustomLocked?: () => void;
 }
@@ -68,8 +68,8 @@ export function ModeCards({ multiplayer, onCustomLocked }: ModeCardsProps) {
       <div className={list}>
         {multiplayer ? (
           <>
-            <button type="button" data-early="new-game" className={cls} onClick={multiplayer.onCreate} disabled={multiplayer.pending} aria-busy={multiplayer.pending || undefined}>
-              <Face hue="multi" icon={UsersThree} title={multiplayer.pending ? t('home.coop.cta.creating') : <span className={together}>{t('home.modes.multi')}</span>} short={t('home.modes.multi.short')} long={t('home.modes.multi.long')} />
+            <button type="button" data-early="new-game" className={cls} onClick={multiplayer.onTogether}>
+              <Face hue="multi" icon={UsersThree} title={<span className={together}>{t('home.modes.multi')}</span>} short={t('home.modes.multi.short')} long={t('home.modes.multi.long')} />
             </button>
             <Link to={multiplayer.joinTo} className={cls}>
               <Face hue="join" icon={Hash} title={<>{t('home.modes.join')}<span className={desktopOnly}>{t('home.modes.join.suffix')}</span></>} short={t('home.modes.join.short')} long={t('home.modes.join.long')} />

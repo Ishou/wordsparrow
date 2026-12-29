@@ -117,6 +117,10 @@ of a button is what the player asks for, so it says « je »: the button
 « Résilier mon abonnement » opens the window « Résilier ton abonnement ? ». The
 change of person is intended.
 
+The card to play together creates nothing by itself: it opens a sheet with « Crée
+une partie » and « Rejoins un ami ». A guest who comes to join a friend presses that
+card first, and would otherwise find themselves in a game of their own.
+
 ### Controls that stay while a page scrolls
 
 The way back, the logo and the player's button stay in view, each on its own

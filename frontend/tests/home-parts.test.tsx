@@ -67,11 +67,11 @@ describe('StartedGridCard', () => {
 });
 
 describe('ModeCards', () => {
-  it('starts a multiplayer game, joins one, and leads to a custom grid', async () => {
-    const onCreate = vi.fn();
-    const { container } = await show(<ModeCards multiplayer={{ onCreate, pending: false, joinTo: '/' }} />);
+  it('opens the ways to play together, joins a game, and leads to a custom grid', async () => {
+    const onTogether = vi.fn();
+    const { container } = await show(<ModeCards multiplayer={{ onTogether, joinTo: '/' }} />);
     fireEvent.click(screen.getByRole('button', { name: /À plusieurs/ }));
-    expect(onCreate).toHaveBeenCalledOnce();
+    expect(onTogether).toHaveBeenCalledOnce();
     expect(screen.getByRole('link', { name: /Rejoindre/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Sur mesure/ })).toHaveAttribute('href', '/sur-mesure');
     expect(screen.getByRole('link', { name: /Crée ta grille/ })).toHaveAttribute('href', '/creer');
