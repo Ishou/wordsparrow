@@ -177,12 +177,12 @@ internal class BitmaskCsp(
         return bestSid
     }
 
-    // Fill priority: nouns first, then adjectives, then everything else (verbs, conjugated forms, abbreviations...), then answers seen recently.
+    // Fill priority: nouns first, then adjectives and infinitives, then everything else (other verb forms, abbreviations...), then answers seen recently (ADR-0117).
     private fun fillRank(word: Word): Int =
         when {
             acceptor.isRecentAnswer(word) -> 3
             word.pos == "nom" -> 0
-            word.pos == "adj" -> 1
+            word.pos == "adj" || word.isInfinitive() -> 1
             else -> 2
         }
 
