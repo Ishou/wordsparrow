@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { User } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
-import { Lockup } from '@/design-system';
+import { Wordmark } from '@/design-system';
 import { t } from '@/ui/i18n';
 import { floatingBar, floatingItem } from '@/ui/page/floating';
 import { backdrop, column, focusable, sinks } from './homeStyles';
@@ -24,7 +24,7 @@ export function HomeBar({ playerName, scrolled = false }: { readonly playerName?
       <div className={sameSky} aria-hidden="true"><div className={backdrop} /></div>
       <div className={cx(column, row)}>
         <Link to="/" className={cx(brand, floatingItem, focusable)} aria-label={t('home.sky.brandAria')}>
-          <Lockup tone="sky" iconSize={33} textSize={20} gap={7} />
+          <Wordmark tone="sky" size={22} />
         </Link>
         <Link to="/reglages" className={cx(account, playerName !== undefined && named, floatingItem, focusable, sinks)} aria-label={playerName ? t('home.sky.accountNamed', { name: playerName }) : t('home.sky.account')}>
           {playerName ? (
