@@ -92,6 +92,12 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
+it.each([['a player without the subscription', 'u-1', false, true], ['a subscriber', 'u-1', true, false], ['a guest', null, false, true]])('shows at once the lock %s had last time', async (_who, known, subscriber, locked) => {
+  open(memory({ player: known, subscriber, dailies: [], customs: [] }));
+  const card = await screen.findByRole(locked ? 'button' : 'link', { name: /Sur mesure/ });
+  expect(within(card).queryByRole('img', { name: 'réservé aux abonnés' }) !== null).toBe(locked);
+});
+
 describe('the home while its sources answer one after the other', () => {
   it('shows the grids and their number only once the last one has', async () => {
     const home = open(memory());

@@ -62,3 +62,21 @@ for (const [device, viewport] of Object.entries({ phone: { width: 390, height: 8
     });
   });
 }
+
+for (const width of [390, 1280]) test(`the ways to play hold in their cards when the text is twice as big, ${width} px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await answerWith(page, signedIn());
+  await page.goto('/');
+  await settled(page);
+  const spilling = await page.locator('section', { has: page.getByRole('link', { name: /^Rejoindre/ }) }).last().evaluate((section) => {
+    const all = [...section.querySelectorAll<HTMLElement>('*')];
+    const sizes = all.map((el) => parseFloat(getComputedStyle(el).fontSize));
+    all.forEach((el, i) => { el.style.fontSize = `${sizes[i]! * 2}px`; el.style.lineHeight = '1.2'; });
+    return [...section.querySelectorAll('a, button')].filter((card) => {
+      const words = document.createRange();
+      words.selectNodeContents(card);
+      return [...words.getClientRects()].some(({ right }) => right > card.getBoundingClientRect().right);
+    }).map((card) => card.textContent);
+  });
+  expect(spilling).toEqual([]);
+});

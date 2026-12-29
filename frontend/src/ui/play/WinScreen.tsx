@@ -69,6 +69,7 @@ function AuthoredWin({ author, ...props }: WinScreenProps & { readonly author: s
       <button type="button" className={cx(button, primary)} onClick={tell}><ShareNetwork size={19} weight="bold" aria-hidden="true" />{t('authored.win.tell', { author })}</button>
       <p role="status" className={status}>{copied ? t('authored.win.copied') : ''}</p>
       <Link to="/play" replace state={{ goesOn: true }} className={cx(button, onSky)}>{t('authored.win.daily')}</Link>
+      <Link to="/creer" replace state={{ goesOn: true }} className={cx(button, onSky)}>{t('authored.win.make')}</Link>
     </Win>
   );
 }

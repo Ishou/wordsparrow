@@ -74,6 +74,7 @@ describe('ModeCards', () => {
     expect(onCreate).toHaveBeenCalledOnce();
     expect(screen.getByRole('link', { name: /Rejoindre/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Sur mesure/ })).toHaveAttribute('href', '/sur-mesure');
+    expect(screen.getByRole('link', { name: /Crée ta grille/ })).toHaveAttribute('href', '/creer');
     await expectAxeClean(container);
   });
 
@@ -82,6 +83,8 @@ describe('ModeCards', () => {
     await show(<ModeCards onCustomLocked={onCustomLocked} />);
     fireEvent.click(screen.getByRole('button', { name: /Sur mesure.*réservé aux abonnés/ }));
     expect(onCustomLocked).toHaveBeenCalledOnce();
+    // Its page shows a made grid, and the way to the offer.
+    expect(screen.getByRole('link', { name: /Crée ta grille.*réservé aux abonnés/ })).toHaveAttribute('href', '/creer');
     expect(screen.queryByRole('button', { name: /À plusieurs/ })).toBeNull();
   });
 });
