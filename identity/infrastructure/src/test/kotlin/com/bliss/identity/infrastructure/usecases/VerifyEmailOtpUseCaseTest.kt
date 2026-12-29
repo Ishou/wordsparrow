@@ -205,6 +205,25 @@ class VerifyEmailOtpUseCaseTest {
         }
 
     @Test
+    fun `an account keeps one email link, and a second address is refused like any other code`() =
+        runTest {
+            val existingUserId = UserId(UUID.fromString("01890c5e-0000-7000-8000-00000000dd03"))
+            val account =
+                User(existingUserId, DisplayName.of("Alice"), now.minusSeconds(86_400), now.minusSeconds(86_400), email = emailRaw)
+            val users = InMemoryUserRepository().apply { create(account) }
+            val otherLink = UserProvider(existingUserId, Provider.EMAIL, Subject.of("other@example.com"), "other@example.com", now)
+            val userProviders = InMemoryUserProviderRepository().apply { link(otherLink) }
+            val challenges = InMemoryEmailOtpChallengeRepository().apply { create(challenge()) }
+            val (sut, bundle) = newUseCase(challenges = challenges, users = users, userProviders = userProviders)
+
+            assertFailure { sut.execute(VerifyEmailOtpCommand(emailRaw, correctCode, correctSecret)) }
+                .isInstanceOf(VerifyEmailOtpError.SecondEmailLink::class)
+
+            assertThat(bundle.userProviders.listForUser(existingUserId)).isEqualTo(listOf(otherLink))
+            assertThat(bundle.sessions.findById(SessionId(newSessionId))).isNull()
+        }
+
+    @Test
     fun `ambiguous - two users share the email so a fresh account is created`() =
         runTest {
             val firstId = UserId(UUID.fromString("01890c5e-0000-7000-8000-00000000dd02"))

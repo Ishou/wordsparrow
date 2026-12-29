@@ -78,6 +78,9 @@ class VerifyEmailOtpUseCase(
         val subject = Subject.of(email.value)
         userProviders.findByProviderAndSubject(Provider.EMAIL, subject)?.let { return it.userId }
         val match = users.findByEmail(email).singleOrNull()
+        if (match != null && userProviders.listForUser(match.id).any { it.provider == Provider.EMAIL }) {
+            throw VerifyEmailOtpError.SecondEmailLink()
+        }
         val userId = match?.id ?: idGenerator.newUserId()
         val newAccount =
             User(id = userId, displayName = DEFAULT_DISPLAY_NAME, createdAt = now, lastSeenAt = now, email = email.value)
