@@ -1,6 +1,7 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import type { LobbyClient } from '@/application/game';
+import { onDismissEntry } from '@/ui/lib/useBackDismiss';
 import type { Lobby, LobbyId, Pseudonym, SessionId } from '@/domain/game';
 
 // Shared "create a co-op game, or resume the one you already own" flow (ADR-0098 §6): a create response in IN_PROGRESS can only be a resume of the one active game you already own, so surface the modal instead of navigating.
@@ -23,6 +24,8 @@ export interface UseCreateOrResume {
   readonly rejoindre: () => void;
   readonly startNewGame: () => void;
   readonly dismiss: () => void;
+  // The creation in flight no longer opens anything; without the subscription, the next one gets the same waiting game back.
+  readonly abandon: () => void;
   // Relinquish-then-create in flight.
   readonly startingNew: boolean;
 }
@@ -37,35 +40,41 @@ export function useCreateOrResume({
   const [ownedGame, setOwnedGame] = useState<OwnedLobby | null>(null);
   const [startingNew, setStartingNew] = useState(false);
 
+  const attempt = useRef(0);
+
   const goToLobby = useCallback(
-    (lobbyId: LobbyId) => {
-      void navigate({ to: '/lobby/$lobbyId', params: { lobbyId } });
-    },
+    (lobbyId: LobbyId) => navigate({ to: '/lobby/$lobbyId', params: { lobbyId }, replace: onDismissEntry() }),
     [navigate],
   );
+
+  const abandon = useCallback(() => {
+    attempt.current += 1;
+    setPending(false);
+  }, []);
 
   const createOrResume = useCallback(() => {
     if (pending || startingNew) return;
     setPending(true);
+    const mine = (attempt.current += 1);
     const { sessionId: ownerSessionId, pseudonym: ownerPseudonym } = getSession();
     lobbyClient
       .createLobby({ ownerSessionId, ownerPseudonym })
-      .then((created) => {
+      .then(async (created) => {
+        if (attempt.current !== mine) return;
+        if (created.state === 'IN_PROGRESS') setOwnedGame(created);
+        // Still busy until the page is there: a second press would create again.
+        else await goToLobby(created.id);
         setPending(false);
-        if (created.state === 'IN_PROGRESS') {
-          setOwnedGame(created);
-          return;
-        }
-        goToLobby(created.id);
       })
       .catch((cause: unknown) => {
+        if (attempt.current !== mine) return;
         setPending(false);
         onError?.(cause);
       });
   }, [pending, startingNew, getSession, lobbyClient, goToLobby, onError]);
 
   const rejoindre = useCallback(() => {
-    if (ownedGame) goToLobby(ownedGame.id);
+    if (ownedGame) void goToLobby(ownedGame.id);
   }, [ownedGame, goToLobby]);
 
   const dismiss = useCallback(() => {
@@ -90,8 +99,7 @@ export function useCreateOrResume({
           setOwnedGame(created);
           return;
         }
-        setOwnedGame(null);
-        goToLobby(created.id);
+        void goToLobby(created.id).then(() => setOwnedGame(null));
       })
       .catch((cause: unknown) => {
         setStartingNew(false);
@@ -99,5 +107,5 @@ export function useCreateOrResume({
       });
   }, [ownedGame, startingNew, getSession, lobbyClient, goToLobby, onError]);
 
-  return { createOrResume, pending, ownedGame, rejoindre, startNewGame, dismiss, startingNew };
+  return { createOrResume, pending, ownedGame, rejoindre, startNewGame, dismiss, abandon, startingNew };
 }

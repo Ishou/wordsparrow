@@ -1,4 +1,4 @@
-import { memo, type ReactNode } from 'react';
+import { memo, useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { Dialog } from '@ark-ui/react/dialog';
 import { Portal } from '@ark-ui/react/portal';
 import { css, cx } from 'styled-system/css';
@@ -32,6 +32,11 @@ const body = css({ flex: '0 1 auto', minHeight: 0, overflowY: 'auto', overscroll
 const text = css({ margin: 0, fontSize: '16px', lineHeight: '24px' });
 const content = css({ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '18px' });
 
+const DOUBLE_TAP_MS = 400;
+
+// Enter held on what opened the sheet repeats on the first button of the sheet.
+const ignoreHeldEnter = (event: KeyboardEvent) => { if (event.repeat && event.key === 'Enter' && (event.target as Element).closest('a, button')) event.preventDefault(); };
+
 export interface SheetProps {
   readonly open: boolean;
   readonly onClose: () => void;
@@ -42,21 +47,28 @@ export interface SheetProps {
   readonly role?: 'dialog' | 'alertdialog';
   /** Where the focus goes back to, when it is not the control that opened the sheet. */
   readonly finalFocusEl?: () => HTMLElement | null;
+  /** It comes up where the finger is: the second tap of a double tap must neither choose nor close. */
+  readonly underFinger?: boolean;
   readonly testId?: string;
   readonly backdropTestId?: string;
 }
 
 /** A question over the page: it comes from the bottom of a phone, and is a window in the middle of a computer. */
-export function Sheet({ open, onClose, role = 'dialog', finalFocusEl, testId, backdropTestId, ...words }: SheetProps) {
+export function Sheet({ open, onClose, role = 'dialog', finalFocusEl, underFinger = false, testId, backdropTestId, ...words }: SheetProps) {
   const drag = useSheetDrag(onClose);
+  const openedAt = useRef(0);
+  useLayoutEffect(() => { if (open) openedAt.current = performance.now(); }, [open]);
+  const tooSoon = () => underFinger && performance.now() - openedAt.current < DOUBLE_TAP_MS;
+  // A click from the keyboard counts zero presses.
+  const ignoreSecondTap = (event: MouseEvent) => { if (event.detail > 0 && tooSoon()) { event.preventDefault(); event.stopPropagation(); } };
   // Left to itself, an `alertdialog` looks for a close button to focus: without one, the page behind stays active.
   const initialFocusEl = role === 'alertdialog' ? () => drag.sheet.current : undefined;
   return (
-    <Dialog.Root open={open} role={role} initialFocusEl={initialFocusEl} finalFocusEl={finalFocusEl} onOpenChange={(d) => { if (!d.open) onClose(); }} modal lazyMount unmountOnExit closeOnInteractOutside closeOnEscape preventScroll>
+    <Dialog.Root open={open} role={role} initialFocusEl={initialFocusEl} finalFocusEl={finalFocusEl} onOpenChange={(d) => { if (!d.open) onClose(); }} onInteractOutside={(event) => { if (tooSoon()) event.preventDefault(); }} modal lazyMount unmountOnExit closeOnInteractOutside closeOnEscape preventScroll>
       <Portal>
         <Dialog.Backdrop ref={drag.scrim} className={scrim} data-testid={backdropTestId} />
         <Dialog.Positioner className={positioner}>
-          <Dialog.Content ref={drag.sheet} className={sheet} data-testid={testId}>
+          <Dialog.Content ref={drag.sheet} className={sheet} data-testid={testId} onKeyDownCapture={ignoreHeldEnter} onClickCapture={ignoreSecondTap}>
             <Words open={open} head={drag.head} {...words} />
           </Dialog.Content>
         </Dialog.Positioner>

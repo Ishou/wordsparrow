@@ -1,5 +1,8 @@
 import { useEffect, useRef } from 'react';
 
+/** True on the entry that Back dismisses with: a page opened from there takes its place, or Back would find the same page twice. */
+export const onDismissEntry = (): boolean => (window.history.state as { __backDismiss?: boolean } | null)?.__backDismiss === true;
+
 // Same-URL history entry: Back fires popstate without a route change, so we intercept and dismiss instead.
 export function useBackDismiss(active: boolean, onDismiss: () => void): void {
   const onDismissRef = useRef(onDismiss);

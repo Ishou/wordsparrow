@@ -22,10 +22,12 @@ export interface SignInSheetProps {
   readonly title: string;
   readonly description: ReactNode;
   readonly backdropTestId?: string;
+  /** Where the focus goes back to, when what opened the sheet is gone. */
+  readonly finalFocusEl?: () => HTMLElement | null;
 }
 
 // returnTo is computed post-mount so the prerender HTML never bakes a stale URL, and so the sheet returns the player to whichever page opened it.
-export function SignInSheet({ open, authClient, onClose, title, description, backdropTestId }: SignInSheetProps) {
+export function SignInSheet({ open, authClient, onClose, title, description, backdropTestId, finalFocusEl }: SignInSheetProps) {
   const [returnTo, setReturnTo] = useState('');
   const [returnPath, setReturnPath] = useState('/');
   const [redirecting, setRedirecting] = useState(false);
@@ -36,7 +38,7 @@ export function SignInSheet({ open, authClient, onClose, title, description, bac
   const href = authClient && returnTo ? authClient.signInUrl('google', returnTo) : '#';
   const disabled = href === '#' || redirecting;
   return (
-    <Sheet open={open} onClose={onClose} title={title} description={description} backdropTestId={backdropTestId}>
+    <Sheet open={open} onClose={onClose} title={title} description={description} backdropTestId={backdropTestId} finalFocusEl={finalFocusEl}>
       {/* Anchor required: the browser must follow the 302 chain to accept the callback Set-Cookie. */}
       <a href={href} aria-disabled={disabled ? true : undefined} aria-busy={redirecting || undefined} className={cx(button, deep, redirecting && busy)} onClick={() => { if (href !== '#') setRedirecting(true); }}>
         {redirecting ? <CircleNotch size={21} weight="bold" aria-hidden="true" className={spin} /> : <GoogleLogo size={21} weight="bold" aria-hidden="true" />}
