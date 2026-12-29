@@ -12,6 +12,9 @@ const todayRing = css({ boxShadow: 'inset 0 0 0 2.5px token(colors.ws.action)' }
 const ring = css({ position: 'absolute', inset: '2px', borderRadius: '50%' });
 const ringHole = css({ position: 'absolute', inset: '6px', borderRadius: '50%', bg: 'ws.surface' });
 const petals = css({ position: 'absolute', inset: 0, width: '100%', height: '100%', fill: 'ws.action' });
+// Today's flower opens on a home that has just learnt of it; its number is written on the sky until then.
+const opens = css({ '[data-blooms] &': { animation: 'wsFlowerIn token(durations.eclosion) token(easings.rebond) 160ms backwards' }, _motionReduce: { animation: 'none!' } });
+const inkTurns = css({ '[data-blooms] &': { animation: 'wsInk token(durations.passage) linear 60ms backwards' }, _motionReduce: { animation: 'none!' } });
 const num = css({ position: 'relative' });
 const onFlower = css({ position: 'relative', color: 'ws.onAction' });
 const lockedDisc = css({ position: 'absolute', inset: '3px', borderRadius: '50%', bg: 'color-mix(in srgb, token(colors.ws.marker) 45%, white)', _dark: { bg: 'ws.surface' } });
@@ -20,7 +23,7 @@ const lockedNum = css({ position: 'relative', display: 'flex', flexDirection: 'c
 function Shape({ day }: { readonly day: WeekDay }) {
   if (day.status === 'solved') {
     return (
-      <svg className={petals} viewBox="-21 -21 42 42" aria-hidden="true">
+      <svg className={cx(petals, day.today && opens)} viewBox="-21 -21 42 42" aria-hidden="true">
         {[0, 72, 144, 216, 288].map((a) => <circle key={a} cy="-9.4" r="9.6" transform={`rotate(${a})`} />)}
         <circle r="11" />
       </svg>
@@ -60,7 +63,7 @@ export function DayCell({ day, roomy, onLocked }: {
       </button>
     );
   }
-  const face = <><Shape day={day} /><span className={day.status === 'solved' ? onFlower : num}>{day.num}</span></>;
+  const face = <><Shape day={day} /><span className={day.status === 'solved' ? cx(onFlower, day.today && inkTurns) : num}>{day.num}</span></>;
   if (!day.available) return <span className={size}>{face}</span>;
   return (
     <Link to="/play" search={day.today ? {} : { date: day.iso }} preload="intent" className={cx(size, focusable)} aria-label={`${named}${stateOf(day)}`}>
