@@ -1,7 +1,6 @@
 package com.bliss.grid.api.routes
 
 import com.bliss.grid.api.dto.AuthoredEntryErrorDto
-import com.bliss.grid.api.dto.AuthoredPuzzleInfoDto
 import com.bliss.grid.api.dto.CustomPuzzleSettingsDto
 import com.bliss.grid.api.dto.DifficultyDto
 import com.bliss.grid.api.dto.ListDailyPuzzlesResponseDto
@@ -382,7 +381,7 @@ fun Route.puzzles(
         }
         val stored = found.stored
         // Neither a browser nor a service worker may keep a text its author or the maintainer can erase.
-        if (found.authorName != null) call.response.header(HttpHeaders.CacheControl, "private, no-store")
+        if (found.authored != null) call.response.header(HttpHeaders.CacheControl, "private, no-store")
         val budget =
             hintBudgetFor(
                 cookieVerifier = cookieVerifier,
@@ -413,7 +412,7 @@ fun Route.puzzles(
                 title = stored.title,
                 language = stored.language,
                 custom = custom?.let { CustomPuzzleSettingsDto(it.confirmWords) },
-                authored = found.authorName?.let(::AuthoredPuzzleInfoDto),
+                authored = found.authored,
             ),
         )
     }

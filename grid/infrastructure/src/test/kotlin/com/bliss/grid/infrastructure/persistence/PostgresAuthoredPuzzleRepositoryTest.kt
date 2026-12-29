@@ -9,6 +9,7 @@ import assertk.assertions.isTrue
 import com.bliss.grid.application.correction.BlocklistPreview
 import com.bliss.grid.application.correction.CorrectionPreview
 import com.bliss.grid.application.puzzle.AuthoredPuzzleRepository
+import com.bliss.grid.application.puzzle.AuthoredPuzzleState
 import com.bliss.grid.domain.correction.ClueCorrection
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
@@ -64,6 +65,28 @@ class PostgresAuthoredPuzzleRepositoryTest : AuthoredPuzzleRepositoryContract() 
     fun cleanTables() {
         if (!::dataSource.isInitialized) return
         onConnection { conn -> conn.createStatement().use { it.executeUpdate("TRUNCATE authored_puzzles, puzzle_verify_usage CASCADE") } }
+    }
+
+    @Test
+    fun `a row in the format of the first grids tells which words are its author's`() {
+        val id = create().puzzleId
+        val placements =
+            listOf("LEA", "GALA").mapIndexed { row, letters ->
+                """{"wordText":"$letters","wordLemma":"$letters","clues":[{"text":"La fêtée","theme":null}],"chosenClueIndex":0,""" +
+                    """"cluePositionRow":$row,"cluePositionColumn":0,"direction":"RIGHT","separators":[]}"""
+            }
+        onConnection { conn ->
+            conn.prepareStatement("UPDATE authored_puzzles SET payload = ?::jsonb, entries = ?::jsonb WHERE puzzle_id = ?").use {
+                it.setString(1, """{"width":7,"height":2,"placements":$placements}""")
+                it.setString(2, """[{"word":"Léa","clue":"La fêtée"}]""")
+                it.setObject(3, id)
+                it.executeUpdate()
+            }
+        }
+
+        val found = (repository.find(id) as AuthoredPuzzleState.Live).puzzle
+
+        assertThat(found.authorPlacements.map { it.word.text }).isEqualTo(listOf("LEA"))
     }
 
     @Test

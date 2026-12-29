@@ -58,6 +58,13 @@ abstract class AuthoredPuzzleRepositoryContract {
     }
 
     @Test
+    fun `a stored grid still tells which words are its author's`() {
+        val found = (repository.find(create().puzzleId) as AuthoredPuzzleState.Live).puzzle
+
+        assertThat(found.authorPlacements.map { it.word.text }).isEqualTo(listOf("OR"))
+    }
+
+    @Test
     fun `the list holds the owner's grids, newest first, up to the limit`() {
         create()
         val second = create(createdAt = DAY.plusSeconds(60))

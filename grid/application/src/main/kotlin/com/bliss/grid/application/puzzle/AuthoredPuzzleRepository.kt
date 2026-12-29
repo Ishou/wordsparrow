@@ -1,6 +1,8 @@
 package com.bliss.grid.application.puzzle
 
+import com.bliss.grid.domain.authoring.AuthorEntry
 import com.bliss.grid.domain.model.Grid
+import com.bliss.grid.domain.model.WordPlacement
 import java.sql.Connection
 import java.time.Instant
 import java.util.UUID
@@ -81,6 +83,13 @@ data class AuthoredPuzzle(
     /** What the read, validate and verify paths expect; no hints, because a hint would hand out answers. */
     val stored: StoredPuzzle
         get() = StoredPuzzle(grid, title = "Grille d'auteur", language = "fr", hintsAllowed = 0, createdAt = createdAt)
+
+    /** The author's words in the grid, known by letters and clue: the site may have given the same clue to a word of its own. */
+    val authorPlacements: List<WordPlacement>
+        get() {
+            val own = entries.map { AuthorEntry.lettersOf(it.word) to it.clue }.toSet()
+            return grid.placements.filter { (it.word.text to it.chosenClue.text) in own }
+        }
 }
 
 data class AuthoredPuzzleSummary(

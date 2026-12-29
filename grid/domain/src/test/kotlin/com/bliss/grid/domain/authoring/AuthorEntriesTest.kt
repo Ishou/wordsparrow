@@ -74,6 +74,12 @@ class AuthorEntriesTest {
         assertThat(entry.answer).isEqualTo(answer)
         assertThat(entry.separators).isEqualTo(separators.split(" ").filter(String::isNotEmpty).map(String::toInt))
         assertThat(entry.word).isEqualTo(typed)
+        assertThat(AuthorEntry.lettersOf(entry.word)).isEqualTo(answer)
+    }
+
+    @Test
+    fun `the letters of a word do not depend on the limits of today`() {
+        assertThat(AuthorEntry.lettersOf("Anniversaire de Léa")).isEqualTo("ANNIVERSAIREDELEA")
     }
 
     @ParameterizedTest
@@ -178,6 +184,8 @@ class AuthorEntriesTest {
                         Word(entry.answer, listOf(WordClue(entry.clue)), separators = entry.separators)
                         // An answer typed back is the same answer.
                         assertThat(entry(entry.answer).answer).isEqualTo(entry.answer)
+                        // The word kept beside the grid still names its cells.
+                        assertThat(AuthorEntry.lettersOf(entry.word)).isEqualTo(entry.answer)
                     }
                 }
             }

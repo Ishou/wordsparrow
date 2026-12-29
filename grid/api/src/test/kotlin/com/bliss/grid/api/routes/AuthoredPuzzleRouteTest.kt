@@ -3,6 +3,7 @@ package com.bliss.grid.api.routes
 import assertk.assertThat
 import assertk.assertions.contains
 import assertk.assertions.doesNotContain
+import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNotEqualTo
 import com.bliss.grid.api.TestCorpus
@@ -22,6 +23,7 @@ import com.bliss.grid.application.puzzle.ValidatePuzzleUseCase
 import com.bliss.grid.application.puzzle.ValidateWordUseCase
 import com.bliss.grid.application.puzzle.VerifyGridUseCase
 import com.bliss.grid.application.puzzle.defaultPuzzleConstraints
+import com.bliss.grid.domain.authoring.AuthorGridResult
 import com.bliss.grid.domain.model.Column
 import com.bliss.grid.domain.model.Direction
 import com.bliss.grid.domain.model.Grid
@@ -52,6 +54,9 @@ import io.ktor.server.routing.routing
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.BeforeEach
@@ -118,7 +123,13 @@ class AuthoredPuzzleRouteTest {
                     wordValidateServiceToken = SERVICE_TOKEN,
                 )
                 authoredPuzzles(
-                    CreateAuthoredPuzzleUseCase({ error("not here") }, authored, coordinator, GenerationSlots(), newId = UUID::randomUUID),
+                    CreateAuthoredPuzzleUseCase(
+                        { AuthorGridResult.Built(party) },
+                        authored,
+                        coordinator,
+                        GenerationSlots(),
+                        newId = UUID::randomUUID,
+                    ),
                     authored,
                     verifier,
                 )
@@ -151,9 +162,50 @@ class AuthoredPuzzleRouteTest {
             val body = response.bodyAsText()
 
             assertThat(response.status).isEqualTo(HttpStatusCode.OK)
-            assertThat(Json.parseToJsonElement(body).jsonObject["authored"].toString()).isEqualTo("""{"authorName":"Camille"}""")
+            assertThat(body).contains(""""authorName":"Camille"""")
             assertThat(body).doesNotContain(author.userId.toString())
             assertThat(response.headers[HttpHeaders.CacheControl]).isEqualTo("private, no-store")
+        }
+
+    /** Rows of the author's words, read as a client does: through the clues of the same answer. */
+    private fun authorRows(puzzle: JsonObject): List<Int> {
+        val rowById =
+            puzzle.getValue("clues").jsonArray.map { it.jsonObject }.associate {
+                it.getValue("id") to
+                    it
+                        .getValue("start")
+                        .jsonObject
+                        .getValue("row")
+                        .jsonPrimitive.int
+            }
+        val ids =
+            puzzle
+                .getValue("authored")
+                .jsonObject
+                .getValue("authorClueIds")
+                .jsonArray
+        return ids.map(rowById::getValue)
+    }
+
+    @Test
+    fun `the author and the players are told which clues are the author's, and no word`() =
+        play(who = author.copy(capabilities = setOf("grilles:generate"))) {
+            val created =
+                client.post("/v1/puzzles/authored") {
+                    cookie("__Secure-ws_session", "c")
+                    header(HttpHeaders.ContentType, "application/json")
+                    setBody(PARTY_ENTRIES)
+                }
+            val made = Json.parseToJsonElement(created.bodyAsText()).jsonObject
+            val link = "/v1/puzzles/${made.getValue("id").jsonPrimitive.content}"
+            val read = Json.parseToJsonElement(client.get(link).bodyAsText()).jsonObject
+
+            for (answer in listOf(made, read)) {
+                assertThat(authorRows(answer)).isEqualTo(listOf(0, 2, 3))
+                assertThat(answer.getValue("authored").jsonObject.keys).isEqualTo(setOf("authorName", "authorClueIds"))
+                val leaked = listOf("Léa", "LEA", "GALA", "Judo", "Dragon").filter { answer.toString().contains(it, ignoreCase = true) }
+                assertThat(leaked).isEmpty()
+            }
         }
 
     @Test
@@ -236,6 +288,12 @@ class AuthoredPuzzleRouteTest {
     private suspend fun ApplicationTestBuilder.erase() = client.delete("/v1/puzzles/authored/$id") { cookie("__Secure-ws_session", "c") }
 
     private companion object {
+        val party =
+            listOf("LEA" to "La fêtée", "GALA" to "La fêtée", "JUDO" to "Sport", "DRAGON" to "Crache du feu")
+                .mapIndexed { row, (letters, clue) -> WordPlacement(Word(letters, clue), Position(Row(row), Column(0)), Direction.RIGHT) }
+                .let { Grid.fromPlacements(width = 7, height = 4, placements = it) }
+        const val PARTY_ENTRIES =
+            """{"entries":[{"word":"Dragon","clue":"Crache du feu"},{"word":"Léa","clue":"La fêtée"},{"word":"judo","clue":"Sport"}]}"""
         const val SERVICE_TOKEN = "service"
         const val CELLS = """{"row":0,"column":1,"letter":"O"},{"row":0,"column":2,"letter":"R"}"""
     }

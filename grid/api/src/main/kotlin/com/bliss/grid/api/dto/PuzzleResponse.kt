@@ -65,6 +65,7 @@ data class PuzzleResponse(
 @Serializable
 data class AuthoredPuzzleInfoDto(
     val authorName: String,
+    val authorClueIds: List<String>,
 )
 
 /**
