@@ -68,10 +68,10 @@ class PostgresSessionSecretRepositoryTest {
         }
 
     @Test
-    fun `an old session without a seat is forgotten, a seated or recent one is not`() =
+    fun `an old session without a seat or a race grid is forgotten, the others are not`() =
         runBlocking {
-            val (seated, gone, recent) = listOf("a", "b", "c").map { SessionId("0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6$it") }
-            for (session in listOf(seated, gone, recent)) repo.remember(session, "hash")
+            val (seated, gone, recent, racer) = listOf("a", "b", "c", "d").map { SessionId("0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6$it") }
+            for (session in listOf(seated, gone, recent, racer)) repo.remember(session, "hash")
             dataSource.connection.use { conn ->
                 conn.createStatement().use {
                     it.executeUpdate(
@@ -80,6 +80,8 @@ class PostgresSessionSecretRepositoryTest {
                         VALUES ('7gQ2xK9p', 'A2B3C4', '${seated.value}', 'WAITING', 7, 7, now());
                         INSERT INTO lobby_players (lobby_id, session_id, pseudonym, joined_at)
                         VALUES ('7gQ2xK9p', '${seated.value}', 'Ana', now());
+                        INSERT INTO race_grids (lobby_id, puzzle_id, session_id, pseudonym, seat, joined_at, letters)
+                        VALUES ('7gQ2xK9p', '${seated.value}', '${racer.value}', 'Bob', 1, now(), '[]');
                         UPDATE session_secrets SET created_at = now() - interval '40 days' WHERE session_id <> '${recent.value}';
                         """.trimIndent(),
                     )
@@ -89,6 +91,6 @@ class PostgresSessionSecretRepositoryTest {
             assertThat(repo.forgetUnseated(Instant.now().minus(Duration.ofDays(30)))).isEqualTo(1)
 
             assertThat(repo.find(gone)).isNull()
-            assertThat(listOf(repo.find(seated), repo.find(recent))).isEqualTo(listOf("hash", "hash"))
+            assertThat(listOf(seated, recent, racer).map { repo.find(it) }).isEqualTo(List(3) { "hash" })
         }
 }

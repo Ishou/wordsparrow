@@ -8,6 +8,8 @@ import java.util.concurrent.ConcurrentHashMap
 class InMemorySessionSecretRepository : SessionSecretRepository {
     private val hashes = ConcurrentHashMap<SessionId, String>()
 
+    fun knows(sessionId: SessionId): Boolean = hashes.containsKey(sessionId)
+
     override suspend fun find(sessionId: SessionId): String? = hashes[sessionId]
 
     override suspend fun remember(

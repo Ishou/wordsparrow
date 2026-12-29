@@ -2,6 +2,7 @@ package com.bliss.game.infrastructure.persistence
 
 import com.bliss.game.domain.Letter
 import com.bliss.game.domain.Lobby
+import com.bliss.game.domain.LobbyId
 import com.bliss.game.domain.LobbyMode
 import com.bliss.game.domain.Player
 import com.bliss.game.domain.PlayerId
@@ -100,6 +101,47 @@ internal class PostgresRaceGrids(
                 ps.executeBatch()
             }
     }
+
+    /** Also for a player who has left, thus found by no seat. */
+    fun rename(
+        conn: Connection,
+        locked: List<String>,
+        userId: UserId,
+        pseudonym: Pseudonym,
+    ): Set<LobbyId> =
+        conn
+            .prepareStatement(
+                "UPDATE race_grids SET pseudonym = ? WHERE user_id = ? AND pseudonym <> ? AND lobby_id = ANY(?) RETURNING lobby_id",
+            ).use { ps ->
+                ps.setString(1, pseudonym.value)
+                ps.setObject(2, UUID.fromString(userId.value))
+                ps.setString(3, pseudonym.value)
+                ps.setArray(4, conn.createArrayOf("text", locked.toTypedArray()))
+                ps.executeQuery().use { rs -> buildSet { while (rs.next()) add(LobbyId(rs.getString(1))) } }
+            }
+
+    fun erase(
+        conn: Connection,
+        held: String,
+        sessionId: UUID,
+        userId: UUID?,
+    ) {
+        conn.prepareStatement("DELETE FROM race_grids WHERE $held").use { ps ->
+            ps.setObject(1, sessionId)
+            ps.setObject(2, userId, Types.OTHER)
+            ps.executeUpdate()
+        }
+    }
+
+    /** Whether the secret of [sessionId] is remembered, without which a guest has no grid (ADR-0133 §7). */
+    fun isProved(
+        conn: Connection,
+        sessionId: SessionId,
+    ): Boolean =
+        conn.prepareStatement("SELECT 1 FROM session_secrets WHERE session_id = ?").use { ps ->
+            ps.setObject(1, UUID.fromString(sessionId.value))
+            ps.executeQuery().use { it.next() }
+        }
 
     private fun RaceGrid.letters(): List<RaceLetterPayload> =
         entries.map { (position, entry) ->

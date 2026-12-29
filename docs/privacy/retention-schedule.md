@@ -16,7 +16,7 @@
 | Lobby row (`lobbies`) | Postgres (CNPG, `game-api` schema) | WAITING: 30 min idle; IN_PROGRESS: never evicted; COMPLETED: 7 days | k8s CronJob (ADR-0055 §c), nightly sweep |
 | Lobby membership row (`lobby_players`) | Postgres | Lifetime of the parent lobby (`ON DELETE CASCADE`) | Inherits lobby retention |
 | Cell entry row (`lobby_cell_entries`) | Postgres | Lifetime of the parent lobby; `written_by_session_id` is NULLed on RGPD erasure (letter retained for puzzle coherence, attribution dropped) | Inherits lobby retention; ADR-0055 three-rule cascade for erasure |
-| Grid of a player in a race between friends: letters, name, seat, session, account if any, rank and time of finish (`race_grids`) | Postgres | Until the next race starts, the host goes back to the waiting room or the player leaves before finishing; at most the lifetime of the parent lobby | game-api, with each of these events (ADR-0133); `ON DELETE CASCADE` for the rest |
+| Grid of a player in a race between friends: letters, name, seat, session, account if any, rank and time of finish (`race_grids`) | Postgres | Until the next race starts, the host goes back to the waiting room or the player leaves before finishing; otherwise as long as the parent lobby. No cleanup removes a finished lobby that an account owns or has a seat in: its last race stays until one of these events, or the deletion of the account for its own row | game-api, with each of these events (ADR-0133); deleted with the account or on erasure, and at sign-out from a session without a secret; `ON DELETE CASCADE` for the rest |
 | Checkout consent and email address of a subscriber (`billing_checkout_consents`) | Postgres (CNPG, billing) | **10 years**, even after the account is deleted, as invoicing evidence and for nothing else | **None yet**: no job deletes these rows (ADR-0082, 2026-12-29 amendment) |
 | Checkout consent and email address when the checkout was never paid (`billing_checkout_consents`) | Postgres (CNPG, billing) | No period set; not covered by the invoicing period | **None yet** (ADR-0082, 2026-12-29 amendment) |
 | Subscription emails sent, renewal notices, provider customer reference (`billing_outbound_emails`, `billing_renewal_notices`, `billing_customers`) | Postgres (CNPG, billing) | **10 years** for a subscriber, on the same basis; no email address in these tables | **None yet** |
@@ -65,6 +65,8 @@ failure surfaces "Veuillez réessayer"):
    - **Rule 3 — non-owner.** The `lobby_players` row is dropped and the
      erased user's cell-entry attributions are NULLed. The lobby and
      its owner are otherwise unchanged.
+
+   The `race_grids` rows of the session are deleted, in lobbies left too.
 
 4. Matomo visits are intentionally NOT deleted — they are already
    non-attributable by design. The daily-rotated salted hash means visits
