@@ -401,6 +401,60 @@ describe('v2 LiveCoopScreen', () => {
     expect(letterInput(0, 1).value).toBe('U');
   });
 
+  describe('the snapshot that comes back after an absence', () => {
+    const letter = (column: number, value: string | null, from: SessionId = peerId) =>
+      ({ type: 'cellUpdated', sessionId: from, row: 0, column, letter: value, writtenAt: '2026-06-27T15:31:00Z' }) as GameEvent;
+    const snapshot = (entries: ReadonlyArray<{ column: number; letter: string }>, more: object = {}) =>
+      ({ type: 'lobbyState', state: 'IN_PROGRESS', game: { puzzle: { id: puzzle.id }, entries: entries.map((e) => ({ row: 0, sessionId: peerId, ...e })) }, ...more }) as unknown as GameEvent;
+
+    it('takes away a letter somebody erased meanwhile', () => {
+      const { cellStream } = renderScreen();
+      cellStream.dispatch(letter(1, 'O'));
+      cellStream.dispatch(letter(2, 'U'));
+      cellStream.dispatch(snapshot([{ column: 2, letter: 'U' }]));
+      expect(letterInput(0, 1).value).toBe('');
+      expect(letterInput(0, 2).value).toBe('U');
+    });
+
+    it('keeps the letter the player typed over it, still on its way', () => {
+      const { cellStream } = renderScreen();
+      cellStream.dispatch(letter(1, 'O'));
+      act(() => letterInput(0, 1).focus());
+      act(() => void fireEvent.keyDown(letterInput(0, 1), { key: 'A' }));
+      cellStream.dispatch(snapshot([]));
+      expect(letterInput(0, 1).value).toBe('A');
+    });
+
+    it('shows a letter told by a later snapshot where the player had typed and erased one', () => {
+      const { cellStream, rerenderScreen } = renderScreen();
+      act(() => letterInput(0, 1).focus());
+      act(() => void fireEvent.keyDown(letterInput(0, 1), { key: 'A' }));
+      act(() => letterInput(0, 1).focus());
+      act(() => void fireEvent.keyDown(letterInput(0, 1), { key: 'Backspace' }));
+      expect(letterInput(0, 1).value).toBe('');
+      cellStream.dispatch(snapshot([]));
+      act(() => rerenderScreen({ initialEntries: [{ row: 0, column: 1, letter: 'U' }] }));
+      expect(letterInput(0, 1).value).toBe('U');
+    });
+
+    it('gives way to what somebody else has written since, and to the snapshots after it', () => {
+      const { cellStream, rerenderScreen } = renderScreen();
+      act(() => letterInput(0, 1).focus());
+      act(() => void fireEvent.keyDown(letterInput(0, 1), { key: 'A' }));
+      cellStream.dispatch(letter(1, 'O'));
+      act(() => rerenderScreen({ initialEntries: [{ row: 0, column: 1, letter: 'U' }] }));
+      expect(letterInput(0, 1).value).toBe('U');
+    });
+
+    it('erases nothing in a race before the player is recognised, nor from another grid', () => {
+      const { cellStream } = renderScreen();
+      cellStream.dispatch(letter(1, 'O', selfId));
+      cellStream.dispatch(snapshot([], { mode: 'RACE' }));
+      cellStream.dispatch(snapshot([], { game: { puzzle: { id: 'another' }, entries: [] } }));
+      expect(letterInput(0, 1).value).toBe('O');
+    });
+  });
+
   it('wires the leave control', () => {
     const { props } = renderScreen();
     fireEvent.click(screen.getByRole('button', { name: 'Retour' }));

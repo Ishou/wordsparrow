@@ -206,7 +206,7 @@ export function LiveCoopScreen({
   useEffect(() => {
     const unsubscribe = subscribeToRemoteCellUpdates((event) => {
       if (event.type === 'cellUpdated') {
-        if (event.sessionId === sessionId) unconfirmedLocalWritesRef.current.delete(posKey(event.row, event.column));
+        unconfirmedLocalWritesRef.current.delete(posKey(event.row, event.column));
         const key = posKey(event.row, event.column);
         writes.current.delete(key);
         writes.current.set(key, event.sessionId === sessionId);
@@ -214,6 +214,23 @@ export function LiveCoopScreen({
         const before = getEntryAtRef.current(event.row, event.column);
         applyRemoteCellUpdate(event.row, event.column, event.letter);
         if (event.sessionId !== sessionId && event.letter && event.letter !== before) boardRef.current?.received(event.row, event.column);
+      } else if (event.type === 'lobbyState') {
+        // The first snapshot of a race connection holds no letter (ADR-0133 §2).
+        if (event.game?.puzzle.id !== puzzle.id || (event.mode === 'RACE' && !event.game.entries?.length)) return;
+        // Here rather than with the additions above, which run after a render: a letter told in between must stay.
+        const kept = new Set((event.game.entries ?? []).map((e) => posKey(e.row, e.column)));
+        // Erased here and empty there: nothing is on its way that a letter told later should wait for.
+        for (const [key, letter] of unconfirmedLocalWritesRef.current) {
+          if (!letter && !kept.has(key)) unconfirmedLocalWritesRef.current.delete(key);
+        }
+        for (const [key, letter] of serverLetters.current) {
+          if (!letter || kept.has(key)) continue;
+          serverLetters.current.set(key, '');
+          if (unconfirmedLocalWritesRef.current.get(key)) continue;
+          unconfirmedLocalWritesRef.current.delete(key);
+          const [row, col] = key.split(',').map(Number) as [number, number];
+          applyRemoteCellUpdate(row, col, null);
+        }
       } else if (event.type === 'wordRejected') {
         noteServerReject(event.positions);
         const word = new Set(event.positions.map((p) => posKey(p.row, p.column)));
@@ -225,7 +242,7 @@ export function LiveCoopScreen({
       }
     });
     return unsubscribe;
-  }, [subscribeToRemoteCellUpdates, applyRemoteCellUpdate, noteServerReject, sessionId, say]);
+  }, [subscribeToRemoteCellUpdates, applyRemoteCellUpdate, noteServerReject, puzzle.id, sessionId, say]);
 
   // ADR-0098 §6: ownerless is snapshot-authoritative (works on reload/re-entry); a live `ownershipChanged` frame then overrides it (`undefined` = no live signal yet ⇒ fall back to the snapshot).
   const [liveOwnerUserId, setLiveOwnerUserId] = useState<string | null | undefined>(undefined);
