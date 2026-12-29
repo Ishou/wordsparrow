@@ -1,5 +1,7 @@
 package com.bliss.game.api.routes
 
+import com.bliss.game.api.LiveRaces
+import com.bliss.game.api.LobbyRooms
 import com.bliss.game.api.LobbyUseCases
 import com.bliss.game.api.PresencePosition
 import com.bliss.game.api.SessionManager
@@ -20,6 +22,7 @@ import com.bliss.game.domain.LobbyId
 import com.bliss.game.domain.PlayerId
 import com.bliss.game.domain.Position
 import com.bliss.game.domain.Pseudonym
+import com.bliss.game.domain.RaceEvent
 import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.SessionSecret
 import com.bliss.game.domain.UserId
@@ -94,6 +97,7 @@ fun Route.lobbyWebSocketRoute(
     useCases: LobbyUseCases,
     repo: LobbyRepository,
     secrets: SessionSecrets,
+    races: LiveRaces,
     presenceAggregator: PresenceAggregator? = null,
     backgroundScope: CoroutineScope = defaultBackgroundScope,
     reconnectGrace: Duration = DEFAULT_RECONNECT_GRACE,
@@ -128,7 +132,7 @@ fun Route.lobbyWebSocketRoute(
         // Initial snapshot to this socket only — bootstrap signal for the UI.
         // Carries the current ephemeral presence map so a refreshing client
         // sees peer cursors immediately, before any cellFocus traffic flows.
-        send(encode(current.toLobbyStateFrame(sessionManager.getPresence(lobbyId))))
+        races.rooms.snapshotTo(lobbyId, this)
 
         // Track the player's identity once they joinLobby so we can synthesize
         // a playerLeft broadcast on disconnect even if they never sent leaveLobby.
@@ -144,6 +148,7 @@ fun Route.lobbyWebSocketRoute(
                         lobbyId,
                         useCases,
                         secrets,
+                        races,
                         sessionManager,
                         this,
                         memberSessionId,
@@ -155,7 +160,16 @@ fun Route.lobbyWebSocketRoute(
                     )
             }
         } finally {
+            val racer = sessionManager.recipientOf(lobbyId, this)?.takeIf { it.proved && sessionManager.isRace(lobbyId) }?.playerId
+            // Before the connection goes, so that a start at this moment does not leave the player out.
+            val loss = racer?.let { races.rooms.lost(lobbyId, it) }
             val boundSessionId = sessionManager.unregister(lobbyId, this) ?: memberSessionId
+            if (loss != null) {
+                backgroundScope.launch {
+                    delay(reconnectGrace)
+                    races.rooms.absent(lobbyId, racer, loss)
+                }
+            }
             if (boundSessionId != null) {
                 // connectionLost fires here; playerLeft is scheduled by the grace coroutine.
                 presenceAggregator?.recordDisconnect(lobbyId, SessionId(boundSessionId))
@@ -206,6 +220,7 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
     lobbyId: LobbyId,
     useCases: LobbyUseCases,
     secrets: SessionSecrets,
+    races: LiveRaces,
     sessionManager: SessionManager,
     session: DefaultWebSocketServerSession,
     memberSessionId: String?,
@@ -217,9 +232,11 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
 ): String? {
     val effectiveId =
         if (memberSessionId.isNullOrEmpty()) null else memberSessionId
+    val inRace = sessionManager.isRace(lobbyId)
     return when (parsed) {
         is ClientToServerFrame.JoinLobby ->
-            dispatchJoin(parsed, lobbyId, useCases, secrets, sessionManager, session, verifiedUserId, verifiedPseudonym) ?: effectiveId
+            dispatchJoin(parsed, lobbyId, useCases, secrets, races, sessionManager, session, verifiedUserId, verifiedPseudonym)
+                ?: effectiveId
         is ClientToServerFrame.RenameSelf -> {
             val sid =
                 effectiveId ?: run {
@@ -239,10 +256,12 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
                     sendInvalidPseudonym(cause.message ?: "pseudonym failed validation")
                     return memberSessionId
                 }
-            dispatch(lobbyId, sessionManager) {
-                // Account-scoped seat resolution (ADR-0066 (e)): authed -> verified userId, anon -> sessionId. Never from a client frame.
-                useCases.renameSelf(lobbyId, SessionId(sid), PlayerId.of(verifiedUserId, SessionId(sid)), pseudo)
-            }
+            val renamed =
+                dispatch(lobbyId, sessionManager, races.rooms) {
+                    // Account-scoped seat resolution (ADR-0066 (e)): authed -> verified userId, anon -> sessionId. Never from a client frame.
+                    useCases.renameSelf(lobbyId, SessionId(sid), PlayerId.of(verifiedUserId, SessionId(sid)), pseudo)
+                }
+            if (inRace && renamed) races.rooms.changed(lobbyId)
             memberSessionId
         }
         is ClientToServerFrame.SetGridConfig -> {
@@ -258,7 +277,7 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
                     GridConfig(parsed.width, parsed.height),
                     verifiedUserId,
                 )
-            handleOutcome(outcome, lobbyId, sessionManager)
+            handleOutcome(outcome, lobbyId, sessionManager, races.rooms)
             memberSessionId
         }
         ClientToServerFrame.StartGame -> {
@@ -267,7 +286,7 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
                     sendNotJoined()
                     return memberSessionId
                 }
-            dispatch(lobbyId, sessionManager) {
+            dispatch(lobbyId, sessionManager, races.rooms) {
                 useCases.startGame(lobbyId, SessionId(sid), verifiedUserId)
             }
             memberSessionId
@@ -294,7 +313,7 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
                     Position(parsed.row, parsed.column),
                     letter,
                 )
-            handleOutcome(outcome, lobbyId, sessionManager)
+            handleOutcome(outcome, lobbyId, sessionManager, races.rooms)
             // ADR-0113: a completed co-op grid arms the server-driven 10s auto-restart on the same room.
             scheduleRematchIfSolved(outcome, backgroundScope, sessionManager, useCases, lobbyId, rematchDelay)
             // rising typing edge; trailing edge fires from tickOnce after the configured gap.
@@ -315,15 +334,7 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
                 }
             val position = PresencePosition(parsed.row, parsed.column, parsed.direction)
             sessionManager.recordPresence(lobbyId, sid, position)
-            sessionManager.broadcast(
-                lobbyId,
-                ServerToClientFrame.PresenceUpdated(
-                    sessionId = sid,
-                    row = parsed.row,
-                    column = parsed.column,
-                    direction = parsed.direction,
-                ),
-            )
+            sessionManager.broadcastPresence(lobbyId, sid, position)
             // focus is activity for the idle timer but does not fire a typing edge.
             presenceAggregator?.recordFocus(lobbyId, SessionId(sid))
             memberSessionId
@@ -334,7 +345,7 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
                     sendNotJoined()
                     return memberSessionId
                 }
-            dispatch(lobbyId, sessionManager) {
+            dispatch(lobbyId, sessionManager, races.rooms) {
                 useCases.rotateCode(lobbyId, SessionId(sid), verifiedUserId)
             }
             memberSessionId
@@ -345,7 +356,7 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
                     sendNotJoined()
                     return memberSessionId
                 }
-            dispatch(lobbyId, sessionManager) {
+            dispatch(lobbyId, sessionManager, races.rooms) {
                 useCases.rematch(lobbyId, SessionId(sid), userId = verifiedUserId)
             }
             memberSessionId
@@ -356,9 +367,12 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
                     sendNotJoined()
                     return memberSessionId
                 }
-            dispatch(lobbyId, sessionManager) {
-                useCases.returnToSalon(lobbyId, SessionId(sid), verifiedUserId)
-            }
+            val returned =
+                dispatch(lobbyId, sessionManager, races.rooms) {
+                    useCases.returnToSalon(lobbyId, SessionId(sid), verifiedUserId)
+                }
+            // Stops the countdown.
+            if (inRace && returned) races.rooms.changed(lobbyId)
             memberSessionId
         }
         ClientToServerFrame.LeaveLobby -> {
@@ -375,10 +389,11 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
                 } else {
                     relinquished
                 }
-            handleOutcome(outcome, lobbyId, sessionManager)
+            handleOutcome(outcome, lobbyId, sessionManager, races.rooms)
             if (relinquished is UseCaseOutcome.Success) {
                 sessionManager.broadcast(lobbyId, ServerToClientFrame.OwnershipChanged(lobbyId.value, null, null))
             }
+            if (inRace && outcome is UseCaseOutcome.Success) races.rooms.changed(lobbyId, RaceEvent.DEPARTURE)
             // Returning null here only prevents a grace timer when the session
             // was never bound (unregister returns null AND memberSessionId is
             // null → finally skips scheduleReconnectGrace). For a player who
@@ -396,6 +411,7 @@ private suspend fun DefaultWebSocketServerSession.dispatchJoin(
     lobbyId: LobbyId,
     useCases: LobbyUseCases,
     secrets: SessionSecrets,
+    races: LiveRaces,
     sessionManager: SessionManager,
     session: DefaultWebSocketServerSession,
     verifiedUserId: UserId?,
@@ -427,58 +443,69 @@ private suspend fun DefaultWebSocketServerSession.dispatchJoin(
         return null
     }
     // Server-verified identity from connect-time cookie verification — the client join frame carries no userId, and an authed seat takes the verified account name over parsed.pseudonym (ADR-0066 (b) + 2026-07-14 amendment).
-    val outcome = useCases.joinLobby(lobbyId, sid, pseudo, parsed.code, verifiedUserId, verifiedPseudonym)
-    handleOutcome(outcome, lobbyId, sessionManager)
+    val proved = verifiedUserId != null || secret != null
+    val outcome = useCases.joinLobby(lobbyId, sid, pseudo, parsed.code, verifiedUserId, verifiedPseudonym, proved)
     return if (outcome is UseCaseOutcome.Success) {
         // Bind the socket to the player's sessionId so a subsequent
         // disconnect can answer "is another tab of this browser still
         // here?" — a multi-tab close must NOT broadcast `playerLeft`
         // when the player is still represented by another live socket.
-        sessionManager.bindSession(lobbyId, session, sid.value)
+        // Bound before anything is sent: a connection lost from here on frees the seat after the grace.
+        sessionManager.bindSession(lobbyId, session, sid.value, proved)
+        val racer = if (sessionManager.isRace(lobbyId)) sessionManager.racerOn(lobbyId, session) else null
+        racer?.let { races.enter(it) }
+        handleOutcome(outcome, lobbyId, sessionManager, races.rooms)
         // The connect-time snapshot predates the seat; this one names the caller as connected, and converges a second device (ADR-0066 (e)).
-        val presence = sessionManager.getPresence(lobbyId)
-        (outcome.result.value as? Lobby)?.let { send(encode(it.toLobbyStateFrame(presence))) }
+        races.rooms.snapshotTo(lobbyId, session)
         // A seat taken back broadcasts no event, so this is what tells the others that its player is here again.
         if (outcome.result.events.isEmpty()) {
-            presence[sid.value]?.let {
-                sessionManager.broadcast(lobbyId, ServerToClientFrame.PresenceUpdated(sid.value, it.row, it.column, it.direction))
-            }
+            sessionManager.getPresence(lobbyId)[sid.value]?.let { sessionManager.broadcastPresence(lobbyId, sid.value, it) }
         }
+        racer?.let { races.arrived(it) }
         sid.value
     } else {
+        handleOutcome(outcome, lobbyId, sessionManager, races.rooms)
         null
     }
 }
 
+/** The player behind [session] in a race; null before joinLobby. */
+private fun SessionManager.racerOn(
+    lobbyId: LobbyId,
+    session: DefaultWebSocketServerSession,
+): LiveRaces.Racer? = recipientOf(lobbyId, session)?.let { LiveRaces.Racer(lobbyId, it.sessionId, it.playerId, it.proved) }
+
 private suspend fun <T> DefaultWebSocketServerSession.dispatch(
     lobbyId: LobbyId,
     sessionManager: SessionManager,
+    rooms: LobbyRooms,
     block: suspend () -> UseCaseOutcome<T>,
-) {
+): Boolean {
     val outcome = block()
-    handleOutcome(outcome, lobbyId, sessionManager)
+    handleOutcome(outcome, lobbyId, sessionManager, rooms)
+    return outcome is UseCaseOutcome.Success
 }
 
 private suspend fun <T> DefaultWebSocketServerSession.handleOutcome(
     outcome: UseCaseOutcome<T>,
     lobbyId: LobbyId,
     sessionManager: SessionManager,
+    rooms: LobbyRooms,
 ) {
     when (outcome) {
         is UseCaseOutcome.Success -> {
             sessionManager.publish(lobbyId, outcome.result.events)
-            // GridConfigChanged and CodeRotated have no dedicated wire frame —
+            // GridConfigChanged, ModeChanged and CodeRotated have no dedicated wire frame —
             // re-broadcast the full snapshot so all clients converge on the
             // new lobby fields (per the wire-mapping note in LobbyEvent.kt).
             val needsSnapshot =
                 outcome.result.events.any {
                     it is LobbyEvent.GridConfigChanged ||
+                        it is LobbyEvent.ModeChanged ||
                         it is LobbyEvent.CodeRotated ||
                         it is LobbyEvent.ReturnedToSalon
                 }
-            if (needsSnapshot) {
-                (outcome.result.value as? Lobby)?.let { sessionManager.publishSnapshot(it) }
-            }
+            if (needsSnapshot) rooms.snapshot(lobbyId)
         }
         is UseCaseOutcome.Failure ->
             send(encode(outcome.error.toErrorFrame()))

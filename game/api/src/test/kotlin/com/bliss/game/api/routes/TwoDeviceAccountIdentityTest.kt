@@ -9,6 +9,7 @@ import com.bliss.game.api.LobbyUseCases
 import com.bliss.game.api.SessionManager
 import com.bliss.game.api.SystemClock
 import com.bliss.game.api.auth.CookieNames
+import com.bliss.game.api.testRaces
 import com.bliss.game.application.auth.CookieVerifier
 import com.bliss.game.application.auth.WhoAmI
 import com.bliss.game.application.ports.Clock
@@ -127,6 +128,7 @@ class TwoDeviceAccountIdentityTest {
                         useCases,
                         repo,
                         SessionSecrets(InMemorySessionSecretRepository()),
+                        testRaces(repo, sessionManager),
                         backgroundScope = CoroutineScope(backgroundJob + Dispatchers.Default),
                         reconnectGrace = 200.milliseconds,
                         cookieVerifier = TwoCookieVerifier(mapOf("cookie-a" to account, "cookie-b" to account)),

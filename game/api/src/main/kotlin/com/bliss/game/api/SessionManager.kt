@@ -308,7 +308,8 @@ class SessionManager(
         session: DefaultWebSocketServerSession,
     ): Recipient? =
         sessionToSessionId[lobbyId]?.get(session)?.let { bound ->
-            Recipient(PlayerId.of(sessionToUserId[session], SessionId(bound.sessionId)), bound.proved)
+            val sessionId = SessionId(bound.sessionId)
+            Recipient(PlayerId.of(sessionToUserId[session], sessionId), sessionId, bound.proved)
         }
 
     /** The players who have proved who they are on at least one live connection of [lobbyId]. */
@@ -393,6 +394,7 @@ class SessionManager(
 /** The player behind a connection that has joined, and whether that connection has proved it (ADR-0133 §7). */
 data class Recipient(
     val playerId: PlayerId,
+    val sessionId: SessionId,
     val proved: Boolean,
 )
 
