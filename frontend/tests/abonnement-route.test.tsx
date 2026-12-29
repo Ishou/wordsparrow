@@ -117,7 +117,7 @@ describe('AbonnementOffer', () => {
   it('renders both the Accès complet and Gratuit cards with their prices', () => {
     render(<AbonnementOffer client={fakeBillingClient()} />, { wrapper: withAuth(ELIGIBLE) });
 
-    expect(screen.getByRole('region', { name: 'Accès complet' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Accès complet' })).toHaveTextContent('Des grilles avec tes mots, à envoyer par lien');
     expect(screen.getByRole('region', { name: 'Gratuit' })).toBeInTheDocument();
     expect(screen.getByText('2 €')).toBeInTheDocument();
     expect(screen.getByText('20 €')).toBeInTheDocument();

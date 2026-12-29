@@ -93,7 +93,7 @@ async function renderWin(overrides: Partial<WinScreenProps> = {}, items: Readonl
   const router = createRouter({ routeTree: createRootRoute({ component: () => <main><WinScreen {...props} /></main> }), history: createMemoryHistory(), context });
   const view = render(<RouterProvider router={router} />);
   await screen.findByRole('dialog', { name: 'Grille terminée' });
-  return { props, ...view };
+  return { props, router, ...view };
 }
 
 describe('a grid just finished', () => {
@@ -293,4 +293,13 @@ describe('dayMonthFr', () => {
     expect(dayMonthFr('2026-12-01')).toBe('1er décembre');
     expect(dayMonthFr('2026-12-24')).toBe('24 décembre');
   });
+});
+
+it('leads from a grid received to making one, which takes its place', async () => {
+  const { router } = await renderWin({ puzzle: { ...puzzleOf(), authored: { authorName: 'Camille' } } });
+  const link = await screen.findByRole('link', { name: 'Créer ma grille' });
+  expect(link).toHaveAttribute('href', '/creer');
+  fireEvent.click(link);
+  await waitFor(() => expect(router.state.location.pathname).toBe('/creer'));
+  expect(router.history.length).toBe(1);
 });

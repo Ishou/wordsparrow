@@ -21,7 +21,7 @@ import { SignInSheet } from './SignInSheet';
 
 const WIRE_CADENCE: Readonly<Record<Cadence, BillingCadence>> = { mensuel: 'monthly', annuel: 'yearly' };
 
-const FULL_KEYS: ReadonlyArray<MessageKey> = ['v2.abonnement.feature.complet.history', 'v2.abonnement.feature.complet.generate', 'v2.abonnement.feature.complet.games'];
+const FULL_KEYS: ReadonlyArray<MessageKey> = ['v2.abonnement.feature.complet.history', 'v2.abonnement.feature.complet.generate', 'v2.abonnement.feature.complet.words', 'v2.abonnement.feature.complet.games'];
 const FREE_KEYS: ReadonlyArray<MessageKey> = ['v2.abonnement.feature.gratuit.daily', 'v2.abonnement.feature.gratuit.week', 'v2.abonnement.feature.gratuit.started', 'v2.abonnement.feature.gratuit.game'];
 
 const ERROR_MESSAGE_KEY_BY_KIND: Readonly<Record<string, MessageKey>> = {

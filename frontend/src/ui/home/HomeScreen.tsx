@@ -89,7 +89,8 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
     if (model.isNewPlayer !== null) delete document.documentElement.dataset.returning;
   }, [model.isNewPlayer]);
   // The prerendered page shows a guest's lock, so an unknown session keeps it until it is known.
-  const customLocked = customGate === 'denied' || (customGate === 'loading' && !isPlayer);
+  const [lastWithout] = useState(() => { const kept = homeMemory?.load(); return kept != null && !kept.subscriber; });
+  const customLocked = customGate === 'denied' || (customGate === 'loading' && (!isPlayer || lastWithout));
   const lastName = auth && auth.state.status !== 'authed' ? auth.state.lastName : undefined;
   const playerName = auth?.state.status === 'authed' ? auth.state.whoami.displayName : lastName ?? undefined;
   // A guest last time keeps the card's place while the server answers.
