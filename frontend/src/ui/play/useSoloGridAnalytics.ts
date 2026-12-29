@@ -14,7 +14,7 @@ export interface SoloGridAnalyticsOptions {
   // The grid already held letters when it opened: its start was counted on an earlier visit.
   readonly resumed: boolean;
   readonly finished: boolean;
-  readonly seconds: number;
+  readonly seconds: () => number;
 }
 
 /** Reports a solo grid's start or resume, then its finish, once each per visit; call the returned function on every player action. */
@@ -32,7 +32,7 @@ export function useSoloGridAnalytics({
   useEffect(() => {
     if (!finished || finishedRef.current) return;
     finishedRef.current = true;
-    trackSoloGridFinished(analytics, { width, height, custom }, seconds);
+    trackSoloGridFinished(analytics, { width, height, custom }, seconds());
   }, [analytics, finished, width, height, custom, seconds]);
 
   return useCallback(() => {
