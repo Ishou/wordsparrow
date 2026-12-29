@@ -1,0 +1,77 @@
+{
+  "alert": "BlissBillingExpiryStale",
+  "alertType": "LOGS_BASED_ALERT",
+  "description": "No successful run for 26 hours of the daily billing job: expiry of cancelled subscriptions (ADR-0078).",
+  "ruleType": "threshold_rule",
+  "version": "v5",
+  "schemaVersion": "v2alpha1",
+  "condition": {
+    "compositeQuery": {
+      "queryType": "builder",
+      "panelType": "graph",
+      "queries": [
+        {
+          "type": "builder_query",
+          "spec": {
+            "name": "A",
+            "stepInterval": 0,
+            "signal": "logs",
+            "source": "",
+            "aggregations": [
+              {
+                "expression": "count()"
+              }
+            ],
+            "filter": {
+              "expression": "body LIKE '%billing_expire_lapsed_cancellations_done%'"
+            },
+            "having": {
+              "expression": ""
+            }
+          }
+        }
+      ]
+    },
+    "selectedQueryName": "A",
+    "thresholds": {
+      "kind": "basic",
+      "spec": [
+        {
+          "name": "warning",
+          "op": "below",
+          "matchType": "in_total",
+          "target": 1,
+          "channels": [
+            "alerts@wordsparrow.io"
+          ]
+        }
+      ]
+    },
+    "alertOnAbsent": true,
+    "absentFor": 60
+  },
+  "evaluation": {
+    "kind": "rolling",
+    "spec": {
+      "evalWindow": "26h",
+      "frequency": "1h"
+    }
+  },
+  "labels": {
+    "severity": "warning",
+    "component": "billing"
+  },
+  "annotations": {
+    "summary": "The daily billing job expire-cancellations did not run",
+    "description": "No successful run for 26 hours. Search the logs for service_name=billing-worker, and look at the expire-cancellations CronJob in the wordsparrow namespace. The job can be run again safely."
+  },
+  "notificationSettings": {
+    "renotify": {
+      "enabled": true,
+      "interval": "24h",
+      "alertStates": [
+        "firing"
+      ]
+    }
+  }
+}
