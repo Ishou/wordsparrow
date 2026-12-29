@@ -28,7 +28,7 @@ const message = css({ margin: '12px 0 0 -0.07em', fontSize: '15px', fontWeight: 
 const cards = css({ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '12px', lg: { display: 'grid', gap: '14px' } });
 const two = css({ lg: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } });
 // Three as on the home: a day with its month and year holds on one line.
-const three = css({ lg: { gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' } });
+const three = css({ lg: { gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', '--waiting': '99px' } });
 const startedItem = css({ display: 'grid' });
 const sections = css({ display: 'flex', flexDirection: 'column', gap: '24px' });
 const listCard = css({ marginTop: '10px', padding: '4px 18px', borderRadius: '22px', bg: 'ws.surface', boxShadow: 'wsCard' });
@@ -68,7 +68,7 @@ function CalendarView({ lists, month, onBrowse }: CalendarProps) {
 function ListLoading({ label, columns }: { readonly label: string; readonly columns: string }) {
   return (
     <div className={cx(cards, columns)} role="status" aria-busy="true" aria-label={label}>
-      {[0, 1, 2].map((i) => <Skeleton key={i} tone="onCard" height={77} radius={18} />)}
+      {[0, 1, 2].map((i) => <Skeleton key={i} tone="onCard" height="var(--waiting, 77px)" radius={18} />)}
     </div>
   );
 }
