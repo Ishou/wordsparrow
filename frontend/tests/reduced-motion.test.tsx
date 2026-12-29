@@ -31,21 +31,17 @@ afterEach(() => {
 });
 
 describe('less motion', () => {
-  it.each([[false, false, false], [false, true, true], [true, false, true], [true, true, true]])('device: %s, player: %s → %s', (byDevice, byPlayer, less) => {
+  it.each([
+    [false, undefined, false], [true, undefined, true],
+    [false, true, true], [true, true, true],
+    [false, false, false], [true, false, false],
+  ])('device: %s, choice of the player: %s → %s, on this visit and the next', (byDevice, chosen, less) => {
     device(byDevice);
-    preference.set(byPlayer);
+    if (chosen !== undefined) preference.set(chosen);
     expect(reducedMotion()).toBe(less);
-    expect(preference.load()).toBe(byPlayer);
-  });
-
-  it('is there before the app starts, on the next visit', () => {
-    device(false);
-    window.eval(prePaint);
-    expect(reducedMotion()).toBe(false);
-    preference.set(true);
     delete root.dataset.motion;
     window.eval(prePaint);
-    expect(reducedMotion()).toBe(true);
+    expect(reducedMotion()).toBe(less);
   });
 
   it('applies even where it cannot be kept', () => {
@@ -54,7 +50,7 @@ describe('less motion', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(refuse);
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(refuse);
     expect(() => window.eval(prePaint)).not.toThrow();
-    expect(preference.load()).toBe(false);
+    expect(root.dataset.motion).toBeUndefined();
     preference.set(true);
     expect(reducedMotion()).toBe(true);
   });
@@ -68,27 +64,30 @@ describe('less motion', () => {
 });
 
 describe('MotionRow', () => {
-  const toggle = () => screen.getByRole<HTMLInputElement>('switch', { name: 'Réduire les animations' });
+  const shown = () => screen.getByRole<HTMLInputElement>('switch', { name: 'Réduire les animations' }).checked;
+  const press = () => fireEvent.click(screen.getByRole('switch'));
 
-  it('applies the choice at once, and keeps it', async () => {
-    device(false);
-    render(<MotionRow store={preference} />);
-    expect([toggle().checked, toggle().disabled]).toEqual([false, false]);
-    fireEvent.click(toggle());
-    await waitFor(() => expect(root.dataset.motion).toBe('reduced'));
-    expect([toggle().checked, localStorage.getItem(KEY)]).toEqual([true, 'on']);
-    fireEvent.click(toggle());
-    await waitFor(() => expect(root.dataset.motion).toBeUndefined());
-  });
-
-  it('shows what the device already asks for, and gives the hand back when it no longer does', async () => {
+  it('follows the device, live, until the player chooses', async () => {
     const change = device(true);
     const { container } = render(<MotionRow store={preference} />);
-    expect([toggle().checked, toggle().disabled]).toEqual([true, true]);
-    expect(screen.getByText('Ton appareil le demande déjà')).toBeTruthy();
-    await expectAxeClean(container);
+    expect(shown()).toBe(true);
     change(false);
-    expect([toggle().checked, toggle().disabled]).toEqual([false, false]);
-    expect(screen.queryByText('Ton appareil le demande déjà')).toBeNull();
+    expect(shown()).toBe(false);
+    expect(localStorage.getItem(KEY)).toBeNull();
+    await expectAxeClean(container);
+  });
+
+  it.each([true, false])('keeps the choice of the player in both directions, whatever the device then asks (first: %s)', async (byDevice) => {
+    const change = device(byDevice);
+    render(<MotionRow store={preference} />);
+    press();
+    await waitFor(() => expect(shown()).toBe(!byDevice));
+    expect(reducedMotion()).toBe(!byDevice);
+    change(!byDevice);
+    change(byDevice);
+    expect(shown()).toBe(!byDevice);
+    press();
+    await waitFor(() => expect(shown()).toBe(byDevice));
+    expect([root.dataset.motion, localStorage.getItem(KEY)]).toEqual(byDevice ? ['reduced', 'on'] : ['full', 'off']);
   });
 });

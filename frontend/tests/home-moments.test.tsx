@@ -51,8 +51,9 @@ describe('the flourish of the home', () => {
   it('is not for a player who chose less motion here', () => {
     root.dataset.motion = 'reduced';
     expect(load()).toBe(false);
+    root.dataset.motion = 'full';
+    expect(load('/', true)).toBe(true);
     delete root.dataset.motion;
-    expect(load()).toBe(true);
   });
 
   it('never plays where it could not be remembered', () => {

@@ -1,22 +1,13 @@
-// The player's wish for less motion. Storage failures degrade to the default (off), never throw.
+// The player's choice about motion; index.html reads it back before the first paint. Storage failures never throw.
 import type { ReducedMotionStore } from '@/application/session/ReducedMotionStore';
 
 const KEY = 'wordsparrow.reducedMotion';
 
 export const localStorageReducedMotion: ReducedMotionStore = {
-  load: () => {
+  set: (reduced) => {
+    document.documentElement.dataset.motion = reduced ? 'reduced' : 'full';
     try {
-      return globalThis.localStorage?.getItem(KEY) === 'on';
-    } catch {
-      return false;
-    }
-  },
-  set: (enabled) => {
-    // index.html does the same before the first paint.
-    if (enabled) document.documentElement.dataset.motion = 'reduced';
-    else delete document.documentElement.dataset.motion;
-    try {
-      globalThis.localStorage?.setItem(KEY, enabled ? 'on' : 'off');
+      globalThis.localStorage?.setItem(KEY, reduced ? 'on' : 'off');
     } catch {
       // best-effort persistence
     }

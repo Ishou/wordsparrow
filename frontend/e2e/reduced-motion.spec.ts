@@ -35,34 +35,47 @@ test('the choice of the player applies at once, and before the next page is draw
   expect(await passage(page)).toBe('220ms');
 });
 
-test('a device that already asks for it leaves nothing to choose', async ({ page }) => {
+test('a player can have the animations back on a device that asks for less', async ({ page }) => {
+  await answerWith(page, GUEST);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/reglages');
   await settled(page);
   await expect(toggle(page)).toBeChecked();
-  await expect(toggle(page)).toBeDisabled();
-  await expect(page.getByText('Ton appareil le demande déjà')).toBeVisible();
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await expect(toggle(page)).toBeEnabled();
   await expect(toggle(page)).not.toBeChecked();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(toggle(page)).toBeChecked();
+
+  await page.getByText('Réduire les animations').click();
+  await expect(toggle(page)).not.toBeChecked();
+  expect(await passage(page)).toBe('220ms');
+  await page.goto('/');
+  expect(await page.evaluate(() => document.documentElement.dataset.motion)).toBe('full');
+  // Today's flourish is decided before the app starts.
+  expect(await page.evaluate(() => localStorage.getItem('wordsparrow.arrival'))).not.toBeNull();
+  expect(await passage(page)).toBe('220ms');
 });
 
 for (const path of ['/', '/grilles', '/play']) {
-  test(`${path} moves as little by choice as when the device asks`, async ({ page }) => {
+  test(`${path} moves by choice exactly as on a device that asks for the same`, async ({ page }) => {
     await answerWith(page, GUEST);
     await page.goto(path);
     await settled(page);
+    const as = async (device: 'reduce' | 'no-preference', choice?: 'reduced' | 'full') => {
+      await page.emulateMedia({ reducedMotion: device });
+      await page.evaluate((chosen) => {
+        if (chosen) document.documentElement.dataset.motion = chosen;
+        else delete document.documentElement.dataset.motion;
+      }, choice);
+      return moves(page);
+    };
     // Again if the page was still filling up between two readings.
     await expect(async () => {
-      const free = await moves(page);
-      await page.emulateMedia({ reducedMotion: 'reduce' });
-      const asked = await moves(page);
-      await page.emulateMedia({ reducedMotion: 'no-preference' });
-      await page.evaluate(() => { document.documentElement.dataset.motion = 'reduced'; });
-      const chosen = await moves(page);
-      await page.evaluate(() => { delete document.documentElement.dataset.motion; });
-      expect(chosen).toEqual(asked);
-      expect(chosen).not.toEqual(free);
+      const free = await as('no-preference');
+      const less = await as('reduce');
+      expect(less).not.toEqual(free);
+      expect(await as('no-preference', 'reduced')).toEqual(less);
+      expect(await as('reduce', 'full')).toEqual(free);
     }).toPass({ timeout: 20_000 });
   });
 }

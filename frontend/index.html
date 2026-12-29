@@ -20,8 +20,8 @@
       })();
     </script>
     <script>
-      // The player chose less motion (localStorageReducedMotion.ts); set before anything can move.
-      try { if (localStorage.getItem('wordsparrow.reducedMotion') === 'on') document.documentElement.dataset.motion = 'reduced'; } catch (e) { /* storage blocked: the device decides alone */ }
+      // The player chose less motion, or all of it (localStorageReducedMotion.ts); set before anything can move.
+      try { var motion = { on: 'reduced', off: 'full' }[localStorage.getItem('wordsparrow.reducedMotion')]; if (motion) document.documentElement.dataset.motion = motion; } catch (e) { /* storage blocked: the device decides alone */ }
     </script>
     <script>
       // ADR-0026: while a deploy spreads, this page can name assets its server does not have yet, or no longer has. Runs before every asset tag.
@@ -95,7 +95,8 @@
     <script>
       // The home's flourish, once a day: decided before the first paint, so that the bird is never there before it flies in (homeMoments.ts).
       (function () {
-        if (location.pathname !== '/' || document.documentElement.dataset.motion || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        var motion = document.documentElement.dataset.motion;
+        if (location.pathname !== '/' || (motion ? motion === 'reduced' : matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
         try {
           var today = new Date().toDateString();
           if (localStorage.getItem('wordsparrow.arrival') === today) return;

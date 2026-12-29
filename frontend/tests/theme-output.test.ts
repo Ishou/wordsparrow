@@ -11,13 +11,18 @@ const builtCss = () => readdirSync(ASSETS)
   .join('\n');
 
 describe.skipIf(!existsSync(ASSETS))('theme output (post-build)', () => {
-  it('shortens every duration for a player who chose less motion, as for a device that asks for it', () => {
+  it('shortens every duration for a player who chose less motion, and leaves none short for one who wants them', () => {
     const css = builtCss();
     const chosen = [...css.matchAll(/\[data-motion=["']?reduced["']?\]\s*\{([^}]*)\}/g)].map((match) => match[1]).join(';');
     for (const duration of ['geste', 'passage', 'eclosion', 'fete']) {
       expect(chosen).toMatch(new RegExp(`--durations-${duration}:\\s*1ms`));
     }
-    expect(css).toMatch(/@media \(prefers-reduced-motion:\s*reduce\)/);
+// Outside this selector, a rule of the device would still hold for a player who wants the animations.
+    for (const [, rules] of css.matchAll(/@media \(prefers-reduced-motion:\s*reduce\)\s*\{((?:[^{}]*\{[^{}]*\})*)/g)) {
+      const selectors = [...rules!.matchAll(/([^{}]+)\{[^{}]*\}/g)].flatMap((rule) => rule[1]!.split(/,(?=:root)/));
+      expect(selectors.length).toBeGreaterThan(0);
+      for (const selector of selectors) expect(selector).toMatch(/^\s*:root:not\(\[data-motion=["']?full["']?\]\)/);
+    }
   });
 
   it('ships a dark value for the page, card and text colours', () => {
