@@ -10,9 +10,8 @@ import { t } from '@/ui/i18n';
 import { roundButton } from '@/ui/page/pageStyles';
 import { SettingsRow } from '@/ui/player/SettingsRow';
 import { SwitchRow } from '@/ui/player/SwitchRow';
-import { menuPanel } from './menuPanel';
 
-const panel = cx(menuPanel, css({ width: '250px', padding: '4px 16px' }));
+const panel = css({ width: '250px', padding: '4px 16px', borderRadius: '22px', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', boxShadow: '0 20px 44px -14px rgba(20,40,50,0.5)', outline: 'none', zIndex: 20, animation: 'wsFade 150ms ease-out', _motionReduce: { animation: 'none' }, '&[hidden]': { display: 'none' } });
 const rows = css({ listStyle: 'none', margin: 0, padding: 0, '& > :not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' } });
 
 /** What a player reaches for now and then; closing it gives the grid its cursor back. */

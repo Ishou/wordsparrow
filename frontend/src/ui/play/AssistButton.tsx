@@ -1,5 +1,4 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { BookOpen } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import { AssistCooldown, type AssistCooldownProps } from '@/ui/components/grid/AssistCooldown';
 import { useLastCell } from '@/ui/components/grid/useLastCell';
@@ -8,7 +7,6 @@ import { play } from '@/ui/lib/motion';
 import { useIsDesktop } from '@/ui/lib/useIsDesktop';
 import { InfoPopover } from '@/ui/components/primitives/InfoPopover';
 import { focusable } from '@/ui/home/homeStyles';
-import { RestTip } from './RestTip';
 
 const slot = css({ display: 'flex', flex: 'none', '@media (min-width: 1024px) and (pointer: fine)': { flexDirection: 'column', alignItems: 'stretch' } });
 const pill = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', minHeight: '44px', padding: '0 15px 0 12px', border: 0, borderRadius: '22px', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', '@media (max-width: 359px)': { padding: '0 11px' }, '@media (min-width: 1024px) and (pointer: fine)': { gap: '7px', minHeight: '48px', padding: '0 18px 0 14px', borderRadius: '16px', fontSize: '16px' } });
@@ -17,9 +15,6 @@ const glass = css({ bg: 'color-mix(in srgb, token(colors.ws.surface) 72%, transp
 const solid = css({ bg: 'ws.check', color: 'ws.onCheck' });
 const ready = css({ cursor: 'pointer', '&[aria-disabled=true]': { opacity: 0.55, cursor: 'not-allowed' } });
 const resting = css({ bg: 'ws.surfaceSoft', color: 'ws.text' });
-const waits = css({ position: 'relative' });
-// On the corner, where it takes nothing from the title beside it.
-const badge = css({ position: 'absolute', top: '-3px', right: '-3px', display: 'grid', placeItems: 'center', width: '20px', height: '20px', borderRadius: '50%', bg: 'ws.check', color: 'ws.onCheck' });
 const iconBox = css({ display: 'flex', '@media (max-width: 359px)': { display: 'none' } });
 const unseen = css({ srOnly: true });
 
@@ -32,7 +27,7 @@ export interface AssistButtonProps {
   readonly disabled: boolean;
   /** Disabled only until the server has answered. */
   readonly busy?: boolean;
-  /** Nothing to check until the wait is over: the time left takes the button's place, and leads to a tip. */
+  /** Nothing to check until the wait is over: the time left takes the button's place. */
   readonly cooling: boolean;
   readonly cooldown: AssistCooldownProps;
   readonly onActivate: () => void;
@@ -64,9 +59,8 @@ export function AssistButton({ icon, label, ariaLabel, info, disabled, busy, coo
         </InfoPopover>
       )}
       {/* The header has no room for a wait beside a button that still answers. */}
-      <span className={cooling ? cx(pill, waits, isDesktop ? resting : glass) : isDesktop ? undefined : unseen}>
+      <span className={cooling ? cx(pill, isDesktop ? resting : glass) : isDesktop ? undefined : unseen}>
         <AssistCooldown {...cooldown} />
-        {cooling ? <><span className={badge} aria-hidden="true"><BookOpen size={13} weight="fill" /></span><RestTip wait={cooldown.label} /></> : null}
       </span>
     </div>
   );
