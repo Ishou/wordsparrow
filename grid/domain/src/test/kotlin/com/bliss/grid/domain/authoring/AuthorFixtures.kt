@@ -4,6 +4,9 @@ import com.bliss.grid.domain.model.Word
 import com.bliss.grid.domain.model.WordClue
 import kotlin.random.Random
 
+internal fun entriesOf(vararg words: String): AuthorEntries =
+    (AuthorEntries.of(words.map { AuthorEntryInput(it, "Indice de $it") }) as AuthorEntriesResult.Valid).entries
+
 /** A leading `?` makes a word the lexicon lacks. */
 internal fun authorWord(
     text: String,

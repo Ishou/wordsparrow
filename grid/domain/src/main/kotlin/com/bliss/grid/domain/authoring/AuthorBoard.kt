@@ -82,6 +82,14 @@ internal class AuthorBoard(
             for (cell in 0 until size) if (black[cell]) cells.set(cell / width, cell % width, CellArray.BLACK)
         }
 
+    /** Takes the clue cells of [cells], unless that would cost a pinned one or a letter of the author. */
+    fun adopt(cells: CellArray): Boolean {
+        val wanted = BooleanArray(size) { cells.isBlack(it / width, it % width) }
+        if ((0 until size).any { if (wanted[it]) letters[it] != NO_LETTER else pinned[it] }) return false
+        wanted.copyInto(black)
+        return true
+    }
+
     private fun pinFrame() {
         for (column in 0 until width step 2) pin(column)
         for (row in 0 until height step 2) pin(row * width)

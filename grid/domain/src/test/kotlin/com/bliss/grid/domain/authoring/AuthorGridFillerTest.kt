@@ -46,7 +46,7 @@ class AuthorGridFillerTest {
 
     @Test
     fun `no other slot takes an author's word or clue`() {
-        // Short words come back often: over these seeds, nearly one grid in three would repeat one of them.
+        // Short words come back often: over these seeds, nearly one grid in four would repeat one of them.
         val (shorter, short) = listOf(2, 3).map { length -> sixLetterWords.filter { it.text.length == length }.take(3) }
         val words = short.zip(shorter) { word, other -> authorWord(word.text, other.clues.first().text) }
         val lexicon = Lexicon(ListWordRepository(sixLetterWords))
