@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { css, cx } from 'styled-system/css';
 import { drifts, farAway, followsSky } from '@/ui/home/homeStyles';
 import { nightOnly, SkyBody } from '@/ui/home/SkyBody';
-import { Bough } from './Bough';
+import { BoughBeside } from './Bough';
 
 const ground = css({
   position: 'absolute', insetInline: 0, top: 0, height: 'calc(100% + 360px)', pointerEvents: 'none',
@@ -34,7 +34,7 @@ export function PageSky({ wideContent }: { readonly wideContent: boolean }) {
       <div className={cx(wide, drifts)}>
         <svg className={cx(field, nightOnly)}>{stars(WIDE_STARS)}</svg>
         <SkyBody now={now} className={wideContent ? cx(besideWideColumn, farAway) : besideColumn} />
-        <Bough prefixId={prefixId} wideContent={wideContent} />
+        <BoughBeside prefixId={prefixId} wideContent={wideContent} />
       </div>
     </div>
   );
