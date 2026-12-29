@@ -78,11 +78,14 @@ test.describe('the author', () => {
     await checked(page, 'grid being made');
   });
 
-  test('finds a grid again and deletes it', async ({ page }) => {
+  test('finds a grid again, starts from its words, and deletes it', async ({ page }) => {
     await openAs(page, SUBSCRIBER, '/mes-grilles');
     await checked(page, 'list of grids');
     await page.getByRole('link', { name: /Léa, Licorne/ }).click();
     await checked(page, 'made grid');
+    await page.getByRole('button', { name: 'Reprendre mes mots' }).click();
+    await expect(page.getByRole('button', { name: /^Enlever/ })).toHaveCount(6);
+    await page.goBack();
     await page.getByRole('button', { name: 'Supprimer' }).click();
     const sheet = page.getByRole('alertdialog');
     await expect(sheet).toContainText('Son lien ne marchera plus');
@@ -127,6 +130,12 @@ test.describe('every screen of the author, on a phone', () => {
       await checked(page, `three words, ${theme}`);
     });
   }
+  test('a made grid, on the narrowest one', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await openAs(page, SUBSCRIBER, `/mes-grilles/${EXAMPLE}`);
+    await expect(page.getByRole('button', { name: 'Reprendre mes mots' })).toBeVisible();
+    await checked(page, 'made grid, 320 px');
+  });
   test('without the subscription', async ({ page }) => {
     await openAs(page, GUEST, '/creer');
     await expect(page.getByRole('link', { name: 'Voir l’abonnement' })).toBeVisible();
