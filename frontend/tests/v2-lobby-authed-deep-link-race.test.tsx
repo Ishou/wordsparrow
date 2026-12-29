@@ -79,6 +79,7 @@ function makeGameClient(): Dispatchable {
     rotateCode: () => {},
     rematch: () => {},
     returnToSalon: () => {},
+    giveUp: () => {},
     disconnect: () => {},
     subscribe: (h) => { subscribers.add(h); return () => { subscribers.delete(h); }; },
     subscribeConnectionState: (h: (s: ConnectionState) => void) => { h('connected'); return () => {}; },

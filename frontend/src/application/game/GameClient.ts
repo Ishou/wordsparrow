@@ -96,11 +96,14 @@ export interface GameClient {
   // surfaces a `not-owner` error frame.
   rotateCode(): void;
 
-  // Owner-only (ADR-0113). Valid only from COMPLETED: drives COMPLETED → IN_PROGRESS; server re-broadcasts `gameStarted`.
-  rematch(): void;
+  // Owner-only (ADR-0113). From COMPLETED, or at any time in a race: `puzzleId` names the one it ends (ADR-0133). Server re-broadcasts `gameStarted`.
+  rematch(puzzleId?: string): void;
 
-  // Owner-only (ADR-0113). Valid only from COMPLETED: drives COMPLETED → WAITING; server re-broadcasts `lobbyState`.
-  returnToSalon(): void;
+  // Same rules as `rematch`: drives the lobby to WAITING; server re-broadcasts `lobbyState`.
+  returnToSalon(puzzleId?: string): void;
+
+  // Stops this player's own race for good; server broadcasts `raceState`.
+  giveUp(puzzleId: string): void;
 
   // Close the underlying socket without sending `leaveLobby`.
   disconnect(): void;

@@ -252,9 +252,11 @@ export function createWebSocketGameClient(
 
     rotateCode() { sendFrame({ type: 'rotateCode' }); },
 
-    rematch() { sendFrame({ type: 'rematch' }); },
+    rematch(puzzleId) { sendFrame({ type: 'rematch', puzzleId }); },
 
-    returnToSalon() { sendFrame({ type: 'returnToSalon' }); },
+    returnToSalon(puzzleId) { sendFrame({ type: 'returnToSalon', puzzleId }); },
+
+    giveUp(puzzleId) { sendFrame({ type: 'giveUp', puzzleId }); },
 
     disconnect() {
       const ws = socket;
@@ -324,10 +326,11 @@ interface CellFocusFrame {
 }
 interface LeaveLobbyFrame { readonly type: 'leaveLobby'; }
 interface RotateCodeFrame { readonly type: 'rotateCode'; }
-interface RematchFrame { readonly type: 'rematch'; }
-interface ReturnToSalonFrame { readonly type: 'returnToSalon'; }
+interface RematchFrame { readonly type: 'rematch'; readonly puzzleId?: string; }
+interface ReturnToSalonFrame { readonly type: 'returnToSalon'; readonly puzzleId?: string; }
+interface GiveUpFrame { readonly type: 'giveUp'; readonly puzzleId: string; }
 
 type ClientToServerFrame =
   | JoinLobbyFrame | RenameSelfFrame | SetGridConfigFrame | SetModeFrame
   | StartGameFrame | CellUpdateFrame | CellFocusFrame | LeaveLobbyFrame
-  | RotateCodeFrame | RematchFrame | ReturnToSalonFrame;
+  | RotateCodeFrame | RematchFrame | ReturnToSalonFrame | GiveUpFrame;

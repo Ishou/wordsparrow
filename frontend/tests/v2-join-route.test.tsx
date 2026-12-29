@@ -56,6 +56,7 @@ const stubGameClient: GameClient = {
   rotateCode: () => {},
   rematch: () => {},
   returnToSalon: () => {},
+  giveUp: () => {},
   disconnect: () => {},
   subscribe: () => () => {},
   subscribeConnectionState: () => () => {},

@@ -120,6 +120,7 @@ const makeFakeGameClient = (): FakeGameClient => {
     rotateCode: () => { rotateCalls.count += 1; },
     rematch: () => { rematchCalls.count += 1; },
     returnToSalon: () => { returnToSalonCalls.count += 1; },
+    giveUp: () => {},
     disconnect: () => { disconnectCalls.count += 1; },
     subscribe: (handler) => { subscribers.add(handler); return () => { subscribers.delete(handler); }; },
     subscribeConnectionState: (handler) => {
@@ -532,6 +533,19 @@ describe('useLobbyConnection error + connection seams', () => {
     act(() => result.current.actions.cellUpdate(0, 0, 'A'));
     expect(setMode).toHaveBeenCalledWith('RACE');
     expect(gameClient.cellUpdateCalls.map((call) => call.puzzleId)).toEqual([undefined, 'p1']);
+  });
+
+  it.each(['RACE', 'TOGETHER'] as const)('names the race it gives up or ends, and no shared game: %s', (mode) => {
+    const gameClient = makeFakeGameClient();
+    const started: GameEvent = { type: 'gameStarted', puzzle, startedAt: '2026-05-02T15:31:00Z' };
+    const sent = { giveUp: vi.spyOn(gameClient, 'giveUp'), rematch: vi.spyOn(gameClient, 'rematch'), returnToSalon: vi.spyOn(gameClient, 'returnToSalon') };
+    const { result } = renderHook(() => useLobbyConnection(makeArgs(gameClient)));
+    act(() => [{ type: 'lobbyState' as const, ...baseLobby, code: 'A2B3C4', mode }, started].forEach(gameClient.dispatch));
+    act(() => { result.current.actions.giveUp(); result.current.actions.rematch(); result.current.actions.returnToSalon(); });
+    const id = mode === 'RACE' ? puzzle.id : undefined;
+    expect(sent.giveUp.mock.calls).toEqual(id ? [[id]] : []);
+    expect(sent.rematch).toHaveBeenCalledWith(id);
+    expect(sent.returnToSalon).toHaveBeenCalledWith(id);
   });
 
   it.each(['RACE', 'TOGETHER'] as const)('a seated player asked for proof goes home from a race only: %s', (mode) => {

@@ -104,6 +104,7 @@ function makeStubGameClient(): GameClient {
     rotateCode: () => {},
     rematch: () => {},
     returnToSalon: () => {},
+    giveUp: () => {},
     disconnect: () => {},
     subscribe: (h) => { subscribers.add(h); return () => { subscribers.delete(h); }; },
     subscribeConnectionState: (h: (s: ConnectionState) => void) => {

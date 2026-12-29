@@ -36,7 +36,7 @@ import {
   type Lobby,
   type Player,
 } from './lobbyStore';
-import { advanceRace, standingIn, startRace, withoutLetters, withRacers } from './raceStore';
+import { advanceRace, giveUpRace, mayEnd, standingIn, startRace, withoutLetters, withRacers } from './raceStore';
 
 type CreateLobbyRequest = components['schemas']['CreateLobbyRequest'];
 type Problem = components['schemas']['Problem'];
@@ -791,16 +791,23 @@ const lobbyWsHandler = lobbyWs.addEventListener('connection', ({ client, params 
         return sendSnapshot();
       }
 
+      case 'giveUp': {
+        const { puzzleId } = parsed as unknown as { puzzleId: string };
+        if (puzzleId !== getLobby(lobbyId)?.game?.puzzle.id) return;
+        return publishRace((current) => giveUpRace(current, playerIdOf(caller, callerSessionId())));
+      }
+
       case 'returnToSalon': {
-        updateLobby(lobbyId, (current) => (current.state === 'COMPLETED' ? { ...current, state: 'WAITING', game: null } : current));
+        const { puzzleId } = parsed as { puzzleId?: string };
+        updateLobby(lobbyId, (current) => (mayEnd(current, puzzleId) ? { ...current, state: 'WAITING', game: null } : current));
         return sendSnapshot();
       }
 
       case 'rematch':
       case 'startGame': {
-        const { mode, state } = getLobby(lobbyId) ?? {};
-        if (type === 'rematch' && state !== 'COMPLETED') return;
-        if (mode === 'RACE') return beginRace();
+        const lobby = getLobby(lobbyId);
+        if (type === 'rematch' && lobby && !mayEnd(lobby, (parsed as { puzzleId?: string }).puzzleId)) return;
+        if (lobby?.mode === 'RACE') return beginRace();
         cellEntries.clear();
         lockedKeys.clear();
         const session = buildGameSession();

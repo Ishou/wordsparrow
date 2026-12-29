@@ -37,6 +37,20 @@ export function startRace(lobby: Lobby): Lobby {
   return { ...lobby, state: 'IN_PROGRESS', game: { ...session, startedAt: inMs(START_MS), race: { standings, nextStartAt: null } } };
 }
 
+const nextStart = (standings: readonly RaceStanding[]): string | null => (standings.some(({ playing }) => playing) ? null : inMs(NEXT_RACE_MS));
+
+export function giveUpRace(lobby: Lobby, playerId: string): Lobby {
+  if (!lobby.game?.race || !standingIn(lobby, playerId)?.playing) return lobby;
+  const standings = lobby.game.race.standings.map((s) => (s.playerId === playerId ? { ...s, playing: false, gaveUp: true } : s));
+  return { ...lobby, game: { ...lobby.game, race: { standings, nextStartAt: nextStart(standings) } } };
+}
+
+/** May the host end this game? In a race, at any time by naming it; once it is over, the name may be missing. */
+export function mayEnd({ mode, state, game }: Lobby, puzzleId?: string): boolean {
+  if (mode !== 'RACE' || !game) return state === 'COMPLETED';
+  return puzzleId === undefined ? state === 'COMPLETED' : puzzleId === game.puzzle.id;
+}
+
 /** Moves the racers still playing; one who reaches 100 takes the next rank, and the last one starts the countdown. */
 export function advanceRace(lobby: Lobby, percentOf: (standing: RaceStanding, index: number) => number): Lobby {
   const race = lobby.game?.race;
@@ -48,7 +62,6 @@ export function advanceRace(lobby: Lobby, percentOf: (standing: RaceStanding, in
     const percent = Math.min(100, percentOf(standing, i));
     return { ...standing, percent, ...(percent === 100 ? { rank: ++given, finishedAt: at, playing: false } : {}) };
   });
-  const nextStartAt = race.nextStartAt ?? (standings.some(({ playing }) => playing) ? null : inMs(NEXT_RACE_MS));
   const completedAt = lobby.game.completedAt ?? (given > 0 ? at : null);
-  return { ...lobby, state: given > 0 ? 'COMPLETED' : lobby.state, game: { ...lobby.game, completedAt, race: { standings, nextStartAt } } };
+  return { ...lobby, state: given > 0 ? 'COMPLETED' : lobby.state, game: { ...lobby.game, completedAt, race: { standings, nextStartAt: race.nextStartAt ?? nextStart(standings) } } };
 }

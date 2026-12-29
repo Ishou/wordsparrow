@@ -193,6 +193,7 @@ export interface RaceStanding {
   readonly rank: number | null;
   readonly finishedAt: Instant | null;
   readonly playing: boolean;
+  readonly gaveUp?: boolean;
 }
 
 export interface Race {
