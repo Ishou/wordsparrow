@@ -1941,12 +1941,12 @@ components:
         word:
           type: string
           minLength: 1
-          maxLength: 64
+          maxLength: 30
           example: Belle-mère
         clue:
           type: string
           minLength: 1
-          maxLength: 200
+          maxLength: 30
           example: Reine du tiramisu
 
     CreateAuthoredPuzzleRequest:
