@@ -5,6 +5,7 @@ import { css, cx } from 'styled-system/css';
 import { Skeleton } from '@/design-system';
 import type { ThemePreference, ThemeStore } from '@/application/session/ThemeStore';
 import { t } from '@/ui/i18n';
+import { changeSky } from '@/ui/lib/changeSky';
 import { useInstallPrompt } from '@/ui/lib/useInstallPrompt';
 import { useWaited } from '@/ui/lib/useWaited';
 import { appears } from '@/ui/page/pageStyles';
@@ -29,8 +30,8 @@ const waiting = css({ marginBlock: '3.5px' });
 function Ambience({ themeStore }: { readonly themeStore: ThemeStore }) {
   const [pref, setPref] = useState<ThemePreference>(() => themeStore.load());
   const change = (next: ThemePreference) => {
-    themeStore.set(next);
     setPref(next);
+    changeSky(() => themeStore.set(next));
   };
   return <AmbienceTiles value={pref} onChange={change} />;
 }

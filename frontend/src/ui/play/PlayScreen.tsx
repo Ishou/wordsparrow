@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Lightbulb, MagnifyingGlass, Trophy } from '@phosphor-icons/react';
-import { css, cx } from 'styled-system/css';
+import { css } from 'styled-system/css';
 import type { ProgressSyncService } from '@/application/progress';
 import type { Position, Puzzle } from '@/domain';
 import type { CustomPuzzles, PuzzleRepository, PuzzleSolver, RevealedWordCell } from '@/application';
@@ -37,6 +37,7 @@ import { useGridSounds } from './useGridSounds';
 import { AssistButton } from './AssistButton';
 import { clueCard } from './clueCardModel';
 import { clueOnShow, nextCell } from './clueOnShow';
+import { messageError, messageInfo } from './messageStyles';
 import { PlayLayout } from './PlayLayout';
 import { TimeLabel } from './TimeLabel';
 import { formatClock } from '@/ui/lib/formatClock';
@@ -46,21 +47,6 @@ import { dayTitle, percent } from '@/ui/home/homeModel';
 
 // On a computer the arrows and shadows of the last cells need a little room past the page's margin.
 const viewportFill = css({ flex: '1', minHeight: 0, minWidth: 0, '@media (min-width: 1024px) and (pointer: fine)': { marginInline: '-8px' } });
-const message = css({
-  textAlign: 'center',
-  padding: '3px 10px',
-  borderRadius: '16px',
-  fontFamily: 'wsUi',
-  fontWeight: 'semibold',
-  fontSize: '13px',
-  lineHeight: '16px',
-  textWrap: 'balance',
-  border: '0.5px solid token(colors.ws.glassBorder)',
-  boxShadow: '0 2px 10px rgba(33,75,64,0.22)',
-});
-const messageInfo = css({ color: 'ws.jadeInk', bg: 'ws.card' });
-// Inline assist error (e.g. 401 → "Connecte-toi…").
-const messageError = css({ color: 'ws.sakuraDark', bg: 'ws.hintErrorBg' });
 // Post-win: bottom bar becomes a single re-entry to the celebration.
 const resultsBtn = css({ width: '100%', gap: '9px' });
 
@@ -509,9 +495,9 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
       messages={
         // A header-sized slot: an assist error needs action, so it takes precedence over the generic whole-grid failure.
         won ? null : assistError ? (
-          <p className={cx(message, messageError)} role="alert">{assistError}</p>
+          <p className={messageError} role="alert">{assistError}</p>
         ) : validation.failMessage ? (
-          <p className={cx(message, messageInfo)} role="status" aria-live="polite">{validation.failMessage}</p>
+          <p className={messageInfo} role="status" aria-live="polite">{validation.failMessage}</p>
         ) : null
       }
       notice={notice}

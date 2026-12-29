@@ -14,10 +14,10 @@ test.describe('per-route SEO meta (JS disabled)', () => {
 
   for (const route of INDEXABLE_ROUTES) {
     test(`${route.path} serves correct title + description`, async ({ page }) => {
-      const response = await page.goto(route.path, { waitUntil: 'commit' });
+      const response = await page.goto(route.path);
       expect(response?.status()).toBe(200);
 
-      const html = await page.content();
+      const html = await response!.text();
       expect(html).toContain(`<title>${route.title}</title>`);
       expect(html).toContain(`content="${route.description}"`);
       expect(html).toContain(`href="${SITE_BASE_URL}${route.path}"`);

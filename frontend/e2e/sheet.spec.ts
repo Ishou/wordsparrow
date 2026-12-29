@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { answerWith, GUEST } from './lib/api';
-import { PHONE, settled } from './lib/play';
+import { openGrid, PHONE, settled, tapCell, wordStart } from './lib/play';
 
 const sheetOf = (page: Page) => page.getByRole('dialog');
 const opener = (page: Page) => page.getByRole('button', { name: 'Se connecter' });
@@ -80,6 +80,21 @@ test.describe('on a phone', () => {
     const tops = await page.evaluate(() => (window as unknown as { tops: number[] }).tops);
     expect(Math.min(...tops)).toBeGreaterThanOrEqual(rest + 259);
     await expect(opener(page)).toBeFocused();
+  });
+
+  test('the report of a clue goes away the same way', async ({ page }) => {
+    await openGrid(page);
+    const cell = wordStart(page);
+    await tapCell(cell);
+    await page.getByRole('button', { name: 'Options de la grille' }).click();
+    await page.getByRole('button', { name: /^Signaler/ }).click();
+    await arrived(page);
+    const touch = await finger(page);
+    await touch.down(195, (await topOf(page)) + 14);
+    await touch.pull(420, { steps: 12 });
+    await touch.up();
+    await expect(sheetOf(page)).toBeHidden();
+    await expect(cell).toBeFocused();
   });
 
   test('a flick closes it', async ({ page }) => {
