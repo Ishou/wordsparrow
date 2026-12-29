@@ -7,16 +7,21 @@ type Summary = components['schemas']['AuthoredPuzzleSummary'];
 type Entry = components['schemas']['AuthorEntryInput'];
 
 // The preview always answers with the one grid of its fixture, whatever the words.
-const cells = fixture.cells.map((cell) => (cell.kind === 'definition' ? { ...cell, clueId: crypto.randomUUID() } : cell)) as unknown as Puzzle['cells'];
+const CAMILLES = ['La fêtée', 'Corne au front', 'Il crache du feu', 'Avec 8 bougies', 'Sport du mercredi', 'Chien de Léa'];
 const letterCells = fixture.cells.filter(({ kind }) => kind === 'letter').length;
 export const AUTHORED_EXAMPLE = '0190e3a4-7a2c-7c9e-8f13-000000000001';
 const REMOVED = '0190e3a4-7a2c-7c9e-8f13-00000000dead';
 const YESTERDAY = new Date(Date.now() - 86_400_000).toISOString();
 
-const grid = (id: string): Puzzle => ({
-  id, title: 'Grille', language: 'fr', width: fixture.width, height: fixture.height, hintsAllowed: 0, hintsRemaining: 0, secondsUntilNextHint: null, secondsUntilNextVerify: null,
-  cells, createdAt: YESTERDAY, authored: { authorName: 'Camille' },
-} as Puzzle);
+// The ids of the clues are new in each answer, as the service makes them.
+const grid = (id: string): Puzzle => {
+  const cells = fixture.cells.map((cell) => (cell.kind === 'definition' ? { ...cell, clueId: crypto.randomUUID() } : cell));
+  const authorClueIds = cells.flatMap((cell) => ('clueId' in cell && CAMILLES.includes(cell.text!) ? [cell.clueId] : []));
+  return {
+    id, title: 'Grille', language: 'fr', width: fixture.width, height: fixture.height, hintsAllowed: 0, hintsRemaining: 0, secondsUntilNextHint: null, secondsUntilNextVerify: null,
+    cells, createdAt: YESTERDAY, authored: { authorName: 'Camille', authorClueIds },
+  } as unknown as Puzzle;
+};
 
 const mine = new Map<string, Summary>([[AUTHORED_EXAMPLE, { id: AUTHORED_EXAMPLE, width: 10, height: 10, totalLetterCells: letterCells, entries: [['Léa', 'La fêtée'], ['Licorne', 'Corne au front'], ['Dragon', 'Il crache du feu'], ['Gâteau', 'Avec 8 bougies'], ['Médor', 'Chien de Léa'], ['Judo', 'Sport du mercredi']].map(([word, clue]) => ({ word: word!, clue: clue! })), createdAt: YESTERDAY }]]);
 const removed = new Set([REMOVED]);

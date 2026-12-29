@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { AuthoredPuzzleError, type AuthoredPuzzles } from '@/application';
 import { authoredCreation } from '@/application/puzzle/authoredCreation';
 import { createHttpAuthoredPuzzles } from '@/infrastructure';
+import { AUTHORED_EXAMPLE, authoredHandlers } from '@/infrastructure/mocks/handlers/authored';
 import made from '@/infrastructure/mocks/fixtures/authored.json';
 
 const URL = 'http://grid.test/v1/puzzles/authored';
@@ -55,6 +56,18 @@ describe('asking for a player-made grid', () => {
   it.each([[400, 'invalid-puzzle-id'], [404, 'puzzle-not-found'], [410, 'puzzle-removed']])('a %i %s is a grid that is gone', async (status, type) => {
     server.use(http.get('http://grid.test/v1/puzzles/:id', () => problem(status, { type: `https://x/${type}` })));
     await expect(puzzles.open('0190e3a4-7a2c-7c9e-8f13-00000000dead')).rejects.toMatchObject({ kind: 'gone' });
+  });
+
+  it('marks the words of its author at each reading, whatever the ids of its clues have become', async () => {
+    const seen: string[] = [];
+    server.use(...authoredHandlers);
+    server.events.on('response:mocked', async ({ response }) => { seen.push(...((await response.clone().json()) as { authored: { authorClueIds: string[] } }).authored.authorClueIds); });
+    const marked = async () => (await puzzles.open(AUTHORED_EXAMPLE)).cells.flatMap((cell) => (cell.kind === 'definition' ? cell.clues : [])).filter(({ byAuthor }) => byAuthor).map(({ text }) => text).sort();
+    const first = await marked();
+    expect(first).toEqual(['Avec 8 bougies', 'Chien de Léa', 'Corne au front', 'Il crache du feu', 'La fêtée', 'Sport du mercredi']);
+    expect(await marked()).toEqual(first);
+    await vi.waitFor(() => expect(new Set(seen).size).toBe(12));
+    server.events.removeAllListeners();
   });
 
   it('never opens a grid that no player made', async () => {

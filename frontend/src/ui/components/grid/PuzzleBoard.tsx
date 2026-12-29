@@ -23,7 +23,7 @@ import type { Clue, GridNavigation } from './useGridNavigation';
 import { t } from '@/ui/i18n';
 import { GRID_INPUT_GUARDS } from './gridInputGuards';
 import { useTouchPrimary } from '@/ui/components/keyboard/useTouchPrimary';
-import { CELL, GAP, STRIDE, posKey, exitsRight } from './playLayout';
+import { CELL, GAP, STRIDE, posKey, stacked } from './playLayout';
 import { PanZoom, type BoardView, type PanZoomHandle } from '@/ui/play/PanZoom';
 import type { Word } from '@/ui/play/camera';
 import { nextCell } from '@/ui/play/clueOnShow';
@@ -178,11 +178,12 @@ const ClueSlot = memo(function ClueSlot({ row, col, clues, currentArrow, stopped
   readonly textHidden: boolean;
   readonly on: CellEvents;
 }) {
-  const sorted = [...clues].sort((x, y) => Number(!exitsRight(x.arrow)) - Number(!exitsRight(y.arrow)));
+  const sorted = stacked(clues);
   return (
     <DefCell
       clues={sorted.map((c) => c.text)}
       compoundClues={sorted.map((c) => (c.separators?.length ?? 0) > 0)}
+      authorClues={sorted.map((c) => c.byAuthor ?? false)}
       activeClue={currentArrow === null ? undefined : sorted.findIndex((c) => c.arrow === currentArrow)}
       inHand={stoppedOn}
       validated={solved}

@@ -25,10 +25,11 @@ const toBlock = (cell: ApiBlockCell): Cell => ({
   position: { row: cell.position.row, col: cell.position.column },
 });
 
-const toClue = (cell: ApiDefinitionCell): DefinitionClue => ({
+const toClue = (cell: ApiDefinitionCell, authorClueIds: readonly string[]): DefinitionClue => ({
   text: cell.text, arrow: cell.arrow as ArrowDirection,
   // CDN-cached pre-producer responses may omit `separators` despite the generated type being non-optional.
   separators: cell.separators ?? [],
+  ...(authorClueIds.includes(cell.clueId) && { byAuthor: true }),
 });
 
 const isHorizontalArrow = (arrow: ArrowDirection): arrow is HorizontalArrow =>
@@ -36,11 +37,11 @@ const isHorizontalArrow = (arrow: ArrowDirection): arrow is HorizontalArrow =>
 const isVerticalArrow = (arrow: ArrowDirection): arrow is VerticalArrow =>
   arrow === 'down' || arrow === 'right-down';
 
-const mergeDefinitions = (defs: readonly ApiDefinitionCell[]): DefinitionCell => {
+const mergeDefinitions = (defs: readonly ApiDefinitionCell[], authorClueIds: readonly string[]): DefinitionCell => {
   const first = defs[0];
   const position = { row: first.position.row, col: first.position.column };
   if (defs.length === 1) {
-    return { kind: 'definition', position, clues: [toClue(first)] };
+    return { kind: 'definition', position, clues: [toClue(first, authorClueIds)] };
   }
   // Two clues at the same cell. When axes mix, render horizontal first then
   // vertical (mots-fléchés convention). When both share an axis (top-row or
@@ -50,9 +51,9 @@ const mergeDefinitions = (defs: readonly ApiDefinitionCell[]): DefinitionCell =>
   const horizontal = defs.find((d) => isHorizontalArrow(d.arrow as ArrowDirection));
   const vertical = defs.find((d) => isVerticalArrow(d.arrow as ArrowDirection));
   if (horizontal && vertical) {
-    return { kind: 'definition', position, clues: [toClue(horizontal), toClue(vertical)] };
+    return { kind: 'definition', position, clues: [toClue(horizontal, authorClueIds), toClue(vertical, authorClueIds)] };
   }
-  return { kind: 'definition', position, clues: [toClue(defs[0]), toClue(defs[1])] };
+  return { kind: 'definition', position, clues: [toClue(defs[0], authorClueIds), toClue(defs[1], authorClueIds)] };
 };
 
 /** Translate a Grid API `Puzzle` document into the frontend's domain `Puzzle`. */
@@ -76,7 +77,7 @@ export function apiPuzzleToDomain(api: ApiPuzzle): Puzzle {
   }
   for (const [key, defs] of definitionsByPosition) {
     const idx = indexByKey.get(key);
-    if (idx !== undefined) cells[idx] = mergeDefinitions(defs);
+    if (idx !== undefined) cells[idx] = mergeDefinitions(defs, api.authored?.authorClueIds ?? []);
   }
   return {
     id: api.id, title: api.title, language: api.language,
@@ -89,7 +90,7 @@ export function apiPuzzleToDomain(api: ApiPuzzle): Puzzle {
     difficulty: api.difficulty ?? null,
     gridNumber: api.gridNumber ?? null,
     custom: api.custom,
-    authored: api.authored,
+    authored: api.authored && { authorName: api.authored.authorName },
   };
 }
 

@@ -8,6 +8,7 @@ export interface OrderedClue {
   readonly startCol: number;
   readonly across: boolean;
   readonly text: string;
+  readonly byAuthor?: boolean;
   readonly cells: Position[];
 }
 
@@ -46,6 +47,7 @@ export function orderClues(puzzle: Puzzle): OrderedClue[] {
         startCol: cell.position.col + startDc,
         across,
         text: clue.text,
+        byAuthor: clue.byAuthor,
         cells,
       });
     }

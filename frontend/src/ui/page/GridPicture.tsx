@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { css } from 'styled-system/css';
 import type { Puzzle } from '@/domain';
-import { posKey } from '@/ui/components/grid/playLayout';
+import { posKey, stacked } from '@/ui/components/grid/playLayout';
 import { Defs } from '@/ui/home/HomeGreetingArt';
 
 const CELL = 24;
@@ -16,6 +16,7 @@ const edge = css({ fill: 'ws.sable' });
 const paper = css({ fill: 'ws.surface' });
 const ownPaper = css({ fill: 'ws.actionSoft' });
 const clue = css({ fill: 'ws.clueSurface' });
+const authorClue = css({ fill: 'ws.authorClue' });
 const ink = css({ fill: 'ws.text', fontFamily: 'wsDisplay', fontSize: '14px', fontWeight: 'medium', textAnchor: 'middle' });
 const inkOnSeat = css({ fill: 'ws.onSeat', fontFamily: 'wsDisplay', fontSize: '14px', fontWeight: 'medium', textAnchor: 'middle' });
 const flower = css({ transformBox: 'fill-box', transformOrigin: 'center' });
@@ -57,9 +58,11 @@ export function GridPicture({ puzzle, letters, seatAt, own, fresh = false }: Gri
             </g>
           );
         }
+        const [first, second] = cell.kind === 'definition' ? stacked(cell.clues).map(({ byAuthor }) => (byAuthor ? 'author' : 'site')) : [];
         return (
           <g key={key}>
-            <rect className={clue} x={x} y={y} width={CELL} height={CELL} rx="3.5" />
+            <rect data-clue={first} className={first === 'author' ? authorClue : clue} x={x} y={y} width={CELL} height={CELL} rx="3.5" />
+            {second && second !== first ? <path data-clue={second} className={second === 'author' ? authorClue : clue} d={`M${x} ${y + CELL / 2}h${CELL}v${CELL / 2 - 3.5}a3.5 3.5 0 0 1 -3.5 3.5h${7 - CELL}a3.5 3.5 0 0 1 -3.5 -3.5z`} /> : null}
             {cell.kind === 'definition' && !seatAt && !own ? (
               <g transform={`translate(${x + CELL / 2} ${y + CELL / 2}) scale(0.58)`}>
                 <g className={flower} data-flower="" data-row={row} data-col={col}>

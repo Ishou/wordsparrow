@@ -32,7 +32,12 @@ const found = css({ bg: 'var(--player-color)', color: 'ws.onSeat', '&[data-curre
 
 const unseen = css({ srOnly: true });
 // Astride the top edge, where the card and the grid have nothing: it comes and goes without moving either.
-const finder = css({ position: 'absolute', top: '-12px', left: '50%', transform: 'translateX(-50%)', maxWidth: 'calc(100% - 40px)', margin: 0, padding: '0 10px', borderRadius: '10px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '13px', fontWeight: 'black', lineHeight: '20px' });
+const onEdge = css({ position: 'absolute', top: '-12px', left: '50%', transform: 'translateX(-50%)', maxWidth: 'calc(100% - 40px)', margin: 0, padding: '0 10px', borderRadius: '10px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '13px', fontWeight: 'black', lineHeight: '20px' });
+const ofAuthor = css({ bg: 'ws.authorClue', color: 'ws.clueText', pointerEvents: 'none' });
+// The end of a pill looks shorter than the words under it: it starts 4 px before them.
+const onEdgeLeft = css({ '&&': { left: '16px', transform: 'none' } });
+// Between the grid and the clue, over neither: the grid slides right down to the 8 px above the card.
+const underGrid = css({ '&&': { top: '-8px', fontSize: '12px', lineHeight: '15px' } });
 const oneFinder = css({ bg: 'var(--player-color)', color: 'ws.onSeat' });
 const manyFinders = css({ bg: 'ws.text', color: 'ws.surface' });
 
@@ -55,6 +60,8 @@ export interface ClueCardProps {
   readonly seats: ReadonlyArray<number | undefined>;
   /** Who found the word of a shared game, and their seat when they found all of it. */
   readonly foundBy?: { readonly text: string; readonly seat?: number };
+  /** Who chose the word, in a grid a player made. */
+  readonly author?: string;
   /** Place of the cursor in the word, when it is there. */
   readonly current?: number;
   readonly onLetter: (index: number) => void;
@@ -63,7 +70,7 @@ export interface ClueCardProps {
 }
 
 /** The clue being answered, and the way to the ones around it. */
-export function ClueCard({ clue, letters, locked, seats, foundBy, current, onLetter, onPrev, onNext }: ClueCardProps) {
+export function ClueCard({ clue, letters, locked, seats, foundBy, author, current, onLetter, onPrev, onNext }: ClueCardProps) {
   const isDesktop = useIsDesktop();
   const textRef = useRef<HTMLParagraphElement>(null);
   const tilesRef = useRef<HTMLDivElement>(null);
@@ -104,17 +111,19 @@ export function ClueCard({ clue, letters, locked, seats, foundBy, current, onLet
       })}
     </div>
   );
+  const chosenBy = author ? <p className={cx(onEdge, ofAuthor, isDesktop ? onEdgeLeft : underGrid)}>{t('play.clue.byAuthor', { author })}</p> : null;
   if (!isDesktop) {
     return (
       <div className={card} role="group" aria-label={t('play.clue')}>
         {previous}
         <div className={words}>
           <p ref={textRef} className={cx(text, long && longText)}>{clue.text}</p>
+          {chosenBy}
           <p className={unseen}>{facts}</p>
           {word}
         </div>
         {next}
-        {foundBy ? <p className={cx(finder, foundBy.seat === undefined ? manyFinders : oneFinder)} style={foundBy.seat === undefined ? undefined : seatColorVars(foundBy.seat)}>{foundBy.text}</p> : null}
+        {foundBy ? <p className={cx(onEdge, foundBy.seat === undefined ? manyFinders : oneFinder)} style={foundBy.seat === undefined ? undefined : seatColorVars(foundBy.seat)}>{foundBy.text}</p> : null}
       </div>
     );
   }
@@ -122,6 +131,7 @@ export function ClueCard({ clue, letters, locked, seats, foundBy, current, onLet
     <div className={cx(card, wideCard)} role="group" aria-label={t('play.clue')}>
       <p className={detail}><Arrow size={14} weight="bold" aria-hidden="true" />{facts}</p>
       <p ref={textRef} className={cx(wideText, long && longWideText)}>{clue.text}</p>
+      {chosenBy}
       {word}
       <div className={steps}>{previous}{next}</div>
     </div>

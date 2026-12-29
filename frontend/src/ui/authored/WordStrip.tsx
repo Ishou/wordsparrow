@@ -36,7 +36,7 @@ export function WordStrip({ clue, word: { letters, separators }, length = letter
   const style = { '--all': length, '--half': Math.ceil(length / 2), '--widest': `${widest}px` } as CSSProperties;
   return (
     <span className={strip}>
-      <span className={definition} aria-hidden="true"><DefCell clues={[clue]} activeClue={writing ? 0 : undefined} /></span>
+      <span className={definition} aria-hidden="true"><DefCell clues={[clue]} authorClues={[true]} activeClue={writing ? 0 : undefined} /></span>
       <span className={room}>
         <span className={cells} data-long={length > ONE_ROW ? '' : undefined} style={style} aria-hidden="true">
           {Array.from({ length }, (_, i) => (
