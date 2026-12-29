@@ -1,9 +1,7 @@
 package com.bliss.game.api.routes
 
-import com.bliss.game.api.Recipient
 import com.bliss.game.api.SessionManager
 import com.bliss.game.application.ports.LobbyEvent
-import com.bliss.game.domain.Lobby
 import com.bliss.game.domain.LobbyId
 import com.bliss.game.domain.PlayerId
 
@@ -23,9 +21,6 @@ internal suspend fun SessionManager.publishTo(
 ) {
     for (event in events) {
         val frame = event.toFrameOrNull() ?: continue
-        sendEach(lobbyId) { to -> frame.takeIf { to == Recipient(playerId, proved = true) } }
+        sendEach(lobbyId) { to -> frame.takeIf { to?.playerId == playerId && to.proved } }
     }
 }
-
-/** The one way out for snapshots sent to a whole lobby. */
-internal suspend fun SessionManager.publishSnapshot(lobby: Lobby) = broadcast(lobby.id, lobby.toLobbyStateFrame(getPresence(lobby.id)))

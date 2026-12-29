@@ -379,6 +379,7 @@ fun Application.module() {
             useCases,
             lobbyRepository,
             sessionSecrets,
+            liveRaces,
             presenceAggregator,
             cookieVerifier = cookieVerifier,
         )

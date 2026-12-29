@@ -15,6 +15,7 @@ import com.bliss.game.api.PresencePosition
 import com.bliss.game.api.SessionManager
 import com.bliss.game.api.SystemClock
 import com.bliss.game.api.auth.CookieNames
+import com.bliss.game.api.testRaces
 import com.bliss.game.application.ports.Clock
 import com.bliss.game.application.ports.LobbyEvent
 import com.bliss.game.application.ports.PresenceBroadcaster
@@ -270,6 +271,7 @@ class LobbyWebSocketRouteTest {
                         useCases,
                         repo,
                         SessionSecrets(InMemorySessionSecretRepository()),
+                        testRaces(repo, sessionManager),
                         backgroundScope = CoroutineScope(backgroundJob + Dispatchers.Default),
                         reconnectGrace = Duration.ZERO,
                         cookieVerifier = FixedCookieVerifier("owner-cookie", ownerUser),
@@ -329,6 +331,7 @@ class LobbyWebSocketRouteTest {
                         useCases,
                         repo,
                         SessionSecrets(InMemorySessionSecretRepository()),
+                        testRaces(repo, sessionManager),
                         backgroundScope = CoroutineScope(backgroundJob + Dispatchers.Default),
                         reconnectGrace = Duration.ZERO,
                         cookieVerifier = FixedCookieVerifier("owner-cookie", ownerUser),
@@ -1449,6 +1452,7 @@ class LobbyWebSocketRouteTest {
                     useCases,
                     repo,
                     SessionSecrets(InMemorySessionSecretRepository()),
+                    testRaces(repo, sessionManager),
                     backgroundScope = backgroundScope,
                     reconnectGrace = reconnectGrace,
                     rematchDelay = rematchDelay,
@@ -1515,6 +1519,7 @@ class LobbyWebSocketRouteTest {
                         useCases,
                         repo,
                         SessionSecrets(InMemorySessionSecretRepository()),
+                        testRaces(repo, sessionManager),
                         presenceAggregator = presenceAggregator,
                         backgroundScope = backgroundScope,
                         // 30s grace: keeps lobby alive across parts; cancelled by backgroundJob.cancel().
