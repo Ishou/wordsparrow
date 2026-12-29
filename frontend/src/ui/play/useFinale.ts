@@ -75,7 +75,8 @@ export function useFinale(screen: RefObject<HTMLElement | null>, finish: Finish 
   };
   return {
     onPointerDownCapture: () => { skipped.current = skip(); },
-    onKeyDownCapture: () => { skip(); },
+    // Only these two keys press a button: another one leaves the next press alone.
+    onKeyDownCapture: ({ key }: { key: string }) => { skipped.current = skip() && (key === 'Enter' || key === ' '); },
     // The press that shows the end must not also press a button that was not there yet.
     onClickCapture: (e: { preventDefault: () => void; stopPropagation: () => void }) => {
       if (!skipped.current) return;
