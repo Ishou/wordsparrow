@@ -398,8 +398,9 @@ distances.
   veil would blur them: there the sun or the moon fades as on a phone.
 - On a phone there is no margin: they stay beside the title and fade as soon as
   the page moves.
-- A flowering bough comes in from the left edge, only beside a narrow column and
-  only from 1,100 px. The bird stays on the home.
+- A flowering bough rises from the bottom left corner, across from the sun, only
+  beside a narrow column and only from 1,100 px. It is full enough to fill that
+  side by itself: nothing else is added there. The bird stays on the home.
 - The colours of the sky stay as high on the page as before: small text sits on
   the pale part.
 - With reduced motion, or in a browser without scroll timelines, all of it stays
