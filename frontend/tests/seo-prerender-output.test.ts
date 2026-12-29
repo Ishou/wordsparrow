@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   INDEXABLE_ROUTES,
@@ -56,6 +56,11 @@ describe.skipIf(!existsSync(resolve(DIST, 'index.html')))(
           : resolve(DIST, `${route.path.slice(1)}.html`);
       const html = readFileSync(file, 'utf8');
       expect(html).toContain(`href="${SITE_BASE_URL}${route.path}"`);
+    });
+
+    it('leaves the audience measurement script for the app to load', () => {
+      const pages = readdirSync(DIST, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.html'));
+      expect(pages.filter((file) => readFileSync(resolve(DIST, file), 'utf8').includes('matomo.js'))).toEqual([]);
     });
 
     it('emits dist/sitemap.xml referencing every indexable route', () => {

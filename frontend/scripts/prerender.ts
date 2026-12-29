@@ -21,7 +21,7 @@
 // of adding puppeteer, vite-react-ssg, or @tanstack/start. Trade-off
 // recorded in ADR-0035.
 
-import { chromium, type BrowserContext } from '@playwright/test';
+import { chromium, type BrowserContext, type Page } from '@playwright/test';
 import { createServer, type Server } from 'node:http';
 import { readFileSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import { extname, join, dirname, resolve, sep } from 'node:path';
@@ -154,6 +154,14 @@ const PUZZLE_FIXTURE_BODY = readFileSync(PUZZLE_FIXTURE_PATH, 'utf8');
 
 type PuzzleStub = 'fixture' | 'hang';
 
+// Baked in, matomo.js would load before the app configures it, then count nothing, and load for players who object.
+function contentOf(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    document.querySelector('script[data-matomo]')?.remove();
+    return `<!DOCTYPE html>${document.documentElement.outerHTML}`;
+  });
+}
+
 async function loadRoute(
   context: BrowserContext,
   baseUrl: string,
@@ -208,7 +216,7 @@ async function loadRoute(
     if (LOBBY_SHELL_PATHS.has(route.path)) {
       // head() never fires while the loader hangs, so canonical/title are unreachable — the pendingComponent's status node is the ready-signal.
       await page.waitForSelector('[role="status"]', { timeout: 10_000 });
-      return await page.content();
+      return await contentOf(page);
     }
     // canonical link is a stronger ready-signal than title; pendingMs:0 lets title fire early.
     if (puzzleStub === 'fixture') {
@@ -229,7 +237,7 @@ async function loadRoute(
     }
     // What depends on the day or the player is unknown here: the app draws it as it starts.
     await page.evaluate(() => document.querySelectorAll('[data-live]').forEach((node) => node.remove()));
-    return await page.content();
+    return await contentOf(page);
   } finally {
     await page.close();
   }
