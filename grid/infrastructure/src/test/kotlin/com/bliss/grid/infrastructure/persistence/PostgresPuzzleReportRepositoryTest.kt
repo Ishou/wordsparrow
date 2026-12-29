@@ -23,6 +23,8 @@ import org.testcontainers.utility.DockerImageName
 import java.sql.Connection
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class PostgresPuzzleReportRepositoryTest : PuzzleReportRepositoryContract() {
@@ -55,29 +57,81 @@ class PostgresPuzzleReportRepositoryTest : PuzzleReportRepositoryContract() {
         reports = PostgresPuzzleReportRepository(dataSource)
     }
 
-    @Test
-    fun `erasing a grid, by its author or by the maintainer, deletes its reports`() {
-        val owner = UUID.randomUUID()
-        val now = Instant.parse("2026-12-29T10:00:00Z")
-        val ids =
-            List(3) { UUID.randomUUID() }.onEach { id ->
-                val grid = Grid.fromPlacements(3, 3, emptyList())
-                onConnection { authored.create(it, AuthoredPuzzle(id, owner, "Camille", listOf(AuthoredEntry("Or", "métal")), grid, now)) }
-                reports.report(id, PuzzleReportReason.INSULT, now)
-            }
+    private val owner = UUID.randomUUID()
 
-        authored.erase(ids[0], now, owner)
-        authored.remove(ids[1], now)
+    private fun create(): UUID {
+        val grid = Grid.fromPlacements(3, 3, emptyList())
+        val puzzle = AuthoredPuzzle(UUID.randomUUID(), owner, "Camille", listOf(AuthoredEntry("Or", "métal")), grid, NOW)
+        onConnection { authored.create(it, puzzle) }
+        return puzzle.puzzleId
+    }
 
-        val left =
-            onConnection { conn ->
-                conn.createStatement().use { stmt ->
-                    stmt.executeQuery("SELECT puzzle_id FROM authored_puzzle_reports").use { rs ->
-                        buildList { while (rs.next()) add(rs.getObject(1, UUID::class.java)) }
-                    }
+    private fun gridsWithReports(): List<UUID> =
+        onConnection { conn ->
+            conn.createStatement().use { stmt ->
+                stmt.executeQuery("SELECT puzzle_id FROM authored_puzzle_reports").use { rs ->
+                    buildList { while (rs.next()) add(rs.getObject(1, UUID::class.java)) }
                 }
             }
-        assertThat(left).isEqualTo(listOf(ids[2]))
+        }
+
+    /** Runs [second] while the transaction of [first] is open, and commits it once [second] waits for a lock. */
+    private fun <T> duringTransactionOf(
+        first: String,
+        second: () -> T,
+    ): T =
+        onConnection { conn ->
+            conn.autoCommit = false
+            conn.createStatement().use { it.executeUpdate(first) }
+            val result = CompletableFuture.supplyAsync(second)
+            val waiting = "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'"
+            val deadline = System.nanoTime() + 5_000_000_000
+            while (!result.isDone && System.nanoTime() < deadline) {
+                // From another connection: inside a transaction this view never changes.
+                val blocked =
+                    onConnection { other ->
+                        other.createStatement().use { stmt -> stmt.executeQuery(waiting).use { it.next() && it.getInt(1) > 0 } }
+                    }
+                if (blocked) break
+                Thread.sleep(10)
+            }
+            conn.commit()
+            conn.autoCommit = true
+            result.get(5, TimeUnit.SECONDS)
+        }
+
+    @Test
+    fun `erasing a grid, by its author or by the maintainer, deletes its reports`() {
+        val ids = List(3) { create().also { reports.report(it, PuzzleReportReason.INSULT, NOW) } }
+
+        authored.erase(ids[0], NOW, owner)
+        authored.remove(ids[1], NOW)
+
+        assertThat(gridsWithReports()).isEqualTo(listOf(ids[2]))
+    }
+
+    @Test
+    fun `a report that arrives while the grid is being erased leaves nothing`() {
+        val id = create()
+        val erase =
+            "UPDATE authored_puzzles SET author_name = NULL, entries = NULL, payload = NULL, erased_at = now() " +
+                "WHERE puzzle_id = '$id'"
+
+        assertThat(duringTransactionOf(erase) { reports.report(id, PuzzleReportReason.INSULT, NOW) }).isEqualTo(false)
+
+        assertThat(gridsWithReports()).isEqualTo(emptyList())
+    }
+
+    @Test
+    fun `erasing a grid while a report is being written deletes that report too`() {
+        val id = create()
+        val report =
+            "INSERT INTO authored_puzzle_reports (puzzle_id, reason, report_count, last_reported_at) " +
+                "SELECT puzzle_id, 'insult', 1, now() FROM authored_puzzles WHERE puzzle_id = '$id' FOR SHARE"
+
+        assertThat(duringTransactionOf(report) { authored.erase(id, NOW, owner) }).isEqualTo(true)
+
+        assertThat(gridsWithReports()).isEqualTo(emptyList())
     }
 
     @AfterAll
@@ -90,5 +144,9 @@ class PostgresPuzzleReportRepositoryTest : PuzzleReportRepositoryContract() {
     fun cleanTables() {
         if (!::dataSource.isInitialized) return
         onConnection { conn -> conn.createStatement().use { it.executeUpdate("TRUNCATE authored_puzzles CASCADE") } }
+    }
+
+    private companion object {
+        val NOW: Instant = Instant.parse("2026-12-29T10:00:00Z")
     }
 }
