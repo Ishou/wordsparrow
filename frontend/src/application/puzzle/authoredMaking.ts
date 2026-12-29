@@ -24,6 +24,8 @@ export interface AuthoredMaking {
   start(words: Words, all?: Words): void;
   /** What went wrong has been said. */
   dismiss(): void;
+  /** Whether the grid being made is among these already. */
+  isAmong(grids: readonly AuthoredPuzzleSummary[]): boolean;
   /** The page that showed how it ended is left. */
   rest(): void;
 }
@@ -73,6 +75,7 @@ function makingOf(player: string, { puzzles, drafts, analytics }: Parameters<typ
     trackAuthoredCreated(analytics, made);
   };
   return {
+    isAmong: (grids) => state.made ? grids.some(({ id }) => id === state.made?.id) : state.words !== null && create.among(grids) !== undefined,
     state: () => state,
     watch: (changed) => {
       listeners.add(changed);

@@ -63,11 +63,12 @@ function Writer({ player, authoredPuzzles, authoredDrafts, authoredMakings, auth
   const [added, setAdded] = useState('');
   useEffect(() => making.rest, [making]);
   useEffect(() => {
-    if (!made || !beingMade) return;
+    // The page left just now may have told it since this one was drawn.
+    if (!made || !beingMade || making.state().made !== made) return;
     if ('cells' in made) handOver({ puzzle: made, entries: beingMade });
     // The grid takes the place of the page it was written on, and its picture that of the waiting one: nothing comes in.
     void navigate({ to: '/mes-grilles/$puzzleId', params: { puzzleId: made.id }, replace: true });
-  }, [made, beingMade, navigate]);
+  }, [made, beingMade, making, navigate]);
   useEffect(() => {
     if (!refused) return;
     const again = draft.entries.find((entry) => isPair(entry, refused));

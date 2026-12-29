@@ -25,7 +25,12 @@ export function useMyGrids(authoredPuzzles: AuthoredPuzzles | undefined, beingMa
     let left = false;
     authoredPuzzles.list().then(
       (grids) => { if (!left) setAnswer({ player, grids, status: 'ready', before: beingMade }); },
-      (error: unknown) => { if (!left) setAnswer({ player, grids: NONE, status: error instanceof AuthoredPuzzleError && error.kind === 'signed-out' ? 'guest' : 'failed', before: beingMade }); },
+      (error: unknown) => {
+        if (left) return;
+        const status = error instanceof AuthoredPuzzleError && error.kind === 'signed-out' ? 'guest' : 'failed';
+        // Nobody asked for a second reading: when it fails, what is on the screen stays.
+        setAnswer((last) => (status === 'failed' && last?.player === player && last.status === 'ready' ? last : { player, grids: NONE, status, before: beingMade }));
+      },
     );
     return () => { left = true; };
   }, [authoredPuzzles, player, asked, beingMade]);
