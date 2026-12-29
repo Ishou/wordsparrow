@@ -4,78 +4,231 @@ import com.bliss.game.api.dto.RaceDto
 import com.bliss.game.api.dto.ServerToClientFrame
 import com.bliss.game.api.mapper.seenBy
 import com.bliss.game.api.mapper.toDto
+import com.bliss.game.api.routes.publish
 import com.bliss.game.api.routes.toLobbyStateFrame
+import com.bliss.game.application.ports.Clock
 import com.bliss.game.application.ports.LobbyRepository
 import com.bliss.game.application.ports.RaceRepository
+import com.bliss.game.application.usecases.RaceTurn
+import com.bliss.game.application.usecases.StartRaceUseCase
+import com.bliss.game.application.usecases.UseCaseOutcome
 import com.bliss.game.domain.LobbyId
 import com.bliss.game.domain.LobbyMode
+import com.bliss.game.domain.PlayerId
+import com.bliss.game.domain.Race
+import com.bliss.game.domain.RaceEvent
 import io.ktor.server.websocket.DefaultWebSocketServerSession
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.slf4j.LoggerFactory
+import java.time.Duration
+import java.time.Instant
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
-/** Tells the players of a lobby where it is, one frame at a time and from what is stored just then (ADR-0133 §3). */
+/** Tells the players of a lobby where it is, one frame at a time and from what is stored just then, and runs the countdown of a race (ADR-0133 §3, §5). */
 class LobbyRooms(
     private val lobbies: LobbyRepository,
     private val races: RaceRepository,
     private val sessions: SessionManager,
+    private val startRace: StartRaceUseCase,
+    private val clock: Clock,
+    private val scope: CoroutineScope,
 ) {
+    private val log = LoggerFactory.getLogger(LobbyRooms::class.java)
+
+    private class Countdown(
+        val puzzleId: UUID,
+        val at: Instant,
+    ) {
+        var job: Job? = null
+    }
+
     private class Room {
         val turn = Mutex()
 
         // Changed only inside the map's compute, which decides when the room may go.
         var users = 0
+
+        @Volatile
+        var countdown: Countdown? = null
+
+        /** Players lost for less than the grace, thus still present; each with the loss that counts. */
+        val away = ConcurrentHashMap<PlayerId, Any>()
     }
 
     private val rooms = ConcurrentHashMap<LobbyId, Room>()
 
+    /** The players present who have proved who they are. Reads memory only and waits for nobody: a start calls it under the lobby's lock. */
+    fun racers(lobbyId: LobbyId): Set<PlayerId> = sessions.provedPlayers(lobbyId) + rooms[lobbyId]?.away?.keys.orEmpty()
+
     /** Sends the lobby to all its connections, each with what it may see. */
     suspend fun snapshot(lobbyId: LobbyId) =
-        inTurn(lobbyId) {
-            snapshotFor(lobbyId)?.let { frameFor -> sessions.sendEach(lobbyId, frameFor) }
+        inTurn(lobbyId) { room ->
+            snapshotFor(lobbyId, room)?.let { frameFor -> sessions.sendEach(lobbyId, frameFor) }
         }
 
     /** Sends the lobby to [session] alone. */
     suspend fun snapshotTo(
         lobbyId: LobbyId,
         session: DefaultWebSocketServerSession,
-    ) = inTurn(lobbyId) {
-        snapshotFor(lobbyId)?.let { frameFor -> sessions.sendTo(lobbyId, session, frameFor(sessions.recipientOf(lobbyId, session))) }
+    ) = inTurn(lobbyId) { room ->
+        snapshotFor(lobbyId, room)?.let { frameFor -> sessions.sendTo(lobbyId, session, frameFor(sessions.recipientOf(lobbyId, session))) }
     }
 
-    /** Tells everybody where every racer is; does nothing outside a race. */
-    suspend fun changed(lobbyId: LobbyId) =
-        inTurn(lobbyId) { race(lobbyId)?.let { sessions.broadcast(lobbyId, ServerToClientFrame.RaceState(it)) } }
+    /** To call after each change that the standings may show; does nothing outside a race. */
+    suspend fun changed(
+        lobbyId: LobbyId,
+        event: RaceEvent = RaceEvent.ARRIVAL,
+    ) = inTurn(lobbyId) { room -> tell(lobbyId, room, event) }
+
+    /** The turn of a start: `gameStarted` to everybody, then the standings. */
+    fun startTurn(lobbyId: LobbyId): RaceTurn =
+        turn(lobbyId) { room, started ->
+            sessions.publish(lobbyId, started.result.events)
+            tell(lobbyId, room, RaceEvent.ARRIVAL)
+        }
 
     /** What the race of [lobbyId] shows; null outside a race. */
-    suspend fun race(lobbyId: LobbyId): RaceDto? = races.findRace(lobbyId)?.toDto(sessions.provedPlayers(lobbyId), nextStartAt = null)
+    suspend fun race(lobbyId: LobbyId): RaceDto? = races.findRace(lobbyId)?.let { shown(it, racers(lobbyId), rooms[lobbyId]) }
+
+    /** Keeps [playerId] present for the time of the grace. Gives what [absent] needs to end it. */
+    fun lost(
+        lobbyId: LobbyId,
+        playerId: PlayerId,
+    ): Any =
+        Any().also { loss ->
+            rooms.compute(lobbyId) { _, room -> (room ?: Room()).also { it.away[playerId] = loss } }
+        }
+
+    /** The grace that began with [loss] is over. */
+    suspend fun absent(
+        lobbyId: LobbyId,
+        playerId: PlayerId,
+        loss: Any,
+    ) = inTurn(lobbyId) { room ->
+        if (room.away.remove(playerId, loss) && playerId !in racers(lobbyId)) tell(lobbyId, room, RaceEvent.ABSENCE)
+    }
+
+    private fun turn(
+        lobbyId: LobbyId,
+        announce: suspend (Room, UseCaseOutcome.Success<Race>) -> Unit,
+    ) = RaceTurn { step ->
+        inTurn(lobbyId) { room -> step().also { if (it is UseCaseOutcome.Success) announce(room, it) } }
+    }
 
     private suspend fun <T> inTurn(
         lobbyId: LobbyId,
-        block: suspend () -> T,
+        block: suspend (Room) -> T,
     ): T {
         val room = rooms.compute(lobbyId) { _, room -> (room ?: Room()).also { it.users++ } }!!
         try {
             // Once a change is stored the others must hear of it, even if the connection that made it is gone.
-            return withContext(NonCancellable) { room.turn.withLock { block() } }
+            return withContext(NonCancellable) { room.turn.withLock { block(room) } }
         } finally {
             rooms.computeIfPresent(lobbyId) { _, _ ->
                 room.users--
-                room.takeUnless { it.users == 0 }
+                room.takeUnless { it.users == 0 && it.countdown == null && it.away.isEmpty() }
             }
         }
     }
 
-    private suspend fun snapshotFor(lobbyId: LobbyId): ((Recipient?) -> ServerToClientFrame)? {
+    private suspend fun snapshotFor(
+        lobbyId: LobbyId,
+        room: Room,
+    ): ((Recipient?) -> ServerToClientFrame)? {
         val race = races.findRace(lobbyId)
         val lobby = race?.lobby ?: lobbies.findById(lobbyId) ?: return null
         sessions.markRace(lobbyId, lobby.mode == LobbyMode.RACE)
         val presence = sessions.getPresence(lobbyId)
         if (race == null) return lobby.toLobbyStateFrame(presence).let { frame -> { frame } }
-        val shown = race.toDto(sessions.provedPlayers(lobbyId), nextStartAt = null)
+        val shown = shown(race, racers(lobbyId), room)
         // Letters go to their own player only, once this connection has proved to be that player (ADR-0133 §7).
         return { to -> race.seenBy(to?.takeIf { it.proved }?.playerId).toLobbyStateFrame(presence, shown) }
+    }
+
+    private suspend fun tell(
+        lobbyId: LobbyId,
+        room: Room,
+        event: RaceEvent,
+    ) {
+        val race = races.findRace(lobbyId)
+        val racers = racers(lobbyId)
+        count(lobbyId, room, race, event, racers)
+        race?.let { shown(it, racers, room) }?.let { sessions.broadcast(lobbyId, ServerToClientFrame.RaceState(it)) }
+    }
+
+    private fun shown(
+        race: Race,
+        racers: Set<PlayerId>,
+        room: Room?,
+    ): RaceDto? =
+        race.toDto(
+            racers,
+            room
+                ?.countdown
+                ?.takeIf {
+                    it.puzzleId ==
+                        race.lobby.game
+                            ?.puzzle
+                            ?.id
+                }?.at,
+        )
+
+    private fun count(
+        lobbyId: LobbyId,
+        room: Room,
+        race: Race?,
+        event: RaceEvent,
+        racers: Set<PlayerId>,
+    ) {
+        val puzzleId =
+            race
+                ?.lobby
+                ?.game
+                ?.puzzle
+                ?.id
+        val current = room.countdown?.takeIf { it.puzzleId == puzzleId }
+        val next = race?.nextStartAt(current?.at, event, racers, clock.now())
+        if (current != null && current.at == next) return
+        room.countdown?.job?.cancel()
+        room.countdown = if (puzzleId == null || next == null) null else Countdown(puzzleId, next).also { begin(lobbyId, it) }
+    }
+
+    private fun begin(
+        lobbyId: LobbyId,
+        countdown: Countdown,
+    ) {
+        countdown.job =
+            scope.launch {
+                delay(Duration.between(clock.now(), countdown.at).toMillis())
+                // From here on the countdown is over: stopping it would only cut the start short.
+                val due = inTurn(lobbyId) { room -> (room.countdown === countdown).also { if (it) room.countdown = null } }
+                if (due) startNext(lobbyId, countdown.puzzleId)
+            }
+    }
+
+    private suspend fun startNext(
+        lobbyId: LobbyId,
+        ended: UUID,
+    ) {
+        val started =
+            try {
+                startRace.byCountdown(lobbyId, ended, startTurn(lobbyId)) { racers(lobbyId) } is UseCaseOutcome.Success
+            } catch (cause: CancellationException) {
+                throw cause
+            } catch (cause: Exception) {
+                log.error("race.next_start_failed lobbyId={} cause={}", lobbyId.value, cause.message, cause)
+                false
+            }
+        // Nobody is left in front of a countdown that is over: the host starts.
+        if (!started) changed(lobbyId)
     }
 }
