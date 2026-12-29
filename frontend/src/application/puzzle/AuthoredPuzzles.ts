@@ -1,0 +1,48 @@
+import type { AuthoredEntry, Puzzle } from '@/domain';
+
+export interface AuthoredPuzzleSummary {
+  readonly id: string;
+  readonly width: number;
+  readonly height: number;
+  /** As their author typed them. */
+  readonly entries: readonly AuthoredEntry[];
+  readonly createdAt: string;
+}
+
+export type AuthoredPuzzleErrorKind = 'subscription-required' | 'signed-out' | 'already-generating' | 'busy' | 'enough-for-today' | 'do-not-fit' | 'refused' | 'gone' | 'failed';
+
+export class AuthoredPuzzleError extends Error {
+  readonly kind: AuthoredPuzzleErrorKind;
+  /** For `do-not-fit` and `refused`: which of the entries sent. */
+  readonly entryIndexes: readonly number[];
+  constructor(kind: AuthoredPuzzleErrorKind, message: string, entryIndexes: readonly number[] = []) {
+    super(message);
+    this.name = 'AuthoredPuzzleError';
+    this.kind = kind;
+    this.entryIndexes = entryIndexes;
+  }
+}
+
+export type GridReportReason = 'insult' | 'private_person' | 'sexual_or_violent' | 'other';
+
+/** Grids made from a player's own words (ADR-0132); each call rejects with an `AuthoredPuzzleError`. */
+export interface AuthoredPuzzles {
+  create(entries: readonly AuthoredEntry[]): Promise<Puzzle>;
+  /** Newest first. */
+  list(): Promise<readonly AuthoredPuzzleSummary[]>;
+  remove(id: string): Promise<void>;
+  open(id: string): Promise<Puzzle>;
+  report(id: string, reason: GridReportReason): Promise<void>;
+}
+
+/** A pair being written, which may still be half empty. */
+export interface Draft {
+  readonly entries: readonly AuthoredEntry[];
+  readonly open: AuthoredEntry;
+}
+
+/** The author's words stay in this browser until they ask for the grid. */
+export interface AuthoredDrafts {
+  load(): Draft;
+  save(draft: Draft): void;
+}

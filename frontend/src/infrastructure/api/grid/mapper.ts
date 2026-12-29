@@ -89,6 +89,7 @@ export function apiPuzzleToDomain(api: ApiPuzzle): Puzzle {
     difficulty: api.difficulty ?? null,
     gridNumber: api.gridNumber ?? null,
     custom: api.custom,
+    authored: api.authored,
   };
 }
 

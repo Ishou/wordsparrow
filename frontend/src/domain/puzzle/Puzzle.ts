@@ -20,4 +20,6 @@ export interface Puzzle {
   readonly gridNumber?: number | null;
   /** Present only on a grid the player started at their own size (ADR-0128). */
   readonly custom?: { readonly confirmWords: boolean };
+  /** Present only on a grid made from a player’s own words (ADR-0132). */
+  readonly authored?: { readonly authorName: string };
 }
