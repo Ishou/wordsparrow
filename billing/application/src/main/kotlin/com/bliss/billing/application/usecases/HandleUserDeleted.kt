@@ -6,6 +6,7 @@ import com.bliss.billing.application.ports.EventIdGenerator
 import com.bliss.billing.application.ports.SubscriptionChanged
 import com.bliss.billing.application.ports.SubscriptionPublisher
 import com.bliss.billing.application.ports.SubscriptionRepository
+import com.bliss.billing.domain.Subscription
 import com.bliss.billing.domain.SubscriptionStatus
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
@@ -35,6 +36,8 @@ class HandleUserDeleted(
         val subscription = repository.findByUserId(userId) ?: return HandleUserDeletedOutcome.NoSubscription
 
         if (subscription.status in setOf(SubscriptionStatus.CANCELED, SubscriptionStatus.EXPIRED)) {
+            // A failed charge expires the row while the provider may still collect the next one.
+            cancelAtProvider(subscription)
             repository.delete(userId)
             return HandleUserDeletedOutcome.Cancelled
         }
@@ -46,13 +49,7 @@ class HandleUserDeleted(
                 subscription.requestCancellation().also { repository.save(it) }
             }
 
-        try {
-            provider.cancel(pending.externalRef)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            throw ProviderCancelFailed(e)
-        }
+        cancelAtProvider(pending)
 
         val cancelled = pending.confirmCanceled()
         publisher.publish(
@@ -68,5 +65,15 @@ class HandleUserDeleted(
         )
         repository.delete(userId)
         return HandleUserDeletedOutcome.Cancelled
+    }
+
+    private suspend fun cancelAtProvider(subscription: Subscription) {
+        try {
+            provider.cancel(subscription.externalRef)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw ProviderCancelFailed(e)
+        }
     }
 }
