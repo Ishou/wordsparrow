@@ -27,6 +27,7 @@ import com.bliss.identity.infrastructure.persistence.InMemoryUserRepository
 import com.bliss.identity.infrastructure.testdoubles.FakeTokenHasher
 import com.bliss.identity.infrastructure.testdoubles.FixedClock
 import com.bliss.identity.infrastructure.testdoubles.FixedIdGenerator
+import com.bliss.identity.infrastructure.testdoubles.InMemoryAccountLinker
 import com.bliss.identity.infrastructure.testdoubles.InMemoryEmailOtpChallengeRepository
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
@@ -86,6 +87,7 @@ class VerifyEmailOtpUseCaseTest {
                 hasher = hasher,
                 users = users,
                 userProviders = userProviders,
+                accountLinker = InMemoryAccountLinker(users, userProviders),
                 sessions = sessions,
                 idGenerator = FixedIdGenerator(userIds = userIds, sessionIds = sessionIds),
                 clock = FixedClock(now),
@@ -321,7 +323,12 @@ class VerifyEmailOtpUseCaseTest {
             now: Instant,
         ): EmailOtpChallenge = stored
 
-        override suspend fun save(challenge: EmailOtpChallenge) = Unit
+        override suspend fun takeAttempt(id: ChallengeId): Boolean = true
+
+        override suspend fun consume(
+            id: ChallengeId,
+            at: Instant,
+        ): Boolean = true
 
         override suspend fun countCreatedSince(
             email: EmailAddress,

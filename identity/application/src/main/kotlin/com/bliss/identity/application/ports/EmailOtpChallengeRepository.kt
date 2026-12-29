@@ -1,5 +1,6 @@
 package com.bliss.identity.application.ports
 
+import com.bliss.identity.domain.auth.ChallengeId
 import com.bliss.identity.domain.auth.EmailOtpChallenge
 import com.bliss.identity.domain.user.EmailAddress
 import java.time.Instant
@@ -13,8 +14,14 @@ interface EmailOtpChallengeRepository {
         now: Instant,
     ): EmailOtpChallenge?
 
-    /** Persist attempt/consumed updates for an existing challenge. */
-    suspend fun save(challenge: EmailOtpChallenge)
+    /** Counts one more attempt; false, and nothing counted, when none is left or the challenge is consumed. */
+    suspend fun takeAttempt(id: ChallengeId): Boolean
+
+    /** True for one caller only, whatever the number of simultaneous ones. */
+    suspend fun consume(
+        id: ChallengeId,
+        at: Instant,
+    ): Boolean
 
     suspend fun countCreatedSince(
         email: EmailAddress,

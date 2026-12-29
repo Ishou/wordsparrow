@@ -8,6 +8,7 @@ import com.bliss.identity.domain.user.User
 import com.bliss.identity.domain.user.UserId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.sql.Connection
 import java.sql.ResultSet
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -27,15 +28,7 @@ class PostgresUserRepository(
     override suspend fun create(user: User): Unit =
         withContext(Dispatchers.IO) {
             dataSource.connection.use { conn ->
-                conn.prepareStatement(INSERT_SQL).use { stmt ->
-                    stmt.setObject(1, user.id.value)
-                    stmt.setString(2, user.displayName.value)
-                    stmt.setObject(3, user.createdAt.truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC))
-                    stmt.setObject(4, user.lastSeenAt.truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC))
-                    stmt.setString(5, user.role.wire)
-                    stmt.setString(6, user.email)
-                    stmt.executeUpdate()
-                }
+                conn.insertUser(user)
             }
         }
 
@@ -139,7 +132,7 @@ class PostgresUserRepository(
         )
 
     companion object {
-        private const val INSERT_SQL =
+        internal const val INSERT_SQL =
             "INSERT INTO identity_users (user_id, display_name, created_at, last_seen_at, role, email) " +
                 "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (user_id) DO NOTHING"
         private const val SELECT_SQL =
@@ -155,5 +148,17 @@ class PostgresUserRepository(
         private const val UPDATE_EMAIL_SQL =
             "UPDATE identity_users SET email = ? WHERE user_id = ?"
         private const val DELETE_SQL = "DELETE FROM identity_users WHERE user_id = ?"
+    }
+}
+
+internal fun Connection.insertUser(user: User) {
+    prepareStatement(PostgresUserRepository.INSERT_SQL).use { stmt ->
+        stmt.setObject(1, user.id.value)
+        stmt.setString(2, user.displayName.value)
+        stmt.setObject(3, user.createdAt.truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC))
+        stmt.setObject(4, user.lastSeenAt.truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC))
+        stmt.setString(5, user.role.wire)
+        stmt.setString(6, user.email)
+        stmt.executeUpdate()
     }
 }

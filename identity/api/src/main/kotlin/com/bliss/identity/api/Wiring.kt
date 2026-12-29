@@ -35,6 +35,7 @@ import com.bliss.identity.infrastructure.oidc.JoseOidcVerifier
 import com.bliss.identity.infrastructure.oidc.JwksCache
 import com.bliss.identity.infrastructure.oidc.KtorOidcCodeExchanger
 import com.bliss.identity.infrastructure.oidc.StaticOidcProviderConfigSource
+import com.bliss.identity.infrastructure.persistence.PostgresAccountLinker
 import com.bliss.identity.infrastructure.persistence.PostgresAuthAttemptRepository
 import com.bliss.identity.infrastructure.persistence.PostgresEmailOtpChallengeRepository
 import com.bliss.identity.infrastructure.persistence.PostgresPuzzleProgressRepository
@@ -236,7 +237,8 @@ class Wiring private constructor(
                         newAccountDailyBudget = newAccountDailyBudget,
                         newAccountMonthlyBudget = newAccountMonthlyBudget,
                     )
-                verifyEmailOtp = VerifyEmailOtpUseCase(challenges, hasher, users, userProviders, sessions, idGen, clock)
+                val linker = PostgresAccountLinker(dataSource)
+                verifyEmailOtp = VerifyEmailOtpUseCase(challenges, hasher, users, userProviders, linker, sessions, idGen, clock)
             }
 
             return Wiring(

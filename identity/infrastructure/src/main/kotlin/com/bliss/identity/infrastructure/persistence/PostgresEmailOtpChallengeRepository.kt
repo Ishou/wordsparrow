@@ -56,14 +56,22 @@ class PostgresEmailOtpChallengeRepository(
             }
         }
 
-    override suspend fun save(challenge: EmailOtpChallenge): Unit =
+    override suspend fun takeAttempt(id: ChallengeId): Boolean = changesOne(TAKE_ATTEMPT_SQL, id.value, EmailOtpChallenge.MAX_ATTEMPTS)
+
+    override suspend fun consume(
+        id: ChallengeId,
+        at: Instant,
+    ): Boolean = changesOne(CONSUME_SQL, at.atUtc(), id.value)
+
+    private suspend fun changesOne(
+        sql: String,
+        vararg values: Any,
+    ): Boolean =
         withContext(Dispatchers.IO) {
             dataSource.connection.use { conn ->
-                conn.prepareStatement(UPDATE_SQL).use { stmt ->
-                    stmt.setInt(1, challenge.attempts)
-                    stmt.setConsumedAt(2, challenge.consumedAt)
-                    stmt.setObject(3, challenge.id.value)
-                    stmt.executeUpdate()
+                conn.prepareStatement(sql).use { stmt ->
+                    values.forEachIndexed { index, value -> stmt.setObject(index + 1, value) }
+                    stmt.executeUpdate() == 1
                 }
             }
         }
@@ -169,8 +177,11 @@ class PostgresEmailOtpChallengeRepository(
             "SELECT $COLUMNS FROM identity_email_otp_challenges " +
                 "WHERE email = ? AND expires_at > ? AND consumed_at IS NULL " +
                 "ORDER BY created_at DESC LIMIT 1"
-        private const val UPDATE_SQL =
-            "UPDATE identity_email_otp_challenges SET attempts = ?, consumed_at = ? WHERE challenge_id = ?"
+        private const val TAKE_ATTEMPT_SQL =
+            "UPDATE identity_email_otp_challenges SET attempts = attempts + 1 " +
+                "WHERE challenge_id = ? AND attempts < ? AND consumed_at IS NULL"
+        private const val CONSUME_SQL =
+            "UPDATE identity_email_otp_challenges SET consumed_at = ? WHERE challenge_id = ? AND consumed_at IS NULL"
         private const val COUNT_SINCE_SQL =
             "SELECT count(*) FROM identity_email_otp_challenges WHERE email = ? AND created_at >= ?"
         private const val COUNT_ALL_SINCE_SQL =

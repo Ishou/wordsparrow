@@ -25,6 +25,7 @@ import com.bliss.identity.infrastructure.persistence.InMemorySessionRepository
 import com.bliss.identity.infrastructure.persistence.InMemoryUserProviderRepository
 import com.bliss.identity.infrastructure.persistence.InMemoryUserRepository
 import com.bliss.identity.infrastructure.testdoubles.FixedClock
+import com.bliss.identity.infrastructure.testdoubles.InMemoryAccountLinker
 import com.bliss.identity.infrastructure.testdoubles.InMemoryEmailOtpChallengeRepository
 import com.bliss.identity.infrastructure.testdoubles.RecordingEmailSender
 import io.ktor.client.request.cookie
@@ -70,7 +71,8 @@ class EmailOtpRouteTest {
         val idGen = UuidV7IdGenerator()
         val whoAmI = WhoAmIUseCase(users, sessions, clock, Duration.ofDays(7))
         val requestEmailOtp = RequestEmailOtpUseCase(challenges, emailSender, hasher, random, idGen, clock, users)
-        val verifyEmailOtp = VerifyEmailOtpUseCase(challenges, hasher, users, userProviders, sessions, idGen, clock)
+        val linker = InMemoryAccountLinker(users, userProviders)
+        val verifyEmailOtp = VerifyEmailOtpUseCase(challenges, hasher, users, userProviders, linker, sessions, idGen, clock)
         val recorder = emailSender as? RecordingEmailSender ?: RecordingEmailSender()
         return Fixture(
             Wiring.forTesting(whoAmI = whoAmI, requestEmailOtp = requestEmailOtp, verifyEmailOtp = verifyEmailOtp),
