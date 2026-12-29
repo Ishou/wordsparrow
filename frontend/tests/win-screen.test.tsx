@@ -1,6 +1,6 @@
 import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DailySummary, PuzzleRepository } from '@/application';
 import type { SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
 import type { Puzzle } from '@/domain';
@@ -99,23 +99,19 @@ async function renderWin(overrides: Partial<WinScreenProps> = {}, items: Readonl
 describe('a grid just finished', () => {
   const finish = { from: { row: 0, col: 1 }, place: new DOMRect(-100, 40, 560, 560) };
   const startOf = (played: Played[], find: string) => played.find(({ element }) => element.matches(find))?.options.delay;
-  let vibrate: ReturnType<typeof vi.fn>;
-  beforeEach(() => {
-    vibrate = vi.fn();
-    vi.stubGlobal('navigator', { ...navigator, vibrate });
-  });
   afterEach(forgetAnimations);
 
   it('blooms from the last cell written, then the words and the bird come, all in one fete', async () => {
     const played = recordAnimations();
-    await renderWin({ finish });
+    const vibration = { load: () => 'wins' as const, set: vi.fn(), buzz: vi.fn() };
+    await renderWin({ finish, vibration });
     const [near, far] = [...document.querySelectorAll('[data-green]')].map((el) => played.find(({ element }) => element === el)!.options.delay as number);
     expect(near).toBe(0);
     expect(far).toBeGreaterThan(near!);
     expect(startOf(played, 'h1')).toBe(420);
     expect(startOf(played, '[data-bird]')).toBe(1180);
     expect(Math.max(...played.map(({ options }) => Number(options.delay) + Number(options.duration)))).toBe(1600);
-    expect(vibrate).toHaveBeenCalledWith([18, 70, 18, 70, 40]);
+    expect(vibration.buzz.mock.calls).toEqual([['grid']]);
   });
 
   it('is shown at once at the first press, which presses nothing else', async () => {

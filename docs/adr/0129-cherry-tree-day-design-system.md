@@ -304,6 +304,9 @@ keeps the next one waiting: the cursor moves first, the animation follows.
 | Word of another player | its colour and its leaves fade in along the word, `passage`; all at once while the player is writing. Nothing rises, nothing vibrates; the score of the finder pops, `passage` |
 | Another word | its pink unfolds in reading order, and the clue comes from the side of the word just left, `geste` |
 
+- The player chooses what vibrates: nothing, what they achieve (the default: a word,
+  two words, the finished grid), or each key as well. The choice is not offered on a
+  device that cannot vibrate.
 - Only `transform` and `opacity` move. A cell that changes colour takes its new
   face at once, under its former one, which fades.
 - A confirmed cell carries a leaf for as long as the grid is open: its colour is

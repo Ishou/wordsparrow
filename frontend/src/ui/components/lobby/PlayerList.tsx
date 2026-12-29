@@ -30,8 +30,7 @@ export interface PlayerListProps {
   readonly variant: 'stacked' | 'inline';
   /**
    * Optional set of session ids whose owner is currently typing. The
-   * row's typing-dot animates with the `wordsparrow-presence-pulse`
-   * keyframe when the session is in the set.
+   * row's typing-dot shows when the session is in the set.
    * Inline variant only — the stacked (waiting-room) variant ignores it.
    */
   readonly typingSessionIds?: ReadonlySet<SessionId>;
@@ -141,7 +140,6 @@ const styles = {
   inlineTypingDot: css({
     width: '6px', height: '6px', borderRadius: '50%',
     backgroundColor: 'var(--player-color)',
-    animation: 'wordsparrow-presence-pulse 1.4s ease-in-out infinite',
     flexShrink: 0,
   }),
   badge: css({

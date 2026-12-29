@@ -9,6 +9,7 @@ import type { ReportSurface, SurveyClient } from '@/application/survey';
 import type { SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
 import type { SoundPlayer } from '@/application/session/SoundPlayer';
 import type { SoundStore } from '@/application/session/SoundStore';
+import type { Vibration } from '@/application/session/Vibration';
 import type { SkipFilledStore } from '@/application/session/SkipFilledStore';
 import { Button } from '@/design-system';
 import { t } from '@/ui/i18n';
@@ -76,13 +77,14 @@ export interface PlayScreenProps {
   readonly soundPlayer?: SoundPlayer;
   readonly soundStore?: SoundStore;
   readonly skipFilledStore?: SkipFilledStore;
+  readonly vibration?: Vibration;
   readonly surveyClient?: SurveyClient;
   readonly reportSurface?: ReportSurface;
   readonly analytics?: AnalyticsPort;
   readonly progressSyncService?: ProgressSyncService;
 }
 
-export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzleRepository, customPuzzles, soundPlayer, soundStore, skipFilledStore, surveyClient, reportSurface = 'daily', analytics, progressSyncService }: PlayScreenProps) {
+export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzleRepository, customPuzzles, soundPlayer, soundStore, skipFilledStore, vibration, surveyClient, reportSurface = 'daily', analytics, progressSyncService }: PlayScreenProps) {
   // Resume from the persisted elapsed time (synced across devices via the progress blob) instead of restarting at 0.
   const [seconds, setSeconds] = useState(() => soloEntriesStore.loadElapsed(puzzle.id));
   const [winDismissed, setWinDismissed] = useState(false);
@@ -531,6 +533,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
           puzzle={puzzle}
           nav={nav}
           validatedPositions={validatedPositions}
+          vibration={vibration}
           validatingPositions={confirmation.validatingPositions}
           wrongPositions={verification.wrongPositions}
           entryAt={entryAt}
@@ -553,6 +556,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
             puzzle={puzzle}
             seconds={seconds}
             finish={finishRef.current}
+            vibration={vibration}
             puzzleRepository={puzzleRepository}
             soloEntriesStore={soloEntriesStore}
             onReplay={handleReplay}

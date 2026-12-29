@@ -241,6 +241,7 @@ function V2LobbyPage() {
           soundPlayer={ctx.soundPlayer}
           soundStore={ctx.soundStore}
           skipFilledStore={ctx.skipFilledStore}
+          vibration={ctx.vibration}
           surveyClient={ctx.surveyClient}
         />
         <HostSignInSheet open={hostSignInOpen} authClient={ctx.authClient} onClose={() => setHostSignInOpen(false)} />

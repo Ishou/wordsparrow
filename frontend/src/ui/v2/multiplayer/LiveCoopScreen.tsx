@@ -7,6 +7,7 @@ import { tallyValidatedLetters } from '@/application/game';
 import { seatOf, type Player, type PlayerId, type SessionId } from '@/domain/game';
 import type { SoundPlayer } from '@/application/session/SoundPlayer';
 import type { SoundStore } from '@/application/session/SoundStore';
+import type { Vibration } from '@/application/session/Vibration';
 import type { SkipFilledStore } from '@/application/session/SkipFilledStore';
 import type { SurveyClient } from '@/application/survey';
 import { t } from '@/ui/i18n';
@@ -70,6 +71,7 @@ export interface LiveCoopScreenProps {
   readonly soundPlayer?: SoundPlayer;
   readonly soundStore?: SoundStore;
   readonly skipFilledStore?: SkipFilledStore;
+  readonly vibration?: Vibration;
   readonly surveyClient?: SurveyClient;
 }
 
@@ -95,6 +97,7 @@ export function LiveCoopScreen({
   soundPlayer,
   soundStore,
   skipFilledStore,
+  vibration,
   surveyClient,
 }: LiveCoopScreenProps) {
   const boardRef = useRef<PuzzleBoardHandle>(null);
@@ -337,6 +340,7 @@ export function LiveCoopScreen({
           puzzle={puzzle}
           nav={nav}
           validatedPositions={validatedPositions}
+          vibration={vibration}
           seatAt={seatAt}
           movedByOther={advance.movedByOther}
           validatingPositions={validating}

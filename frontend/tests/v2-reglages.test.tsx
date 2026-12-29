@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { RouterProvider, createMemoryHistory, createRouter } from '@tanstack/react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { localStorageSignIn } from '@/infrastructure/session/localStorageSignIn';
 import type { AuthClient } from '@/application/auth';
 import type { ThemeStore } from '@/application/session/ThemeStore';
 import type { SoundStore } from '@/application/session/SoundStore';
+import type { Vibration } from '@/application/session/Vibration';
 import type { SkipFilledStore } from '@/application/session/SkipFilledStore';
 import { AuthProvider } from '@/ui/components/auth';
 import { Route as RootRoute } from '@/ui/routes/__root';
@@ -35,6 +36,7 @@ function renderReglages(
   themeStore?: ThemeStore,
   soundStore?: SoundStore,
   skipFilledStore?: SkipFilledStore,
+  vibration?: Vibration,
 ) {
   const routeTree = RootRoute.addChildren([AppLayoutRoute.addChildren([ReglagesRoute])]);
   const router = createRouter({
@@ -71,6 +73,7 @@ function renderReglages(
       themeStore,
       soundStore,
       skipFilledStore,
+      vibration,
     },
   });
   return render(
@@ -186,6 +189,23 @@ describe('v2 réglages screen', () => {
     renderReglages(stubAuth());
     await screen.findByRole('heading', { level: 1, name: 'Garde ta progression' });
     expect(screen.queryByRole('switch', { name: 'Sauter les cases remplies' })).toBeNull();
+  });
+
+  it('offers three degrees of vibration, and none where nothing can vibrate', async () => {
+    const vibration: Vibration = { load: () => 'wins', set: vi.fn(), buzz: vi.fn() };
+    const { container, unmount } = renderReglages(stubAuth(), undefined, undefined, undefined, vibration);
+    const choices = within(await screen.findByRole('radiogroup', { name: 'Vibrations' }));
+    expect(choices.getAllByRole('radio').map((radio) => [(radio as HTMLInputElement).labels![0]!.textContent, (radio as HTMLInputElement).checked])).toEqual([
+      ['Aucune', false], ['Les réussites', true], ['Aussi les touches', false],
+    ]);
+    act(() => choices.getByRole('radio', { name: 'Aucune' }).click());
+    expect(vibration.set).toHaveBeenCalledWith('none');
+    expect(choices.getByRole('radio', { name: 'Aucune' })).toHaveProperty('checked', true);
+    await expectAxeClean(container);
+    unmount();
+    renderReglages(stubAuth());
+    await screen.findByRole('heading', { level: 1, name: 'Garde ta progression' });
+    expect(screen.queryByRole('radiogroup', { name: 'Vibrations' })).toBeNull();
   });
 
   it('is axe-clean with the sound toggle present (ADR-0050)', async () => {

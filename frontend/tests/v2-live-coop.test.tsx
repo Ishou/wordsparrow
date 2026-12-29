@@ -249,18 +249,16 @@ describe('v2 LiveCoopScreen', () => {
   });
 
   it('vibrates for the words of the player, not for those of the others', () => {
-    const vibrate = vi.fn();
-    vi.stubGlobal('navigator', Object.assign(Object.create(navigator) as Navigator, { vibrate }));
-    try {
-      const { rerenderScreen } = renderScreen();
-      const theirs = { row: 0, column: 1, lockedBy: peerPlayerId };
-      act(() => rerenderScreen({ lockedPositions: [theirs] }));
-      expect(vibrate).not.toHaveBeenCalled();
-      act(() => rerenderScreen({ lockedPositions: [theirs, { row: 0, column: 2, lockedBy: selfPlayerId }] }));
-      expect(vibrate).toHaveBeenCalledOnce();
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    const vibration = { load: () => 'keys' as const, set: vi.fn(), buzz: vi.fn() };
+    const { rerenderScreen, cellStream } = renderScreen({ vibration });
+    const theirs = { row: 0, column: 1, lockedBy: peerPlayerId };
+    act(() => cellStream.dispatch({ type: 'cellUpdated', sessionId: peerId, row: 0, column: 1, letter: 'L' } as GameEvent));
+    act(() => rerenderScreen({ lockedPositions: [theirs] }));
+    expect(vibration.buzz).not.toHaveBeenCalled();
+    act(() => letterInput(0, 2).focus());
+    fireEvent.keyDown(letterInput(0, 2), { key: 'E' });
+    act(() => rerenderScreen({ lockedPositions: [theirs, { row: 0, column: 2, lockedBy: selfPlayerId }] }));
+    expect(vibration.buzz.mock.calls).toEqual([['key'], ['word']]);
   });
 
   describe('letters typed before the server answers', () => {
