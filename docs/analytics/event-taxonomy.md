@@ -68,16 +68,18 @@ player objects (ADR-0131 §3). Add none.
 
 | Event | When | Properties |
 |---|---|---|
-| `frontend:grid_started:v1` | First letter or hint in a solo grid that was empty; a resumed grid does not count again. Together: the player's first letter in that game | `gridSize`, `mode` (`"solo"` \| `"custom"` \| `"group"`) |
-| `frontend:grid_resumed:v1` | First letter or hint of a visit in a solo grid that already held letters; opening it without playing does not count | `gridSize`, `mode` (`"solo"` \| `"custom"`) |
-| `frontend:grid_finished:v1` | A grid is solved during the visit; reopening a solved grid does not count. Together: for each player who wrote in it and is still there | `gridSize`, `mode` (`"solo"` \| `"custom"` \| `"group"`); event value = seconds played |
+| `frontend:grid_started:v1` | First letter or hint in a solo grid that was empty; a resumed grid does not count again. Together: the player's first letter in that game | `gridSize`, `mode` (`"solo"` \| `"custom"` \| `"authored"` \| `"group"`) |
+| `frontend:grid_resumed:v1` | First letter or hint of a visit in a solo grid that already held letters; opening it without playing does not count | `gridSize`, `mode` (`"solo"` \| `"custom"` \| `"authored"`) |
+| `frontend:grid_finished:v1` | A grid is solved during the visit; reopening a solved grid does not count. Together: for each player who wrote in it and is still there | `gridSize`, `mode` (`"solo"` \| `"custom"` \| `"authored"` \| `"group"`); event value = seconds played |
 | `frontend:day_played:v1` | First `grid_started` of a day in this browser | `days` (`1` \| `2` \| `3` \| `4+`): days with a start out of the last fourteen, this one included |
 | `frontend:offer_viewed:v1` | The subscription offer is shown to a non-subscriber | `visitor` (`"guest"` \| `"signed_in"`) |
 | `frontend:checkout_started:v1` | The payment session is created, just before the redirect | `cadence` (`"monthly"` \| `"yearly"`) |
 | `frontend:subscribed:v1` | The payment return page sees the paid access | `tier` (`"subscriber"`) |
 | `frontend:grid_abandoned:v1` | Player navigates away from a grid before solving. **Not wired yet** | `gridSize`, `mode`, `cellsFilled` |
 
-`custom` is a grid a subscriber started at their own size (ADR-0128).
+`custom` is a grid a subscriber started at their own size (ADR-0128). `authored`
+is a grid made from a player's own words (ADR-0132), its author's own plays
+included. No event says which grid, which words or whose.
 
 `group` counts players, not games: three friends on one grid are three starts.
 A reconnection, a reload or a rematch does not count the same game twice for a

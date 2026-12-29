@@ -66,10 +66,11 @@ export interface PlayHeaderProps {
   readonly onInvite?: () => void;
   readonly soundStore?: SoundStore;
   readonly onReport?: () => void;
+  readonly reportsGrid?: boolean;
 }
 
 /** The way back, what is being played and how far it is; a computer shows all but the first beside the grid. */
-export function PlayHeader({ title, progress, time, messages, assist, players, onBack, onInvite, soundStore, onReport }: PlayHeaderProps) {
+export function PlayHeader({ title, progress, time, messages, assist, players, onBack, onInvite, soundStore, onReport, reportsGrid }: PlayHeaderProps) {
   const isDesktop = useIsDesktop();
   if (isDesktop) return <PlayBar onBack={onBack} />;
   const advancement = (
@@ -91,7 +92,7 @@ export function PlayHeader({ title, progress, time, messages, assist, players, o
           {assist}
         </>
       )}
-      <GameMenu soundStore={soundStore} onInvite={onInvite} onReport={onReport} />
+      <GameMenu soundStore={soundStore} onInvite={onInvite} onReport={onReport} reportsGrid={reportsGrid} />
     </PlayBar>
   );
 }

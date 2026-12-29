@@ -34,6 +34,8 @@ export interface PlayLayoutProps {
   readonly onInvite?: () => void;
   readonly soundStore?: SoundStore;
   readonly report: { readonly client?: SurveyClient; readonly surface: ReportSurface; readonly puzzleId: string };
+  /** In place of the report of a clue, where another player wrote them. */
+  readonly onReportGrid?: () => void;
   readonly clue?: ClueCardProps;
   readonly assist?: ReactNode;
   readonly players?: ReactNode;
@@ -52,16 +54,16 @@ export interface PlayLayoutProps {
 }
 
 /** The play screen, alone or together: the grid first, and the rest under it or beside it. */
-export function PlayLayout({ title, progress, time, onBack, onInvite, soundStore, report, clue, assist, players, messages, notice, zoom, keys, results, over, board }: PlayLayoutProps) {
+export function PlayLayout({ title, progress, time, onBack, onInvite, soundStore, report, onReportGrid, clue, assist, players, messages, notice, zoom, keys, results, over, board }: PlayLayoutProps) {
   const isDesktop = useIsDesktop();
   const [reporting, setReporting] = useState(false);
-  const onReport = report.client && clue ? () => setReporting(true) : undefined;
+  const onReport = onReportGrid ?? (report.client && clue ? () => setReporting(true) : undefined);
   const zoomToggle = zoom ? <ZoomToggle {...zoom} /> : null;
   return (
     <AppShell
       variant="overlay"
       topBar={
-        <PlayHeader title={title} progress={progress} time={time} messages={messages} assist={assist} players={players} onBack={onBack} onInvite={onInvite} soundStore={soundStore} onReport={onReport} />
+        <PlayHeader title={title} progress={progress} time={time} messages={messages} assist={assist} players={players} onBack={onBack} onInvite={onInvite} soundStore={soundStore} onReport={onReport} reportsGrid={onReportGrid !== undefined} />
       }
     >
       <div className={area}>

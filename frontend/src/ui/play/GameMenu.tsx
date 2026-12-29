@@ -16,7 +16,7 @@ const panel = cx(menuPanel, css({ width: '250px', padding: '4px 16px' }));
 const rows = css({ listStyle: 'none', margin: 0, padding: 0, '& > :not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' } });
 
 /** What a player reaches for now and then; closing it gives the grid its cursor back. */
-export function GameMenu({ soundStore, onInvite, onReport }: { readonly soundStore?: SoundStore; readonly onInvite?: () => void; readonly onReport?: () => void }) {
+export function GameMenu({ soundStore, onInvite, onReport, reportsGrid = false }: { readonly soundStore?: SoundStore; readonly onInvite?: () => void; readonly onReport?: () => void; readonly reportsGrid?: boolean }) {
   const [open, setOpen] = useState(false);
   const lastCell = useLastCell();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -47,7 +47,7 @@ export function GameMenu({ soundStore, onInvite, onReport }: { readonly soundSto
             <ul className={rows}>
               {onInvite ? <SettingsRow icon={UserPlus} tone="vert" label={t('grids.games.invite')} onClick={invite} chevron={false} /> : null}
               {soundStore ? <li><SwitchRow icon={SpeakerHigh} tone="ciel" store={soundStore} label={t('v2.reglages.sound.label')} /></li> : null}
-              {onReport ? <SettingsRow icon={Flag} tone="rose" label={t('signalement.trigger')} sub={t('play.menu.report.sub')} onClick={report} chevron={false} /> : null}
+              {onReport ? <SettingsRow icon={Flag} tone="rose" label={t('signalement.trigger')} sub={t(reportsGrid ? 'play.menu.report.grid' : 'play.menu.report.sub')} onClick={report} chevron={false} /> : null}
               <SettingsRow icon={Question} tone="sable" label={t('play.menu.help')} to="/aide" chevron={false} />
             </ul>
           </Popover.Content>

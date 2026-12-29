@@ -51,7 +51,26 @@ export interface WinScreenProps {
 
 /** What a finished grid shows, once solved and each time it is opened again. */
 export function WinScreen(props: WinScreenProps) {
+  if (props.puzzle.authored) return <AuthoredWin {...props} author={props.puzzle.authored.authorName} />;
   return props.puzzle.custom ? <CustomWin {...props} /> : <DailyWin {...props} />;
+}
+
+/** Whoever made the grid is waiting to hear about it. */
+function AuthoredWin({ author, ...props }: WinScreenProps & { readonly author: string }) {
+  const { seconds } = props;
+  const [copied, setCopied] = useState(false);
+  const tell = () => {
+    shareOrCopyInviteUrl(`${window.location.origin}/pour-toi/${props.puzzle.id}`, seconds > 0 ? t('authored.win.tell.text', { time: playTime(seconds) }) : t('authored.win.tell.text.noTime'))
+      .then((result) => setCopied(result === 'copied'))
+      .catch(() => setCopied(false));
+  };
+  return (
+    <Win {...props} day={t('authored.play.title', { author })}>
+      <button type="button" className={cx(button, primary)} onClick={tell}><ShareNetwork size={19} weight="bold" aria-hidden="true" />{t('authored.win.tell', { author })}</button>
+      <p role="status" className={status}>{copied ? t('authored.win.copied') : ''}</p>
+      <Link to="/play" replace state={{ goesOn: true }} className={cx(button, onSky)}>{t('authored.win.daily')}</Link>
+    </Win>
+  );
 }
 
 function CustomWin(props: WinScreenProps) {

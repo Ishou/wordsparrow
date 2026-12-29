@@ -1142,4 +1142,19 @@ export const fr = {
   'route.contribuerPairs.legend.bothBad': 'les deux mauvaises',
   'route.contribuerPairs.legend.skip': 'passer',
   'route.contribuerPairs.legend.bothGood': 'les deux bonnes',
+
+  // Grids made from a player's own words (ADR-0132)
+  'authored.play.title': 'Signée {{author}}',
+  'authored.win.tell': 'Le dire à {{author}}',
+  'authored.win.tell.text': 'J’ai fini ta grille en {{time}}.',
+  'authored.win.tell.text.noTime': 'J’ai fini ta grille.',
+  'authored.win.copied': 'Message copié',
+  'authored.win.daily': 'Jouer la grille du jour',
+  'authored.report.title': 'Signaler cette grille',
+  'authored.report.legend': 'Ce qui ne va pas',
+  'authored.report.insult': 'Une insulte',
+  'authored.report.private_person': 'Elle vise quelqu’un',
+  'authored.report.sexual_or_violent': 'Du sexe ou de la violence',
+  'authored.report.other': 'Autre chose',
+  'play.menu.report.grid': 'Toute la grille',
 } as const;

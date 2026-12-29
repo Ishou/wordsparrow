@@ -4,11 +4,11 @@ import { useSoloGridAnalytics } from '@/ui/play/useSoloGridAnalytics';
 
 const grid = { width: 11, height: 9 };
 
-function setup(resumed: boolean) {
+function setup(resumed: boolean, of: object = grid) {
   const trackEvent = vi.fn();
   const analytics = { trackEvent };
   const hook = renderHook(
-    (props: { finished: boolean; seconds: number }) => useSoloGridAnalytics({ analytics, grid, resumed, finished: props.finished, seconds: () => props.seconds }),
+    (props: { finished: boolean; seconds: number }) => useSoloGridAnalytics({ analytics, grid: { ...grid, ...of }, resumed, finished: props.finished, seconds: () => props.seconds }),
     { initialProps: { finished: false, seconds: 0 } },
   );
   return { trackEvent, ...hook };
@@ -24,6 +24,12 @@ describe('useSoloGridAnalytics', () => {
     result.current();
     result.current();
     expect(trackEvent.mock.calls).toEqual([['frontend', 'grid_started:v1', 'gridSize=11x9;mode=solo', undefined]]);
+  });
+
+  it('tells a grid made by a player apart, never whose it is', () => {
+    const { result, trackEvent } = setup(false, { authored: { authorName: 'Camille' } });
+    result.current();
+    expect(trackEvent.mock.calls).toEqual([['frontend', 'grid_started:v1', 'gridSize=11x9;mode=authored', undefined]]);
   });
 
   it('reports a resume once instead of a new start', () => {
