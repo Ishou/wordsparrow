@@ -121,7 +121,7 @@ class UserEventSubscribersIT {
     fun cleanTables() {
         if (!::dataSource.isInitialized) return
         dataSource.connection.use { conn ->
-            conn.createStatement().use { it.executeUpdate("TRUNCATE puzzles CASCADE") }
+            conn.createStatement().use { it.executeUpdate("TRUNCATE puzzles, puzzle_verify_usage CASCADE") }
         }
     }
 
