@@ -70,6 +70,9 @@ class SessionManager(
     private val sessionToSessionId = ConcurrentHashMap<LobbyId, MutableMap<DefaultWebSocketServerSession, Bound>>()
     private val sessionIdToSessions = ConcurrentHashMap<LobbyId, MutableMap<String, MutableSet<DefaultWebSocketServerSession>>>()
 
+    // Lobbies in race mode, where nobody may learn which cell another looks at (ADR-0133 §2).
+    private val races: MutableSet<LobbyId> = ConcurrentHashMap.newKeySet()
+
     // Cross-lobby user → sockets index for revocation; anonymous sockets are not indexed.
     private val userIdToSessions = ConcurrentHashMap<UserId, MutableSet<DefaultWebSocketServerSession>>()
     private val sessionToUserId = ConcurrentHashMap<DefaultWebSocketServerSession, UserId>()
@@ -139,6 +142,7 @@ class SessionManager(
                 // GC-evicted-while-clients-disconnected case (presence is
                 // freed at most one disconnect after the lobby is gone).
                 presenceState.remove(lobbyId)
+                races.remove(lobbyId)
             }
             boundSessionId
         }
@@ -315,6 +319,16 @@ class SessionManager(
             .filter { it.proved }
             .mapTo(mutableSetOf()) { it.playerId }
 
+    /** Says whether [lobbyId] is in race mode, from the lobby just read. */
+    fun markRace(
+        lobbyId: LobbyId,
+        race: Boolean,
+    ) {
+        if (race) races.add(lobbyId) else races.remove(lobbyId)
+    }
+
+    fun isRace(lobbyId: LobbyId): Boolean = lobbyId in races
+
     fun connectedCount(lobbyId: LobbyId): Int = connections[lobbyId]?.size ?: 0
 
     /**
@@ -330,7 +344,7 @@ class SessionManager(
         sessionId: String,
         position: PresencePosition?,
     ) {
-        if (position == null || (position.row == null && position.column == null && position.direction == null)) {
+        if (isRace(lobbyId) || position == null || (position.row == null && position.column == null && position.direction == null)) {
             presenceState[lobbyId]?.remove(sessionId)
             return
         }
@@ -344,8 +358,20 @@ class SessionManager(
      * they have one: absence means "not connected" on the wire. Returns a copy
      * so callers can iterate without observing concurrent mutations.
      */
-    fun getPresence(lobbyId: LobbyId): Map<String, PresencePosition> =
-        sessionIdToSessions[lobbyId]?.keys.orEmpty().associateWith { NO_FOCUS } + presenceState[lobbyId].orEmpty()
+    fun getPresence(lobbyId: LobbyId): Map<String, PresencePosition> {
+        val present = sessionIdToSessions[lobbyId]?.keys.orEmpty().associateWith { NO_FOCUS }
+        return if (isRace(lobbyId)) present else present + presenceState[lobbyId].orEmpty()
+    }
+
+    /** Tells the lobby that [sessionId] is there, and where unless it is a race. */
+    suspend fun broadcastPresence(
+        lobbyId: LobbyId,
+        sessionId: String,
+        position: PresencePosition,
+    ) {
+        val shown = if (isRace(lobbyId)) NO_FOCUS else position
+        broadcast(lobbyId, ServerToClientFrame.PresenceUpdated(sessionId, shown.row, shown.column, shown.direction))
+    }
 
     companion object {
         private val NO_FOCUS = PresencePosition(row = null, column = null, direction = null)
