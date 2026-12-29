@@ -31,10 +31,12 @@ export interface AssistButtonProps {
   readonly cooling: boolean;
   readonly cooldown: AssistCooldownProps;
   readonly onActivate: () => void;
+  /** Asks a guest to sign in, in place of `onActivate`. */
+  readonly onSignIn?: () => void;
 }
 
 /** The one piece of help a grid offers. */
-export function AssistButton({ icon, label, ariaLabel, info, disabled, busy, cooling, cooldown, onActivate }: AssistButtonProps) {
+export function AssistButton({ icon, label, ariaLabel, info, disabled, busy, cooling, cooldown, onActivate, onSignIn }: AssistButtonProps) {
   const lastCell = useLastCell();
   const touch = useTouchPrimary();
   const isDesktop = useIsDesktop();
@@ -52,8 +54,8 @@ export function AssistButton({ icon, label, ariaLabel, info, disabled, busy, coo
   return (
     <div className={slot} data-tour="assist">
       {cooling ? null : (
-        <InfoPopover info={info} onActivate={activate} disabled={disabled} busy={busy}>
-          <button type="button" className={cx(pill, ready, isDesktop ? solid : glass, focusable)} aria-label={ariaLabel} onMouseDown={(e) => e.preventDefault()}><span ref={iconRef} className={iconBox}>{icon}</span>{label}</button>
+        <InfoPopover info={info} onActivate={onSignIn ?? activate} disabled={disabled} busy={busy}>
+          <button type="button" className={cx(pill, ready, isDesktop ? solid : glass, focusable)} aria-label={ariaLabel} aria-haspopup={onSignIn && 'dialog'} onMouseDown={(e) => e.preventDefault()}><span ref={iconRef} className={iconBox}>{icon}</span>{label}</button>
         </InfoPopover>
       )}
       {/* The header has no room for a wait beside a button that still answers. */}
