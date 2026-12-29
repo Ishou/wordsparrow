@@ -24,6 +24,7 @@ import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
 import com.bliss.game.domain.analytics.AnalyticsEvent
+import com.bliss.game.domain.canEndRace
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.time.Duration
@@ -282,7 +283,7 @@ class StartGameUseCase(
     ): UseCaseOutcome<Lobby> {
         val current = repo.findById(lobbyId) ?: return failure(UseCaseError.LobbyNotFound)
         if (!current.isCurrentOwner(sessionId, userId)) return failure(UseCaseError.NotOwner)
-        if (current.state != LobbyLifecycleState.WAITING) return failure(UseCaseError.InvalidState)
+        if (current.mode == LobbyMode.RACE || current.state != LobbyLifecycleState.WAITING) return failure(UseCaseError.InvalidState)
         // Fetch outside the lock — IO must not stall other lobbies' mutators.
         val puzzle = puzzleProvider.fetch(current.gridConfig.width, current.gridConfig.height, sessionId)
         // Session is created inside the mutator so startedAt is stamped under the lock and a
@@ -290,7 +291,8 @@ class StartGameUseCase(
         var session: GameSession? = null
         val updated =
             repo.mutate(lobbyId) { lobby ->
-                if (!lobby.isCurrentOwner(sessionId, userId) || lobby.state != LobbyLifecycleState.WAITING) return@mutate lobby
+                if (!lobby.isCurrentOwner(sessionId, userId)) return@mutate lobby
+                if (lobby.mode == LobbyMode.RACE || lobby.state != LobbyLifecycleState.WAITING) return@mutate lobby
                 val now = clock.now()
                 val s = GameSession(puzzle, emptyMap(), now, null)
                 session = s
@@ -320,7 +322,7 @@ class RematchUseCase(
     ): UseCaseOutcome<Lobby> {
         val current = repo.findById(lobbyId) ?: return failure(UseCaseError.LobbyNotFound)
         if (!current.isCurrentOwner(sessionId, userId)) return failure(UseCaseError.NotOwner)
-        if (current.state != LobbyLifecycleState.COMPLETED) return failure(UseCaseError.InvalidState)
+        if (current.mode == LobbyMode.RACE || current.state != LobbyLifecycleState.COMPLETED) return failure(UseCaseError.InvalidState)
         // Fetch outside the lock — IO must not stall other lobbies' mutators.
         val puzzle = puzzleProvider.fetch(current.gridConfig.width, current.gridConfig.height, sessionId)
         var session: GameSession? = null
@@ -349,7 +351,7 @@ class RematchUseCase(
     }
 }
 
-/** Owner-only: return a COMPLETED lobby to WAITING to pick a new grid (ADR-0113). */
+/** Owner-only: return a COMPLETED lobby, or a race at any time, to WAITING to pick a new grid (ADR-0113, ADR-0133). */
 class ReturnToSalonUseCase(
     private val repo: LobbyRepository,
     private val clock: Clock,
@@ -359,14 +361,15 @@ class ReturnToSalonUseCase(
         lobbyId: LobbyId,
         sessionId: SessionId,
         userId: UserId? = null,
+        puzzleId: UUID? = null,
     ): UseCaseOutcome<Lobby> {
         val current = repo.findById(lobbyId) ?: return failure(UseCaseError.LobbyNotFound)
         if (!current.isCurrentOwner(sessionId, userId)) return failure(UseCaseError.NotOwner)
-        if (current.state != LobbyLifecycleState.COMPLETED) return failure(UseCaseError.InvalidState)
+        if (!current.mayReturn(puzzleId)) return failure(UseCaseError.InvalidState)
         var returned = false
         val updated =
             repo.mutate(lobbyId) { lobby ->
-                if (!lobby.isCurrentOwner(sessionId, userId) || lobby.state != LobbyLifecycleState.COMPLETED) return@mutate lobby
+                if (!lobby.isCurrentOwner(sessionId, userId) || !lobby.mayReturn(puzzleId)) return@mutate lobby
                 returned = true
                 lobby.copy(state = LobbyLifecycleState.WAITING, game = null, lastActivityAt = clock.now())
             } ?: return failure(UseCaseError.LobbyNotFound)
@@ -375,6 +378,10 @@ class ReturnToSalonUseCase(
         }
         return success(updated, listOf(LobbyEvent.ReturnedToSalon))
     }
+
+    /** A race may end at any time (ADR-0133), a shared game once it is solved. */
+    private fun Lobby.mayReturn(puzzleId: UUID?): Boolean =
+        if (mode == LobbyMode.RACE) game != null && canEndRace(puzzleId) else state == LobbyLifecycleState.COMPLETED
 }
 
 /**
