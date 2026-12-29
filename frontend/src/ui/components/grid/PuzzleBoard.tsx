@@ -8,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type FocusEvent,
   type FormEvent,
   type KeyboardEvent,
@@ -17,7 +18,7 @@ import {
 import { css, cx } from 'styled-system/css';
 import type { Vibration } from '@/application/session/Vibration';
 import type { ArrowDirection, Cell as DomainCell, DefinitionClue, Position, Puzzle } from '@/domain';
-import { Cell, DefCell, type AnswerDirection, type CellState } from '@/design-system';
+import { Cell, DefCell, onCellFace, type AnswerDirection, type CellState } from '@/design-system';
 import { seatColorVars } from '@/ui/lib/playerColor';
 import type { Clue, GridNavigation } from './useGridNavigation';
 import { t } from '@/ui/i18n';
@@ -52,8 +53,8 @@ const letterInput = css({
   border: 'none',
   outline: 'none',
   background: 'transparent',
-  // Centres the letter on the face, above the edge.
-  padding: '0 0 2px',
+  paddingTop: 0,
+  paddingLeft: 0,
   margin: 0,
   textAlign: 'center',
   fontFamily: 'wsDisplay',
@@ -156,7 +157,7 @@ const LetterSlot = memo(function LetterSlot({
         aria-readonly={validated || undefined}
         aria-invalid={wrong || undefined}
         tabIndex={validated ? -1 : undefined}
-        className={cx(letterInput, state === 'active' ? letterInputOnActive : tinted ? letterInputOnSeat : wrong ? letterInputWrong : letterInputIdle, wrong && leaning)}
+        className={cx(letterInput, onCellFace, state === 'active' ? letterInputOnActive : tinted ? letterInputOnSeat : wrong ? letterInputWrong : letterInputIdle, wrong && leaning)}
         data-row={row}
         data-col={col}
         data-cell-kind="letter"
@@ -281,7 +282,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
   const keysId = useId();
 
   const geometry = useBoardGeometry();
-  const { cell: size, gap } = geometry;
+  const { cell: size, gap, edge } = geometry;
   const board = useMemo(() => ({ columns: puzzle.width, rows: puzzle.height, ...geometry }), [puzzle.width, puzzle.height, geometry]);
 
   const byPos = useMemo(() => {
@@ -441,7 +442,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     >
       <div ref={boardRef} className={boardWrap} role="group" aria-label={t('grid.aria.label')} aria-describedby={keysId} onClickCapture={onPress}>
         <span id={keysId} className={srOnly}>{t('grid.aria.keys')}</span>
-        <div className={boardGrid} style={{ gridTemplateColumns: `repeat(${puzzle.width}, ${size}px)`, gridAutoRows: `${size}px`, gap: `${gap}px` }}>
+        <div className={boardGrid} style={{ gridTemplateColumns: `repeat(${puzzle.width}, ${size}px)`, gridAutoRows: `${size}px`, gap: `${gap}px`, '--spacing-cell-edge': `${edge}px` } as CSSProperties}>
           {Array.from({ length: puzzle.height * puzzle.width }, (_, i) => {
             const row = Math.floor(i / puzzle.width);
             const col = i % puzzle.width;

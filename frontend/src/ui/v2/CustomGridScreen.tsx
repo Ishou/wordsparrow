@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { css, cx } from 'styled-system/css';
 import { CustomPuzzleError, type CustomPuzzleErrorKind, type CustomPuzzles, type CustomPuzzleSettings } from '@/application';
+import { cellEdge, onCellFace } from '@/design-system';
 import { t, type MessageKey } from '@/ui/i18n';
 import { ChoiceTile, tiles } from '@/ui/page/ChoiceTile';
 import { button, errorText, primary } from '@/ui/page/pageStyles';
@@ -16,8 +17,9 @@ const section = css({ marginBottom: '20px' });
 const card = cx(plainCard, css({ padding: '16px' }));
 const pair = css({ gridTemplateColumns: '1fr 1fr' });
 const letters = css({ display: 'flex', gap: '3px' });
-const letter = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '34px', height: '34px', borderRadius: '7px', bg: '#FFFEFA', boxShadow: 'inset 0 -3px 0 #E2D9C3', color: '#214B40', fontFamily: 'wsDisplay', fontSize: '20px', fontWeight: 'semibold' });
-const right = css({ bg: '#8FCBA6', boxShadow: 'inset 0 -3px 0 #5FA37B' });
+const letter = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '34px', height: '34px', borderRadius: '7px', color: '#214B40', fontFamily: 'wsDisplay', fontSize: '20px', fontWeight: 'semibold' });
+const plain = css({ bg: '#FFFEFA', '--edge': '#E2D9C3' });
+const right = css({ bg: '#8FCBA6', '--edge': '#5FA37B' });
 const alert = css({ textAlign: 'center' });
 
 const ERRORS: Record<Exclude<CustomPuzzleErrorKind, 'subscription-required'>, MessageKey> = {
@@ -30,7 +32,7 @@ const ERRORS: Record<Exclude<CustomPuzzleErrorKind, 'subscription-required'>, Me
 const DEFAULTS: CustomPuzzleSettings = { width: 11, height: 11, confirmWords: true };
 
 function Word({ green = false }: { readonly green?: boolean }) {
-  return <span className={letters}>{['N', 'I', 'D'].map((l) => <span key={l} className={cx(letter, green && right)}>{l}</span>)}</span>;
+  return <span className={letters}>{['N', 'I', 'D'].map((l) => <span key={l} className={cx(letter, cellEdge, onCellFace, green ? right : plain)}>{l}</span>)}</span>;
 }
 
 /** Where a subscriber chooses the size and the rules of a solo grid, then starts it (ADR-0128). */

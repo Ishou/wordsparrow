@@ -1,5 +1,6 @@
 import { css, cx } from 'styled-system/css';
 import { AnswerArrows, type AnswerDirection } from './AnswerArrow';
+import { cellEdge, cellFace, onCellFace } from './cellLook';
 
 const base = css({
   position: 'relative',
@@ -7,8 +8,6 @@ const base = css({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  // Centres the letter on the face, above the edge.
-  paddingBottom: '2px',
   fontFamily: 'wsDisplay',
   fontWeight: 'semibold',
   fontSize: '1.95em',
@@ -17,18 +16,8 @@ const base = css({
   userSelect: 'none',
 });
 
-const face = {
-  plain: css({ bg: 'ws.cell', color: 'ws.text', '--edge': 'token(colors.ws.cellEdge)' }),
-  word: css({ bg: 'ws.actionSoft', color: 'ws.text', '--edge': 'token(colors.ws.cellWordEdge)' }),
-  active: css({ bg: 'ws.action', color: 'ws.onAction' }),
-  solved: css({ bg: 'ws.cellSolved', color: 'ws.text', '--edge': 'token(colors.ws.cellSolvedEdge)' }),
-  wrong: css({ bg: 'ws.cellWrong', color: 'ws.cellWrongInk', '--edge': 'token(colors.ws.cellWrongEdge)' }),
-  // ADR-0129 §7: a letter found in a shared game wears its finder's seat colour, the same in every ambience.
-  seat: css({ bg: 'var(--player-color)', color: 'ws.onSeat', '--edge': 'rgba(33,75,64,0.28)' }),
-};
-
 const line = {
-  edge: css({ boxShadow: 'inset 0 -2.5px 0 var(--edge)' }),
+  edge: cellEdge,
   // A found letter of the current word keeps its colour.
   ring: css({ boxShadow: 'inset 0 0 0 2px token(colors.ws.action)' }),
   // A seat colour is as light at night as by day, so its ring does not follow the ambience.
@@ -78,7 +67,8 @@ export function Cell({ state, letter, tinted, selected, inHand = false, wrong = 
       data-in-hand={showInHand ? 'true' : undefined}
       className={cx(
         base,
-        face[onSeat ? 'seat' : FACES[state]],
+        onCellFace,
+        cellFace[onSeat ? 'seat' : FACES[state]],
         state !== 'active' && line[showInHand ? (onSeat ? 'seatCursor' : 'cursor') : showSelected ? (onSeat ? 'seatRing' : 'ring') : 'edge'],
       )}
     >
