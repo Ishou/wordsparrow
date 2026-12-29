@@ -791,8 +791,18 @@ const lobbyWsHandler = lobbyWs.addEventListener('connection', ({ client, params 
         return sendSnapshot();
       }
 
+      case 'returnToSalon': {
+        updateLobby(lobbyId, (current) => (current.state === 'COMPLETED' ? { ...current, state: 'WAITING', game: null } : current));
+        return sendSnapshot();
+      }
+
+      case 'rematch':
       case 'startGame': {
-        if (getLobby(lobbyId)?.mode === 'RACE') return beginRace();
+        const { mode, state } = getLobby(lobbyId) ?? {};
+        if (type === 'rematch' && state !== 'COMPLETED') return;
+        if (mode === 'RACE') return beginRace();
+        cellEntries.clear();
+        lockedKeys.clear();
         const session = buildGameSession();
         updateLobby(lobbyId, (current) => ({
           ...current,
