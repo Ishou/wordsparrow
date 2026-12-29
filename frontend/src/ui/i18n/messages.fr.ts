@@ -1144,6 +1144,11 @@ export const fr = {
   'route.contribuerPairs.legend.bothGood': 'les deux bonnes',
 
   // Grids made from a player's own words (ADR-0132)
+  'authored.words': 'Tes mots',
+  'authored.words.edit': 'Changer {{word}}, « {{clue}} »',
+  'authored.words.edit.leftOut': 'Changer {{word}}, « {{clue}} », sans place',
+  'authored.words.remove': 'Enlever {{word}}',
+  'authored.words.leftOut': 'Sans place',
   'authored.making.first': 'Tes mots prennent leur place.',
   'authored.making.long': 'Encore quelques secondes.',
   'authored.received.title': '{{author}} t’a fait une grille',
