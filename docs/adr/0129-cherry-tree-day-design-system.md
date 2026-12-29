@@ -178,7 +178,7 @@ them and never writes its own.
 | `geste` | 120 ms | the answer to a finger or a pointer, a window going away |
 | `passage` | 220 ms | a sheet, a window or a page coming or going |
 | `eclosion` | 420 ms | a flower opens |
-| `fete` | 1.6 s | once, a finished grid |
+| `fete` | 1.6 s | once, a finished grid, or a touch on the sun or the moon |
 
 | Easing | For |
 |---|---|
@@ -221,6 +221,10 @@ them and never writes its own.
   before it flies in. The first home after today's grid is finished opens its
   flower, and the bird leaves it the place. Neither plays on the way back. The
   bird hops when it is touched.
+- The sun and the moon answer a touch too, once, on every page that shows them, in one
+  `fete`: the sun turns its rays, swells in the morning and bows in the evening; the moon
+  fills, dozes and rocks. They stand behind the page: a press on anything over them stays
+  its own, and nothing hints at them (29 December 2026).
 
 ### 6. The home page is the hub
 
