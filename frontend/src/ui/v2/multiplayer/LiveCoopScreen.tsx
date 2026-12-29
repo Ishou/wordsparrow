@@ -108,10 +108,6 @@ export function LiveCoopScreen({
   const { notice, say } = useNotice();
   // The verdict on a word goes to every player; only the one who wrote its last letter is told.
   const writes = useRef(new Map<string, boolean>());
-  const noteWrite = (key: string, mine: boolean) => {
-    writes.current.delete(key);
-    writes.current.set(key, mine);
-  };
   const isDesktop = useIsDesktop();
   const [view, setView] = useState<BoardView>({ whole: false, single: false, far: false });
 
@@ -168,7 +164,9 @@ export function LiveCoopScreen({
       boardRef.current?.wrote(row, col, letter);
       onCellChange(row, col, letter);
       if (!letter) return;
-      noteWrite(posKey(row, col), true);
+      const key = posKey(row, col);
+      writes.current.delete(key);
+      writes.current.set(key, true);
       noteLocalFill(row, col);
     },
     [onCellChange, noteLocalFill],
@@ -205,7 +203,9 @@ export function LiveCoopScreen({
     const unsubscribe = subscribeToRemoteCellUpdates((event) => {
       if (event.type === 'cellUpdated') {
         if (event.sessionId === sessionId) unconfirmedLocalWritesRef.current.delete(posKey(event.row, event.column));
-        noteWrite(posKey(event.row, event.column), event.sessionId === sessionId);
+        const key = posKey(event.row, event.column);
+        writes.current.delete(key);
+        writes.current.set(key, event.sessionId === sessionId);
         const before = getEntryAt(event.row, event.column);
         applyRemoteCellUpdate(event.row, event.column, event.letter);
         if (event.sessionId !== sessionId && event.letter && event.letter !== before) boardRef.current?.received(event.row, event.column);
