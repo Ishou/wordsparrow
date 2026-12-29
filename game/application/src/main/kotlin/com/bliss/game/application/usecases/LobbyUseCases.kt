@@ -16,6 +16,7 @@ import com.bliss.game.domain.Lobby
 import com.bliss.game.domain.LobbyCode
 import com.bliss.game.domain.LobbyId
 import com.bliss.game.domain.LobbyLifecycleState
+import com.bliss.game.domain.LobbyMode
 import com.bliss.game.domain.Player
 import com.bliss.game.domain.PlayerId
 import com.bliss.game.domain.Position
@@ -27,6 +28,7 @@ import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.time.Duration
 import java.time.Instant
+import java.util.UUID
 
 private fun GridConfig.toLabel(): String = "${width}x$height"
 
@@ -599,6 +601,7 @@ class UpdateCellUseCase(
         playerId: PlayerId,
         position: Position,
         letter: Letter?,
+        puzzleId: UUID? = null,
     ): UseCaseOutcome<Lobby> {
         // Step 1: write the cell entry; locked cells short-circuit. Completion is decided in step 3 once the winning word locks.
         var writtenAt: Instant? = null
@@ -606,9 +609,11 @@ class UpdateCellUseCase(
         var solved: Pair<Long, Map<Position, CellEntry>>? = null
         val updated =
             repo.mutate(lobbyId) { lobby ->
-                if (lobby.state != LobbyLifecycleState.IN_PROGRESS) return@mutate lobby
+                // A race keeps its letters in its private grids: see WriteRaceLetterUseCase.
+                if (lobby.mode == LobbyMode.RACE || lobby.state != LobbyLifecycleState.IN_PROGRESS) return@mutate lobby
                 if (!lobby.hasJoined(playerId)) return@mutate lobby
                 val session = lobby.game ?: return@mutate lobby
+                if (puzzleId != null && puzzleId != session.puzzle.id) return@mutate lobby
                 // Locked cells silently ignore writes — no event, no broadcast, no lastActivityAt
                 // bump (so peers' idle timers do not reset on attempts to overwrite a sage cell).
                 if (position in session.lockedPositions) return@mutate lobby
@@ -702,9 +707,9 @@ class UpdateCellUseCase(
         playerId: PlayerId,
     ): UseCaseOutcome<Lobby> =
         when {
-            lobby.state != LobbyLifecycleState.IN_PROGRESS -> failure(UseCaseError.InvalidState)
+            lobby.mode == LobbyMode.RACE || lobby.state != LobbyLifecycleState.IN_PROGRESS -> failure(UseCaseError.InvalidState)
             !lobby.hasJoined(playerId) -> failure(UseCaseError.PlayerNotInLobby)
-            // Otherwise the short-circuit was a locked-cell no-op: success with no events.
+            // Otherwise the cell is locked, or the letter was for another puzzle: success with no events.
             else -> success(lobby, emptyList())
         }
 }
