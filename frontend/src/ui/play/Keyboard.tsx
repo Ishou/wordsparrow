@@ -30,9 +30,8 @@ const keyRow = css({
   justifyContent: 'center',
   '& button': { flex: 'none', width: 'calc((100% - 45px) / 10)', minWidth: 0 },
 });
-// With a wide key at each end the last row fills the width, so its letters are a little wider too.
+// A wide place at each end, kept empty when there is no view to change: a letter never moves from one grid to another.
 const fullRow = css({ display: 'flex', gap: '5px', '& button': { flex: '1 1 0', minWidth: 0 }, '& > :is(:first-child, :last-child)': { flex: '1.65 1 0' } });
-const wideKey = css({ display: 'flex', width: 'calc((100% - 45px) / 10 * 1.6 + 5px)', '&& button': { width: '100%' } });
 
 export interface KeyboardProps {
   readonly onLetter: (letter: string) => void;
@@ -47,10 +46,10 @@ export function Keyboard({ onLetter, onBackspace, zoom }: KeyboardProps) {
       {KEY_ROWS.map((rowKeys, r) => {
         const last = r === KEY_ROWS.length - 1;
         return (
-          <div key={r} className={last && zoom ? fullRow : keyRow}>
-            {last && zoom ? <ZoomKey {...zoom} /> : null}
+          <div key={r} className={last ? fullRow : keyRow}>
+            {last ? zoom ? <ZoomKey {...zoom} /> : <span /> : null}
             {rowKeys.map((l) => <KeyboardKey key={l} type="letter" label={l} onPress={() => onLetter(l)} />)}
-            {last ? <span className={wideKey}><KeyboardKey type="backspace" onPress={onBackspace} /></span> : null}
+            {last ? <KeyboardKey type="backspace" onPress={onBackspace} /> : null}
           </div>
         );
       })}
