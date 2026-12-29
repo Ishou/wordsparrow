@@ -1,6 +1,7 @@
 import { css } from 'styled-system/css';
 import { t } from '@/ui/i18n';
 import { ChoiceTile, tiles } from '@/ui/page/ChoiceTile';
+import { cell, clue } from './gridDrawing';
 
 // Four squares + two landscape options, the same for a party and for a custom solo grid; the drawing gives the shape, not the exact cells.
 const GRID_SIZES = [
@@ -18,9 +19,8 @@ export interface GridSize {
 }
 
 const name = css({ fontFamily: 'wsDisplay', fontSize: '17px', fontWeight: 'semibold' });
-const cell = css({ fill: 'white', _dark: { fill: 'ws.text' } });
-const clue = css({ fill: '#4F6E5C', _dark: { fill: '#5E8FA0' }, '[aria-pressed=true] &': { fill: 'ws.action' } });
-const word = css({ '[aria-pressed=true] &': { fill: '#F0A3BB' } });
+// Said for the night too: without it, the order of the stylesheet decides between this and `cell`.
+const word = css({ '[aria-pressed=true] &': { fill: '#F0A3BB', _dark: { fill: '#F0A3BB' } } });
 const STEP = 8;
 
 function Drawing({ rows }: { readonly rows: readonly string[] }) {

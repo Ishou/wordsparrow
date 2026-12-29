@@ -256,6 +256,50 @@ describe('v2 SalonScreen', () => {
     expect(screen.queryByText(/Connexion à la partie/)).toBeNull();
   });
 
+  describe('choosing the game (ADR-0133)', () => {
+    const together: Lobby = { ...baseLobby, mode: 'TOGETHER' };
+    const race: Lobby = { ...baseLobby, mode: 'RACE' };
+
+    it('lets the host choose a race, before the code', async () => {
+      const { props } = await renderSalonReady({ lobby: together, onSetMode: vi.fn() });
+      const choice = screen.getByRole('group', { name: 'Le jeu' });
+      expect(choice.compareDocumentPosition(screen.getByRole('button', { name: /Afficher le code/ }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(screen.getByRole('button', { name: 'Ensemble une seule grille', pressed: true })).toBeTruthy();
+      const drawn = [...choice.querySelectorAll('button')].map((b) => b.querySelector('svg[viewBox]')!.getAttribute('viewBox'));
+      expect(drawn).toEqual(['0 0 70 70', '0 0 118 77']);
+      fireEvent.click(screen.getByRole('button', { name: 'Course chacun sa grille', pressed: false }));
+      expect(props.onSetMode).toHaveBeenCalledExactlyOnceWith('RACE');
+      expect(screen.getByRole('button', { name: 'Lancer la partie' })).toBeTruthy();
+    });
+
+    it('says « course » on the start button once chosen', async () => {
+      const { container } = await renderSalonReady({ lobby: race, onSetMode: vi.fn() });
+      expect(screen.getByRole('button', { name: /^Course/, pressed: true })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Lancer la course' })).toBeTruthy();
+      await expectAxeClean(container);
+    });
+
+    it('tells an invited player what is coming, without the choice', async () => {
+      const guest = { sessionId: guestId, currentPlayerId: guestPlayerId, onSetMode: vi.fn() };
+      const { unmount } = await renderSalonReady({ ...guest, lobby: race });
+      expect(screen.getByRole('heading', { name: 'Mésange va lancer la course' })).toBeTruthy();
+      expect(screen.getByText('Chacun sa grille, la même pour tous')).toBeTruthy();
+      expect(document.querySelector('svg[viewBox="0 0 118 77"]')).not.toBeNull();
+      expect(screen.queryByRole('group', { name: 'Le jeu' })).toBeNull();
+      unmount();
+      await renderSalonReady({ ...guest, lobby: { ...race, ownerSessionId: 'gone' as SessionId } });
+      expect(screen.getByRole('heading', { name: 'L’hôte va lancer la course' })).toBeTruthy();
+    });
+
+    it('offers nothing when the server knows no races', async () => {
+      const { unmount } = await renderSalonReady({ onSetMode: vi.fn() });
+      expect(screen.queryByText('Le jeu')).toBeNull();
+      unmount();
+      const guest = await renderSalonReady({ sessionId: guestId, currentPlayerId: guestPlayerId });
+      expect(guest.container.querySelector('svg[viewBox="0 0 70 70"]')).toBeNull();
+    });
+  });
+
   it('is axe-clean for the owner (ADR-0050)', async () => {
     const { container } = await renderSalonReady({ sessionId: ownerId });
     await expectAxeClean(container);

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowsClockwise, Copy, Eye, EyeSlash, PencilSimple, ShareNetwork } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import type { ConnectionState } from '@/application/game';
-import { MAX_PLAYERS, MAX_PSEUDONYM_LENGTH, seatOf, type Lobby, type PlayerId, type Pseudonym, type SessionId } from '@/domain/game';
+import { MAX_PLAYERS, MAX_PSEUDONYM_LENGTH, seatOf, type Lobby, type LobbyMode, type PlayerId, type Pseudonym, type SessionId } from '@/domain/game';
 import { focusable, sinks } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
 import { useCanNativeShare, type ShareInviteResult } from '@/ui/lib/shareInvite';
@@ -11,6 +11,7 @@ import { PlayerFace } from '@/ui/page/PlayerFace';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { cardTitle, plainCard } from '@/ui/player/SettingsRow';
 import { GridSizePicker } from '@/ui/v2/GridSizePicker';
+import { ModeDrawing, ModePicker } from './ModePicker';
 
 export interface SalonScreenProps {
   readonly lobby: Lobby;
@@ -23,6 +24,8 @@ export interface SalonScreenProps {
   readonly isRotating: boolean;
   readonly onRename: (pseudonym: Pseudonym) => void;
   readonly onSetGridConfig: (width: number, height: number) => void;
+  /** The choice of the game shows only when the server gives a mode and the page can change it. */
+  readonly onSetMode?: (mode: LobbyMode) => void;
   readonly onStart: () => void;
   readonly onRotateCode: () => void;
   // See ShareInviteResult (shareInvite.ts) for the gating rule.
@@ -43,6 +46,8 @@ const iconButton = css({ display: 'flex', alignItems: 'center', justifyContent: 
 const share = css({ bg: 'ws.modeMulti', color: 'white' });
 const copied = css({ margin: '10px 0 0', fontSize: '15px', fontWeight: 'bold', textAlign: 'center', _empty: { display: 'none' } });
 const waiting = css({ display: 'flex', alignItems: 'center', gap: '16px' });
+const grow = css({ flex: 1, minWidth: 0 });
+const waitingDrawing = css({ marginTop: '12px' });
 const waitingTitle = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '21px', fontWeight: 'semibold', lineHeight: '1.2', overflowWrap: 'anywhere' });
 const list = cx(plainCard, css({ listStyle: 'none', margin: 0, padding: '4px 18px', '& > :not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' } }));
 const row = css({ display: 'flex', alignItems: 'center', gap: '13px', minHeight: '64px', padding: '8px 0' });
@@ -71,6 +76,7 @@ export function SalonScreen({
   isRotating,
   onRename,
   onSetGridConfig,
+  onSetMode,
   onStart,
   onRotateCode,
   onCopyShareUrl,
@@ -78,6 +84,7 @@ export function SalonScreen({
   onClearPseudonymError,
 }: SalonScreenProps) {
   const isHost = lobby.ownerSessionId === sessionId;
+  const inRace = lobby.mode === 'RACE';
   const host = lobby.players.find((p) => p.sessionId === lobby.ownerSessionId);
   const free = MAX_PLAYERS - lobby.players.length;
   const me = lobby.players.find((p) => p.playerId === currentPlayerId);
@@ -156,12 +163,19 @@ export function SalonScreen({
   return (
     <SkyPage title={t('v2.multiplayer.salon.title')} backTo="/">
       <div className={page}>
+        {isHost && lobby.mode && onSetMode ? (
+          <section>
+            <h2 className={cardTitle}>{t('v2.multiplayer.mode.title')}</h2>
+            <div className={card}><ModePicker value={lobby.mode} onChange={onSetMode} /></div>
+          </section>
+        ) : null}
         {isHost ? invitation : (
           <section className={cx(card, waiting)}>
             <PlayerFace pseudonym={host?.pseudonym ?? ''} seat={host ? seatOf(lobby.players, host) : 0} size={56} />
-            <div>
-              <h2 className={waitingTitle}>{host ? t('v2.multiplayer.salon.hostStarts', { name: host.pseudonym }) : t('v2.multiplayer.salon.someHostStarts')}</h2>
-              <p className={detail}>{t('v2.multiplayer.salon.size', { width: lobby.gridConfig.width, height: lobby.gridConfig.height })}</p>
+            <div className={lobby.mode ? grow : undefined}>
+              <h2 className={waitingTitle}>{host ? t(inRace ? 'v2.multiplayer.salon.hostStartsRace' : 'v2.multiplayer.salon.hostStarts', { name: host.pseudonym }) : t(inRace ? 'v2.multiplayer.salon.someHostStartsRace' : 'v2.multiplayer.salon.someHostStarts')}</h2>
+              <p className={detail}>{inRace ? t('v2.multiplayer.mode.race.rule') : t('v2.multiplayer.salon.size', { width: lobby.gridConfig.width, height: lobby.gridConfig.height })}</p>
+              {lobby.mode ? <div className={waitingDrawing}><ModeDrawing mode={lobby.mode} onCard /></div> : null}
             </div>
           </section>
         )}
@@ -198,7 +212,7 @@ export function SalonScreen({
               <h2 className={cardTitle}>{t('v2.custom.size')}</h2>
               <div className={card}><GridSizePicker value={lobby.gridConfig} onChange={(size) => onSetGridConfig(size.width, size.height)} /></div>
             </section>
-            <button type="button" className={cx(button, primary)} onClick={onStart} disabled={isStarting} aria-busy={isStarting || undefined}>{isStarting ? t('lobby.waitingRoom.starting') : t('v2.multiplayer.salon.start')}</button>
+            <button type="button" className={cx(button, primary)} onClick={onStart} disabled={isStarting} aria-busy={isStarting || undefined}>{isStarting ? t('lobby.waitingRoom.starting') : t(inRace ? 'v2.multiplayer.salon.startRace' : 'v2.multiplayer.salon.start')}</button>
           </>
         ) : invitation}
 
