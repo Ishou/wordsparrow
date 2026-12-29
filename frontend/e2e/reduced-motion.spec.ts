@@ -4,7 +4,11 @@ import { answerWith, GUEST } from './lib/api';
 import { settled } from './lib/play';
 
 const toggle = (page: Page) => page.getByRole('switch', { name: 'Réduire les animations' });
-const passage = (page: Page) => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--durations-passage').trim());
+/** In milliseconds: the built site writes 220ms as .22s. */
+const passage = (page: Page) => page.evaluate(() => {
+  const value = getComputedStyle(document.documentElement).getPropertyValue('--durations-passage').trim();
+  return Math.round(parseFloat(value) * (value.endsWith('ms') ? 1 : 1000));
+});
 
 /** How everything on the page may move, whether it does or not. */
 const moves = (page: Page) => page.evaluate(() => [...document.querySelectorAll('body *')].flatMap((element) =>
@@ -18,10 +22,10 @@ test('the choice of the player applies at once, and before the next page is draw
   await page.addInitScript(() => addEventListener('animationstart', ({ animationName }) => { if (animationName === 'wsBirdIn') document.title = 'the bird flew in'; }, true));
   await page.goto('/reglages');
   await settled(page);
-  expect(await passage(page)).toBe('220ms');
+  expect(await passage(page)).toBe(220);
   await page.getByText('Réduire les animations').click();
   await expect(toggle(page)).toBeChecked();
-  expect(await passage(page)).toMatch(/^(1ms|\.001s)$/);
+  expect(await passage(page)).toBe(1);
 
   await page.goto('/');
   await settled(page);
@@ -32,7 +36,7 @@ test('the choice of the player applies at once, and before the next page is draw
   await settled(page);
   await page.getByText('Réduire les animations').click();
   await expect(toggle(page)).not.toBeChecked();
-  expect(await passage(page)).toBe('220ms');
+  expect(await passage(page)).toBe(220);
 });
 
 test('a player can have the animations back on a device that asks for less', async ({ page }) => {
@@ -48,12 +52,12 @@ test('a player can have the animations back on a device that asks for less', asy
 
   await page.getByText('Réduire les animations').click();
   await expect(toggle(page)).not.toBeChecked();
-  expect(await passage(page)).toBe('220ms');
+  expect(await passage(page)).toBe(220);
   await page.goto('/');
   expect(await page.evaluate(() => document.documentElement.dataset.motion)).toBe('full');
   // Today's flourish is decided before the app starts.
   expect(await page.evaluate(() => localStorage.getItem('wordsparrow.arrival'))).not.toBeNull();
-  expect(await passage(page)).toBe('220ms');
+  expect(await passage(page)).toBe(220);
 });
 
 for (const path of ['/', '/grilles', '/play']) {
