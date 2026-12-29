@@ -136,9 +136,10 @@ Consumers that already use a deliver group (`game`, `grid`) keep it.
 | Durable name | Subject | Owner |
 | --- | --- | --- |
 | `billing-api-user-deleted` | `wordsparrow.user.deleted` | billing-api |
+| `identity-api-subscription-changed` | `wordsparrow.user.subscription-changed` | identity-api |
 
 ### Consequences
 - A rolling update pauses consumption for at most 30 seconds; events wait in the
   stream.
-- Consumers provisioned by a Job (`identity`, `survey`) move to this shape
-  without renaming their durable.
+- A consumer provisioned by a Job (`survey`) moves to this shape without renaming
+  its durable.
