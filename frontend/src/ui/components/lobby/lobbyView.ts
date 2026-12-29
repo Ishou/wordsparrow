@@ -63,6 +63,11 @@ export function standingOf(race: Race | undefined, playerId: PlayerId): RaceStan
   return race?.standings.find((standing) => standing.playerId === playerId);
 }
 
+/** Where the game is for this player: a race goes on, once won, for one who has not finished. */
+export function ownState({ state, game }: Lobby, playerId: PlayerId): LobbyLifecycleState {
+  return state === 'COMPLETED' && standingOf(game?.race, playerId)?.rank === null ? 'IN_PROGRESS' : state;
+}
+
 /** In a race, the time is this player's own, found again after a reload; null while they have not finished. */
 export function withOwnTime(view: LobbyView, playerId: PlayerId): LobbyView {
   const { game } = view.lobby;

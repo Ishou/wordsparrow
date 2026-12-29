@@ -18,7 +18,7 @@ import type {
 } from '@/domain/game';
 import type { ToastOptions } from '@/ui/components/primitives';
 import { t } from '@/ui/i18n';
-import { type LobbyView, deriveDurationMs, reduceLobby, withOwnTime } from './lobbyView';
+import { type LobbyView, deriveDurationMs, ownState, reduceLobby, withOwnTime } from './lobbyView';
 import { presenceEvents } from './presenceEvents';
 import {
   type MultiAnnounceContext,
@@ -220,7 +220,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
   // One toast per LOST transition (ADR-0050 one-shot rule) — the retry loop's reconnecting/connecting churn stays silent.
   const connectionLostRef = useRef(false);
   const inGridRef = useRef(false);
-  inGridRef.current = view.lobby.state === 'IN_PROGRESS';
+  inGridRef.current = ownState(view.lobby, currentPlayerId) === 'IN_PROGRESS';
   // Terminal server verdict received — the teardown disconnect must not re-trigger the lost-toast.
   const terminalRef = useRef(false);
   // The good news comes where the bad one was.
@@ -436,13 +436,13 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
     const pseudonymBySessionId = new Map(
       lobby.players.map((p) => [p.sessionId, p.pseudonym] as const),
     );
-    const ctx: MultiAnnounceContext = { localSessionId: sessionId, pseudonymBySessionId };
+    const ctx: MultiAnnounceContext = { localSessionId: sessionId, inRace, pseudonymBySessionId };
     const unsubscribe = gameClient.subscribe((event) => {
       const text = multiAnnouncementFor(event, ctx);
       if (text != null) announce(text);
     });
     return unsubscribe;
-  }, [gameClient, sessionId, lobby.players, announce]);
+  }, [gameClient, sessionId, inRace, lobby.players, announce]);
 
   // Unlike a letter, a button's request is not kept for later: without a connection it fails, and that is said at once.
   const ask = useCallback((send: () => void): boolean => {

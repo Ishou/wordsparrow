@@ -492,6 +492,7 @@ export const fr = {
   'v2.multiplayer.race.sr.startsIn_one': 'La course part dans {{count}} seconde',
   'v2.multiplayer.race.sr.startsIn_other': 'La course part dans {{count}} secondes',
   'v2.multiplayer.race.sr.go': 'C’est parti',
+  'v2.multiplayer.race.wonGoOn': '{{name}} a gagné. Tu peux finir ta grille.',
   'v2.abonnement.tier.complet': 'Accès complet',
   'v2.abonnement.tier.gratuit': 'Gratuit',
   'v2.abonnement.tier.gratuitTous': 'Gratuit, pour tout le monde',

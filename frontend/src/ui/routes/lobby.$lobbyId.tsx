@@ -4,14 +4,14 @@ import { createRoute, useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LobbyClientError } from '@/application/game';
 import { forgetExpectedGame, rememberSharedGame } from '@/application/session/HomeMemory';
-import { MAX_PLAYERS, type Lobby, type LobbyId, type PlayerId, type Pseudonym } from '@/domain/game';
+import { MAX_PLAYERS, type Instant, type Lobby, type LobbyId, type PlayerId, type Pseudonym } from '@/domain/game';
 import { useGoBack } from '@/ui/lib/useBackNavigation';
 import { createLoaderRetryPolicy } from '@/ui/lib/loaderRetryPolicy';
 import { NoticePage } from '@/ui/page/NoticePage';
 import { LoaderRetry } from '@/ui/v2/LoaderRetry';
 import { useOptionalAuth } from '@/ui/components/auth';
 import { useLobbyConnection } from '@/ui/components/lobby/useLobbyConnection';
-import { withLocalPlayer } from '@/ui/components/lobby/lobbyView';
+import { ownState, withLocalPlayer } from '@/ui/components/lobby/lobbyView';
 import { useCountdownTicker } from '@/ui/components/grid';
 import { HostSignInSheet } from '@/ui/home/HostSignInSheet';
 import { useToast } from '@/ui/components/primitives';
@@ -20,9 +20,11 @@ import { playingWith } from '@/ui/grids/gamesModel';
 import { PlayWaiting } from '@/ui/play/PlayWaiting';
 import { SalonScreen } from '@/ui/v2/multiplayer/SalonScreen';
 import { loadClueFont } from '@/ui/components/grid/loadClueFont';
-import { LiveCoopScreen } from '@/ui/v2/multiplayer/LiveCoopScreen';
+import { LiveCoopScreen, type GridLeft } from '@/ui/v2/multiplayer/LiveCoopScreen';
 import { useGroupGridAnalytics } from '@/ui/v2/multiplayer/useGroupGridAnalytics';
 import { useCoopWinCue } from '@/ui/v2/multiplayer/useCoopWinCue';
+import { RaceResults } from '@/ui/v2/multiplayer/RaceResults';
+import { RaceStart, useRaceStart } from '@/ui/v2/multiplayer/RaceStart';
 import { ResultatsScreen } from '@/ui/v2/multiplayer/ResultatsScreen';
 import { noindexHead } from '@/ui/seo';
 import { t } from '@/ui/i18n';
@@ -30,6 +32,9 @@ import { Route as AppLayoutRoute } from './app-layout';
 
 // ADR-0113: the server auto-restarts a completed co-op game after this delay; the win-screen countdown mirrors it cosmetically.
 const REMATCH_AUTO_START_SECONDS = 10;
+
+// Before the first `raceState`, which is there long before zero.
+const NOBODY_YET = [] as const;
 
 function V2LobbyIntrouvable() {
   const navigate = useNavigate();
@@ -119,6 +124,19 @@ function V2LobbyPage() {
   });
 
   const lobby = view.lobby;
+  const { game } = lobby;
+  const inRace = lobby.mode === 'RACE';
+  const state = ownState(lobby, currentPlayerId);
+  const secondsToStart = useRaceStart(inRace && state === 'IN_PROGRESS' && game ? Date.parse(game.startedAt) + (view.clockOffsetMs ?? 0) : null);
+  const raceWon = inRace && lobby.state === 'COMPLETED';
+  const [racedBefore, setRacedBefore] = useState(false);
+  useEffect(() => {
+    if (raceWon) setRacedBefore(true);
+  }, [raceWon]);
+  // The letters written since the last snapshot are known to the grid alone, which goes away while the result shows.
+  const [gridLeft, setGridLeft] = useState<GridLeft & { readonly startedAt: Instant; readonly snapshot: typeof initialEntries; readonly atResults: boolean } | null>(null);
+  const left = gridLeft?.startedAt === game?.startedAt ? gridLeft : null;
+  const ownEntries = left?.snapshot === initialEntries ? left.entries : initialEntries;
 
   // An authed user's real seat carries their account name (server-verified), so the synthesized fallback must too — otherwise a reconnect snapshot gap flashes the local guest pseudonym (ADR-0066 (d) amendment).
   const localPseudonym =
@@ -137,9 +155,9 @@ function V2LobbyPage() {
   }, [guestPlays, homeMemory]);
 
   // Coop win cue on the live IN_PROGRESS→COMPLETED transition (the screen unmounts into Résultats).
-  useCoopWinCue(lobby.state, ctx.soundPlayer);
+  useCoopWinCue(state, ctx.soundPlayer);
 
-  const countLetter = useGroupGridAnalytics({ analytics: ctx.analytics, lobby, durationMs: view.durationMs, sessionId, playerId: currentPlayerId });
+  const countLetter = useGroupGridAnalytics({ analytics: ctx.analytics, lobby: { ...lobby, state }, durationMs: view.durationMs, sessionId, playerId: currentPlayerId });
   const { cellUpdate } = actions;
   const handleCellChange = useCallback(
     (row: number, column: number, letter: string | null) => {
@@ -203,9 +221,9 @@ function V2LobbyPage() {
   }
 
   const others = rosterPlayers.filter((p) => p.playerId !== currentPlayerId).map((p) => p.pseudonym);
-  const title = lobby.state === 'IN_PROGRESS' ? playingWith(others) : lobby.state === 'WAITING' ? t('v2.multiplayer.salon.title') : undefined;
+  const title = inRace && state !== 'WAITING' ? t('v2.multiplayer.race.title') : state === 'IN_PROGRESS' ? playingWith(others) : lobby.state === 'WAITING' ? t('v2.multiplayer.salon.title') : undefined;
   if (!joinConfirmed || joinDenied != null) {
-    return <PlayWaiting text={t('route.lobby.placeholder.connecting')} title={title} />;
+    return <PlayWaiting text={t('route.lobby.placeholder.connecting')} title={title} titleAlone={inRace} />;
   }
 
   if (lobby.state === 'WAITING') {
@@ -229,19 +247,28 @@ function V2LobbyPage() {
     );
   }
 
-  if (lobby.state === 'IN_PROGRESS' && lobby.game && gridPuzzle) {
+  if (secondsToStart > 0) {
+    return <RaceStart seconds={secondsToStart} again={racedBefore} players={rosterPlayers} currentPlayerId={currentPlayerId} />;
+  }
+
+  if (state === 'IN_PROGRESS' && game && gridPuzzle && !left?.atResults) {
     return (
       <>
         <LiveCoopScreen
+          key={gridPuzzle.id}
+          standings={inRace ? (game.race?.standings ?? NOBODY_YET) : undefined}
+          clockAheadMs={inRace ? view.clockOffsetMs : undefined}
+          onResults={(grid) => setGridLeft({ ...grid, startedAt: game.startedAt, snapshot: initialEntries, atResults: true })}
+          resumeAt={left?.at}
           puzzle={gridPuzzle}
-          startedAt={lobby.game.startedAt}
+          startedAt={game.startedAt}
           isCompleted={false}
           sessionId={sessionId}
           currentPlayerId={currentPlayerId}
           players={rosterPlayers}
           playersBySessionId={playersBySessionId}
-          initialEntries={initialEntries}
-          lockedPositions={lobby.game.lockedPositions ?? []}
+          initialEntries={ownEntries}
+          lockedPositions={game.lockedPositions ?? []}
           onCellChange={handleCellChange}
           onLocalFocusChange={actions.cellFocus}
           subscribeToRemoteCellUpdates={actions.subscribeToRemoteCellUpdates}
@@ -262,8 +289,28 @@ function V2LobbyPage() {
     );
   }
 
+  if (raceWon && game?.race) {
+    return (
+      <RaceResults
+        race={game.race}
+        startedAt={game.startedAt}
+        players={rosterPlayers}
+        currentPlayerId={currentPlayerId}
+        isHost={isHost}
+        puzzle={gridPuzzle}
+        entries={ownEntries}
+        lockedPositions={game.lockedPositions ?? []}
+        clockOffsetMs={view.clockOffsetMs}
+        onFinish={() => { if (left) setGridLeft({ ...left, atResults: false }); }}
+        onRematch={actions.rematch}
+        onReturnToSalon={actions.returnToSalon}
+        onHome={handleLeave}
+      />
+    );
+  }
+
   // COMPLETED co-op finish — the frozen grid is left behind; Résultats is the destination.
-  if (lobby.state === 'COMPLETED') {
+  if (lobby.state === 'COMPLETED' && !inRace) {
     return (
       <ResultatsScreen
         durationMs={view.durationMs}

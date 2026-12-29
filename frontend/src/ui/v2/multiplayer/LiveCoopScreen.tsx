@@ -4,14 +4,14 @@ import { touchRoom } from '@/design-system/touchRoom';
 import type { Position, Puzzle } from '@/domain';
 import type { GameEvent, Unsubscribe } from '@/application/game';
 import { tallyValidatedLetters } from '@/application/game';
-import { seatOf, type Player, type PlayerId, type SessionId } from '@/domain/game';
+import { seatOf, type Player, type PlayerId, type RaceStanding, type SessionId } from '@/domain/game';
 import type { SoundPlayer } from '@/application/session/SoundPlayer';
 import type { SoundStore } from '@/application/session/SoundStore';
 import type { Vibration } from '@/application/session/Vibration';
 import type { SkipFilledStore } from '@/application/session/SkipFilledStore';
 import type { SurveyClient } from '@/application/survey';
 import { t } from '@/ui/i18n';
-import { useGridNavigation } from '@/ui/components/grid/useGridNavigation';
+import { useGridNavigation, type GridNavigation } from '@/ui/components/grid/useGridNavigation';
 import { orderClues } from '@/ui/components/grid/orderClues';
 import { posKey } from '@/ui/components/grid/playLayout';
 import { PuzzleBoard, type PuzzleBoardHandle } from '@/ui/components/grid/PuzzleBoard';
@@ -32,10 +32,14 @@ import { useCoopValidating } from './useCoopValidating';
 import { CoopPresenceLayer } from './CoopPresenceLayer';
 import { LiveTimer } from './LiveTimer';
 import { PlayerStrip } from './PlayerStrip';
+import { racersOf } from './raceModel';
+import { RaceLanes, RaceTrack } from './RaceTrack';
 import { useIsDesktop } from '@/ui/lib/useIsDesktop';
 
 // ADR-0072 v2 co-op IN_PROGRESS screen: shared grid + presence + timer + roster, wired like prod InGameView.
 
+// Two sentences to read, and a button that has just appeared.
+const WIN_READ_MS = 4000;
 const GUTTER = '14px';
 // ADR-0098 §6: claim affordance for an ownerless game, non-invasive banner.
 const claimBanner = css({ '@media (pointer: coarse)': { pointerEvents: 'none' }, position: 'absolute', top: '64px', left: 0, right: 0, zIndex: 5, display: 'flex', justifyContent: 'center', paddingInline: GUTTER, lg: { top: '14px' } });
@@ -44,9 +48,20 @@ const claimBtn = cx(touchRoom, css({ '--under': '12px', pointerEvents: 'auto', d
 // On a computer the arrows and shadows of the last cells need a little room past the page's margin.
 const viewportFill = css({ flex: '1', minHeight: 0, minWidth: 0, '@media (pointer: fine) and (max-width: 1023.98px)': { minHeight: '188px' }, '@media (min-width: 1024px) and (pointer: fine)': { marginInline: '-8px' } });
 
+/** The grid of a player who goes to see the result of a race, and where they were in it. */
+export interface GridLeft {
+  readonly entries: ReadonlyArray<{ readonly row: number; readonly column: number; readonly letter: string }>;
+  readonly at: GridNavigation['localCursor'];
+}
+
 export interface LiveCoopScreenProps {
   readonly puzzle: Puzzle;
   readonly startedAt: string;
+  /** In a race, where everybody is: the grid is then this player's alone (ADR-0133). */
+  readonly standings?: readonly RaceStanding[];
+  readonly clockAheadMs?: number;
+  readonly onResults?: (grid: GridLeft) => void;
+  readonly resumeAt?: GridLeft['at'];
   // Authoritative duration once COMPLETED; freezes the timer and lights the grid.
   readonly frozenAtMs?: number;
   readonly isCompleted: boolean;
@@ -80,6 +95,10 @@ export interface LiveCoopScreenProps {
 export function LiveCoopScreen({
   puzzle,
   startedAt,
+  standings,
+  clockAheadMs,
+  onResults,
+  resumeAt,
   frozenAtMs,
   isCompleted,
   sessionId,
@@ -108,6 +127,14 @@ export function LiveCoopScreen({
   // The verdict on a word goes to every player; only the one who wrote its last letter is told.
   const writes = useRef(new Map<string, boolean>());
   const isDesktop = useIsDesktop();
+  const inRace = standings !== undefined;
+  const winner = standings?.find((s) => s.rank === 1);
+  // Opened again once the race is won, the grid does not tell it a second time.
+  const knownWinner = useRef(winner?.playerId);
+  useEffect(() => {
+    if (winner && !knownWinner.current) say(t('v2.multiplayer.race.wonGoOn', { name: winner.pseudonym }), WIN_READ_MS);
+    knownWinner.current = winner?.playerId;
+  }, [winner, say]);
   const [view, setView] = useState<BoardView>({ whole: false, single: false, far: false });
 
   const entryAt = useMemo(() => {
@@ -133,12 +160,14 @@ export function LiveCoopScreen({
   const seatAt = useMemo<ReadonlyMap<string, number>>(() => {
     const seats = new Map(players.map((p) => [p.playerId, seatOf(players, p)]));
     const m = new Map<string, number>();
+    // All mine in a race: they stay green, as alone.
+    if (inRace) return m;
     for (const cell of lockedPositions) {
       const seat = seats.get(cell.lockedBy);
       if (seat !== undefined) m.set(posKey(cell.row, cell.column), seat);
     }
     return m;
-  }, [lockedPositions, players]);
+  }, [inRace, lockedPositions, players]);
 
   const ownLocks = useMemo<ReadonlySet<string>>(
     () => new Set(lockedPositions.filter((p) => p.lockedBy === currentPlayerId).map((p) => posKey(p.row, p.column))),
@@ -297,21 +326,32 @@ export function LiveCoopScreen({
   }, [isOwnerless, announcer]);
 
   const orderedClues = useMemo(() => orderClues(puzzle), [puzzle]);
-  const { clue: displayClue, stepClue } = useClueOnShow(nav, orderedClues, { entryAt, validatedPositions });
+  const { clue: displayClue, stepClue } = useClueOnShow(nav, orderedClues, { entryAt, validatedPositions, resumeAt });
   const card = displayClue ? clueCard(displayClue, nav, () => stepClue(-1), () => stepClue(1), seatAt) : undefined;
+
+  const racers = standings && racersOf(standings, currentPlayerId);
+  const won = racers?.some(({ rank }) => rank !== null) ?? false;
+  const leaveForResults = () => onResults?.({
+    entries: puzzle.cells.flatMap(({ kind, position: { row, col } }) => {
+      const letter = kind === 'letter' ? nav.getEntryAt(row, col) : '';
+      return letter ? [{ row, column: col, letter }] : [];
+    }),
+    at: nav.localCursor,
+  });
 
   return (
     <PlayLayout
-      title={playingWith(players.filter((p) => p.playerId !== currentPlayerId).map((p) => p.pseudonym))}
-      progress={percent(validatedPositions.size, letterCount)}
-      time={<LiveTimer startedAt={startedAt} frozenAtMs={frozenAtMs} />}
+      title={racers ? t('v2.multiplayer.race.title') : playingWith(players.filter((p) => p.playerId !== currentPlayerId).map((p) => p.pseudonym))}
+      progress={racers ? undefined : percent(validatedPositions.size, letterCount)}
+      onResults={won && onResults ? leaveForResults : undefined}
+      time={<LiveTimer startedAt={startedAt} aheadMs={clockAheadMs} frozenAtMs={frozenAtMs} />}
       onBack={onLeave}
       onInvite={onInvite}
       soundStore={soundStore}
       report={{ client: surveyClient, surface: 'multiplayer', puzzleId: puzzle.id }}
       clue={card && { ...card, foundBy: foundBy(card, players, currentPlayerId) }}
       zoom={view.single ? undefined : { whole: view.whole, onToggle: () => boardRef.current?.toggleZoom() }}
-      players={
+      players={racers ? (isDesktop ? <RaceLanes racers={racers} startedAt={startedAt} /> : <RaceTrack racers={racers} won={won} />) : (
         <PlayerStrip
           players={players}
           currentPlayerId={currentPlayerId}
@@ -320,7 +360,7 @@ export function LiveCoopScreen({
           disconnectingSessionIds={disconnectingSessionIds}
           scoresByPlayerId={scoresByPlayerId}
         />
-      }
+      )}
       messages={connectionNotice && !isCompleted ? <p className={messageInfo} data-testid="connection-notice">{t(connectionNotice === 'lost' ? 'play.connection.lost' : 'lobby.toast.reconnected')}</p> : null}
       notice={notice}
       keys={isCompleted ? undefined : { onLetter: nav.enterLetter, onBackspace: () => nav.eraseLetter() }}
@@ -355,14 +395,14 @@ export function LiveCoopScreen({
           clueKey={displayClue?.key}
           edgeFade
           ownLocks={ownLocks}
-          overlay={
+          overlay={inRace ? null : (
             <CoopPresenceLayer
               subscribeToRemotePresence={subscribeToRemotePresence}
               currentSessionId={sessionId}
               playersBySessionId={playersBySessionId}
               validatedPositions={validatedPositions}
             />
-          }
+          )}
         />
       }
     />
