@@ -97,10 +97,7 @@ ingress-nginx:
       enabled: true
       default: true
     ingressClass: nginx
-    # Real client IP comes from the TCP source — hostNetwork=true means
-    # no proxy translates it; no need to trust X-Forwarded-* headers
-    # (ingress-nginx default is use-forwarded-headers=false, which is
-    # the safe posture when nothing in front terminates TLS for us).
+    # hostNetwork=true: the TCP source is the client for direct hosts; values-prod.yaml covers the Cloudflare-proxied ones.
     config:
       # Gzip every backend API JSON response (all services egress here); the frontend is already br-compressed by Cloudflare.
       use-gzip: "true"

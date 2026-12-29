@@ -535,6 +535,30 @@ The workflow omits `publish-status-address` on purpose: the per-Ingress
 mechanism, so the install-time belt-and-braces `--set` is not re-applied on
 every upgrade.
 
+A change to `ingress-nginx.controller.config` only reloads nginx: no pod
+restart, HTTP requests finish, and open WebSockets close within 4 minutes
+(`worker-shutdown-timeout`), after which the game client reconnects. A change
+to the controller's pod spec restarts the ingress and drops every host for
+5–10 s.
+
+**Checking the per-visitor limits** (ADR-0089). The first burst goes straight
+to the origin with a different forged address each time; the limits must still
+see one client, so part of the answers are `503`:
+
+```sh
+seq 150 | xargs -P 50 -I{} curl -s -o /dev/null -w '%{http_code}\n' \
+  --resolve api.wordsparrow.io:443:116.202.180.82 \
+  -H 'CF-Connecting-IP: 198.51.100.{}' https://api.wordsparrow.io/v1/health | sort | uniq -c
+```
+
+Then run it again through Cloudflare (without `--resolve` and `-H`) while a
+phone on mobile data reloads `https://api.wordsparrow.io/v1/health`: the
+burst gets `503`s, the phone only `200`s.
+
+`cloudflare-ranges.yml` fails every Monday when Cloudflare changes its
+addresses. Update `proxy-real-ip-cidr` in `infra/platform/values-prod.yaml` and
+dispatch `deploy-platform`.
+
 ### Matomo (`deploy-matomo` workflow)
 
 Changes to `infra/matomo/**` deploy on merge. What the image does and does
