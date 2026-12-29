@@ -60,6 +60,7 @@ fun Lobby.toResponseDto(
         // empty when state is WAITING/COMPLETED"), except for a race: it goes on after the win.
         game = game?.toDto(if (state == LobbyLifecycleState.IN_PROGRESS || race != null) presence else emptyMap(), race),
         ownerless = isOwnerless(),
+        mode = mode.name,
         code = code.value,
     )
 

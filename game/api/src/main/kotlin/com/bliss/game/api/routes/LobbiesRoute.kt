@@ -8,6 +8,7 @@
 // `routing { }` block — the additions are independent lines and merge cleanly.
 package com.bliss.game.api.routes
 
+import com.bliss.game.api.LobbyRooms
 import com.bliss.game.api.SessionManager
 import com.bliss.game.api.auth.CookieNames
 import com.bliss.game.api.dto.CreateLobbyRequestDto
@@ -23,8 +24,10 @@ import com.bliss.game.application.usecases.LeaveMembershipUseCase
 import com.bliss.game.application.usecases.RelinquishOwnershipByUserUseCase
 import com.bliss.game.application.usecases.UseCaseError
 import com.bliss.game.application.usecases.UseCaseOutcome
+import com.bliss.game.domain.Lobby
 import com.bliss.game.domain.LobbyCode
 import com.bliss.game.domain.LobbyId
+import com.bliss.game.domain.RaceEvent
 import com.bliss.game.domain.SessionId
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -71,7 +74,10 @@ fun Route.lobbies(
     sessionManager: SessionManager,
     cookieVerifier: CookieVerifier,
     coordinator: LobbyWriteCoordinator,
+    rooms: LobbyRooms,
 ) {
+    suspend fun Lobby.shown() = toResponseDto(sessionManager.getPresence(id), rooms.race(id))
+
     route("/v1/lobbies") {
         post {
             val request =
@@ -140,7 +146,7 @@ fun Route.lobbies(
                         "Reprendre une partie nécessite une connexion.",
                     )
 
-            val outcome: UseCaseOutcome<com.bliss.game.domain.Lobby>? =
+            val outcome: UseCaseOutcome<Lobby>? =
                 coordinator.withUserLock(whoAmI.userId) { _ ->
                     val fresh = cookieVerifier.verifyFresh(rawCookie)
                     if (fresh == null || fresh.userId != whoAmI.userId) {
@@ -206,7 +212,8 @@ fun Route.lobbies(
                             newOwnerUserId = lobby.ownerUserId?.value,
                         ),
                     )
-                    call.respond(HttpStatusCode.OK, lobby.toResponseDto(sessionManager.getPresence(lobbyId)))
+                    rooms.changed(lobbyId)
+                    call.respond(HttpStatusCode.OK, lobby.shown())
                 }
             }
         }
@@ -235,7 +242,7 @@ fun Route.lobbies(
                     )
 
             // Authorize on the sticky owner_user_id (ADR-0098 §2): the home-screen caller does not hold the live owner seat.
-            val outcome: UseCaseOutcome<com.bliss.game.domain.Lobby>? =
+            val outcome: UseCaseOutcome<Lobby>? =
                 coordinator.withUserLock(whoAmI.userId) { _ ->
                     val fresh = cookieVerifier.verifyFresh(rawCookie)
                     if (fresh == null || fresh.userId != whoAmI.userId) {
@@ -274,7 +281,8 @@ fun Route.lobbies(
                     val lobby = outcome.result.value
                     // Tell peers the game is now ownerless so their claim affordance appears (ADR-0098 §2/§6); mirrors the WS Quitter path.
                     sessionManager.broadcast(lobbyId, ServerToClientFrame.OwnershipChanged(lobbyId.value, null, null))
-                    call.respond(HttpStatusCode.OK, lobby.toResponseDto(sessionManager.getPresence(lobbyId)))
+                    rooms.changed(lobbyId)
+                    call.respond(HttpStatusCode.OK, lobby.shown())
                 }
             }
         }
@@ -345,6 +353,7 @@ fun Route.lobbies(
                     if (outcome.result.value.relinquishedOwnership) {
                         sessionManager.broadcast(lobbyId, ServerToClientFrame.OwnershipChanged(lobbyId.value, null, null))
                     }
+                    rooms.changed(lobbyId, RaceEvent.DEPARTURE)
                     call.respond(HttpStatusCode.NoContent)
                 }
             }
@@ -375,7 +384,7 @@ fun Route.lobbies(
             // Mirror the WebSocket snapshot: REST `GET` rehydrating a refreshing
             // client carries the same ephemeral cursor map so the UI can render
             // peer cursors before the WS handshake completes.
-            call.respond(HttpStatusCode.OK, lobby.toResponseDto(sessionManager.getPresence(lobbyId)))
+            call.respond(HttpStatusCode.OK, lobby.shown())
         }
 
         // Lookup-by-code path. Routed under the same `/v1/lobbies` prefix so
@@ -406,7 +415,7 @@ fun Route.lobbies(
                     "Aucun salon pour le code '${code.value}'.",
                 )
             }
-            call.respond(HttpStatusCode.OK, lobby.toResponseDto(sessionManager.getPresence(lobby.id)))
+            call.respond(HttpStatusCode.OK, lobby.shown())
         }
     }
 }

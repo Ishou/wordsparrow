@@ -1,5 +1,6 @@
 package com.bliss.game.api.routes
 
+import com.bliss.game.api.LobbyRooms
 import com.bliss.game.api.auth.CookieNames
 import com.bliss.game.application.auth.CookieVerifier
 import com.bliss.game.application.lobby.LobbyWriteCoordinator
@@ -30,6 +31,7 @@ fun Route.lobbyRebind(
     lobbies: LobbyRepository,
     coordinator: LobbyWriteCoordinator,
     secrets: SessionSecrets,
+    rooms: LobbyRooms,
 ) {
     post("/v1/lobbies/players/rebind") {
         val rawCookie = call.request.cookies[CookieNames.SESSION]
@@ -40,11 +42,11 @@ fun Route.lobbyRebind(
         val req = call.receive<RebindRequest>()
         val anonSessionId = SessionId(req.anonSessionId)
         if (!secrets.accepts(anonSessionId, call.sessionSecret())) return@post call.respondSessionSecretMismatch()
-        val ok =
+        val touched =
             coordinator.withUserLock(cached.userId) { conn ->
                 val fresh = verifier.verifyFresh(rawCookie)
                 if (fresh == null || fresh.userId != cached.userId) {
-                    false
+                    null
                 } else {
                     lobbies.rebindAnonSeats(
                         conn = conn,
@@ -52,12 +54,12 @@ fun Route.lobbyRebind(
                         userId = fresh.userId,
                         newPseudonym = fresh.displayName,
                     )
-                    true
                 }
             }
-        if (!ok) {
+        if (touched == null) {
             return@post call.respond(HttpStatusCode.Unauthorized)
         }
+        touched.forEach { rooms.changed(it) }
         call.respond(HttpStatusCode.NoContent)
     }
 
@@ -69,23 +71,23 @@ fun Route.lobbyRebind(
         }
         val req = call.receive<UnbindRequest>()
         val anonPseudonym = Pseudonym.of(req.anonPseudonym)
-        val ok =
+        val touched =
             coordinator.withUserLock(cached.userId) { conn ->
                 val fresh = verifier.verifyFresh(rawCookie)
                 if (fresh == null || fresh.userId != cached.userId) {
-                    false
+                    null
                 } else {
                     lobbies.unbindUserSeats(
                         conn = conn,
                         userId = fresh.userId,
                         anonPseudonym = anonPseudonym,
                     )
-                    true
                 }
             }
-        if (!ok) {
+        if (touched == null) {
             return@post call.respond(HttpStatusCode.Unauthorized)
         }
+        touched.forEach { rooms.changed(it) }
         call.respond(HttpStatusCode.NoContent)
     }
 }

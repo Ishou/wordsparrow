@@ -329,6 +329,9 @@ class SessionManager(
 
     fun isRace(lobbyId: LobbyId): Boolean = lobbyId in races
 
+    /** The lobbies in race mode with at least one connection. */
+    fun raceLobbies(): Set<LobbyId> = races.toSet()
+
     fun connectedCount(lobbyId: LobbyId): Int = connections[lobbyId]?.size ?: 0
 
     /**

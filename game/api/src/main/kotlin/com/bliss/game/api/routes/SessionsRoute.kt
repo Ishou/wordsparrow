@@ -10,6 +10,7 @@
 // per-rule counts (zero is a valid success).
 package com.bliss.game.api.routes
 
+import com.bliss.game.api.LobbyRooms
 import com.bliss.game.api.auth.CookieNames
 import com.bliss.game.api.dto.DeleteSessionResponseDto
 import com.bliss.game.api.dto.ProblemDetails
@@ -38,6 +39,7 @@ fun Route.sessions(
     erase: EraseSessionUseCase,
     verifier: CookieVerifier,
     secrets: SessionSecrets,
+    rooms: LobbyRooms,
 ) {
     route("/v1/sessions") {
         get("{sessionId}/lobbies") {
@@ -71,7 +73,7 @@ fun Route.sessions(
                     )
             if (!secrets.accepts(sessionId, call.sessionSecret())) return@delete call.respondSessionSecretMismatch()
             val userId = verifier.verifyFresh(call.request.cookies[CookieNames.SESSION])?.userId
-            val result = erase(sessionId, userId)
+            val result = rooms.erasing(sessionId, userId) { erase(sessionId, userId) }
             secrets.forget(sessionId)
             call.respond(
                 DeleteSessionResponseDto(

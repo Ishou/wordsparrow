@@ -256,7 +256,20 @@ fun Application.module() {
     val analyticsEventSink: AnalyticsEventSink = createAnalyticsEventSink(analyticsScope)
 
     val sessionManager = SessionManager()
-    val rosterBroadcaster = WebSocketLobbyRosterBroadcaster(lobbyRepository, sessionManager)
+    val raceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    monitor.subscribe(ApplicationStopped) { raceScope.cancel() }
+    val liveRaces =
+        LiveRaces(
+            lobbyRepository,
+            lobbyRepository,
+            sessionManager,
+            puzzleProvider,
+            wordValidator,
+            SystemClock,
+            raceScope,
+            analyticsEventSink,
+        )
+    val rosterBroadcaster = WebSocketLobbyRosterBroadcaster(liveRaces.rooms)
     val wsRevocationBroadcaster = WebSocketRevocationBroadcasterAdapter(sessionManager)
 
     // NATS JetStream subscribers (ADR-0049); gated on NATS_URL so test harness boots without a NATS server.
@@ -350,15 +363,17 @@ fun Application.module() {
             sessionManager = sessionManager,
             cookieVerifier = cookieVerifier,
             coordinator = lobbyWriteCoordinator,
+            rooms = liveRaces.rooms,
         )
         sessions(
             ListLobbiesForSession(lobbyRepository, lobbyRepository),
             EraseSessionUseCase(lobbyRepository),
             cookieVerifier,
             sessionSecrets,
+            liveRaces.rooms,
         )
         users(cookieVerifier, ListLobbiesForUser(lobbyRepository, lobbyRepository))
-        lobbyRebind(cookieVerifier, lobbyRepository, lobbyWriteCoordinator, sessionSecrets)
+        lobbyRebind(cookieVerifier, lobbyRepository, lobbyWriteCoordinator, sessionSecrets, liveRaces.rooms)
         lobbyWebSocketRoute(
             sessionManager,
             useCases,

@@ -51,6 +51,7 @@ internal fun Lobby.toLobbyStateFrame(
         state = state.name,
         gridConfig = gridConfig.toDto(),
         code = code.value,
+        mode = mode.name,
         // Presence is ephemeral and only meaningful while IN_PROGRESS — outside
         // that we drop it on the floor (matches asyncapi `GameSession.presence`
         // which is "absent or empty when state is WAITING/COMPLETED"), except for a race: it goes on after the win.
