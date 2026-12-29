@@ -8,6 +8,10 @@ spec:
   # Explicit image pin — operator default drift between cnpg minor releases would
   # otherwise schedule a PG-major upgrade on next reconcile. Mirrors grid/api.
   imageName: {{ .Values.cluster.imageName | quote }}
+  # No log may carry a player's letters (ADR-0133), and in CNPG's csvlog only this keeps the refused row out; game-api logs the error itself.
+  postgresql:
+    parameters:
+      log_min_messages: log
   bootstrap:
     initdb:
       database: {{ .Values.cluster.bootstrap.database }}
