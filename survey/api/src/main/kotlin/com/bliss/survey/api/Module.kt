@@ -22,11 +22,13 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.URLDecodeException
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.application.install
+import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.plugins.callid.CallId
 import io.ktor.server.plugins.callid.callIdMdc
 import io.ktor.server.plugins.calllogging.CallLogging
@@ -34,6 +36,7 @@ import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.cors.routing.CORS
 import io.ktor.server.plugins.defaultheaders.DefaultHeaders
 import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.server.request.ContentTransformationException
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.routing
 import kotlinx.serialization.json.Json
@@ -55,41 +58,7 @@ fun Application.surveyApiModule(
 
     installSurveyCors(config)
 
-    install(StatusPages) {
-        // RFC 7807 catch-all per ADR-0003 §6.
-        exception<IllegalArgumentException> { call, cause ->
-            val problem =
-                ProblemDetails(
-                    type = "about:blank",
-                    title = "invalid request",
-                    status = HttpStatusCode.BadRequest.value,
-                    detail = cause.message,
-                    instance = call.request.local.uri,
-                )
-            call.respondText(
-                text = WIRE_JSON.encodeToString(ProblemDetails.serializer(), problem),
-                contentType = ContentType.parse("application/problem+json"),
-                status = HttpStatusCode.BadRequest,
-            )
-        }
-        exception<Throwable> { call, cause ->
-            call.application.environment.log
-                .error("unhandled_exception", cause)
-            val problem =
-                ProblemDetails(
-                    type = "about:blank",
-                    title = "internal error",
-                    status = HttpStatusCode.InternalServerError.value,
-                    detail = "An unexpected error occurred.",
-                    instance = call.request.local.uri,
-                )
-            call.respondText(
-                text = WIRE_JSON.encodeToString(ProblemDetails.serializer(), problem),
-                contentType = ContentType.parse("application/problem+json"),
-                status = HttpStatusCode.InternalServerError,
-            )
-        }
-    }
+    installSurveyErrorAnswers()
 
     install(SessionMiddleware) {
         verifySession = wiring.verifySession
@@ -166,6 +135,33 @@ internal fun Application.installSurveyDefaultHeaders() {
     }
 }
 
+internal fun Application.installSurveyErrorAnswers() {
+    install(StatusPages) {
+        // RFC 7807 catch-all per ADR-0003 §6.
+        exception<IllegalArgumentException> { call, _ -> call.respondUnreadable() }
+        exception<BadRequestException> { call, _ -> call.respondUnreadable() }
+        exception<ContentTransformationException> { call, _ -> call.respondUnreadable() }
+        exception<URLDecodeException> { call, _ -> call.respondUnreadable() }
+        exception<Throwable> { call, cause ->
+            call.application.environment.log
+                .error("unhandled_exception", cause)
+            val problem =
+                ProblemDetails(
+                    type = "about:blank",
+                    title = "internal error",
+                    status = HttpStatusCode.InternalServerError.value,
+                    detail = "An unexpected error occurred.",
+                    instance = call.request.local.uri,
+                )
+            call.respondText(
+                text = WIRE_JSON.encodeToString(ProblemDetails.serializer(), problem),
+                contentType = ContentType.parse("application/problem+json"),
+                status = HttpStatusCode.InternalServerError,
+            )
+        }
+    }
+}
+
 internal fun Application.installSurveyCors(config: SurveyApiConfig) {
     install(CORS) {
         for (origin in config.allowedOrigins) {
@@ -199,4 +195,20 @@ private fun parseOrigin(raw: String): ParsedOrigin? {
     val rest = raw.substring(idx + 3).trimEnd('/')
     if (rest.isBlank()) return null
     return ParsedOrigin(scheme = scheme, hostPort = rest)
+}
+
+private suspend fun ApplicationCall.respondUnreadable() {
+    val problem =
+        ProblemDetails(
+            type = "about:blank",
+            title = "invalid request",
+            status = HttpStatusCode.BadRequest.value,
+            detail = "La requête est illisible ou incomplète.",
+            instance = request.local.uri,
+        )
+    respondText(
+        text = WIRE_JSON.encodeToString(ProblemDetails.serializer(), problem),
+        contentType = ContentType.parse("application/problem+json"),
+        status = HttpStatusCode.BadRequest,
+    )
 }
