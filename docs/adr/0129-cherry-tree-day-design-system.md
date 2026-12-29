@@ -389,7 +389,8 @@ distances.
 
 - On a computer the sun or the moon stands beside the column, the stars in both
   margins. The words never lie on them, so they drift slowly and never
-  fade.
+  fade. Beside a wide page there is room only at the height of the bar, whose
+  veil would blur them: there the sun or the moon fades as on a phone.
 - On a phone there is no margin: they stay beside the title and fade as soon as
   the page moves.
 - A flowering bough comes in from the left edge, only beside a narrow column and
