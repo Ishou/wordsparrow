@@ -4,6 +4,7 @@ import assertk.assertThat
 import assertk.assertions.contains
 import assertk.assertions.doesNotContain
 import assertk.assertions.isEqualTo
+import assertk.assertions.isNotEqualTo
 import com.bliss.grid.api.TestCorpus
 import com.bliss.grid.application.auth.WhoAmI
 import com.bliss.grid.application.puzzle.AuthoredEntry
@@ -33,6 +34,7 @@ import com.bliss.grid.infrastructure.persistence.InMemoryHintWriteCoordinator
 import com.bliss.grid.infrastructure.persistence.InMemoryPuzzleRepository
 import com.bliss.grid.infrastructure.persistence.InMemoryVerifyUsageRepository
 import io.ktor.client.request.cookie
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -49,6 +51,7 @@ import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.Instant
@@ -63,11 +66,20 @@ class AuthoredPuzzleRouteTest {
     private val id = UUID.randomUUID()
 
     @BeforeEach
-    fun store() {
+    fun storeOne() = store(id)
+
+    private fun store(puzzleId: UUID) {
         val word = WordPlacement(Word(text = "OR", definition = "métal"), Position(Row(0), Column(0)), Direction.RIGHT)
         val grid = Grid.fromPlacements(width = 3, height = 1, placements = listOf(word))
         val puzzle =
-            AuthoredPuzzle(id, author.userId, "Camille", listOf(AuthoredEntry("Or", "métal")), grid, Instant.parse("2026-12-29T15:30:00Z"))
+            AuthoredPuzzle(
+                puzzleId,
+                author.userId,
+                "Camille",
+                listOf(AuthoredEntry("Or", "métal")),
+                grid,
+                Instant.parse("2026-12-29T15:30:00Z"),
+            )
         kotlinx.coroutines.runBlocking {
             InMemoryHintWriteCoordinator().withUserLock(author.userId) { authored.create(it, puzzle) }
         }
@@ -103,6 +115,7 @@ class AuthoredPuzzleRouteTest {
                     findPuzzle = find,
                     wordValidateServiceToken = SERVICE_TOKEN,
                 )
+                authoredPuzzles(authored, verifier)
                 customPuzzles(
                     CreateCustomPuzzleUseCase(generator, custom, coordinator, UUID::randomUUID),
                     CheckCustomWordUseCase(custom, validateWord),
@@ -168,6 +181,53 @@ class AuthoredPuzzleRouteTest {
             }
         }
     }
+
+    @Test
+    fun `the author lists and erases their grids without a subscription`() =
+        play(who = author) {
+            assertThat(list().bodyAsText()).contains(""""entries":[{"word":"Or","clue":"métal"}]""")
+            assertThat(erase().status).isEqualTo(HttpStatusCode.NoContent)
+            assertThat(erase().status).isEqualTo(HttpStatusCode.NotFound)
+            assertThat(list().bodyAsText()).isEqualTo("""{"items":[],"nextCursor":null}""")
+        }
+
+    @Test
+    fun `the cursor of a page opens the next one`() {
+        store(UUID.randomUUID())
+        play(who = author) {
+            val first = Json.parseToJsonElement(list("?limit=1").bodyAsText()).jsonObject
+            val cursor = first.getValue("nextCursor").jsonPrimitive.content
+            val second = Json.parseToJsonElement(list("?limit=1&cursor=$cursor").bodyAsText()).jsonObject
+
+            assertThat(second.getValue("items")).isNotEqualTo(first.getValue("items"))
+            assertThat(second.getValue("nextCursor").toString()).isEqualTo("null")
+        }
+    }
+
+    @Test
+    fun `a malformed limit or cursor is a 400`() =
+        play(who = author) {
+            for (query in listOf("limit=0", "limit=101", "limit=x", "cursor=x", "cursor=eA", "cursor=eHx5")) {
+                val response = list("?$query")
+                assertThat(response.status).isEqualTo(HttpStatusCode.BadRequest)
+                assertThat(response.bodyAsText()).contains("invalid-query-parameter")
+            }
+        }
+
+    @Test
+    fun `nobody else erases it, and listing needs a session`() {
+        play(who = stranger) { assertThat(erase().status).isEqualTo(HttpStatusCode.NotFound) }
+        play(who = null) {
+            assertThat(erase().status).isEqualTo(HttpStatusCode.Unauthorized)
+            assertThat(list().status).isEqualTo(HttpStatusCode.Unauthorized)
+            assertThat(client.get("/v1/puzzles/$id").status).isEqualTo(HttpStatusCode.OK)
+        }
+    }
+
+    private suspend fun ApplicationTestBuilder.list(query: String = "") =
+        client.get("/v1/puzzles/authored$query") { cookie("__Secure-ws_session", "c") }
+
+    private suspend fun ApplicationTestBuilder.erase() = client.delete("/v1/puzzles/authored/$id") { cookie("__Secure-ws_session", "c") }
 
     private companion object {
         const val SERVICE_TOKEN = "service"

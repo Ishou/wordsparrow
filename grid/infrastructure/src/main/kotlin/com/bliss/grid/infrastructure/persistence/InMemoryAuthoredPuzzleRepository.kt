@@ -4,6 +4,7 @@ import com.bliss.grid.application.puzzle.AuthoredPuzzle
 import com.bliss.grid.application.puzzle.AuthoredPuzzleRepository
 import com.bliss.grid.application.puzzle.AuthoredPuzzleState
 import com.bliss.grid.application.puzzle.AuthoredPuzzleSummary
+import com.bliss.grid.application.puzzle.PagePosition
 import java.sql.Connection
 import java.time.Instant
 import java.util.UUID
@@ -34,11 +35,13 @@ class InMemoryAuthoredPuzzleRepository : AuthoredPuzzleRepository {
     override fun listByOwner(
         ownerId: UUID,
         limit: Int,
+        after: PagePosition?,
     ): List<AuthoredPuzzleSummary> =
         rows.values
             .filter { it.ownerId == ownerId }
             .mapNotNull { it.puzzle }
-            .sortedByDescending { it.createdAt }
+            .sortedByDescending { PagePosition(it.createdAt, it.puzzleId) }
+            .filter { after == null || PagePosition(it.createdAt, it.puzzleId) < after }
             .take(limit)
             .map {
                 AuthoredPuzzleSummary(
@@ -46,7 +49,7 @@ class InMemoryAuthoredPuzzleRepository : AuthoredPuzzleRepository {
                     width = it.grid.width,
                     height = it.grid.height,
                     totalLetterCells = it.stored.totalLetterCells,
-                    words = it.entries.map { entry -> entry.word },
+                    entries = it.entries,
                     createdAt = it.createdAt,
                 )
             }

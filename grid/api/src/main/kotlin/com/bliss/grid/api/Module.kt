@@ -3,6 +3,7 @@ package com.bliss.grid.api
 import com.bliss.grid.api.auth.SessionMiddleware
 import com.bliss.grid.api.dto.ProblemDetails
 import com.bliss.grid.api.infrastructure.Database
+import com.bliss.grid.api.routes.authoredPuzzles
 import com.bliss.grid.api.routes.blocklistCorrections
 import com.bliss.grid.api.routes.correctionPreview
 import com.bliss.grid.api.routes.correctionReverse
@@ -395,6 +396,7 @@ fun Application.module() {
             customPuzzles = customPuzzleRepository,
             findPuzzle = findPuzzle,
         )
+        authoredPuzzles(authoredPuzzleRepository, cookieVerifier, clock)
         customPuzzles(
             createCustomPuzzle,
             CheckCustomWordUseCase(customPuzzleRepository, validateWord),
