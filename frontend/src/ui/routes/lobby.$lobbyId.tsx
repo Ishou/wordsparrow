@@ -294,6 +294,7 @@ function V2LobbyPage() {
   if (raceWon && game?.race) {
     return (
       <RaceResults
+        state={lobby.state}
         race={game.race}
         startedAt={game.startedAt}
         players={rosterPlayers}
@@ -304,6 +305,7 @@ function V2LobbyPage() {
         lockedPositions={game.lockedPositions ?? []}
         clockOffsetMs={view.clockOffsetMs}
         onFinish={() => { if (left) setGridLeft({ ...left, atResults: false }); }}
+        onGiveUp={actions.giveUp}
         onRematch={actions.rematch}
         onReturnToSalon={actions.returnToSalon}
         onHome={handleLeave}

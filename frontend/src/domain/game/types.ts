@@ -201,6 +201,9 @@ export interface Race {
   readonly nextStartAt: Instant | null;
 }
 
+/** Won, or nobody present still plays: an absent racer who comes back may open it again. */
+export const isRaceOver = (state: Lobby['state'], { standings }: Race): boolean => state === 'COMPLETED' || !standings.some(({ playing }) => playing);
+
 export const MAX_PLAYERS = 8;
 
 export interface Lobby {
