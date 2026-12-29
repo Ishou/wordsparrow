@@ -45,9 +45,14 @@ class IngestProviderEvent(
     suspend fun execute(externalRef: String): IngestOutcome {
         val state = provider.fetchByReference(externalRef) ?: return IngestOutcome.Ignored
         repository.findByExternalRef(state.externalRef)?.let { return advance(it, state) }
-        // A live projection for the user means the recurring subscription already exists, so this unmatched event is a redelivered first-payment webhook.
-        if (repository.findByUserId(state.userId)?.status?.isLive() == true) return IngestOutcome.Unchanged
-        return createFromFirstPayment(externalRef, state)
+        // A payment that belongs to a subscription we no longer track is a late charge, not a first payment.
+        if (state.externalRef != externalRef) return IngestOutcome.Ignored
+        val previous = repository.findByUserId(state.userId)
+        if (previous?.status == SubscriptionStatus.ACTIVE || previous?.status == SubscriptionStatus.PAST_DUE) {
+            warnIfUnhandled(externalRef, state)
+            return IngestOutcome.Unchanged
+        }
+        return createFromFirstPayment(externalRef, state, previous?.takeIf { it.status == SubscriptionStatus.PENDING_CANCELLATION })
     }
 
     private suspend fun advance(
@@ -62,19 +67,49 @@ class IngestProviderEvent(
         return IngestOutcome.Applied(next.statusView())
     }
 
+    // Usually a redelivery racing the first one; a persistent one is a second checkout paid in parallel, to refund by hand.
+    private suspend fun warnIfUnhandled(
+        eventRef: String,
+        state: ProviderSubscriptionState,
+    ) {
+        if (state.status != SubscriptionStatus.ACTIVE || ledger.contains(eventRef)) return
+        log.warn("event=billing_payment_while_subscribed user_id={} payment_ref={}", state.userId, eventRef)
+    }
+
     private suspend fun createFromFirstPayment(
         eventRef: String,
         state: ProviderSubscriptionState,
+        ending: Subscription?,
     ): IngestOutcome {
         if (state.status != SubscriptionStatus.ACTIVE) return IngestOutcome.Ignored
-        val providerState = provider.createSubscription(state.userId, eventRef, state.tier)
+        // Read-only check: the key is claimed after save, so a provider or save failure can still be retried.
+        if (ledger.contains(eventRef)) return IngestOutcome.Unchanged
+        val paidUntil = ending?.let { it.periodEnd ?: provider.fetchByReference(it.externalRef)?.periodEnd }
+        // An earlier cancel may have failed at the provider; its reference is about to be replaced, so stop it for certain.
+        ending?.let { provider.cancel(it.externalRef) }
+        val providerState = provider.createSubscription(state.userId, eventRef, state.tier, paidUntil)
         val created = providerState.toNewSubscription()
-        repository.save(created)
+        if (ending == null || !repository.compareAndSetFromPendingCancellation(created)) replaceCurrent(created)
         // Ledger written after save: a Mollie or save failure leaves the key unclaimed so a webhook retry can re-enter.
         if (!ledger.recordIfAbsent(eventRef)) return IngestOutcome.Unchanged
         emit(created)
         notifyContract(created, providerState.cadence)
         return IngestOutcome.Applied(created.statusView())
+    }
+
+    // A resume may have landed meanwhile, and has charged nothing yet; or a second checkout paid in parallel, to refund by hand like in [warnIfUnhandled].
+    private suspend fun replaceCurrent(created: Subscription) {
+        val current = repository.findByUserId(created.userId)
+        repository.save(created)
+        if (current?.status?.isLive() != true || current.externalRef == created.externalRef) return
+        log.warn(
+            "event=billing_payment_while_subscribed user_id={} replaced_ref={} kept_ref={}",
+            created.userId,
+            current.externalRef,
+            created.externalRef,
+        )
+        runCatching { provider.cancel(current.externalRef) }
+            .onFailure { log.error("event=billing_replaced_cancel_failed external_ref={}", current.externalRef, it) }
     }
 
     private fun isRenewalCharge(
@@ -145,14 +180,14 @@ class IngestProviderEvent(
             periodEnd = periodEnd,
         )
 
-    /** Move the stored projection toward the authoritative status, refusing illegal transitions (returns the unchanged projection so a stale event is a no-op). */
+    /** Move the stored projection toward the authoritative status, refusing illegal transitions (returns the unchanged projection so a stale event is a no-op); a known period end is replaced, never erased. */
     private fun Subscription.advanceTo(state: ProviderSubscriptionState): Subscription =
         when {
-            state.status == status -> copy(tier = state.tier, periodEnd = state.periodEnd)
+            state.status == status -> copy(tier = state.tier, periodEnd = state.periodEnd ?: periodEnd)
             // A scheduled non-renewal is resumed only via reactivate() (explicit user intent + mandate re-validation) — a stray webhook on the stale ref must stay a no-op, not resurrect it through the domain's raw PENDING_CANCELLATION -> ACTIVE transition.
             status == SubscriptionStatus.PENDING_CANCELLATION && state.status == SubscriptionStatus.ACTIVE -> this
             status.canTransitionTo(state.status) ->
-                copy(status = status.transition(state.status), tier = state.tier, periodEnd = state.periodEnd)
+                copy(status = status.transition(state.status), tier = state.tier, periodEnd = state.periodEnd ?: periodEnd)
             else -> this
         }
 }

@@ -13,6 +13,16 @@ class PostgresProcessedEventLedger(
     private val dataSource: DataSource,
     private val now: () -> Instant = Instant::now,
 ) : ProcessedEventLedger {
+    override suspend fun contains(eventId: String): Boolean =
+        withContext(Dispatchers.IO) {
+            dataSource.connection.use { conn ->
+                conn.prepareStatement(SELECT_SQL).use { stmt ->
+                    stmt.setString(1, eventId)
+                    stmt.executeQuery().use { it.next() }
+                }
+            }
+        }
+
     override suspend fun recordIfAbsent(eventId: String): Boolean =
         withContext(Dispatchers.IO) {
             dataSource.connection.use { conn ->
@@ -25,6 +35,7 @@ class PostgresProcessedEventLedger(
         }
 
     private companion object {
+        const val SELECT_SQL = "SELECT 1 FROM billing_processed_events WHERE event_id = ?"
         const val INSERT_SQL =
             "INSERT INTO billing_processed_events (event_id, processed_at) VALUES (?, ?) ON CONFLICT (event_id) DO NOTHING"
     }

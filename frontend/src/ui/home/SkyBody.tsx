@@ -13,7 +13,7 @@ const NIGHT_MOON = 27;
 /** The sun, or tonight's moon, drawn around the middle of a square. */
 export function SkyBody({ now, className }: { readonly now: Date; readonly className: string }) {
   return (
-    <svg className={className} aria-hidden="true" viewBox="-65 -65 130 130">
+    <svg data-sky-body className={className} aria-hidden="true" viewBox="-65 -65 130 130">
       <g className={matin}>
         <circle r="50" fill="#F7C877" opacity="0.18" />
         <circle r="37" fill="#F7C877" opacity="0.34" />

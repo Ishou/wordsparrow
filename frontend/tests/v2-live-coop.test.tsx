@@ -313,6 +313,21 @@ describe('v2 LiveCoopScreen', () => {
       expect(screen.queryByText('Pas encore ce mot-là')).toBeNull();
     });
 
+    it('go to the next word after two seconds without an answer, and stay there whatever it is', () => {
+      vi.useFakeTimers();
+      try {
+        const { cellStream } = start();
+        press('ABC');
+        act(() => { vi.advanceTimersByTime(2000); });
+        expect([word(0), word(1)]).toEqual(['AB', 'C']);
+        cellStream.dispatch(reject(cellsOf(0)));
+        press('D');
+        expect([word(0), word(1)]).toEqual(['AB', 'CD']);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('keep waiting when only a word that crosses it is rejected', () => {
       const { cellStream } = start();
       press('ABC');

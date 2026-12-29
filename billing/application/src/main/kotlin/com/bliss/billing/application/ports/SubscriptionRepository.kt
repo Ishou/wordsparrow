@@ -16,6 +16,9 @@ interface SubscriptionRepository {
     /** Compare-and-set a still-`pending_cancellation` row to [next]; applies (and returns true) only if the persisted row is STILL `pending_cancellation`, else no write and false. Guards reactivate and the expiry sweep from clobbering each other under concurrency (ADR-0078). */
     suspend fun compareAndSetFromPendingCancellation(next: Subscription): Boolean
 
+    /** Set the period end of a row that has none, matched on user and `externalRef`; false (no write) once a concurrent webhook or cancellation has dated or replaced it. */
+    suspend fun fillMissingPeriodEnd(dated: Subscription): Boolean
+
     /** No-op if no projection exists for [userId]. */
     suspend fun delete(userId: UUID)
 
