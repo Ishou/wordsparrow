@@ -177,6 +177,20 @@ expireCancellations:
   resources:
     requests: {cpu: 100m, memory: 256Mi}
     limits: {cpu: 500m, memory: 512Mi}
+# Daily comparison with the payment provider (ADR-0078). Runs the :billing:worker `--reconcile` CLI;
+# `templates/cronjob-reconcile.yaml` owns rendering. Off by default so local installs don't pull a
+# worker image; prod enables.
+reconcile:
+  enabled: false
+  # 04:15 UTC: after renewal-notices, which fills missing period ends, and before the 04:30 expiry sweep.
+  schedule: "15 4 * * *"
+  # 10 minutes: one Mollie call per 250 subscriptions, one per cancel; ends before the expiry sweep.
+  activeDeadlineSeconds: 600
+  # JetStream endpoint; mirrors the api Deployment's NATS_URL env (bliss-nats in the wordsparrow namespace, ADR-0049).
+  natsUrl: "nats://bliss-nats.wordsparrow:4222"
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: 500m, memory: 512Mi}
 # Dedicated Secret holding the Brevo transactional API key (key BREVO_API_KEY; same value as identity). Own lifecycle, separate from the bootstrapped envFromSecret. Empty ⇒ not wired (dark).
 brevoApiKeySecret: ""
 # Kubernetes Secret to envFrom; carries MOLLIE_API_KEY. Bootstrapped per ADR-0009 §10.
