@@ -58,6 +58,13 @@ data class PuzzleResponse(
     val difficulty: DifficultyDto? = null,
     val gridNumber: Int? = null,
     val custom: CustomPuzzleSettingsDto? = null,
+    val authored: AuthoredPuzzleInfoDto? = null,
+)
+
+/** Present only on a grid made from a player's own words (ADR-0132). */
+@Serializable
+data class AuthoredPuzzleInfoDto(
+    val authorName: String,
 )
 
 /**

@@ -131,7 +131,13 @@ class CustomPuzzleUseCasesTest {
             val created = create()
             assertThat(cooldown.snapshot(owner).currentSeq).isEqualTo(1L)
 
-            EraseUserDataUseCase(InMemoryHintUsageRepository(), InMemoryVerifyUsageRepository(), custom, cooldown).execute(owner)
+            EraseUserDataUseCase(
+                InMemoryHintUsageRepository(),
+                InMemoryVerifyUsageRepository(),
+                custom,
+                InMemoryAuthoredPuzzleRepository(),
+                cooldown,
+            ).execute(owner)
 
             assertThat(puzzles.get(created.custom.puzzleId)).isNull()
             assertThat(custom.find(created.custom.puzzleId)).isNull()
