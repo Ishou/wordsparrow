@@ -155,8 +155,11 @@ const PUZZLE_FIXTURE_BODY = readFileSync(PUZZLE_FIXTURE_PATH, 'utf8');
 type PuzzleStub = 'fixture' | 'hang';
 
 // Baked in, matomo.js would load before the app configures it, then count nothing, and load for players who object.
-async function contentOf(page: Page): Promise<string> {
-  return (await page.content()).replace(/<script[^>]*\sdata-matomo=[^>]*><\/script>/g, '');
+function contentOf(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    document.querySelector('script[data-matomo]')?.remove();
+    return `<!DOCTYPE html>${document.documentElement.outerHTML}`;
+  });
 }
 
 async function loadRoute(
