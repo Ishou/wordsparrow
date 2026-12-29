@@ -42,6 +42,7 @@ import {
 } from '@/infrastructure/analytics/matomoTracker';
 import {
   initOtelTracer,
+  namePagesWith,
   readOtelConfigFromEnv,
   reportCaughtError,
 } from '@/infrastructure/observability/otelTracer';
@@ -382,6 +383,7 @@ enableMocks()
       : { ...baseContext, puzzleRepository, puzzleSolver, customPuzzles, wordsRepository, sessionClient, soloEntriesStore, tourSeenStore };
     const emailAuth = import.meta.env.VITE_FEATURE_EMAIL_AUTH === 'true';
     const router = createAppRouter({ context, multiplayer, emailAuth });
+    namePagesWith((pathname) => pageTemplate(router, pathname));
 
     // `onResolved` fires once a navigation completes, the first page included.
     router.subscribe('onResolved', (event) => {

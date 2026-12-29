@@ -120,12 +120,22 @@ export class ErrorAwareSampler implements Sampler {
 // double-emit spans and corrupt alert threshold math.
 let errorsAttached = false;
 
+// The router comes after the tracer: until it does, a page has no name rather than its address.
+let pageName: (pathname: string) => string = () => '(unknown)';
+
+/** Gives the way to turn a path into its route template, the only form that is reported. */
+export function namePagesWith(name: (pathname: string) => string): void {
+  pageName = name;
+}
+
 // Route context read at crash time; without it error spans can't be tied to a screen.
 function pageContextAttributes(): Record<string, string> {
-  return {
-    'url.full': window.location.href,
-    'url.path': window.location.pathname,
-  };
+  return { 'url.path': pageName(window.location.pathname) };
+}
+
+/** Replaces the address the document-load instrumentation writes on its spans. */
+export function pageSpanAttributes(): Record<string, string> {
+  return { ...pageContextAttributes(), 'http.url': pageName(window.location.pathname) };
 }
 
 // Cached at init so `reportCaughtError` can emit spans without re-resolving the tracer each call.
@@ -134,7 +144,7 @@ let cachedTracer: Tracer | null = null;
 /**
  * Wire `window.error` and `window.unhandledrejection` to emit OTel
  * spans with `status.code = ERROR`. Captures are scoped tight: just
- * the message, source location, stack, and page URL — no DOM contents,
+ * the message, source location, stack, and route template — no DOM contents,
  * no cookies, no localStorage. ADR-0027 §8 redaction posture.
  */
 export function attachUncaughtErrorReporting(tracer: Tracer): void {
@@ -288,7 +298,12 @@ export function initOtelTracer(config: OtelTracerConfig | null): void {
         // OTel doesn't auto-detect this loop, so filter it explicitly.
         ignoreUrls: [/\/v1\/traces$/],
       }),
-      new DocumentLoadInstrumentation(),
+      new DocumentLoadInstrumentation({
+        applyCustomAttributesOnSpan: {
+          documentLoad: (span) => { span.setAttributes(pageSpanAttributes()); },
+          documentFetch: (span) => { span.setAttributes(pageSpanAttributes()); },
+        },
+      }),
     ],
     tracerProvider: provider,
   });

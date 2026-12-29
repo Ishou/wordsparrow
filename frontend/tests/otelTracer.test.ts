@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ErrorAwareSampler,
   attachUncaughtErrorReporting,
+  namePagesWith,
+  pageSpanAttributes,
   readOtelConfigFromEnv,
 } from '@/infrastructure/observability/otelTracer';
 
@@ -156,6 +158,16 @@ describe('readOtelConfigFromEnv', () => {
   });
 });
 
+describe('pageSpanAttributes', () => {
+  it('names the page of a load by its route, over the address the instrumentation wrote', () => {
+    window.history.pushState({}, '', '/lobby/VALUE');
+    expect(pageSpanAttributes()).toEqual({ 'http.url': '(unknown)', 'url.path': '(unknown)' });
+    namePagesWith(() => '/lobby/$lobbyId');
+    expect(pageSpanAttributes()).toEqual({ 'http.url': '/lobby/$lobbyId', 'url.path': '/lobby/$lobbyId' });
+    window.history.pushState({}, '', '/');
+  });
+});
+
 describe('attachUncaughtErrorReporting', () => {
   const setStatus = vi.fn();
   const end = vi.fn();
@@ -166,7 +178,8 @@ describe('attachUncaughtErrorReporting', () => {
   attachUncaughtErrorReporting(tracer);
 
   beforeEach(() => {
-    window.history.pushState({}, '', '/grilles?onglet=archives');
+    window.history.pushState({}, '', '/join/VALUE?onglet=archives');
+    namePagesWith((pathname) => (pathname === '/join/VALUE' ? '/join/$code' : '/404'));
   });
 
   afterEach(() => {
@@ -180,7 +193,7 @@ describe('attachUncaughtErrorReporting', () => {
     window.dispatchEvent(event);
   }
 
-  it('records url.full and url.path on window.error spans', () => {
+  it('names the page by its route on window.error spans', () => {
     window.dispatchEvent(
       new ErrorEvent('error', {
         message: 'boom',
@@ -194,22 +207,22 @@ describe('attachUncaughtErrorReporting', () => {
     expect(startSpan).toHaveBeenCalledOnce();
     const [name, options] = startSpan.mock.calls[0] as [string, { attributes: Record<string, unknown> }];
     expect(name).toBe('window.error');
-    expect(options.attributes['url.full']).toBe(window.location.href);
-    expect(options.attributes['url.full']).toContain('/grilles?onglet=archives');
-    expect(options.attributes['url.path']).toBe('/grilles');
+    expect(JSON.stringify(options.attributes)).not.toContain('VALUE');
+    expect(options.attributes).not.toHaveProperty('url.full');
+    expect(options.attributes['url.path']).toBe('/join/$code');
     expect(options.attributes['exception.type']).toBe('TypeError');
     expect(options.attributes['exception.message']).toBe('boom');
     expect(end).toHaveBeenCalledOnce();
   });
 
-  it('records url.full and url.path on unhandledrejection spans with an Error reason', () => {
+  it('names the page by its route on unhandledrejection spans with an Error reason', () => {
     dispatchRejection(new Error('nope'));
 
     expect(startSpan).toHaveBeenCalledOnce();
     const [name, options] = startSpan.mock.calls[0] as [string, { attributes: Record<string, unknown> }];
     expect(name).toBe('window.unhandledrejection');
-    expect(options.attributes['url.full']).toBe(window.location.href);
-    expect(options.attributes['url.path']).toBe('/grilles');
+    expect(JSON.stringify(options.attributes)).not.toContain('VALUE');
+    expect(options.attributes['url.path']).toBe('/join/$code');
     expect(options.attributes['exception.type']).toBe('Error');
     expect(options.attributes['exception.message']).toBe('nope');
     expect(end).toHaveBeenCalledOnce();
@@ -221,7 +234,7 @@ describe('attachUncaughtErrorReporting', () => {
     const [, options] = startSpan.mock.calls[0] as [string, { attributes: Record<string, unknown> }];
     expect(options.attributes['exception.type']).toBe('string');
     expect(options.attributes['exception.message']).toBe('plain string failure');
-    expect(options.attributes['url.path']).toBe('/grilles');
+    expect(options.attributes['url.path']).toBe('/join/$code');
     expect(end).toHaveBeenCalledOnce();
   });
 
@@ -231,7 +244,7 @@ describe('attachUncaughtErrorReporting', () => {
     const [, options] = startSpan.mock.calls[0] as [string, { attributes: Record<string, unknown> }];
     expect(options.attributes['exception.type']).toBe('object');
     expect(options.attributes['exception.message']).toBe('unknown');
-    expect(options.attributes['url.path']).toBe('/grilles');
+    expect(options.attributes['url.path']).toBe('/join/$code');
   });
 
   it('does not attach listeners twice when called again', () => {
