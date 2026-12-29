@@ -95,6 +95,20 @@ describe('EraseData', () => {
     expect(eraseKept).toHaveBeenCalledOnce();
   });
 
+  it('also forgets the grid being written, once the account is erased', async () => {
+    const clear = vi.fn();
+    routeContext = { authClient: fakeAuthClient({ deleteMe: vi.fn().mockResolvedValue(undefined) }), authoredDrafts: { clear } };
+
+    render(<EraseData />);
+    await openAndTypeConfirmation();
+    expect(clear).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Effacer définitivement' }));
+    });
+
+    expect(clear).toHaveBeenCalledWith(USER_ID);
+  });
+
   it('shows an inline error and stays open when deleteMe itself fails', async () => {
     routeContext = { authClient: fakeAuthClient({ deleteMe: vi.fn().mockRejectedValue(new Error('boom')) }) };
 

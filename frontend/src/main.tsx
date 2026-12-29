@@ -5,6 +5,7 @@ import { createVibration } from '@/infrastructure/session/localStorageVibration'
 import { loadSkipFilled, saveSkipFilled } from '@/infrastructure/session/localStorageSkipFilled';
 import { localStorageReducedMotion } from '@/infrastructure/session/localStorageReducedMotion';
 import { clearKeptHome, localStorageHome } from '@/infrastructure/session/localStorageHome';
+import { localStorageAuthored } from '@/infrastructure/session/localStorageAuthored';
 import { localStorageSignIn } from '@/infrastructure/session/localStorageSignIn';
 import { createWebAudioSoundPlayer } from '@/infrastructure/session/webAudioSoundPlayer';
 import type { SoundStore } from '@/application/session/SoundStore';
@@ -246,6 +247,7 @@ enableMocks()
         clearAllSoloEntriesForEverySession();
         clearSession();
         clearKeptHome();
+        localStorageAuthored.clear();
         clearTourSeen();
         eraseDaysPlayed();
       },
@@ -344,7 +346,7 @@ enableMocks()
     const places = readPlacesConfigFromEnv();
     const audience = countDaysPlayed(tracker, { store: localStorageDaysPlayed, today: localDay, allowed: () => matomo !== null && audienceAllowed() });
     const analytics = countPlace(audience, arrivalPlace, createPlaceSender(places, audienceAllowed));
-    const baseContext = { authoredPuzzles, authClient, getPseudonym, surveyClient, correctionClient, surveyAnonStore: surveyAnonRatedStore, analytics, audienceChoice, winSharePlace: places ? SHARED_WIN : undefined, progressSyncService, homeMemory: localStorageHome, billingClient, themeStore, soundStore, skipFilledStore, reducedMotionStore: localStorageReducedMotion, vibration: createVibration(), soundPlayer };
+    const baseContext = { authoredPuzzles, authoredDrafts: localStorageAuthored, authClient, getPseudonym, surveyClient, correctionClient, surveyAnonStore: surveyAnonRatedStore, analytics, audienceChoice, winSharePlace: places ? SHARED_WIN : undefined, progressSyncService, homeMemory: localStorageHome, billingClient, themeStore, soundStore, skipFilledStore, reducedMotionStore: localStorageReducedMotion, vibration: createVibration(), soundPlayer };
     const context = multiplayer
       ? (() => {
           const gameApiBaseUrl = import.meta.env.VITE_GAME_API_BASE_URL;

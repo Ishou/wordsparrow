@@ -41,8 +41,13 @@ export interface Draft {
   readonly open: AuthoredEntry;
 }
 
-/** The author's words stay in this browser until they ask for the grid. */
+/** The author's words stay in this browser until they ask for the grid. It keeps one draft, with the player it belongs to. */
 export interface AuthoredDrafts {
-  load(): Draft;
-  save(draft: Draft): void;
+  /** Nothing when there is none, or when it is another player's. */
+  load(player: string): Draft | undefined;
+  save(player: string, draft: Draft): void;
+  /** Forgets this player's draft, or whoever's it is. */
+  clear(player?: string): void;
+  /** Tells when another tab saved; gives back the way to stop. */
+  watch(changed: () => void): () => void;
 }
