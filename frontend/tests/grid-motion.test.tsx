@@ -161,6 +161,16 @@ describe('a confirmed word', () => {
     expect(flowers(played)).toHaveLength(0);
   });
 
+  it('rises alone when the word of someone else arrives with it', () => {
+    const played = writeLast(new Set(ACROSS));
+    press(1, 1);
+    type('b');
+    played.length = 0;
+    cross.lock([...ACROSS, ...DOWN]);
+    expect([...lifts(played).keys()].sort()).toEqual(ACROSS);
+    expect(flowers(played)).toHaveLength(0);
+  });
+
   it('only changes colour when someone else found it', () => {
     const played = writeLast(new Set());
     cross.lock(DOWN);
