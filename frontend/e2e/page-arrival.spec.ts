@@ -40,6 +40,17 @@ test('a page comes in when gone on to, and the one before is found as it was lef
   expect(await arrivals()).toBe(2);
 });
 
+test('Back without history leads up a page, which does not come in', async ({ page }) => {
+  await answerWith(page, GUEST);
+  const arrivals = await watchArrivals(page);
+  await page.goto('/abonnement');
+  await settled(page);
+  await page.getByRole('link', { name: 'Retour' }).click();
+  await expect(page).toHaveURL(/\/reglages$/);
+  await settled(page);
+  expect(await arrivals()).toBe(0);
+});
+
 test('a grid is there at once', async ({ page }) => {
   await answerWith(page, GUEST);
   const arrivals = await watchArrivals(page);
