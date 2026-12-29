@@ -16,6 +16,7 @@ import com.bliss.grid.domain.authoring.AuthorEntryInput
 import com.bliss.grid.domain.authoring.AuthorEntryProblem
 import com.bliss.grid.domain.authoring.AuthorGridResult
 import com.bliss.grid.domain.model.Grid
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import java.sql.Connection
@@ -55,6 +56,7 @@ class CreateAuthoredPuzzleUseCaseTest {
 
     private fun useCase(
         now: Instant = NOW,
+        slots: GenerationSlots = this.slots,
         generate: (AuthorEntries) -> AuthorGridResult = { AuthorGridResult.Built(Grid.fromPlacements(10, 10, emptyList())) },
     ) = CreateAuthoredPuzzleUseCase(generate, authored, locks, slots, Clock.fixed(now, ZoneOffset.UTC), UUID::randomUUID)
 
@@ -160,7 +162,21 @@ class CreateAuthoredPuzzleUseCaseTest {
         }
 
     @Test
-    fun `nothing is stored for an account erased meanwhile`() =
+    fun `a grid stored by another server during the search counts towards the limit`() =
+        runTest {
+            repeat(CreateAuthoredPuzzleUseCase.DAILY_QUOTA - 1) { useCase().create() }
+
+            val outcome =
+                useCase {
+                    runBlocking { useCase(slots = GenerationSlots()).create() }
+                    AuthorGridResult.Built(Grid.fromPlacements(10, 10, emptyList()))
+                }.create()
+
+            assertThat(outcome).isEqualTo(CreateAuthoredPuzzleOutcome.QuotaReached)
+        }
+
+    @Test
+    fun `nothing is stored once the session is no longer valid`() =
         runTest {
             assertThat(useCase().execute(owner, "Camille", inputs) { false }).isEqualTo(CreateAuthoredPuzzleOutcome.SessionRevoked)
             assertThat(authored.listByOwner(owner, 10)).isEmpty()

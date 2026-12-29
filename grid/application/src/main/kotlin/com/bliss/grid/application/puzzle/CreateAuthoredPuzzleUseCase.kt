@@ -24,7 +24,7 @@ class CreateAuthoredPuzzleUseCase(
 ) {
     private val log = LoggerFactory.getLogger(CreateAuthoredPuzzleUseCase::class.java)
 
-    /** [sessionStillValid] runs under the user lock, so a grid cannot appear after the account was erased. */
+    /** [sessionStillValid] runs under the user lock: an erasure that starts later waits for the grid, and finds it. */
     suspend fun execute(
         ownerId: UUID,
         authorName: String,
@@ -98,7 +98,7 @@ class CreateAuthoredPuzzleUseCase(
         ownerId: UUID,
     ): Boolean = authoredPuzzles.countCreatedSince(conn, ownerId, clock.instant().minus(QUOTA_WINDOW)) >= DAILY_QUOTA
 
-    // Four times what the domain accepts: decomposed accents take more characters than the text it judges.
+    // Well past what the domain accepts: decomposed accents take more characters than the text it judges.
     private fun oversized(
         index: Int,
         input: AuthorEntryInput,
