@@ -404,7 +404,9 @@ distances.
   side by itself: nothing else is added there. The bird stays on the home.
 - Below 1,100 px the same bough stands at the foot of a page that ends early,
   where 170 px or more are left. It never goes behind words or a card, and is
-  never faded to fit: its flowers would turn grey.
+  never faded to fit: its flowers would turn grey. It is there with the first words
+  and does not move: scenery never arrives after the page. A page still waiting for
+  what it will hold shows none.
 - The colours of the sky stay as high on the page as before: small text sits on
   the pale part.
 - With reduced motion, or in a browser without scroll timelines, all of it stays

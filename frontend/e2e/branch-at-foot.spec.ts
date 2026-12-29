@@ -33,3 +33,25 @@ for (const [why, path, width, height] of [['a page that fills the screen', '/a-p
     await expect(branch(page)).toBeHidden();
   });
 }
+
+for (const [path, stays] of [['/sur-mesure', true], ['/join', true], ['/reglages', false], ['/abonnement', false]] as const) {
+  test(`the branch ${stays ? 'is there with the first words' : 'never flashes under a page about to fill'}: ${path}`, async ({ page }) => {
+    await page.addInitScript(() => {
+      const seen: string[] = [];
+      Object.assign(window, { seen });
+      const look = () => {
+        const svg = document.querySelector('main svg[viewBox="0 0 300 330"]');
+        const shown = svg !== null && getComputedStyle(svg).display !== 'none' && svg.checkVisibility();
+        const words = document.querySelector('main > div > header + div')?.childElementCount;
+        if (words) seen.push(shown ? `shown ${getComputedStyle(svg).opacity}` : 'none');
+        else if (shown) seen.push('under an empty page');
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    await open(page, path, 390, 844);
+    await page.waitForTimeout(800);
+    const seen = await page.evaluate(() => [...new Set((window as unknown as { seen: string[] }).seen)]);
+    expect(seen).toEqual([stays ? 'shown 1' : 'none']);
+  });
+}

@@ -40,13 +40,15 @@ const brand = css({ display: 'none', lg: { display: 'inline-flex', alignItems: '
 const heading = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '29px', fontWeight: 'semibold', lineHeight: '1.12', color: 'ws.skyText' });
 
 /** A page away from the home: a strip of sky, a way back and a title. */
-export function SkyPage({ title, backTo, wide = false, inDialog = false, children }: {
+export function SkyPage({ title, backTo, wide = false, inDialog = false, waiting = false, children }: {
   /** Absent where the page's own content holds the title. */
   readonly title?: string;
   /** Two columns on a computer, with the logo beside the way back. */
   readonly wide?: boolean;
   /** The screen under it already holds the page's landmark. */
   readonly inDialog?: boolean;
+  /** What it will hold is not known yet, nor the room left under it. */
+  readonly waiting?: boolean;
   readonly backTo: LinkProps['to'];
   readonly children: ReactNode;
 }) {
@@ -73,7 +75,7 @@ export function SkyPage({ title, backTo, wide = false, inDialog = false, childre
             {wide && title !== undefined ? <div className={wideTitle}><h1 className={heading}>{title}</h1></div> : null}
             {children}
           </div>
-          <BoughAtFoot />
+          {waiting ? null : <BoughAtFoot />}
         </div>
       </Scroller>
     </div>

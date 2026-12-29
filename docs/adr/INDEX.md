@@ -383,7 +383,7 @@ ADR-0129  frontend/src/ui/i18n/messages.fr.ts             Words: the site says �
 ADR-0129  frontend/src/ui/home/**                        Home is the hub, no navigation bar; branch, flowers and bird are decoration only; legal links stay visible
 ADR-0129  frontend/src/ui/home/HomeBackdrop.tsx           The sky is the background of the whole home page, down to the ground: no edge, slower than the content, moved by CSS only
 ADR-0129  frontend/src/ui/page/PageSky.tsx                 The sky behind every other page (§15): beside the column on a computer, beside the title on a phone, a bough only where there is room
-ADR-0129  frontend/src/ui/page/Bough.tsx                   The branch in flower beside the content, narrow or wide, or at the foot of a short page on a phone (§15): rises from the bottom left corner, nothing else added there
+ADR-0129  frontend/src/ui/page/Bough.tsx                   The branch in flower beside the content, narrow or wide, or at the foot of a short page on a phone (§15): rises from the bottom left corner, nothing else added there; there with the first words, never after them
 ADR-0129  frontend/src/ui/home/homeMoments.ts            The home's flourish, once a day (decided in index.html), and today's flower opening; never on the way back, never in the way of a press
 ADR-0129  frontend/src/ui/home/homeStyles.ts             What can be pressed takes `focusable` (veil on hover, focus ring); nothing moves under the pointer, and what has its own ground takes `sinks` when pressed
 ADR-0129  frontend/src/ui/lib/changeSky.ts               Picking an ambience goes through `changeSky`: one body sets, the other rises, and a press meanwhile still counts
