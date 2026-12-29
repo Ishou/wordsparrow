@@ -11,9 +11,22 @@ async function slowAndWatched(page: Page): Promise<() => Promise<ReadonlyArray<s
   await page.addInitScript(() => {
     const seen = window as unknown as { shifts: string[] };
     seen.shifts = [];
+    // Until its font is in, the text is laid out but not painted; the frame that brings it in is not a move either.
+    let since = Infinity;
+    const watching = new Promise<void>((begin) => {
+      const look = () => requestAnimationFrame(() => {
+        if (document.fonts.size === 0 || !document.fonts.check('16px "Nunito Variable"')) return look();
+        requestAnimationFrame(() => {
+          since = performance.now();
+          begin();
+        });
+      });
+      look();
+    });
     const words = (node: Node | null) => (node instanceof Element ? node : node?.parentElement)?.textContent?.trim().slice(0, 40) ?? '';
     new PerformanceObserver((list) => {
-      for (const { sources } of list.getEntries() as Shift[]) {
+      for (const { sources, startTime } of list.getEntries() as Shift[]) {
+        if (startTime < since) continue;
         // What was waited for rises by 4 px as it fades in.
         seen.shifts.push(...sources.filter(({ previousRect: from, currentRect: to }) => Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y)) > 4.5).map(({ node, previousRect: from, currentRect: to }) => `${words(node)}: ${Math.round(from.x)},${Math.round(from.y)} to ${Math.round(to.x)},${Math.round(to.y)}`));
       }
@@ -21,7 +34,10 @@ async function slowAndWatched(page: Page): Promise<() => Promise<ReadonlyArray<s
     const send = window.fetch;
     window.fetch = async (...request) => {
       const url = String(request[0] instanceof Request ? request[0].url : request[0]);
-      if (url.includes('/v1/')) await new Promise((next) => setTimeout(next, url.includes('whoami') ? 600 : 1200));
+      if (url.includes('/v1/')) {
+        await watching;
+        await new Promise((next) => setTimeout(next, url.includes('whoami') ? 600 : 1200));
+      }
       return send(...request);
     };
   });
