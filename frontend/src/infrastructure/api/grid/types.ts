@@ -143,6 +143,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/puzzles/authored": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the grids the caller made from their own words.
+         * @description Returns one page of the caller's grids, newest first, without those that
+         *     were deleted or removed. Pass `nextCursor` back as `cursor` for the next
+         *     page. Needs a session but not `grilles:generate` (ADR-0132 §2).
+         */
+        get: operations["listAuthoredPuzzles"];
+        put?: never;
+        /**
+         * Build a grid that holds the caller's own words and clues.
+         * @description Picks the smallest of 10x10, 12x12 and 15x12 that holds every word, fills
+         *     the rest from the corpus and stores the grid (ADR-0132). The server mints
+         *     the id; the grid never changes afterwards.
+         *
+         *     The answer can take up to about 35 seconds. A caller that loses the
+         *     connection finds the grid, if one was built, in `listAuthoredPuzzles`.
+         *
+         *     Requires a session holding the `grilles:generate` capability.
+         */
+        post: operations["createAuthoredPuzzle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/puzzles/authored/{puzzleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Erase a grid the caller made.
+         * @description Erases the text of the grid at once; its link then answers 410. Needs a
+         *     session but not `grilles:generate`. A grid of someone else is the same
+         *     404 as an unknown id.
+         */
+        delete: operations["deleteAuthoredPuzzle"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/words/sample": {
         parameters: {
             query?: never;
@@ -779,6 +834,7 @@ export interface components {
              */
             createdAt: string;
             custom?: components["schemas"]["CustomPuzzleSettings"];
+            authored?: components["schemas"]["AuthoredPuzzleInfo"];
         };
         /**
          * @description Present only on a custom grid (ADR-0128); absent on daily and
@@ -831,6 +887,100 @@ export interface components {
             /**
              * Format: date-time
              * @example 2026-12-27T19:30:00Z
+             */
+            createdAt: string;
+        };
+        /** @description Present only on a grid made from a player's own words (ADR-0132). */
+        AuthoredPuzzleInfo: {
+            /**
+             * @description The author's display name when the grid was created.
+             * @example Camille
+             */
+            authorName: string;
+        };
+        /**
+         * @description A word and its clue. The word holds 2 to 15 letters once accents are
+         *     folded, apostrophes dropped and hyphens or spaces read as separators;
+         *     digits are refused. The clue holds 1 to 30 characters once trimmed.
+         */
+        AuthorEntryInput: {
+            /** @example Belle-mère */
+            word: string;
+            /** @example Reine du tiramisu */
+            clue: string;
+        };
+        /** @description The author's words and clues. */
+        CreateAuthoredPuzzleRequest: {
+            entries: components["schemas"]["AuthorEntryInput"][];
+        };
+        /**
+         * @description The rule the entries break.
+         * @example word_has_digit
+         * @enum {string}
+         */
+        AuthoredEntryErrorReason: "too_few_entries" | "too_many_entries" | "word_has_digit" | "word_has_unsupported_character" | "word_too_short" | "word_too_long" | "clue_blank" | "clue_too_long" | "clue_has_unsupported_character" | "duplicate_word" | "duplicate_clue";
+        /** @description One broken rule. Never repeats the text of an entry. */
+        AuthoredEntryError: {
+            reason: components["schemas"]["AuthoredEntryErrorReason"];
+            /**
+             * @description Zero-based index in `entries`; absent for `too_few_entries` and
+             *     `too_many_entries`.
+             * @example 4
+             */
+            entryIndex?: number;
+            /**
+             * @description For `duplicate_word` and `duplicate_clue`, the entry that came first.
+             * @example 1
+             */
+            firstEntryIndex?: number;
+        };
+        /**
+         * @description RFC 7807 problem for a 400 of `createAuthoredPuzzle`. `errors` is
+         *     present when `type` is `invalid-authored-entries`.
+         */
+        InvalidAuthoredEntriesProblem: components["schemas"]["Problem"] & {
+            errors?: components["schemas"]["AuthoredEntryError"][];
+        };
+        /**
+         * @description RFC 7807 problem naming the entries that no size could hold together
+         *     with the others.
+         */
+        AuthoredWordsDoNotFitProblem: components["schemas"]["Problem"] & {
+            /**
+             * @description Zero-based indexes in `entries`; the text is never repeated.
+             * @example [
+             *       2,
+             *       7
+             *     ]
+             */
+            leftOutEntryIndexes: number[];
+        };
+        /** @description One page of the caller's own grids, newest first. */
+        ListAuthoredPuzzlesResponse: {
+            items: components["schemas"]["AuthoredPuzzleSummary"][];
+            /** @description Opaque cursor of the next page; `null` on the last one. */
+            nextCursor: string | null;
+        };
+        /** @description Fields needed to show the author one of their grids in a list. */
+        AuthoredPuzzleSummary: {
+            id: components["schemas"]["PuzzleId"];
+            /** @example 12 */
+            width: number;
+            /** @example 12 */
+            height: number;
+            /**
+             * @description Count of letter cells, the denominator of a progress bar.
+             * @example 98
+             */
+            totalLetterCells: number;
+            /**
+             * @description The author's words and clues as they typed them, in their order, so
+             *     that they can start from them again.
+             */
+            entries: components["schemas"]["AuthorEntryInput"][];
+            /**
+             * Format: date-time
+             * @example 2026-12-29T19:30:00Z
              */
             createdAt: string;
         };
@@ -1763,6 +1913,19 @@ export interface operations {
                 };
             };
             /**
+             * @description The grid was made by a player and has been deleted or removed
+             *     (ADR-0132). RFC 7807; `type` is
+             *     `https://bliss.example/errors/puzzle-removed`.
+             */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
              * @description Puzzle generation failed. The requested constraints (grid size,
              *     word list, interlocking rules) are unsatisfiable within the
              *     attempt budget. RFC 7807 body;
@@ -2001,6 +2164,238 @@ export interface operations {
              *     `type` is `https://bliss.example/errors/generation-in-progress`.
              */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description Too many grids are being built at the moment; nothing was built.
+             *     RFC 7807; `type` is `https://bliss.example/errors/generation-busy`.
+             */
+            503: {
+                headers: {
+                    /**
+                     * @description Seconds to wait before trying again.
+                     * @example 20
+                     */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listAuthoredPuzzles: {
+        parameters: {
+            query?: {
+                /** @description Opaque `nextCursor` of an earlier response. */
+                cursor?: string;
+                /** @description The most grids to return. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List resolved; empty when the caller has none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListAuthoredPuzzlesResponse"];
+                };
+            };
+            /**
+             * @description `cursor` or `limit` is malformed. RFC 7807; `type` is
+             *     `https://bliss.example/errors/invalid-query-parameter`.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description No valid `__Secure-ws_session` cookie. RFC 7807;
+             *     `type` is `https://bliss.example/errors/auth-required`.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createAuthoredPuzzle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAuthoredPuzzleRequest"];
+            };
+        };
+        responses: {
+            /** @description Grid built and stored. `authored` is always present. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Puzzle"];
+                };
+            };
+            /**
+             * @description Request is malformed. RFC 7807. Variants:
+             *     - Request body missing or unparseable
+             *       (`type` = `https://bliss.example/errors/invalid-request-body`).
+             *     - The entries break a rule
+             *       (`type` = `https://bliss.example/errors/invalid-authored-entries`). The
+             *       body then carries `errors`, with every broken rule at once.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidAuthoredEntriesProblem"];
+                };
+            };
+            /**
+             * @description No valid `__Secure-ws_session` cookie. RFC 7807;
+             *     `type` is `https://bliss.example/errors/auth-required`.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description The session does not hold `grilles:generate`. RFC 7807;
+             *     `type` is `https://bliss.example/errors/capability-required`.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description No grid holds every word; nothing was stored. RFC 7807; `type` is
+             *     `https://bliss.example/errors/authored-words-do-not-fit`.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["AuthoredWordsDoNotFitProblem"];
+                };
+            };
+            /**
+             * @description Nothing was built. RFC 7807. Variants:
+             *     - A generation is already running for this account
+             *       (`type` = `https://bliss.example/errors/generation-in-progress`).
+             *     - The account created 20 grids in the last 24 hours, deleted ones
+             *       included
+             *       (`type` = `https://bliss.example/errors/authored-daily-quota-reached`).
+             */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description Too many grids are being built at the moment; nothing was built.
+             *     RFC 7807; `type` is `https://bliss.example/errors/generation-busy`.
+             */
+            503: {
+                headers: {
+                    /**
+                     * @description Seconds to wait before trying again.
+                     * @example 20
+                     */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteAuthoredPuzzle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID v7 identifier of the puzzle. */
+                puzzleId: components["parameters"]["PuzzleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Grid erased. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /**
+             * @description Path parameter `puzzleId` is not a valid UUID. RFC 7807;
+             *     `type` is `https://bliss.example/errors/invalid-puzzle-id`.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description No valid `__Secure-ws_session` cookie. RFC 7807;
+             *     `type` is `https://bliss.example/errors/auth-required`.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description No grid with this id that still has its text. RFC 7807;
+             *     `type` is `https://bliss.example/errors/puzzle-not-found`.
+             */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
