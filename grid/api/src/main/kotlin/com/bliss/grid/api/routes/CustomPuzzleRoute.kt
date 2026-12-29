@@ -20,6 +20,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.plugins.BadRequestException
+import io.ktor.server.request.ContentTransformationException
 import io.ktor.server.request.receive
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
@@ -178,6 +179,7 @@ internal suspend inline fun <reified T : Any> ApplicationCall.receiveOrProblem()
         return receive<T>()
     } catch (_: BadRequestException) {
     } catch (_: SerializationException) {
+    } catch (_: ContentTransformationException) {
     }
     respondProblem(
         status = HttpStatusCode.BadRequest,

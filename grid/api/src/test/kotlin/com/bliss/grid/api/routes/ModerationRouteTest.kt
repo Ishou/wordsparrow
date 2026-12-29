@@ -73,6 +73,7 @@ class ModerationRouteTest {
         path: String,
         body: String? = null,
         address: String = "192.0.2.1",
+        contentType: String = "application/json",
     ): Pair<HttpStatusCode, String> {
         val response =
             client.request("/v1$path") {
@@ -80,7 +81,7 @@ class ModerationRouteTest {
                 cookie("__Secure-ws_session", "c")
                 header("X-Real-IP", address)
                 if (body != null) {
-                    header(HttpHeaders.ContentType, "application/json")
+                    header(HttpHeaders.ContentType, contentType)
                     setBody(body)
                 }
             }
@@ -109,6 +110,21 @@ class ModerationRouteTest {
             assertThat(status).isEqualTo(HttpStatusCode.BadRequest)
             assertThat(body).contains("invalid-request-body")
             assertThat(body).doesNotContain("nulle")
+        }
+
+    @Test
+    fun `a report without a JSON body is a 400`() =
+        serve(who = null) {
+            val path = "/puzzles/$id/report"
+            val answers =
+                listOf(
+                    call(HttpMethod.Post, path),
+                    call(HttpMethod.Post, path, body = ""),
+                    call(HttpMethod.Post, path, body = "insult", contentType = "text/plain"),
+                )
+
+            assertThat(answers.map { it.first }).isEqualTo(List(3) { HttpStatusCode.BadRequest })
+            assertThat(answers.count { "invalid-request-body" in it.second }).isEqualTo(3)
         }
 
     @Test
