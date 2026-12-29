@@ -58,6 +58,10 @@ describe('v2 legal screens', () => {
     ).toBeTruthy();
     expect(screen.getByText(/On garde les choses simples/)).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: /Ce que l’on collecte/ })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Ton adresse e-mail' })).toBeTruthy();
+    expect(screen.getByText(/Elle sert à retrouver ton compte et à t’envoyer un code/)).toBeTruthy();
+    expect(screen.getByText(/par notre prestataire, Brevo/)).toBeTruthy();
+    expect(screen.getByText(/transmise à notre prestataire de paiement, Mollie/)).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: 'Cookies' })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: 'Tes droits' })).toBeTruthy();
     // Server-side erasure needs an account, so a signed-out visitor sees no erase button.
