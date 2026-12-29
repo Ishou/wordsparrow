@@ -406,6 +406,9 @@ ADR-0130  game/api/src/main/kotlin/com/bliss/game/api/routes/LobbyWebSocketRoute
 ADR-0130  game/application/src/main/kotlin/com/bliss/game/application/usecases/LobbyGarbageCollector.kt   Sweeps the hashes of sessions without a seat, 30 days after they were first seen
 ADR-0130  game/infrastructure/**/persistence/PostgresSessionSecretRepository.kt   session_secrets: hash only; forgotten 30 days after first seen once the session holds no seat
 ADR-0130  frontend/src/infrastructure/session/localStorageSession.ts   Secret kept and cleared together with the session id; sent to game-api only
+ADR-0131  frontend/src/**/analytics/**             Route templates, never an address; the opposition switch and Do Not Track stop everything; places in a second Matomo site without a visitor
+ADR-0131  frontend/src/ui/texts/ConfidentialiteScreen.tsx  Holds the switch; says what is measured before it ships
+ADR-0131  docs/analytics/event-taxonomy.md         Audience events leave from the browser only; place names are never listed in the repository
 ADR-0106  terraform/k8s/providers/hetzner/server.tf              `fip_holder = count.index == 0` gates the DNAT + `bliss.io/fip-holder` label to worker[0]. (The "non-holders must alias NO FIP" rule is amended by ADR-0112: each non-holder now aliases its OWN assigned egress FIP — safe because the black hole only happened when the SHARED ingress FIP was aliased on a non-assigned node. DNAT/label stay holder-only.)
 ADR-0106  terraform/k8s/providers/hetzner/cloud-init/worker.yaml.tftpl  `bliss.io/fip-holder=true` node-label set only when `fip_holder` is true
 ADR-0106  terraform/k8s/providers/hetzner/floating-ip.tf          FIP assignment is worker[0] specifically, not "the worker node" — worker_count can be >1 (ADR-0101 R1)
