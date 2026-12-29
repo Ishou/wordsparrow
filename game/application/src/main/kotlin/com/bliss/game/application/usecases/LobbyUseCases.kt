@@ -144,9 +144,11 @@ class JoinLobbyUseCase(
         code: String?,
         userId: UserId? = null,
         verifiedPseudonym: Pseudonym? = null,
+        // Whether this connection has proved who it is; only a race needs it (ADR-0133 §7).
+        proved: Boolean = false,
     ): UseCaseOutcome<Lobby> {
         var emitted: LobbyEvent? = null
-        var wrongCode = false
+        var refusal: UseCaseError? = null
         // Account-scoped seat key (ADR-0066 (e)): authed -> userId, anon -> sessionId. A second device of one account maps to the same key.
         val pid = PlayerId.of(userId, sessionId)
 
@@ -181,6 +183,10 @@ class JoinLobbyUseCase(
         val updated =
             repo.mutate(lobbyId) { lobby ->
                 when {
+                    lobby.mode == LobbyMode.RACE && !proved -> {
+                        refusal = UseCaseError.SessionSecretMismatch
+                        lobby
+                    }
                     // Authed owner (re)join, possibly from a new device: rebind ownerSessionId even when the seat exists (ADR-0066 (b)); seat is idempotent by pid.
                     userId != null && userId == lobby.ownerUserId -> seat(lobby, seatUserId = userId, rebindOwner = true)
                     // Reconnect / same-account second device: seat already present under pid; re-point its transport session at the joining device so this device can rename/leave (ADR-0066 (e)). Code is intentionally NOT checked here (ADR-0027).
@@ -192,14 +198,14 @@ class JoinLobbyUseCase(
                     // Owner re-entry without a code (ADR-0039), only for a lobby no account owns: an account owner re-enters through the arm above.
                     lobby.isOwnerless() && lobby.isOwner(sessionId) -> seat(lobby, seatUserId = null, rebindOwner = false)
                     code != lobby.code.value -> {
-                        wrongCode = true
+                        refusal = UseCaseError.WrongCode
                         lobby
                     }
                     // Stamp the server-verified userId onto a fresh authed join so findByUserId surfaces the game cross-device and after relinquish (ADR-0066 (c)); anon joins pass null.
                     else -> seat(lobby, seatUserId = userId, rebindOwner = false)
                 }
             } ?: return failure(UseCaseError.LobbyNotFound)
-        if (wrongCode) return failure(UseCaseError.WrongCode)
+        refusal?.let { return failure(it) }
         if (updated.isFull() && !updated.hasJoined(pid)) return failure(UseCaseError.LobbyFull)
         if (emitted != null) {
             analyticsEventSink.record(AnalyticsEvent.LobbyJoined(updated.players.size), sessionId)
