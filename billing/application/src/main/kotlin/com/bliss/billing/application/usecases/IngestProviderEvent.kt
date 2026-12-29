@@ -97,11 +97,17 @@ class IngestProviderEvent(
         return IngestOutcome.Applied(created.statusView())
     }
 
-    // A resume may have landed meanwhile: it has charged nothing yet, so the paid subscription takes its place.
+    // A resume may have landed meanwhile, and has charged nothing yet; or a second checkout paid in parallel, to refund by hand like in [warnIfUnhandled].
     private suspend fun replaceCurrent(created: Subscription) {
         val current = repository.findByUserId(created.userId)
         repository.save(created)
         if (current?.status?.isLive() != true || current.externalRef == created.externalRef) return
+        log.warn(
+            "event=billing_payment_while_subscribed user_id={} replaced_ref={} kept_ref={}",
+            created.userId,
+            current.externalRef,
+            created.externalRef,
+        )
         runCatching { provider.cancel(current.externalRef) }
             .onFailure { log.error("event=billing_replaced_cancel_failed external_ref={}", current.externalRef, it) }
     }

@@ -157,6 +157,18 @@ class CreateCheckoutSessionTest {
         }
 
     @Test
+    fun `a provider that does not answer is not a period end it does not know`() =
+        runTest {
+            val stored = subscription(userId = userId, status = SubscriptionStatus.PENDING_CANCELLATION, periodEnd = null)
+            repository.save(stored)
+            provider.failFetchFor(stored.externalRef)
+
+            val error = runCatching { useCase.execute(userId, tier, Cadence.MONTHLY, email = null, consent = null) }.exceptionOrNull()
+
+            assertThat(error).isNotNull().isInstanceOf(ProviderUnavailable::class)
+        }
+
+    @Test
     fun `provider failure throws ProviderUnavailable`() =
         runTest {
             provider.failCheckoutOnce = true

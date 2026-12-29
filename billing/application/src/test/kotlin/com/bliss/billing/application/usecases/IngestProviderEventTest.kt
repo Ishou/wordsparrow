@@ -254,6 +254,24 @@ class IngestProviderEventTest {
         }
 
     @Test
+    fun `two payments made in parallel leave one subscription running`() =
+        runTest {
+            seedPaidAgain(PERIOD_END)
+            seedFirstPayment("tr_3")
+            val opened = provider.subscriptionToCreate
+            provider.duringCreateSubscription = {
+                provider.subscriptionToCreate = providerState(userId, externalRef = "cust_x:sub_third")
+                useCase.execute("tr_3")
+                provider.subscriptionToCreate = opened
+            }
+
+            useCase.execute("tr_2")
+
+            assertThat(repository.findByUserId(userId)!!.externalRef).isEqualTo(subscriptionRef)
+            assertThat(provider.cancelCalls.last()).isEqualTo("cust_x:sub_third")
+        }
+
+    @Test
     fun `overlapping deliveries never cancel the subscription they share`() =
         runTest {
             seedPaidAgain(PERIOD_END)
