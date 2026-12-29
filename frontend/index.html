@@ -89,6 +89,18 @@
       })();
     </script>
     <script>
+      // The home's flourish, once a day: decided before the first paint, so that the bird is never there before it flies in (homeMoments.ts).
+      (function () {
+        if (location.pathname !== '/' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        try {
+          var today = new Date().toDateString();
+          if (localStorage.getItem('wordsparrow.arrival') === today) return;
+          localStorage.setItem('wordsparrow.arrival', today);
+          document.documentElement.dataset.arrival = '';
+        } catch (e) { /* storage blocked: it would play at every visit */ }
+      })();
+    </script>
+    <script>
       // Keeps the last press on a [data-early] control until the app starts and repeats it (earlyPress.ts); a click anywhere else forgets it.
       (function () {
         var button = null;
