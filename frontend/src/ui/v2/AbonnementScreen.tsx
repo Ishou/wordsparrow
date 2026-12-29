@@ -43,12 +43,14 @@ const heading = css({ margin: '18px 0 0', fontFamily: 'wsDisplay', fontSize: '29
 const lead = css({ margin: '6px 0 20px', fontSize: '15px', fontWeight: 'bold', lineHeight: '20px', color: 'ws.skyText', textAlign: 'center', lg: { margin: '6px 3px 34px', fontSize: '17px', textAlign: 'left' } });
 const columns = css({ display: 'grid', gap: '18px', lg: { gridTemplateColumns: '1fr 1fr', gap: '28px', alignItems: 'start' } });
 const card = cx(plainCard, css({ display: 'flex', flexDirection: 'column', gap: '18px', padding: '20px' }));
+const freeCard = css({ position: 'relative' });
 const planName = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '22px', fontWeight: 'semibold', lineHeight: '27px' });
 const freeName = css({ margin: 0, fontSize: '17px', fontWeight: 'black', lineHeight: '23px' });
 const features = css({ display: 'flex', flexDirection: 'column', gap: '10px', margin: 0, padding: 0, listStyle: 'none', '& li': { display: 'flex', alignItems: 'center', gap: '12px', fontSize: '15.5px', fontWeight: 'bold', lineHeight: '21px', textWrap: 'pretty' } });
 const tick = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '26px', height: '26px', flex: 'none', borderRadius: '50%', bg: 'ws.jade', color: 'ws.jadeInk' });
 const small = css({ margin: '14px 0 0', fontSize: '14px', fontWeight: 'bold', lineHeight: '20px', color: 'ws.textMuted', textAlign: 'center', textWrap: 'balance' });
-const bird = css({ display: 'none', lg: { display: 'flex', justifyContent: 'center', marginTop: '56px' } });
+// Its feet on the edge of the card, its beak towards the words.
+const bird = css({ display: 'none', lg: { display: 'flex', position: 'absolute', right: '26px', bottom: 'calc(100% - 12px)', transform: 'scaleX(-1)' } });
 const stack = css({ display: 'flex', flexDirection: 'column', gap: '22px' });
 
 function Features({ keys }: { readonly keys: ReadonlyArray<MessageKey> }) {
@@ -115,13 +117,11 @@ export function AbonnementOffer({ client }: { readonly client: BillingClient }) 
           </section>
           <p className={small}>{t('v2.abonnement.reassure')}</p>
         </div>
-        <div>
-          <section className={card} aria-label={t('v2.abonnement.tier.gratuit')}>
-            <h2 className={freeName}>{t('v2.abonnement.tier.gratuitTous')}</h2>
-            <Features keys={FREE_KEYS} />
-          </section>
-          <div className={bird}><Bird width={130} /></div>
-        </div>
+        <section className={cx(card, freeCard)} aria-label={t('v2.abonnement.tier.gratuit')}>
+          <span className={bird}><Bird width={92} /></span>
+          <h2 className={freeName}>{t('v2.abonnement.tier.gratuitTous')}</h2>
+          <Features keys={FREE_KEYS} />
+        </section>
         <ReceiptsSection client={client} onlyIfAny />
       </div>
       <OrderSheet open={sheet === 'order'} cadence={cadence} pending={pending} error={actionError} onPay={() => void pay()} onClose={() => { if (!pending) setSheet(null); }} />
