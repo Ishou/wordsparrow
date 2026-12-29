@@ -1,5 +1,6 @@
 package com.bliss.grid.api.mapper
 
+import com.bliss.grid.api.dto.AuthoredPuzzleInfoDto
 import com.bliss.grid.api.dto.BlockCellDto
 import com.bliss.grid.api.dto.CellDto
 import com.bliss.grid.api.dto.ClueDto
@@ -50,6 +51,7 @@ class GridToPuzzleMapper {
         difficulty: DifficultyDto? = null,
         gridNumber: Int? = null,
         custom: CustomPuzzleSettingsDto? = null,
+        authored: AuthoredPuzzleInfoDto? = null,
     ): PuzzleResponse {
         val clueIdByPlacement: Map<WordPlacement, String> =
             grid.placements.associateWith { uuidGenerator.generate().toString() }
@@ -83,6 +85,7 @@ class GridToPuzzleMapper {
             difficulty = difficulty,
             gridNumber = gridNumber,
             custom = custom,
+            authored = authored,
         )
     }
 

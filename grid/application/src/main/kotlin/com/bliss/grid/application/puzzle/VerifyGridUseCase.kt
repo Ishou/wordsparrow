@@ -7,7 +7,7 @@ import java.util.UUID
 
 /** Compares filled cells against the canonical solution, gated by a 30-min per-(puzzle, user) cooldown; must run inside [HintWriteCoordinator.withUserLock] (ADR-0099). */
 class VerifyGridUseCase(
-    private val puzzleRepository: PuzzleRepository,
+    private val puzzles: PuzzleReader,
     private val verifyUsageRepository: VerifyUsageRepository,
     private val clock: Clock = Clock.systemUTC(),
 ) {
@@ -17,7 +17,7 @@ class VerifyGridUseCase(
         userId: UUID,
         cells: List<FilledCellInput>,
     ): VerifyGridOutcome {
-        val puzzle = puzzleRepository.get(puzzleId) ?: return VerifyGridOutcome.PuzzleNotFound
+        val puzzle = puzzles.get(puzzleId) ?: return VerifyGridOutcome.PuzzleNotFound
 
         val byPosition =
             when (val resolved = resolveFilledCells(puzzle.grid, cells)) {

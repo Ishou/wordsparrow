@@ -8,6 +8,7 @@ class EraseUserDataUseCase(
     private val hintUsage: HintUsageRepository,
     private val verifyUsage: VerifyUsageRepository,
     private val customPuzzles: CustomPuzzleRepository,
+    private val authoredPuzzles: AuthoredPuzzleRepository,
     private val clueCooldown: ClueCooldownRepository?,
 ) {
     /** Returns how many rows were removed. */
@@ -15,5 +16,6 @@ class EraseUserDataUseCase(
         hintUsage.deleteByUser(userId) +
             verifyUsage.deleteByUser(userId) +
             customPuzzles.deleteByOwner(userId) +
+            authoredPuzzles.deleteByOwner(userId) +
             (clueCooldown?.deleteBySession(userId) ?: 0)
 }
