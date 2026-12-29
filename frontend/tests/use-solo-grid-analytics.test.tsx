@@ -8,7 +8,7 @@ function setup(resumed: boolean) {
   const trackEvent = vi.fn();
   const analytics = { trackEvent };
   const hook = renderHook(
-    (props: { finished: boolean; seconds: number }) => useSoloGridAnalytics({ analytics, grid, resumed, ...props }),
+    (props: { finished: boolean; seconds: number }) => useSoloGridAnalytics({ analytics, grid, resumed, finished: props.finished, seconds: () => props.seconds }),
     { initialProps: { finished: false, seconds: 0 } },
   );
   return { trackEvent, ...hook };
