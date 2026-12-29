@@ -273,7 +273,7 @@ about 3 px: no drawing makes them readable. So the two views have two jobs.
   one in hand; it is framed in pink and the panel shows that word, where a letter goes.
   From there, an arrow takes the word that leaves its way, or goes straight on. When the
   only word left leaves the way the arrow points, there is no choice to offer: the cursor
-  goes straight to its first cell to write (29 December 2026). Letters
+  goes straight to its first open cell, written or not (29 December 2026). Letters
   and definitions already found are passed over. With nothing left straight ahead, the
   cursor goes to the nearest open cell on that side: no arrow leads to a dead end.
 

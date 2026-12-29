@@ -739,10 +739,11 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
     [focused, direction, puzzle],
   );
 
+  // The first open cell, written or not: an arrow key passes over nothing the player can still change.
   const take = useCallback((clue: Clue) => {
     setDirection(clue.direction);
-    focusCell(firstLandingCell(clue));
-  }, [firstLandingCell, focusCell]);
+    focusCell((clue.cells.find((c) => !isCellValidatedRef.current?.(c.position.row, c.position.col)) ?? clue.cells[0]).position);
+  }, [focusCell]);
 
   // Straight on to the next open cell or the next definition with a word left to find; solved ones are skipped, so a run of them doesn't trap the cursor.
   const moveByVector = useCallback(
