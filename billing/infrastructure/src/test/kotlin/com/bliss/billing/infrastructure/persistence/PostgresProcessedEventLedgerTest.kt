@@ -89,4 +89,13 @@ class PostgresProcessedEventLedgerTest {
             assertThat(ledger.recordIfAbsent("tr_1")).isTrue()
             assertThat(ledger.recordIfAbsent("tr_2")).isTrue()
         }
+
+    @Test
+    fun `contains reports only recorded event ids`() =
+        runTest {
+            ledger.recordIfAbsent("tr_1")
+
+            assertThat(ledger.contains("tr_1")).isTrue()
+            assertThat(ledger.contains("tr_2")).isFalse()
+        }
 }
