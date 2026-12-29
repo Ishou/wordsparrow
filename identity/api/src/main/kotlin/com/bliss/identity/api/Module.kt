@@ -26,10 +26,13 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.URLDecodeException
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.application.install
+import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.plugins.callid.CallId
 import io.ktor.server.plugins.callid.callIdMdc
 import io.ktor.server.plugins.calllogging.CallLogging
@@ -37,6 +40,7 @@ import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.cors.routing.CORS
 import io.ktor.server.plugins.defaultheaders.DefaultHeaders
 import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.server.request.ContentTransformationException
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.routing
 import kotlinx.coroutines.CoroutineScope
@@ -127,21 +131,10 @@ fun Application.module(
 
     install(StatusPages) {
         // RFC 7807 catch-all per ADR-0003 §6. IllegalArgumentException maps to 400; everything else 500.
-        exception<IllegalArgumentException> { call, _ ->
-            val problem =
-                ProblemDetails(
-                    type = "https://wordsparrow.io/errors/invalid_request",
-                    title = "Requête invalide",
-                    status = HttpStatusCode.BadRequest.value,
-                    detail = "La requête est illisible ou incomplète.",
-                    instance = call.request.local.uri,
-                )
-            call.respondText(
-                text = REST_JSON.encodeToString(ProblemDetails.serializer(), problem),
-                contentType = ContentType.parse("application/problem+json"),
-                status = HttpStatusCode.BadRequest,
-            )
-        }
+        exception<IllegalArgumentException> { call, _ -> call.respondUnreadable() }
+        exception<BadRequestException> { call, _ -> call.respondUnreadable() }
+        exception<ContentTransformationException> { call, _ -> call.respondUnreadable() }
+        exception<URLDecodeException> { call, _ -> call.respondUnreadable() }
         exception<Throwable> { call, cause ->
             call.application.environment.log
                 .error("unhandled_exception", cause)
@@ -222,3 +215,19 @@ internal val REST_JSON: Json =
         explicitNulls = false
         encodeDefaults = true
     }
+
+private suspend fun ApplicationCall.respondUnreadable() {
+    val problem =
+        ProblemDetails(
+            type = "https://wordsparrow.io/errors/invalid_request",
+            title = "Requête invalide",
+            status = HttpStatusCode.BadRequest.value,
+            detail = "La requête est illisible ou incomplète.",
+            instance = request.local.uri,
+        )
+    respondText(
+        text = REST_JSON.encodeToString(ProblemDetails.serializer(), problem),
+        contentType = ContentType.parse("application/problem+json"),
+        status = HttpStatusCode.BadRequest,
+    )
+}
