@@ -112,7 +112,7 @@ const LetterSlot = memo(function LetterSlot({
   readonly validating?: boolean;
   // On touch the cell is read-only so no editing caret/selection appears; letters arrive from the on-screen keyboard.
   readonly touchPrimary: boolean;
-  // The live letter, not the `entry` it was opened with: callers seed it for resumed cells (see LiveCoopScreen/PlayScreen's rejoin-resync effect).
+  // The live letter, not the `entry` it was opened with: a resumed cell must be seeded before it shows as written.
   readonly written: boolean;
   readonly focused: boolean;
   readonly currentWord: boolean;
