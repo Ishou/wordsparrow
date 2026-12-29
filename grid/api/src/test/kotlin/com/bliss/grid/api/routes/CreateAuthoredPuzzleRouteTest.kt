@@ -102,7 +102,7 @@ class CreateAuthoredPuzzleRouteTest {
         val (status, body) = answer()
 
         assertThat(status).isEqualTo(HttpStatusCode.Created)
-        assertThat(body).contains(""""authored":{"authorName":"Camille"}""")
+        assertThat(body).contains(""""authored":{"authorName":"Camille","authorClueIds":[]}""")
         assertThat(
             authored
                 .listByOwner(userId, 10)

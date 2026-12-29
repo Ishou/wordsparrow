@@ -15,7 +15,7 @@ class FindPuzzleUseCase(
     fun find(puzzleId: UUID): FoundPuzzle? =
         puzzles.get(puzzleId)?.let { FoundPuzzle.Live(it) }
             ?: when (val state = authored?.find(puzzleId)) {
-                is AuthoredPuzzleState.Live -> FoundPuzzle.Live(state.puzzle.stored, state.puzzle.authorName)
+                is AuthoredPuzzleState.Live -> FoundPuzzle.Live(state.puzzle.stored, state.puzzle)
                 AuthoredPuzzleState.Erased -> FoundPuzzle.Erased
                 null -> null
             }
@@ -24,10 +24,10 @@ class FindPuzzleUseCase(
 }
 
 sealed interface FoundPuzzle {
-    /** [authorName] is set only on a grid made from a player's own words. */
+    /** [authored] is set only on a grid made from a player's own words. */
     data class Live(
         val stored: StoredPuzzle,
-        val authorName: String? = null,
+        val authored: AuthoredPuzzle? = null,
     ) : FoundPuzzle
 
     data object Erased : FoundPuzzle

@@ -10,6 +10,7 @@ import com.bliss.grid.api.dto.DifficultyDto
 import com.bliss.grid.api.dto.LetterCellDto
 import com.bliss.grid.api.dto.PuzzleResponse
 import com.bliss.grid.api.dto.toNullableIntWire
+import com.bliss.grid.application.puzzle.AuthoredPuzzle
 import com.bliss.grid.domain.model.ClueCell
 import com.bliss.grid.domain.model.Column
 import com.bliss.grid.domain.model.Direction
@@ -51,7 +52,7 @@ class GridToPuzzleMapper {
         difficulty: DifficultyDto? = null,
         gridNumber: Int? = null,
         custom: CustomPuzzleSettingsDto? = null,
-        authored: AuthoredPuzzleInfoDto? = null,
+        authored: AuthoredPuzzle? = null,
     ): PuzzleResponse {
         val clueIdByPlacement: Map<WordPlacement, String> =
             grid.placements.associateWith { uuidGenerator.generate().toString() }
@@ -85,7 +86,10 @@ class GridToPuzzleMapper {
             difficulty = difficulty,
             gridNumber = gridNumber,
             custom = custom,
-            authored = authored,
+            authored =
+                authored?.let {
+                    AuthoredPuzzleInfoDto(it.authorName, it.authorPlacements.map(clueIdByPlacement::getValue))
+                },
         )
     }
 

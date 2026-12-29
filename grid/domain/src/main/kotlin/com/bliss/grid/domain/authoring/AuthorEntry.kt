@@ -48,6 +48,9 @@ class AuthorEntry private constructor(
         const val MAX_LETTERS: Int = 15
         const val MAX_CLUE_LENGTH: Int = 30
 
+        /** The letters [word] takes in the cells, whatever the limits on length were when it was accepted. */
+        fun lettersOf(word: String): String = surfaceOf(tidy(word)).replace("-", "")
+
         internal fun parse(input: AuthorEntryInput): Parsed {
             val word = tidy(input.word)
             val clue = tidy(input.clue)

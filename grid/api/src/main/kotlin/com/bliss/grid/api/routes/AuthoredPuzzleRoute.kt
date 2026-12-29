@@ -2,7 +2,6 @@ package com.bliss.grid.api.routes
 
 import com.bliss.grid.api.dto.AuthorEntryDto
 import com.bliss.grid.api.dto.AuthoredEntryErrorDto
-import com.bliss.grid.api.dto.AuthoredPuzzleInfoDto
 import com.bliss.grid.api.dto.AuthoredPuzzleSummaryDto
 import com.bliss.grid.api.dto.CreateAuthoredPuzzleRequest
 import com.bliss.grid.api.dto.ListAuthoredPuzzlesResponseDto
@@ -98,7 +97,7 @@ private fun GridToPuzzleMapper.toApi(puzzle: AuthoredPuzzle) =
         hintsAllowed = puzzle.stored.hintsAllowed,
         title = puzzle.stored.title,
         language = puzzle.stored.language,
-        authored = AuthoredPuzzleInfoDto(puzzle.authorName),
+        authored = puzzle,
     )
 
 private suspend fun ApplicationCall.respondCreation(
