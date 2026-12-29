@@ -387,7 +387,6 @@ ADR-0129  frontend/src/ui/components/grid/**             The grid (§10): close 
 ADR-0129  frontend/src/ui/lib/motion.ts                  Motion of the game (§12): `transform` and `opacity` only, on the tokens, nothing with reduced motion; never delays a letter
 ADR-0129  frontend/src/ui/v2/multiplayer/**               What another player does (§12) shows quietly: it fades in, never rises nor vibrates, and waits while the player writes
 ADR-0129  frontend/src/ui/play/useFinale.ts              A finished grid (§12): one `fete`, once, skipped by any press or key; never for a grid opened again
-ADR-0129  frontend/src/ui/play/useGridVerification.ts    A letter « Vérifier » found wrong (§12): leaning, with a cross, until it is written again; never told by its colour alone
 ADR-0129  frontend/src/ui/components/grid/AssistCooldown.tsx  « Vérifier » at rest (§12): a flower grows with the time left, which is also written
 ADR-0129  frontend/src/ui/components/grid/useGridVerification.ts  A letter « Vérifier » found wrong (§12): leaning, with a cross, until it is written again; never told by its colour alone
 ADR-0129  frontend/src/design-system/components/Cell/**     A confirmed cell carries a leaf (§12): never told by its colour alone
