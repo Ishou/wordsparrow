@@ -87,10 +87,10 @@ const puzzleOf = (custom?: Puzzle['custom']): Puzzle => ({
   ],
 });
 
-async function renderWin(overrides: Partial<WinScreenProps> = {}, items: ReadonlyArray<DailySummary> = [daily('today', 0), daily('open', 2)]) {
+async function renderWin(overrides: Partial<WinScreenProps> = {}, items: ReadonlyArray<DailySummary> = [daily('today', 0), daily('open', 2)], context: Record<string, unknown> = {}) {
   const store = { ...storeWith(['today']), load: (id: string) => (id === 'today' ? [{ row: 0, column: 1, letter: 'Z' }] : []) } as unknown as SoloEntriesStore;
   const props: WinScreenProps = { puzzle: puzzleOf(), seconds: 872, puzzleRepository: repositoryOf(items), soloEntriesStore: store, onReplay: vi.fn(), onDismiss: vi.fn(), ...overrides };
-  const router = createRouter({ routeTree: createRootRoute({ component: () => <main><WinScreen {...props} /></main> }), history: createMemoryHistory() });
+  const router = createRouter({ routeTree: createRootRoute({ component: () => <main><WinScreen {...props} /></main> }), history: createMemoryHistory(), context });
   const view = render(<RouterProvider router={router} />);
   await screen.findByRole('dialog', { name: 'Grille terminée' });
   return { props, ...view };
@@ -189,6 +189,15 @@ describe('WinScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Partager mon temps' }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Lien copié'));
     expect(writeText).toHaveBeenCalledWith(`${shareText(daysAgo(0), 872)}\n${window.location.origin}/play?date=${daysAgo(0)}`);
+  });
+
+  it('says in the link that it comes from a player, where places are counted', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    await renderWin({}, undefined, { winSharePlace: 'partage' });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Partager mon temps' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Partager mon temps' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`/play\\?date=${daysAgo(0)}&de=partage$`))));
   });
 
   it('shows no time when none was recorded', async () => {

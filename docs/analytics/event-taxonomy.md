@@ -93,6 +93,21 @@ Properties are sent as the Matomo event name, `key=value` pairs joined by
 `;`. Reloading the payment return page repeats `subscribed`, so read it as unique
 visits; the billing database stays the reference for subscriber counts.
 
+## Places a link was shared (second Matomo site)
+
+Counted apart from the audience, without a visitor (ADR-0131 §5 and §6), only
+where `VITE_MATOMO_PLACES_SITE_ID` is set. An address carries `?de=<place>`: 1 to
+16 characters among `a-z`, `0-9` and `-`.
+
+| Matomo field | Value |
+|---|---|
+| Category | `place` |
+| Action | the place; `partage` (link shared after a win) and `invitation` (first page under `/join/`) are reserved |
+| Name | `arrived`, then `started` on the first `grid_started`, then `finished` on the next `grid_finished`; once each per load of the site |
+
+Read totals of events, and nothing under ten arrivals. **Never list the names of
+places in this repository.**
+
 ## Page views
 
 Tracked automatically by the frontend tracker via TanStack Router on

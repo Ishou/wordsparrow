@@ -17,6 +17,7 @@
 | Days a grid was started (`wordsparrow.audience.days`) | Browser `localStorage` | **14 days**, dates only | Older dates are dropped when the site opens and at each start; erased by "Erase my data", by the audience switch and by Do Not Track (ADR-0131 §4) |
 | Objection to the audience measurement (`wordsparrow.audience`) | Browser `localStorage` | Until the player turns the measurement back on or clears browser storage | User-controlled; written only when it is off (ADR-0131 §2) |
 | Matomo visit + event data | MariaDB (k3s, dedicated to Matomo) | **13 months** | Matomo admin UI: Privacy → Anonymize previous logs |
+| Places a link was shared (second Matomo site) | MariaDB | **13 months**; nothing in the browser | Same admin setting as above (ADR-0131 §5) |
 | Matomo aggregated reports | MariaDB | Indefinite (already aggregated, non-identifying) | n/a |
 | Application logs (Ktor `CallLogging`) | stdout, scraped to log store TBD | Pending observability ADR-0007 | Out of scope here |
 | Cloudflare access logs | Cloudflare-side | Per Cloudflare's own retention policy | Outside WordSparrow control |
