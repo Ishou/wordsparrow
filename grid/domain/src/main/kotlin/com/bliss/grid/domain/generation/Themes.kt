@@ -49,7 +49,7 @@ object Themes {
      * enough of them — bliss-curated 2/3-letter symbols (mu, nu, pi,
      * tau, phi, psi, rho) plus longer grammalecte names (alpha, delta,
      * gamma) — that an uncapped grid can stack three of them and read
-     * like a math primer. Default cap = 2.
+     * like a math primer.
      */
     const val GREEK: String = "greek"
 

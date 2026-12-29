@@ -56,3 +56,23 @@ Production corpus with 204 playful clues, on-demand path:
 - The newspaper sample is small, comes from one publisher, and its wordplay was
   labelled by one reader. A magazine grid measured alongside had no wordplay at all:
   the target is a style choice.
+
+## Amendment (2026-12-29): letters taken from a word are not playful clues
+
+### Context
+Twenty-two playful clues only pointed at letters inside another word ("the end of
+such a word"). All of them sat on two-letter answers, the most common ones in a grid,
+and a playful clue is always taken first, under a cap shared with every other playful
+clue. A 15×12 grid carried 1.17 of them on average, and 31 % of grids had two or more.
+
+### Decision
+- These clues form one genre, so a grid holds **at most one** (ADR-0031, amendment of
+  2026-12-29), whatever its size.
+- They live in the main corpus, not in the playful overlay, and are drawn like any
+  plain clue.
+- The label is explicit in the data. Wording is not enough to tell them apart: the edge
+  of the sea is a real definition of a coast.
+
+### Consequences
+- 0.49 per 15×12 grid on average, and never two.
+- Playful clues go from 7.0 to 6.2 per 15×12 grid, further below the target of one in five.

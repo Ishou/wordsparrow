@@ -74,14 +74,14 @@ data class GridConstraints(
 val DEFAULT_THEME_LIMITS: Map<String, Int> =
     mapOf(
         Themes.ROMAN to 1,
-        Themes.CHEM to 2,
+        Themes.CHEM to 1,
         Themes.ABBREV to 2,
         Themes.COUNTRY to 1,
         Themes.INTERJECTION to 1,
         Themes.NOTE to 1,
         Themes.UNIT to 1,
-        Themes.COMPASS to 2,
-        Themes.GREEK to 2,
+        Themes.COMPASS to 1,
+        Themes.GREEK to 1,
         Themes.SIGLE to 2,
         Themes.RARE to 1,
     )

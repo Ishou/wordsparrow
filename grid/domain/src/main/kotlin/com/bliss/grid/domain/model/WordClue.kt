@@ -18,6 +18,8 @@ import java.text.Normalizer
 data class WordClue(
     val text: String,
     val theme: String? = null,
+    /** Kind of answer the clue asks for (Greek letter, chemical symbol, river…); one grid never asks for two of a kind (ADR-0031). */
+    val genre: String? = null,
 ) {
     /** The clue as a reader hears it: case, accents, punctuation and plurals dropped, so one grid never asks the same thing twice. */
     val readingKey: String by lazy(LazyThreadSafetyMode.PUBLICATION) {

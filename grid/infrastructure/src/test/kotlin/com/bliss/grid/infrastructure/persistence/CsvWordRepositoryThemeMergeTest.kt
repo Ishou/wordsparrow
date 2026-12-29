@@ -86,4 +86,24 @@ class CsvWordRepositoryThemeMergeTest {
 
         assertThat(themes).isEqualTo(mapOf("PL" to Themes.SIGLE, "CG" to Themes.ABBREV, "OR" to null))
     }
+
+    @Test
+    fun `a listed clue carries its genre in the main corpus and in an overlay, on that word only`(
+        @TempDir dir: Path,
+    ) {
+        val words = Files.createDirectories(dir.resolve("words/themed")).parent
+        val header = "word,language,length,frequency,difficulty,clue,source,source_license,pos,lemma"
+        Files.writeString(
+            words.resolve("words-fr.csv"),
+            "$header\nêta,fr,3,100000,,Lettre grecque,bliss,CC0-1.0,nom,êta\nêta,fr,3,100000,,Séparatistes,bliss,CC0-1.0,nom,êta\n" +
+                "rho,fr,3,100000,,Lettre grecque,bliss,CC0-1.0,nom,rho\n",
+        )
+        Files.writeString(words.resolve("themed/playful.csv"), "$header\npsi,fr,3,100000,,Grecque en trident,bliss,CC0-1.0,nom,psi\n")
+        Files.writeString(words.resolve("clue-genres.csv"), "word,clue,genre\neta,Lettre grecque,greek\npsi,Grecque en trident,greek\n")
+
+        val genres =
+            CsvWordRepository.frenchFromDir(dir).findByLength(3).associate { word -> word.text to word.clues.map { it.genre } }
+
+        assertThat(genres).isEqualTo(mapOf("ETA" to listOf("greek", null), "RHO" to listOf(null), "PSI" to listOf("greek")))
+    }
 }

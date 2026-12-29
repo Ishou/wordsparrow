@@ -5,6 +5,7 @@ import com.bliss.grid.domain.generation.Themes
 import com.bliss.grid.domain.generation.WordRepository
 import com.bliss.grid.domain.model.HyphenSurface
 import com.bliss.grid.domain.model.Word
+import com.bliss.grid.domain.model.WordClue
 import com.bliss.grid.domain.model.foldToGridText
 import org.apache.commons.csv.CSVFormat
 import org.apache.commons.csv.CSVParser
@@ -189,6 +190,34 @@ class CsvWordRepository(
         private const val DERIVATIONAL_FAMILY_EDGES_PATH = "/morphology/derivational_family_edges.csv"
 
         private const val RARE_LEMMAS_PATH = "/words/rare-lemmas.txt"
+        private const val CLUE_GENRES_PATH = "/words/clue-genres.csv"
+
+        // (surface, clue as read) -> genre, for clues of the main corpus and of every overlay alike (ADR-0031).
+        private fun loadClueGenres(resolver: (String) -> java.io.InputStream?): Map<Pair<String, String>, String> {
+            val format =
+                CSVFormat.RFC4180
+                    .builder()
+                    .setHeader()
+                    .setSkipHeaderRecord(true)
+                    .build()
+            return resolver(CLUE_GENRES_PATH)
+                ?.use { input ->
+                    CSVParser.parse(InputStreamReader(input, StandardCharsets.UTF_8), format).use { parser ->
+                        parser.records.associate { record ->
+                            val word = record.get("word")
+                            val surface = HyphenSurface.split(foldToGridText(word))?.first ?: word
+                            (surface to WordClue(record.get("clue")).readingKey) to record.get("genre")
+                        }
+                    }
+                }.orEmpty()
+        }
+
+        private fun Word.withGenres(genres: Map<Pair<String, String>, String>): Word =
+            if (clues.none { (text to it.readingKey) in genres }) {
+                this
+            } else {
+                Word(text, clues.map { it.copy(genre = genres[text to it.readingKey]) }, lemma, separators, pos)
+            }
 
         // Compared with accents: folding would make "mité" rare and take "mite" with it.
         private fun loadRareLemmas(resolver: (String) -> java.io.InputStream?): Set<String> =
@@ -324,7 +353,8 @@ class CsvWordRepository(
                                 lemmas.flatMap { familyEdges[it].orEmpty() }.filter { it in corpusLemmas }
                         }
                         val multiLemma = lemmasBySurface.filterValues { it.size > 1 }
-                        CsvWordRepository(byText.values.toList(), multiLemma)
+                        val genres = loadClueGenres(resolver)
+                        CsvWordRepository(byText.values.map { it.withGenres(genres) }, multiLemma)
                     }
                 }
             }

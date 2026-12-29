@@ -387,3 +387,50 @@ when the crossing letters leave nothing better. The cooldown on the
   to 3.0 per grid, and from the previous day from 1.0 to 0.4, with no failed
   grid and no added generation time.
 - Repeats still happen, mostly 2-letter fillers.
+
+## Amendment (2026-12-29): one answer of each kind per grid
+
+### Context
+The daily of 2026-12-29 asked for two Greek letters: one clue said so in the usual
+words, the other was a wordplay. The rule above compares wording, so it let both in.
+
+The theme caps (`themeLimits`) did not stop them either. A theme came from the overlay
+file a clue was loaded from, while the main corpus holds many clues of the same kind
+without a theme, and the filler picks those first. A wordplay clue is tagged `playful`,
+which hid its kind. On 500 grids generated at 15×12 with the daily cooldown, 60 %
+asked at least twice for the same kind of answer.
+
+### Decision
+A clue may carry a `genre`, the kind of answer it asks for. `WordAcceptor` refuses a
+clue whose genre is already in the grid; there is no per-genre setting. The word keeps
+its other clues, so NU can still be clued as an undressed person beside a Greek letter.
+
+Genres are read from `words/clue-genres.csv` in the private corpus
+(`word,clue,genre`), one row per clue. The loader applies them to the main
+corpus and to every overlay, comparing clues by `readingKey`. The generator knows no
+genre by name: a new one is a data change. A missing file means no genre.
+
+The Greek, chemistry and compass theme caps go from 2 to 1, so an overlay clue missing
+from the list follows the same rule. The other theme caps stay.
+
+Listed so far: Greek letters, notes, chemical symbols, compass points, Roman numerals,
+units, country codes, currencies, rivers, departments, exclamations, foreign words,
+prefixes, grammar words by class, and letters taken from a word (ADR-0123). Towns,
+countries and first names are not: they are broad, and their clues vary.
+
+### Consequences
+Measured before and after with the same seeds and layouts:
+
+| Size | Grids | Repeating a kind | Filled | Median CPU time | Mean word length | Clue cells |
+|---|---|---|---|---|---|---|
+| 11×11 | 200 | 23 % → 0 | all → all | 0.11 s → 0.11 s | 5.56 → 5.58 | 21.1 → 21.1 |
+| 15×12 | 500 | 60 % → 0 | all → all | 0.11 s → 0.09 s | 5.34 → 5.34 | 32.3 → 32.3 |
+| 22×15 | 120 | 96 % → 0 | all → all | 0.19 s → 0.17 s | 4.95 → 4.96 | 63.1 → 63.1 |
+| 28×20 | 120 | 100 % → 0 | all → all | 0.31 s → 0.54 s | 4.62 → 4.65 | 112.1 → 111.8 |
+
+The two largest sizes ran without a clue cooldown.
+
+- The largest grid pays for the rule in time, not in failures.
+- The rule holds at every size.
+- A listed clue that is reworded through a correction keeps its genre; a new clue has
+  none until it is added to the list.
