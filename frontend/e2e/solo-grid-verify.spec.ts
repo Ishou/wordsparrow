@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { answerWith, GUEST, signedIn } from './lib/api';
-import { ANSWERS, fillCells } from './lib/play';
+import { ANSWERS, fillCells, tapCell } from './lib/play';
 import { fr } from '../src/ui/i18n/messages.fr';
 
 // Solo grid verification (ADR-0099): Vérifier checks filled, not-yet-locked cells — correct ones lock, wrong ones stay editable.
@@ -44,7 +44,7 @@ test('Vérifier keeps the right letters, leaves the wrong one editable, and rest
   await expect(verifyButton(page)).toHaveCount(0);
   await expect(page.getByText(/^Vérifier Dans\s\d+\smin$/)).toBeVisible();
 
-  await slot(page, last).locator('..').click();
+  await tapCell(slot(page, last));
   await page.keyboard.press(last.letter);
   await expect(slot(page, last)).not.toHaveAttribute('aria-invalid', 'true');
 });
