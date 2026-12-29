@@ -21,17 +21,17 @@ cert $SITE $SITE:443
 cert api.$SITE game.$SITE:443
 cert auth.$SITE game.$SITE:443
 cert game.$SITE game.$SITE:443
-cert billing.$SITE game.$SITE:443
-cert survey.$SITE game.$SITE:443
-cert otlp.$SITE game.$SITE:443
-cert analytics.$SITE game.$SITE:443
+cert billing.$SITE billing.$SITE:443
+cert survey.$SITE survey.$SITE:443
+cert otlp.$SITE otlp.$SITE:443
+cert analytics.$SITE analytics.$SITE:443
 }"
 
 check_url() {
   curl -fsSL --max-time 8 -o /dev/null -w "%{http_code} in %{time_total}s\n" "$1" 2>&1
 }
 
-# Asks the ingress itself (`$2`): a proxied name would show Cloudflare's certificate instead of ours.
+# api and auth are proxied (ADR-0089): asked by their own name, they would show Cloudflare's certificate, so `$2` names a direct host.
 check_cert() {
   local pem end days
   pem=$(timeout 8 openssl s_client -connect "$2" -servername "$1" -verify_return_error -verify_hostname "$1" </dev/null 2>/dev/null) \
