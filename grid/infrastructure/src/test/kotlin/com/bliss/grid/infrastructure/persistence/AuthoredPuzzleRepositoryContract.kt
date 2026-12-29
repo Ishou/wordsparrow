@@ -10,6 +10,7 @@ import com.bliss.grid.application.puzzle.AuthoredEntry
 import com.bliss.grid.application.puzzle.AuthoredPuzzle
 import com.bliss.grid.application.puzzle.AuthoredPuzzleRepository
 import com.bliss.grid.application.puzzle.AuthoredPuzzleState
+import com.bliss.grid.application.puzzle.PagePosition
 import com.bliss.grid.domain.model.Column
 import com.bliss.grid.domain.model.Direction
 import com.bliss.grid.domain.model.Grid
@@ -66,8 +67,28 @@ abstract class AuthoredPuzzleRepositoryContract {
         val listed = repository.listByOwner(owner, limit = 2)
 
         assertThat(listed.map { it.puzzleId }).isEqualTo(listOf(third.puzzleId, second.puzzleId))
-        assertThat(listed.first().words).isEqualTo(listOf("Or"))
+        assertThat(listed.first().entries).isEqualTo(listOf(AuthoredEntry("Or", "métal")))
         assertThat(listed.first().totalLetterCells).isEqualTo(2)
+    }
+
+    @Test
+    fun `pages neither skip nor repeat a grid, even among grids of the same instant`() {
+        val sameInstant = List(9) { create().puzzleId }
+        val newest = create(createdAt = DAY.plusSeconds(1)).puzzleId
+        val oldest = create(createdAt = DAY.minusSeconds(1)).puzzleId
+        val erased = create().puzzleId.also { repository.erase(it, DAY, owner) }
+
+        val seen = mutableListOf<UUID>()
+        var after: PagePosition? = null
+        do {
+            val page = repository.listByOwner(owner, limit = 2, after = after)
+            seen += page.map { it.puzzleId }
+            after = page.lastOrNull()?.let { PagePosition(it.createdAt, it.puzzleId) }
+        } while (page.isNotEmpty())
+
+        // Both adapters settle ties by the bytes of the id.
+        assertThat(seen).isEqualTo(listOf(newest) + sameInstant.sortedByDescending { it.toString() } + oldest)
+        assertThat(erased in seen).isFalse()
     }
 
     @Test

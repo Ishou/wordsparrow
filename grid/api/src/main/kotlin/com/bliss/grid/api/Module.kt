@@ -3,6 +3,7 @@ package com.bliss.grid.api
 import com.bliss.grid.api.auth.SessionMiddleware
 import com.bliss.grid.api.dto.ProblemDetails
 import com.bliss.grid.api.infrastructure.Database
+import com.bliss.grid.api.routes.authoredPuzzles
 import com.bliss.grid.api.routes.blocklistCorrections
 import com.bliss.grid.api.routes.correctionPreview
 import com.bliss.grid.api.routes.correctionReverse
@@ -21,12 +22,14 @@ import com.bliss.grid.application.correction.CorrectionRepository
 import com.bliss.grid.application.correction.ListWordCluesUseCase
 import com.bliss.grid.application.correction.RecordCorrectionUseCase
 import com.bliss.grid.application.correction.ReverseCorrectionUseCase
+import com.bliss.grid.application.puzzle.AuthoredPuzzleRepository
 import com.bliss.grid.application.puzzle.CheckCustomWordUseCase
 import com.bliss.grid.application.puzzle.CreateCustomPuzzleUseCase
 import com.bliss.grid.application.puzzle.CustomPuzzleRepository
 import com.bliss.grid.application.puzzle.DailyPuzzleSelector
 import com.bliss.grid.application.puzzle.DeleteSessionUseCase
 import com.bliss.grid.application.puzzle.EraseUserDataUseCase
+import com.bliss.grid.application.puzzle.FindPuzzleUseCase
 import com.bliss.grid.application.puzzle.GeneratePuzzleUseCase
 import com.bliss.grid.application.puzzle.HintUsageRepository
 import com.bliss.grid.application.puzzle.HintWriteCoordinator
@@ -53,6 +56,7 @@ import com.bliss.grid.infrastructure.events.UserEventSubscribers
 import com.bliss.grid.infrastructure.layouts.ResourceLayoutLibrary
 import com.bliss.grid.infrastructure.persistence.CorrectionAwareWordRepository
 import com.bliss.grid.infrastructure.persistence.CsvWordRepository
+import com.bliss.grid.infrastructure.persistence.InMemoryAuthoredPuzzleRepository
 import com.bliss.grid.infrastructure.persistence.InMemoryBlocklistPreviewQuery
 import com.bliss.grid.infrastructure.persistence.InMemoryClueCooldownRepository
 import com.bliss.grid.infrastructure.persistence.InMemoryCorrectionPreviewQuery
@@ -62,6 +66,7 @@ import com.bliss.grid.infrastructure.persistence.InMemoryHintUsageRepository
 import com.bliss.grid.infrastructure.persistence.InMemoryHintWriteCoordinator
 import com.bliss.grid.infrastructure.persistence.InMemoryPuzzleRepository
 import com.bliss.grid.infrastructure.persistence.InMemoryVerifyUsageRepository
+import com.bliss.grid.infrastructure.persistence.PostgresAuthoredPuzzleRepository
 import com.bliss.grid.infrastructure.persistence.PostgresBlocklistPreviewQuery
 import com.bliss.grid.infrastructure.persistence.PostgresClueCooldownRepository
 import com.bliss.grid.infrastructure.persistence.PostgresCorrectionPreviewQuery
@@ -256,6 +261,11 @@ fun Application.module() {
         hintUsageRepository = PostgresHintUsageRepository(puzzleDataSource)
         hintWriteCoordinator = PostgresHintWriteCoordinator(puzzleDataSource)
     }
+    val authoredPuzzleRepository: AuthoredPuzzleRepository =
+        when (puzzleDataSource) {
+            null -> InMemoryAuthoredPuzzleRepository()
+            else -> PostgresAuthoredPuzzleRepository(puzzleDataSource)
+        }
     val verifyUsageRepository: VerifyUsageRepository =
         when (puzzleDataSource) {
             null -> InMemoryVerifyUsageRepository()
@@ -301,7 +311,13 @@ fun Application.module() {
     // NATS JetStream subscribers (ADR-0049); gated on NATS_URL so the service boots without a NATS server.
     val moduleLog = LoggerFactory.getLogger("com.bliss.grid.api.Module")
     val eraseUserData =
-        EraseUserDataUseCase(hintUsageRepository, verifyUsageRepository, customPuzzleRepository, cooldownRepository)
+        EraseUserDataUseCase(
+            hintUsageRepository,
+            verifyUsageRepository,
+            customPuzzleRepository,
+            authoredPuzzleRepository,
+            cooldownRepository,
+        )
     val natsUrl = System.getenv("NATS_URL")?.takeIf { it.isNotBlank() }
     if (natsUrl != null) {
         runCatching { NatsConnectionFactory(natsUrl).connect() }
@@ -344,10 +360,11 @@ fun Application.module() {
     val clock = java.time.Clock.systemUTC()
     val revealCellHint =
         RevealCellHintUseCase(puzzleRepository, hintUsageRepository, analyticsEventSink = analyticsEventSink, clock = clock)
-    val validatePuzzle = ValidatePuzzleUseCase(puzzleRepository)
+    val findPuzzle = FindPuzzleUseCase(puzzleRepository, authoredPuzzleRepository)
+    val validatePuzzle = ValidatePuzzleUseCase(findPuzzle)
     val validateWord = ValidateWordUseCase(puzzleRepository)
     val resolveWord = ResolveWordUseCase(puzzleRepository)
-    val verifyGrid = VerifyGridUseCase(puzzleRepository, verifyUsageRepository, clock = clock)
+    val verifyGrid = VerifyGridUseCase(findPuzzle, verifyUsageRepository, clock = clock)
     val puzzleIds = Generators.timeBasedEpochGenerator()
     val createCustomPuzzle =
         CreateCustomPuzzleUseCase(loadOrGenerate, customPuzzleRepository, hintWriteCoordinator) { puzzleIds.generate() }
@@ -377,7 +394,9 @@ fun Application.module() {
             dailyPuzzleSelector = dailyPuzzleSelector,
             clock = clock,
             customPuzzles = customPuzzleRepository,
+            findPuzzle = findPuzzle,
         )
+        authoredPuzzles(authoredPuzzleRepository, cookieVerifier, clock)
         customPuzzles(
             createCustomPuzzle,
             CheckCustomWordUseCase(customPuzzleRepository, validateWord),

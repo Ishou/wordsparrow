@@ -134,6 +134,15 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+        '410':
+          description: |
+            The grid was made by a player and has been deleted or removed
+            (ADR-0132). RFC 7807; `type` is
+            `https://bliss.example/errors/puzzle-removed`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '422':
           description: |
             Puzzle generation failed. The requested constraints (grid size,
@@ -347,6 +356,21 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+        '503':
+          description: |
+            Too many grids are being built at the moment; nothing was built.
+            RFC 7807; `type` is `https://bliss.example/errors/generation-busy`.
+          headers:
+            Retry-After:
+              description: Seconds to wait before trying again.
+              schema:
+                type: integer
+                minimum: 1
+              example: 20
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
     get:
       operationId: listCustomPuzzles
       summary: List the caller's custom grids.
@@ -369,6 +393,189 @@ paths:
           description: |
             No valid `__Secure-ws_session` cookie. RFC 7807;
             `type` is `https://bliss.example/errors/auth-required`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /v1/puzzles/authored:
+    post:
+      operationId: createAuthoredPuzzle
+      summary: Build a grid that holds the caller's own words and clues.
+      description: |
+        Picks the smallest of 10x10, 12x12 and 15x12 that holds every word, fills
+        the rest from the corpus and stores the grid (ADR-0132). The server mints
+        the id; the grid never changes afterwards.
+
+        The answer can take up to about 35 seconds. A caller that loses the
+        connection finds the grid, if one was built, in `listAuthoredPuzzles`.
+
+        Requires a session holding the `grilles:generate` capability.
+      tags: [puzzles]
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAuthoredPuzzleRequest'
+      responses:
+        '201':
+          description: Grid built and stored. `authored` is always present.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Puzzle'
+        '400':
+          description: |
+            Request is malformed. RFC 7807. Variants:
+            - Request body missing or unparseable
+              (`type` = `https://bliss.example/errors/invalid-request-body`).
+            - The entries break a rule
+              (`type` = `https://bliss.example/errors/invalid-authored-entries`). The
+              body then carries `errors`, with every broken rule at once.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/InvalidAuthoredEntriesProblem'
+        '401':
+          description: |
+            No valid `__Secure-ws_session` cookie. RFC 7807;
+            `type` is `https://bliss.example/errors/auth-required`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: |
+            The session does not hold `grilles:generate`. RFC 7807;
+            `type` is `https://bliss.example/errors/capability-required`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: |
+            No grid holds every word; nothing was stored. RFC 7807; `type` is
+            `https://bliss.example/errors/authored-words-do-not-fit`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/AuthoredWordsDoNotFitProblem'
+        '429':
+          description: |
+            Nothing was built. RFC 7807. Variants:
+            - A generation is already running for this account
+              (`type` = `https://bliss.example/errors/generation-in-progress`).
+            - The account created 20 grids in the last 24 hours, deleted ones
+              included
+              (`type` = `https://bliss.example/errors/authored-daily-quota-reached`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: |
+            Too many grids are being built at the moment; nothing was built.
+            RFC 7807; `type` is `https://bliss.example/errors/generation-busy`.
+          headers:
+            Retry-After:
+              description: Seconds to wait before trying again.
+              schema:
+                type: integer
+                minimum: 1
+              example: 20
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    get:
+      operationId: listAuthoredPuzzles
+      summary: List the grids the caller made from their own words.
+      description: |
+        Returns one page of the caller's grids, newest first, without those that
+        were deleted or removed. Pass `nextCursor` back as `cursor` for the next
+        page. Needs a session but not `grilles:generate` (ADR-0132 §2).
+      tags: [puzzles]
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: query
+          name: cursor
+          required: false
+          description: Opaque `nextCursor` of an earlier response.
+          schema:
+            type: string
+        - in: query
+          name: limit
+          required: false
+          description: The most grids to return.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 100
+      responses:
+        '200':
+          description: List resolved; empty when the caller has none.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListAuthoredPuzzlesResponse'
+        '400':
+          description: |
+            `cursor` or `limit` is malformed. RFC 7807; `type` is
+            `https://bliss.example/errors/invalid-query-parameter`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: |
+            No valid `__Secure-ws_session` cookie. RFC 7807;
+            `type` is `https://bliss.example/errors/auth-required`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /v1/puzzles/authored/{puzzleId}:
+    delete:
+      operationId: deleteAuthoredPuzzle
+      summary: Erase a grid the caller made.
+      description: |
+        Erases the text of the grid at once; its link then answers 410. Needs a
+        session but not `grilles:generate`. A grid of someone else is the same
+        404 as an unknown id.
+      tags: [puzzles]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/PuzzleId'
+      responses:
+        '204':
+          description: Grid erased.
+        '400':
+          description: |
+            Path parameter `puzzleId` is not a valid UUID. RFC 7807;
+            `type` is `https://bliss.example/errors/invalid-puzzle-id`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: |
+            No valid `__Secure-ws_session` cookie. RFC 7807;
+            `type` is `https://bliss.example/errors/auth-required`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: |
+            No grid with this id that still has its text. RFC 7807;
+            `type` is `https://bliss.example/errors/puzzle-not-found`.
           content:
             application/problem+json:
               schema:
@@ -1662,6 +1869,8 @@ components:
           example: '2026-04-24T15:30:00Z'
         custom:
           $ref: '#/components/schemas/CustomPuzzleSettings'
+        authored:
+          $ref: '#/components/schemas/AuthoredPuzzleInfo'
 
     CustomPuzzleSettings:
       type: object
@@ -1739,6 +1948,177 @@ components:
           type: string
           format: date-time
           example: '2026-12-27T19:30:00Z'
+
+    AuthoredPuzzleInfo:
+      type: object
+      description: |
+        Present only on a grid made from a player's own words (ADR-0132).
+      required: [authorName]
+      properties:
+        authorName:
+          type: string
+          description: The author's display name when the grid was created.
+          example: Camille
+
+    AuthorEntryInput:
+      type: object
+      description: |
+        A word and its clue. The word holds 2 to 15 letters once accents are
+        folded, apostrophes dropped and hyphens or spaces read as separators;
+        digits are refused. The clue holds 1 to 30 characters once trimmed.
+      required: [word, clue]
+      properties:
+        word:
+          type: string
+          minLength: 1
+          maxLength: 30
+          example: Belle-mère
+        clue:
+          type: string
+          minLength: 1
+          maxLength: 30
+          example: Reine du tiramisu
+
+    CreateAuthoredPuzzleRequest:
+      type: object
+      description: The author's words and clues.
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          minItems: 3
+          maxItems: 12
+          items:
+            $ref: '#/components/schemas/AuthorEntryInput'
+
+    AuthoredEntryErrorReason:
+      type: string
+      enum:
+        - too_few_entries
+        - too_many_entries
+        - word_has_digit
+        - word_has_unsupported_character
+        - word_too_short
+        - word_too_long
+        - clue_blank
+        - clue_too_long
+        - clue_has_unsupported_character
+        - duplicate_word
+        - duplicate_clue
+      x-enum-varnames:
+        [
+          TOO_FEW_ENTRIES,
+          TOO_MANY_ENTRIES,
+          WORD_HAS_DIGIT,
+          WORD_HAS_UNSUPPORTED_CHARACTER,
+          WORD_TOO_SHORT,
+          WORD_TOO_LONG,
+          CLUE_BLANK,
+          CLUE_TOO_LONG,
+          CLUE_HAS_UNSUPPORTED_CHARACTER,
+          DUPLICATE_WORD,
+          DUPLICATE_CLUE,
+        ]
+      description: The rule the entries break.
+      example: word_has_digit
+
+    AuthoredEntryError:
+      type: object
+      description: One broken rule. Never repeats the text of an entry.
+      required: [reason]
+      properties:
+        reason:
+          $ref: '#/components/schemas/AuthoredEntryErrorReason'
+        entryIndex:
+          type: integer
+          minimum: 0
+          description: |
+            Zero-based index in `entries`; absent for `too_few_entries` and
+            `too_many_entries`.
+          example: 4
+        firstEntryIndex:
+          type: integer
+          minimum: 0
+          description: |
+            For `duplicate_word` and `duplicate_clue`, the entry that came first.
+          example: 1
+
+    InvalidAuthoredEntriesProblem:
+      description: |
+        RFC 7807 problem for a 400 of `createAuthoredPuzzle`. `errors` is
+        present when `type` is `invalid-authored-entries`.
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            errors:
+              type: array
+              minItems: 1
+              items:
+                $ref: '#/components/schemas/AuthoredEntryError'
+
+    AuthoredWordsDoNotFitProblem:
+      description: |
+        RFC 7807 problem naming the entries that no size could hold together
+        with the others.
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          required: [leftOutEntryIndexes]
+          properties:
+            leftOutEntryIndexes:
+              type: array
+              minItems: 1
+              description: Zero-based indexes in `entries`; the text is never repeated.
+              items:
+                type: integer
+                minimum: 0
+              example: [2, 7]
+
+    ListAuthoredPuzzlesResponse:
+      type: object
+      description: One page of the caller's own grids, newest first.
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/AuthoredPuzzleSummary'
+        nextCursor:
+          type: string
+          nullable: true
+          description: Opaque cursor of the next page; `null` on the last one.
+
+    AuthoredPuzzleSummary:
+      type: object
+      description: Fields needed to show the author one of their grids in a list.
+      required: [id, width, height, totalLetterCells, entries, createdAt]
+      properties:
+        id:
+          $ref: '#/components/schemas/PuzzleId'
+        width:
+          type: integer
+          example: 12
+        height:
+          type: integer
+          example: 12
+        totalLetterCells:
+          type: integer
+          minimum: 1
+          description: Count of letter cells, the denominator of a progress bar.
+          example: 98
+        entries:
+          type: array
+          description: |
+            The author's words and clues as they typed them, in their order, so
+            that they can start from them again.
+          items:
+            $ref: '#/components/schemas/AuthorEntryInput'
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-29T19:30:00Z'
 
     ListDailyPuzzlesResponse:
       type: object

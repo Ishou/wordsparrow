@@ -5,12 +5,14 @@ import com.bliss.grid.application.puzzle.AuthoredPuzzle
 import com.bliss.grid.application.puzzle.AuthoredPuzzleRepository
 import com.bliss.grid.application.puzzle.AuthoredPuzzleState
 import com.bliss.grid.application.puzzle.AuthoredPuzzleSummary
+import com.bliss.grid.application.puzzle.PagePosition
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.sql.Connection
 import java.sql.PreparedStatement
 import java.sql.ResultSet
+import java.sql.SQLException
 import java.sql.Timestamp
 import java.time.Instant
 import java.util.UUID
@@ -44,12 +46,16 @@ class PostgresAuthoredPuzzleRepository(
     override fun listByOwner(
         ownerId: UUID,
         limit: Int,
+        after: PagePosition?,
     ): List<AuthoredPuzzleSummary> =
         query(
             LIST_SQL,
             {
                 it.setObject(1, ownerId)
-                it.setInt(2, limit)
+                it.setTimestamp(2, after?.let { position -> Timestamp.from(position.at) })
+                it.setTimestamp(3, after?.let { position -> Timestamp.from(position.at) })
+                it.setObject(4, after?.id)
+                it.setInt(5, limit)
             },
         ) { rs ->
             AuthoredPuzzleSummary(
@@ -57,7 +63,7 @@ class PostgresAuthoredPuzzleRepository(
                 width = rs.getInt("width"),
                 height = rs.getInt("height"),
                 totalLetterCells = rs.getInt("total_letter_cells"),
-                words = rs.entries().map { it.word },
+                entries = rs.entries(),
                 createdAt = rs.getTimestamp("created_at").toInstant(),
             )
         }
@@ -81,22 +87,48 @@ class PostgresAuthoredPuzzleRepository(
         now: Instant,
         ownerId: UUID,
     ): Boolean =
-        update("$REMOVE_SQL AND owner_id = ?") {
+        eraseWithReports("$REMOVE_SQL AND owner_id = ?", puzzleId) {
             it.setTimestamp(1, Timestamp.from(now))
             it.setObject(2, puzzleId)
             it.setObject(3, ownerId)
-        } > 0
+        }
 
     override fun remove(
         puzzleId: UUID,
         now: Instant,
     ): Boolean =
-        update(REMOVE_SQL) {
+        eraseWithReports(REMOVE_SQL, puzzleId) {
             it.setTimestamp(1, Timestamp.from(now))
             it.setObject(2, puzzleId)
-        } > 0
+        }
 
     override fun deleteByOwner(ownerId: UUID): Int = update(DELETE_SQL) { it.setObject(1, ownerId) }
+
+    // The reports go second: a report that held the grid's row is then committed, so this statement sees it.
+    private fun eraseWithReports(
+        sql: String,
+        puzzleId: UUID,
+        bind: (PreparedStatement) -> Unit,
+    ): Boolean =
+        dataSource.connection.use { conn ->
+            conn.autoCommit = false
+            try {
+                val erased = conn.prepareStatement(sql).use { it.apply(bind).executeUpdate() > 0 }
+                if (erased) {
+                    conn.prepareStatement(DELETE_REPORTS_SQL).use {
+                        it.setObject(1, puzzleId)
+                        it.executeUpdate()
+                    }
+                }
+                conn.commit()
+                erased
+            } catch (e: SQLException) {
+                conn.rollback()
+                throw e
+            } finally {
+                conn.autoCommit = true
+            }
+        }
 
     private fun <T> query(
         sql: String,
@@ -158,13 +190,17 @@ class PostgresAuthoredPuzzleRepository(
 
         const val LIST_SQL =
             "SELECT puzzle_id, width, height, total_letter_cells, entries, created_at FROM authored_puzzles " +
-                "WHERE owner_id = ? AND erased_at IS NULL ORDER BY created_at DESC, puzzle_id DESC LIMIT ?"
+                "WHERE owner_id = ? AND erased_at IS NULL " +
+                "AND (?::timestamptz IS NULL OR (created_at, puzzle_id) < (?, ?::uuid)) " +
+                "ORDER BY created_at DESC, puzzle_id DESC LIMIT ?"
 
         const val COUNT_SQL = "SELECT count(*) FROM authored_puzzles WHERE owner_id = ? AND created_at >= ?"
 
         const val REMOVE_SQL =
             "UPDATE authored_puzzles SET author_name = NULL, entries = NULL, payload = NULL, erased_at = ? " +
                 "WHERE puzzle_id = ? AND erased_at IS NULL"
+
+        const val DELETE_REPORTS_SQL = "DELETE FROM authored_puzzle_reports WHERE puzzle_id = ?"
 
         const val DELETE_SQL = "DELETE FROM authored_puzzles WHERE owner_id = ?"
     }
