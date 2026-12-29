@@ -39,12 +39,19 @@ export function withOwnerSeated(game: LobbySummary, pseudonym: string): LobbySum
   return game.owned && game.players?.length === 0 ? { ...game, players: [{ pseudonym, self: true }] } : game;
 }
 
+/** Nothing left to play in it: a won race goes on for who has not finished (ADR-0133 §6). */
+const isOver = (game: LobbySummary): boolean => game.state === 'COMPLETED' && !game.stillToFinish;
+
 export function gameDetail(game: LobbySummary, now: Date): string {
   const day = gameDay(game.lastActivityAt, now);
-  if (game.state === 'COMPLETED') return t('grids.games.done', { day });
+  const race = game.stillToFinish !== undefined;
+  if (isOver(game)) return t(race ? 'grids.games.race.done' : 'grids.games.done', { day });
+  if (game.state === 'COMPLETED') return t('grids.games.race.won');
   const { solvedCells, totalCells } = game.progress;
   const pct = totalCells > 0 ? Math.round((solvedCells / totalCells) * 100) : 0;
-  return [game.state === 'WAITING' ? t('grids.games.waiting') : `${pct} %`, game.ownerless ? t('grids.games.ownerless') : day].join(', ');
+  // Who has given up, or came too late, has no share of their own.
+  const played = !race ? `${pct} %` : game.stillToFinish ? `${t('grids.games.race')}, ${pct} %` : t('grids.games.race.going');
+  return [game.state === 'WAITING' ? t('grids.games.waiting') : played, game.ownerless ? t('grids.games.ownerless') : day].join(', ');
 }
 
 export interface SortedGames {
@@ -55,12 +62,12 @@ export interface SortedGames {
 const KEPT_MS = 7 * DAY_MS;
 
 /** When a finished game leaves the lists; null for one still played. */
-export const goesAt = (game: LobbySummary): number | null => (game.state === 'COMPLETED' ? Date.parse(game.lastActivityAt) + KEPT_MS : null);
+export const goesAt = (game: LobbySummary): number | null => (isOver(game) ? Date.parse(game.lastActivityAt) + KEPT_MS : null);
 
 /** Both lists last played first; a finished game leaves after 7 days, though the server keeps an account's (ADR-0055). */
 export function sortGames(games: ReadonlyArray<LobbySummary>, now: Date): SortedGames {
   const latest = [...games].sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt));
-  return { current: latest.filter((g) => g.state !== 'COMPLETED'), finished: latest.filter((g) => {
+  return { current: latest.filter((g) => !isOver(g)), finished: latest.filter((g) => {
     const end = goesAt(g);
     return end !== null && now.getTime() < end;
   }) };

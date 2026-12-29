@@ -137,6 +137,8 @@ export interface LobbySummary {
   readonly players?: ReadonlyArray<{ readonly pseudonym: string; readonly self: boolean; readonly seat?: number }>;
   // True when the player owns the game now; absent ⇒ false or unknown.
   readonly owned?: boolean;
+  // A race only (ADR-0133 §6): true while the player has a grid to finish in it, even once it is won.
+  readonly stillToFinish?: boolean;
 }
 
 export interface LobbyProgress {
