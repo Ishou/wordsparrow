@@ -20,15 +20,18 @@ const onFlower = css({ position: 'relative', color: 'ws.onAction' });
 const lockedDisc = css({ position: 'absolute', inset: '3px', borderRadius: '50%', bg: 'color-mix(in srgb, token(colors.ws.marker) 45%, white)', _dark: { bg: 'ws.surface' } });
 const lockedNum = css({ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1px', lineHeight: '1', color: 'ws.onMarker', _dark: { color: 'ws.marker' } });
 
+/** A flower of five petals, whose size and colour are its place's. */
+export function Petals({ className }: { readonly className?: string }) {
+  return (
+    <svg className={className} viewBox="-21 -21 42 42" aria-hidden="true">
+      {[0, 72, 144, 216, 288].map((a) => <circle key={a} cy="-9.4" r="9.6" transform={`rotate(${a})`} />)}
+      <circle r="11" />
+    </svg>
+  );
+}
+
 function Shape({ day }: { readonly day: WeekDay }) {
-  if (day.status === 'solved') {
-    return (
-      <svg className={cx(petals, day.today && opens)} viewBox="-21 -21 42 42" aria-hidden="true">
-        {[0, 72, 144, 216, 288].map((a) => <circle key={a} cy="-9.4" r="9.6" transform={`rotate(${a})`} />)}
-        <circle r="11" />
-      </svg>
-    );
-  }
+  if (day.status === 'solved') return <Petals className={cx(petals, day.today && opens)} />;
   if (day.status === 'started') {
     return (
       <>

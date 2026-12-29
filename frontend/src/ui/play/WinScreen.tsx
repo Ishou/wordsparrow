@@ -11,6 +11,7 @@ import type { Puzzle } from '@/domain';
 import { useSubscriber } from '@/ui/components/billing';
 import { focusable } from '@/ui/home/homeStyles';
 import { playTime } from '@/ui/home/homeText';
+import { Petals } from '@/ui/home/DayCell';
 import { WeekStrip } from '@/ui/home/WeekStrip';
 import { t } from '@/ui/i18n';
 import { shareOrCopyInviteUrl } from '@/ui/lib/shareInvite';
@@ -21,7 +22,7 @@ import { SkyPage } from '@/ui/page/SkyPage';
 import { plainCard } from '@/ui/player/SettingsRow';
 import { useFinale, type Finish } from './useFinale';
 import { useNextDaily } from './useNextDaily';
-import { finishedDay, nextGridLabel, shareText } from './winText';
+import { finishedDay, nextDay, nextDayLabel, nextGridLabel, nextOpening, shareText } from './winText';
 
 // Over the whole window, whatever frame the grid was played in.
 const screen = css({ position: 'fixed', inset: 0, zIndex: 60, outline: 'none' });
@@ -29,7 +30,9 @@ const weekCard = cx(plainCard, css({ '--day-disc': 'color-mix(in srgb, token(col
 const weekTitle = css({ margin: '0 0 6px', fontSize: '15px', fontWeight: 'black', lineHeight: '20px', textAlign: 'center' });
 const inline = css({ verticalAlign: '-3px' });
 const status = css({ margin: 0, fontSize: '15px', fontWeight: 'bold', textAlign: 'center', _empty: { display: 'none' } });
-const later = css({ margin: '4px 0 0', fontSize: '15px', fontWeight: 'bold', textAlign: 'center' });
+const later = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', margin: 0, fontSize: '15px', fontWeight: 'bold', lineHeight: '20px', 'ul + &': { marginTop: '8px' } });
+const unseen = css({ srOnly: true });
+const bud = css({ position: 'relative', display: 'grid', placeItems: 'center', flex: 'none', width: '32px', height: '32px', color: 'ws.text', fontSize: '12px', fontWeight: 'black', '& svg': { position: 'absolute', inset: 0, width: '100%', height: '100%', fill: 'ws.actionSoft' }, '& span': { position: 'relative' } });
 const links = css({ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', columnGap: '20px' });
 
 export interface WinScreenProps {
@@ -62,7 +65,7 @@ function CustomWin(props: WinScreenProps) {
 
 function DailyWin(props: WinScreenProps) {
   const { puzzle, seconds, puzzleRepository, soloEntriesStore } = props;
-  const { todayIso, date, next, week, loading } = useNextDaily({ puzzleId: puzzle.id, isSubscriber: useSubscriber(), puzzleRepository, soloEntriesStore });
+  const { todayIso, date, next, week, loading, upToDate } = useNextDaily({ puzzleId: puzzle.id, isSubscriber: useSubscriber(), puzzleRepository, soloEntriesStore });
   const { winSharePlace } = useRouteContext({ from: '__root__' });
   const [copied, setCopied] = useState(false);
   const share = () => {
@@ -72,20 +75,28 @@ function DailyWin(props: WinScreenProps) {
       .catch(() => setCopied(false));
   };
   const day = date !== null ? finishedDay(date, todayIso) : loading ? <Skeleton width={104} height={16} className={inline} style={{ display: 'inline-block' }} /> : null;
+  const opening = (
+    <p className={later}>
+      <span className={bud} aria-hidden="true"><Petals /><span>{nextDay(todayIso).getUTCDate()}</span></span>
+      <span className={unseen}>{nextDayLabel(todayIso)} </span>
+      {t(upToDate ? 'play.win.opens.upToDate' : 'play.win.opens', { when: nextOpening(todayIso, new Date()) })}
+    </p>
+  );
   return (
     <Win {...props} day={day}>
       {week.length > 0 ? (
         <section className={weekCard} aria-busy={loading || undefined}>
           <h2 className={weekTitle}>{t('home.week.title')}</h2>
           <WeekStrip days={week} />
+          {opening}
         </section>
-      ) : null}
+      ) : opening}
       {next !== null ? (
         <Link to="/play" search={next.today ? {} : { date: next.summary.date }} preload="intent" className={cx(button, primary)}>{nextGridLabel(next, todayIso)}</Link>
       ) : loading ? (
         <button type="button" className={cx(button, primary)} disabled aria-label={t('common.loading')}><Skeleton width={150} height={18} style={{ background: 'color-mix(in srgb, currentColor 45%, transparent)' }} /></button>
       ) : (
-        <Link to="/grilles" className={cx(button, primary)}>{t('play.win.browse')}</Link>
+        <Link to="/grilles" className={cx(button, primary)}>{t(upToDate ? 'home.play.cta.browse' : 'play.win.browse')}</Link>
       )}
       {date !== null || loading ? (
         <button type="button" className={cx(button, onSky)} onClick={share} disabled={date === null}>
@@ -94,7 +105,6 @@ function DailyWin(props: WinScreenProps) {
         </button>
       ) : null}
       <p role="status" className={status}>{copied ? t('play.win.share.copied') : ''}</p>
-      <p className={later}>{t('play.win.tomorrow')}</p>
     </Win>
   );
 }

@@ -14,6 +14,8 @@ export interface FinishedDaily {
   // The seven days ending today; empty when no grid could be listed.
   readonly week: ReadonlyArray<WeekDay>;
   readonly loading: boolean;
+  // Nothing left to open today, on a list known to its end.
+  readonly upToDate: boolean;
 }
 
 /** Around a finished daily: its date, the player's week, and the newest other grid they can open. */
@@ -24,7 +26,7 @@ export function useNextDaily({ puzzleId, isSubscriber, puzzleRepository, soloEnt
   readonly soloEntriesStore: SoloEntriesStore;
 }): FinishedDaily {
   const todayIso = useTodayIso();
-  const { summaries, loading } = useDailyArchive(puzzleRepository, todayIso);
+  const { summaries, loading, failed = false } = useDailyArchive(puzzleRepository, todayIso);
 
   return useMemo(() => {
     const days = deriveDayInfos(
@@ -33,12 +35,14 @@ export function useNextDaily({ puzzleId, isSubscriber, puzzleRepository, soloEnt
       todayIso,
       !isSubscriber,
     );
+    const next = pickNextDaily(days.values(), puzzleId);
     return {
       todayIso,
       date: summaries.find((s) => s.id === puzzleId)?.date ?? null,
-      next: pickNextDaily(days.values(), puzzleId),
+      next,
       week: loading || summaries.length > 0 ? deriveWeek(days, todayIso) : [],
       loading,
+      upToDate: next === null && summaries.length > 0 && !loading && !failed,
     };
-  }, [summaries, loading, soloEntriesStore, puzzleId, isSubscriber, todayIso]);
+  }, [summaries, loading, failed, soloEntriesStore, puzzleId, isSubscriber, todayIso]);
 }
