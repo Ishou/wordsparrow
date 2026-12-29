@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import {
   RouterProvider,
   createMemoryHistory,
@@ -72,6 +72,7 @@ function Harness({ lobbyClient }: { lobbyClient: LobbyClient }) {
 function renderHarness(opts: {
   createLobby: LobbyClient['createLobby'];
   relinquishOwnership?: LobbyClient['relinquishOwnership'];
+  loadLobbyPage?: () => Promise<void>;
 }) {
   const lobbyClient: LobbyClient = {
     createLobby: opts.createLobby,
@@ -94,6 +95,7 @@ function renderHarness(opts: {
   const lobbyRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/lobby/$lobbyId',
+    loader: opts.loadLobbyPage,
     component: () => <div>salon stub</div>,
   });
   const router = createRouter({
@@ -164,6 +166,39 @@ describe('OwnedGameModal / useCreateOrResume (ADR-0098 §6)', () => {
     expect(relinquishOwnership.mock.invocationCallOrder[0]).toBeLessThan(
       createLobby.mock.invocationCallOrder[1],
     );
+  });
+
+  it('stays busy until the page of the new game is there: a second press or Escape does nothing', async () => {
+    let arrive = () => {};
+    const relinquishOwnership = vi.fn().mockResolvedValue(ownedGame([self]));
+    const createLobby = vi.fn().mockResolvedValueOnce(ownedGame([self])).mockResolvedValue(freshLobby);
+    const { router } = renderHarness({ createLobby, relinquishOwnership, loadLobbyPage: () => new Promise((resolve) => { arrive = resolve; }) });
+    await create();
+    const startNew = await screen.findByRole('button', { name: /Quitter celle-ci et en créer une autre/ });
+    fireEvent.click(startNew);
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/lobby/${freshId}`));
+    fireEvent.click(startNew);
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    await act(async () => {});
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(createLobby).toHaveBeenCalledTimes(2);
+    expect(relinquishOwnership).toHaveBeenCalledTimes(1);
+    await act(async () => arrive());
+    expect(await screen.findByText('salon stub')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('can be tried again when the page of the new game does not open', async () => {
+    const createLobby = vi.fn().mockResolvedValueOnce(ownedGame([self])).mockResolvedValue(freshLobby);
+    const { router } = renderHarness({ createLobby });
+    await create();
+    const startNew = await screen.findByRole('button', { name: /Quitter celle-ci et en créer une autre/ });
+    vi.spyOn(router, 'navigate').mockRejectedValueOnce(new Error('offline'));
+    fireEvent.click(startNew);
+    await waitFor(() => expect(createLobby).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(startNew).toBeEnabled());
+    fireEvent.click(startNew);
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/lobby/${freshId}`));
   });
 
   it('re-opens the modal instead of navigating when the fresh create still returns an IN_PROGRESS game', async () => {
