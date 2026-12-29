@@ -71,7 +71,7 @@ describe('renderSitemap', () => {
     const xml = renderSitemap(INDEXABLE_ROUTES, '2026-05-10');
     for (const r of INDEXABLE_ROUTES) {
       expect(xml).toContain(
-        `<image:image><image:loc>${SITE_BASE_URL}${r.ogImagePath}</image:loc></image:image>`,
+        `<image:image><image:loc>${SITE_BASE_URL}${r.ogImage.path}</image:loc></image:image>`,
       );
     }
   });

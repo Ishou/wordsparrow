@@ -11,18 +11,19 @@ import {
   SITE_BASE_URL,
   type IndexableRoute,
 } from '../src/ui/seo/routeManifest.ts';
-import { DAILY_PAGES_OG_IMAGE, dailyPagePath } from '../src/ui/seo/dailyPages.ts';
+import { OG_IMAGES } from '../src/ui/seo/ogImages.ts';
+import { dailyPagePath } from '../src/ui/seo/dailyPages.ts';
 import { publishedDays } from './dailyPageData.ts';
 
 export function renderSitemap(
-  routes: ReadonlyArray<Pick<IndexableRoute, 'path' | 'ogImagePath'>>,
+  routes: ReadonlyArray<Pick<IndexableRoute, 'path' | 'ogImage'>>,
   fallbackLastmod: string,
   lastmodForPath?: (path: string) => string,
 ): string {
   const urls = routes
     .map((r) => {
       const lastmod = lastmodForPath?.(r.path) ?? fallbackLastmod;
-      const imageLoc = `${SITE_BASE_URL}${r.ogImagePath}`;
+      const imageLoc = `${SITE_BASE_URL}${r.ogImage.path}`;
       return `  <url>\n    <loc>${SITE_BASE_URL}${r.path}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <image:image><image:loc>${imageLoc}</image:loc></image:image>\n  </url>`;
     })
     .join('\n');
@@ -62,7 +63,7 @@ async function main(): Promise<void> {
   const days = await publishedDays({ apiUrl: process.env.DAILY_PAGES_API_URL });
   const routes = [
     ...INDEXABLE_ROUTES,
-    ...days.map((day) => ({ path: dailyPagePath(day), ogImagePath: DAILY_PAGES_OG_IMAGE })),
+    ...days.map((day) => ({ path: dailyPagePath(day), ogImage: OG_IMAGES.grille })),
   ];
   const xml = renderSitemap(routes, fallback, (path) => {
     const day = days.find((d) => dailyPagePath(d) === path);

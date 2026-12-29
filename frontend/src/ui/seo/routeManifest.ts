@@ -8,6 +8,7 @@
 
 // Read `fr` directly, not `t()`: the Node build scripts import this module without `import.meta.env` (t()'s dev guard) or the `@/` alias.
 import { fr } from '../i18n/messages.fr.ts';
+import { OG_IMAGES, type OgImage } from './ogImages.ts';
 
 export const SITE_BASE_URL = 'https://wordsparrow.io';
 
@@ -15,11 +16,7 @@ export interface IndexableRoute {
   readonly path: string;
   readonly title: string;
   readonly description: string;
-  // Path (root-relative, with leading `/`) of the per-route OpenGraph
-  // image under `frontend/public/`. The full URL is built as
-  // `${SITE_BASE_URL}${ogImagePath}` and used by `buildHead` for
-  // `og:image` and `twitter:image`.
-  readonly ogImagePath: string;
+  readonly ogImage: OgImage;
 }
 
 export const INDEXABLE_ROUTES: ReadonlyArray<IndexableRoute> = [
@@ -27,52 +24,49 @@ export const INDEXABLE_ROUTES: ReadonlyArray<IndexableRoute> = [
     path: '/',
     title: fr['seo.route.home.title'],
     description: fr['seo.route.home.description'],
-    ogImagePath: '/og-home.png',
+    ogImage: OG_IMAGES.home,
   },
   {
     path: '/play',
     title: fr['seo.route.play.title'],
     description: fr['seo.route.play.description'],
-    ogImagePath: '/og-grille.png',
+    ogImage: OG_IMAGES.grille,
   },
   {
     path: '/grilles',
     title: fr['seo.route.grilles.title'],
     description: fr['seo.route.grilles.description'],
-    // until a dedicated /grilles card ships
-    ogImagePath: '/og-home.png',
+    ogImage: OG_IMAGES.home,
   },
   {
     path: '/aide',
     title: fr['seo.route.aide.title'],
     description: fr['seo.route.aide.description'],
-    ogImagePath: '/og-aide.png',
+    ogImage: OG_IMAGES.aide,
   },
   {
     path: '/mentions-legales',
     title: fr['seo.route.mentionsLegales.title'],
     description: fr['seo.route.mentionsLegales.description'],
-    ogImagePath: '/og-mentions-legales.png',
+    ogImage: OG_IMAGES.mentionsLegales,
   },
   {
     path: '/confidentialite',
     title: fr['seo.route.confidentialite.title'],
     description: fr['seo.route.confidentialite.description'],
-    ogImagePath: '/og-confidentialite.png',
+    ogImage: OG_IMAGES.confidentialite,
   },
   {
     path: '/conditions-abonnement',
     title: fr['seo.route.conditionsAbonnement.title'],
     description: fr['seo.route.conditionsAbonnement.description'],
-    // reuse mentions-légales OG until a dedicated card ships
-    ogImagePath: '/og-mentions-legales.png',
+    ogImage: OG_IMAGES.conditionsAbonnement,
   },
   {
     path: '/a-propos',
     title: fr['seo.route.aPropos.title'],
     description: fr['seo.route.aPropos.description'],
-    // reuse mentions-légales OG until a dedicated card ships
-    ogImagePath: '/og-mentions-legales.png',
+    ogImage: OG_IMAGES.aPropos,
   },
 ];
 
@@ -135,5 +129,3 @@ export const EXCLUDED_ROUTES: ReadonlyArray<string> = [
   ...NOINDEX_PRERENDER_ROUTES.map((r) => r.path),
   ...PARAM_SHELL_ROUTES.map((r) => r.routePath),
 ];
-
-export const DEFAULT_OG_IMAGE = `${SITE_BASE_URL}/og-home.png`;

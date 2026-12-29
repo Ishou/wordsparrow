@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildHead } from '@/ui/seo/buildHead';
+import { OG_IMAGES } from '@/ui/seo/ogImages';
 
 describe('buildHead', () => {
   const baseInput = {
@@ -43,8 +44,17 @@ describe('buildHead', () => {
     const head = buildHead(baseInput);
     expect(head.meta).toContainEqual({
       property: 'og:image',
-      content: 'https://wordsparrow.io/og-home.png',
+      content: 'https://wordsparrow.io/og-home-v2.png',
     });
+  });
+
+  it('gives the size and the words of the image, so that the first share already shows it', () => {
+    const { meta } = buildHead({ ...baseInput, ogImage: OG_IMAGES.aide });
+    expect(meta).toContainEqual({ property: 'og:image:width', content: '1200' });
+    expect(meta).toContainEqual({ property: 'og:image:height', content: '630' });
+    const alt = 'WordSparrow — Comment jouer — Lire, remplir, vérifier';
+    expect(meta).toContainEqual({ property: 'og:image:alt', content: alt });
+    expect(meta).toContainEqual({ name: 'twitter:image:alt', content: alt });
   });
 
   it('emits the Twitter card tags mirroring OG', () => {
@@ -54,7 +64,7 @@ describe('buildHead', () => {
     expect(head.meta).toContainEqual({ name: 'twitter:description', content: baseInput.description });
     expect(head.meta).toContainEqual({
       name: 'twitter:image',
-      content: 'https://wordsparrow.io/og-home.png',
+      content: 'https://wordsparrow.io/og-home-v2.png',
     });
   });
 
@@ -72,24 +82,24 @@ describe('buildHead', () => {
   it('uses the provided ogImage for og:image and twitter:image', () => {
     const head = buildHead({
       ...baseInput,
-      ogImage: 'https://wordsparrow.io/og-aide.png',
+      ogImage: OG_IMAGES.aide,
     });
     expect(head.meta).toContainEqual({
       property: 'og:image',
-      content: 'https://wordsparrow.io/og-aide.png',
+      content: 'https://wordsparrow.io/og-aide-v2.png',
     });
     expect(head.meta).toContainEqual({
       name: 'twitter:image',
-      content: 'https://wordsparrow.io/og-aide.png',
+      content: 'https://wordsparrow.io/og-aide-v2.png',
     });
     // The default must NOT leak in when a per-route image is supplied.
     expect(head.meta).not.toContainEqual({
       property: 'og:image',
-      content: 'https://wordsparrow.io/og-home.png',
+      content: 'https://wordsparrow.io/og-home-v2.png',
     });
     expect(head.meta).not.toContainEqual({
       name: 'twitter:image',
-      content: 'https://wordsparrow.io/og-home.png',
+      content: 'https://wordsparrow.io/og-home-v2.png',
     });
   });
 });

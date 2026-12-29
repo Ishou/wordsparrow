@@ -25,6 +25,6 @@
       "styled-system/*": ["./styled-system/*"]
     }
   },
-  "include": ["src", "vite.config.ts"],
+  "include": ["src", "og/*.tsx", "vite.config.ts"],
   "exclude": ["src/sw.ts"]
 }

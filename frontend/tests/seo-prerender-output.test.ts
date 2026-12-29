@@ -7,6 +7,7 @@ import {
   PARAM_SHELL_ROUTES,
   SITE_BASE_URL,
 } from '@/ui/seo';
+import { OG_SIZE } from '@/ui/seo/ogImages';
 
 const DIST = resolve(__dirname, '../dist');
 
@@ -89,7 +90,7 @@ describe.skipIf(!existsSync(resolve(DIST, 'index.html')))(
       (route) => {
         const xml = readFileSync(resolve(DIST, 'sitemap.xml'), 'utf8');
         expect(xml).toContain(
-          `<image:loc>${SITE_BASE_URL}${route.ogImagePath}</image:loc>`,
+          `<image:loc>${SITE_BASE_URL}${route.ogImage.path}</image:loc>`,
         );
       },
     );
@@ -215,7 +216,7 @@ describe.skipIf(!existsSync(resolve(DIST, 'index.html')))(
             ? resolve(DIST, 'index.html')
             : resolve(DIST, `${route.path.slice(1)}.html`);
         const html = readFileSync(file, 'utf8');
-        const expected = `${SITE_BASE_URL}${route.ogImagePath}`;
+        const expected = `${SITE_BASE_URL}${route.ogImage.path}`;
         expect(html).toContain(`property="og:image" content="${expected}"`);
         expect(html).toContain(`name="twitter:image" content="${expected}"`);
       },
@@ -310,15 +311,11 @@ describe.skipIf(!existsSync(resolve(DIST, 'index.html')))(
 // assets, not the post-build output.
 describe('per-route OG image assets', () => {
   it.each(INDEXABLE_ROUTES)(
-    'public/<og image> exists for $path',
+    'public/<og image> has the size it announces and stays light for $path',
     (route) => {
-      const path = resolve(
-        __dirname,
-        '..',
-        'public',
-        route.ogImagePath.slice(1),
-      );
-      expect(existsSync(path)).toBe(true);
+      const png = readFileSync(resolve(__dirname, '..', 'public', route.ogImage.path.slice(1)));
+      expect({ width: png.readUInt32BE(16), height: png.readUInt32BE(20) }).toEqual(OG_SIZE);
+      expect(png.length).toBeLessThan(300_000);
     },
   );
 });
