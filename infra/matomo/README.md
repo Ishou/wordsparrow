@@ -81,14 +81,26 @@ Install:
 helm install matomo infra/matomo/ \
   --namespace matomo \
   -f infra/matomo/values-prod.yaml \
-  --set matomo.image.digest="sha256:..." \
   --set mariadb.image.digest="sha256:..."
 ```
 
-Image digests resolve via `docker buildx imagetools inspect
-matomo:5.2.1-apache --format '{{.Manifest.Digest}}'` (and same for
-`mariadb:11.4.4-noble`). The `requireDigest: true` guard in
-`values-prod.yaml` aborts `helm install/upgrade` if either is empty.
+The MariaDB digest resolves via `docker buildx imagetools inspect
+mariadb:<tag> --format '{{.Manifest.Digest}}'`. The `requireDigest: true`
+guard in `values-prod.yaml` aborts `helm install/upgrade` if a digest is
+empty.
+
+## Updates
+
+Changes to `infra/matomo/**` deploy on merge through
+`.github/workflows/deploy-matomo.yml`. A failed rollout rolls itself back.
+
+- **PHP and Apache** come from the image. Bump `matomo.image.tag` in
+  `values.yaml` and `matomo.image.digest` in `values-prod.yaml` together.
+- **Matomo itself** lives on the volume and updates from its own admin
+  screen. The image installs its copy only on an empty volume, so the
+  version in the image tag is not the one that runs.
+- **MariaDB** keeps the image that runs, whatever `mariadb.image.tag`
+  says: changing the engine is a manual step, after a dump.
 
 ## Post-install Matomo wizard
 
