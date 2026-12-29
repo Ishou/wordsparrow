@@ -62,7 +62,7 @@ class PostgresAuthoredPuzzleRepositoryTest : AuthoredPuzzleRepositoryContract() 
     @BeforeEach
     fun cleanTables() {
         if (!::dataSource.isInitialized) return
-        onConnection { conn -> conn.createStatement().use { it.executeUpdate("TRUNCATE authored_puzzles, puzzle_verify_usage") } }
+        onConnection { conn -> conn.createStatement().use { it.executeUpdate("TRUNCATE authored_puzzles, puzzle_verify_usage CASCADE") } }
     }
 
     @Test

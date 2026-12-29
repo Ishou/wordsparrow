@@ -12,6 +12,7 @@ import kotlinx.serialization.json.Json
 import java.sql.Connection
 import java.sql.PreparedStatement
 import java.sql.ResultSet
+import java.sql.SQLException
 import java.sql.Timestamp
 import java.time.Instant
 import java.util.UUID
@@ -86,22 +87,48 @@ class PostgresAuthoredPuzzleRepository(
         now: Instant,
         ownerId: UUID,
     ): Boolean =
-        update("$REMOVE_SQL AND owner_id = ?") {
+        eraseWithReports("$REMOVE_SQL AND owner_id = ?", puzzleId) {
             it.setTimestamp(1, Timestamp.from(now))
             it.setObject(2, puzzleId)
             it.setObject(3, ownerId)
-        } > 0
+        }
 
     override fun remove(
         puzzleId: UUID,
         now: Instant,
     ): Boolean =
-        update(REMOVE_SQL) {
+        eraseWithReports(REMOVE_SQL, puzzleId) {
             it.setTimestamp(1, Timestamp.from(now))
             it.setObject(2, puzzleId)
-        } > 0
+        }
 
     override fun deleteByOwner(ownerId: UUID): Int = update(DELETE_SQL) { it.setObject(1, ownerId) }
+
+    // The reports go second: a report that held the grid's row is then committed, so this statement sees it.
+    private fun eraseWithReports(
+        sql: String,
+        puzzleId: UUID,
+        bind: (PreparedStatement) -> Unit,
+    ): Boolean =
+        dataSource.connection.use { conn ->
+            conn.autoCommit = false
+            try {
+                val erased = conn.prepareStatement(sql).use { it.apply(bind).executeUpdate() > 0 }
+                if (erased) {
+                    conn.prepareStatement(DELETE_REPORTS_SQL).use {
+                        it.setObject(1, puzzleId)
+                        it.executeUpdate()
+                    }
+                }
+                conn.commit()
+                erased
+            } catch (e: SQLException) {
+                conn.rollback()
+                throw e
+            } finally {
+                conn.autoCommit = true
+            }
+        }
 
     private fun <T> query(
         sql: String,
@@ -172,6 +199,8 @@ class PostgresAuthoredPuzzleRepository(
         const val REMOVE_SQL =
             "UPDATE authored_puzzles SET author_name = NULL, entries = NULL, payload = NULL, erased_at = ? " +
                 "WHERE puzzle_id = ? AND erased_at IS NULL"
+
+        const val DELETE_REPORTS_SQL = "DELETE FROM authored_puzzle_reports WHERE puzzle_id = ?"
 
         const val DELETE_SQL = "DELETE FROM authored_puzzles WHERE owner_id = ?"
     }
