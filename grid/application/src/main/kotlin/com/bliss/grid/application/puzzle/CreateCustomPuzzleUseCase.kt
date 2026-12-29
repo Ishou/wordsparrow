@@ -1,7 +1,6 @@
 package com.bliss.grid.application.puzzle
 
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 
 /** Generates and stores a grid owned by one player (ADR-0128). The caller has already checked the capability. */
 class CreateCustomPuzzleUseCase(
@@ -9,10 +8,8 @@ class CreateCustomPuzzleUseCase(
     private val customPuzzles: CustomPuzzleRepository,
     private val writeCoordinator: HintWriteCoordinator,
     private val newId: () -> UUID,
+    private val slots: GenerationSlots = GenerationSlots(),
 ) {
-    // Refusing instead of queueing: a waiting call would hold a database connection for a whole generation.
-    private val generating = ConcurrentHashMap.newKeySet<UUID>()
-
     /** [sessionStillValid] runs under the user lock, so a grid cannot appear after the account was erased. */
     suspend fun execute(
         ownerId: UUID,
@@ -20,25 +17,35 @@ class CreateCustomPuzzleUseCase(
         height: Int,
         confirmWords: Boolean,
         sessionStillValid: suspend () -> Boolean,
+    ): CreateCustomPuzzleOutcome =
+        slots.withSlot(ownerId, refused = ::refusal) { build(ownerId, width, height, confirmWords, sessionStillValid) }
+
+    private fun refusal(reason: GenerationSlots.Refusal): CreateCustomPuzzleOutcome =
+        when (reason) {
+            GenerationSlots.Refusal.ACCOUNT_BUSY -> CreateCustomPuzzleOutcome.AlreadyGenerating
+            GenerationSlots.Refusal.SERVER_BUSY -> CreateCustomPuzzleOutcome.ServerBusy
+        }
+
+    private suspend fun build(
+        ownerId: UUID,
+        width: Int,
+        height: Int,
+        confirmWords: Boolean,
+        sessionStillValid: suspend () -> Boolean,
     ): CreateCustomPuzzleOutcome {
-        if (!generating.add(ownerId)) return CreateCustomPuzzleOutcome.AlreadyGenerating
-        try {
-            val stored =
-                generator
-                    .generate(width, height, cooldownBucket = ownerId)
-                    ?.copy(title = TITLE)
-                    ?: return CreateCustomPuzzleOutcome.GenerationFailed
-            val custom = CustomPuzzle(newId(), ownerId, confirmWords)
-            return writeCoordinator.withUserLock(ownerId) { conn ->
-                if (!sessionStillValid()) {
-                    CreateCustomPuzzleOutcome.SessionRevoked
-                } else {
-                    customPuzzles.create(conn, custom, stored)
-                    CreateCustomPuzzleOutcome.Created(custom, stored)
-                }
+        val stored =
+            generator
+                .generate(width, height, cooldownBucket = ownerId)
+                ?.copy(title = TITLE)
+                ?: return CreateCustomPuzzleOutcome.GenerationFailed
+        val custom = CustomPuzzle(newId(), ownerId, confirmWords)
+        return writeCoordinator.withUserLock(ownerId) { conn ->
+            if (!sessionStillValid()) {
+                CreateCustomPuzzleOutcome.SessionRevoked
+            } else {
+                customPuzzles.create(conn, custom, stored)
+                CreateCustomPuzzleOutcome.Created(custom, stored)
             }
-        } finally {
-            generating.remove(ownerId)
         }
     }
 
@@ -54,6 +61,8 @@ sealed interface CreateCustomPuzzleOutcome {
     ) : CreateCustomPuzzleOutcome
 
     data object AlreadyGenerating : CreateCustomPuzzleOutcome
+
+    data object ServerBusy : CreateCustomPuzzleOutcome
 
     data object GenerationFailed : CreateCustomPuzzleOutcome
 

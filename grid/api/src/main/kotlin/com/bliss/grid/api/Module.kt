@@ -31,6 +31,7 @@ import com.bliss.grid.application.puzzle.DeleteSessionUseCase
 import com.bliss.grid.application.puzzle.EraseUserDataUseCase
 import com.bliss.grid.application.puzzle.FindPuzzleUseCase
 import com.bliss.grid.application.puzzle.GeneratePuzzleUseCase
+import com.bliss.grid.application.puzzle.GenerationSlots
 import com.bliss.grid.application.puzzle.HintUsageRepository
 import com.bliss.grid.application.puzzle.HintWriteCoordinator
 import com.bliss.grid.application.puzzle.ListDailyPuzzlesUseCase
@@ -366,8 +367,9 @@ fun Application.module() {
     val resolveWord = ResolveWordUseCase(puzzleRepository)
     val verifyGrid = VerifyGridUseCase(findPuzzle, verifyUsageRepository, clock = clock)
     val puzzleIds = Generators.timeBasedEpochGenerator()
+    val generationSlots = GenerationSlots()
     val createCustomPuzzle =
-        CreateCustomPuzzleUseCase(loadOrGenerate, customPuzzleRepository, hintWriteCoordinator) { puzzleIds.generate() }
+        CreateCustomPuzzleUseCase(loadOrGenerate, customPuzzleRepository, hintWriteCoordinator, puzzleIds::generate, generationSlots)
     val deleteSession = DeleteSessionUseCase(cooldownRepository)
     val dailyPuzzleSelector = DailyPuzzleSelector()
     val listDailyPuzzles =

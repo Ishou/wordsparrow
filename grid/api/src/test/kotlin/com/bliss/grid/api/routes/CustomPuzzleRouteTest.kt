@@ -11,6 +11,7 @@ import com.bliss.grid.application.auth.WhoAmI
 import com.bliss.grid.application.puzzle.CheckCustomWordUseCase
 import com.bliss.grid.application.puzzle.CreateCustomPuzzleUseCase
 import com.bliss.grid.application.puzzle.GeneratePuzzleUseCase
+import com.bliss.grid.application.puzzle.GenerationSlots
 import com.bliss.grid.application.puzzle.LoadOrGeneratePuzzleUseCase
 import com.bliss.grid.application.puzzle.ResolveWordUseCase
 import com.bliss.grid.application.puzzle.RevealCellHintUseCase
@@ -38,6 +39,10 @@ import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -45,6 +50,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Test
 import java.util.UUID
+import kotlin.time.Duration.Companion.milliseconds
 
 /** Wire-path tests for custom solo grids (ADR-0128). */
 class CustomPuzzleRouteTest {
@@ -56,7 +62,10 @@ class CustomPuzzleRouteTest {
     private val formerSubscriber = WhoAmI(userId, "Colibri", setOf("hint"))
     private val otherSubscriber = WhoAmI(otherUserId, "Mesange", setOf("grilles:generate"))
 
-    private fun ApplicationTestBuilder.mount(who: WhoAmI?) {
+    private fun ApplicationTestBuilder.mount(
+        who: WhoAmI?,
+        slots: GenerationSlots = GenerationSlots(),
+    ) {
         application {
             install(ContentNegotiation) { json(Json { explicitNulls = false }) }
             val verifier = FakeCookieVerifier(who)
@@ -81,7 +90,7 @@ class CustomPuzzleRouteTest {
                     customPuzzles = custom,
                 )
                 customPuzzles(
-                    CreateCustomPuzzleUseCase(generator, custom, coordinator, UUID::randomUUID),
+                    CreateCustomPuzzleUseCase(generator, custom, coordinator, UUID::randomUUID, slots),
                     CheckCustomWordUseCase(custom, validateWord),
                     custom,
                     verifier,
@@ -140,6 +149,23 @@ class CustomPuzzleRouteTest {
         }
         assertThat(custom.listByOwner(userId, 10)).hasSize(0)
     }
+
+    @Test
+    fun `a server that has no place left says when to come back`() =
+        testApplication {
+            val slots = GenerationSlots(atOnce = 1, maxWait = 1.milliseconds)
+            val running =
+                CoroutineScope(
+                    Dispatchers.Unconfined,
+                ).launch { slots.withSlot(UUID.randomUUID(), refused = {}) { awaitCancellation() } }
+            mount(subscriber, slots)
+            val response = postJson("/v1/puzzles/custom", """{"width":7,"height":7,"confirmWords":true}""")
+
+            assertThat(response.status).isEqualTo(HttpStatusCode.ServiceUnavailable)
+            assertThat(response.headers[HttpHeaders.RetryAfter]).isEqualTo("20")
+            assertThat(response.bodyAsText()).contains("generation-busy")
+            running.cancel()
+        }
 
     @Test
     fun `a size out of range or an unreadable body is a 400`() =
