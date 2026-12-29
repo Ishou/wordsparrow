@@ -31,7 +31,7 @@ const weekTitle = css({ margin: '0 0 6px', fontSize: '15px', fontWeight: 'black'
 const inline = css({ verticalAlign: '-3px' });
 const status = css({ margin: 0, fontSize: '15px', fontWeight: 'bold', textAlign: 'center', _empty: { display: 'none' } });
 const later = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', margin: 0, fontSize: '15px', fontWeight: 'bold', lineHeight: '20px', 'ul + &': { marginTop: '8px' } });
-const bud = css({ position: 'relative', display: 'grid', placeItems: 'center', flex: 'none', width: '32px', height: '32px', color: 'ws.text', fontSize: '12px', fontWeight: 'black', '& svg': { position: 'absolute', inset: 0, fill: 'ws.actionSoft' }, '& span': { position: 'relative' } });
+const bud = css({ position: 'relative', display: 'grid', placeItems: 'center', flex: 'none', width: '32px', height: '32px', color: 'ws.text', fontSize: '12px', fontWeight: 'black', '& svg': { position: 'absolute', inset: 0, width: '100%', height: '100%', fill: 'ws.actionSoft' }, '& span': { position: 'relative' } });
 const links = css({ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', columnGap: '20px' });
 
 export interface WinScreenProps {
