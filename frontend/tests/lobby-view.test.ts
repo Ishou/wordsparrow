@@ -7,9 +7,10 @@ import type {
   Lobby,
   PlayerId,
   Pseudonym,
+  RaceStanding,
   SessionId,
 } from '@/domain/game';
-import { type LobbyView, deriveDurationMs, reduceLobby } from '@/ui/components/lobby/lobbyView';
+import { type LobbyView, deriveDurationMs, reduceLobby, withOwnTime } from '@/ui/components/lobby/lobbyView';
 
 const ownerSessionId = '0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b' as SessionId;
 const joinerSessionId = '0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6c' as SessionId;
@@ -221,5 +222,56 @@ describe('deriveDurationMs', () => {
 
   it('returns null while still in progress', () => {
     expect(deriveDurationMs(null, 'IN_PROGRESS', null)).toBeNull();
+  });
+});
+
+describe('a race', () => {
+  const startedAt = '2026-05-02T15:31:00.000Z';
+  const entry = { sessionId: ownerSessionId, row: 0, column: 0, letter: 'A' as Letter, writtenAt: startedAt };
+  const lock = { row: 0, column: 0, lockedBy: ownerPlayerId };
+  const playing: RaceStanding = { playerId: ownerPlayerId, pseudonym: 'X' as Pseudonym, seat: 0, percent: 40, rank: null, finishedAt: null, playing: true };
+  const won = { ...playing, playerId: joinerPlayerId, percent: 100, rank: 1, finishedAt: '2026-05-02T15:35:00.000Z', playing: false };
+  const solved: GameEvent = { type: 'gameSolved', durationMs: 300_000, finalEntries: [entry] };
+  const raceState = (...standings: RaceStanding[]): GameEvent => ({ type: 'raceState', race: { standings, nextStartAt: null } });
+  const started = (id = 'p1'): GameEvent => ({ type: 'gameStarted', puzzle: { ...puzzle, id }, startedAt });
+  const snapshot = (id: string, entries = [entry], lockedPositions = [lock]): GameEvent => ({
+    type: 'lobbyState', ...baseLobby, code: 'A2B3C4', mode: 'RACE', state: 'IN_PROGRESS',
+    game: { puzzle: { ...puzzle, id }, entries, lockedPositions, startedAt, completedAt: null, race: { standings: [], nextStartAt: null } },
+  });
+  const inRace: LobbyView = { ...baseView, lobby: { ...baseLobby, mode: 'RACE' } };
+  const fold = (...events: GameEvent[]) => events.reduce<LobbyView>((view, event) => reduceLobby(view, event, Date.parse(startedAt)), inRace);
+
+  it('keeps my grid when the snapshot sent before joining holds none, and takes the one of the next race', () => {
+    expect(fold(started(), snapshot('p1'), snapshot('p1', [], [])).lobby.game).toMatchObject({ entries: [entry], lockedPositions: [lock] });
+    expect(fold(started(), snapshot('p1'), snapshot('p2', [], [])).lobby.game).toMatchObject({ entries: [], lockedPositions: [] });
+  });
+
+  it('is won at the first rank, without a time for me until I finish', () => {
+    const view = fold(started(), raceState(playing), raceState(playing, won));
+    expect(view.lobby).toMatchObject({ state: 'COMPLETED', game: { completedAt: won.finishedAt } });
+    expect(withOwnTime(view, ownerPlayerId).durationMs).toBeNull();
+    expect(reduceLobby(view, solved)).toMatchObject({ durationMs: 300_000, lobby: { game: { completedAt: won.finishedAt } } });
+  });
+
+  it('gives my own time after a reload, never the winner’s', () => {
+    const { lobby } = fold(started(), raceState(won, { ...playing, rank: 2, finishedAt: '2026-05-02T15:36:00.000Z' }));
+    const reloaded: LobbyView = { ...baseView, lobby, durationMs: deriveDurationMs(null, lobby.state, lobby.game) };
+    expect(reloaded.durationMs).toBeNull();
+    expect(withOwnTime(reloaded, ownerPlayerId).durationMs).toBe(300_000);
+  });
+
+  it('forgets the standings and my time when the next race starts, live or while I was away', () => {
+    const next = fold(started(), solved, raceState(won), started('p2'));
+    expect(next).toMatchObject({ durationMs: null, lobby: { state: 'IN_PROGRESS', mode: 'RACE' } });
+    expect(next.lobby.game?.race).toBeUndefined();
+    expect(fold(started(), solved, snapshot('p2')).durationMs).toBeNull();
+  });
+
+  it('measures this clock at a start, and never waits more than 3 s after a snapshot', () => {
+    const at = (secondsBeforeStart: number, view = inRace) => reduceLobby(view, snapshot('p1'), Date.parse(startedAt) - secondsBeforeStart * 1_000).clockOffsetMs;
+    expect(fold(started(), snapshot('p1')).clockOffsetMs).toBe(3_000);
+    expect([at(-60), at(2), at(8)]).toEqual([0, 0, -5_000]);
+    expect(at(8, { ...inRace, clockOffsetMs: 0 })).toBe(-5_000);
+    expect(reduceLobby(baseView, started()).clockOffsetMs).toBeUndefined();
   });
 });

@@ -90,10 +90,14 @@ describe('WebSocketGameClient client→server frames', () => {
     const { client, ws } = await connectAndOpen();
     client.cellUpdate(2, 5, 'P' as Letter);
     client.cellUpdate(0, 0, null);
+    client.cellUpdate(0, 1, null, 'p1');
+    client.setMode('RACE');
 
     // index 0 is the joinLobby handshake; cellUpdates start at 1.
     expect(JSON.parse(ws.sent[1]!)).toEqual({ type: 'cellUpdate', row: 2, column: 5, letter: 'P' });
     expect(JSON.parse(ws.sent[2]!)).toEqual({ type: 'cellUpdate', row: 0, column: 0, letter: null });
+    expect(JSON.parse(ws.sent[3]!)).toEqual({ type: 'cellUpdate', row: 0, column: 1, letter: null, puzzleId: 'p1' });
+    expect(JSON.parse(ws.sent[4]!)).toEqual({ type: 'setMode', mode: 'RACE' });
   });
 
   it('owner-only and rename frames serialize to AsyncAPI shapes', async () => {
@@ -255,6 +259,14 @@ describe('WebSocketGameClient.subscribe', () => {
     expect(event.row).toBe(2);
     expect(event.column).toBe(3);
     expect(event.direction).toBe('across');
+  });
+
+  it('hands on the standings of a race', async () => {
+    const { client, ws } = await connectAndOpen();
+    const received = vi.fn();
+    client.subscribe(received);
+    ws.emitMessage({ type: 'raceState', race: { standings: [], nextStartAt: null } });
+    expect(received).toHaveBeenCalledOnce();
   });
 
   it('maps server `error` frames into GameErrorEvent with errorType preserved', async () => {

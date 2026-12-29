@@ -36,6 +36,7 @@ import {
   type Lobby,
   type Player,
 } from './lobbyStore';
+import { advanceRace, standingIn, startRace, withoutLetters, withRacers } from './raceStore';
 
 type CreateLobbyRequest = components['schemas']['CreateLobbyRequest'];
 type Problem = components['schemas']['Problem'];
@@ -102,6 +103,7 @@ const gameWsTestApi = {
   giveOwnershipToBot(lobbyId: string) {
     updateLobby(lobbyId, (current) => ({ ...current, ownerSessionId: BOT_SESSION_ID }));
   },
+  addRacers(lobbyId: string, count: number) { updateLobby(lobbyId, (current) => withRacers(current, count)); },
   deleteLobby,
   getLobby,
 };
@@ -117,6 +119,9 @@ const BOT_JOIN_DELAY_MS = 3_000;
 // reviewer sees the cursor wander between keystrokes. ~3 s feels alive
 // without being distracting on a single screen.
 const BOT_PRESENCE_TICK_MS = 3_000;
+// At 1 to 5 % a tick, the fastest racer takes 40 s and the slowest a little over 3 min.
+const RACE_TICK_MS = 2_000;
+const racerPace = (index: number): number => 1 + ((index * 4) % 5);
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const randomLetter = (): string =>
@@ -183,6 +188,7 @@ export const gameHandlers = [
       ownerSessionId: body.ownerSessionId,
       players: [player],
       state: 'WAITING',
+      mode: 'TOGETHER',
       gridConfig: { width: 5, height: 5 },
       // ADR-0003 §6: `game` is in `required`; `null` (still WAITING) is
       // the explicit blank value, not absence.
@@ -406,7 +412,7 @@ export const gameHandlers = [
         `No lobby with id ${lobbyId}.`,
       );
     }
-    return HttpResponse.json(lobby);
+    return HttpResponse.json(withoutLetters(lobby));
   }),
 ];
 
@@ -445,10 +451,11 @@ const lobbyWsHandler = lobbyWs.addEventListener('connection', ({ client, params 
         players: lobby.players,
         ownerSessionId: lobby.ownerSessionId,
         state: lobby.state,
+        mode: lobby.mode,
         gridConfig: lobby.gridConfig,
         // First-class snapshot field — mirrors the wire schema.
         code: lobby.code,
-        game: lobby.game,
+        game: joinedSessionId ? lobby.game : withoutLetters(lobby).game,
       }),
     );
   };
@@ -477,6 +484,21 @@ const lobbyWsHandler = lobbyWs.addEventListener('connection', ({ client, params 
         joinedAt,
       }),
     );
+  };
+
+  const publishRace = (mutator: (current: Lobby) => Lobby): void => {
+    const race = updateLobby(lobbyId, mutator)?.game?.race;
+    if (race) client.send(JSON.stringify({ type: 'raceState', race }));
+  };
+
+  const beginRace = (): void => {
+    ensureBotJoined();
+    const next = updateLobby(lobbyId, startRace);
+    if (!next?.game) return;
+    cellEntries.clear();
+    lockedKeys.clear();
+    client.send(JSON.stringify({ type: 'gameStarted', puzzle: next.game.puzzle, startedAt: next.game.startedAt }));
+    publishRace((current) => current);
   };
 
   // Bot keystroke loop. Picks a random letter cell and emits a
@@ -627,11 +649,11 @@ const lobbyWsHandler = lobbyWs.addEventListener('connection', ({ client, params 
   // and the modal; `finalEntries` is the cell list we just collected.
   const maybeFireGameSolved = (): void => {
     const lobby = getLobby(lobbyId);
-    if (!lobby || lobby.state !== 'IN_PROGRESS' || !lobby.game) return;
+    if (!lobby?.game || (lobby.mode !== 'RACE' && lobby.state !== 'IN_PROGRESS')) return;
     const letterCells = lobby.game.puzzle.cells.filter((c) => c.kind === 'letter');
     if (letterCells.length === 0 || cellEntries.size < letterCells.length) return;
     const durationMs = Date.now() - new Date(lobby.game.startedAt).getTime();
-    updateLobby(lobbyId, (current) => ({
+    if (lobby.mode !== 'RACE') updateLobby(lobbyId, (current) => ({
       ...current,
       state: 'COMPLETED',
       game: current.game ? { ...current.game, completedAt: nowIso() } : current.game,
@@ -673,6 +695,16 @@ const lobbyWsHandler = lobbyWs.addEventListener('connection', ({ client, params 
   for (const e of existingGame?.entries ?? []) cellEntries.set(cellKey(e.row, e.column), e.letter);
   for (const p of existingGame?.lockedPositions ?? []) lockedKeys.add(cellKey(p.row, p.column));
   sendSnapshot();
+
+  const raceTimer = setInterval(() => {
+    const lobby = getLobby(lobbyId);
+    const race = lobby?.game?.race;
+    if (!race || Date.parse(lobby.game!.startedAt) > Date.now()) return;
+    if (race.nextStartAt && Date.parse(race.nextStartAt) <= Date.now()) return beginRace();
+    const isMe = (playerId: string): boolean => lobby.players.some((p) => p.playerId === playerId && p.sessionId === callerSessionId());
+    if (!race.standings.some((s) => s.playing && !isMe(s.playerId))) return;
+    publishRace((current) => advanceRace(current, (s, i) => s.percent + (isMe(s.playerId) ? 0 : racerPace(i))));
+  }, RACE_TICK_MS);
 
   // 2. Schedule the bot's delayed join.
   joinTimer = setTimeout(() => {
@@ -753,7 +785,14 @@ const lobbyWsHandler = lobbyWs.addEventListener('connection', ({ client, params 
         return;
       }
 
+      case 'setMode': {
+        const { mode } = parsed as unknown as { mode: Lobby['mode'] };
+        updateLobby(lobbyId, (current) => (current.state === 'WAITING' ? { ...current, mode } : current));
+        return sendSnapshot();
+      }
+
       case 'startGame': {
+        if (getLobby(lobbyId)?.mode === 'RACE') return beginRace();
         const session = buildGameSession();
         updateLobby(lobbyId, (current) => ({
           ...current,
@@ -777,6 +816,7 @@ const lobbyWsHandler = lobbyWs.addEventListener('connection', ({ client, params 
           row: number;
           column: number;
           letter: string | null;
+          puzzleId?: string;
         };
         const key = cellKey(upd.row, upd.column);
         // Locked cells reject writes silently — no broadcast, no state
@@ -785,6 +825,9 @@ const lobbyWsHandler = lobbyWs.addEventListener('connection', ({ client, params 
         if (lockedKeys.has(key)) return;
         const lobby = getLobby(lobbyId);
         const sessionId = callerSessionId();
+        const playerId = playerIdOf(caller, sessionId);
+        const inRace = lobby?.mode === 'RACE';
+        if (inRace && (upd.puzzleId !== lobby.game?.puzzle.id || !standingIn(lobby, playerId)?.playing)) return;
         // Echo via canonical broadcast — last-write-wins, server-stamped.
         client.send(
           JSON.stringify({
@@ -823,8 +866,13 @@ const lobbyWsHandler = lobbyWs.addEventListener('connection', ({ client, params 
               }
             : current,
         );
-        if (lobby) maybeFireWordLocked(lobby, upd.row, upd.column, playerIdOf(caller, sessionId));
+        if (lobby) maybeFireWordLocked(lobby, upd.row, upd.column, playerId);
         maybeFireGameSolved();
+        if (!inRace) return;
+        const letters = lobby.game!.puzzle.cells.filter((c) => c.kind === 'letter').length;
+        const percent = cellEntries.size === letters ? 100 : Math.floor((100 * lockedKeys.size) / letters);
+        if (percent === standingIn(lobby, playerId)?.percent) return;
+        publishRace((current) => advanceRace(current, (s) => (s.playerId === playerId ? percent : s.percent)));
         return;
       }
 
@@ -837,7 +885,7 @@ const lobbyWsHandler = lobbyWs.addEventListener('connection', ({ client, params 
         // the player's cellFocus is already debounced client-side at
         // 200 ms (`WebSocketGameClient`).
         const lobby = getLobby(lobbyId);
-        if (!lobby || lobby.state !== 'IN_PROGRESS' || !lobby.game) return;
+        if (!lobby || lobby.mode === 'RACE' || lobby.state !== 'IN_PROGRESS' || !lobby.game) return;
         const letterCells = lobby.game.puzzle.cells.filter((c) => c.kind === 'letter');
         if (letterCells.length === 0) return;
         const target = letterCells[Math.floor(Math.random() * letterCells.length)]!;
@@ -897,6 +945,7 @@ const lobbyWsHandler = lobbyWs.addEventListener('connection', ({ client, params 
     if (joinTimer) clearTimeout(joinTimer);
     if (tickTimer) clearTimeout(tickTimer);
     if (presenceTimer) clearTimeout(presenceTimer);
+    clearInterval(raceTimer);
   });
 });
 

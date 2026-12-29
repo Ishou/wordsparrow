@@ -19,6 +19,7 @@ export type {
   PlayerLeftEvent,
   PlayerRenamedEvent,
   PresenceUpdatedEvent,
+  RaceStateEvent,
   TypingEvent,
   Unsubscribe,
 } from './GameClient';

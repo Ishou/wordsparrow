@@ -112,7 +112,7 @@ export function createReconnectingGameClient(
   // Outage write queue (note 5) — insertion-ordered, last write per cell.
   const pendingCellWrites = new Map<
     string,
-    { row: number; column: number; letter: Parameters<GameClient['cellUpdate']>[2] }
+    { row: number; column: number; letter: Parameters<GameClient['cellUpdate']>[2]; puzzleId?: string }
   >();
 
   let state: ConnectionState = 'disconnected';
@@ -170,7 +170,7 @@ export function createReconnectingGameClient(
   const flushPendingCellWrites = () => {
     for (const [key, write] of pendingCellWrites) {
       try {
-        inner.cellUpdate(write.row, write.column, write.letter);
+        inner.cellUpdate(write.row, write.column, write.letter, write.puzzleId);
         pendingCellWrites.delete(key);
       } catch {
         // Socket dropped mid-flush — keep the remainder for the next rejoin.
@@ -184,6 +184,10 @@ export function createReconnectingGameClient(
     if (event.type !== 'lobbyState') return;
     if (lastInnerState !== 'connected') return;
     awaitingReplay = false;
+    // Another race may have started during the outage: its grid takes no letter of the former.
+    for (const [key, { puzzleId }] of pendingCellWrites) {
+      if (puzzleId != null && puzzleId !== event.game?.puzzle.id) pendingCellWrites.delete(key);
+    }
     if (pendingCellWrites.size === 0) return;
     flushPendingCellWrites();
   });
@@ -255,20 +259,21 @@ export function createReconnectingGameClient(
     joinLobby() { inner.joinLobby(); },
     renameSelf(pseudonym) { inner.renameSelf(pseudonym); },
     setGridConfig(config) { inner.setGridConfig(config); },
+    setMode(mode) { inner.setMode(mode); },
     startGame() { inner.startGame(); },
-    cellUpdate(row, column, letter) {
+    cellUpdate(row, column, letter, puzzleId) {
       const key = `${row},${column}`;
       const enqueue = () => {
         // Re-insert so map order == order of LAST writes (LWW per cell).
         pendingCellWrites.delete(key);
-        pendingCellWrites.set(key, { row, column, letter });
+        pendingCellWrites.set(key, { row, column, letter, puzzleId });
       };
       if (lastInnerState !== 'connected' || awaitingReplay) {
         enqueue();
         return;
       }
       try {
-        inner.cellUpdate(row, column, letter);
+        inner.cellUpdate(row, column, letter, puzzleId);
       } catch {
         enqueue();
       }

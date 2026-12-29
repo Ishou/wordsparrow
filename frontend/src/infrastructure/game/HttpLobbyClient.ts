@@ -235,6 +235,7 @@ function wireToDomain(wire: WireLobby): Lobby {
     players: wire.players as unknown as Lobby['players'],
     ownerSessionId: wire.ownerSessionId as unknown as Lobby['ownerSessionId'],
     state: wire.state,
+    mode: wire.mode,
     gridConfig: wire.gridConfig,
     game: wire.game as unknown as Lobby['game'],
     code: wire.code ?? null,

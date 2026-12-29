@@ -10,6 +10,7 @@ import type {
   Letter,
   Lobby,
   LobbyId,
+  LobbyMode,
   Player,
   PlayerId,
   Pseudonym,
@@ -17,7 +18,7 @@ import type {
 } from '@/domain/game';
 import type { ToastOptions } from '@/ui/components/primitives';
 import { t } from '@/ui/i18n';
-import { type LobbyView, deriveDurationMs, reduceLobby } from './lobbyView';
+import { type LobbyView, deriveDurationMs, reduceLobby, withOwnTime } from './lobbyView';
 import { presenceEvents } from './presenceEvents';
 import {
   type MultiAnnounceContext,
@@ -54,6 +55,8 @@ export interface LobbyConnection {
   readonly connectionNotice: 'lost' | 'restored' | null;
   readonly pseudonymError: string | null;
   readonly joinDenied: string | null;
+  /** Set with `joinDenied` when a race asked this browser to prove who is playing (ADR-0133 §7). */
+  readonly joinDeniedCase: 'race-identity' | null;
   readonly joinConfirmed: boolean;
   // True once the server said the lobby no longer exists (404 protocol frame on rejoin) — the route renders the introuvable screen.
   readonly lobbyGone: boolean;
@@ -75,6 +78,7 @@ export interface LobbyConnection {
 export interface LobbyActions {
   readonly rename: (pseudonym: Pseudonym) => void;
   readonly setGridConfig: (width: number, height: number) => void;
+  readonly setMode: (mode: LobbyMode) => void;
   readonly start: () => void;
   readonly rotateCode: () => void;
   // Owner-only (ADR-0113), valid only from COMPLETED — server drives the actual restart / return.
@@ -160,6 +164,10 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
   // read-only-snapshot view with this banner asking the organiser
   // for the code. Already-joined sessions never raise this.
   const [joinDenied, setJoinDenied] = useState<string | null>(null);
+  const [joinDeniedCase, setJoinDeniedCase] = useState<LobbyConnection['joinDeniedCase']>(null);
+  const inRace = view.lobby.mode === 'RACE';
+  const inRaceRef = useRef(inRace);
+  inRaceRef.current = inRace;
   // Server-confirmed "this lobby no longer exists" — the only case that may claim the game is gone (honest 404, never a transient outage).
   const [lobbyGone, setLobbyGone] = useState(false);
   const [evicted, setEvicted] = useState(false);
@@ -223,7 +231,8 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
   useEffect(() => {
     const { sessionId, pseudonym } = getSession();
     const unsubscribeEvents = gameClient.subscribe((event) => {
-      setView((current) => reduceLobby(current, event));
+      const receivedAt = Date.now();
+      setView((current) => reduceLobby(current, event, receivedAt));
       // Surface `invalid-pseudonym` errors inline next to the editor;
       // clear the inline error once the server confirms the rename via
       // `playerRenamed` for the local session.
@@ -242,6 +251,14 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
         // Pre-join denial: bounce home via the joinDenied effect so the lobby never reaches a non-member's DOM.
         setJoinDenied(event.detail ?? t('lobby.error.joinDenied'));
         lobbyJoinCodeStash.clear(lobbyId);
+      }
+      // Every seat of a race asks for proof, one already held included; trying again would get the same answer.
+      const raceIdentityRefused = inRaceRef.current && event.type === 'error' &&
+        event.errorType === 'https://bliss.example/errors/session-secret-mismatch';
+      if (raceIdentityRefused) {
+        terminalRef.current = true;
+        setJoinDeniedCase('race-identity');
+        setJoinDenied(event.detail ?? t('lobby.error.joinDenied'));
       }
       // Post-join denial = evicted while offline (ADR-0018 §5) — honest screen, not a misleading wrong-code bounce.
       if (isRejoinDenialFrame(event) && joinConfirmedRef.current) {
@@ -304,6 +321,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
         const inlineHandled =
           event.errorType === 'https://bliss.example/errors/invalid-pseudonym' ||
           event.errorType === 'https://bliss.example/errors/wrong-code' ||
+          raceIdentityRefused ||
           isLobbyGoneFrame(event) ||
           (isRejoinDenialFrame(event) && joinConfirmedRef.current) ||
           (event.errorType === 'https://bliss.example/errors/protocol' &&
@@ -412,6 +430,8 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
     gameClient.setGridConfig({ width, height });
   }, [gameClient]);
 
+  const setMode = useCallback((mode: LobbyMode) => gameClient.setMode(mode), [gameClient]);
+
   const start = useCallback(() => {
     // Optimistic flip to the loading state — cleared either when the
     // server's `gameStarted` event arrives (via the subscribe handler)
@@ -452,13 +472,14 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
     gameClient.returnToSalon();
   }, [gameClient]);
 
+  const racePuzzleId = inRace ? lobby.game?.puzzle.id : undefined;
   const cellUpdate = useCallback((row: number, col: number, letter: string | null) => {
     // The Grid hook reports `string | null`; `cellUpdate` expects
     // `Letter | null`. The hook normalizes to a single uppercase letter
     // before firing `onCellChange` (see `useGridNavigation.handleInput`),
     // so the cast is sound — branded types only narrow at compile time.
-    gameClient.cellUpdate(row, col, letter as Letter | null);
-  }, [gameClient]);
+    gameClient.cellUpdate(row, col, letter as Letter | null, racePuzzleId);
+  }, [gameClient, racePuzzleId]);
 
   // Stable subscribe registrar for `Grid`'s `subscribeToRemoteCellUpdates`
   // prop. Filtering to `cellUpdated` lives inside Grid, so we hand it the
@@ -541,6 +562,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
     () => ({
       rename,
       setGridConfig,
+      setMode,
       start,
       rotateCode,
       rematch,
@@ -557,6 +579,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
     [
       rename,
       setGridConfig,
+      setMode,
       start,
       rotateCode,
       rematch,
@@ -572,12 +595,15 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
     ],
   );
 
+  const ownView = useMemo(() => withOwnTime(view, currentPlayerId), [view, currentPlayerId]);
+
   return {
-    view,
+    view: ownView,
     connectionState,
     connectionNotice,
     pseudonymError,
     joinDenied,
+    joinDeniedCase,
     joinConfirmed,
     lobbyGone,
     evicted,
