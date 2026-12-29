@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. §2, §3 and §5 amended by [ADR-0131](./0131-measuring-a-share.md).
 
 ## Context
 
@@ -94,6 +94,10 @@ If any of these knobs is loosened, the exemption is lost and a CNIL-
 compliant consent banner becomes required before the change ships. Such a
 change requires a follow-up ADR.
 
+> *Amended 2026-12-29 (ADR-0131):* objecting is also a switch on the privacy
+> page. Places a link was shared are counted in a second Matomo site, without a
+> visitor.
+
 ### 3. Identifier strategy
 
 Two ingestion paths, both designed to avoid persistent cross-session
@@ -106,6 +110,9 @@ identifiers:
   computes a daily-rotated salted hash of `sessionId` and passes it as the
   Matomo `_id` field. Same browser is consistent within a day; not linkable
   across days. The `sessionId` itself is never sent to Matomo.
+
+> *Amended 2026-12-29 (ADR-0131):* audience events leave from the browser only;
+> the backend path is to be removed. Addresses are sent as route templates.
 
 ### 4. Architecture
 
@@ -147,6 +154,9 @@ processing activity makes them blockers:
   user-controlled `sessionId` — are deleted. This design is disclosed
   to users in the privacy notice. Frontend exposes "Effacer mes données"
   in settings.
+
+> *Amended 2026-12-29 (ADR-0131):* the browser keeps the days a grid was started,
+> dates only, fourteen days at most, erased with the player's data.
 
 ### 6. Out of scope
 
