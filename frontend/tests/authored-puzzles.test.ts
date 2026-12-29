@@ -1,7 +1,8 @@
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { authoredCreation, AuthoredPuzzleError, type AuthoredPuzzles } from '@/application';
+import { AuthoredPuzzleError, type AuthoredPuzzles } from '@/application';
+import { authoredCreation } from '@/application/puzzle/authoredCreation';
 import { createHttpAuthoredPuzzles } from '@/infrastructure';
 import made from '@/infrastructure/mocks/fixtures/authored.json';
 
@@ -29,7 +30,7 @@ describe('asking for a player-made grid', () => {
   });
 
   it.each([
-    [401, '', 'signed-out'], [403, '', 'subscription-required'], [500, '', 'failed'], [503, '', 'failed'], [502, '', 'lost'], [503, 'https://x/generation-busy', 'busy'],
+    [401, '', 'signed-out'], [403, '', 'subscription-required'], [500, '', 'failed'], [503, '', 'failed'], [502, '', 'lost'], [504, '', 'lost'], [522, '', 'lost'], [524, '', 'lost'], [503, 'https://x/generation-busy', 'busy'],
     [429, 'https://x/generation-in-progress', 'already-generating'], [429, 'https://x/authored-daily-quota-reached', 'enough-for-today'],
   ])('tells a %i %s apart', async (status, type, kind) => {
     server.use(http.post(URL, () => problem(status, { type })));
@@ -130,18 +131,26 @@ describe('a connection lost while the grid is made', () => {
   });
 
   describe('when the grids already made could not be read before sending', () => {
+    const DAY = 86_400_000;
     const since = (...grids: [id: string, ago: number][]): Answer => () => HttpResponse.json({ items: grids.map(([id, ago]) => ({ ...item(id), createdAt: new Date(Date.now() - ago).toISOString() })), nextCursor: null });
 
     it('takes the grid of these words made since for the one that was asked for', async () => {
-      const { create, sent } = creation([lost], [lost, lost, since(['new', 0], ['old', 600_000])]);
+      const { create, sent } = creation([lost], [lost, lost, since(['new', 0], ['old', 2 * DAY])]);
       await expect(create(entries)).rejects.toMatchObject({ kind: 'failed' });
       await expect(create(entries)).resolves.toMatchObject({ id: 'new' });
       expect(sent).toHaveBeenCalledOnce();
     });
 
     it('never takes an older one, and waits for the one that was asked for', async () => {
-      const { create } = creation([lost], [lost, since(['old', 600_000]), since(['new', 0], ['old', 600_000])]);
+      const { create } = creation([lost], [lost, since(['old', 2 * DAY]), since(['new', 0], ['old', 2 * DAY])]);
       await expect(create(entries)).resolves.toMatchObject({ id: 'new' });
+    });
+
+    it('takes it as well when the clock of the device is two minutes ahead', async () => {
+      const { create, sent } = creation([lost], [lost, lost, since(['new', 120_000])]);
+      await expect(create(entries)).rejects.toMatchObject({ kind: 'failed' });
+      await expect(create(entries)).resolves.toMatchObject({ id: 'new' });
+      expect(sent).toHaveBeenCalledOnce();
     });
 
     it('gives up at once when nothing can be read at all', async () => {

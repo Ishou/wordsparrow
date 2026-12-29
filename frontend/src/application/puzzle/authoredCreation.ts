@@ -5,8 +5,8 @@ const same = (a: readonly AuthoredEntry[], b: readonly AuthoredEntry[]) => a.len
 
 // The server gives a grid up to 35 seconds.
 const PATIENCE = { every: 3000, until: 40_000 };
-// How far the clock of a device may be ahead of the server's.
-const CLOCK_MS = 60_000;
+// A device's clock may be far ahead of the server's; too wide shows an older grid of the same words, too narrow makes a second one.
+const CLOCK_MS = 24 * 60 * 60_000;
 
 /** Words sent without an answer, and since when. */
 interface Lost {

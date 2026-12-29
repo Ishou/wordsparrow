@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AuthoredPuzzleError, type AuthoredPuzzles, type AuthoredPuzzleSummary } from '@/application';
 import { useOptionalAuth } from '@/ui/components/auth';
-import { usePlayerId } from './usePlayerId';
+import { usePlayerId, useSignedOut } from './usePlayerId';
 
 const NONE: readonly AuthoredPuzzleSummary[] = [];
 
@@ -16,6 +16,7 @@ export function useMyGrids(authoredPuzzles: AuthoredPuzzles | undefined) {
   const auth = useOptionalAuth();
   const session = auth?.state;
   const player = usePlayerId();
+  const signedOut = useSignedOut();
   const [answer, setAnswer] = useState<Answer>();
   const [asked, setAsked] = useState(0);
   useEffect(() => {
@@ -29,11 +30,9 @@ export function useMyGrids(authoredPuzzles: AuthoredPuzzles | undefined) {
   }, [authoredPuzzles, player, asked]);
 
   const known = player !== undefined && answer?.player === player ? answer : undefined;
-  // A name left over means that the session could not be checked, not that it ended.
-  const signedOut = session?.status === 'anon' && typeof session.lastName === 'string' ? 'failed' : 'guest';
   return {
     grids: known?.grids ?? NONE,
-    status: known?.status ?? (player !== undefined || session?.status === 'loading' ? 'loading' : signedOut),
+    status: known?.status ?? (player !== undefined || session?.status === 'loading' ? 'loading' : signedOut || !session ? 'guest' : 'failed'),
     retry: () => {
       setAnswer(undefined);
       if (player === undefined) void auth?.refresh();

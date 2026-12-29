@@ -1,6 +1,7 @@
 import { createRoute, redirect } from '@tanstack/react-router';
-import { AuthoredPuzzleError } from '@/application';
+import { AuthoredPuzzleError, type AuthoredPuzzles } from '@/application';
 import { GridError } from '@/ui/authored/GridError';
+import { takeOver } from '@/ui/authored/justMade';
 import { MadeGridScreen } from '@/ui/authored/MadeGridScreen';
 import { MyGridsScreen } from '@/ui/authored/MyGridsScreen';
 import { WaitingScreen } from '@/ui/authored/WaitingScreen';
@@ -23,17 +24,19 @@ const nobodys = (error: unknown): [] => {
   throw error;
 };
 
+async function load(authoredPuzzles: AuthoredPuzzles, puzzleId: string) {
+  const [puzzle, grids] = await Promise.all([authoredPuzzles.open(puzzleId), authoredPuzzles.list().catch(nobodys)]);
+  const mine = grids.find(({ id }) => id === puzzleId);
+  if (!mine) throw redirect({ to: '/pour-toi/$puzzleId', params: { puzzleId }, replace: true });
+  return { puzzle, entries: mine.entries };
+}
+
 export const MadeGridRoute = createRoute({
   getParentRoute: () => AppLayoutRoute,
   path: 'mes-grilles/$puzzleId',
   // Kept in memory, the words would show again to the next player of a shared browser.
   gcTime: 0,
-  loader: async ({ context: { authoredPuzzles }, params: { puzzleId } }) => {
-    const [puzzle, grids] = await Promise.all([authoredPuzzles!.open(puzzleId), authoredPuzzles!.list().catch(nobodys)]);
-    const mine = grids.find(({ id }) => id === puzzleId);
-    if (!mine) throw redirect({ to: '/pour-toi/$puzzleId', params: { puzzleId }, replace: true });
-    return { puzzle, entries: mine.entries };
-  },
+  loader: ({ context: { authoredPuzzles }, params: { puzzleId } }) => takeOver(puzzleId) ?? load(authoredPuzzles!, puzzleId),
   component: function MadeGrid() {
     const { authoredPuzzles, analytics } = MadeGridRoute.useRouteContext();
     const { puzzle, entries } = MadeGridRoute.useLoaderData();

@@ -5,7 +5,7 @@ import { button, primary, textButton } from '@/ui/page/pageStyles';
 import { Sheet } from '@/ui/page/Sheet';
 
 // Which gate triggered the sheet — picks the copy. Cosmetic only; the server enforces the lock (ADR-0080 W5b).
-export type SheetContext = 'grid' | 'generate';
+export type SheetContext = 'grid' | 'generate' | 'authored';
 
 const COPY: Record<SheetContext, { readonly titleKey: MessageKey; readonly textKey: MessageKey }> = {
   grid: {
@@ -15,6 +15,10 @@ const COPY: Record<SheetContext, { readonly titleKey: MessageKey; readonly textK
   generate: {
     titleKey: 'v2.abonnement.sheet.generate.title',
     textKey: 'v2.abonnement.sheet.generate.text',
+  },
+  authored: {
+    titleKey: 'authored.offer.title',
+    textKey: 'v2.abonnement.sheet.authored.text',
   },
 };
 
