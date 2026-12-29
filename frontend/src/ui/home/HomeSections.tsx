@@ -22,7 +22,7 @@ const list = css({ minWidth: 0, lg: { gridColumn: '1 / -1' } });
 const account = css({ display: 'flex', lg: { gridColumn: '1 / -1', '&[data-beside]:not([data-beside] ~ &)': { gridColumn: '3', gridRow: '1', paddingTop: '44px' } } });
 const cards = css({ listStyle: 'none', margin: 0, padding: 0, lg: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '14px 24px' } });
 // A phone shows the latest grid only; the link above leads to the others.
-const cardItem = css({ '&:not(:first-child)': { display: 'none' }, lg: { '&:not(:first-child)': { display: 'block' } } });
+const cardItem = css({ '&:not(:first-child)': { display: 'none' }, lg: { display: 'grid', '&:not(:first-child)': { display: 'grid' } } });
 const placeholder = css({ height: '77px', borderRadius: '18px', bg: 'ws.surface', opacity: 0.5, '--breath': '0.3', lg: { height: '99px' } });
 const accountCard = css({ display: 'flex', alignItems: 'center', gap: '14px', width: '100%', padding: '18px 20px', border: 0, borderRadius: '22px', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', textAlign: 'left', cursor: 'pointer', boxShadow: 'wsCard' });
 const accountTile = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '46px', height: '46px', flex: 'none', borderRadius: '15px', bg: 'ws.actionSoft', color: 'ws.onAvatar', _dark: { bg: 'ws.avatar' } });

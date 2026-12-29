@@ -25,7 +25,11 @@ import { useGridLists, type GridLists, type GridListsDeps } from './useGridLists
 export type GridsView = 'calendrier' | 'a-finir' | 'multijoueur';
 
 const message = css({ margin: '12px 0 0 -0.07em', fontSize: '15px', fontWeight: 'bold', lineHeight: '21px' });
-const cards = css({ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '12px', lg: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '14px' } });
+const cards = css({ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '12px', lg: { display: 'grid', gap: '14px' } });
+const two = css({ lg: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } });
+// Three as on the home: a day with its month and year holds on one line.
+const three = css({ lg: { gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', '--waiting': '99px' } });
+const startedItem = css({ display: 'grid' });
 const sections = css({ display: 'flex', flexDirection: 'column', gap: '24px' });
 const listCard = css({ marginTop: '10px', padding: '4px 18px', borderRadius: '22px', bg: 'ws.surface', boxShadow: 'wsCard' });
 const kept = css({ margin: '10px 0 0 calc(3px - 0.07em)', fontSize: '13px', fontWeight: 'bold' });
@@ -61,29 +65,29 @@ function CalendarView({ lists, month, onBrowse }: CalendarProps) {
   );
 }
 
-function ListLoading({ label }: { readonly label: string }) {
+function ListLoading({ label, columns }: { readonly label: string; readonly columns: string }) {
   return (
-    <div className={cards} role="status" aria-busy="true" aria-label={label}>
-      {[0, 1, 2].map((i) => <Skeleton key={i} tone="onCard" height={77} radius={18} />)}
+    <div className={cx(cards, columns)} role="status" aria-busy="true" aria-label={label}>
+      {[0, 1, 2].map((i) => <Skeleton key={i} tone="onCard" height="var(--waiting, 77px)" radius={18} />)}
     </div>
   );
 }
 
-function UnfinishedView({ lists: { started, startedLoading, caughtUp, todayIso } }: { readonly lists: GridLists }) {
+function UnfinishedView({ lists: { started: grids, startedLoading, caughtUp, todayIso } }: { readonly lists: GridLists }) {
   const navigate = useNavigate();
   const incomplete = startedLoading || !caughtUp;
   const late = useLate(incomplete);
   // Last played first, whatever comes last: a grid shown before the others would move under the finger.
-  const waiting = incomplete && !(late && started.length > 0);
+  const waiting = incomplete && !(late && grids.length > 0);
   const waited = useWaited(waiting);
   return (
-    <SkyPage title={t('home.list.started')} backTo="/">
+    <SkyPage title={t('home.list.started')} backTo="/" wide>
       {waiting ? (
-        <ListLoading label={t('v2.grilles.loading')} />
-      ) : started.length > 0 ? (
-        <ul className={cx(cards, waited && appears)}>
-          {started.map((grid) => (
-            <li key={grid.kind === 'daily' ? grid.date : grid.puzzleId}>
+        <ListLoading label={t('v2.grilles.loading')} columns={three} />
+      ) : grids.length > 0 ? (
+        <ul className={cx(cards, three, waited && appears)}>
+          {grids.map((grid) => (
+            <li key={grid.kind === 'daily' ? grid.date : grid.puzzleId} className={startedItem}>
               {grid.kind === 'daily' ? (
                 <StartedGridCard grid={{ ...grid, title: fullDay(grid.date, todayIso) }} />
               ) : (
@@ -126,7 +130,7 @@ function GamesView(deps: GamesDeps) {
             {section(t('grids.games.finished'), finished)}
             {finished.length > 0 ? <p className={kept}>{t('grids.games.kept')}</p> : null}
           </>
-        ) : games.loading ? <ListLoading label={t('v2.grilles.plusieurs.loading')} /> : <p className={cx(message, overCard)}>{t('grids.games.intro')}</p>}
+        ) : games.loading ? <ListLoading label={t('v2.grilles.plusieurs.loading')} columns={two} /> : <p className={cx(message, overCard)}>{t('grids.games.intro')}</p>}
       </div>
       {games.dialogs}
     </SkyPage>
