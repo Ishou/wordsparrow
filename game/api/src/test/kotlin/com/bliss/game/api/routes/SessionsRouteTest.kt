@@ -13,6 +13,7 @@ import com.bliss.game.api.auth.CookieNames
 import com.bliss.game.api.dto.DeleteSessionResponseDto
 import com.bliss.game.api.dto.LobbySummaryDto
 import com.bliss.game.api.dto.LobbySummaryPlayerDto
+import com.bliss.game.api.testRaces
 import com.bliss.game.application.auth.CookieVerifier
 import com.bliss.game.application.auth.WhoAmI
 import com.bliss.game.application.usecases.EraseSessionUseCase
@@ -388,7 +389,7 @@ class SessionsRouteTest {
                 exception<IllegalArgumentException> { call, _ -> call.respond(HttpStatusCode.BadRequest) }
             }
             routing {
-                sessions(ListLobbiesForSession(repo, repo), EraseSessionUseCase(repo), cookies, secrets)
+                sessions(ListLobbiesForSession(repo, repo), EraseSessionUseCase(repo), cookies, secrets, testRaces(repo).rooms)
             }
         }
     }

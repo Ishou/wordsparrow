@@ -6,6 +6,7 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.startsWith
 import com.bliss.game.api.auth.CookieNames
 import com.bliss.game.api.dto.ProblemDetails
+import com.bliss.game.api.testRaces
 import com.bliss.game.application.auth.CookieVerifier
 import com.bliss.game.application.auth.WhoAmI
 import com.bliss.game.application.usecases.SessionSecrets
@@ -209,7 +210,7 @@ class LobbyRebindRouteTest {
                 }
             }
             routing {
-                lobbyRebind(verifier, repo, InMemoryLobbyWriteCoordinator(), secrets)
+                lobbyRebind(verifier, repo, InMemoryLobbyWriteCoordinator(), secrets, testRaces(repo).rooms)
             }
         }
     }

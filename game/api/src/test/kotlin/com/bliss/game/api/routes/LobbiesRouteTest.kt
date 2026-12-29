@@ -14,6 +14,7 @@ import com.bliss.game.api.SessionManager
 import com.bliss.game.api.dto.CreateLobbyRequestDto
 import com.bliss.game.api.dto.LobbyResponseDto
 import com.bliss.game.api.module
+import com.bliss.game.api.testRaces
 import com.bliss.game.application.auth.CookieVerifier
 import com.bliss.game.application.auth.WhoAmI
 import com.bliss.game.application.ports.Clock
@@ -759,6 +760,7 @@ class LobbiesRouteTest {
                     sessionManager = sessionManager,
                     cookieVerifier = verifier,
                     coordinator = InMemoryLobbyWriteCoordinator(),
+                    rooms = testRaces(repo, sessionManager).rooms,
                 )
             }
         }

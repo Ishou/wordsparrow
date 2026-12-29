@@ -115,6 +115,7 @@ sealed class ServerToClientFrame {
         // server-side mutations (rotation, future renames) propagate via
         // the same snapshot path as every other lobby field.
         val code: String,
+        val mode: String,
         val game: GameSessionDto? = null,
     ) : ServerToClientFrame()
 

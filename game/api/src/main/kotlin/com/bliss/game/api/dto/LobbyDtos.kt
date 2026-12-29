@@ -22,6 +22,7 @@ data class LobbyResponseDto(
     val game: GameSessionDto?,
     // True when owner_user_id is null: the lobby is claimable via POST .../ownership (ADR-0098 §2).
     val ownerless: Boolean,
+    val mode: String,
     // Human-friendly join code. Non-null for every lobby created after
     // PR #262; nullable here because the OpenAPI schema hasn't promoted
     // `code` to `required` yet (phase 3). `explicitNulls = false` omits

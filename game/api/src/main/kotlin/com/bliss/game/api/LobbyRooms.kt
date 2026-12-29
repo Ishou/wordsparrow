@@ -16,9 +16,12 @@ import com.bliss.game.application.usecases.StartRaceUseCase
 import com.bliss.game.application.usecases.UseCaseOutcome
 import com.bliss.game.domain.LobbyId
 import com.bliss.game.domain.LobbyMode
+import com.bliss.game.domain.Player
 import com.bliss.game.domain.PlayerId
 import com.bliss.game.domain.Race
 import com.bliss.game.domain.RaceEvent
+import com.bliss.game.domain.SessionId
+import com.bliss.game.domain.UserId
 import io.ktor.server.websocket.DefaultWebSocketServerSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -114,6 +117,19 @@ class LobbyRooms(
             }
         }
 
+    /** Runs [erase], which removes the data of a player from every lobby, then tells the races they were in, even those they had left. */
+    suspend fun <T> erasing(
+        sessionId: SessionId,
+        userId: UserId?,
+        erase: suspend () -> T,
+    ): T {
+        fun Player.erased() = this.sessionId == sessionId && (this.userId == null || this.userId == userId)
+
+        fun Race.concerned() = (lobby.players.values + grids.values.map { it.player }).any { it.erased() }
+        val concerned = sessions.raceLobbies().filter { races.findRace(it)?.concerned() == true }
+        return erase().also { concerned.forEach { changed(it, RaceEvent.DEPARTURE) } }
+    }
+
     private fun Race.puzzleId(): UUID? = lobby.game?.puzzle?.id
 
     /** What the race of [lobbyId] shows; null outside a race. */
@@ -192,14 +208,7 @@ class LobbyRooms(
     ): RaceDto? =
         race.toDto(
             racers,
-            room
-                ?.countdown
-                ?.takeIf {
-                    it.puzzleId ==
-                        race.lobby.game
-                            ?.puzzle
-                            ?.id
-                }?.at,
+            room?.countdown?.takeIf { it.puzzleId == race.puzzleId() }?.at,
         )
 
     private fun count(
@@ -209,12 +218,7 @@ class LobbyRooms(
         event: RaceEvent,
         racers: Set<PlayerId>,
     ) {
-        val puzzleId =
-            race
-                ?.lobby
-                ?.game
-                ?.puzzle
-                ?.id
+        val puzzleId = race?.puzzleId()
         val current = room.countdown?.takeIf { it.puzzleId == puzzleId }
         val next = race?.nextStartAt(current?.at, event, racers, clock.now())
         if (current != null && current.at == next) return
