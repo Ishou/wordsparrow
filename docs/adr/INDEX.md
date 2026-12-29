@@ -378,6 +378,7 @@ ADR-0129  frontend/src/ui/page/pageStyles.ts             Rounded shapes go past 
 ADR-0129  frontend/src/design-system/components/DefCell/clueLayout.ts  Clue font (§11): size and lines come from the character widths written by scripts/fonts/clue_font.py, never from measuring the page
 ADR-0129  frontend/src/ui/page/**                        Controls float over a page that dissolves under them; no band and no tint behind them
 ADR-0129  frontend/src/ui/v2/**                          Design system « une journée dans le cerisier »: roles, shapes, motion, 44 px targets
+ADR-0129  frontend/src/ui/home/HomeGames.tsx             What nobody expected comes in under the rest (§5): the games take only the room kept from the last visit
 ADR-0129  frontend/src/ui/lib/playerColor.ts             Eight fixed player colours, one per seat; pink reserved for the current word (amends ADR-0086)
 ADR-0129  frontend/src/domain/game/types.ts             `seatOf`: a player's seat gives their colour on every screen, letters of a shared grid included
 ADR-0129  frontend/src/ui/components/grid/**             The grid (§10): close view to play, whole view as a map on a phone; spacing, arrows, current clue
