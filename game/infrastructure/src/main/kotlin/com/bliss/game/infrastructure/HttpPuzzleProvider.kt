@@ -45,20 +45,20 @@ class HttpPuzzleProvider(
     ): GamePuzzle {
         val response = call(uuidGenerator.generate(), width, height, ownerSessionId)
         if (!response.status.isSuccess()) {
-            throw PuzzleProviderException.UpstreamError(response.status.value, response.bodyAsText())
+            throw PuzzleProviderException.UpstreamError(response.status.value)
         }
         val dto =
             try {
                 json.decodeFromString(PuzzleResponseDto.serializer(), response.bodyAsText())
-            } catch (cause: SerializationException) {
-                throw PuzzleProviderException.UpstreamMalformed(cause)
+            } catch (_: SerializationException) {
+                throw PuzzleProviderException.UpstreamMalformed(response.status.value)
             }
         // Domain init blocks (e.g. invalid title length, out-of-bounds cell, bad enum)
         // surface as malformed upstream — the wire payload doesn't satisfy our invariants.
         return try {
             dto.toDomain()
-        } catch (cause: IllegalArgumentException) {
-            throw PuzzleProviderException.UpstreamMalformed(cause)
+        } catch (_: IllegalArgumentException) {
+            throw PuzzleProviderException.UpstreamMalformed(response.status.value)
         }
     }
 
@@ -92,6 +92,7 @@ class HttpPuzzleProvider(
 /**
  * Failure modes raised by [HttpPuzzleProvider]. The application layer translates these to
  * [com.bliss.game.application.usecases.UseCaseError] in StartGameUseCase (Wave D · PR #4).
+ * They never carry the answer's body, nor a parser's message, which quotes it.
  */
 sealed class PuzzleProviderException(
     message: String,
@@ -99,7 +100,6 @@ sealed class PuzzleProviderException(
 ) : RuntimeException(message, cause) {
     class UpstreamError(
         val status: Int,
-        val body: String,
     ) : PuzzleProviderException("grid responded with HTTP $status: ${HttpStatusCode.fromValue(status).description}")
 
     class UpstreamUnavailable(
@@ -107,6 +107,6 @@ sealed class PuzzleProviderException(
     ) : PuzzleProviderException("grid is unreachable: ${cause.message}", cause)
 
     class UpstreamMalformed(
-        cause: Throwable,
-    ) : PuzzleProviderException("grid response failed to parse: ${cause.message}", cause)
+        val status: Int,
+    ) : PuzzleProviderException("grid answered HTTP $status without a readable puzzle")
 }

@@ -3,6 +3,7 @@ package com.bliss.game.infrastructure
 import assertk.assertThat
 import assertk.assertions.contains
 import assertk.assertions.containsExactly
+import assertk.assertions.doesNotContain
 import assertk.assertions.hasSize
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
@@ -106,7 +107,7 @@ class HttpPuzzleProviderTest {
         }
 
     @Test
-    fun `non 2xx response raises UpstreamError carrying status and body`() =
+    fun `non 2xx response raises UpstreamError carrying its status, not its body`() =
         runTest {
             val problem = """{"type":"https://bliss.example/errors/puzzle-generation-failed","status":422}"""
             val ex =
@@ -114,7 +115,7 @@ class HttpPuzzleProviderTest {
                     providerOf { respond(problem, HttpStatusCode.UnprocessableEntity, jsonHeaders) }.fetch(5, 5, owner)
                 }
             assertThat(ex.status).isEqualTo(422)
-            assertThat(ex.body).contains("puzzle-generation-failed")
+            assertThat(ex.stackTraceToString()).doesNotContain("puzzle-generation-failed")
         }
 
     @Test
@@ -130,19 +131,24 @@ class HttpPuzzleProviderTest {
     @Test
     fun `malformed JSON raises UpstreamMalformed`() =
         runTest {
-            assertThrows<PuzzleProviderException.UpstreamMalformed> {
-                providerOf { respond("not-json-at-all", HttpStatusCode.OK, jsonHeaders) }.fetch(5, 5, owner)
-            }
+            val ex =
+                assertThrows<PuzzleProviderException.UpstreamMalformed> {
+                    providerOf { respond("""{"letter":"SECRET" oops""", HttpStatusCode.OK, jsonHeaders) }.fetch(5, 5, owner)
+                }
+            assertThat(ex.status).isEqualTo(200)
+            assertThat(ex.stackTraceToString()).doesNotContain("SECRET")
         }
 
     // Domain init blocks (e.g. blank title) must not leak — the adapter repackages them.
     @Test
     fun `payload that violates a domain invariant also raises UpstreamMalformed`() =
         runTest {
-            val brokenJson = canonical5x5Json.replaceFirst("\"Petite grille\"", "\"\"")
-            assertThrows<PuzzleProviderException.UpstreamMalformed> {
-                providerOf { respond(brokenJson, HttpStatusCode.OK, jsonHeaders) }.fetch(5, 5, owner)
-            }
+            val brokenJson = canonical5x5Json.replaceFirst("\"down\"", "\"SECRET\"")
+            val ex =
+                assertThrows<PuzzleProviderException.UpstreamMalformed> {
+                    providerOf { respond(brokenJson, HttpStatusCode.OK, jsonHeaders) }.fetch(5, 5, owner)
+                }
+            assertThat(ex.stackTraceToString()).doesNotContain("SECRET")
         }
 
     // 1 block + 2 letter + 1 definition + 1 clue. Single-clue definition cell.

@@ -36,7 +36,7 @@ internal class PostgresRaceGrids(
             ps.setString(1, lobby.id.value)
             ps.setObject(2, lobby.game?.puzzle?.id, Types.OTHER)
             ps.executeQuery().use { rs ->
-                while (rs.next()) stored { rs.toGrid() }.let { grids[it.player.playerId] = it }
+                while (rs.next()) stored(lobby.id) { rs.toGrid() }.let { grids[it.player.playerId] = it }
             }
         }
         return Race(lobby, grids)
@@ -169,11 +169,14 @@ internal class PostgresRaceGrids(
 }
 
 /** The errors of the decoder and of the domain quote what they read, and a player's letters never reach a log (ADR-0133). */
-internal inline fun <T> stored(read: () -> T): T =
+internal inline fun <T> stored(
+    id: LobbyId,
+    read: () -> T,
+): T =
     try {
         read()
     } catch (_: IllegalArgumentException) {
-        error("a stored game is unreadable")
+        error("the stored game of lobby ${id.value} is unreadable")
     }
 
 @Serializable
