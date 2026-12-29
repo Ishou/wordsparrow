@@ -9,9 +9,10 @@ export interface AuthoredPuzzleSummary {
   readonly createdAt: string;
 }
 
-export type AuthoredPuzzleErrorKind = 'subscription-required' | 'signed-out' | 'already-generating' | 'busy' | 'enough-for-today' | 'do-not-fit' | 'refused' | 'gone' | 'failed';
+export type AuthoredPuzzleErrorKind = 'subscription-required' | 'signed-out' | 'already-generating' | 'busy' | 'enough-for-today' | 'do-not-fit' | 'refused' | 'gone' | 'lost' | 'failed';
 
 export class AuthoredPuzzleError extends Error {
+  /** `lost` when something in front of the server gave up: the work asked for can still be done. */
   readonly kind: AuthoredPuzzleErrorKind;
   /** For `do-not-fit` and `refused`: which of the entries sent. */
   readonly entryIndexes: readonly number[];
@@ -28,8 +29,10 @@ export type GridReportReason = 'insult' | 'private_person' | 'sexual_or_violent'
 /** Grids made from a player's own words (ADR-0132); each call rejects with an `AuthoredPuzzleError`. */
 export interface AuthoredPuzzles {
   create(entries: readonly AuthoredEntry[]): Promise<Puzzle>;
-  /** Newest first. */
+  /** Every one, newest first. */
   list(): Promise<readonly AuthoredPuzzleSummary[]>;
+  /** The newest page only. */
+  latest(): Promise<readonly AuthoredPuzzleSummary[]>;
   remove(id: string): Promise<void>;
   open(id: string): Promise<Puzzle>;
   report(id: string, reason: GridReportReason): Promise<void>;

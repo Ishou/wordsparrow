@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { AuthoredPuzzleError, createAuthored, type AuthoredPuzzles } from '@/application';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { authoredCreation, AuthoredPuzzleError, type AuthoredPuzzles } from '@/application';
 import { createHttpAuthoredPuzzles } from '@/infrastructure';
 import made from '@/infrastructure/mocks/fixtures/authored.json';
 
@@ -29,7 +29,7 @@ describe('asking for a player-made grid', () => {
   });
 
   it.each([
-    [401, '', 'signed-out'], [403, '', 'subscription-required'], [500, '', 'failed'], [503, '', 'failed'], [503, 'https://x/generation-busy', 'busy'],
+    [401, '', 'signed-out'], [403, '', 'subscription-required'], [500, '', 'failed'], [503, '', 'failed'], [502, '', 'lost'], [503, 'https://x/generation-busy', 'busy'],
     [429, 'https://x/generation-in-progress', 'already-generating'], [429, 'https://x/authored-daily-quota-reached', 'enough-for-today'],
   ])('tells a %i %s apart', async (status, type, kind) => {
     server.use(http.post(URL, () => problem(status, { type })));
@@ -72,33 +72,114 @@ describe('an error without a body', () => {
 });
 
 describe('a connection lost while the grid is made', () => {
-  const lists = (...answers: ReturnType<typeof item>[][]) => http.get(URL, () => HttpResponse.json({ items: answers.length > 1 ? answers.shift() : answers[0], nextCursor: null }));
+  type Answer = () => Response | Promise<Response>;
+  const lost: Answer = () => HttpResponse.error();
+  const list = (...ids: string[]): Answer => () => HttpResponse.json({ items: ids.map((id) => item(id)), nextCursor: 'more' });
+  const inProgress: Answer = () => problem(429, { type: 'https://x/generation-in-progress' });
+  const inOrder = (answers: Answer[]) => {
+    const asked = vi.fn(() => (answers.length > 1 ? answers.shift()! : answers[0]!)());
+    return asked;
+  };
+  const busy: Answer = () => problem(503, { type: 'https://x/generation-busy' });
+  function creation(posts: Answer[], lists: Answer[], until = 60) {
+    const sent = inOrder(posts);
+    const read = inOrder(lists);
+    server.use(http.post(URL, sent), http.get(URL, read));
+    return { create: authoredCreation(puzzles, { every: 5, until }), sent, read };
+  }
 
-  it('finds the grid that was made all the same', async () => {
-    server.use(http.post(URL, () => HttpResponse.error()), lists([item('old')], [item('new'), item('old')]));
-    await expect(createAuthored(puzzles, entries)).resolves.toMatchObject({ id: 'new' });
+  it.each([['the connection', lost], ['something in front of the server', () => new HttpResponse('<html></html>', { status: 504 })]])('waits for the grid when %s gave up', async (_what, gaveUp) => {
+    const { create, sent } = creation([gaveUp], [list('old'), list('old'), list('old'), list('new', 'old')]);
+    await expect(create(entries)).resolves.toMatchObject({ id: 'new' });
+    expect(sent).toHaveBeenCalledOnce();
   });
 
-  it('finds it too when something in front of the server gave up', async () => {
-    server.use(http.post(URL, () => new HttpResponse('<html></html>', { status: 504 })), lists([], [item('new')]));
-    await expect(createAuthored(puzzles, entries)).resolves.toMatchObject({ id: 'new' });
+  it('gives up in the end, and never takes an earlier grid with the same words for it', async () => {
+    const { create, read } = creation([lost], [list('old')]);
+    await expect(create(entries)).rejects.toMatchObject({ kind: 'failed' });
+    expect(read.mock.calls.length).toBeGreaterThan(3);
   });
 
-  it('does not take an earlier grid with the same words for it', async () => {
-    server.use(http.post(URL, () => HttpResponse.error()), lists([item('old')]));
-    await expect(createAuthored(puzzles, entries)).rejects.toMatchObject({ kind: 'failed' });
+  it('finds the first grid before asking for a second one', async () => {
+    const { create, sent } = creation([lost], [list('old'), list('old'), list('new', 'old')], 0);
+    await expect(create(entries)).rejects.toMatchObject({ kind: 'failed' });
+    await expect(create(entries)).resolves.toMatchObject({ id: 'new' });
+    expect(sent).toHaveBeenCalledOnce();
   });
 
-  it('does not guess when the earlier grids are unknown', async () => {
-    let asked = 0;
-    server.use(http.post(URL, () => HttpResponse.error()), http.get(URL, () => (asked++ === 0 ? HttpResponse.error() : HttpResponse.json({ items: [item('old')], nextCursor: null }))));
-    await expect(createAuthored(puzzles, entries)).rejects.toMatchObject({ kind: 'failed' });
+  it('goes on waiting when the grid whose answer was lost is still being made', async () => {
+    const { create } = creation([lost, inProgress], [list('old'), list('old'), list('old'), list('old'), list('new', 'old')], 0);
+    await expect(create(entries)).rejects.toMatchObject({ kind: 'failed' });
+    await expect(create(entries)).rejects.toMatchObject({ kind: 'already-generating' });
+    await expect(create(entries)).resolves.toMatchObject({ id: 'new' });
+  });
+
+  it('says at once that another grid is being made', async () => {
+    const { create, read } = creation([inProgress], [list()]);
+    await expect(create(entries)).rejects.toMatchObject({ kind: 'already-generating' });
+    expect(read).toHaveBeenCalledOnce();
+  });
+
+  it('never sends the same words again while the list cannot tell whether their grid is there', async () => {
+    const { create, sent } = creation([lost], [list('old'), list('old'), lost, list('new', 'old')], 0);
+    await expect(create(entries)).rejects.toMatchObject({ kind: 'failed' });
+    await expect(create(entries)).rejects.toMatchObject({ kind: 'failed' });
+    expect(sent).toHaveBeenCalledOnce();
+    await expect(create(entries)).resolves.toMatchObject({ id: 'new' });
+    expect(sent).toHaveBeenCalledOnce();
+  });
+
+  describe('when the grids already made could not be read before sending', () => {
+    const since = (...grids: [id: string, ago: number][]): Answer => () => HttpResponse.json({ items: grids.map(([id, ago]) => ({ ...item(id), createdAt: new Date(Date.now() - ago).toISOString() })), nextCursor: null });
+
+    it('takes the grid of these words made since for the one that was asked for', async () => {
+      const { create, sent } = creation([lost], [lost, lost, since(['new', 0], ['old', 600_000])]);
+      await expect(create(entries)).rejects.toMatchObject({ kind: 'failed' });
+      await expect(create(entries)).resolves.toMatchObject({ id: 'new' });
+      expect(sent).toHaveBeenCalledOnce();
+    });
+
+    it('never takes an older one, and waits for the one that was asked for', async () => {
+      const { create } = creation([lost], [lost, since(['old', 600_000]), since(['new', 0], ['old', 600_000])]);
+      await expect(create(entries)).resolves.toMatchObject({ id: 'new' });
+    });
+
+    it('gives up at once when nothing can be read at all', async () => {
+      const { create, read } = creation([lost], [lost], 60_000);
+      await expect(create(entries)).rejects.toMatchObject({ kind: 'failed' });
+      expect(read).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('sends other words at once, and still looks for the first grid before its words are sent again', async () => {
+    const others = entries.map(({ word, clue }) => ({ word, clue: `${clue} ?` }));
+    const { create, sent } = creation([lost, () => HttpResponse.json({ ...made, id: 'other' }, { status: 201 })], [list('old'), list('old'), list('new', 'old')], 0);
+    await expect(create(entries)).rejects.toMatchObject({ kind: 'failed' });
+    await expect(create(others)).resolves.toMatchObject({ id: 'other' });
+    await expect(create(entries)).resolves.toMatchObject({ id: 'new' });
+    expect(sent).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not take a new grid of other words for it', async () => {
+    const { create } = creation([lost], [list(), () => HttpResponse.json({ items: [item('other', entries.slice(1))], nextCursor: null })], 0);
+    await expect(create(entries)).rejects.toMatchObject({ kind: 'failed' });
   });
 
   it('does not look for a grid the server refused', async () => {
-    let asked = 0;
-    server.use(http.post(URL, () => problem(403)), http.get(URL, () => { asked += 1; return HttpResponse.json({ items: [], nextCursor: null }); }));
-    await expect(createAuthored(puzzles, entries)).rejects.toBeInstanceOf(AuthoredPuzzleError);
-    expect(asked).toBe(1);
+    const { create, read } = creation([busy], [list()]);
+    await expect(create(entries)).rejects.toMatchObject({ kind: 'busy' });
+    expect(read).toHaveBeenCalledOnce();
+  });
+
+  it('sends without waiting for the grids already made, and reads their newest page only', async () => {
+    const { create, read } = creation([() => HttpResponse.json({ ...made, id: 'made' }, { status: 201 })], [() => new Promise(() => {})]);
+    await expect(create(entries)).resolves.toMatchObject({ id: 'made' });
+    expect(read.mock.calls.length).toBeLessThanOrEqual(1);
+  });
+
+  it('starts over once a grid is made', async () => {
+    const { create } = creation([lost], [list(), list('first'), list('first'), list('second', 'first')]);
+    await expect(create(entries)).resolves.toMatchObject({ id: 'first' });
+    await expect(create(entries)).resolves.toMatchObject({ id: 'second' });
   });
 });
