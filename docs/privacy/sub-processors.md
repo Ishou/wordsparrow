@@ -50,6 +50,9 @@
 - **Categories of data processed.** The player's authorisation choice. Google
   returns an account identifier and the email address (`openid email`,
   ADR-0082).
+- **Lawful basis for transfer.** EU-US Data Privacy Framework: Google LLC
+  states that it is certified. Reference:
+  <https://policies.google.com/privacy/frameworks>.
 - **DPA.** See [`privacy-notice.md`](./privacy-notice.md).
 
 ### Brevo
