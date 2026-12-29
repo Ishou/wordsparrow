@@ -52,7 +52,7 @@ class RaceMovesTest {
     }
 
     @Test
-    fun `of two grids of one player the finished one stays, then the best rank, then the most words`() {
+    fun `of two grids of one player the finished one stays, the best rank first, then the one not given up, then the most words`() {
         fun kept(
             guest: RaceGrid,
             other: RaceGrid,
@@ -62,9 +62,11 @@ class RaceMovesTest {
         val seat = accountSeat.copy(sessionId = phone)
         val asGuest = seat.copy(joinedAt = guestSeat.joinedAt)
         assertThat(kept(guestSeat.grid(locked = 1), accountSeat.grid(rank = 3))).isEqualTo(seat.grid(rank = 3))
+        assertThat(kept(guestSeat.grid().copy(gaveUp = true), accountSeat.grid(rank = 1))).isEqualTo(seat.grid(rank = 1))
         assertThat(kept(guestSeat.grid(rank = 3), accountSeat.grid(locked = 1))).isEqualTo(asGuest.grid(rank = 3))
         assertThat(kept(guestSeat.grid(rank = 2), accountSeat.grid(rank = 1))).isEqualTo(seat.grid(rank = 1))
         assertThat(kept(guestSeat.grid(rank = 1), accountSeat.grid(rank = 2))).isEqualTo(asGuest.grid(rank = 1))
+        assertThat(kept(guestSeat.grid(locked = 1), accountSeat.grid(locked = 2).copy(gaveUp = true))).isEqualTo(asGuest.grid(locked = 1))
         assertThat(kept(guestSeat.grid(locked = 1), accountSeat.grid(locked = 2))).isEqualTo(seat.grid(locked = 2))
         assertThat(kept(guestSeat.grid(locked = 2), accountSeat.grid(locked = 1))).isEqualTo(asGuest.grid(locked = 2))
     }

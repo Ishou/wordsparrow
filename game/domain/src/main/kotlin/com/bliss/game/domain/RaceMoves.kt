@@ -33,8 +33,8 @@ fun Race.accountDeleted(
     return Race(next, grids - account)
 }
 
-// A finished grid before an unfinished one, the best rank first, then the most words found.
-private val BEST_GRID: Comparator<RaceGrid> = compareBy({ it.finish?.rank ?: Int.MAX_VALUE }, { -it.locked.size })
+// A finished grid before an unfinished one, the best rank first, then one not given up, then the most words found.
+private val BEST_GRID: Comparator<RaceGrid> = compareBy({ it.finish?.rank ?: Int.MAX_VALUE }, { it.gaveUp }, { -it.locked.size })
 
 private fun Race.moved(
     next: Lobby,

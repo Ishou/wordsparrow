@@ -81,8 +81,8 @@ internal class PostgresRaceGrids(
         conn
             .prepareStatement(
                 "INSERT INTO race_grids " +
-                    "(lobby_id, puzzle_id, session_id, user_id, pseudonym, seat, joined_at, letters, rank, finished_at) " +
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?)",
+                    "(lobby_id, puzzle_id, session_id, user_id, pseudonym, seat, joined_at, letters, rank, finished_at, gave_up) " +
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?)",
             ).use { ps ->
                 for (grid in changed.values) {
                     val player = grid.player
@@ -96,6 +96,7 @@ internal class PostgresRaceGrids(
                     ps.setString(8, json.encodeToString(grid.letters()))
                     ps.setObject(9, grid.finish?.rank, Types.INTEGER)
                     ps.setTimestamp(10, grid.finish?.let { Timestamp.from(it.at) })
+                    ps.setBoolean(11, grid.gaveUp)
                     ps.addBatch()
                 }
                 ps.executeBatch()
@@ -162,6 +163,7 @@ internal class PostgresRaceGrids(
             entries = letters.associate { it.position() to RaceLetter(Letter(it.letter), Instant.parse(it.writtenAt)) },
             locked = letters.filter { it.locked }.map { it.position() }.toSet(),
             finish = getTimestamp("finished_at")?.let { RaceFinish(getInt("rank"), it.toInstant()) },
+            gaveUp = getBoolean("gave_up"),
         )
     }
 }

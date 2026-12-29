@@ -1,6 +1,7 @@
 package com.bliss.game.infrastructure
 
 import assertk.assertThat
+import assertk.assertions.containsExactlyInAnyOrder
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
@@ -91,7 +92,7 @@ abstract class RaceRepositoryContract<T>(
             .lock(player.playerId, puzzle.id, word, now.plusSeconds(seconds))!!
 
     @Test
-    fun `a race is stored whole, letters, locks, ranks and finish times`() =
+    fun `a race is stored whole, letters, locks, ranks, finish times and who gave up`() =
         runTest {
             lobbies.save(waiting)
             started()
@@ -103,6 +104,10 @@ abstract class RaceRepositoryContract<T>(
 
             val cleared = change { write(alice.playerId, puzzle.id, position, null, now.plusSeconds(50)) }
             assertThat(stored()).isEqualTo(cleared)
+
+            val gone = change { giveUp(alice.playerId, puzzle.id, now.plusSeconds(60)) }
+            assertThat(gone.grids.values.map { it.gaveUp }).containsExactlyInAnyOrder(true, false)
+            assertThat(stored()).isEqualTo(gone)
         }
 
     @Test
