@@ -434,3 +434,42 @@ The two largest sizes ran without a clue cooldown.
 - The rule holds at every size.
 - A listed clue that is reworded through a correction keeps its genre; a new clue has
   none until it is added to the list.
+
+## Amendment (2026-12-29): a daily clue rests for two weeks at least
+
+### Context
+The 5..10-day window let a clue come back the following week. In simulated
+dailies, 87 % of the grids showed at least one clue of the 13 previous days, 2.4 on
+average, all of them between 6 and 13 days old.
+
+The stock of clues is not the cause. Only 12 % of those repeats came from a word with a
+single clue. Half were playful clues, always taken first (ADR-0123), so a short answer
+showed the same one again as soon as its rest ended. The others were drawn again among
+several clues.
+
+### Decision
+The defaults become `minGapDays = 14` and `maxGapDays = 20`. The rule stays a refusal and
+nothing else changes. The two environment variables still override them.
+
+### Consequences
+Production corpus, 15×12, three chains of 80 consecutive dailies, same seeds. The first
+30 days of each chain only fill the history and are left out of the two repeat rows:
+
+| Window (days) | 5..10 | 14..20 | 21..28 |
+|---|---|---|---|
+| Grids with a clue of the 13 previous days | 87 % | 0 | 1 grid |
+| Clues of the 20 previous days, per grid | 4.7 | 1.5 | 0.05 |
+| Failed grids | 0 | 0 | 0 |
+| Grids that fell back to no cooldown | 0 | 0 | 1 |
+| Median CPU time | 0.11 s | 0.14 s | 0.16 s |
+| Mean word length | 5.34 | 5.34 | 5.34 |
+| Clue cells | 32.3 | 32.3 | 32.3 |
+| Playful clues per grid | 6.6 | 5.6 | 5.1 |
+
+- 21..28 is too long for the present stock: one date ran out of library layouts and was
+  served without any cooldown.
+- A longer rest costs playful clues, further below the target of ADR-0123. 14..20 keeps
+  most of them; a second playful clue on the most frequent answers would recover the rest.
+- Regenerating a date sees up to 40 neighbour grids instead of 20: 30 regenerated dates in
+  the middle of a full calendar all filled from the library.
+- Grids already stored keep their clues; the rule applies as new dates are generated.

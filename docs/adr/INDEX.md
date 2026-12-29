@@ -59,7 +59,7 @@ ADR-0031  grid/domain/src/**/generation/WordAcceptor.kt     One clue per grid, n
 ADR-0031  grid/domain/src/**/generation/WordAcceptor.kt     At most one answer per clue genre in a grid, whatever the wording or the size (2026-12-29 amendment)
 ADR-0031  grid/infrastructure/**/CsvWordRepository.kt      Genres come from the private words/clue-genres.csv, applied to the main corpus and every overlay
 ADR-0031  grid/domain/src/**/generation/BitmaskCsp.kt       Recently seen answers are tried last, never refused (2026-12-26 amendment)
-ADR-0031  grid/application/src/**/puzzle/DailyClueRecurrence.kt  Daily clue recurrence: forbid stored-neighbor pairs within a random 5..10-day window (2026-07-19 amendment, replaces the daily seq TTL)
+ADR-0031  grid/application/src/**/puzzle/DailyClueRecurrence.kt  Daily clue recurrence: forbid stored-neighbor pairs within a random 14..20-day window (2026-07-19 amendment, widened on 2026-12-29)
 ADR-0031  grid/application/src/**/puzzle/EnsureUpcomingDailiesUseCase.kt  Daily pre-gen sources the recurrence window from stored neighbor grids, not the DAILY_SCOPE_ID counter (2026-07-19 amendment)
 ADR-0031  grid/application/src/**/puzzle/LoadOrGeneratePuzzleUseCase.kt   Per-session clue cooldown on GET puzzle: seq TTL bucket keyed by X-Session-Id; regenerates without the cooldown when it blocks every fill
 ADR-0032  .github/workflows/external-watch.yml     Outside-in watch every 15 min (scripts/external-watch.sh): site, API health, one uncached DB read, certificates under 14 days; a failed run e-mails the maintainer (2026-12-29 amendment)

@@ -3,7 +3,7 @@ package com.bliss.grid.application.puzzle
 import com.bliss.grid.domain.generation.ClueId
 import java.time.LocalDate
 
-/** Forbids a daily clue within a random 5..10-day gap of its use on a stored neighbor grid; see ADR-0031 amendment (2026-07-19). */
+/** Forbids a daily clue within a random min..max-day gap of its use on a stored neighbor grid; see ADR-0031 amendment (2026-07-19). */
 object DailyClueRecurrence {
     fun forbiddenPairs(
         targetDate: LocalDate,
