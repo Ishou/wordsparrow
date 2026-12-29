@@ -17,8 +17,6 @@ import kotlin.coroutines.cancellation.CancellationException
 data class CompleteProviderLinkCommand(
     val state: String,
     val code: String,
-    // Apple's first-sign-in `user` field email; used only when the signed id_token omits `email` (ADR-0082).
-    val emailHint: String? = null,
 )
 
 data class CompleteProviderLinkResult(
@@ -87,8 +85,7 @@ class CompleteProviderLinkUseCase(
         // in a single transaction. The attempt has already been consumed, so a partial failure
         // strands the user (their attempt is gone, their link is not written, and they can't
         // retry). The in-memory adapter masks this because it never throws.
-        // Signed id_token email wins; Apple's unsigned first-sign-in `user` field only fills the gap (ADR-0082).
-        val email = verified.email ?: command.emailHint
+        val email = verified.email
         val existingLink = userProviders.findByProviderAndSubject(attempt.provider, verified.subject)
         if (existingLink != null) {
             if (existingLink.userId != linkToUserId) {

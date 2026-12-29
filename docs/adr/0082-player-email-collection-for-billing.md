@@ -50,6 +50,8 @@ it entails.
   Email"** relay addresses (`…@privaterelay.appleid.com`) are valid
   deliverable addresses and are accepted as-is; they are opaque to us but
   Apple forwards mail sent to them.
+  *Source of the address: see the amendment of 2026-12-29 on verified
+  addresses, below.*
 
 We still request **no** `profile`/`name` scope and capture **no** name or
 picture — the delta from ADR-0045 is `email` and nothing else.
@@ -229,3 +231,26 @@ plus cliente"
   open. What billing keeps is the evidence needed to link a request to one of
   those invoices. Keeping that evidence for ten years is a decision of this
   amendment, not of §6.
+
+## Amendment 2026-12-29: a provider's address is kept only when its signed token says it is verified
+
+### Context
+The decision above speaks of a verified email. This amendment says what
+"verified" means and names one source, the signed token. It replaces the
+sentences on the `user` field of the Apple callback.
+
+### Decision
+- The address comes from the signed `id_token` only. The `user` field of the
+  Apple callback is not read, as `identity/api/openapi.yaml` already says.
+- It is kept only when the token's `email_verified` claim is true. Google
+  [documents a boolean](https://developers.google.com/identity/openid-connect/reference);
+  Apple a [string or a boolean](https://developer.apple.com/documentation/signinwithapplejs/authorizationi/id_token).
+  Both `true` and `"true"` count. Any other value, or no claim, means no address.
+- Without a verified address, sign-in still succeeds. A new account has no
+  address, and an address already stored stays as it is.
+
+### Consequences
+- An account can have no address, as `MeResponse.email` already allows. Checkout
+  does not require one.
+- A legal email needs an address (ADR-0094). Without one, billing retries for
+  about two days, then marks the email as failed and logs an alert.

@@ -244,23 +244,15 @@ class CompleteOidcLoginUseCaseTest {
         }
 
     @Test
-    fun `Apple first-sign-in email hint is persisted when the id token omits email`() =
+    fun `first-time sign-in without an email creates the account without one`() =
         runTest {
             val attempts = InMemoryAuthAttemptRepository()
             attempts.create(attempt())
             val (sut, bundle) = newUseCase(attempts = attempts, verifier = happyVerifier(email = null))
-            sut.execute(CompleteOidcLoginCommand(state.value, "code-1", emailHint = "relay@privaterelay.appleid.com"))
-            assertThat(bundle.users.findById(UserId(newUserId))!!.email).isEqualTo("relay@privaterelay.appleid.com")
-        }
-
-    @Test
-    fun `verified id token email wins over the hint`() =
-        runTest {
-            val attempts = InMemoryAuthAttemptRepository()
-            attempts.create(attempt())
-            val (sut, bundle) = newUseCase(attempts = attempts, verifier = happyVerifier(email = "signed@example.com"))
-            sut.execute(CompleteOidcLoginCommand(state.value, "code-1", emailHint = "unsigned@example.com"))
-            assertThat(bundle.users.findById(UserId(newUserId))!!.email).isEqualTo("signed@example.com")
+            sut.execute(CompleteOidcLoginCommand(state.value, "code-1"))
+            val created = bundle.users.findById(UserId(newUserId))
+            assertThat(created).isNotNull()
+            assertThat(created!!.email).isNull()
         }
 
     @Test
@@ -304,6 +296,49 @@ class CompleteOidcLoginUseCaseTest {
                 )
             sut.execute(CompleteOidcLoginCommand(state.value, "code-1"))
             assertThat(bundle.users.findById(existingUserId)!!.email).isEqualTo("new@example.com")
+        }
+
+    @Test
+    fun `returning sign-in without an email keeps the stored one`() =
+        runTest {
+            val attempts = InMemoryAuthAttemptRepository()
+            attempts.create(attempt())
+            val existingUserId = UserId(UUID.fromString("01890c5e-0000-7000-8000-00000000dd01"))
+            val userRepo =
+                InMemoryUserRepository().apply {
+                    create(
+                        User(
+                            id = existingUserId,
+                            displayName = DisplayName.of("Existing"),
+                            createdAt = now.minusSeconds(86_400),
+                            lastSeenAt = now.minusSeconds(86_400),
+                            email = "old@example.com",
+                        ),
+                    )
+                }
+            val linkRepo =
+                InMemoryUserProviderRepository().apply {
+                    link(
+                        UserProvider(
+                            userId = existingUserId,
+                            provider = Provider.GOOGLE,
+                            subject = Subject.of("google-sub-1"),
+                            emailAtLink = null,
+                            linkedAt = now.minusSeconds(86_400),
+                        ),
+                    )
+                }
+            val (sut, bundle) =
+                newUseCase(
+                    attempts = attempts,
+                    users = userRepo,
+                    userProviders = linkRepo,
+                    verifier = happyVerifier(email = null),
+                    userIds = emptyList(),
+                    sessionIds = listOf(newSessionId),
+                )
+            sut.execute(CompleteOidcLoginCommand(state.value, "code-1"))
+            assertThat(bundle.users.findById(existingUserId)!!.email).isEqualTo("old@example.com")
         }
 
     @Test

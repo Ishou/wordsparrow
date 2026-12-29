@@ -101,9 +101,12 @@ class JoseOidcVerifier(
             issuedAt = iat,
             expiresAt = exp,
             nonce = claims.getStringClaim("nonce"),
-            email = claims.getStringClaim("email"),
+            email = if (claims.saysEmailVerified()) claims.getStringClaim("email")?.takeIf { it.isNotBlank() } else null,
         )
     }
+
+    // Google documents a boolean, Apple a boolean or a string (ADR-0082).
+    private fun JWTClaimsSet.saysEmailVerified(): Boolean = getClaim("email_verified").let { it == true || it == "true" }
 
     private fun mapBadJwtException(
         e: BadJWTException,

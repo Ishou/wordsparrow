@@ -57,6 +57,7 @@ class JoseOidcVerifierTest {
             exp: Instant = Instant.now().plusSeconds(3600),
             nonce: String? = null,
             email: String? = null,
+            emailVerified: Any? = null,
             kid: String = KID,
         ): String {
             val builder =
@@ -69,6 +70,7 @@ class JoseOidcVerifierTest {
                     .expirationTime(Date.from(exp))
             if (nonce != null) builder.claim("nonce", nonce)
             if (email != null) builder.claim("email", email)
+            if (emailVerified != null) builder.claim("email_verified", emailVerified)
             val header = JWSHeader.Builder(JWSAlgorithm.RS256).keyID(kid).build()
             val jwt = SignedJWT(header, builder.build())
             jwt.sign(signer)
@@ -95,11 +97,32 @@ class JoseOidcVerifierTest {
         }
 
     @Test
-    fun `email claim is retained when present`() =
+    fun `email is kept when the signed token says it is verified, as a boolean or as a string`() =
         runTest {
-            val raw = signedJwt(email = "player@example.com")
-            val token = makeVerifier().verify(raw, provider)
-            assertThat(token.email).isEqualTo("player@example.com")
+            for (verified in listOf(true, "true")) {
+                val raw = signedJwt(email = "player@example.com", emailVerified = verified)
+                assertThat(makeVerifier().verify(raw, provider).email).isEqualTo("player@example.com")
+            }
+        }
+
+    @Test
+    fun `sign-in goes on without an email for any other value of the verified claim`() =
+        runTest {
+            for (verified in listOf(null, false, "false", "", "yes", 1, listOf(true))) {
+                val raw = signedJwt(email = "player@example.com", emailVerified = verified)
+                val token = makeVerifier().verify(raw, provider)
+                assertThat(token.email, name = "email_verified=$verified").isNull()
+                assertThat(token.subject.value).isEqualTo("user-sub-42")
+            }
+        }
+
+    @Test
+    fun `a blank email is no email, even marked as verified`() =
+        runTest {
+            for (blank in listOf("", " ")) {
+                val raw = signedJwt(email = blank, emailVerified = true)
+                assertThat(makeVerifier().verify(raw, provider).email, name = "email='$blank'").isNull()
+            }
         }
 
     @Test
