@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AuthoredPuzzleError, type AuthoredPuzzles, type AuthoredPuzzleSummary } from '@/application';
 import { useOptionalAuth } from '@/ui/components/auth';
+import { usePlayerId } from './usePlayerId';
 
 const NONE: readonly AuthoredPuzzleSummary[] = [];
 
@@ -14,7 +15,7 @@ interface Answer {
 export function useMyGrids(authoredPuzzles: AuthoredPuzzles | undefined) {
   const auth = useOptionalAuth();
   const session = auth?.state;
-  const player = session?.status === 'authed' ? session.whoami.userId : undefined;
+  const player = usePlayerId();
   const [answer, setAnswer] = useState<Answer>();
   const [asked, setAsked] = useState(0);
   useEffect(() => {
