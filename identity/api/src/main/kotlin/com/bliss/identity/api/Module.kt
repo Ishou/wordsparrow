@@ -57,11 +57,13 @@ fun Application.module(
     val wiring = Wiring.forProduction(config, dataSource, httpClientEngine, jetStream)
 
     // ADR-0049 — start before serving so redelivery-on-boot subscription events are captured.
-    val consumerScope = CoroutineScope(SupervisorJob())
-    val subscriptionConsumer = SubscriptionChangedConsumer(natsConnection, wiring.applySubscriptionChange, consumerScope)
+    val backgroundScope = CoroutineScope(SupervisorJob())
+    val subscriptionConsumer = SubscriptionChangedConsumer(natsConnection, wiring.applySubscriptionChange, backgroundScope)
     subscriptionConsumer.start()
+    val purge = backgroundScope.launchDaily("purge_sign_in_codes") { wiring.purgeSignInCodes.execute() }
 
     monitor.subscribe(ApplicationStopped) {
+        purge.cancel()
         subscriptionConsumer.stop()
         natsConnection.close()
     }

@@ -29,5 +29,8 @@ interface EmailOtpChallengeRepository {
 
     suspend fun latestCreatedAt(email: EmailAddress): Instant?
 
-    suspend fun deleteExpired(now: Instant)
+    /** Drops the address but keeps the challenge, which still counts against the send budgets. */
+    suspend fun forget(email: EmailAddress)
+
+    suspend fun deleteCreatedBefore(limit: Instant): Int
 }

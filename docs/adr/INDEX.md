@@ -300,6 +300,8 @@ ADR-0093  identity/application/**/ports/EmailOtpChallengeRepository.kt  countNew
 ADR-0093  identity/domain/**/auth/EmailOtpChallenge.kt  accountExisted: Boolean recorded at creation (point-in-time classification)
 ADR-0093  identity/infrastructure/**/db/migration/V11__*.sql  Nullable account_existed column (expand-and-contract)
 ADR-0093  identity/api/**/Wiring.kt  IDENTITY_OTP_DAILY_CAP (150) + IDENTITY_OTP_NEW_ACCOUNT_DAILY_CAP (50) + IDENTITY_OTP_NEW_ACCOUNT_MONTHLY_CAP (1500) env overrides, set by the chart's emailOtp values
+ADR-0093  identity/application/**/usecases/PurgeSignInCodesUseCase.kt  Code requests erased after 31 days, daily, by identity-api (2026-12-29 amendment)
+ADR-0093  identity/application/**/usecases/DeleteUserUseCase.kt  Deleting an account blanks its address on the code requests, which stay counted (2026-12-29 amendment)
 # ADR-0093: amends ADR-0091 enumeration-safety — accepts a bounded 202-vs-503 account-existence oracle in the degraded (new-bucket-exhausted) state; mitigates the #1357 shared-budget DoS by reserving a registered floor; OIDC unaffected, ADR-0032-alerted, env-tunable
 ADR-0094  billing/**                                     Consumer-law posture: billing MAY store consent records + send its OWN transactional email (dedicated Brevo adapter, NO send-budget cap); receipt-not-facture; Chatel(annual)/price/CGV-change notices
 ADR-0094  frontend/src/infrastructure/analytics/matomoTracker.ts  Cookieless CNIL-exempt audience measurement ⇒ NO cookie consent banner; adding a non-exempt/ad tracker re-opens this
