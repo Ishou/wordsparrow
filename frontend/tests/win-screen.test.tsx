@@ -118,16 +118,31 @@ describe('a grid just finished', () => {
     expect(vibrate).toHaveBeenCalledWith([18, 70, 18, 70, 40]);
   });
 
-  it('is shown at once at the first press, which presses nothing else', async () => {
+  const pressWith = (key: string) => (button: HTMLElement) => fireEvent.keyDown(button, { key });
+  it.each([
+    { how: 'press', press: (button: HTMLElement) => fireEvent.pointerDown(button) },
+    { how: 'Enter', press: pressWith('Enter') },
+    { how: 'space bar', press: pressWith(' ') },
+  ])('is shown at once at the first $how, which presses nothing else', async ({ press }) => {
     const played = recordAnimations();
     const { props } = await renderWin({ finish });
     const replay = screen.getByRole('button', { name: 'Recommencer' });
-    fireEvent.pointerDown(replay);
+    press(replay);
     fireEvent.click(replay);
     expect(played.length).toBeGreaterThan(5);
     expect(played.every(({ skipped }) => skipped)).toBe(true);
     expect(props.onReplay).not.toHaveBeenCalled();
-    fireEvent.pointerDown(replay);
+    press(replay);
+    fireEvent.click(replay);
+    expect(props.onReplay).toHaveBeenCalledOnce();
+  });
+
+  it('is shown at once at any key, which leaves the next press alone', async () => {
+    const played = recordAnimations();
+    const { props } = await renderWin({ finish });
+    const replay = screen.getByRole('button', { name: 'Recommencer' });
+    fireEvent.keyDown(replay, { key: 'Tab' });
+    expect(played.every(({ skipped }) => skipped)).toBe(true);
     fireEvent.click(replay);
     expect(props.onReplay).toHaveBeenCalledOnce();
   });
