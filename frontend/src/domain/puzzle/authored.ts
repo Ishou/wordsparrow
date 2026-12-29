@@ -4,7 +4,7 @@ export interface AuthoredEntry {
   readonly clue: string;
 }
 
-export const AUTHORED = { minEntries: 3, maxEntries: 12, minLetters: 2, maxLetters: 15, maxClue: 30 } as const;
+export const AUTHORED = { minEntries: 3, maxEntries: 12, minLetters: 2, maxLetters: 15, maxWord: 30, maxClue: 30 } as const;
 
 const APOSTROPHE = /['’‘ʼ`´]/;
 const BREAKS = /[\s\p{Z}]+/gu;
@@ -31,7 +31,7 @@ const standsInAWord = (character: string) => character === ' ' || character === 
 /** Keeps what can stand in a grid; says what was left out, so that the page can. */
 export function typeWord(typed: string): { readonly word: string; readonly refused?: WordRefusal } {
   const all = [...typed.normalize('NFC').replace(BREAKS, ' ').replace(DASHES, '-')];
-  const word = all.filter(standsInAWord).join('').replace(/([ -])[ -]+/g, '$1');
+  const word = all.filter(standsInAWord).join('').replace(/([ -])[ -]+/g, '$1').slice(0, AUTHORED.maxWord);
   if (wordInCells(word).letters.length > AUTHORED.maxLetters) return { word: firstLetters(word), refused: 'too-long' };
   const refused = all.every(standsInAWord) ? undefined : /\d/.test(typed) ? 'digit' : 'character';
   return { word, refused };

@@ -37,6 +37,25 @@ describe('the draft of a player-made grid', () => {
     expect(drafts.load('player-2')).toBeUndefined();
   });
 
+  it('changes with the player, without a word of the one before', () => {
+    start();
+    const { result, rerender } = renderHook(({ player }) => useDraft(drafts, player), { initialProps: { player: ME } });
+    act(() => result.current.write({ word: 'Zoé' }));
+    rerender({ player: 'player-2' });
+    expect(result.current).toMatchObject({ entries: [], open: { word: '', clue: '' } });
+    act(() => result.current.write({ word: 'Léo' }));
+    expect(drafts.load('player-2')).toEqual({ entries: [], open: { word: 'Léo', clue: '' } });
+  });
+
+  it('empties when the draft was forgotten in another tab', () => {
+    const draft = start();
+    drafts.clear();
+    act(() => void window.dispatchEvent(new StorageEvent('storage', { key: 'wordsparrow.authored.draft' })));
+    expect(draft.current.entries).toEqual([]);
+    act(() => draft.current.write({ word: 'Zoé' }));
+    expect(drafts.load(ME)?.entries).toEqual([]);
+  });
+
   it('follows another tab, and keeps a change under way when the news is its own', () => {
     const draft = start();
     const news = () => act(() => void window.dispatchEvent(new StorageEvent('storage', { key: 'wordsparrow.authored.draft' })));
