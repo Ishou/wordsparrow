@@ -5,8 +5,10 @@ import com.bliss.game.api.dto.ServerToClientFrame
 import com.bliss.game.api.mapper.seenBy
 import com.bliss.game.api.mapper.toDto
 import com.bliss.game.api.routes.publish
+import com.bliss.game.api.routes.publishTo
 import com.bliss.game.api.routes.toLobbyStateFrame
 import com.bliss.game.application.ports.Clock
+import com.bliss.game.application.ports.LobbyEvent
 import com.bliss.game.application.ports.LobbyRepository
 import com.bliss.game.application.ports.RaceRepository
 import com.bliss.game.application.usecases.RaceTurn
@@ -95,6 +97,24 @@ class LobbyRooms(
             sessions.publish(lobbyId, started.result.events)
             tell(lobbyId, room, RaceEvent.ARRIVAL)
         }
+
+    /** The turn of a letter of [playerId]: its events to them alone, then the standings if a word is locked. */
+    fun letterTurn(
+        lobbyId: LobbyId,
+        playerId: PlayerId,
+    ): RaceTurn =
+        turn(lobbyId) { room, written ->
+            // Read again: the host may have started the next race during the check, and a letter of the last one must not land in it.
+            val current = races.findRace(lobbyId)?.puzzleId() ?: return@turn
+            if (written.result.value.puzzleId() != current) return@turn
+            sessions.publishTo(lobbyId, playerId, written.result.events)
+            when {
+                written.result.events.any { it is LobbyEvent.GameSolved } -> tell(lobbyId, room, RaceEvent.FINISH)
+                written.result.events.any { it is LobbyEvent.WordLocked } -> tell(lobbyId, room, RaceEvent.ARRIVAL)
+            }
+        }
+
+    private fun Race.puzzleId(): UUID? = lobby.game?.puzzle?.id
 
     /** What the race of [lobbyId] shows; null outside a race. */
     suspend fun race(lobbyId: LobbyId): RaceDto? = races.findRace(lobbyId)?.let { shown(it, racers(lobbyId), rooms[lobbyId]) }
