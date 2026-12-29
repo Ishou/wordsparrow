@@ -162,6 +162,7 @@ tasks.test {
         excludeTags("stress", "bench")
     }
     environment("WORD_VALIDATE_SERVICE_TOKEN", "test-service-token")
+    inputs.file("openapi.yaml")
 }
 
 // Corpus no longer on the classpath (ADR-0097); point test JVMs at the committed mock.

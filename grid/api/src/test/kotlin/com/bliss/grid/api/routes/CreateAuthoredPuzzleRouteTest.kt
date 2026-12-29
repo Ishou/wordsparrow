@@ -6,6 +6,11 @@ import assertk.assertions.doesNotContain
 import assertk.assertions.hasSize
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.classic.spi.ThrowableProxyUtil
+import ch.qos.logback.core.read.ListAppender
 import com.bliss.grid.application.auth.WhoAmI
 import com.bliss.grid.application.puzzle.CreateAuthoredPuzzleUseCase
 import com.bliss.grid.application.puzzle.GenerationSlots
@@ -33,7 +38,9 @@ import io.ktor.server.netty.Netty
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.testApplication
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -42,8 +49,11 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Test
+import org.slf4j.LoggerFactory
+import java.io.File
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
+import kotlin.time.Duration.Companion.milliseconds
 
 /** Wire-path tests for building a grid from a player's own words (ADR-0132). */
 class CreateAuthoredPuzzleRouteTest {
@@ -54,11 +64,12 @@ class CreateAuthoredPuzzleRouteTest {
     private fun Application.mount(
         who: WhoAmI?,
         fresh: WhoAmI? = who,
+        slots: GenerationSlots = GenerationSlots(),
         generate: (AuthorEntries) -> AuthorGridResult,
     ) {
         install(ContentNegotiation) { json(Json { explicitNulls = false }) }
         val create =
-            CreateAuthoredPuzzleUseCase(generate, authored, InMemoryHintWriteCoordinator(), GenerationSlots(), newId = UUID::randomUUID)
+            CreateAuthoredPuzzleUseCase(generate, authored, InMemoryHintWriteCoordinator(), slots, newId = UUID::randomUUID)
         routing { authoredPuzzles(create, authored, FakeCookieVerifier(who, fresh)) }
     }
 
@@ -75,11 +86,12 @@ class CreateAuthoredPuzzleRouteTest {
         who: WhoAmI? = subscriber,
         body: String = VALID,
         fresh: WhoAmI? = who,
+        slots: GenerationSlots = GenerationSlots(),
         generate: (AuthorEntries) -> AuthorGridResult = { built },
     ): Pair<HttpStatusCode, String> {
         var answer = HttpStatusCode.NotImplemented to ""
         testApplication {
-            application { mount(who, fresh, generate) }
+            application { mount(who, fresh, slots, generate) }
             answer = client.create(body).let { it.status to it.bodyAsText() }
         }
         return answer
@@ -97,7 +109,7 @@ class CreateAuthoredPuzzleRouteTest {
                 .single()
                 .entries
                 .map { it.word },
-        ).isEqualTo(listOf("Été", "Noël", "Belle-mère"))
+        ).isEqualTo(listOf("Zéphyr", "Noël", "Belle-mère"))
     }
 
     @Test
@@ -167,6 +179,66 @@ class CreateAuthoredPuzzleRouteTest {
         assertThat(body).contains("authored-daily-quota-reached")
     }
 
+    private fun slotsHeldBy(account: UUID) =
+        GenerationSlots(atOnce = 1, maxWait = 1.milliseconds).also {
+            CoroutineScope(Dispatchers.Unconfined).launch { it.withSlot(account, refused = {}) { awaitCancellation() } }
+        }
+
+    private fun everyRefusal(): List<Pair<HttpStatusCode, String>> =
+        listOf(
+            answer(who = null),
+            answer(who = subscriber.copy(capabilities = emptySet())),
+            answer(fresh = null),
+            answer(body = VALID.dropLast(1)),
+            answer(body = VALID.replace("Noël", "Zéphyr").replace("Fête", "Brise")),
+            answer(body = VALID.replace("Reine", "Reine".repeat(50))),
+            answer { AuthorGridResult.DoesNotFit(it.entries) },
+            answer(slots = slotsHeldBy(userId)),
+            answer(slots = slotsHeldBy(UUID.randomUUID())),
+            List(CreateAuthoredPuzzleUseCase.DAILY_QUOTA + 1) { answer() }.last(),
+        )
+
+    @Test
+    fun `the refusals are those of the contract, and no other`() {
+        val contract = File("openapi.yaml").readText().substringAfter("operationId: createAuthoredPuzzle").substringBefore("operationId:")
+        val type = Regex("https://bliss.example/errors/[a-z-]+")
+        val documented =
+            contract.split(Regex("\n {8}(?=')")).flatMap { answer ->
+                type.findAll(answer).map { "${answer.substring(1, 4)} ${it.value}" }
+            }
+
+        assertThat(everyRefusal().map { (status, body) -> "${status.value} ${type.find(body)?.value}" }.toSet())
+            .isEqualTo(documented.toSet())
+    }
+
+    @Test
+    fun `no log line and no refusal carries a word or a clue`() {
+        val root = LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME) as Logger
+        val ours = LoggerFactory.getLogger("com.bliss.grid") as Logger
+        val lines = ListAppender<ILoggingEvent>().apply { start() }
+        root.addAppender(lines)
+        ours.level = Level.ALL
+        val refusals =
+            try {
+                everyRefusal().filter { (status, _) -> status != HttpStatusCode.Created }.joinToString("\n") { (_, body) -> body }
+            } finally {
+                ours.level = null
+                root.detachAppender(lines)
+            }
+
+        val logged =
+            lines.list.joinToString("\n") {
+                "${it.formattedMessage} ${it.argumentArray?.toList()} ${it.mdcPropertyMap} ${ThrowableProxyUtil.asString(
+                    it.throwableProxy,
+                )}"
+            }
+        assertThat(logged).contains("event=authored_puzzle_created")
+        assertThat(logged).contains("event=authored_puzzle_does_not_fit")
+        val written = listOf("Zéphyr", "ZEPHYR", "Noël", "NOEL", "Belle-mère", "BELLEMERE", "Brise", "Fête", "Reine")
+        assertThat(written.filter { logged.contains(it, ignoreCase = true) }).isEmpty()
+        assertThat(written.filter { refusals.contains(it, ignoreCase = true) }).isEmpty()
+    }
+
     @Test
     fun `the reasons on the wire are those of the contract`() {
         val reasons = AuthorEntryProblem.entries.map { AuthorEntriesError.InvalidEntry(0, it).toDto().reason }
@@ -222,6 +294,6 @@ class CreateAuthoredPuzzleRouteTest {
     private companion object {
         val built = AuthorGridResult.Built(Grid.fromPlacements(10, 10, emptyList()))
         const val VALID =
-            """{"entries":[{"word":"Été","clue":"Saison"},{"word":"Noël","clue":"Fête"},{"word":"Belle-mère","clue":"Reine"}]}"""
+            """{"entries":[{"word":"Zéphyr","clue":"Brise"},{"word":"Noël","clue":"Fête"},{"word":"Belle-mère","clue":"Reine"}]}"""
     }
 }
