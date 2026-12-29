@@ -10,6 +10,9 @@ interface SubscriptionRepository {
 
     suspend fun findByExternalRef(externalRef: String): Subscription?
 
+    /** When the row last changed status, reference or paid period; null when there is none. */
+    suspend fun lastChangedAt(userId: UUID): Instant?
+
     /** Idempotent upsert keyed by userId. */
     suspend fun save(subscription: Subscription)
 

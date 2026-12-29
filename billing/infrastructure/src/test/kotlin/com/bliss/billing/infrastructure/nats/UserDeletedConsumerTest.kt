@@ -198,6 +198,22 @@ class UserDeletedConsumerTest {
         }
 
     @Test
+    fun `NatsDeletedAccounts lists every deletion the stream holds and skips an unreadable one`() =
+        runBlocking {
+            nats.jetStreamManagement().purgeStream(UserDeletedConsumer.STREAM_NAME)
+            val reader = NatsDeletedAccounts(nats.jetStreamManagement())
+            assertThat(reader.list()).isEqualTo(emptyList())
+            val users = List(3) { UUID.randomUUID() }
+
+            publishDeleted(users[0])
+            nats.jetStream().publish(UserDeletedConsumer.SUBJECT, "not json".toByteArray())
+            publishDeleted(users[1])
+            publishDeleted(users[2])
+
+            assertThat(reader.list().map { it.userId }).isEqualTo(users)
+        }
+
+    @Test
     fun `a replayed deletion does not cancel twice`() =
         runBlocking {
             val provider = RecordingProvider()
@@ -377,6 +393,8 @@ class UserDeletedConsumerTest {
         override suspend fun save(subscription: Subscription) {
             byUser[subscription.userId] = subscription
         }
+
+        override suspend fun lastChangedAt(userId: UUID): Instant? = error("unused")
 
         override suspend fun compareAndSetFromPendingCancellation(next: Subscription): Boolean {
             val current = byUser[next.userId] ?: return false

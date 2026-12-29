@@ -151,6 +151,19 @@ class PostgresSubscriptionRepositoryTest {
         }
 
     @Test
+    fun `lastChangedAt follows a save but not a repaired period end`() =
+        runTest {
+            val subscription = sub(end = null)
+            assertThat(repo.lastChangedAt(subscription.userId)).isNull()
+
+            repo.save(subscription)
+            PostgresSubscriptionRepository(dataSource) { now.plusSeconds(60) }
+                .fillMissingPeriodEnd(subscription.copy(periodEnd = periodEnd))
+
+            assertThat(repo.lastChangedAt(subscription.userId)).isEqualTo(now)
+        }
+
+    @Test
     fun `delete is a no-op when no projection exists`() =
         runTest {
             repo.delete(UUID.randomUUID())
