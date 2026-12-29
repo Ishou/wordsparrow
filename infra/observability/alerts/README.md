@@ -22,7 +22,7 @@ The external workflow (`apply-signoz-alerts.yml`) and `apply.sh` have been remov
 | [`files/backup-check-silent.json`](./files/backup-check-silent.json)               | logs: `count()` of `backup-check ok kind=freshness`                            | `< 1` (in_total) or absent | 26h    | critical |
 | [`files/daily-puzzles-stale.json`](./files/daily-puzzles-stale.json)               | logs: `count()` of clean `ensure_upcoming_dailies_summary`                | `< 1` (in_total) or absent | 26h | warning |
 | [`files/identity-email-budget-exhausted.json`](./files/identity-email-budget-exhausted.json) | logs: `count()` of `otp_*budget_exhausted`                      | `> 0` (in_total) | 1h | warning |
-| [`files/billing-needs-action.json`](./files/billing-needs-action.json)             | logs: `count()` of `billing_email_undeliverable`, `billing_email_failed`, `billing_payment_while_subscribed`, `billing_replaced_cancel_failed` | `> 0` (in_total) | 1h | critical |
+| [`files/billing-needs-action.json`](./files/billing-needs-action.json)             | logs: `count()` of `billing_email_undeliverable`, `billing_email_failed`, `billing_payment_while_subscribed`, `billing_replaced_cancel_failed`, `billing_mismatch` | `> 0` (in_total) | 1h | critical |
 | [`files/billing-renewal-notices-stale.json`](./files/billing-renewal-notices-stale.json) | logs: `count()` of `billing_renewal_notices_done`                   | `< 1` (in_total) or absent | 26h | warning |
 | [`files/billing-expiry-stale.json`](./files/billing-expiry-stale.json)             | logs: `count()` of `billing_expire_lapsed_cancellations_done`             | `< 1` (in_total) or absent | 26h | warning |
 
