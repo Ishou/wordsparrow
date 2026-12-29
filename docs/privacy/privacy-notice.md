@@ -33,6 +33,10 @@ adressée à cette adresse.
 | Tour d'accueil vu (oui / non) dans `localStorage` | Ne pas relancer la visite guidée à chaque ouverture du jeu | Jusqu'à effacement |
 | Mémoire courte des libellés déjà affichés (mot et libellé proposé) | Éviter de reproposer le même libellé pour le même mot d'une grille à la suivante | Jusqu'à effacement |
 | État de salon multijoueur (salons, joueurs, lettres saisies), stocké côté serveur | Synchroniser la grille en temps réel et reprendre après rechargement | Salons en attente supprimés après 30 min d'inactivité ; salons terminés conservés 7 jours ; salons en cours conservés jusqu'au départ de tous les joueurs |
+| Lettres saisies par grille, si vous êtes connecté | Retrouver vos grilles sur un autre appareil | Tant que le compte existe |
+| Grille faite avec vos propres mots : mots, définitions et pseudonyme au moment de la création | Fabriquer la grille et la montrer à ceux qui ont son lien. Ces textes ne servent pas à d'autres grilles et ne sont lus que si la grille est signalée ou fait l'objet d'une plainte | Jusqu'à ce que vous la supprimiez ou que nous la retirions : les textes sont effacés tout de suite. Une ligne sans texte (identifiants, taille, dates) reste tant que le compte existe. Les lettres déjà posées par ceux qui ont joué restent dans leur progression |
+| Signalements d'une telle grille : la raison choisie, leur nombre et la date du dernier, jamais qui signale | Retirer une grille offensante ou qui vise quelqu'un | Jusqu'à ce que nous les classions, ou jusqu'à l'effacement de la grille |
+| Mots et définitions d'une grille en cours d'écriture (`wordsparrow.authored.draft`) dans `localStorage` | Ne pas les perdre si vous fermez la page | Jusqu'à la création de la grille, à la suppression du compte ou à leur effacement |
 | Mesures d'audience anonymisées (Matomo auto-hébergé) | Comprendre l'usage du service pour l'améliorer | 13 mois (recommandation CNIL) |
 | Jours où une grille a été commencée (`wordsparrow.audience.days`) dans `localStorage` : des dates seulement, sans identifiant ni grille. Seul leur nombre (1, 2, 3, 4 ou plus) est envoyé à la mesure d'audience | Savoir si les joueurs reviennent | 14 jours ; les dates plus anciennes partent à l'ouverture suivante du site |
 | Endroit où un lien a été partagé, lu une fois dans l'adresse (`de=`) ou déduit d'un lien d'invitation ; le même pour tous ceux qui suivent ce lien | Compter à part, sans visiteur, les arrivées, les grilles commencées et terminées par endroit | Rien sur votre appareil. Dans Matomo : 13 mois |
@@ -68,9 +72,13 @@ d'autorisation. Brevo reçoit votre adresse pour envoyer nos e-mails, et Mollie
 la reçoit si vous vous abonnez.
 
 **Droit à l'effacement.** Le bouton « Supprimer mon compte » accessible
-depuis le menu « Mon compte » supprime immédiatement vos données d'identité.
+depuis le menu « Mon compte » supprime immédiatement vos données d'identité,
+puis vos lettres et le texte des grilles faites avec vos mots.
 Si vous vous êtes abonné, les données de facturation sont gardées dix ans (voir
 le tableau ci-dessus).
+
+**Sauvegardes.** Une donnée effacée peut rester dans nos sauvegardes
+pendant environ un mois, puis elle en disparaît.
 
 ### Ce que nous **ne** collectons **pas**
 
@@ -140,7 +148,9 @@ Vous disposez des droits prévus par le RGPD :
   jours, et la création d'un nouvel identifiant de session local après
   l'effacement rompt le lien avec les visites du jour en cours. Les
   visites Matomo restent soumises à la fenêtre de conservation de
-  13 mois sous forme agrégée et anonyme.
+  13 mois sous forme agrégée et anonyme. Ce bouton n'efface ni les grilles
+  faites avec vos mots ni les lettres gardées dans votre compte : pour cela,
+  supprimez la grille ou votre compte.
 - **Droit d'opposition** : l'interrupteur « Mesure d'audience » de la page
   `/confidentialite` coupe la mesure sur cet appareil et efface les jours
   gardés pour elle, avec ou sans compte. Le signal `Do Not
@@ -238,6 +248,10 @@ WordSparrow is operated by Colin Auberger, contact: `contact@wordsparrow.io`.
 | Onboarding tour seen (yes / no) in `localStorage` | Avoid replaying the guided tour every time you open the game | Until erased |
 | Short-term memory of clue labels already shown (word and clue text) | Avoid repeating the same clue for the same word across consecutive grids | Until erased |
 | Multiplayer lobby state (lobbies, players, placed letters), stored server-side | Real-time grid sync and resume after reload | Lobbies still waiting for players are dropped after 30 min of inactivity; finished lobbies are kept 7 days; in-progress lobbies are kept until everyone leaves |
+| Letters written per puzzle, if you are signed in | Find your grids on another device | For as long as the account exists |
+| Grid made from your own words: words, clues, and your display name at that time | Build the grid and show it to those who have its link. These texts are not used in other grids, and are read only if the grid is reported or complained about | Until you delete it or we remove it: the texts are erased at once. A line without any text (ids, size, dates) stays for as long as the account exists. Letters already written by those who played stay in their own progress |
+| Reports on such a grid: the reason chosen, how many and the date of the last one, never who reported | Remove a grid that is offensive or targets someone | Until we dismiss them, or until the grid is erased |
+| Words and clues of a grid being written (`wordsparrow.authored.draft`) in `localStorage` | Not lose them if you close the page | Until the grid is made, the account is deleted, or you erase them |
 | Anonymized audience metrics (self-hosted Matomo) | Understand usage to improve the service | 13 months (CNIL guidance) |
 | Days a grid was started (`wordsparrow.audience.days`) in `localStorage`: dates only, no identifier, no grid. Only their number (1, 2, 3, 4 or more) is sent to the audience measurement | Know whether players come back | 14 days; older dates go the next time the site is opened |
 | Place where a link was shared, read once from the address (`de=`) or inferred from an invitation link; the same for everyone who follows that link | Count apart, without a visitor, the arrivals and the grids started and finished per place | Nothing on your device. In Matomo: 13 months |
@@ -270,8 +284,12 @@ choice. Brevo receives your address to send our emails, and Mollie receives it
 if you subscribe.
 
 **Right to erasure.** The "Delete my account" button in the "Mon compte"
-menu immediately deletes your identity data. If you subscribed, the billing
+menu immediately deletes your identity data, then
+your letters and the text of the grids made from your words. If you subscribed, the billing
 records are kept ten years (see the table above).
+
+**Backups.** Erased data may stay in our backups for about a month,
+then disappears from them.
 
 ### What we do **not** collect
 
@@ -331,7 +349,9 @@ GDPR rights:
   design — the daily-rotated hash prevents cross-day linkage, and a
   fresh local session id after the call breaks linkage with same-day
   visits. Matomo data remains under the 13-month retention window in
-  aggregate, anonymous form.
+  aggregate, anonymous form. This button erases neither the grids made from
+  your words nor the letters kept with your account: delete the grid or your
+  account for that.
 - **Opt-out**: the "Mesure d'audience" switch on the `/confidentialite` page
   stops the measurement on this device and erases the days kept for it, with
   or without an account. Your browser's `Do Not Track` signal

@@ -22,6 +22,10 @@
 | Subscription state (`billing_subscriptions`) | Postgres (CNPG, billing) | While the account exists | Deleted when the account is, once the payment provider has confirmed the cancellation (ADR-0078) |
 | Days a grid was started (`wordsparrow.audience.days`) | Browser `localStorage` | **14 days**, dates only | Older dates are dropped when the site opens and at each start; erased by "Erase my data", by the audience switch and by Do Not Track (ADR-0131 §4) |
 | Objection to the audience measurement (`wordsparrow.audience`) | Browser `localStorage` | Until the player turns the measurement back on or clears browser storage | User-controlled; written only when it is off (ADR-0131 §2) |
+| Letters written by a signed-in player, one record per grid (`puzzle_progress`) | Postgres (CNPG, identity) | While the account exists; it stays when the grid is a player's own and that grid is deleted, with the letters only, neither clues nor author's name | Deleted with the player's account |
+| Grid made from a player's own words: author's name, words, clues (`authored_puzzles`) | Postgres (CNPG, grid) | Until its author deletes it or the maintainer removes it; a line without any text (id, owner, size, dates) then stays while the account exists, for the daily limit and the "removed" answer | Text blanked at once; every line deleted with the account (ADR-0132) |
+| Reports on such a grid (`authored_puzzle_reports`) | Postgres (CNPG, grid) | Until the maintainer dismisses them; a count and the date of the last one per reason, nothing about who reported | Deleted with the grid's text (ADR-0132 §4) |
+| Words and clues of a grid being written (`wordsparrow.authored.draft`) | Browser `localStorage` | Until the grid is made, the account is deleted or the player clears them; not at sign-out, and another player of the same browser never sees them | User-controlled (ADR-0132) |
 | Matomo visit + event data | MariaDB (k3s, dedicated to Matomo) | **13 months** | Matomo admin UI: Privacy → Anonymize previous logs |
 | Places a link was shared (second Matomo site) | MariaDB | **13 months**; nothing in the browser | Same admin setting as above (ADR-0131 §5) |
 | Matomo aggregated reports | MariaDB | Indefinite (already aggregated, non-identifying) | n/a |
@@ -98,8 +102,9 @@ The application never persists an IP address.
 Postgres (CNPG) backups inherit the application's retention windows on
 restore. A backup taken on day N includes `puzzle_hint_usage` rows that
 were live on day N and may persist in cold storage longer than the
-90-day cap. Backups are not actively scrubbed; their retention is
-governed by the backup policy in ADR-0010 and the encryption-at-rest
+90-day cap. The same goes for the text of a deleted grid. Backups are not
+actively scrubbed; they are kept 30 days, plus the one that opens that window,
+as governed by the backup policy in ADR-0010 and the encryption-at-rest
 posture of the Storage Box.
 
 ## Review
