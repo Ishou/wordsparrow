@@ -298,4 +298,31 @@ describe('MSW lobby WebSocket handler', () => {
     expect(mine()).toMatchObject({ percent: 0, rank: null });
     socket.close();
   });
+
+  it.each(['TOGETHER', 'RACE'])('starts again, or goes back to the room, once somebody has won: %s', async (mode) => {
+    const { socket, frames } = await createLobbyAndConnect();
+    const of = (type: string) => (frames as Array<{ type: string; puzzle: GamePuzzle; state: string; game: unknown }>).filter((f) => f.type === type);
+    const finish = () => {
+      const { puzzle } = of('gameStarted').at(-1)!;
+      for (const { kind, position: { row, column } } of puzzle.cells) if (kind === 'letter') send(socket, { type: 'cellUpdate', row, column, letter: 'A', puzzleId: puzzle.id });
+    };
+    send(socket, { type: 'joinLobby', sessionId, pseudonym });
+    send(socket, { type: 'setMode', mode });
+    send(socket, { type: 'startGame' });
+    send(socket, { type: 'rematch' });
+    await waitForFrame(frames, 'gameStarted');
+    finish();
+    await vi.waitFor(() => expect(of('gameSolved')).toHaveLength(1));
+    expect(of('gameStarted')).toHaveLength(1);
+
+    send(socket, { type: 'rematch' });
+    await vi.waitFor(() => expect(of('gameStarted')).toHaveLength(2));
+    finish();
+    await vi.waitFor(() => expect(of('gameSolved')).toHaveLength(2));
+    const before = of('lobbyState').length;
+    send(socket, { type: 'returnToSalon' });
+    await vi.waitFor(() => expect(of('lobbyState')).toHaveLength(before + 1));
+    expect(of('lobbyState').at(-1)).toMatchObject({ mode, state: 'WAITING', game: null });
+    socket.close();
+  });
 });
