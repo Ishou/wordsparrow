@@ -1,16 +1,18 @@
 package com.bliss.game.application.usecases
 
 import com.bliss.game.application.ports.LobbyRepository
-import com.bliss.game.domain.GameSession
+import com.bliss.game.application.ports.RaceRepository
 import com.bliss.game.domain.GridConfig
 import com.bliss.game.domain.LetterCell
 import com.bliss.game.domain.Lobby
 import com.bliss.game.domain.LobbyCode
 import com.bliss.game.domain.LobbyId
 import com.bliss.game.domain.LobbyLifecycleState
+import com.bliss.game.domain.LobbyMode
 import com.bliss.game.domain.LobbyTitle
 import com.bliss.game.domain.Player
 import com.bliss.game.domain.Pseudonym
+import com.bliss.game.domain.RaceGrid
 import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
 import java.time.Instant
@@ -37,6 +39,8 @@ data class LobbySummary(
     val title: LobbyTitle?,
     val players: List<LobbySummaryPlayer>,
     val owned: Boolean,
+    /** Whether the reader still has a grid to finish in the current race, won or not (ADR-0133 §6); null outside a race. */
+    val stillToFinish: Boolean? = null,
 )
 
 /** Names a seat without its session or user id: a list row never needs either. */
@@ -76,24 +80,43 @@ data class LobbyProgress(
  */
 class ListLobbiesForSession(
     private val repo: LobbyRepository,
+    private val races: RaceRepository,
 ) {
     suspend operator fun invoke(sessionId: SessionId): List<LobbySummary> =
-        repo.findBySessionId(sessionId).map { lobby ->
-            lobby.toSummary(owned = lobby.isCurrentOwner(sessionId, userId = null)) { it.sessionId == sessionId }
+        repo.findBySessionId(sessionId).mapNotNull { lobby ->
+            lobby.toSummary(races, owned = lobby.isCurrentOwner(sessionId, userId = null)) { it.sessionId == sessionId }
         }
 }
 
 /** Cross-device variant (ADR-0066): same summary shape, keyed by the cookie-resolved userId. */
 class ListLobbiesForUser(
     private val repo: LobbyRepository,
+    private val races: RaceRepository,
 ) {
     suspend operator fun invoke(userId: UserId): List<LobbySummary> =
-        repo.findByUserId(userId).map { lobby ->
-            lobby.toSummary(owned = lobby.ownerUserId == userId) { it.userId == userId }
+        repo.findByUserId(userId).mapNotNull { lobby ->
+            lobby.toSummary(races, owned = lobby.ownerUserId == userId) { it.userId == userId }
         }
 }
 
-private fun Lobby.toSummary(
+/** Null when a race went back to the waiting room, or disappeared, while the list was being read. */
+private suspend fun Lobby.toSummary(
+    races: RaceRepository,
+    owned: Boolean,
+    isSelf: (Player) -> Boolean,
+): LobbySummary? {
+    if (mode != LobbyMode.RACE) return summaryOf(game!!.lockedPositions.size, owned, isSelf)
+    val race = races.findRace(id)?.takeIf { it.lobby.game != null } ?: return null
+    // A finished grid outlives the seat of its player, so the grid is looked for by its own player.
+    val own: RaceGrid? = race.grids.values.firstOrNull { isSelf(it.player) }
+    return race.lobby
+        .summaryOf(own?.locked?.size ?: 0, owned, isSelf)
+        .copy(stillToFinish = own != null && own.finish == null && !own.gaveUp)
+}
+
+// Counts locked cells: grid strips LetterCell.answer from the wire, so answer-based counting always returns 0.
+private fun Lobby.summaryOf(
+    solvedCells: Int,
     owned: Boolean,
     isSelf: (Player) -> Boolean,
 ): LobbySummary =
@@ -105,19 +128,9 @@ private fun Lobby.toSummary(
         playerCount = players.size,
         lastActivityAt = lastActivityAt,
         // WAITING is excluded above; IN_PROGRESS/COMPLETED always carry a GameSession.
-        progress = game!!.toProgress(),
+        progress = LobbyProgress(solvedCells, totalCells = game!!.puzzle.cells.count { it is LetterCell }),
         ownerless = isOwnerless(),
         title = title,
         players = playersInJoinOrder().map { LobbySummaryPlayer(it.pseudonym, isSelf(it), it.seat) },
         owned = owned,
     )
-
-// Uses lockedPositions: grid strips LetterCell.answer from the wire, so answer-based counting always returns 0.
-private fun GameSession.toProgress(): LobbyProgress {
-    val totalCells =
-        puzzle.cells
-            .asSequence()
-            .filterIsInstance<LetterCell>()
-            .count()
-    return LobbyProgress(solvedCells = lockedPositions.size, totalCells = totalCells)
-}

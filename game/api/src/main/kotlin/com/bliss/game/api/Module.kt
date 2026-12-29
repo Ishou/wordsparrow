@@ -10,7 +10,6 @@ import com.bliss.game.api.routes.users
 import com.bliss.game.application.auth.CookieVerifier
 import com.bliss.game.application.lobby.LobbyWriteCoordinator
 import com.bliss.game.application.ports.AnalyticsEventSink
-import com.bliss.game.application.ports.LobbyRepository
 import com.bliss.game.application.ports.SessionSecretRepository
 import com.bliss.game.application.usecases.ClaimLobbyOwnershipUseCase
 import com.bliss.game.application.usecases.CreateLobbyUseCase
@@ -214,7 +213,7 @@ fun Application.module() {
     blissDb.start()
     val pgDataSource = blissDb.dataSource()
     val inMemorySecrets = InMemorySessionSecretRepository()
-    val lobbyRepository: LobbyRepository =
+    val lobbyRepository =
         if (pgDataSource != null) {
             PostgresLobbyRepository(pgDataSource)
         } else {
@@ -352,8 +351,13 @@ fun Application.module() {
             cookieVerifier = cookieVerifier,
             coordinator = lobbyWriteCoordinator,
         )
-        sessions(ListLobbiesForSession(lobbyRepository), EraseSessionUseCase(lobbyRepository), cookieVerifier, sessionSecrets)
-        users(cookieVerifier, ListLobbiesForUser(lobbyRepository))
+        sessions(
+            ListLobbiesForSession(lobbyRepository, lobbyRepository),
+            EraseSessionUseCase(lobbyRepository),
+            cookieVerifier,
+            sessionSecrets,
+        )
+        users(cookieVerifier, ListLobbiesForUser(lobbyRepository, lobbyRepository))
         lobbyRebind(cookieVerifier, lobbyRepository, lobbyWriteCoordinator, sessionSecrets)
         lobbyWebSocketRoute(
             sessionManager,
