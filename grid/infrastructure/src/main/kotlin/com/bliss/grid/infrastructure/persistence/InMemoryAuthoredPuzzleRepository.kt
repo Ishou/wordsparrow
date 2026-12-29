@@ -1,0 +1,89 @@
+package com.bliss.grid.infrastructure.persistence
+
+import com.bliss.grid.application.puzzle.AuthoredPuzzle
+import com.bliss.grid.application.puzzle.AuthoredPuzzleRepository
+import com.bliss.grid.application.puzzle.AuthoredPuzzleState
+import com.bliss.grid.application.puzzle.AuthoredPuzzleSummary
+import java.sql.Connection
+import java.time.Instant
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+
+/** In-memory [AuthoredPuzzleRepository] for local dev and route tests. */
+class InMemoryAuthoredPuzzleRepository : AuthoredPuzzleRepository {
+    private data class Row(
+        val ownerId: UUID,
+        val createdAt: Instant,
+        val puzzle: AuthoredPuzzle?,
+    )
+
+    private val rows = ConcurrentHashMap<UUID, Row>()
+
+    override fun create(
+        conn: Connection,
+        puzzle: AuthoredPuzzle,
+    ) {
+        rows[puzzle.puzzleId] = Row(puzzle.ownerId, puzzle.createdAt, puzzle)
+    }
+
+    override fun find(puzzleId: UUID): AuthoredPuzzleState? {
+        val row = rows[puzzleId] ?: return null
+        return row.puzzle?.let { AuthoredPuzzleState.Live(it) } ?: AuthoredPuzzleState.Erased
+    }
+
+    override fun listByOwner(
+        ownerId: UUID,
+        limit: Int,
+    ): List<AuthoredPuzzleSummary> =
+        rows.values
+            .filter { it.ownerId == ownerId }
+            .mapNotNull { it.puzzle }
+            .sortedByDescending { it.createdAt }
+            .take(limit)
+            .map {
+                AuthoredPuzzleSummary(
+                    puzzleId = it.puzzleId,
+                    width = it.grid.width,
+                    height = it.grid.height,
+                    totalLetterCells = it.stored.totalLetterCells,
+                    words = it.entries.map { entry -> entry.word },
+                    createdAt = it.createdAt,
+                )
+            }
+
+    override fun countCreatedSince(
+        conn: Connection,
+        ownerId: UUID,
+        since: Instant,
+    ): Int = rows.values.count { it.ownerId == ownerId && it.createdAt >= since }
+
+    override fun erase(
+        puzzleId: UUID,
+        now: Instant,
+        ownerId: UUID,
+    ): Boolean = eraseIf(puzzleId) { it.ownerId == ownerId }
+
+    override fun remove(
+        puzzleId: UUID,
+        now: Instant,
+    ): Boolean = eraseIf(puzzleId) { true }
+
+    // The time of erasure is not kept here: nothing reads it back.
+    private fun eraseIf(
+        puzzleId: UUID,
+        allowed: (Row) -> Boolean,
+    ): Boolean {
+        var erased = false
+        rows.computeIfPresent(puzzleId) { _, row ->
+            erased = row.puzzle != null && allowed(row)
+            if (erased) row.copy(puzzle = null) else row
+        }
+        return erased
+    }
+
+    override fun deleteByOwner(ownerId: UUID): Int {
+        val owned = rows.filterValues { it.ownerId == ownerId }.keys
+        owned.forEach { rows.remove(it) }
+        return owned.size
+    }
+}
