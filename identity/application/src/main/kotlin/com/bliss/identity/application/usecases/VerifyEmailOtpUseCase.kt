@@ -1,5 +1,6 @@
 package com.bliss.identity.application.usecases
 
+import com.bliss.identity.application.ports.AccountLinker
 import com.bliss.identity.application.ports.Clock
 import com.bliss.identity.application.ports.EmailOtpChallengeRepository
 import com.bliss.identity.application.ports.IdGenerator
@@ -36,6 +37,7 @@ class VerifyEmailOtpUseCase(
     private val hasher: TokenHasher,
     private val users: UserRepository,
     private val userProviders: UserProviderRepository,
+    private val accountLinker: AccountLinker,
     private val sessions: SessionRepository,
     private val idGenerator: IdGenerator,
     private val clock: Clock,
@@ -45,16 +47,14 @@ class VerifyEmailOtpUseCase(
         val now = clock.now()
         val challenge = challenges.findActiveByEmail(email, now) ?: throw VerifyEmailOtpError.NoChallenge()
         if (challenge.isExpired(now)) throw VerifyEmailOtpError.Expired()
-        if (challenge.isLocked()) throw VerifyEmailOtpError.Locked()
+        if (!challenges.takeAttempt(challenge.id)) throw VerifyEmailOtpError.Locked()
         if (command.cookieSecret == null || hasher.hash(command.cookieSecret) != challenge.bindingHash) {
-            challenges.save(challenge.withIncrementedAttempt())
             throw VerifyEmailOtpError.BindingMismatch()
         }
         if (hasher.hash(command.code) != challenge.codeHash) {
-            challenges.save(challenge.withIncrementedAttempt())
             throw VerifyEmailOtpError.CodeMismatch()
         }
-        challenges.save(challenge.consumed(now))
+        if (!challenges.consume(challenge.id, now)) throw VerifyEmailOtpError.NoChallenge()
         val userId = resolveAccount(email, now)
         users.updateLastSeenAt(userId, now)
         val sessionId = idGenerator.newSessionId()
@@ -77,23 +77,12 @@ class VerifyEmailOtpUseCase(
     ): UserId {
         val subject = Subject.of(email.value)
         userProviders.findByProviderAndSubject(Provider.EMAIL, subject)?.let { return it.userId }
-        val matches = users.findByEmail(email)
-        val userId =
-            if (matches.size == 1) {
-                matches.single().id
-            } else {
-                val created =
-                    User(
-                        id = idGenerator.newUserId(),
-                        displayName = DEFAULT_DISPLAY_NAME,
-                        createdAt = now,
-                        lastSeenAt = now,
-                        email = email.value,
-                    )
-                users.create(created)
-                created.id
-            }
-        userProviders.link(
+        val match = users.findByEmail(email).singleOrNull()
+        val userId = match?.id ?: idGenerator.newUserId()
+        val newAccount =
+            User(id = userId, displayName = DEFAULT_DISPLAY_NAME, createdAt = now, lastSeenAt = now, email = email.value)
+                .takeIf { match == null }
+        return accountLinker.link(
             UserProvider(
                 userId = userId,
                 provider = Provider.EMAIL,
@@ -101,7 +90,7 @@ class VerifyEmailOtpUseCase(
                 emailAtLink = email.value,
                 linkedAt = now,
             ),
+            newAccount,
         )
-        return userId
     }
 }

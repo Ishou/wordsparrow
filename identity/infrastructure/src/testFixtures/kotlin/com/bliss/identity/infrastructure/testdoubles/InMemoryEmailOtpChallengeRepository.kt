@@ -22,8 +22,19 @@ class InMemoryEmailOtpChallengeRepository : EmailOtpChallengeRepository {
             .filter { it.isFor(email) && !it.isExpired(now) && !it.isConsumed() }
             .maxByOrNull { it.createdAt }
 
-    override suspend fun save(challenge: EmailOtpChallenge) {
-        byId[challenge.id] = challenge
+    override suspend fun takeAttempt(id: ChallengeId): Boolean {
+        val challenge = byId[id]?.takeUnless { it.isLocked() || it.isConsumed() } ?: return false
+        byId[id] = challenge.withIncrementedAttempt()
+        return true
+    }
+
+    override suspend fun consume(
+        id: ChallengeId,
+        at: Instant,
+    ): Boolean {
+        val challenge = byId[id]?.takeUnless { it.isConsumed() } ?: return false
+        byId[id] = challenge.consumed(at)
+        return true
     }
 
     override suspend fun countCreatedSince(

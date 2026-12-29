@@ -2,7 +2,9 @@ package com.bliss.identity.infrastructure.persistence
 
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import assertk.assertions.isNull
+import assertk.assertions.isTrue
 import com.bliss.identity.domain.auth.ChallengeId
 import com.bliss.identity.domain.auth.EmailOtpChallenge
 import com.bliss.identity.domain.user.EmailAddress
@@ -221,22 +223,24 @@ class PostgresEmailOtpChallengeRepositoryTest {
         }
 
     @Test
-    fun `save persisting a consumed timestamp excludes the challenge from findActive`() =
+    fun `a challenge is consumed once and stays so`() =
         runTest {
             val c = challenge()
             repo.create(c)
-            assertThat(repo.findActiveByEmail(alice, now)).isEqualTo(c)
-            repo.save(c.consumed(now.plusSeconds(30)))
+            assertThat(repo.consume(c.id, now)).isTrue()
+            assertThat(repo.consume(c.id, now)).isFalse()
+            assertThat(repo.takeAttempt(c.id)).isFalse()
             assertThat(repo.findActiveByEmail(alice, now)).isNull()
         }
 
     @Test
-    fun `save updates attempts and leaves the challenge findable while still active`() =
+    fun `attempts are counted up to the cap`() =
         runTest {
-            val c = challenge()
+            val c = challenge(attempts = EmailOtpChallenge.MAX_ATTEMPTS - 1)
             repo.create(c)
-            repo.save(c.withIncrementedAttempt())
-            assertThat(repo.findActiveByEmail(alice, now)?.attempts).isEqualTo(1)
+            assertThat(repo.takeAttempt(c.id)).isTrue()
+            assertThat(repo.takeAttempt(c.id)).isFalse()
+            assertThat(repo.findActiveByEmail(alice, now)?.attempts).isEqualTo(EmailOtpChallenge.MAX_ATTEMPTS)
         }
 
     @Test
