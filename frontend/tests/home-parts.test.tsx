@@ -72,10 +72,11 @@ describe('ModeCards', () => {
     const { container } = await show(<ModeCards onTogether={onTogether} />);
     fireEvent.click(screen.getByRole('button', { name: /Joue à plusieurs/ }));
     expect(onTogether).toHaveBeenCalledOnce();
+    expect(screen.getByRole('link', { name: 'Rejoins un ami' })).toHaveAttribute('href', '/join');
     expect(screen.getByRole('link', { name: /Joue à l’infini/ })).toHaveAttribute('href', '/sur-mesure');
     expect(screen.getByRole('link', { name: /Compose ta grille/ })).toHaveAttribute('href', '/creer');
     const names = [...container.querySelectorAll('a, button')].map((card) => card.textContent);
-    expect(names).toEqual([/^Joue à plusieurs/, /^Joue à l’infini/, /^Compose ta grille/].map((name) => expect.stringMatching(name)));
+    expect(names).toEqual([/^Joue à plusieurs/, /^Rejoins un ami/, /^Joue à l’infini/, /^Compose ta grille/].map((name) => expect.stringMatching(name)));
     await expectAxeClean(container);
   });
 
@@ -87,6 +88,7 @@ describe('ModeCards', () => {
     // Its page shows a made grid, and the way to the offer.
     expect(screen.getByRole('link', { name: /Compose ta grille.*réservé aux abonnés/ })).toHaveAttribute('href', '/creer');
     expect(screen.queryByRole('button', { name: /Joue à plusieurs/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Rejoins un ami' })).toBeNull();
   });
 });
 

@@ -60,9 +60,45 @@ for (const [who, player] of Object.entries(PLAYERS)) {
     await page.setViewportSize({ width: 1280, height: 1400 });
     await returnAs(page, player);
     const cards = await page.locator('main').evaluate((main) => [...main.querySelectorAll('*')]
-      .filter((el) => getComputedStyle(el).borderTopLeftRadius === '22px')
-      .map((el) => { const { top, height } = el.getBoundingClientRect(); return { top: Math.round(top), height: Math.round(height) }; }));
+      .filter((el) => getComputedStyle(el).borderTopLeftRadius === '22px' && !el.closest('header'))
+      .map((el) => { const { top, height, width } = el.getBoundingClientRect(); return { top: Math.round(top), height: Math.round(height), width: Math.round(width) }; }));
     expect(cards.length).toBeGreaterThan(3);
     for (const { top, height } of cards) for (const other of cards) if (other.top === top) expect(other.height).toBe(height);
+    // One, two or four columns wide, and never drawn out to fill a row.
+    expect(cards.map(({ width }) => width).filter((width) => ![250, 515, 1046].includes(width))).toEqual([]);
   });
 }
+
+for (const width of [1024, 1280]) test(`the cards hold their words when the text is twice as big, ${width} px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 1400 });
+  await returnAs(page, PLAYERS['a guest who began one grid']!);
+  const spilling = await page.getByRole('heading', { name: 'Cette semaine' }).locator('xpath=ancestor::div[2]/..').evaluate((under) => {
+    const all = [...under.querySelectorAll<HTMLElement>('*')].filter((el) => !el.closest('svg'));
+    const sizes = all.map((el) => parseFloat(getComputedStyle(el).fontSize));
+    all.forEach((el, i) => { el.style.fontSize = `${sizes[i]! * 2}px`; el.style.lineHeight = '1.2'; });
+    return [...under.querySelectorAll('ul a, [data-early], [href="/creer"], [href="/join"]')].filter((card) => {
+      const words = document.createRange();
+      words.selectNodeContents(card);
+      const { right, bottom } = card.getBoundingClientRect();
+      return [...words.getClientRects()].some((word) => word.right > right + 1 || word.bottom > bottom + 1);
+    }).map((card) => card.textContent);
+  });
+  expect(spilling).toEqual([]);
+});
+
+test('a phone keeps three ways to play; a computer also leads straight to a friend’s game', async ({ page }) => {
+  const join = page.getByRole('main').getByRole('link', { name: 'Rejoins un ami' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await returnAs(page, PERSONAS.visitor);
+  await expect(page.getByRole('button', { name: 'Joue à plusieurs' })).toBeVisible();
+  await expect(join).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(join).toHaveCount(1);
+  // Behind the sheet that offers it too, the card is out of reach.
+  await page.getByRole('button', { name: 'Joue à plusieurs' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('link', { name: /Rejoins un ami/ })).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await join.click();
+  await expect(page).toHaveURL(/\/join$/);
+});
