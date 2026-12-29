@@ -127,13 +127,13 @@ fun Application.module(
 
     install(StatusPages) {
         // RFC 7807 catch-all per ADR-0003 §6. IllegalArgumentException maps to 400; everything else 500.
-        exception<IllegalArgumentException> { call, cause ->
+        exception<IllegalArgumentException> { call, _ ->
             val problem =
                 ProblemDetails(
                     type = "https://wordsparrow.io/errors/invalid_request",
                     title = "Requête invalide",
                     status = HttpStatusCode.BadRequest.value,
-                    detail = cause.message,
+                    detail = "La requête est illisible ou incomplète.",
                     instance = call.request.local.uri,
                 )
             call.respondText(
