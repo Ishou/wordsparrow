@@ -40,6 +40,7 @@ import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -1384,6 +1385,17 @@ class PostgresLobbyRepositoryTest {
         }
 
     @Test
+    fun `refreshUserPseudonym waits for a lobby being saved, and locks in id order`() {
+        val userId = UserId("44444444-4444-4444-4444-444444444444")
+        val renamed = Pseudonym("IshoRenamed")
+
+        val players =
+            playersAfterWaiting(waitingLobby(LobbyId("AAAAAAAA"), ownerUserId = userId)) { repo.refreshUserPseudonym(it, userId, renamed) }
+
+        assertThat(players.map { it.pseudonym }).containsExactlyInAnyOrder(renamed, Pseudonym("Bob"))
+    }
+
+    @Test
     fun `save persists user_id and findById round-trips it`() =
         runTest {
             val userId = UserId("11111111-1111-1111-1111-111111111111")
@@ -1438,6 +1450,49 @@ class PostgresLobbyRepositoryTest {
     }
 
     // ---- fixtures ------------------------------------------------------
+
+    /** Runs [move] while Bob joins [lobby], and checks that it holds no later lobby meanwhile; returns the players at the end. */
+    private fun playersAfterWaiting(
+        lobby: Lobby,
+        move: suspend (Connection) -> Set<LobbyId>,
+    ): List<Player> =
+        runBlocking {
+            val later = lobby.copy(id = LobbyId("BBBBBBBB"), code = LobbyCode.generate())
+            val bob = Player(sessionB, Pseudonym("Bob"), baseInstant.plusSeconds(1), seat = 1)
+            // Saved in the other order, so that only a sort can lock them in id order.
+            listOf(later, lobby).forEach { repo.save(it) }
+            coroutineScope {
+                lateinit var moved: Deferred<Set<LobbyId>>
+                repo.mutate(lobby.id) { current ->
+                    moved = async(Dispatchers.IO) { withConn(move) }
+                    awaitBlockedTransaction()
+                    lockNow(later.id)
+                    current.copy(players = current.players + (bob.playerId to bob))
+                }
+                assertThat(moved.await()).isEqualTo(setOf(lobby.id, later.id))
+            }
+            repo.findById(lobby.id)!!.playersInJoinOrder()
+        }
+
+    private fun awaitBlockedTransaction() =
+        dataSource.connection.use { conn ->
+            val deadline = System.nanoTime() + 10_000_000_000
+            conn.prepareStatement("SELECT 1 FROM pg_locks WHERE NOT granted").use { ps ->
+                while (!ps.executeQuery().use { it.next() }) {
+                    check(System.nanoTime() < deadline) { "nothing waits for the lock" }
+                    Thread.sleep(10)
+                }
+            }
+        }
+
+    /** Fails at once when another transaction holds the lobby. */
+    private fun lockNow(id: LobbyId) =
+        dataSource.connection.use { conn ->
+            conn.prepareStatement("SELECT 1 FROM lobbies WHERE id = ? FOR UPDATE NOWAIT").use { ps ->
+                ps.setString(1, id.value)
+                ps.executeQuery().close()
+            }
+        }
 
     private fun waitingLobby(
         id: LobbyId,
