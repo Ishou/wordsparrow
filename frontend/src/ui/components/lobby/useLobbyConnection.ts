@@ -18,7 +18,7 @@ import type {
 } from '@/domain/game';
 import type { ToastOptions } from '@/ui/components/primitives';
 import { t } from '@/ui/i18n';
-import { type LobbyView, deriveDurationMs, ownState, reduceLobby, withOwnTime } from './lobbyView';
+import { type LobbyView, deriveDurationMs, ownState, reduceLobby, withOwnershipOf, withOwnTime } from './lobbyView';
 import { presenceEvents } from './presenceEvents';
 import {
   type MultiAnnounceContext,
@@ -41,6 +41,7 @@ export interface LobbyConnectionArgs {
     readonly read: (lobbyId: LobbyId) => string | null;
     readonly clear: (lobbyId: LobbyId) => void;
   };
+  readonly readLobby?: () => Promise<Lobby>;
   readonly showToast: (toast: ToastOptions) => void;
   readonly dismissToast: () => void;
   readonly announce: (text: string) => void;
@@ -132,6 +133,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
     currentPlayerId,
     setPersistedPseudonym,
     lobbyJoinCodeStash,
+    readLobby,
     showToast,
     dismissToast,
     announce,
@@ -220,6 +222,8 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
   isStartingRef.current = isStarting;
   // ADR-0029: rotation spinner; cleared in the subscribe handler below.
   const [isRotating, setIsRotating] = useState(false);
+  // The game started before the last request was answered: whatever it asked for has no object any more.
+  const overtakenRef = useRef(false);
   const preRotationCodeRef = useRef<string | null>(null);
   // Skip initial `connecting` — first `connected` arms the ref; only then do transient drops earn toast chrome.
   const hasConnectedRef = useRef(false);
@@ -263,6 +267,17 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
     else showToast({ text: t('lobby.toast.connectionLost'), tone: 'info', duration: null });
   }, [inGrid, dismissToast, showToast]);
 
+  // The snapshot of a return does not tell that the host left for good during the cut.
+  const ownershipEventsRef = useRef(0);
+  const readLobbyRef = useRef(readLobby);
+  readLobbyRef.current = readLobby;
+  const readOwnership = useCallback(() => {
+    const before = ownershipEventsRef.current;
+    readLobbyRef.current?.().then((read) => {
+      if (before === ownershipEventsRef.current) setView((current) => withOwnershipOf(current, read));
+    }, () => {});
+  }, []);
+
   // Single side effect: connect on mount, disconnect on unmount.
   // `joinLobby` is auto-sent by the adapter inside `connect` (the
   // WebSocketGameClient sends the handshake on `onopen`), so the route
@@ -273,6 +288,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
     const unsubscribeEvents = gameClient.subscribe((event) => {
       const receivedAt = Date.now();
       setView((current) => reduceLobby(current, event, receivedAt));
+      if (event.type === 'ownershipChanged') ownershipEventsRef.current += 1;
       // A return quick enough to stay unseen changes no state; its first snapshot tells of it.
       if (event.type === 'lobbyState') sayRestored();
       // Surface `invalid-pseudonym` errors inline next to the editor;
@@ -280,7 +296,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
       // `playerRenamed` for the local session.
       if (event.type === 'error' &&
         event.errorType === 'https://bliss.example/errors/invalid-pseudonym') {
-        setPseudonymError(event.detail ?? event.title);
+        setPseudonymError(t('v2.compte.name.invalid'));
       } else if (event.type === 'playerRenamed' && event.playerId === currentPlayerIdRef.current) {
         setPseudonymError(null);
         // Persist server-confirmed value; rejected pseudonym must never reach cache.
@@ -291,7 +307,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
           event.errorType === 'https://bliss.example/errors/session-secret-mismatch') &&
         !joinConfirmedRef.current) {
         // Pre-join denial: bounce home via the joinDenied effect so the lobby never reaches a non-member's DOM.
-        setJoinDenied(event.detail ?? t('lobby.error.joinDenied'));
+        setJoinDenied(t(event.errorType.endsWith('/wrong-code') ? 'lobby.error.joinDenied' : 'lobby.error.otherBrowser'));
         lobbyJoinCodeStash.clear(lobbyId);
       }
       // Every seat of a race asks for proof, one already held included; trying again would get the same answer.
@@ -300,7 +316,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
       if (raceIdentityRefused) {
         terminalRef.current = true;
         setJoinDeniedCase('race-identity');
-        setJoinDenied(event.detail ?? t('lobby.error.joinDenied'));
+        setJoinDenied(t('lobby.error.otherBrowser'));
       }
       const noSeat = event.type === 'error' && event.errorType === 'https://bliss.example/errors/lobby-full' && !joinConfirmedRef.current;
       if (noSeat) {
@@ -348,6 +364,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
       // also unmounts WaitingRoom, but resetting the flag is good
       // hygiene for any future code path that reuses the component
       // (e.g. a play-again flow that re-enters WAITING).
+      if (event.type === 'gameStarted') overtakenRef.current = true;
       if (event.type === 'gameStarted' || event.type === 'error') {
         setIsStarting(false);
       }
@@ -370,6 +387,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
           event.errorType === 'https://bliss.example/errors/wrong-code' ||
           raceIdentityRefused ||
           noSeat ||
+          (overtakenRef.current && event.errorType === 'https://bliss.example/errors/invalid-state') ||
           isLobbyGoneFrame(event) ||
           (isRejoinDenialFrame(event) && joinConfirmedRef.current) ||
           (event.errorType === 'https://bliss.example/errors/protocol' &&
@@ -400,6 +418,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
         if (quiet != null) clearTimeout(quiet);
         quiet = null;
         sayRestored();
+        if (hasConnectedRef.current) readOwnership();
         hasConnectedRef.current = true;
         return;
       }
@@ -428,7 +447,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
       if (connectionLostRef.current && !lostInGridRef.current) dismissToast();
       gameClient.disconnect();
     };
-  }, [gameClient, lobbyId, getSession, lobbyJoinCodeStash, showToast, dismissToast, sayLost, sayRestored]);
+  }, [gameClient, lobbyId, getSession, lobbyJoinCodeStash, showToast, dismissToast, sayLost, sayRestored, readOwnership]);
 
   // Terminal server verdict (lobby gone / seat lost / no seat left): stop retrying and drop the now-wrong reconnection toast.
   useEffect(() => {
@@ -468,6 +487,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
   // Unlike a letter, a button's request is not kept for later: without a connection it fails, and that is said at once.
   const ask = useCallback((send: () => void): boolean => {
     try {
+      overtakenRef.current = false;
       send();
       return true;
     } catch {
@@ -531,6 +551,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
   }, [ask, gameClient, racePuzzleId]);
 
   const giveUp = useCallback(() => {
+    overtakenRef.current = false;
     if (racePuzzleId !== undefined) gameClient.giveUp(racePuzzleId);
   }, [gameClient, racePuzzleId]);
 
@@ -682,29 +703,11 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
   };
 }
 
-// French copy for a server `error` frame surfaced via the toast (i.e.
-// not handled inline by the WaitingRoom pseudonym editor or the
-// wrong-code join-denied banner). The server's `detail` is preferred
-// when present — operators set it deliberately, and it carries the most
-// specific context. When the frame arrives mid Start-game flow and ships
-// no `detail`, the copy pins the error to the action the user just took.
-export function messageForGameErrorEvent(
-  event: { readonly errorType: string; readonly detail?: string; readonly title: string },
-  context: { readonly wasStarting: boolean; readonly inRace: boolean },
-): string {
-  if (event.detail != null && event.detail.length > 0) return event.detail;
-  // The server's title for a state that refuses the request is meant for us.
-  if (event.errorType === 'https://bliss.example/errors/invalid-state') {
-    return t(!context.wasStarting ? 'lobby.error.generic' : context.inRace ? 'lobby.error.raceNeedsTwo' : 'lobby.error.cannotStart');
-  }
-  // When the click that's in flight is a Démarrer, the start-specific
-  // copy beats the server's title — it stays grounded in the action the
-  // user just took, even if the server's title is more abstract.
-  if (context.wasStarting) return t('lobby.error.cannotStart');
-  // Otherwise prefer the server's `title`: backend error frames carry
-  // French, context-specific titles which are strictly more useful than
-  // the generic fallback. The fallback only kicks in for malformed /
-  // blank-title frames.
-  if (event.title.length > 0) return event.title;
-  return t('lobby.error.generic');
+/** Its `title` and `detail` are written for developers and never shown: the type says enough. */
+export function messageForGameErrorEvent({ errorType }: { readonly errorType: string }, context: { readonly wasStarting: boolean; readonly inRace: boolean }): string {
+  const type = errorType.slice(errorType.lastIndexOf('/') + 1);
+  if (type === 'not-owner') return t('lobby.error.notHost');
+  if (type === 'session-secret-mismatch') return t('lobby.error.otherBrowser');
+  if (!context.wasStarting) return t('lobby.error.generic');
+  return t(type === 'invalid-state' && context.inRace ? 'lobby.error.raceNeedsTwo' : 'lobby.error.cannotStart');
 }

@@ -362,7 +362,7 @@ describe('useLobbyConnection error + connection seams', () => {
       gameClient.dispatch({ type: 'error', errorType: 'https://bliss.example/errors/not-owner', title: 'Opération réservée au propriétaire' });
     });
     expect(showToast).toHaveBeenCalledWith(
-      expect.objectContaining({ text: 'Opération réservée au propriétaire', tone: 'error' }),
+      expect.objectContaining({ text: 'Seul l’hôte peut faire ça.', tone: 'error' }),
     );
   });
 
@@ -382,18 +382,66 @@ describe('useLobbyConnection error + connection seams', () => {
     expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ text, tone: 'error' }));
   });
 
+  it.each([
+    ['invalid-argument', 'Une erreur est survenue. Réessaie.'],
+    ['player-not-in-lobby', 'Une erreur est survenue. Réessaie.'],
+    ['session-secret-mismatch', 'Ta place dans cette partie est dans un autre navigateur. Reviens avec celui-là.'],
+  ])('never shows what the server wrote for developers: %s', (type, text) => {
+    const gameClient = makeFakeGameClient();
+    const showToast = vi.fn();
+    renderHook(() => useLobbyConnection(makeArgs(gameClient, { showToast })));
+    act(() => gameClient.dispatch({ type: 'error', errorType: `https://bliss.example/errors/${type}`, title: 'Titre', detail: 'puzzleId doit être un UUID.' }));
+    expect(showToast).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ text, tone: 'error' }));
+  });
+
+  it('says nothing of a request the game overtook by starting, but does of the next one', () => {
+    const gameClient = makeFakeGameClient();
+    const showToast = vi.fn();
+    const { result } = renderHook(() => useLobbyConnection(makeArgs(gameClient, { showToast })));
+    const refused = { type: 'error', errorType: 'https://bliss.example/errors/invalid-state', title: 'État' } as const;
+    act(() => result.current.actions.rematch());
+    act(() => gameClient.dispatch({ type: 'gameStarted', puzzle: { id: 'p2', cells: [] } as never, startedAt: '2026-05-02T15:31:00Z' as Instant }));
+    act(() => gameClient.dispatch(refused));
+    expect(showToast).not.toHaveBeenCalled();
+    act(() => result.current.actions.returnToSalon());
+    act(() => gameClient.dispatch(refused));
+    expect(showToast).toHaveBeenCalledTimes(1);
+  });
+
+  it('learns on its return that the host left for good meanwhile, unless somebody took over since', async () => {
+    const gameClient = makeFakeGameClient();
+    const answers: ((lobby: Lobby) => void)[] = [];
+    const readLobby = () => new Promise<Lobby>((resolve) => { answers.push(resolve); });
+    const { result } = renderHook(() => useLobbyConnection(makeArgs(gameClient, { readLobby })));
+    const back = () => { for (const state of ['reconnecting', 'connected'] as const) act(() => gameClient.dispatchConnectionState(state)); };
+    expect(answers).toHaveLength(0);
+    back();
+    act(() => gameClient.dispatch({ type: 'ownershipChanged', lobbyId: '7gQ2xK9p', newOwnerSessionId: baseLobby.ownerSessionId, newOwnerUserId: null } as never));
+    await act(async () => answers[0]!({ ...baseLobby, ownerless: true }));
+    expect(result.current.view.lobby.ownerless).toBe(false);
+    back();
+    await act(async () => answers.at(-1)!({ ...baseLobby, ownerless: true }));
+    expect(result.current.view.lobby.ownerless).toBe(true);
+    back();
+    await act(async () => answers.at(-1)!(baseLobby));
+    expect(result.current.view.lobby.ownerless).toBe(false);
+  });
+
   it('sets pseudonymError on invalid-pseudonym and clears it via clearPseudonymError', () => {
     const gameClient = makeFakeGameClient();
     const { result } = renderHook(() => useLobbyConnection(makeArgs(gameClient)));
     act(() => {
       gameClient.dispatch({ type: 'error', errorType: 'https://bliss.example/errors/invalid-pseudonym', title: 'Pseudonyme invalide', detail: 'Trop long' });
     });
-    expect(result.current.pseudonymError).toBe('Trop long');
+    expect(result.current.pseudonymError).toBe('Ce pseudo n’est pas valide.');
     act(() => result.current.actions.clearPseudonymError());
     expect(result.current.pseudonymError).toBeNull();
   });
 
-  it.each(['wrong-code', 'session-secret-mismatch'])('routes a pre-join %s error to onJoinDenied', (error) => {
+  it.each([
+    ['wrong-code', 'Code invalide ou partie privée. Demande le code à l’organisateur.'],
+    ['session-secret-mismatch', 'Ta place dans cette partie est dans un autre navigateur. Reviens avec celui-là.'],
+  ])('routes a pre-join %s error to onJoinDenied', (error, words) => {
     const gameClient = makeFakeGameClient();
     const onJoinDenied = vi.fn();
     const lobbyWithoutSelf: Lobby = {
@@ -405,7 +453,7 @@ describe('useLobbyConnection error + connection seams', () => {
     act(() => {
       gameClient.dispatch({ type: 'error', errorType: `https://bliss.example/errors/${error}`, title: 'Refusé', detail: 'Code invalide' });
     });
-    expect(onJoinDenied).toHaveBeenCalledWith('Code invalide');
+    expect(onJoinDenied).toHaveBeenCalledWith(words);
   });
 
   it('flags evicted (not joinDenied) on a post-join wrong-code rejoin denial', () => {
@@ -438,6 +486,7 @@ describe('useLobbyConnection error + connection seams', () => {
       gameClient.dispatch({ type: 'error', errorType: 'https://bliss.example/errors/lobby-full', title: 'Salon complet', status: 409 });
     });
     expect(result.current.evicted).toBe(true);
+    expect(result.current.full).toBe(false);
   });
 
   it('tracks the connectionState stream', () => {

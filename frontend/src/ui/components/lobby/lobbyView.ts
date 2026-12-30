@@ -82,6 +82,13 @@ export function ownState({ state, game }: Lobby, playerId: PlayerId): LobbyLifec
   return state === 'COMPLETED' && mine?.rank === null ? 'IN_PROGRESS' : state;
 }
 
+/** Who owns the game, as just read: a snapshot does not tell that its host left for good. */
+export function withOwnershipOf(current: LobbyView, { ownerSessionId, ownerless = false }: Lobby): LobbyView {
+  const { lobby } = current;
+  if (ownerSessionId !== lobby.ownerSessionId || ownerless === (lobby.ownerless ?? false)) return current;
+  return { ...current, lobby: { ...lobby, ownerless, ownerUserId: undefined } };
+}
+
 /** A race starts with two players there (ADR-0133). The standings tell only the absence of those who still race: a cut connection tells it of the others. */
 export function mayStartRace(players: readonly Player[], race: Race | undefined, peers: ReadonlyMap<SessionId, { readonly connectionLost: boolean }>): boolean {
   const there = players.filter(({ playerId, sessionId }) => {

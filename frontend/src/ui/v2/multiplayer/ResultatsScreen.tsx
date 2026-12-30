@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { css, cx } from 'styled-system/css';
 import type { Puzzle } from '@/domain';
 import { seatOf, type LockedCell, type Player, type PlayerId, type SessionId } from '@/domain/game';
@@ -52,9 +52,12 @@ export function ResultatsScreen({ durationMs, puzzle, entries, players, currentP
   }, [lockedPositions, players]);
   const claimable = onClaim !== undefined;
   const title = useTitleAfterClaim(claimable);
+  // The server's timer is still the former host's: it starts nothing any more.
+  const [timerLost, setTimerLost] = useState(claimable);
+  if (claimable && !timerLost) setTimerLost(true);
   // The server starts the next game only if somebody is there at zero; whoever comes back later waits for the host.
   const next = claimable ? null
-    : secondsUntilRematch ? t('v2.multiplayer.resultats.autoRestart', { seconds: secondsUntilRematch })
+    : secondsUntilRematch && !timerLost ? t('v2.multiplayer.resultats.autoRestart', { seconds: secondsUntilRematch })
       : isHost ? null : hostStarts(players, ownerSessionId, false);
   return (
     <SkyPage backTo="/" wide>

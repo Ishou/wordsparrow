@@ -25,6 +25,7 @@ import { LiveCoopScreen, type GridLeft } from '@/ui/v2/multiplayer/LiveCoopScree
 import { useGroupGridAnalytics } from '@/ui/v2/multiplayer/useGroupGridAnalytics';
 import { useCoopWinCue } from '@/ui/v2/multiplayer/useCoopWinCue';
 import { RaceResults } from '@/ui/v2/multiplayer/RaceResults';
+import { claimRefusal } from '@/ui/v2/multiplayer/ClaimButton';
 import { RaceStart, useRaceStart } from '@/ui/v2/multiplayer/RaceStart';
 import { ResultatsScreen } from '@/ui/v2/multiplayer/ResultatsScreen';
 import { noindexHead } from '@/ui/seo';
@@ -39,18 +40,18 @@ const NOBODY_YET = [] as const;
 
 function V2LobbyIntrouvable() {
   const navigate = useNavigate();
-  return <NoticePage title={t('route.lobby.introuvable.title')} text={t('route.lobby.introuvable.body')} action={{ label: t('route.lobby.introuvable.cta'), onClick: () => void navigate({ to: '/' }) }} />;
+  return <NoticePage interrupts title={t('route.lobby.introuvable.title')} text={t('route.lobby.introuvable.body')} action={{ label: t('route.lobby.introuvable.cta'), onClick: () => void navigate({ to: '/' }) }} />;
 }
 
 // ADR-0018 §5 accepted gap: a rejoin denied after the server's 30s grace freed the seat lands here.
 function V2LobbyEvicted() {
   const navigate = useNavigate();
-  return <NoticePage title={t('route.lobby.evicted.title')} text={t('route.lobby.evicted.body')} action={{ label: t('route.lobby.evicted.cta'), onClick: () => void navigate({ to: '/' }) }} />;
+  return <NoticePage interrupts title={t('route.lobby.evicted.title')} text={t('route.lobby.evicted.body')} action={{ label: t('route.lobby.evicted.cta'), onClick: () => void navigate({ to: '/' }) }} />;
 }
 
 function V2LobbyFull() {
   const navigate = useNavigate();
-  return <NoticePage title={t('route.lobby.full.title')} text={t('route.lobby.full.body', { count: MAX_PLAYERS })} action={{ label: t('route.lobby.full.cta'), onClick: () => void navigate({ to: '/' }) }} />;
+  return <NoticePage interrupts title={t('route.lobby.full.title')} text={t('route.lobby.full.body', { count: MAX_PLAYERS })} action={{ label: t('route.lobby.full.cta'), onClick: () => void navigate({ to: '/' }) }} />;
 }
 
 // Survives the errorComponent's remount-per-attempt so the ladder progresses.
@@ -81,6 +82,7 @@ function V2LobbyPage() {
   const { show: showToast, dismiss: dismissToast } = useToast();
   const { say: announce } = useAnnouncer();
 
+  const readLobby = useCallback(() => lobbyClient.getLobby(lobbyId as LobbyId), [lobbyClient, lobbyId]);
   const onJoinDenied = useCallback(
     (message: string) => {
       showToast({ text: message, tone: 'error' });
@@ -127,6 +129,7 @@ function V2LobbyPage() {
     currentPlayerId,
     setPersistedPseudonym,
     lobbyJoinCodeStash,
+    readLobby,
     showToast,
     dismissToast,
     announce,
@@ -228,8 +231,8 @@ function V2LobbyPage() {
     }
     try {
       await lobbyClient.claimOwnership(lobbyId as LobbyId);
-    } catch {
-      showToast({ text: t('route.lobby.error.cannotClaim'), tone: 'error' });
+    } catch (error) {
+      showToast({ text: claimRefusal(error), tone: 'error' });
     }
   }, [auth, lobbyClient, lobbyId, showToast]);
 

@@ -5,7 +5,8 @@ import { t } from '@/ui/i18n';
 import { ChoiceTile } from '@/ui/page/ChoiceTile';
 import { cell, clue } from '@/ui/v2/gridDrawing';
 
-const two = css({ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '12px', '& > button': { minHeight: '138px' } });
+// Side by side, or one above the other once the words need the whole width.
+const two = css({ display: 'flex', flexWrap: 'wrap', gap: '12px', '& > button': { flex: '1 1 0', minWidth: 'min-content', minHeight: '138px' } });
 const name = css({ display: 'block', fontFamily: 'wsDisplay', fontSize: '19px', fontWeight: 'semibold', lineHeight: '23px' });
 const detail = css({ display: 'block', color: 'ws.textMuted', fontSize: '14px', fontWeight: 'bold', lineHeight: '18px' });
 // Without it, the open cells would not be seen on a white card.

@@ -2,11 +2,12 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import { RouterProvider, createMemoryHistory, createRoute, createRouter } from '@tanstack/react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PuzzleRepository, PuzzleSolver } from '@/application';
-import type {
-  ConnectionState,
-  GameClient,
-  GameEvent,
-  LobbyClient,
+import {
+  type ConnectionState,
+  type GameClient,
+  type GameEvent,
+  type LobbyClient,
+  LobbyClientError,
 } from '@/application/game';
 import type { HomeMemory } from '@/application/session/HomeMemory';
 import { clearKeptHome, localStorageHome } from '@/infrastructure/session/localStorageHome';
@@ -232,6 +233,15 @@ describe('v2 /lobby/$lobbyId — resuming an in-progress game shows no waiting-r
     expect(screen.queryByText(SALON_MARKER)).toBeNull();
   });
 
+  it('gives the host’s buttons to an account whose seat is on another device', async () => {
+    const seat = { ...waitingLobby.players[0]!, playerId: 'u-1' as PlayerId, sessionId: 's-tablet' as SessionId };
+    const authClient: AuthClient = { ...stubAuthClient, whoami: () => Promise.resolve({ userId: 'u-1', displayName: 'Lapin 472', capabilities: [] }) };
+    const { router } = makeRouter(async () => ({ ...waitingLobby, ownerSessionId: seat.sessionId, players: [seat] }), authClient);
+    renderRouter(router, authClient);
+    await act(async () => { await goLobby(router); });
+    expect(await screen.findByRole('button', { name: 'Lancer la partie' })).toBeTruthy();
+  });
+
   it('still renders the waiting room for a genuinely WAITING lobby (no regression)', async () => {
     const getLobby = vi.fn<LobbyClient['getLobby']>().mockResolvedValue(waitingLobby);
     const { router } = makeRouter(getLobby);
@@ -270,6 +280,25 @@ describe('v2 /lobby/$lobbyId — claiming an ownerless game (ADR-0098 §6 / ADR-
     });
     expect(await screen.findByText('Connecte-toi pour créer une partie')).toBeTruthy();
     expect(lobbyClient.claimOwnership).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['active-game-quota-exceeded', 'Tu as déjà une partie en cours. Quitte-la pour reprendre celle-ci.'],
+    ['lobby-claim-forbidden', 'Impossible de reprendre la partie.'],
+  ])('asks once at a time, keeps the focus and says why it was refused: %s', async (type, words) => {
+    const { lobbyClient } = await goOwnerless({ userId: 'u-1', displayName: 'Lapin 472', capabilities: [] });
+    let refuse!: (error: Error) => void;
+    vi.mocked(lobbyClient.claimOwnership).mockReturnValue(new Promise((_, reject) => { refuse = reject; }));
+    const claim = screen.getByRole('button', { name: 'Reprendre la partie' });
+    act(() => { claim.focus(); claim.click(); });
+    act(() => claim.click());
+    expect(lobbyClient.claimOwnership).toHaveBeenCalledTimes(1);
+    expect(claim).toHaveAttribute('aria-disabled', 'true');
+    const problem = { type: `https://bliss.example/errors/${type}`, title: 'Refus', status: 409 };
+    await act(async () => refuse(new LobbyClientError({ kind: 'validation', status: 409, problem, message: 'Refus' })));
+    expect(await screen.findByText(words)).toBeTruthy();
+    expect(claim).toHaveFocus();
+    expect(claim).not.toHaveAttribute('aria-disabled');
   });
 
   it('claims ownership directly for a signed-in player', async () => {

@@ -12,6 +12,7 @@ import { HostSignInSheet } from '@/ui/home/HostSignInSheet';
 import { t } from '@/ui/i18n';
 import { keepAsking, QUIET_MS } from '@/ui/lib/keepAsking';
 import { useLate } from '@/ui/lib/useLate';
+import { claimRefusal } from '@/ui/v2/multiplayer/ClaimButton';
 import { OwnedGameModal } from '@/ui/v2/multiplayer/OwnedGameModal';
 import { withOwnerSeated } from './gamesModel';
 import type { NewGameProps } from './NewGameButtons';
@@ -96,7 +97,7 @@ export function useGames({ lobbyClient, getSession, authClient, homeMemory }: Ga
     if (authStatus === 'anon') return setSignInOpen(true);
     lobbyClient.claimOwnership(id).then(
       () => navigate({ to: '/lobby/$lobbyId', params: { lobbyId: id } }),
-      () => showToast({ text: t('grids.games.claimFailed'), tone: 'error' }),
+      (error) => showToast({ text: claimRefusal(error), tone: 'error' }),
     );
   }, [lobbyClient, authStatus, navigate, showToast]);
 
