@@ -36,7 +36,10 @@ test('Escape still closes what holds the field', async ({ page }) => {
 
   await page.goto('/compte');
   await page.getByRole('button', { name: 'Effacer mes données' }).click();
-  await page.getByRole('textbox', { name: 'Ton pseudo' }).fill('Mésange');
+  const pseudonym = page.getByRole('textbox', { name: 'Ton pseudo' });
+  // The window hears Escape from its first frame on, when it takes the focus: a test can be earlier.
+  await expect(pseudonym).toBeFocused();
+  await pseudonym.fill('Mésange');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 

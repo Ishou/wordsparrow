@@ -49,7 +49,8 @@ for (const [path, stays] of [['/sur-mesure', true], ['/join', true], ['/reglages
         else if (shown) seen.push('under an empty page');
         requestAnimationFrame(look);
       };
-      requestAnimationFrame(look);
+      // The prerendered page may arrive in pieces, its words painted before the end of the file.
+      document.addEventListener('readystatechange', () => requestAnimationFrame(look), { once: true });
     });
     await open(page, path, 390, 844);
     await page.waitForTimeout(800);
