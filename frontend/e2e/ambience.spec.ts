@@ -1,10 +1,18 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { answerWith, GUEST } from './lib/api';
+
 const sky = (page: Page) => page.evaluate(() => ({ ...document.documentElement.dataset }));
 const systemBar = (page: Page) => page.locator('meta[name="theme-color"]').getAttribute('content');
 
-test('the ambience picked in the settings colours the site at once and is still there next time', async ({ page }) => {
+/** As a guest: the settings of a signed-in player new to this browser rise once their name is known, even under a click. */
+async function openSettings(page: Page): Promise<void> {
+  await answerWith(page, GUEST);
   await page.goto('/reglages');
+}
+
+test('the ambience picked in the settings colours the site at once and is still there next time', async ({ page }) => {
+  await openSettings(page);
   const night = page.getByRole('radiogroup', { name: 'Ambiance' }).getByRole('radio', { name: 'Nuit' });
   await expect(night).toBeAttached();
   const day = await systemBar(page);
@@ -21,7 +29,7 @@ test('the ambience picked in the settings colours the site at once and is still 
 
 test('one body sets while the other rises, and a second pick in the middle is not lost', async ({ page }) => {
   await page.addInitScript(() => window.localStorage.setItem('wordsparrow.theme', 'matin'));
-  await page.goto('/reglages');
+  await openSettings(page);
   const pick = (name: string) => page.getByRole('radiogroup', { name: 'Ambiance' }).getByRole('radio', { name });
   await pick('Nuit').check({ force: true });
   const moving = () => page.evaluate(() => document.getAnimations().map((animation) => (animation as CSSAnimation).animationName).filter((name) => name?.startsWith('sky-body')).sort());
