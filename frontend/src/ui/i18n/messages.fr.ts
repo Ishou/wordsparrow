@@ -624,6 +624,8 @@ export const fr = {
   'v2.reglages.grid.skipFilled.label': 'Sauter les cases remplies',
   'v2.reglages.grid.skipFilled.sub': 'Le curseur va à la prochaine case vide',
   'v2.reglages.contrast.label': 'Contraste renforcé',
+  'v2.reglages.largeText.label': 'Grands caractères',
+  'v2.reglages.largeText.sub': 'Dans les grilles',
   'v2.reglages.motion.label': 'Réduire les animations',
   'v2.reglages.account.loading': 'Chargement du compte',
   'v2.reglages.install.label': "Installer l’application",

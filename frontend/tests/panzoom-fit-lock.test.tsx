@@ -5,7 +5,7 @@ import { PanZoom, type PanZoomHandle, type PanZoomProps } from '@/ui/play/PanZoo
 import type { Board, Word } from '@/ui/play/camera';
 
 // 896 by 716 px: too wide for the 400 px frame to be readable as a whole.
-const BOARD: Board = { columns: 15, rows: 12, cell: 56, stride: 60, dpr: 1 };
+const BOARD: Board = { columns: 15, rows: 12, cell: 56, stride: 60, dpr: 1, readable: 44 };
 const WORD: Word = { across: true, line: 6, from: 5, to: 8, at: 5, clue: { row: 6, col: 4 } };
 // The cells are drawn a whole number of pixels apart: 26, for 26.8 at the very width of the frame.
 const WHOLE = 26 / 60;

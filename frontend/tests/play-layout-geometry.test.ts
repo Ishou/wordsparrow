@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { boardGeometry } from '@/ui/components/grid/playLayout';
-import { boardSize, crisp, wholeScale, type Frame } from '@/ui/play/camera';
+import { boardGeometry, largeCell } from '@/ui/components/grid/playLayout';
+import { boardSize, crisp, isSingleView, wholeScale, type Frame } from '@/ui/play/camera';
 
 const SCREENS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.33, 1.5, 1.75, 2, 2.2, 2.625, 2.75, 3, 3.5];
 const isWhole = (n: number) => Math.abs(n - Math.round(n)) < 1e-6;
@@ -39,5 +39,33 @@ describe('the cells of the grid on a screen', () => {
       expect(h * scale).toBeLessThanOrEqual(694 + 1e-6);
       expect((exact - scale) * board.stride * dpr).toBeLessThan(1);
     }
+  });
+});
+
+describe('the cells of a grid in large letters', () => {
+  it.each([
+    ['a computer', { width: 1280, height: 800, mouse: true }, 92],
+    ['a computer zoomed in twice', { width: 640, height: 400, mouse: true }, 64],
+    ['a tablet held upright', { width: 820, height: 1180, mouse: false }, 104],
+    ['a tablet laid down', { width: 1180, height: 820, mouse: false }, 84],
+    ['a phone', { width: 390, height: 844, mouse: false }, 74],
+    ['a low phone', { width: 360, height: 640, mouse: false }, 64],
+    ['a phone on its side', { width: 844, height: 390, mouse: false }, 64],
+    ['a narrow phone', { width: 280, height: 653, mouse: false }, 56],
+  ])('on %s', (_, room, size) => {
+    expect(largeCell(room)).toBe(size);
+  });
+
+  it.each(SCREENS)('fall on whole pixels too, with their letters, at %s pixels per px', (dpr) => {
+    const { cell, stride, letters } = boardGeometry(dpr, 92);
+    expect(isWhole(cell * dpr) && isWhole(stride * dpr)).toBe(true);
+    expect(letters! * 1.95 / cell).toBeCloseTo(0.67, 1);
+  });
+
+  it('are played from close where the whole grid is smaller, even readable', () => {
+    const frame: Frame = { width: 820, height: 700, side: 8, top: 6, bottom: 6 };
+    expect(isSingleView(frame, { columns: 15, rows: 12, ...boardGeometry(1) })).toBe(true);
+    expect(isSingleView(frame, { columns: 15, rows: 12, ...boardGeometry(1, 92) })).toBe(false);
+    expect(isSingleView(frame, { columns: 6, rows: 6, ...boardGeometry(1, 92) })).toBe(true);
   });
 });

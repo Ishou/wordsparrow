@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { DisplaySetting, DisplayStore } from '@/application/session/DisplayStore';
+import { useMedia } from './useIsDesktop';
 
 const deviceContrast = () => window.matchMedia?.('(prefers-contrast: more)');
 const listeners = new Set<() => void>();
@@ -10,6 +11,7 @@ const READ: Record<DisplaySetting, () => boolean> = {
     const chosen = document.documentElement.dataset.contrast;
     return chosen ? chosen === 'strong' : (deviceContrast()?.matches ?? false);
   },
+  largeText: () => document.documentElement.dataset.text === 'large',
 };
 
 function watch(onChange: () => void): () => void {
@@ -23,6 +25,12 @@ function watch(onChange: () => void): () => void {
 }
 
 export const useDisplay = (setting: DisplaySetting): boolean => useSyncExternalStore(watch, READ[setting], () => false);
+
+/** Whether a grid is drawn with larger letters in this window; `_largeText` says the same in styles. */
+export const useLargeText = (): boolean => {
+  const chosen = useDisplay('largeText');
+  return useMedia('(pointer: coarse), (min-height: 320px)') && chosen;
+};
 
 export function changeDisplay(store: DisplayStore, setting: DisplaySetting, on: boolean): void {
   store.set(setting, on);

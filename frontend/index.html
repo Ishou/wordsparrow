@@ -28,7 +28,7 @@
     <script>
       // How the player wants the site drawn (localStorageDisplay.ts); set before the first paint, so that nothing changes under their eyes.
       (function () {
-        var kept = { 'wordsparrow.strongContrast': ['contrast', 'strong', 'normal'] };
+        var kept = { 'wordsparrow.strongContrast': ['contrast', 'strong', 'normal'], 'wordsparrow.largeText': ['text', 'large', 'normal'] };
         try {
           for (var key in kept) {
             var choice = localStorage.getItem(key);

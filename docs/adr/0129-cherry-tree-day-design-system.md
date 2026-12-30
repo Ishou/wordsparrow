@@ -549,6 +549,23 @@ A setting is shown only once it works on every kind of grid.
 Styles use `_strongContrast`, code `useDisplay`; neither asks for the media query itself.
 The colours of the device (`forced-colors`) still win over it.
 
+**« Grands caractères »** changes the grids alone. Off until the player chooses.
+
+- The cells are 92 px on a computer, 104 px on a tablet held upright, 84 px laid down,
+  74 px on a phone, 64 px on a low one or one on its side; a letter takes two thirds
+  of its cell. The gaps and the whole pixels of §10 stay.
+- The grid opens close and follows the word, on a computer and a tablet too. « Voir toute
+  la grille » is one press away, and a press on the whole grid comes back close there.
+  A grid that is whole at almost that size has no close view.
+- The clue is 44 px on a computer, 38 px on a tablet, 25 px on a phone, three lines of a
+  smaller size when it is long. Its card keeps one height, so the grid never moves.
+- A window of a computer lower than 320 px is a page zoomed in some four times: it
+  already shows large letters, and one more size would leave no room for the grid.
+
+Rejected: one zoom for the whole page, which the browser already has and which takes from
+the grid what it gives to the buttons; a slider, whose every step would have to hold on
+every screen.
+
 ## Alternatives
 
 - **A dark or light choice only.** Rejected: it keeps the look flat and asks

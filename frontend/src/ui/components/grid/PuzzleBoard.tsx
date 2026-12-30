@@ -300,7 +300,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
   const keysId = useId();
 
   const geometry = useBoardGeometry();
-  const { cell: size, gap, edge } = geometry;
+  const { cell: size, gap, edge, letters } = geometry;
   const board = useMemo(() => ({ columns: puzzle.width, rows: puzzle.height, ...geometry }), [puzzle.width, puzzle.height, geometry]);
 
   const byPos = useMemo(() => {
@@ -476,7 +476,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     >
       <div ref={boardRef} className={boardWrap} role="group" aria-label={t('grid.aria.label')} aria-describedby={keysId} onClickCapture={onPress}>
         <span id={keysId} className={srOnly}>{t('grid.aria.keys')}</span>
-        <div className={boardGrid} style={{ gridTemplateColumns: `repeat(${puzzle.width}, ${size}px)`, gridAutoRows: `${size}px`, gap: `${gap}px`, '--spacing-cell-edge': `${edge}px` } as CSSProperties}>
+        <div className={boardGrid} style={{ gridTemplateColumns: `repeat(${puzzle.width}, ${size}px)`, gridAutoRows: `${size}px`, gap: `${gap}px`, fontSize: letters && `${letters}px`, '--spacing-cell-edge': `${edge}px` } as CSSProperties}>
           {Array.from({ length: puzzle.height * puzzle.width }, (_, i) => {
             const row = Math.floor(i / puzzle.width);
             const col = i % puzzle.width;

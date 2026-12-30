@@ -24,6 +24,8 @@ export interface Board {
   readonly stride: number;
   /** Pixels of the screen in one px. */
   readonly dpr: number;
+  /** Under this size on screen, the whole grid is played from closer. */
+  readonly readable: number;
 }
 
 /** A word and the cell in hand: rows or columns `from` to `to` of a `line`. */
@@ -42,7 +44,7 @@ export type Move = 'write' | 'back' | 'choose' | 'tap';
 /** The grid is laid out at the size it is played at. */
 export const CLOSE_SCALE = 1;
 // Under this size the clues can no longer be read.
-const READABLE_CELL_PX = 44;
+export const READABLE_CELL_PX = 44;
 // Keeps a cell clear of the faded edge.
 const EDGE_PX = 14;
 const LONGEST_TAP_MOVE = 2;
@@ -61,7 +63,7 @@ export function wholeScale(frame: Frame, board: Board): number {
 }
 
 /** A grid readable as a whole has no close view. */
-export const isSingleView = (frame: Frame, board: Board): boolean => wholeScale(frame, board) * board.cell >= READABLE_CELL_PX;
+export const isSingleView = (frame: Frame, board: Board): boolean => wholeScale(frame, board) * board.cell >= board.readable;
 
 const LEAST_READABLE_PX = 40;
 /** Whether the clues are too small for their text; the two sizes keep a pinch around the limit from flickering. */

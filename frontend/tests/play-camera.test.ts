@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { approach, follow, frameOn, isSingleView, wholeView, type Board, type Camera, type Frame, type Word } from '@/ui/play/camera';
 
-const BOARD: Board = { columns: 15, rows: 12, cell: 56, stride: 60, dpr: 1 };
+const BOARD: Board = { columns: 15, rows: 12, cell: 56, stride: 60, dpr: 1, readable: 44 };
 const PHONE: Frame = { width: 390, height: 330, side: 4, top: 4, bottom: 4 };
 const SMALL: Frame = { ...PHONE, width: 320, height: 230 };
 

@@ -14,6 +14,7 @@ const prePaint = [...new DOMParser().parseFromString(html, 'text/html').querySel
 
 const SETTINGS: ReadonlyArray<{ readonly setting: DisplaySetting; readonly name: string; readonly key: string; readonly attribute: string; readonly on: string; readonly off: string }> = [
   { setting: 'strongContrast', name: 'Contraste renforcé', key: 'wordsparrow.strongContrast', attribute: 'contrast', on: 'strong', off: 'normal' },
+  { setting: 'largeText', name: 'Grands caractères', key: 'wordsparrow.largeText', attribute: 'text', on: 'large', off: 'normal' },
 ];
 
 /** A device that asks for more contrast or not, and can change its mind. */

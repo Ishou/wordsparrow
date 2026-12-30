@@ -62,6 +62,8 @@ export default defineConfig({
       motionReduce: { '@media (prefers-reduced-motion: reduce)': { ':root:not([data-motion=full]) &': '@slot' }, '[data-motion=reduced] &': '@slot' },
       // Stronger contrast: what the player chose (data-contrast, set pre-paint from wordsparrow.strongContrast), otherwise what the device asks for.
       strongContrast: { '@media (prefers-contrast: more)': { ':root:not([data-contrast=normal]) &': '@slot' }, '[data-contrast=strong] &': '@slot' },
+      // Larger letters on a grid (data-text, set pre-paint from wordsparrow.largeText). A page zoomed in until it is lower than this shows them as large already.
+      largeText: { '@media (pointer: coarse), (min-height: 320px)': { '[data-text=large] &': '@slot' } },
     },
   },
   theme: {
