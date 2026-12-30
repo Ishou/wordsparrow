@@ -431,7 +431,7 @@ ADR-0129  frontend/src/ui/components/grid/leaveGrid.ts  Leaving the grid with a 
 ADR-0129  frontend/src/ui/components/grid/useGridVerification.ts  A letter « Vérifier » found wrong (§12): leaning, with a cross, until it is written again; never told by its colour alone
 ADR-0129  frontend/src/design-system/components/Cell/**     A confirmed cell carries a leaf (§12): never told by its colour alone. Each letter of the current word has a 2 px outline, 4 px on a found letter where the cursor is (§10)
 ADR-0129  frontend/src/design-system/components/Cell/cellLook.ts  Edge of a letter cell (§10), at its foot and on its right, written once: `cellFace`, `cellEdge`, `cellRing` for the current word, and `onCellFace` to centre the letter inside it
-ADR-0129  frontend/src/design-system/components/DefCell/**  Clue text (§10): three sizes, when a word may be broken; the arrow leaves the clue cell for the answer's first cell
+ADR-0129  frontend/src/design-system/components/DefCell/**  Clue text (§10): four sizes, when a word may be broken; the arrow leaves the clue cell for the answer's first cell
 ADR-0129  frontend/src/design-system/components/DefCell/**  The clue of a word its author chose (§10) is violet, found or not, pink while answered; the clue panel says whose word it is
 ADR-0129  frontend/src/ui/play/**                        Phone panel (§10): view button in the keyboard, « Vérifier » or the players in the header
 ADR-0129  frontend/src/ui/play/Keyboard.tsx                 No keys on the screen of a computer (`pointer: fine`), at any width (§10); the view button then stands beside the clue

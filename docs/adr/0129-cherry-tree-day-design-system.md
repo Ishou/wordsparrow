@@ -340,8 +340,8 @@ Sizes are for a 56 px cell and scale with it:
 | Space between cells | 2.5 px, half of the former 5 px: the room goes to the cells |
 | The same space everywhere | 2 px, in place of the 2.5 px above. Cells and spaces are whole pixels of the player's screen, and the grid at rest is drawn at a scale that puts its cells a whole number of those pixels apart; up to half of its margins make room for it. A fraction makes the browser draw some spaces a pixel wider than others (29 December 2026) |
 | Edge of a letter cell | 1.5 px at its foot and on its right, in whole pixels of the screen, so that rows and columns look equally far apart; none on a definition (29 December 2026) |
-| Clue text | centred, 13, 11.5 or 10 px; 9 px only when nothing else fits |
-| Broken word | only when the whole clue does not fit at 11.5 px |
+| Clue text | centred, 13, 11.5, 11 or 10 px; 9 px only when nothing else fits |
+| Broken word | only when the whole clue does not fit at 11 px |
 | Arrow | leaves the clue cell, where a yellow tab carries it today, for the first cell of the answer: a thin stroke |
 | Current clue | pink like its word, alone when the cell holds two clues |
 | Clue of a word its author chose | violet where the site's are green, on its half only when the cell holds two; lighter by day and darker at night once found, like the green. The clue panel says « Mot signé Camille », on its top edge, so that nothing moves: never told by colour alone (29 December 2026) |
