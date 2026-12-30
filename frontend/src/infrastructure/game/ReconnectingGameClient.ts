@@ -45,6 +45,7 @@
 //   4. A drop from an ESTABLISHED connection gets one instant, silent retry (no state emission) before the outage surfaces and backoff begins.
 //   5. A letter counts as written once its `cellUpdated` echo is back. One without an echo when the socket drops is queued with those typed meanwhile (last write per cell), and sent after the rejoin's `lobbyState` replay, unless somebody else has written in the cell since.
 //   6. `cellFocus` is never queued; the last one is announced again after the replay.
+//   7. A connection is announced as back at its first `lobbyState`, and the backoff starts over once it has held for a while: a server may accept, even send that snapshot, then close.
 
 import type {
   ConnectionState,
@@ -103,6 +104,7 @@ const DEFAULT_MAX_DELAY_MS = 10_000;
 const DEFAULT_FIRST_MINUTE_MAX_DELAY_MS = 2_000;
 const FIRST_MINUTE_MS = 60_000;
 const DEFAULT_JITTER_RATIO = 0.3;
+const STABLE_MS = 3_000;
 
 export function createReconnectingGameClient(
   options: ReconnectingGameClientOptions,
@@ -120,6 +122,7 @@ export function createReconnectingGameClient(
   let lastConnectArgs: ConnectArgs | null = null;
   let attempts = 0;
   let outageSince: number | null = null;
+  let stableHandle: ReturnType<typeof setTimeout> | null = null;
   let delayHandle: ReturnType<typeof setTimeout> | null = null;
   let voluntaryClose = false;
   let started = false;
@@ -266,6 +269,28 @@ export function createReconnectingGameClient(
     currentPuzzleId = undefined;
   };
 
+  const clearStableTimer = () => {
+    if (stableHandle !== null) cancel(stableHandle);
+    stableHandle = null;
+  };
+
+  const settleIn = () => {
+    silentAttempt = false;
+    setState('connected');
+    clearStableTimer();
+    stableHandle = schedule(() => {
+      attempts = 0;
+      outageSince = null;
+    }, STABLE_MS);
+  };
+
+  // Timers sleep in a hidden tab, and a network that is back is worth trying at once.
+  const retryNow = () => {
+    if (delayHandle === null || document.visibilityState === 'hidden') return;
+    clearPendingTimer();
+    tryReconnect();
+  };
+
   // Subscribed first, so every handler below hears of a frame after the queue has.
   inner.subscribe((event) => {
     if (event.type === 'cellUpdated') {
@@ -295,6 +320,7 @@ export function createReconnectingGameClient(
     }
     replayDue = false;
     awaitingReplay = false;
+    settleIn();
     settleWithReplay(event);
     // Flush AFTER the replay, so that the stale snapshot is applied before our echoes arrive (note 5).
     flushPendingCellWrites();
@@ -327,13 +353,10 @@ export function createReconnectingGameClient(
       return;
     }
     if (innerState === 'connected') {
-      attempts = 0;
-      outageSince = null;
-      silentAttempt = false;
       clearPendingTimer();
       awaitingReplay = pendingCellWrites.size > 0;
       replayDue = true;
-      setState('connected');
+      if (attempts === 0) setState('connected');
       return;
     }
     if (innerState === 'connecting') {
@@ -341,6 +364,7 @@ export function createReconnectingGameClient(
       if (!silentAttempt) setState('connecting');
       return;
     }
+    clearStableTimer();
     queueUnanswered();
     outageSince ??= Date.now();
     // innerState === 'disconnected' (the bare adapter does not emit
@@ -369,12 +393,17 @@ export function createReconnectingGameClient(
       awaitingReplay = false;
       clearPendingTimer();
       started = true;
+      window.addEventListener('online', retryNow);
+      document.addEventListener('visibilitychange', retryNow);
       setState('connecting');
       return inner.connect(args);
     },
 
     disconnect() {
       voluntaryClose = true;
+      window.removeEventListener('online', retryNow);
+      document.removeEventListener('visibilitychange', retryNow);
+      clearStableTimer();
       clearPendingTimer();
       pendingCellWrites.clear();
       forgetGrid();
