@@ -90,6 +90,9 @@ Three distances show while it scrolls: the content, with the branch and the
 bird, at full speed; the sky at about a third of it; the sun, the moon and the
 stars almost still, gone before the first title reaches them. CSS moves them
 (scroll timelines); without that, or with reduced motion, they stand still.
+Without a graphics card the processor draws the whole sky again at each step. So it
+stays cheap to draw (30 December 2026): a plain colour behind the gradient, whole
+pixels, and a page on its own layer, whose words move without being painted again.
 Titles and links laid directly on this background take the sky text colour,
 which reads on every part of the gradient in the four ambiences.
 

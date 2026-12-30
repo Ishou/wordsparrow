@@ -418,6 +418,7 @@ ADR-0129  frontend/src/ui/home/TogetherPage.tsx           The same for someone s
 ADR-0129  frontend/src/ui/home/HomeBackdrop.tsx           The sky is the background of the whole home page, down to the ground: no edge, slower than the content, moved by CSS only
 ADR-0129  frontend/src/ui/page/PageSky.tsx                 The sky behind every other page (§15): beside the column on a computer, beside the title on a phone, one bough that nothing on the page moves or hides
 ADR-0129  frontend/src/ui/page/Bough.tsx                   The branch in flower, one per page, in the bottom left corner of the window (§15): its size follows the window alone; softer colours below 1,400 px, where words may lie on it
+ADR-0129  frontend/src/ui/home/homeStyles.ts             The moving sky stays cheap without a graphics card: opaque, by whole pixels, the page on its own layer (`wholeSky`, `homeTimeline`)
 ADR-0129  frontend/src/ui/home/homeMoments.ts            The home's flourish, once a day (decided in index.html), and today's flower opening; never on the way back, never in the way of a press
 ADR-0129  frontend/src/ui/home/useWink.ts                The sun and the moon answer a touch once: a surprise, never a control nor a hint; the press stays with the page, nothing with reduced motion
 ADR-0129  frontend/src/ui/home/homeStyles.ts             What can be pressed takes `focusable` (veil on hover, focus ring around the veil); nothing moves under the pointer, and what has its own ground takes `sinks` when pressed
