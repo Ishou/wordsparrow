@@ -10,6 +10,7 @@ import com.bliss.game.api.routes.toLobbyStateFrame
 import com.bliss.game.application.ports.Clock
 import com.bliss.game.application.ports.LobbyEvent
 import com.bliss.game.application.ports.LobbyRepository
+import com.bliss.game.application.ports.PuzzleFetchException
 import com.bliss.game.application.ports.RaceRepository
 import com.bliss.game.application.usecases.RaceTurn
 import com.bliss.game.application.usecases.StartRaceUseCase
@@ -37,6 +38,7 @@ import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration.Companion.seconds
 
 /** Tells the players of a lobby where it is, one frame at a time and from what is stored just then, and runs the countdown of a race (ADR-0133 §3, §5). */
 class LobbyRooms(
@@ -67,6 +69,14 @@ class LobbyRooms(
 
         /** Players lost for less than the grace, thus still present; each with the loss that counts. */
         val away = ConcurrentHashMap<PlayerId, Any>()
+
+        /** Somebody present was playing the last time we looked, so a departure may be what ends the race. */
+        @Volatile
+        var played = false
+
+        /** The puzzle after which no race starts by itself any more: grid gave none in time. */
+        @Volatile
+        var leftToHost: UUID? = null
     }
 
     private val rooms = ConcurrentHashMap<LobbyId, Room>()
@@ -171,10 +181,18 @@ class LobbyRooms(
         } finally {
             rooms.computeIfPresent(lobbyId) { _, _ ->
                 room.users--
-                room.takeUnless { it.users == 0 && it.countdown == null && it.away.isEmpty() }
+                room.takeIf { it.needed(lobbyId) }
             }
         }
     }
+
+    /** To call when a connection to [lobbyId] has gone: without any, nothing is remembered. */
+    fun disconnected(lobbyId: LobbyId) {
+        rooms.computeIfPresent(lobbyId) { _, room -> room.takeIf { it.needed(lobbyId) } }
+    }
+
+    private fun Room.needed(lobbyId: LobbyId) =
+        users > 0 || countdown != null || away.isNotEmpty() || ((played || leftToHost != null) && sessions.connectedCount(lobbyId) > 0)
 
     private suspend fun snapshotFor(
         lobbyId: LobbyId,
@@ -220,7 +238,13 @@ class LobbyRooms(
     ) {
         val puzzleId = race?.puzzleId()
         val current = room.countdown?.takeIf { it.puzzleId == puzzleId }
-        val next = race?.nextStartAt(current?.at, event, racers, clock.now())
+        val left = event == RaceEvent.DEPARTURE || event == RaceEvent.ABSENCE
+        val counted = if (left && !room.played) RaceEvent.ARRIVAL else event
+        when {
+            race?.standings(racers).orEmpty().any { it.playing } -> room.played = true
+            event != RaceEvent.ARRIVAL -> room.played = false
+        }
+        val next = race?.takeIf { puzzleId != room.leftToHost }?.nextStartAt(current?.at, counted, racers, clock.now())
         if (current != null && current.at == next) return
         room.countdown?.job?.cancel()
         room.countdown = if (puzzleId == null || next == null) null else Countdown(puzzleId, next).also { begin(lobbyId, it) }
@@ -243,16 +267,39 @@ class LobbyRooms(
         lobbyId: LobbyId,
         ended: UUID,
     ) {
-        val started =
-            try {
-                startRace.byCountdown(lobbyId, ended, startTurn(lobbyId)) { racers(lobbyId) } is UseCaseOutcome.Success
-            } catch (cause: CancellationException) {
-                throw cause
-            } catch (cause: Exception) {
-                log.error("race.next_start_failed lobbyId={} cause={}", lobbyId.value, cause.message, cause)
-                false
-            }
-        // Nobody is left in front of a countdown that is over: the host starts.
-        if (!started) changed(lobbyId)
+        repeat(TRIES) { tried ->
+            val failure =
+                try {
+                    // Refused: the race has changed meanwhile, and nobody is left in front of a countdown that is over.
+                    if (startRace.byCountdown(
+                            lobbyId,
+                            ended,
+                            startTurn(lobbyId),
+                        ) { racers(lobbyId) } is UseCaseOutcome.Failure
+                    ) {
+                        changed(lobbyId)
+                    }
+                    return
+                } catch (cause: CancellationException) {
+                    throw cause
+                } catch (cause: Exception) {
+                    cause
+                }
+            // The type only: a message may quote a player's letters (ADR-0133).
+            log.error("race.next_start_failed lobbyId={} cause={}", lobbyId.value, failure.javaClass.name)
+            if (tried == 0) changed(lobbyId)
+            if (tried < TRIES - 1) delay(maxOf(RETRY_PAUSE, (failure as? PuzzleFetchException)?.retryAfter ?: RETRY_PAUSE))
+            // Somebody has played since, and that race has its own countdown.
+            if (rooms[lobbyId]?.countdown != null) return
+        }
+        inTurn(lobbyId) { room ->
+            room.leftToHost = ended
+            tell(lobbyId, room, RaceEvent.ARRIVAL)
+        }
+    }
+
+    private companion object {
+        const val TRIES = 4
+        val RETRY_PAUSE = 5.seconds
     }
 }

@@ -8,6 +8,7 @@ import assertk.assertions.hasSize
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isNotNull
+import com.bliss.game.application.ports.PuzzleFetchException
 import com.bliss.game.domain.BlockCell
 import com.bliss.game.domain.DefinitionCell
 import com.bliss.game.domain.GameArrow
@@ -24,6 +25,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.io.IOException
+import kotlin.time.Duration.Companion.seconds
 
 class HttpPuzzleProviderTest {
     private val baseUrl = "http://grid.test"
@@ -116,6 +118,18 @@ class HttpPuzzleProviderTest {
                 }
             assertThat(ex.status).isEqualTo(422)
             assertThat(ex.stackTraceToString()).doesNotContain("puzzle-generation-failed")
+        }
+
+    @Test
+    fun `the wait that grid asks for is kept when it is a number of seconds`() =
+        runTest {
+            for ((header, wait) in listOf("20" to 20.seconds, "-1" to null, "Wed, 21 Oct 2026 07:28:00 GMT" to null)) {
+                val ex =
+                    assertThrows<PuzzleFetchException> {
+                        providerOf { respond("", HttpStatusCode.ServiceUnavailable, headersOf("Retry-After", header)) }.fetch(5, 5, owner)
+                    }
+                assertThat(ex.retryAfter).isEqualTo(wait)
+            }
         }
 
     @Test

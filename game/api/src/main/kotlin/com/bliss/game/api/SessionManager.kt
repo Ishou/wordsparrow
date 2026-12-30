@@ -274,7 +274,8 @@ class SessionManager(
                     val frame = frameFor(recipientOf(lobbyId, session)) ?: return@mapNotNull null
                     session to payloads.getOrPut(frame) { json.encodeToString(ServerToClientFrame.serializer(), frame) }
                 } catch (cause: Exception) {
-                    log.warn("ws.broadcast.frame_failed lobbyId={} cause={}", lobbyId.value, cause.message)
+                    // The type only: a message may quote a player's letters (ADR-0133).
+                    log.warn("ws.broadcast.frame_failed lobbyId={} cause={}", lobbyId.value, cause.javaClass.name)
                     null
                 }
             }

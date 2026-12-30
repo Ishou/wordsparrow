@@ -153,6 +153,8 @@ class RaceRestRoutesTest {
             val socket = connect(bob)
             connect(carol)
             connect(alice)
+            rooms.changed(lobbyId)
+            socket.received()
             change { it.finishes(bob).giveUp(carol.playerId, it.puzzleId(), at)!! }
 
             http.delete("/v1/lobbies/${lobbyId.value}/membership") { asAlice() }
@@ -224,6 +226,7 @@ class RaceRestRoutesTest {
             connect(carol)
             change { race -> listOf(alice, bob).fold(race) { it, player -> it.giveUp(player.playerId, it.puzzleId(), at)!! } }
             rooms.snapshot(lobbyId)
+            rooms.changed(lobbyId)
             socket.received()
 
             http.delete("/v1/sessions/${carol.sessionId.value}")

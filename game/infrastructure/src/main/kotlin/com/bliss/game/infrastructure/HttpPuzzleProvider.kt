@@ -15,12 +15,15 @@ import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.io.IOException
 import java.util.UUID
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * HTTP adapter for [PuzzleProvider] that calls grid's `GET /v1/puzzles/{id}`.
@@ -46,7 +49,7 @@ class HttpPuzzleProvider(
     ): GamePuzzle {
         val response = call(uuidGenerator.generate(), width, height, ownerSessionId)
         if (!response.status.isSuccess()) {
-            throw PuzzleProviderException.UpstreamError(response.status.value)
+            throw PuzzleProviderException.UpstreamError(response.status.value, response.retryAfter())
         }
         val dto =
             try {
@@ -62,6 +65,8 @@ class HttpPuzzleProvider(
             throw PuzzleProviderException.UpstreamMalformed(response.status.value)
         }
     }
+
+    private fun HttpResponse.retryAfter(): Duration? = headers[HttpHeaders.RetryAfter]?.toLongOrNull()?.takeIf { it >= 0 }?.seconds
 
     private suspend fun call(
         puzzleId: UUID,
@@ -97,10 +102,15 @@ class HttpPuzzleProvider(
 sealed class PuzzleProviderException(
     message: String,
     cause: Throwable? = null,
-) : PuzzleFetchException(message, cause) {
+    retryAfter: Duration? = null,
+) : PuzzleFetchException(message, cause, retryAfter) {
     class UpstreamError(
         val status: Int,
-    ) : PuzzleProviderException("grid responded with HTTP $status: ${HttpStatusCode.fromValue(status).description}")
+        retryAfter: Duration? = null,
+    ) : PuzzleProviderException(
+            "grid responded with HTTP $status: ${HttpStatusCode.fromValue(status).description}",
+            retryAfter = retryAfter,
+        )
 
     class UpstreamUnavailable(
         cause: Throwable,
