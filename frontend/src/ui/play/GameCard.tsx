@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Flag, Question, SpeakerHigh, SpeakerSlash } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
+import type { DisplayStore } from '@/application/session/DisplayStore';
 import type { SoundStore } from '@/application/session/SoundStore';
 import { focusable } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
@@ -33,6 +34,7 @@ export interface GameCardProps {
   readonly progress?: number;
   readonly time: ReactNode;
   readonly soundStore?: SoundStore;
+  readonly displayStore?: DisplayStore;
   readonly onReport?: () => void;
   readonly zoom: ReactNode;
   readonly actions?: readonly GameAction[];
@@ -40,13 +42,13 @@ export interface GameCardProps {
 }
 
 /** On a computer, everything about the game that is not the grid nor the clue. */
-export function GameCard({ title, progress, time, soundStore, onReport, zoom, actions, children }: GameCardProps) {
+export function GameCard({ title, progress, time, soundStore, displayStore, onReport, zoom, actions, children }: GameCardProps) {
   return (
     <div className={card}>
       <div className={head}>
         <h1 className={heading}>{title}</h1>
         <span className={clock}>{time}</span>
-        {actions?.length ? <GameMenu actions={actions} actionsOnly /> : null}
+        {actions?.length || displayStore ? <GameMenu displayStore={displayStore} actions={actions} onCard /> : null}
       </div>
       {progress === undefined ? null : <div className={advance}>
         <span className={track} role="progressbar" aria-label={t('play.aria.progress')} aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>

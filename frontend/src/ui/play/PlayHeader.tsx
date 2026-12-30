@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { ArrowLeft, Trophy } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
+import type { DisplayStore } from '@/application/session/DisplayStore';
 import type { SoundStore } from '@/application/session/SoundStore';
 import { Lockup } from '@/design-system';
 import { focusable } from '@/ui/home/homeStyles';
@@ -67,13 +68,14 @@ export interface PlayHeaderProps {
   /** Present in a shared game that still has a free seat. */
   readonly onInvite?: () => void;
   readonly soundStore?: SoundStore;
+  readonly displayStore?: DisplayStore;
   readonly onReport?: () => void;
   readonly reportsGrid?: boolean;
   readonly actions?: readonly GameAction[];
 }
 
 /** The way back, what is being played and how far it is; a computer shows all but the first beside the grid. */
-export function PlayHeader({ title, progress, time, messages, assist, players, onResults, onBack, onInvite, soundStore, onReport, reportsGrid, actions }: PlayHeaderProps) {
+export function PlayHeader({ title, progress, time, messages, assist, players, onResults, onBack, onInvite, soundStore, displayStore, onReport, reportsGrid, actions }: PlayHeaderProps) {
   const isDesktop = useIsDesktop();
   if (isDesktop) return <PlayBar onBack={onBack} />;
   const advancement = progress === undefined ? null : (
@@ -97,7 +99,7 @@ export function PlayHeader({ title, progress, time, messages, assist, players, o
           {assist}
         </>
       )}
-      <GameMenu soundStore={soundStore} onInvite={onInvite} onReport={onReport} reportsGrid={reportsGrid} actions={actions} />
+      <GameMenu soundStore={soundStore} displayStore={displayStore} onInvite={onInvite} onReport={onReport} reportsGrid={reportsGrid} actions={actions} />
     </PlayBar>
   );
 }

@@ -84,7 +84,7 @@ test('keeps every letter of a racer through a cut, those typed meanwhile include
 });
 
 const askToGiveUp = async (page: Page) => {
-  await page.getByRole('button', { name: 'Options de la course' }).click();
+  await page.getByRole('button', { name: 'Options de la grille' }).click();
   await page.getByRole('button', { name: /^Abandonner la course/ }).click();
 };
 

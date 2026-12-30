@@ -26,6 +26,18 @@
       })();
     </script>
     <script>
+      // How the player wants the site drawn (localStorageDisplay.ts); set before the first paint, so that nothing changes under their eyes.
+      (function () {
+        var kept = { 'wordsparrow.strongContrast': ['contrast', 'strong', 'normal'] };
+        try {
+          for (var key in kept) {
+            var choice = localStorage.getItem(key);
+            if (choice === 'on' || choice === 'off') document.documentElement.dataset[kept[key][0]] = kept[key][choice === 'on' ? 1 : 2];
+          }
+        } catch (e) { /* storage blocked: the device decides alone */ }
+      })();
+    </script>
+    <script>
       // ADR-0026: while a deploy spreads, this page can name assets its server does not have yet, or no longer has. Runs before every asset tag.
       (function () {
         var delays = [500, 1000, 2000, 3000, 4000];

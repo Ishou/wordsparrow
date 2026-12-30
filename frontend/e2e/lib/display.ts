@@ -1,5 +1,10 @@
 import type { Page } from '@playwright/test';
 
+/** Chosen before the first page opens, as on a later visit. */
+export const choose = (page: Page, ...settings: ReadonlyArray<'strongContrast'>): Promise<unknown> => page.addInitScript((all) => {
+  for (const setting of all) localStorage.setItem(`wordsparrow.${setting}`, 'on');
+}, settings);
+
 export const atNight = (page: Page): Promise<unknown> => page.addInitScript(() => localStorage.setItem('wordsparrow.theme', 'nuit'));
 
 /** The width of the line of an element and its contrast with the ground it is on, with that of its text. */
