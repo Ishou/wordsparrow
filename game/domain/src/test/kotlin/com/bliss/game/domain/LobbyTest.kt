@@ -255,6 +255,16 @@ class LobbyTest {
     }
 
     @Test
+    fun `somebody is seated under their player, or under their session once they have signed in or out elsewhere`() {
+        val account = Fixtures.player(sessionB, "Bob").copy(userId = userB)
+        val lobby = lobby().let { it.copy(players = it.players + (account.playerId to account)) }
+
+        assertThat(lobby.isSeated(account.playerId, sessionA)).isTrue()
+        assertThat(lobby.isSeated(Fixtures.pid(sessionB), sessionB)).isTrue()
+        assertThat(lobby().isSeated(account.playerId, sessionB)).isFalse()
+    }
+
+    @Test
     fun `the reserved session owns and reaches no lobby`() {
         val vacated = lobby(ownerSessionId = SessionId.ANON)
         val seated = lobby(players = mapOf(SessionId.ANON to player(SessionId.ANON)))
@@ -262,6 +272,7 @@ class LobbyTest {
         assertThat(vacated.isOwner(SessionId.ANON)).isFalse()
         assertThat(vacated.isReachedBySession(SessionId.ANON)).isFalse()
         assertThat(seated.isReachedBySession(SessionId.ANON)).isFalse()
+        assertThat(seated.isSeated(Fixtures.pid(sessionB), SessionId.ANON)).isFalse()
         assertThat(vacated.isReachedBySession(sessionA)).isTrue()
     }
 }

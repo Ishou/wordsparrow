@@ -48,6 +48,7 @@ import java.time.format.DateTimeFormatter
 fun Lobby.toResponseDto(
     presence: Map<String, PresencePosition> = emptyMap(),
     race: RaceDto? = null,
+    withCode: Boolean = false,
 ): LobbyResponseDto =
     LobbyResponseDto(
         id = id.value,
@@ -61,7 +62,7 @@ fun Lobby.toResponseDto(
         game = game?.toDto(if (state == LobbyLifecycleState.IN_PROGRESS || race != null) presence else emptyMap(), race),
         ownerless = isOwnerless(),
         mode = mode.name,
-        code = code.value,
+        code = code.value.takeIf { withCode },
     )
 
 private fun Player.toDto() = PlayerDto(playerId.value, sessionId.value, pseudonym.value, ISO.format(joinedAt), seat)

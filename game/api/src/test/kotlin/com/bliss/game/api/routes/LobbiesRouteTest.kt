@@ -138,10 +138,12 @@ class LobbiesRouteTest {
 
             assertThat(response.status).isEqualTo(HttpStatusCode.OK)
             assertThat(response.headers["Content-Type"]!!).startsWith("application/json")
-            val lobby = JSON.decodeFromString<LobbyResponseDto>(response.bodyAsText())
+            val body = response.bodyAsText()
+            val lobby = JSON.decodeFromString<LobbyResponseDto>(body)
             assertThat(lobby.id).isEqualTo(lobbyId)
             assertThat(lobby.ownerSessionId).isEqualTo(ownerSessionId)
             assertThat(lobby.state).isEqualTo("WAITING")
+            assertThat("code" in (Json.parseToJsonElement(body) as JsonObject)).isFalse()
         }
 
     @Test
@@ -515,6 +517,7 @@ class LobbiesRouteTest {
             val saved = repo.findById(lobbyId)!!
             assertThat(saved.ownerUserId).isEqualTo(userB)
             assertThat(saved.isOwnerless()).isFalse()
+            assertThat(body.code).isEqualTo(saved.code.value)
         }
 
     // ---- relinquish-ownership endpoint (ADR-0098 §2 + 2026-07-08 amendment) ----

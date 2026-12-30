@@ -97,6 +97,7 @@ ADR-0054  frontend/src/ui/**                       Page-shell primitive
 ADR-0054  frontend/src/ui/v2/AppShell.tsx          Amendment 2026-07-09: one AppShell primitive (flow/overlay); document-scroll-lock invariant (html/body/#root height:100% overflow:hidden, one scroll container/screen, safe-area insets at shell edges)
 ADR-0029  game/api/asyncapi.yaml                  2026-12-30 amendment: `lobbyState.code` for a player who holds a seat
 ADR-0029  game/api/openapi.yaml                   2026-12-30 amendment: `code` in the answers of createLobby, claimLobbyOwnership and getLobbyByCode
+ADR-0029  game/domain/**/Lobby.kt                    2026-12-30 amendment: `isSeated` decides who receives the code
 ADR-0029  game/api/**/LobbyRooms.kt               2026-12-30 amendment: the snapshot carries the code for a seated player, read from the same state
 ADR-0029  game/api/**/mapper/LobbyResponseMapper.kt  2026-12-30 amendment: the caller says whether the answer carries the code
 ADR-0055  game/**/persistence/**                   Multiplayer game persistence

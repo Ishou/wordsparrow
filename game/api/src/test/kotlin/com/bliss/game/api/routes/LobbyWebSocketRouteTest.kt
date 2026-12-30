@@ -199,13 +199,14 @@ class LobbyWebSocketRouteTest {
     // re-asserting them over a multi-socket dance here would only test
     // the wire glue.
     @Test
-    fun `rotateCode from the owner broadcasts a lobbyState carrying the new code`() =
+    fun `rotateCode from the owner sends the new code to the seated players`() =
         runWith { harness ->
             val lobbyId = harness.seedLobby()
             val oldCode = harness.codeFor(lobbyId)
             harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
-                assertThat(receiveText()).contains("\"code\":\"$oldCode\"")
+                assertThat(receiveText()).doesNotContain("\"code\"")
                 sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
+                assertThat(receiveUntil("lobbyState")).contains("\"code\":\"$oldCode\"")
                 sendText("""{"type":"rotateCode"}""")
                 // Drain until a lobbyState frame whose `code` differs lands.
                 val rotated =
@@ -220,6 +221,22 @@ class LobbyWebSocketRouteTest {
                 val newCode = Regex("\"code\":\"([A-HJKM-NP-Z2-9]{6})\"").find(rotated)?.groupValues?.get(1)
                 assertThat(newCode).isNotNull()
                 assertThat(newCode!!).isNotEqualTo(oldCode)
+            }
+        }
+
+    @Test
+    fun `whoever comes in with the code receives it, to pass on, and comes back without it`() =
+        runWith { harness ->
+            val lobbyId = harness.seedLobby()
+            val code = harness.codeFor(lobbyId)
+            // A started game keeps the seat of whoever closes the page.
+            harness.startGame(lobbyId)
+            for (given in listOf(""","code":"$code"""", "")) {
+                harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
+                    assertThat(receiveText()).doesNotContain("\"code\"")
+                    sendText("""{"type":"joinLobby","sessionId":"$sessionB","pseudonym":"$pseudoB"$given}""")
+                    assertThat(receiveUntil("lobbyState")).contains("\"code\":\"$code\"")
+                }
             }
         }
 

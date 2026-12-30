@@ -47,7 +47,8 @@ Concretely:
    No body — the WebSocket session is already bound to a `sessionId` (the
    `joinLobby` step), so owner identity is implicit.
 
-2. **`LobbyStatePayload` gains a required `code` field.** Currently the
+2. **`LobbyStatePayload` gains a required `code` field.** *(Replaced by the amendment of
+   2026-12-30: optional, there for a seated player.)* Currently the
    snapshot does not carry the join code (the frontend preserves it
    from the prior reducer state), which works at create-time but
    leaves no way to deliver a *changed* code over the wire. Making
@@ -106,7 +107,8 @@ Concretely:
   it only invalidates pending share-links / unjoined viewers / the
   pre-rotation URL. Documented on the button tooltip so owners do not
   conclude rotation is a "kick" affordance.
-- The lobby snapshot now leaks `code` to every subscribed socket. This
+- *(Replaced by the amendment of 2026-12-30: the snapshot carries `code` for a seated
+  player.)* The lobby snapshot now leaks `code` to every subscribed socket. This
   is acceptable: every subscribed socket is already a member (the
   code-gate per ADR-0051 admits no one else), and members already had
   access via `Lobby` REST anyway (see Threat model → Information disclosure below).
