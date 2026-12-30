@@ -11,6 +11,7 @@
 | `sessionId` (UUID v7) | Browser `localStorage` | Until the user clears browser storage or clicks "Erase my data" | User-controlled; see ADR-0021 |
 | Pseudonym | Browser `localStorage` | Same as `sessionId` | User-controlled |
 | `puzzle_hint_usage` rows | Postgres (CNPG) | **90 days from `updated_at`** | k8s CronJob (Phase 7), nightly `DELETE WHERE updated_at < now() - interval '90 days'` |
+| Checks asked on a grid (`puzzle_verify_usage`) | Postgres (CNPG, grid) | **90 days from the last check** | k8s CronJob, nightly (ADR-0099); deleted with the account |
 | Account email address (`identity_users.email`) | Postgres (CNPG, identity) | While the account exists | Removed with the account row (ADR-0082) |
 | Sign-in code request (`identity_email_otp_challenges`) | Postgres (CNPG, identity) | 31 days from its creation; the address is blanked at once when the account is deleted | identity-api, at start and once a day (ADR-0093) |
 | Lobby row (`lobbies`) | Postgres (CNPG, `game-api` schema) | Counted from the last activity. WAITING: 24 hours; IN_PROGRESS: 30 days, or 7 days when no account owns it; COMPLETED: 7 days, and no limit while an account owns it or has a seat in it | game-api, every 5 minutes (ADR-0055 §c) |
@@ -18,6 +19,7 @@
 | Cell entry row (`lobby_cell_entries`) | Postgres | Lifetime of the parent lobby; `written_by_session_id` is NULLed on RGPD erasure (letter retained for puzzle coherence, attribution dropped) | Inherits lobby retention; ADR-0055 three-rule cascade for erasure |
 | Grid of a player in a race between friends: letters, name, seat, session, account if any, rank and time of finish, or that they gave up (`race_grids`) | Postgres | Until the next race starts, the host goes back to the waiting room or the player leaves before finishing; otherwise as long as the parent lobby. No cleanup removes a finished lobby that an account owns or has a seat in: its last race stays until one of these events, or the deletion of the account for its own row | game-api, with each of these events (ADR-0133); deleted with the account or on erasure, and at sign-out from a session without a secret; `ON DELETE CASCADE` for the rest |
 | Id of a deleted account, refused by the games meanwhile (`refused_accounts`) | Postgres (CNPG, `game-api` schema) | **1 hour** after the deletion | game-api, every 5 minutes (ADR-0049, 2026-12-30 amendment) |
+| Messages between our servers about an account: deletion, new name, subscription (`WORDSPARROW_USER_EVENTS`) | NATS JetStream | **7 days**; **30 days** for a message that could not be handled | `max_age` of the two streams (ADR-0049) |
 | Checkout consent and email address of a subscriber (`billing_checkout_consents`) | Postgres (CNPG, billing) | **10 years**, even after the account is deleted, as invoicing evidence and for nothing else | **None yet**: no job deletes these rows (ADR-0082, 2026-12-29 amendment) |
 | Checkout consent, email address and provider customer reference when the checkout was never paid (`billing_checkout_consents`, `billing_customers`) | Postgres (CNPG, billing) | **30 days** after the last checkout the player started. It stays longer while the payment provider does not confirm that nothing was paid or can still be | billing-worker deletes the rows, once a day (ADR-0082, 2026-12-30 amendments) |
 | Subscription emails sent, renewal notices, provider customer reference (`billing_outbound_emails`, `billing_renewal_notices`, `billing_customers`) | Postgres (CNPG, billing) | **10 years** for a subscriber, on the same basis; no email address in these tables | **None yet** |
@@ -30,26 +32,28 @@
 | Report on a clue (`player_reports`): clue, word, reason, grid, free-text note, account if any | Postgres (CNPG, survey) | The note until the report is handled; the rest **1 year** after it is handled. While it waits to be handled, no limit | survey-api erases the note with the decision; the hourly survey CronJob does the same for any left and deletes the report after a year; the account is taken off when it is deleted (ADR-0103, 2026-12-30 amendment) |
 | Rating of a clue or of a pair of clues (`ratings`, `pair_ratings`): marks, account, time taken, date | Postgres (CNPG, survey) | Linked to the account while it exists; then kept without account or time taken, and with the month only | survey-api, when the account is deleted (ADR-0056) |
 | Words and clues of a grid being written (`wordsparrow.authored.draft`) | Browser `localStorage` | Until the grid is made, the account is deleted or the player clears them; not at sign-out, and another player of the same browser never sees them | User-controlled (ADR-0132) |
-| Matomo visit + event data | MariaDB (k3s, dedicated to Matomo) | **13 months** | Matomo admin UI: Privacy → Anonymize previous logs |
+| Matomo visit + event data | MariaDB (k3s, dedicated to Matomo) | **13 months** | Matomo admin UI: old visits deleted after 395 days, on every site |
 | Places a link was shared (second Matomo site) | MariaDB | **13 months**; nothing in the browser | Same admin setting as above (ADR-0131 §5) |
 | Matomo aggregated reports | MariaDB | Indefinite (already aggregated, non-identifying) | n/a |
-| Application logs (Ktor `CallLogging`) | stdout, scraped to log store TBD | Pending observability ADR-0007 | Out of scope here |
+| Application logs and traces, browser traces and errors included; they may hold an account id, an IP address, a user agent | SigNoz (k3s) | **7 days** | SigNoz settings: General → Data retention |
 | Cloudflare access logs | Cloudflare-side | Per Cloudflare's own retention policy | Outside WordSparrow control |
 
 ## Special cases
 
 ### Erasure on user request
 
-When a user clicks "Erase my data", the following deletions happen in
-parallel and **all must succeed** for the UI to claim erasure (a partial
-failure surfaces "Veuillez réessayer"):
+The "Effacer mes données" button is shown to signed-in players and deletes the
+account: `identity` deletes its rows and announces the deletion, and each
+context then erases or unlinks what it holds (ADR-0049). A guest clears the
+site's data in the browser; the guest's games together end with the periods above.
+The days kept in the browser for the audience measurement go with the account; the
+objection to it stays, so that erasing does not turn it back on.
 
-1. Frontend: `localStorage.clear()` for the WordSparrow keys (`bliss.session.id`,
-   `bliss.session.pseudonym`, `wordsparrow.audience.days`). The objection to the
-   audience measurement stays, so that erasing does not turn it back on.
-2. Backend: `DELETE /v1/sessions/{sessionId}` on `grid/api` removes all
+The API also erases a guest session on request:
+
+1. Backend: `DELETE /v1/sessions/{sessionId}` on `grid/api` removes all
    `puzzle_hint_usage` rows for that session.
-3. Backend: `DELETE /v1/sessions/{sessionId}` on `game/api` applies the
+2. Backend: `DELETE /v1/sessions/{sessionId}` on `game/api` applies the
    ADR-0055 three-rule cascade across every lobby the session is a
    member of:
 
@@ -75,7 +79,7 @@ failure surfaces "Veuillez réessayer"):
    those lobbies its letters and the words it found lose their attribution as
    well, and a lobby without an owner no longer names it as last host.
 
-4. Matomo visits are intentionally NOT deleted — they are already
+3. Matomo visits are intentionally NOT deleted — they are already
    non-attributable by design. The daily-rotated salted hash means visits
    from prior days cannot be linked, and the fresh local sessionId
    generated after the erase breaks linkage with same-day visits.
@@ -95,17 +99,17 @@ ADR-0082 (2026-12-29 amendment) and awaits the accountant's confirmation.
 
 ### IP addresses
 
-The application never persists an IP address.
+The application databases never hold an IP address. The technical logs may, for
+7 days.
 
 - **Matomo** receives the visitor IP at ingest time, immediately
   anonymizes the last two octets, and only the anonymized form is
   stored. CNIL deliberation 2020-091 requires this for the consent
   exemption.
-- **Cloudflare** sees IPs because it terminates TLS for the static
-  frontend; that is disclosed in the privacy notice and follows
-  Cloudflare's DPA, not WordSparrow's.
-- **Hetzner** sees IPs at the load-balancer level for the API
-  endpoints; these are not logged or persisted by the application.
+- **Cloudflare** sees IPs because it terminates TLS for the frontend, the
+  grid API and the account API, and passes them on to us to limit the number
+  of requests (ADR-0089); its own logs follow its DPA.
+- **Hetzner** hosts the servers that receive them.
 
 ### Backups
 

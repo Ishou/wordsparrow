@@ -14,10 +14,10 @@
   (ADR-0010).
 - **Location.** Germany (Falkenstein, Nuremberg). Data does not leave
   the EU.
-- **Categories of data processed.** Visitor IP addresses (load-balancer
-  level, not persisted by application code), all data stored in the
-  application databases (anonymous `sessionId`, pseudonyms, hint
-  usage, Matomo visit data).
+- **Categories of data processed.** Visitor IP addresses, all data stored
+  in the application databases (accounts and email addresses, pseudonyms,
+  letters, player-made grids, clue reports, billing records, Matomo visit
+  data), the technical logs, and the backups.
 - **Lawful basis for transfer.** None required: Hetzner is established
   in the EU and processing is intra-EU.
 - **DPA.** Hetzner's standard Auftragsverarbeitungsvertrag (AVV / DPA)
@@ -25,35 +25,41 @@
 
 ### Cloudflare, Inc.
 
-- **Role.** DNS and CDN for the static frontend hosted at Cloudflare
-  Pages (ADR-0002 / ADR-0009 deployment context). Sees visitor IPs
-  because it terminates TLS for the frontend hostname; does not see
-  application API traffic when the API hostname is delegated to
-  Hetzner directly.
+- **Role.** DNS, delivery of the static frontend from Workers (ADR-0090),
+  and proxy in front of `api.wordsparrow.io` (grids) and
+  `auth.wordsparrow.io` (accounts) (ADR-0089). It ends TLS for these
+  hostnames, so it sees their requests and answers, and passes the visitor's
+  IP address on to us. Games together, payment, the survey, the audience
+  measurement and the browser traces go to Hetzner directly. It also forwards
+  the messages sent to `contact@wordsparrow.io` to our mailbox.
 - **Location.** United States (corporate seat). Operates a global Anycast
   network with European edge nodes; EU traffic is generally served from
   EU PoPs.
 - **Categories of data processed.** Visitor IP addresses, request
-  metadata (URL, user agent), TLS termination.
-- **Lawful basis for transfer.** Standard Contractual Clauses (SCC)
-  under the EU Commission's 2021/914 implementing decision, plus the
-  EU-US Data Privacy Framework where applicable. Cloudflare is
-  certified.
+  metadata (URL, user agent), content of the grid and account requests: email
+  address and sign-in code when signing in, letters, words and clues of
+  player-made grids. Messages sent to the contact address, in transit.
+- **Lawful basis for transfer.** EU-US Data Privacy Framework, for certified
+  organisations; failing that, Standard Contractual Clauses (EU Commission
+  implementing decision 2021/914).
 - **DPA.** Cloudflare's standard DPA applies. Reference:
   <https://www.cloudflare.com/cloudflare-customer-dpa/>.
 
 ### Google LLC
 
 - **Role.** Identity provider, only for players who sign in with Google
-  (ADR-0044).
+  (ADR-0044). Hosts the mailbox that receives the messages sent to
+  `contact@wordsparrow.io`.
 - **Location.** United States (corporate seat).
 - **Categories of data processed.** The player's authorisation choice. Google
   returns an account identifier and the email address (`openid email`,
-  ADR-0082).
+  ADR-0082). The sender's address and the content of the messages sent to us,
+  kept for as long as the request takes to handle.
 - **Lawful basis for transfer.** EU-US Data Privacy Framework: Google LLC
   states that it is certified. Reference:
-  <https://policies.google.com/privacy/frameworks>.
-- **DPA.** See [`privacy-notice.md`](./privacy-notice.md).
+  <https://policies.google.com/privacy/frameworks>. Failing that, Standard
+  Contractual Clauses.
+- **DPA.** To be confirmed, for the sign-in and for the mailbox.
 
 ### Brevo
 
@@ -67,7 +73,8 @@
 
 ### Mollie B.V.
 
-- **Role.** Payment provider of the subscription (ADR-0078).
+- **Role.** Payment provider of the subscription (ADR-0078). Keeps its own
+  customer record, also after the account is deleted (ADR-0082).
 - **Location.** Netherlands.
 - **Categories of data processed.** Email address of players who subscribe,
   payment details they give to Mollie, payment history.
