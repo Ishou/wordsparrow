@@ -357,7 +357,7 @@ class FakePuzzleProvider(
  */
 class FakeWordValidator(
     private val answers: Map<com.bliss.game.domain.Position, com.bliss.game.domain.Letter> = emptyMap(),
-    private val failingPositions: Set<com.bliss.game.domain.Position> = emptySet(),
+    var failingPositions: Set<com.bliss.game.domain.Position> = emptySet(),
 ) : com.bliss.game.application.ports.WordValidator {
     override suspend fun isWordCorrect(
         puzzleId: java.util.UUID,

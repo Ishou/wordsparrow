@@ -2,7 +2,6 @@ package com.bliss.game.api
 
 import com.bliss.game.application.ports.AnalyticsEventSink
 import com.bliss.game.application.ports.Clock
-import com.bliss.game.application.ports.LobbyEvent
 import com.bliss.game.application.ports.LobbyRepository
 import com.bliss.game.application.ports.PuzzleProvider
 import com.bliss.game.application.ports.RaceRepository
@@ -21,15 +20,10 @@ import com.bliss.game.domain.Race
 import com.bliss.game.domain.RaceEvent
 import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import org.slf4j.LoggerFactory
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 
 /** What the players of a race do over their connections (ADR-0133). Whoever must hear of it has been told when a call returns. */
 class LiveRaces(
@@ -39,9 +33,9 @@ class LiveRaces(
     puzzles: PuzzleProvider,
     words: WordValidator,
     clock: Clock,
-    private val scope: CoroutineScope,
+    scope: CoroutineScope,
     analytics: AnalyticsEventSink = AnalyticsEventSink.Noop,
-    private val recheckPause: Duration = RECHECK_PAUSE,
+    private val recheckPause: Duration = WordRechecks.PAUSE,
 ) {
     /** One player on one of their connections; [proved] says whether that connection has proved it (ADR-0133 §7). */
     data class Racer(
@@ -60,8 +54,10 @@ class LiveRaces(
     val setMode = SetModeUseCase(lobbies, clock)
     val rooms = LobbyRooms(lobbies, races, sessions, startRace, clock, scope)
 
-    /** Checks still to do at a short pause for a player whose words were not all judged. */
-    private val checksLeft = ConcurrentHashMap<Pair<LobbyId, PlayerId>, Int>()
+    private val rechecks =
+        WordRechecks<Pair<LobbyId, PlayerId>>(scope, recheckPause) { (lobbyId), cause ->
+            log.warn("race.recheck_failed lobbyId={} cause={}", lobbyId.value, cause)
+        }
 
     /** To call once the connection of [racer] counts among the racers, and before its snapshot, which then shows their grid. */
     suspend fun enter(racer: Racer) {
@@ -100,41 +96,11 @@ class LiveRaces(
         giveUpRace(racer.lobbyId, racer.playerId, racer.proved, puzzleId)
             .also { if (it is UseCaseOutcome.Success) rooms.changed(racer.lobbyId, RaceEvent.GIVE_UP) }
 
-    // One series of checks per player, slower after a while but for as long as they are there; a new need gives it its quick tries again.
     private fun recheck(
         racer: Racer,
         wait: Duration,
-    ) {
-        val key = racer.lobbyId to racer.playerId
-        if (checksLeft.put(key, RECHECKS) != null) return
-        scope.launch {
-            delay(wait)
-            while (true) {
-                val left = checksLeft.computeIfPresent(key) { _, left -> maxOf(left - 1, 0) } ?: return@launch
-                val over = checkAgain(racer) || (left == 0 && racer.playerId !in sessions.provedPlayers(racer.lobbyId))
-                if (over && checksLeft.remove(key, left)) return@launch
-                delay(if (left > 0) recheckPause else SLOW_RECHECK_PAUSE)
-            }
-        }
-    }
-
-    private suspend fun checkAgain(racer: Racer): Boolean =
-        try {
-            val turn = rooms.letterTurn(racer.lobbyId, racer.playerId)
-            !writeLetter.recheck(racer.lobbyId, racer.sessionId, racer.playerId, racer.proved, turn).unchecked()
-        } catch (cause: CancellationException) {
-            throw cause
-        } catch (cause: Exception) {
-            // The type only: a message may quote a player's letters (ADR-0133).
-            log.warn("race.recheck_failed lobbyId={} cause={}", racer.lobbyId.value, cause.javaClass.name)
-            false
-        }
-
-    private fun UseCaseOutcome<Race>.unchecked() = this is UseCaseOutcome.Success && LobbyEvent.WordsUnchecked in result.events
-
-    private companion object {
-        const val RECHECKS = 3
-        val RECHECK_PAUSE = 5.seconds
-        val SLOW_RECHECK_PAUSE = 30.seconds
+    ) = rechecks.ask(racer.lobbyId to racer.playerId, wait, { racer.playerId in sessions.provedPlayers(racer.lobbyId) }) {
+        val turn = rooms.letterTurn(racer.lobbyId, racer.playerId)
+        !writeLetter.recheck(racer.lobbyId, racer.sessionId, racer.playerId, racer.proved, turn).unchecked()
     }
 }

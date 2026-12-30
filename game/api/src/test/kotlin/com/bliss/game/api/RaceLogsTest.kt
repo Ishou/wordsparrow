@@ -2,6 +2,7 @@ package com.bliss.game.api
 
 import assertk.assertThat
 import assertk.assertions.containsExactly
+import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
@@ -15,9 +16,14 @@ import com.bliss.game.application.ports.Clock
 import com.bliss.game.application.ports.PuzzleProvider
 import com.bliss.game.application.ports.RaceRepository
 import com.bliss.game.application.ports.WordValidator
+import com.bliss.game.application.usecases.UpdateCellUseCase
 import com.bliss.game.domain.GamePuzzle
+import com.bliss.game.domain.GameSession
 import com.bliss.game.domain.Letter
+import com.bliss.game.domain.LetterCell
 import com.bliss.game.domain.LobbyId
+import com.bliss.game.domain.LobbyLifecycleState
+import com.bliss.game.domain.LobbyMode
 import com.bliss.game.domain.Position
 import com.bliss.game.domain.Race
 import com.bliss.game.domain.RaceEvent
@@ -36,7 +42,7 @@ import java.util.UUID
 /** The message of an error may quote a letter, so a log carries its type alone (ADR-0133). */
 @OptIn(ExperimentalCoroutinesApi::class)
 class RaceLogsTest {
-    private val logger = LoggerFactory.getLogger("com.bliss.game.api") as Logger
+    private val logger = LoggerFactory.getLogger("com.bliss.game") as Logger
     private val appender = ListAppender<ILoggingEvent>()
 
     @BeforeEach
@@ -103,6 +109,7 @@ class RaceLogsTest {
             advanceTimeBy(60_000)
             broken = false
             assertLogged("race.recheck_failed")
+            assertThat(appender.list.count { it.message.startsWith("race.recheck_failed") }).isEqualTo(1)
 
             repo.mutateRace(lobbyId) { race ->
                 listOf(alice, bob).fold(race) { left, player -> left.giveUp(player.playerId, left.puzzleId(), at)!! }
@@ -114,5 +121,38 @@ class RaceLogsTest {
 
             sessions.sendEach(lobbyId) { failure() }
             assertLogged("ws.broadcast.frame_failed")
+        }
+
+    @Test
+    fun `a word that grid cannot judge logs the type of the error alone`() =
+        runTest {
+            val repo = InMemoryLobbyRepository()
+            val game = GameSession(RaceSamples.puzzle(), emptyMap(), startedAt = at, completedAt = null)
+            repo.save(RaceSamples.waiting().copy(mode = LobbyMode.TOGETHER, state = LobbyLifecycleState.IN_PROGRESS, game = game))
+            val words =
+                object : WordValidator {
+                    override suspend fun isWordCorrect(
+                        puzzleId: UUID,
+                        word: Map<Position, Letter>,
+                    ): Boolean = failure()
+                }
+            val write = UpdateCellUseCase(repo, SystemClock, words)
+            for (cell in game.puzzle.cells.filterIsInstance<LetterCell>()) {
+                write(
+                    lobbyId,
+                    bob.sessionId,
+                    bob.playerId,
+                    cell.position,
+                    Letter('A'),
+                )
+            }
+            write.recheck(lobbyId)
+
+            val logged = appender.list.filter { it.message.startsWith("coop.word_validate_failed") }
+            assertThat(logged.map { it.formattedMessage }.distinct())
+                .containsExactly(
+                    "coop.word_validate_failed lobbyId=${lobbyId.value} puzzleId=${game.puzzle.id} cause=java.lang.IllegalStateException",
+                )
+            logged.forEach { assertThat(it.throwableProxy).isNull() }
         }
 }

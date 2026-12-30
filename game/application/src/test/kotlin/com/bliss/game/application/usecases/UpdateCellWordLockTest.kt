@@ -1,6 +1,7 @@
 package com.bliss.game.application.usecases
 
 import assertk.assertThat
+import assertk.assertions.containsExactly
 import assertk.assertions.containsExactlyInAnyOrder
 import assertk.assertions.hasSize
 import assertk.assertions.isEmpty
@@ -23,6 +24,7 @@ import com.bliss.game.domain.PlayerId
 import com.bliss.game.domain.Position
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
+import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
@@ -411,5 +413,48 @@ class UpdateCellWordLockTest {
             assertThat(solved.events.filterIsInstance<LobbyEvent.GameSolved>()).hasSize(1)
             assertThat(solved.value.state).isEqualTo(LobbyLifecycleState.COMPLETED)
             assertThat(solved.value.game?.completedAt).isNotNull()
+        }
+
+    @Test
+    fun `a word grid could not judge says so, and is found once it is asked about again`() =
+        runTest {
+            val h = Harness(puzzle, failingPositions = setOf(across01, down23))
+            val lobby = h.create(sessionA, alice).value
+            h.join(lobby.id, sessionB, bob).requireSuccess()
+            h.start(lobby.id, sessionA).requireSuccess()
+            h.write(lobby.id, sessionA, down13, Letter('E')).requireSuccess()
+            h.write(lobby.id, sessionA, down23, Letter('L')).requireSuccess()
+            h.write(lobby.id, sessionA, across01, Letter('P')).requireSuccess()
+            h.write(lobby.id, sessionA, cross03, Letter('S')).requireSuccess()
+            h.clock.advance(Duration.ofSeconds(1))
+            val left = h.write(lobby.id, sessionB, across02, Letter('A')).requireSuccess()
+            assertThat(left.events.drop(1)).containsExactly(LobbyEvent.WordsUnchecked)
+            assertThat(h.recheck(lobby.id).requireSuccess().events).containsExactly(LobbyEvent.WordsUnchecked)
+
+            h.wordValidator.failingPositions = emptySet()
+            val last = h.repo.findById(lobby.id)!!.lastActivityAt
+            val out = h.recheck(lobby.id).requireSuccess()
+
+            // Alice ended SEL before Bob ended PAS, so the shared cell is hers; the time is that of the last letter.
+            val found = out.events.filterIsInstance<LobbyEvent.WordLocked>().associate { it.lockedBy to it.positions }
+            assertThat(found).isEqualTo(
+                mapOf(PlayerId(sessionA.value) to setOf(cross03, down13, down23), PlayerId(sessionB.value) to setOf(across01, across02)),
+            )
+            assertThat(out.events.last()).isInstanceOf(LobbyEvent.GameSolved::class)
+            assertThat(out.value.game?.completedAt).isEqualTo(last)
+            assertThat(h.recheck(lobby.id).requireSuccess().events).isEmpty()
+        }
+
+    @Test
+    fun `asking again says nothing of a wrong word, nor of one still being written`() =
+        runTest {
+            val h = harness()
+            val lobby = h.create(sessionA, alice).value
+            assertThat(h.recheck(lobby.id).requireSuccess().events).isEmpty()
+            h.start(lobby.id, sessionA).requireSuccess()
+            h.write(lobby.id, sessionA, across01, Letter('P')).requireSuccess()
+            h.write(lobby.id, sessionA, across02, Letter('Z')).requireSuccess()
+            h.write(lobby.id, sessionA, cross03, Letter('S')).requireSuccess()
+            assertThat(h.recheck(lobby.id).requireSuccess().events).isEmpty()
         }
 }

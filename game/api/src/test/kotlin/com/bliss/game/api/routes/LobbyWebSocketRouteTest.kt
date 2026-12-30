@@ -20,6 +20,7 @@ import com.bliss.game.application.ports.Clock
 import com.bliss.game.application.ports.LobbyEvent
 import com.bliss.game.application.ports.PresenceBroadcaster
 import com.bliss.game.application.ports.PuzzleProvider
+import com.bliss.game.application.ports.WordValidator
 import com.bliss.game.application.usecases.CreateLobbyUseCase
 import com.bliss.game.application.usecases.JoinLobbyUseCase
 import com.bliss.game.application.usecases.LeaveLobbyUseCase
@@ -1343,6 +1344,46 @@ class LobbyWebSocketRouteTest {
         }
     }
 
+    // ---------- words left unchecked ----------
+
+    @Test
+    fun `a grid left full by a server that went before it checked the last word is won on return`() {
+        var grid = false
+        runWith(puzzle = SamplePuzzles.solvable(), wordIsRight = { if (grid) true else error("grid is away") }) { harness ->
+            val lobbyId = harness.seedLobby()
+            harness.startGame(lobbyId)
+            harness.typeLetter(lobbyId, SessionId(sessionA), Position(0, 3), Letter('P'))
+            harness.typeLetter(lobbyId, SessionId(sessionA), Position(0, 4), Letter('A'))
+            assertThat(harness.repo.findById(lobbyId)!!.state).isEqualTo(LobbyLifecycleState.IN_PROGRESS)
+            grid = true
+            harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
+                sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
+                drainUntil("wordLocked")
+                drainUntil("gameSolved")
+            }
+        }
+    }
+
+    @Test
+    fun `a last word that grid could not judge is checked again by itself, and the next game follows`() {
+        val asked = AtomicInteger()
+        runWith(
+            rematchDelay = 100.milliseconds,
+            puzzle = SamplePuzzles.solvable(),
+            wordIsRight = { if (asked.incrementAndGet() > 2) true else error("grid is away") },
+        ) { harness ->
+            val lobbyId = harness.seedLobby()
+            harness.startGame(lobbyId)
+            harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
+                sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
+                sendText("""{"type":"cellUpdate","row":0,"column":3,"letter":"P"}""")
+                sendText("""{"type":"cellUpdate","row":0,"column":4,"letter":"A"}""")
+                drainUntil("gameSolved")
+                drainUntil("gameStarted")
+            }
+        }
+    }
+
     // ---------- rematch auto-restart (ADR-0113) ----------
 
     @Test
@@ -1472,6 +1513,7 @@ class LobbyWebSocketRouteTest {
         puzzle: GamePuzzle = SamplePuzzles.tiny(),
         fetch: () -> GamePuzzle = { puzzle },
         ownScope: Boolean = true,
+        wordIsRight: () -> Boolean = { true },
         block: suspend (Harness) -> Unit,
     ) = testApplication {
         val clock: Clock = SystemClock
@@ -1486,7 +1528,14 @@ class LobbyWebSocketRouteTest {
             }
         val createLobby = CreateLobbyUseCase(repo, clock)
         val startGameUseCase = StartGameUseCase(repo, provider, clock)
-        val updateCellUseCase = UpdateCellUseCase(repo, clock, NullWordValidator)
+        val validator =
+            object : WordValidator {
+                override suspend fun isWordCorrect(
+                    puzzleId: UUID,
+                    word: Map<Position, Letter>,
+                ): Boolean = wordIsRight()
+            }
+        val updateCellUseCase = UpdateCellUseCase(repo, clock, validator)
         val useCases =
             LobbyUseCases(
                 createLobby = createLobby,
@@ -1521,6 +1570,7 @@ class LobbyWebSocketRouteTest {
                     reconnectGrace = reconnectGrace,
                     rematchDelay = rematchDelay,
                     cookieVerifier = FixedCookieVerifier("owner-cookie", UserId("11111111-1111-1111-1111-111111111111")),
+                    recheckPause = 20.milliseconds,
                 )
             }
         }
