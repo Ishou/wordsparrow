@@ -67,10 +67,10 @@ export function EraseData() {
           <PlainField id="erase-pseudonym" className={field} value={typed} onChange={(e) => setTyped(e.target.value)} autoCapitalize="off" autoCorrect="off" spellCheck={false} disabled={deleting} />
           {failed ? <p role="alert" className={errorText}>{t('v2.erase.failed')}</p> : null}
         </div>
-        <button type="button" className={cx(button, danger)} onClick={() => void confirm()} disabled={!canConfirm}>
+        <button type="button" className={cx(button, danger)} onClick={() => void confirm()} disabled={!canConfirm} aria-busy={deleting || undefined}>
           {deleting ? t('v2.erase.deleting') : t('v2.erase.confirm')}
         </button>
-        <button type="button" className={cx(button, quiet)} onClick={close} disabled={deleting}>{t('common.cancel')}</button>
+        <button type="button" className={cx(button, quiet)} onClick={close} disabled={deleting} aria-busy={deleting || undefined}>{t('common.cancel')}</button>
       </Sheet>
     </>
   );

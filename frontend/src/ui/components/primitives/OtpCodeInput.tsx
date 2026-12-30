@@ -27,7 +27,6 @@ const slotStyles = css({
   flex: 1, minWidth: 0, height: '58px', padding: 0, border: '2px solid token(colors.ws.textMuted)', borderRadius: '14px', bg: 'ws.surfaceSoft', color: 'ws.text', fontFamily: 'wsDisplay', fontSize: '25px', fontWeight: 'semibold', fontVariantNumeric: 'tabular-nums', textAlign: 'center', outline: 'none',
   _focus: { borderColor: 'ws.action', boxShadow: '0 0 0 2px token(colors.ws.action)' },
   _invalid: { borderColor: 'ws.danger' },
-  _disabled: { opacity: 0.6, cursor: 'not-allowed' },
 });
 
 const errorStyles = css({ margin: '10px 0 0', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'bold', color: 'ws.danger' });

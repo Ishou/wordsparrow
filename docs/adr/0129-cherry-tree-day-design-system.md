@@ -176,6 +176,17 @@ that leads somewhere, the keys and the cells of a grid keep still. The finger
 does not lose what it holds: the touch area keeps its size. Under reduced motion
 only the veil answers.
 
+What cannot be pressed yet (30 December 2026) keeps readable words and is never faded: at
+55 % the label of « Créer ma grille » fell to 2.25:1, on a button that says what is missing.
+A main button takes a pale rose ground and dark rose words, the reverse at night; a quiet
+one keeps a pale neutral ground, and words alone or a line of a card only soften their
+ink. All read at 4.5:1, at 7:1 with « Contraste renforcé ». The three looks are in
+`notReady.ts`. Arrows and icons alone may still fade. With forced colours, where a
+ground says nothing, the ink is `GrayText`.
+
+A request is another state. The button pressed and those held with it say `aria-busy`
+and keep exactly their look: half a second of another colour is a blink.
+
 ### Rounded shapes under words
 
 With the same edge, a shape with rounded corners looks set back from the title

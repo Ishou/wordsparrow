@@ -148,8 +148,8 @@ export function ConnexionScreen({ onSignedIn }: ConnexionScreenProps) {
             />
           </div>
           <div className={links}>
-            <button type="button" className={textButton} onClick={() => void sendCode()} disabled={sending}>{t('v2.connexion.resend')}</button>
-            <button type="button" className={textButton} onClick={() => { setStep('email'); setCode(''); setCodeError(null); }} disabled={verifying}>{t('v2.connexion.editEmail')}</button>
+            <button type="button" className={textButton} onClick={() => void sendCode()} disabled={sending} aria-busy={sending || undefined}>{t('v2.connexion.resend')}</button>
+            <button type="button" className={textButton} onClick={() => { setStep('email'); setCode(''); setCodeError(null); }} disabled={verifying} aria-busy={verifying || undefined}>{t('v2.connexion.editEmail')}</button>
           </div>
           {emailError ? <p className={errorText} role="alert">{emailError}</p> : null}
         </div>

@@ -56,6 +56,8 @@ export default defineConfig({
       // ADR-0129: an ambience changes the sky, what sits on it, and the page background; night also switches the roles above.
       matin: '[data-ambiance=matin] &',
       soir: '[data-ambiance=soir] &',
+      // Cannot be pressed yet, and not only for the time of a request.
+      notReady: '&:is(:disabled, [data-disabled], [aria-disabled=true]):not([aria-busy=true])',
       // A phone on its side (ADR-0129 §10). The width leaves out an upright one in a split screen, the height an 8-inch tablet.
       lying: '@media (pointer: coarse) and (orientation: landscape) and (min-width: 560px) and (max-height: 449.98px)',
       // A tablet laid down: room for the keys under the grid and the clue beside it (ADR-0129 §17).
@@ -307,6 +309,8 @@ export default defineConfig({
           action: { value: { base: '#BE4970', _dark: '#EFA3BA', _strongContrast: { base: '#7A2444', _dark: '#FFD0DE' } } },
           onAction: { value: { base: '#FFFFFF', _dark: '#3A1226', _strongContrast: { base: '#FFFFFF', _dark: '#2A0C1B' } } },
           actionSoft: { value: { base: '#F9DCE5', _dark: '#6A4568', _strongContrast: { base: '#F9DCE5', _dark: '#4A2C49' } } },
+          // Words on actionSoft that are not ready to be pressed: over 5:1 there, by day and at night.
+          onActionSoft: { value: { base: '#8A2D50', _dark: '#F9DCE5', _strongContrast: { base: '#7A2444', _dark: '#FFD0DE' } } },
           check: { value: { base: '#35705A', _dark: '#7FC2A3', _strongContrast: { base: '#214B40', _dark: '#7FC2A3' } } },
           onCheck: { value: { base: '#FFFFFF', _dark: '#10291F' } },
           marker: { value: { base: '#F2CF6E', _dark: '#F2CF6E' } },

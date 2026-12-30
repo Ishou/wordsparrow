@@ -1,7 +1,8 @@
 import { Menu, type MenuSelectionDetails } from '@ark-ui/react/menu';
 import { Portal } from '@ark-ui/react/portal';
 import type { ReactNode } from 'react';
-import { css } from 'styled-system/css';
+import { css, cx } from 'styled-system/css';
+import { wordsNotReady } from '@/design-system/notReady';
 import { IconButton } from './IconButton';
 import { MoreIcon } from '@/ui/components/icons';
 
@@ -32,7 +33,7 @@ const contentStyles = css({
   },
 });
 
-const itemStyles = css({
+const itemStyles = cx(css({
   display: 'flex',
   alignItems: 'center',
   gap: '10px',
@@ -47,16 +48,12 @@ const itemStyles = css({
     bg: 'color-mix(in srgb, token(colors.accent) 14%, transparent)',
     color: 'accent',
   },
-  '&[data-disabled]': {
-    opacity: 0.5,
-    cursor: 'not-allowed',
-  },
   '& svg': {
     width: '16px',
     height: '16px',
     flexShrink: 0,
   },
-});
+}), wordsNotReady);
 
 export interface OverflowMenuItem {
   readonly id: string;

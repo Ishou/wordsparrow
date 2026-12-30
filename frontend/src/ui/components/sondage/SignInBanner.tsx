@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { css } from 'styled-system/css';
+import { css, cx } from 'styled-system/css';
+import { notReady } from '@/design-system/notReady';
 import type { AuthClient } from '@/application/auth';
 import { t } from '@/ui/i18n';
 
@@ -34,7 +35,7 @@ const disclosureStyles = css({
   marginTop: 'xs',
 });
 
-const ctaStyles = css({
+const ctaStyles = cx(css({
   display: 'inline-flex',
   alignItems: 'center',
   paddingInline: 'sm',
@@ -53,8 +54,7 @@ const ctaStyles = css({
     outline: '2px solid token(colors.focusRing)',
     outlineOffset: '2px',
   },
-  '&[aria-disabled="true"]': { opacity: 0.6, cursor: 'not-allowed' },
-});
+}), notReady);
 
 const emailLinkStyles = css({
   fontFamily: 'body',
@@ -97,6 +97,7 @@ export function SignInBanner({ authClient, onClick }: SignInBannerProps) {
         className={ctaStyles}
         href={href}
         aria-disabled={returnTo ? undefined : true}
+        aria-busy={returnTo ? undefined : true}
         onClick={onClick}
       >
         {t('sondage.signIn.cta')}

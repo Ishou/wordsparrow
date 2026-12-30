@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { css, cx } from 'styled-system/css';
+import { notReady, quietNotReady } from '@/design-system/notReady';
 import { AssistCooldown, type AssistCooldownProps } from '@/ui/components/grid/AssistCooldown';
 import { useLastCell } from '@/ui/components/grid/useLastCell';
 import { useTouchPrimary } from '@/ui/components/keyboard';
@@ -13,7 +14,7 @@ const pill = css({ display: 'flex', alignItems: 'center', justifyContent: 'cente
 // As quiet as the round buttons beside it: pressed by mistake, it is gone for half an hour.
 const glass = css({ bg: 'color-mix(in srgb, token(colors.ws.surface) 72%, transparent)', color: 'ws.text', _dark: { bg: 'color-mix(in srgb, token(colors.ws.text) 18%, transparent)' } });
 const solid = css({ bg: 'ws.check', color: 'ws.onCheck' });
-const ready = css({ cursor: 'pointer', '&[aria-disabled=true]': { opacity: 0.55, cursor: 'not-allowed' } });
+const ready = css({ cursor: 'pointer' });
 const resting = css({ bg: 'ws.surfaceSoft', color: 'ws.text' });
 const iconBox = css({ display: 'flex', '@media (max-width: 359px)': { display: 'none' } });
 const unseen = css({ srOnly: true });
@@ -55,7 +56,7 @@ export function AssistButton({ icon, label, ariaLabel, info, disabled, busy, coo
     <div className={slot}>
       {cooling ? null : (
         <InfoPopover info={info} onActivate={onSignIn ?? activate} disabled={disabled} busy={busy}>
-          <button type="button" className={cx(pill, ready, isDesktop ? solid : glass, focusable)} aria-label={ariaLabel} aria-haspopup={onSignIn && 'dialog'} onMouseDown={(e) => e.preventDefault()}><span ref={iconRef} className={iconBox}>{icon}</span>{label}</button>
+          <button type="button" className={cx(pill, ready, ...(isDesktop ? [solid, notReady] : [glass, quietNotReady]), focusable)} aria-label={ariaLabel} aria-haspopup={onSignIn && 'dialog'} onMouseDown={(e) => e.preventDefault()}><span ref={iconRef} className={iconBox}>{icon}</span>{label}</button>
         </InfoPopover>
       )}
       {/* The header has no room for a wait beside a button that still answers. */}

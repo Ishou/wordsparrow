@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { CaretRight, LockSimple } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
+import { wordsNotReady } from '@/design-system/notReady';
 import { hostOf } from '@/ui/components/lobby/lobbyView';
 import { seatOf, type Lobby, type LobbyId } from '@/domain/game';
 import { gameDay } from '@/ui/grids/gamesModel';
@@ -14,7 +15,7 @@ import { Sheet } from '@/ui/page/Sheet';
 const faces = css({ display: 'flex', justifyContent: 'center', gap: '6px', flexWrap: 'wrap' });
 const offer = css({ display: 'flex', alignItems: 'center', gap: '14px', padding: '12px 16px', borderRadius: '18px', bg: 'ws.markerSoft', color: 'ws.onMarkerSoft', textDecoration: 'none' });
 const offerWords = css({ flex: 1, minWidth: 0, fontSize: '14px', fontWeight: 'bold', lineHeight: '19px', '& > strong': { display: 'block', fontSize: '16px', fontWeight: 'black', lineHeight: '22px' } });
-const other = css({ textWrap: 'balance', minHeight: '44px', padding: '4px 10px', border: 0, borderRadius: '12px', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'black', lineHeight: '22px', cursor: 'pointer', _disabled: { opacity: 0.55, cursor: 'not-allowed' }, '& > small': { display: 'block', fontSize: '14px', fontWeight: 'bold', color: 'ws.textMuted' } });
+const other = cx(css({ textWrap: 'balance', minHeight: '44px', padding: '4px 10px', border: 0, borderRadius: '12px', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'black', lineHeight: '22px', cursor: 'pointer', '& > small': { display: 'block', fontSize: '14px', fontWeight: 'bold', color: 'ws.textMuted' } }), wordsNotReady);
 
 const failure = css({ margin: 0, textAlign: 'center' });
 
@@ -54,7 +55,7 @@ export function OwnedGameModal({
       finalFocusEl={finalFocusEl}
     >
       {friends.length > 0 ? <div className={faces}>{players.map((p) => <PlayerFace key={p.playerId} pseudonym={p.pseudonym} seat={seatOf(players, p)} size={players.length > 7 ? 34 : 40} />)}</div> : null}
-      <button type="button" className={cx(button, primary)} onClick={onRejoindre} disabled={startingNew}>{t('v2.multiplayer.owned.rejoin')}</button>
+      <button type="button" className={cx(button, primary)} onClick={onRejoindre} disabled={startingNew} aria-busy={startingNew || undefined}>{t('v2.multiplayer.owned.rejoin')}</button>
       {canSubscribe ? (
         <Link to="/abonnement" className={cx(offer, focusable, sinks)} onClick={onClose}>
           <LockSimple size={20} weight="bold" aria-hidden="true" />

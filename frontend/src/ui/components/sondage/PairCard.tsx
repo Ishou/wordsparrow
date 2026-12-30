@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { css, cx } from 'styled-system/css';
+import { wordsNotReady } from '@/design-system/notReady';
 import type { ItemPair, PairVerdict } from '@/application/survey';
 import { categorieLabel, posLabel } from './labels';
 import { StyleTooltip } from './StyleTooltip';
@@ -126,7 +127,7 @@ const verdictRowStyles = css({
   gap: 'sm',
 });
 
-const verdictButtonBase = css({
+const verdictButtonBase = cx(css({
   minHeight: '64px',
   minWidth: '56px',
   display: 'inline-flex',
@@ -148,8 +149,7 @@ const verdictButtonBase = css({
     outline: '2px solid token(colors.focusRing)',
     outlineOffset: '2px',
   },
-  _disabled: { opacity: 0.5, cursor: 'not-allowed' },
-});
+}), wordsNotReady);
 
 // The two directional picks share the accent fill — the arrow + label disambiguate them.
 const verdictLeftStyles = css({

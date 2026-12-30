@@ -1,4 +1,5 @@
-import { css } from 'styled-system/css';
+import { css, cx } from 'styled-system/css';
+import { wordsNotReady } from '@/design-system/notReady';
 import { t } from '@/ui/i18n';
 
 const barStyles = css({
@@ -19,7 +20,7 @@ const labelStyles = css({
   margin: 0,
 });
 
-const buttonStyles = css({
+const buttonStyles = cx(css({
   minHeight: '44px',
   paddingInline: 'md',
   fontSize: 'sm',
@@ -34,8 +35,7 @@ const buttonStyles = css({
     outline: '2px solid token(colors.focusRing)',
     outlineOffset: '2px',
   },
-  _disabled: { opacity: 0.5, cursor: 'not-allowed' },
-});
+}), wordsNotReady);
 
 export interface UndoBarProps {
   readonly onUndo: () => void;
@@ -51,6 +51,7 @@ export function UndoBar({ onUndo, busy = false }: UndoBarProps) {
         className={buttonStyles}
         onClick={onUndo}
         disabled={busy}
+        aria-busy={busy || undefined}
         data-testid="undo-button"
       >
         {t('common.cancel')}

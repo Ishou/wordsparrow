@@ -423,6 +423,7 @@ ADR-0129  frontend/src/ui/home/homeStyles.ts             What can be pressed tak
 ADR-0129  frontend/src/ui/player/PlayerScreen.tsx           The page « Toi » (§16): who, settings, account, help, legal links, in one order for every width; nothing pushes the settings down once drawn
 ADR-0129  frontend/src/ui/lib/changeSky.ts               Picking an ambience goes through `changeSky`: one body sets, the other rises, and a press meanwhile still counts
 ADR-0129  frontend/src/design-system/touchRoom.ts        Room for a finger around a control (§8): half the way to its neighbour; the container sets a gap under 8 px
+ADR-0129  frontend/src/design-system/notReady.ts         What cannot be pressed yet: a main button turns pale rose, a quiet one stays quiet, never an opacity over words; during a request, `aria-busy` and no change of look
 ADR-0129  frontend/src/ui/lib/useWaited.ts               What was waited for fades in (`appears`, `partsAppear`); what was there at once does not move
 ADR-0129  frontend/src/ui/page/pageStyles.ts             Rounded shapes go past the words above them, never set back: `pastWords`, `rowPastWords`, and `cardPastWords` in homeStyles.ts
 ADR-0129  frontend/src/design-system/components/DefCell/clueLayout.ts  Clue font (§11): size and lines come from the character widths written by scripts/fonts/clue_font.py, never from measuring the page

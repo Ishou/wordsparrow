@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { css, cx } from 'styled-system/css';
+import { wordsNotReady } from '@/design-system/notReady';
 import { Skeleton } from '@/design-system';
 import { focusable, lineVeil } from '@/ui/home/homeStyles';
 import { useWaited } from '@/ui/lib/useWaited';
@@ -15,7 +16,7 @@ const list = css({ listStyle: 'none', margin: 0, padding: 0, '& > :not(:last-chi
 const row = css({ display: 'flex', alignItems: 'center', gap: '12px', minHeight: '52px' });
 const dateText = css({ flex: 1, minWidth: 0, fontSize: '15.5px', fontWeight: 'bold' });
 const amountText = css({ flex: 'none', fontSize: '15.5px', fontWeight: 'black', fontVariantNumeric: 'tabular-nums' });
-const more = css({ width: '100%', minHeight: '52px', padding: 0, border: 0, borderTop: '1px solid token(colors.ws.line)', bg: 'transparent', color: 'inherit', fontFamily: 'inherit', fontSize: '15.5px', fontWeight: 'black', cursor: 'pointer', _disabled: { opacity: 0.6 } });
+const more = cx(css({ width: '100%', minHeight: '52px', padding: 0, border: 0, borderTop: '1px solid token(colors.ws.line)', bg: 'transparent', color: 'inherit', fontFamily: 'inherit', fontSize: '15.5px', fontWeight: 'black', cursor: 'pointer' }), wordsNotReady);
 const srOnly = css({ srOnly: true });
 const failed = css({ color: 'ws.danger' });
 const message = css({ margin: 0, padding: '14px 0', fontSize: '15px', fontWeight: 'bold', lineHeight: '22px', color: 'ws.textMuted' });
@@ -134,7 +135,7 @@ function ReceiptsPanel({ client, onlyIfAny = false }: ReceiptsSectionProps) {
               ))}
             </ul>
             {nextCursor !== null ? (
-              <button type="button" className={cx(more, focusable, lineVeil)} onClick={() => void loadMore()} disabled={loadingMore}>
+              <button type="button" className={cx(more, focusable, lineVeil)} onClick={() => void loadMore()} disabled={loadingMore} aria-busy={loadingMore || undefined}>
                 {loadingMore ? t('common.loading') : t('v2.abonnement.receipt.more')}
               </button>
             ) : null}

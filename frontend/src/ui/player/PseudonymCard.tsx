@@ -75,8 +75,8 @@ export function PseudonymCard({ displayName, subscriber, waited, level, onSave }
       <PlainField ref={input} id="pseudonym" className={field} value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={40} disabled={saving} aria-invalid={error !== null || undefined} aria-describedby={error ? 'pseudonym-error' : undefined} />
       {error ? <p id="pseudonym-error" role="alert" className={errorText}>{error}</p> : null}
       <div className={cx(actions, rowPastWords)}>
-        <button type="submit" className={cx(button, primary)} disabled={saving || draft.trim().length === 0}>{t('common.save')}</button>
-        <button type="button" className={cx(button, quiet)} onClick={close} disabled={saving}>{t('common.cancel')}</button>
+        <button type="submit" className={cx(button, primary)} disabled={saving || draft.trim().length === 0} aria-busy={saving || undefined}>{t('common.save')}</button>
+        <button type="button" className={cx(button, quiet)} onClick={close} disabled={saving} aria-busy={saving || undefined}>{t('common.cancel')}</button>
       </div>
     </form>
   );
