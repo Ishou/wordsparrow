@@ -137,6 +137,7 @@ export function useGames({ lobbyClient, getSession, authClient, homeMemory }: Ga
       // Only a confirmed guest is stopped here; the server decides for a session still loading.
       onCreate: () => (authStatus === 'anon' ? setSignIn({ open: true }) : coop.createOrResume()),
       pending: coop.pending || coop.startingNew,
+      needsAccount: auth.status === 'anon' && !auth.lastName,
       locked: authStatus === 'authed' && canSubscribe && ownsOne,
     },
     dialogs: (

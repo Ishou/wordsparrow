@@ -1,8 +1,8 @@
-// The card to play together asks before it creates: a guest may come to join a friend (ADR-0129, Words).
+// The card to play together asks before it creates: a player may come to join a friend (ADR-0129, Words).
 import { expect, test, type Page } from '@playwright/test';
 
 import type { components } from '../src/infrastructure/api/game/types';
-import { answerWith, GUEST, PLAYER, signedIn, type Answer } from './lib/api';
+import { answerWith, PLAYER, signedIn, type Answer } from './lib/api';
 import { PHONE, settled } from './lib/play';
 
 const SESSION = '0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6c';
@@ -49,8 +49,8 @@ for (const [device, use] of Object.entries({ phone: PHONE, computer: { viewport:
   test.describe(`playing together, on a ${device}`, () => {
     test.use(use);
 
-    test('a guest with a code joins, and nothing is created', async ({ page }) => {
-      const created = await openChoices(page, GUEST);
+    test('a player with a code joins, and nothing is created', async ({ page }) => {
+      const created = await openChoices(page, signedIn());
       await page.getByRole('link', { name: /Rejoins un ami/ }).click();
       await expect(page).toHaveURL(/\/join$/);
       await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -59,7 +59,7 @@ for (const [device, use] of Object.entries({ phone: PHONE, computer: { viewport:
     });
 
     test('Back closes the choices, and stays on the home at the height it was', async ({ page }) => {
-      await openChoices(page, GUEST);
+      await openChoices(page, signedIn());
       const height = await page.locator('#main-content').evaluate((main) => main.scrollTop);
       await page.goBack();
       await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -70,23 +70,10 @@ for (const [device, use] of Object.entries({ phone: PHONE, computer: { viewport:
     });
 
     test('Escape closes the choices and gives the focus back to the card', async ({ page }) => {
-      await openChoices(page, GUEST);
+      await openChoices(page, signedIn());
       await expect(newGame(page)).toBeFocused();
       await page.keyboard.press('Tab');
       await expect(page.getByRole('link', { name: /Rejoins un ami/ })).toBeFocused();
-      await page.keyboard.press('Escape');
-      await expect(page.getByRole('dialog')).toHaveCount(0);
-      await expect(card(page)).toBeFocused();
-    });
-
-    test('a guest who creates is asked to sign in, in one sheet', async ({ page }) => {
-      const created = await openChoices(page, GUEST);
-      await newGame(page).click();
-      const signIn = page.getByRole('dialog', { name: 'Connecte-toi pour créer une partie' });
-      await expect(signIn).toBeVisible();
-      await expect(page.getByRole('dialog')).toHaveCount(1);
-      expect(created()).toBe(0);
-      expect(await signIn.evaluate((sheet) => sheet.contains(document.activeElement))).toBe(true);
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toHaveCount(0);
       await expect(card(page)).toBeFocused();

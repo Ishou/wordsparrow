@@ -15,6 +15,7 @@ import type { SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
 import type { Lobby, LobbyId, PlayerId, Pseudonym, SessionId } from '@/domain/game';
 import { AuthProvider } from '@/ui/components/auth';
 import { HomeScreen } from '@/ui/home/HomeScreen';
+import { TogetherPage } from '@/ui/home/TogetherPage';
 import { expectAxeClean } from '@/test/a11y';
 
 const sessionId = '0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b' as SessionId;
@@ -55,9 +56,9 @@ const emptyStore: SoloEntriesStore = {
   clearForPuzzle: () => {},
 };
 
-function stubAuthClient(whoami: WhoAmIResult | null): AuthClient {
+function stubAuthClient(whoami: WhoAmIResult | null | Error | Promise<WhoAmIResult | null>): AuthClient {
   return {
-    whoami: vi.fn().mockResolvedValue(whoami),
+    whoami: whoami instanceof Error ? vi.fn().mockRejectedValue(whoami) : vi.fn().mockResolvedValue(whoami),
     getMe: vi.fn(),
     updateMe: vi.fn(),
     deleteMe: vi.fn(),
@@ -71,7 +72,7 @@ function stubAuthClient(whoami: WhoAmIResult | null): AuthClient {
 }
 
 function renderHome(
-  opts: { multiplayer: boolean; lobbyClient?: Partial<LobbyClient>; whoami?: WhoAmIResult | null } = {
+  opts: { multiplayer: boolean; lobbyClient?: Partial<LobbyClient>; whoami?: WhoAmIResult | null | Error | Promise<WhoAmIResult | null>; lastName?: string; path?: string } = {
     multiplayer: false,
   },
 ) {
@@ -91,7 +92,7 @@ function renderHome(
   // Home always mounts inside an AuthProvider in prod (the host gate reads it); a null whoami is the guest/anon case.
   const authClient = stubAuthClient(opts.whoami ?? null);
   const withAuth = (node: ReactNode) => (
-    <AuthProvider authClient={authClient} getPseudonym={() => 'Renard 423'}>
+    <AuthProvider authClient={authClient} getPseudonym={() => 'Renard 423'} signInMemory={{ load: () => opts.lastName, remember: () => {} }}>
       {node}
     </AuthProvider>
   );
@@ -115,9 +116,14 @@ function renderHome(
     path: '/lobby/$lobbyId',
     component: () => <div>salon stub</div>,
   });
+  const togetherRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/a-plusieurs',
+    component: () => withAuth(<TogetherPage lobbyClient={lobbyClient} getSession={() => ({ sessionId, pseudonym })} authClient={authClient} />),
+  });
   const router = createRouter({
-    routeTree: rootRoute.addChildren([homeRoute, lobbyRoute]),
-    history: createMemoryHistory({ initialEntries: ['/'] }),
+    routeTree: rootRoute.addChildren([homeRoute, lobbyRoute, togetherRoute]),
+    history: createMemoryHistory({ initialEntries: [opts.path ?? '/'] }),
     context: { authClient },
   });
   return { lobbyClient, router, ...render(<RouterProvider router={router} />) };
@@ -172,29 +178,16 @@ describe('v2 home co-op entry', () => {
     expect(screen.queryByRole('button', { name: /à plusieurs/i })).toBeNull();
   });
 
-  it('shows the co-op button when the flag is on', async () => {
+  it('leads a guest to the page that says what needs an account', async () => {
     renderHome({ multiplayer: true });
-    expect(await screen.findByRole('button', { name: /à plusieurs/i })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /à plusieurs/i })).toHaveAttribute('href', '/a-plusieurs');
   });
 
-  it('leads to the page where a code is typed', async () => {
-    renderHome({ multiplayer: true });
-    fireEvent.click(await screen.findByRole('button', { name: /à plusieurs/i }));
-    expect(await screen.findByRole('link', { name: /Rejoins un ami/ })).toHaveAttribute('href', '/join');
-  });
-
-  it('co-op button is axe-clean (ADR-0050)', async () => {
-    const { container } = renderHome({ multiplayer: true });
-    await screen.findByRole('button', { name: /à plusieurs/i });
-    await expectAxeClean(container);
-  });
-
-  it('prompts a guest to sign in and does not create a lobby', async () => {
-    const { lobbyClient } = renderHome({ multiplayer: true });
+  it('leads a player to the page where a code is typed', async () => {
+    const { container } = renderHome({ multiplayer: true, whoami: AUTHED_USER });
     await openChoices();
-    fireEvent.click(screen.getByRole('button', { name: /Crée une partie/ }));
-    expect(await screen.findByText(/Connecte-toi pour créer une partie/)).toBeInTheDocument();
-    expect(lobbyClient.createLobby).not.toHaveBeenCalled();
+    expect(screen.getByRole('link', { name: /Rejoins un ami/ })).toHaveAttribute('href', '/join');
+    await expectAxeClean(container);
   });
 
   it('creates a lobby and navigates to it when the caller is signed in', async () => {
@@ -262,5 +255,66 @@ describe('v2 home co-op entry', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await act(async () => answer(lobby));
     expect(router.state.location.pathname).toBe('/');
+  });
+});
+
+describe('the page to play together', () => {
+  const open = (opts: Partial<Parameters<typeof renderHome>[0]> = {}) => renderHome({ multiplayer: true, path: '/a-plusieurs', ...opts });
+  const createButton = () => screen.findByRole('button', { name: 'Créer une partie' });
+
+  it('tells a guest that creating needs a free account, and joining none', async () => {
+    const { container, lobbyClient } = open();
+    const create = await createButton();
+    expect(create).toHaveAccessibleDescription('Compte gratuit');
+    fireEvent.click(create);
+    expect(await screen.findByRole('dialog', { name: 'Connecte-toi pour créer une partie' })).toBeInTheDocument();
+    expect(lobbyClient.createLobby).not.toHaveBeenCalled();
+    const join = screen.getByRole('link', { name: 'Rejoindre un ami', hidden: true });
+    expect(join).toHaveAttribute('href', '/join');
+    expect(join).not.toHaveAccessibleDescription();
+    await expectAxeClean(container);
+  });
+
+  it('lets a guest join a friend before knowing who they are: only the first button waits', async () => {
+    let answer: (player: null) => void = () => {};
+    const { container } = open({ whoami: new Promise<null>((resolve) => { answer = resolve; }) });
+    expect(await screen.findByRole('status')).toHaveTextContent('Chargement…');
+    expect(screen.getByRole('heading', { level: 1, name: 'Joue à plusieurs' })).toBeInTheDocument();
+    const join = screen.getByRole('link', { name: 'Rejoindre un ami' });
+    expect(join).toHaveAttribute('href', '/join');
+    expect(screen.queryByRole('button', { name: /créer une partie/i })).toBeNull();
+    await expectAxeClean(container);
+    await act(async () => answer(null));
+    expect(screen.getByRole('button', { name: 'Créer une partie' })).toBeInTheDocument();
+    expect(join).toBeInTheDocument();
+  });
+
+  it('creates nothing for a player who has just signed in until they press', async () => {
+    const { lobbyClient, router } = open({ whoami: AUTHED_USER });
+    const create = await createButton();
+    expect(create).not.toHaveAccessibleDescription();
+    expect(screen.queryByText('Compte gratuit')).toBeNull();
+    expect(lobbyClient.createLobby).not.toHaveBeenCalled();
+    fireEvent.click(create);
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/lobby/${lobbyId}`));
+    expect(lobbyClient.createLobby).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks to sign in again when the session has ended', async () => {
+    open({ whoami: AUTHED_USER, lobbyClient: { createLobby: vi.fn().mockRejectedValue(new LobbyClientError({ kind: 'unauthorized', status: 401, problem: null, message: '401' })) } });
+    fireEvent.click(await createButton());
+    expect(await screen.findByRole('dialog', { name: 'Connecte-toi pour créer une partie' })).toBeInTheDocument();
+  });
+
+  it('does not take a player for a guest when the network is away, and says that creating failed', async () => {
+    open({ whoami: new Error('offline'), lastName: 'Renard 423', lobbyClient: { createLobby: vi.fn().mockRejectedValue(new Error('offline')) } });
+    fireEvent.click(await createButton());
+    expect(await screen.findByRole('alert')).toHaveTextContent('Impossible de créer la partie. Réessaie.');
+  });
+
+  it('shows the game already under way', async () => {
+    open({ whoami: AUTHED_USER, lobbyClient: { createLobby: vi.fn().mockResolvedValue({ ...lobby, state: 'IN_PROGRESS' }) } });
+    fireEvent.click(await createButton());
+    expect(await screen.findByRole('button', { name: 'Reprendre ma partie' })).toBeInTheDocument();
   });
 });

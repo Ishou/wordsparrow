@@ -84,6 +84,7 @@ export const NOINDEX_PRERENDER_ROUTES: ReadonlyArray<PrerenderRoute> = [
   { path: '/signalements', title: fr['seo.noindex.signalements.title'] },
   { path: '/signalements/historique', title: fr['seo.noindex.signalements.title'] },
   { path: '/reglages', title: fr['seo.noindex.reglages.title'] },
+  { path: '/a-plusieurs', title: fr['seo.noindex.together.title'] },
   { path: '/sur-mesure', title: fr['seo.noindex.surMesure.title'] },
   { path: '/creer', title: fr['seo.noindex.authored.title'] },
   { path: '/mes-grilles', title: fr['seo.noindex.mine.title'] },

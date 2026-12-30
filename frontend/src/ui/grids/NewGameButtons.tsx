@@ -1,6 +1,8 @@
+import { useId } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Hash, LockSimple, Plus } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
+import { AccountTag } from '@/ui/home/AccountTag';
 import { focusable, sinks } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
 
@@ -15,6 +17,8 @@ export interface NewGameProps {
   readonly pending: boolean;
   /** The player already runs the one game included without the subscription (ADR-0098). */
   readonly locked: boolean;
+  /** The player is signed out (ADR-0083). */
+  readonly needsAccount: boolean;
 }
 
 const createProps = ({ onCreate, pending, locked: isLocked }: NewGameProps) => ({
@@ -27,10 +31,11 @@ const createProps = ({ onCreate, pending, locked: isLocked }: NewGameProps) => (
 });
 
 export function NewGameButtons(props: NewGameProps) {
+  const tagId = useId();
   const Icon = props.locked ? LockSimple : Plus;
   return (
     <div className={pair}>
-      <button {...createProps(props)} className={cx(button, props.locked ? locked : create, focusable, sinks)}><Icon size={19} weight="bold" aria-hidden="true" />{t('grids.games.new')}</button>
+      <button {...createProps(props)} aria-describedby={props.needsAccount ? tagId : undefined} className={cx(button, props.locked ? locked : create, focusable, sinks)}><Icon size={19} weight="bold" aria-hidden="true" />{t('grids.games.new')}{props.needsAccount ? <AccountTag id={tagId} /> : null}</button>
       <Link to="/join" className={cx(button, join, focusable, sinks)}><Hash size={19} weight="bold" aria-hidden="true" />{t('grids.games.join')}</Link>
     </div>
   );

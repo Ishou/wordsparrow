@@ -393,6 +393,7 @@ ADR-0129  frontend/src/ui/home/**                        Home is the hub, no nav
 ADR-0129  frontend/src/ui/home/HomeSections.tsx           Four columns on a computer (§6): cards of a row as tall as each other, a short row stays on the left, order in the page = order on the screen
 ADR-0129  frontend/src/ui/home/TogetherSheet.tsx          The card to play together asks create or join before anything is created (Words)
 ADR-0129  frontend/src/ui/home/ModeCards.tsx              « Rejoins un ami » is a card on a computer only; a phone finds it in the sheet of « Joue à plusieurs » (Words)
+ADR-0129  frontend/src/ui/home/TogetherPage.tsx           The same for someone signed out, on a page: creating needs a free account, joining needs none (Words)
 ADR-0129  frontend/src/ui/home/HomeBackdrop.tsx           The sky is the background of the whole home page, down to the ground: no edge, slower than the content, moved by CSS only
 ADR-0129  frontend/src/ui/page/PageSky.tsx                 The sky behind every other page (§15): beside the column on a computer, beside the title on a phone, a bough only where there is room
 ADR-0129  frontend/src/ui/page/Bough.tsx                   The branch in flower beside the content, narrow or wide, or at the foot of a short page on a phone (§15): rises from the bottom left corner, nothing else added there; there with the first words, never after them

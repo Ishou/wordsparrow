@@ -98,12 +98,15 @@ interface HarnessOptions {
   readonly lobbyClient?: LobbyClient;
   readonly withMultiplayer?: boolean;
   readonly initialEntry?: string;
+  /** Who was signed in here last, when the server does not say who is there. */
+  readonly unanswered?: string;
   readonly service?: import('@/application/progress').ProgressSyncService;
 }
 
 function renderGrilles(opts: HarnessOptions = {}) {
   const repo = opts.repo ?? repoOf({ items: SUMMARIES, hasMore: false });
   const authClient = authClientOf(opts.capabilities ?? null);
+  if (opts.unanswered) vi.mocked(authClient.whoami).mockRejectedValue(new Error('offline'));
   const getSession = () => ({ sessionId: 'session-1' as SessionId, pseudonym: 'Renard 423' as Pseudonym });
   const withMultiplayer = opts.withMultiplayer ?? true;
   const lobbyClient =
@@ -147,7 +150,7 @@ function renderGrilles(opts: HarnessOptions = {}) {
     router,
     lobbyClient,
     ...render(
-      <AuthProvider authClient={authClient} getPseudonym={() => 'Renard 423'}>
+      <AuthProvider authClient={authClient} getPseudonym={() => 'Renard 423'} signInMemory={{ load: () => opts.unanswered, remember: () => {} }}>
         <RouterProvider router={router as never} />
       </AuthProvider>,
     ),
@@ -421,7 +424,9 @@ describe('/grilles — à plusieurs', () => {
       createLobby,
     } as unknown as LobbyClient;
     const { router } = renderGrilles({ lobbyClient, capabilities: [], initialEntry: '/grilles/multijoueur' });
-    fireEvent.click(await screen.findByRole('button', { name: 'Nouvelle partie' }));
+    const create = await screen.findByRole('button', { name: 'Nouvelle partie' });
+    expect(create).not.toHaveAccessibleDescription();
+    fireEvent.click(create);
     await waitFor(() => expect(router.state.location.pathname).toBe('/lobby/AAAA1111BBBB2222CCCC3333'));
     expect(createLobby).toHaveBeenCalledWith({ ownerSessionId: 'session-1', ownerPseudonym: 'Renard 423' });
   });
@@ -429,9 +434,17 @@ describe('/grilles — à plusieurs', () => {
   it('asks a guest to sign in before creating a game (ADR-0083)', async () => {
     const createLobby = vi.fn();
     renderGrilles({ lobbyClient: { listMyLobbies: () => Promise.resolve([]), createLobby } as unknown as LobbyClient, initialEntry: '/grilles/multijoueur' });
-    fireEvent.click(await screen.findByRole('button', { name: 'Nouvelle partie' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Nouvelle partie' })).toHaveAccessibleDescription('Compte gratuit'));
+    fireEvent.click(screen.getByRole('button', { name: 'Nouvelle partie' }));
     expect(await screen.findByText('Connecte-toi pour créer une partie')).toBeTruthy();
     expect(createLobby).not.toHaveBeenCalled();
+  });
+
+  it('does not tell a player of this device that they need an account while nobody says who is there', async () => {
+    const listMyLobbies = vi.fn().mockResolvedValue([]);
+    renderGrilles({ lobbyClient: { listMyLobbies } as unknown as LobbyClient, unanswered: 'Lapin 472', initialEntry: '/grilles/multijoueur' });
+    await waitFor(() => expect(listMyLobbies).toHaveBeenCalled());
+    expect(await screen.findByRole('button', { name: 'Nouvelle partie' })).not.toHaveAccessibleDescription();
   });
 
   it('leads to the join page', async () => {

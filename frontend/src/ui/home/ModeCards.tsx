@@ -57,22 +57,23 @@ function Face({ hue, icon: ModeIcon, title, weight = 'fill', locked }: FaceProps
 export interface ModeCardsProps {
   /** Absent when multiplayer is off: its card is not shown. */
   readonly onTogether?: () => void;
+  /** Nobody known to be signed in: the card leads to the page that says what needs an account and what does not. */
+  readonly guest: boolean;
   /** The player lacks the subscription: both pages it is kept for show what they bring instead. */
   readonly locked: boolean;
 }
 
-export function ModeCards({ onTogether, locked }: ModeCardsProps) {
+export function ModeCards({ onTogether, guest, locked }: ModeCardsProps) {
   const shape = cx(card, focusable, raised);
   const cls = cx(shape, everywhere);
+  const together = <Face hue="multi" icon={UsersThree} title={t('home.modes.multi')} />;
   return (
     <section className={wrap}>
       <div className={sectionHead}><h2 className={sectionTitle}>{t('home.modes.title')}</h2></div>
       <div className={list}>
         {onTogether ? (
           <>
-            <button type="button" data-early="new-game" className={cls} onClick={onTogether}>
-              <Face hue="multi" icon={UsersThree} title={t('home.modes.multi')} />
-            </button>
+            {guest ? <Link to="/a-plusieurs" className={cls}>{together}</Link> : <button type="button" data-early="new-game" className={cls} onClick={onTogether}>{together}</button>}
             <Link to="/join" className={cx(shape, onComputers)}><Face hue="multi" icon={Hash} weight="bold" title={t('home.together.join')} /></Link>
           </>
         ) : null}

@@ -134,7 +134,10 @@ show it, nor does a screen reader find it there: the sheet offers the same.
 
 The card to play together creates nothing by itself: it opens a sheet with « Crée
 une partie » and « Rejoins un ami ». A guest who comes to join a friend presses that
-card first, and would otherwise find themselves in a game of their own.
+card first, and would otherwise find themselves in a game of their own. Someone
+signed out goes to a page instead, `/a-plusieurs`, which says that creating needs a
+free account and that joining a friend needs none; once signed in they come back
+to it, and still press before a game is created.
 
 ### Controls that stay while a page scrolls
 

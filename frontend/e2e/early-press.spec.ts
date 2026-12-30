@@ -20,7 +20,7 @@ async function openBeforeApp(page: Page, path: string, answers: ReadonlyArray<An
 const appStarted = (page: Page) =>
   page.waitForFunction(() => Object.keys(document.getElementById('root')!).some((key) => key.startsWith('__reactContainer')));
 
-for (const [path, name] of [['/grilles/multijoueur', 'Nouvelle partie'], ['/', /Joue à plusieurs/], ['/', /Garde tes grilles/]] as const) {
+for (const [path, name] of [['/grilles/multijoueur', 'Nouvelle partie'], ['/', /Garde tes grilles/]] as const) {
   test(`« ${String(name)} » pressed before the app on ${path} opens what it offers a guest`, async ({ page }) => {
     const start = await openBeforeApp(page, path, GUEST);
     const control = page.getByRole('button', { name });

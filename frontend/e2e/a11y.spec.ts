@@ -46,6 +46,15 @@ for (const [ambience, theme] of [['apresMidi', 'light'], ['nuit', 'dark']] as co
       });
     }
 
+    for (const [who, answers] of [['a guest', GUEST], ['a player', signedIn()]] as const) {
+      test(`/a-plusieurs, as ${who}`, async ({ page }) => {
+        await answerWith(page, answers);
+        await openRoute(page, '/a-plusieurs');
+        await expect(page.getByRole('button', { name: 'Créer une partie' })).toBeVisible();
+        await runAxe(page, `${ambience} /a-plusieurs as ${who}`);
+      });
+    }
+
     test('/sur-mesure, as a subscriber', async ({ page }) => {
       await answerWith(page, signedIn({ capabilities: ['hint', 'grilles:generate'] }));
       await openRoute(page, '/sur-mesure');
