@@ -32,6 +32,7 @@ import com.bliss.survey.infrastructure.grid.GridWordResolverClient
 import com.bliss.survey.infrastructure.identity.CachedSessionVerifier
 import com.bliss.survey.infrastructure.identity.IdentityClient
 import com.bliss.survey.infrastructure.language.LinguaLanguageDetector
+import com.bliss.survey.infrastructure.nats.MaxDeliveriesDlqRepublisher
 import com.bliss.survey.infrastructure.nats.UserDeletedConsumer
 import com.bliss.survey.infrastructure.nats.UserRoleChangedConsumer
 import com.bliss.survey.infrastructure.persistence.PgActionLogRepository
@@ -181,6 +182,12 @@ fun main() {
     val consumerScope = CoroutineScope(SupervisorJob())
     val userDeletedConsumer = UserDeletedConsumer(natsConn, anonymise, consumerScope)
     userDeletedConsumer.start()
+    MaxDeliveriesDlqRepublisher(
+        connection = natsConn,
+        jetStreamManagement = natsConn.jetStreamManagement(),
+        streamName = UserDeletedConsumer.STREAM_NAME,
+        consumerNames = listOf(UserDeletedConsumer.DURABLE_NAME),
+    ).start()
     val userRoleChangedConsumer = UserRoleChangedConsumer(natsConn, recompute, consumerScope)
     userRoleChangedConsumer.start()
 
