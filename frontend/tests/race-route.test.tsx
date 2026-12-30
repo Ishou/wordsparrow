@@ -384,6 +384,22 @@ describe('a finished game whose host has left for good', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   });
 
+  it('no longer counts down for a shared game once it has been without a host', async () => {
+    const { send } = await openLobby({ ...together, ownerSessionId: 'lea' });
+    expect(screen.getByText(/dans \d+ s/)).toBeInTheDocument();
+    send(taken(null), taken('lea'));
+    send(taken(null));
+    send(taken('lea'));
+    expect(screen.queryByText(/dans \d+ s/)).toBeNull();
+    expect(screen.getByText('Lea va lancer la partie')).toBeInTheDocument();
+  });
+
+  it.each([['a race', racing(iWon, 'COMPLETED')], ['a shared game', together]])('is not offered to a guest who is still its host: %s', async (_what, lobby) => {
+    await openLobby({ ...lobby, ownerless: true });
+    expect(screen.queryByRole('button', { name: 'Reprendre la partie' })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Rejouer/ })).toBeInTheDocument();
+  });
+
   it('tells the others who took it over', async () => {
     const { send } = await openLobby({ ...waiting, ownerSessionId: 'lea', ownerless: true });
     send(taken('lea'));
@@ -416,6 +432,7 @@ describe('going home from the result of a race', () => {
     ['keeps the seat of the host', racing(finished, 'COMPLETED'), 0],
     ['keeps the seat of a guest who may play the next one', { ...racing(finished, 'COMPLETED'), ...byGuest }, 0],
     ['keeps the seat of who gave up, while there is a host', { ...racing(without(under)), ...byGuest }, 0],
+    ['keeps the seat of a guest who is still its host', { ...racing(finished, 'COMPLETED'), ownerless: true }, 0],
     ['gives back the seat of a finished race without a host', { ...racing(finished, 'COMPLETED'), ...byGuest, ownerless: true }, 1],
     ['is the way home of a shared game, which gives the seat back', { ...racing(under, 'COMPLETED'), mode: 'TOGETHER', game: { ...racing(under).game, race: undefined, completedAt: inMs(0) } }, 1],
   ])('%s', async (_what, lobby, left) => {
@@ -546,5 +563,19 @@ describe('the ways out of a race', () => {
     unmount();
     await openLobby(racing(race(under.standings[0]!, lea)));
     expect(screen.queryByText('Lea a abandonné')).toBeNull();
+  });
+});
+
+describe('a seat the server refuses', () => {
+  const error = (type: string) => ({ type: 'error', errorType: `https://bliss.example/errors/${type}`, title: 'Refus' }) as unknown as GameEvent;
+
+  it.each([
+    ['lobby-full', 'to a newcomer', { ...waiting, players: [waiting.players[1]!], ownerSessionId: 'lea' }, 'La partie est complète'],
+    ['lobby-full', 'to who had one', waiting, 'La partie a continué sans toi'],
+    ['wrong-code', 'to who had one', waiting, 'La partie a continué sans toi'],
+  ])('%s, %s: the page that says so takes the focus', async (type, _whom, lobby, title) => {
+    const { send } = await openLobby(lobby);
+    send(error(type));
+    expect(screen.getByRole('heading', { level: 1, name: title })).toHaveFocus();
   });
 });
