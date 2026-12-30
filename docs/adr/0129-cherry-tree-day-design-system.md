@@ -128,6 +128,10 @@ bears the same name; « sur mesure » only describes a grid already made.
 The three are equals: on a phone they are three tiles in a row, and turn into
 three rows when the text is large for the width, never two and one.
 
+A computer has room for a fourth, « Rejoins un ami », right after « Joue à
+plusieurs »: it leads straight to the page that asks for the code. A phone does not
+show it, nor does a screen reader find it there: the sheet offers the same.
+
 The card to play together creates nothing by itself: it opens a sheet with « Crée
 une partie » and « Rejoins un ami ». A guest who comes to join a friend presses that
 card first, and would otherwise find themselves in a game of their own.

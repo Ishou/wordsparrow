@@ -176,7 +176,7 @@ for (const width of [320, 390]) test(`the three ways to play are equals at ${wid
   await answerWith(page, signedIn());
   await page.goto('/');
   await settled(page);
-  const cards = page.locator('section', { has: page.getByRole('heading', { name: 'Jouer autrement' }) }).last().locator('a, button');
+  const cards = page.locator('section', { has: page.getByRole('heading', { name: 'Jouer autrement' }) }).last().locator('a:visible, button:visible');
   await expect(cards).toHaveCount(3);
   const shapes = await cards.evaluateAll((all) => all.map((card) => { const box = card.getBoundingClientRect(); return [box.top, box.width, box.height, card.children[1]!.getBoundingClientRect().height].map(Math.round).join(' '); }));
   expect(new Set(shapes).size).toBe(1);
