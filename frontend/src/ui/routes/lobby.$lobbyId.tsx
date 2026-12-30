@@ -59,28 +59,38 @@ function V2LobbyIntrouvable() {
 
 const IDENTITY_LIMIT_MS = 1_500;
 
-// ADR-0018 §5 accepted gap: a rejoin denied after the server's 30s grace freed the seat lands here.
-function V2LobbyEvicted() {
-  const navigate = useNavigate();
-  const forget = useForgottenGame();
-  useEffect(forget, [forget]);
+/** Why a return was refused: a player signed out meanwhile, their account perhaps deleted, comes back as nobody, which the server refuses the same way. */
+function useRefusedReturn(refused: boolean) {
   const auth = useOptionalAuth();
-  // Signed out meanwhile, their account perhaps deleted: a player comes back as nobody, which the server refuses the same way.
-  const [wasSignedIn] = useState(auth?.state.status === 'authed');
-  const [asked, setAsked] = useState<'waiting' | 'answered' | 'late'>('waiting');
+  const [asked, setAsked] = useState<'no' | 'guest' | 'waiting' | 'answered' | 'late'>('no');
+  if (refused && asked === 'no') setAsked(auth?.state.status === 'authed' ? 'waiting' : 'guest');
   const refresh = auth?.refresh;
   useEffect(() => {
-    if (!wasSignedIn || !refresh) return;
+    if (asked !== 'waiting' || !refresh) return;
     const settle = (how: 'answered' | 'late') => setAsked((now) => (now === 'waiting' ? how : now));
     const limit = setTimeout(() => settle('late'), IDENTITY_LIMIT_MS);
     void refresh({ preserveStateOnFailure: true }).finally(() => settle('answered'));
     return () => clearTimeout(limit);
-  }, [wasSignedIn, refresh]);
+  }, [asked, refresh]);
   // An answer that comes late changes nothing: a screen reader has begun to read.
-  const signedOut = asked === 'answered' && auth?.state.status === 'anon';
+  return { asking: asked === 'waiting', wasSignedIn: asked !== 'guest', signedOut: asked === 'answered' && auth?.state.status === 'anon' };
+}
+
+// ADR-0018 §5 accepted gap: a rejoin denied after the server's 30s grace freed the seat lands here.
+function V2LobbyEvicted({ asking, wasSignedIn, signedOut }: ReturnType<typeof useRefusedReturn>) {
+  const navigate = useNavigate();
+  const forget = useForgottenGame();
+  useEffect(forget, [forget]);
   const cut = t('route.lobby.evicted.body');
-  const text = signedOut ? t('route.lobby.evicted.signedOut') : wasSignedIn && asked === 'waiting' ? '' : cut;
+  const text = signedOut ? t('route.lobby.evicted.signedOut') : asking ? '' : cut;
   return <NoticePage interrupts title={t('route.lobby.evicted.title')} text={text} longest={wasSignedIn ? cut : undefined} action={{ label: t('route.lobby.evicted.cta'), onClick: () => void navigate({ to: '/' }) }} />;
+}
+
+function V2LobbyRemoved() {
+  const navigate = useNavigate();
+  const forget = useForgottenGame();
+  useEffect(forget, [forget]);
+  return <NoticePage interrupts title={t('route.lobby.removed.title')} action={{ label: t('route.lobby.removed.cta'), onClick: () => void navigate({ to: '/' }) }} other={{ label: t('route.lobby.removed.code'), onClick: () => void navigate({ to: '/join' }) }} />;
 }
 
 function V2LobbyFull() {
@@ -127,6 +137,9 @@ function V2LobbyPage() {
     [showToast, forget, navigate],
   );
 
+  const refresh = auth?.refresh;
+  const refreshIdentity = useCallback(() => void refresh?.({ preserveStateOnFailure: true }), [refresh]);
+
   // Loader succeeded — restore the full auto-retry budget for the next incident.
   useEffect(() => {
     lobbyLoaderRetryPolicy.reset();
@@ -150,6 +163,7 @@ function V2LobbyPage() {
     lobbyGone,
     evicted,
     full,
+    removed,
     isStarting,
     isRotating,
     sessionId,
@@ -170,6 +184,7 @@ function V2LobbyPage() {
     dismissToast,
     announce,
     onJoinDenied,
+    refreshIdentity,
     atResultsOf: gridLeft?.atResults ? gridLeft.startedAt : null,
   });
 
@@ -205,7 +220,7 @@ function V2LobbyPage() {
   const canStart = mayStartRace(rosterPlayers, game?.race, peers);
 
   // The home lists a game once it has started.
-  const guestPlays = auth?.state.status === 'anon' && joinConfirmed && !evicted && lobby.state !== 'WAITING';
+  const guestPlays = auth?.state.status === 'anon' && joinConfirmed && !evicted && !removed && lobby.state !== 'WAITING';
   useEffect(() => {
     if (guestPlays && homeMemory) rememberSharedGame(homeMemory);
   }, [guestPlays, homeMemory]);
@@ -213,7 +228,7 @@ function V2LobbyPage() {
   // Coop win cue on the live IN_PROGRESS→COMPLETED transition (the screen unmounts into Résultats).
   useCoopWinCue(inRace && standingOf(game?.race, currentPlayerId)?.rank == null ? 'IN_PROGRESS' : state, ctx.soundPlayer);
 
-  const kept = useKeptGame({ lobbyClient, homeMemory, lobbyId: lobbyId as LobbyId, lobby, players: rosterPlayers, currentPlayerId, isHost, seated: joinConfirmed && !evicted && !full && !lobbyGone, subscribe: actions.subscribeToRemoteCellUpdates });
+  const kept = useKeptGame({ lobbyClient, homeMemory, lobbyId: lobbyId as LobbyId, lobby, players: rosterPlayers, currentPlayerId, isHost, seated: joinConfirmed && !evicted && !full && !removed && !lobbyGone, subscribe: actions.subscribeToRemoteCellUpdates });
 
   const countLetter = useGroupGridAnalytics({ analytics: ctx.analytics, lobby: { ...lobby, state }, durationMs: view.durationMs, sessionId, playerId: currentPlayerId });
   const { cellUpdate } = actions;
@@ -233,6 +248,11 @@ function V2LobbyPage() {
     if (homeMemory) forgetGame(homeMemory, lobbyId);
     void navigate({ to: '/' });
   }, [actions, keepLeft, homeMemory, lobbyId, navigate]);
+
+  const refusal = useRefusedReturn(evicted);
+  // Once a game has started, no absence frees a seat: only the host does, or an account signed out.
+  const started = lobby.state !== 'WAITING';
+  const gone = removed || (evicted && started && !refusal.asking && !refusal.signedOut);
 
   // Going home costs nothing: a race is left for good only when nothing is left in it for this player, neither a grid nor a host to start the next one.
   const nothingLeft = state === 'COMPLETED' && lobby.ownerless === true && !isHost;
@@ -290,8 +310,13 @@ function V2LobbyPage() {
     return <V2LobbyIntrouvable />;
   }
 
-  if (evicted) {
-    return <V2LobbyEvicted />;
+  if (gone) {
+    return <V2LobbyRemoved />;
+  }
+
+  // During a game the grid stays until the reason is known: the page depends on it.
+  if (evicted && !(started && refusal.asking)) {
+    return <V2LobbyEvicted {...refusal} />;
   }
 
   if (full) {

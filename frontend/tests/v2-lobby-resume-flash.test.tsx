@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { RouterProvider, createMemoryHistory, createRoute, createRouter } from '@tanstack/react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PuzzleRepository, PuzzleSolver } from '@/application';
@@ -92,6 +92,7 @@ const stubAuthClient: AuthClient = {
 };
 
 const subscribers = new Set<(e: GameEvent) => void>();
+const dropped = new Set<() => void>();
 function makeStubGameClient(): GameClient {
   return {
     connect: () => Promise.resolve(),
@@ -109,7 +110,7 @@ function makeStubGameClient(): GameClient {
     giveUp: () => {},
     disconnect: () => {},
     subscribe: (h) => { subscribers.add(h); return () => { subscribers.delete(h); }; },
-    subscribeDrops: () => () => {},
+    subscribeDrops: (h) => { dropped.add(h); return () => { dropped.delete(h); }; },
     subscribeConnectionState: (h: (s: ConnectionState) => void) => {
       h('connected');
       return () => {};
@@ -317,41 +318,77 @@ describe('v2 /lobby/$lobbyId — a seat lost', () => {
   const CUT = /^Ta connexion est restée coupée trop longtemps/;
   const SIGNED_OUT = 'Tu n’es plus connecté au compte qui tenait ta place. Demande un nouveau code pour revenir.';
 
-  it.each([
-    ['still signed in', signedIn, () => Promise.resolve(signedIn), CUT],
-    ['signed out meanwhile', signedIn, () => Promise.resolve(null), SIGNED_OUT],
-    ['who cannot be asked for', signedIn, () => Promise.reject(new Error('offline')), CUT],
-    ['who never signed in', null, () => Promise.resolve(null), CUT],
-  ] as const)('gives its reason to a player %s', async (_who, before, after, words) => {
-    const whoami = vi.fn<AuthClient['whoami']>().mockResolvedValueOnce(before).mockImplementation(after);
+  const GONE = 'Tu n’es plus dans cette partie';
+  const refuse = () => act(() => { for (const tell of [...subscribers]) tell({ type: 'error', errorType: 'https://bliss.example/errors/wrong-code', title: 'Refus' }); });
+  const enter = async (lobby: Lobby, before: typeof signedIn | null, whoami: AuthClient['whoami']) => {
     const authClient: AuthClient = { ...stubAuthClient, whoami };
-    const seat = { ...inProgressLobby.players[0]!, playerId: (before?.userId ?? sessionId) as PlayerId };
-    const { router } = makeRouter(async () => ({ ...inProgressLobby, players: [seat] }), authClient, localStorageHome);
+    const seat = { ...lobby.players[0]!, playerId: (before?.userId ?? sessionId) as PlayerId };
+    const { router, lobbyClient } = makeRouter(async () => ({ ...lobby, players: [seat] }), authClient, localStorageHome);
     renderRouter(router, authClient);
     await act(async () => { await goLobby(router); });
-    await screen.findByRole('button', { name: 'Options de la grille' });
-    act(() => { for (const tell of [...subscribers]) tell({ type: 'error', errorType: 'https://bliss.example/errors/wrong-code', title: 'Refus' }); });
-    await waitFor(() => expect(whoami).toHaveBeenCalledTimes(before ? 2 : 1));
-    await act(async () => { await Promise.resolve(); });
-    expect(await screen.findByText(words, { ignore: '[aria-hidden]' })).toBeTruthy();
-    if (before) expect(localStorageHome.load()?.games?.count ?? 0).toBe(0);
+    if (lobby.state === 'WAITING') await screen.findByText(SALON_MARKER);
+    else await screen.findByRole('button', { name: 'Options de la grille' });
+    return lobbyClient;
+  };
+
+  it.each([
+    ['still signed in', signedIn, () => Promise.resolve(signedIn), CUT, GONE],
+    ['signed out meanwhile', signedIn, () => Promise.resolve(null), SIGNED_OUT, SIGNED_OUT],
+    ['who cannot be asked for', signedIn, () => Promise.reject(new Error('offline')), CUT, GONE],
+    ['who never signed in', null, () => Promise.resolve(null), CUT, GONE],
+  ] as const)('gives its reason to a player %s', async (_who, before, after, inSalon, inGame) => {
+    for (const [lobby, words] of [[waitingLobby, inSalon], [inProgressLobby, inGame]] as const) {
+      const whoami = vi.fn<AuthClient['whoami']>().mockResolvedValueOnce(before).mockImplementation(after);
+      await enter(lobby, before, whoami);
+      refuse();
+      await waitFor(() => expect(whoami).toHaveBeenCalledTimes(before ? 2 : 1));
+      expect(await screen.findByText(words, { ignore: '[aria-hidden]' })).toBeTruthy();
+      cleanup();
+    }
+  });
+
+  it.each([
+    ['at once, for an account', true, signedIn],
+    ['at once, for a guest', true, null],
+    ['on their return, for an account', false, signedIn],
+    ['on their return, for a guest', false, null],
+  ] as const)('takes the game of a player told %s off all the home keeps', async (_when, atOnce, before) => {
+    const player = before?.userId ?? sessionId;
+    const kept = (id: string) => ({ id: id as LobbyId, state: 'IN_PROGRESS' as const, playerCount: 1, lastActivityAt: '2026-06-28T15:30:00Z', progress: { solvedCells: 0, totalCells: 1 } });
+    localStorageHome.remember({ games: { count: 2, last: { player, since: 1, list: [kept('other'), kept(lobbyId)] } } });
+    const lobbyClient = await enter(inProgressLobby, before, () => Promise.resolve(before));
+    keepGames(lobbyClient, { player, list: [kept('other'), kept(lobbyId)] as LobbySummary[] });
+    if (atOnce) {
+      act(() => { for (const tell of [...subscribers]) tell({ type: 'seatGone' }); });
+      refuse();
+      act(() => { for (const tell of [...dropped]) tell(); });
+    }
+    refuse();
+    expect(await screen.findByRole('heading', { name: GONE })).toHaveFocus();
+    act(() => { for (const tell of [...subscribers]) tell({ type: 'cellUpdated', sessionId, row: 0, column: 0, letter: 'A', writtenAt: '2026-06-28T16:00:00Z' } as GameEvent); });
+    const { count, last } = localStorageHome.load()!.games!;
+    expect([count, last!.list.map(({ id }) => id)]).toEqual([1, ['other']]);
+    expect(lastGames(lobbyClient)!.list.map(({ id }) => id)).toEqual(['other']);
+  });
+
+  it('expects no game any more at the home of a guest who lost the only one', async () => {
+    await enter(inProgressLobby, null, () => Promise.resolve(null));
+    await waitFor(() => expect(localStorageHome.load()?.games?.count).toBe(1));
+    refuse();
+    expect(await screen.findByRole('heading', { name: GONE })).toHaveFocus();
+    expect(localStorageHome.load()?.games?.count).toBe(0);
   });
 
   it.each([
     ['holds its reason until the answer', 0, SIGNED_OUT],
     ['gives the old reason for good when the answer is too late', 1_600, CUT],
-  ])('%s', async (_what, lateMs, words) => {
+  ])('in the waiting room, %s', async (_what, lateMs, words) => {
     let answer!: (nobody: null) => void;
     const whoami = vi.fn<AuthClient['whoami']>().mockResolvedValueOnce(signedIn).mockReturnValue(new Promise((resolve) => { answer = resolve; }));
-    const authClient: AuthClient = { ...stubAuthClient, whoami };
-    const seat = { ...inProgressLobby.players[0]!, playerId: signedIn.userId as PlayerId };
-    const { router } = makeRouter(async () => ({ ...inProgressLobby, players: [seat] }), authClient, localStorageHome);
-    renderRouter(router, authClient);
-    await act(async () => { await goLobby(router); });
-    await screen.findByRole('button', { name: 'Options de la grille' });
+    await enter(waitingLobby, signedIn, whoami);
     vi.useFakeTimers();
     try {
-      act(() => { for (const tell of [...subscribers]) tell({ type: 'error', errorType: 'https://bliss.example/errors/wrong-code', title: 'Refus' }); });
+      refuse();
       const title = screen.getByRole('heading', { name: 'La partie a continué sans toi' });
       const said = { ignore: '[aria-hidden]' };
       const region = title.parentElement!.querySelector('[role="status"]')!;
@@ -364,6 +401,19 @@ describe('v2 /lobby/$lobbyId — a seat lost', () => {
       await act(async () => { answer(null); await Promise.resolve(); });
       expect(region).toContainElement(screen.getByText(words, said));
       expect(title).toHaveFocus();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('during a game, keeps the grid until the reason is known, but not for long', async () => {
+    const whoami = vi.fn<AuthClient['whoami']>().mockResolvedValueOnce(signedIn).mockReturnValue(new Promise(() => {}));
+    await enter(inProgressLobby, signedIn, whoami);
+    vi.useFakeTimers();
+    try {
+      refuse();
+      act(() => { vi.advanceTimersByTime(1_400); });
+      expect(screen.getByRole('button', { name: 'Options de la grille' })).toBeInTheDocument();
+      act(() => { vi.advanceTimersByTime(200); });
+      expect(screen.getByRole('heading', { name: GONE })).toHaveFocus();
     } finally { vi.useRealTimers(); }
   });
 });

@@ -212,21 +212,21 @@ test('a lobby deleted mid-game surfaces the honest « Partie introuvable » scre
   expect(page.url()).toBe(lobbyUrl);
 });
 
-test('evicted while offline (reconnect-grace elapsed) lands on the honest "la partie a continue sans toi" screen', async ({ page }) => {
+test('a seat lost while offline, during a game, is told without a word on the connection', async ({ page }) => {
   await startMultiplayerGame(page);
   const lobbyUrl = page.url();
   const lobbyId = lobbyIdFromUrl(page);
   const sessionId = await page.evaluate(() => window.localStorage.getItem('bliss.session.id'));
   expect(sessionId).toBeTruthy();
 
-  // ADR-0018 §5: the server freed the seat during the outage; the codeless rejoin is denied (wrong-code). A guest of the lobby, because its owner is always let back in.
+  // The host removed this player during the outage (ADR-0029); the codeless rejoin is denied (wrong-code). A guest of the lobby, because its owner is always let back in.
   await page.evaluate((args) => {
     window.__gameWsTest__.giveOwnershipToBot(args.lobbyId);
     window.__gameWsTest__.evict(args.lobbyId, args.sessionId);
     window.__gameWsTest__.dropAll();
   }, { lobbyId, sessionId: sessionId! });
 
-  await expect(page.getByText('La partie a continué sans toi')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('Tu n’es plus dans cette partie')).toBeVisible({ timeout: 10_000 });
   // Honest in-place screen: no bounce to Accueil, no wrong-code toast, no reconnexion toast left behind.
   expect(page.url()).toBe(lobbyUrl);
   await expect(lostNotice(page)).toHaveCount(0);

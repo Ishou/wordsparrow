@@ -179,6 +179,18 @@ describe('ReconnectingGameClient', () => {
     expect(states).toEqual(['disconnected', 'connecting', 'connected']);
   });
 
+  it('comes back without the code it had once the server says the seat is gone', async () => {
+    const fake = makeFakeInnerClient();
+    const client = createReconnectingGameClient({ inner: fake.inner, jitterRatio: 0 });
+    const p = client.connect({ ...connectArgs, code: 'A2B3C4' });
+    fake.resolveOpen();
+    await p;
+    fake.dispatchEvent({ type: 'seatGone' });
+    fake.drop();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fake.connectCalls.map(({ code }) => code)).toEqual(['A2B3C4', undefined]);
+  });
+
   it('surfaces "reconnecting" and enters backoff only after the silent instant retry fails', async () => {
     const fake = makeFakeInnerClient();
     const client = createReconnectingGameClient({

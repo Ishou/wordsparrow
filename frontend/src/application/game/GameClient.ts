@@ -272,6 +272,11 @@ export interface RaceStateEvent {
   readonly race: Race;
 }
 
+// This player no longer holds a seat in the game (ADR-0029); no reason is given.
+export interface SeatGoneEvent {
+  readonly type: 'seatGone';
+}
+
 // RFC 7807-shaped error frame. The wire field is `errorType` (not `type`)
 // so it does not collide with the discriminator.
 export interface GameErrorEvent {
@@ -299,4 +304,5 @@ export type GameEvent =
   | WordRejectedEvent
   | GameSolvedEvent
   | RaceStateEvent
+  | SeatGoneEvent
   | GameErrorEvent;

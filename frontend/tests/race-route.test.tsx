@@ -32,13 +32,14 @@ const raceState = (now: ReturnType<typeof race>) => ({ type: 'raceState', race: 
 let wins = 0;
 let sent: unknown[][] = [];
 let tracked: string[] = [];
+let drop = () => {};
 let connection: (state: string) => void = () => {};
 
 async function openLobby(lobby: unknown) {
   const handlers = new Set<(e: GameEvent) => void>();
   const gameClient = new Proxy({}, {
     get: (_, name) => {
-      if (name === 'subscribeDrops') return () => () => {};
+      if (name === 'subscribeDrops') return (h: () => void) => { drop = () => act(h); return () => {}; };
       if (name === 'subscribe') return (h: (e: GameEvent) => void) => { handlers.add(h); return () => handlers.delete(h); };
       if (name === 'subscribeConnectionState') return (h: (s: string) => void) => { connection = (now) => act(() => h(now)); h('connected'); return () => {}; };
       return name === 'connect' ? () => Promise.resolve() : (...args: unknown[]) => { sent.push([name, ...args]); };
@@ -608,5 +609,17 @@ describe('a seat the server refuses', () => {
     const { send } = await openLobby(lobby);
     send(error(type));
     expect(screen.getByRole('heading', { level: 1, name: title })).toHaveFocus();
+  });
+
+  it('gone on both sides of the return: says so without a reason, and takes the focus', async () => {
+    const { send } = await openLobby(racing(under));
+    const gone = { type: 'seatGone' } as GameEvent;
+    send(gone, error('wrong-code'));
+    drop();
+    expect(cells()).toHaveLength(3);
+    send(error('wrong-code'));
+    expect(screen.getByRole('heading', { level: 1, name: 'Tu n’es plus dans cette partie' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Accueil' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'J’ai un code' })).toBeInTheDocument();
   });
 });
