@@ -10,6 +10,7 @@ import com.bliss.game.api.RaceSamples.alice
 import com.bliss.game.api.RaceSamples.at
 import com.bliss.game.api.RaceSamples.bob
 import com.bliss.game.api.RaceSamples.carol
+import com.bliss.game.api.RaceSamples.finishes
 import com.bliss.game.api.RaceSamples.lobbyId
 import com.bliss.game.api.RaceSamples.puzzleId
 import com.bliss.game.api.RaceSamples.word
@@ -226,6 +227,22 @@ class LiveRacesTest {
                     .getValue("percent")
                     .jsonPrimitive.content,
             ).isEqualTo("100")
+        }
+
+    @Test
+    fun `a finish found by the former server is shown by the new one`() =
+        racing {
+            change { it.writes(bob) }
+            check = {
+                change { it.finishes(bob) }
+                true
+            }
+            val socket = connect(bob)
+
+            live.arrived(bob.racer())
+            test.advanceTimeBy(1)
+
+            assertThat(socket.received().types()).containsExactly("raceState", "lobbyState")
         }
 
     @Test

@@ -677,6 +677,11 @@ class UpdateCellUseCase(
         turn: LobbyTurn = LobbyTurn.Immediate,
     ): UseCaseOutcome<Lobby> {
         val lobby = repo.findById(lobbyId) ?: return failure(UseCaseError.LobbyNotFound)
+        if (lobby.mode != LobbyMode.RACE &&
+            lobby.state == LobbyLifecycleState.COMPLETED
+        ) {
+            return success(lobby, listOf(LobbyEvent.AlreadySettled))
+        }
         val session = lobby.game?.takeIf { lobby.mode != LobbyMode.RACE && lobby.state == LobbyLifecycleState.IN_PROGRESS }
         val last = session?.entries?.values?.maxByOrNull { it.writtenAt } ?: return success(lobby, emptyList())
         val letters = session.entries.mapValues { it.value.letter }
@@ -718,12 +723,14 @@ class UpdateCellUseCase(
     ): UseCaseOutcome<Lobby> {
         if (correct.isEmpty()) return success(checked, events)
         var actualLocks = emptyMap<Position, PlayerId>()
+        var settled = false
         var solved: LobbyEvent.GameSolved? = null
         repo.mutate(checked.id) { lobby ->
             val s = lobby.game?.takeIf { it.puzzle.id == checked.game?.puzzle?.id } ?: return@mutate lobby
             // First-writer-wins (ADR-0086): re-filter against the live lock map so a
             // position a crossing word locked between step 1 and here keeps its owner.
             actualLocks = finders.filterKeys { it !in s.lockedPositions && s.entries[it]?.letter == correct[it] }
+            settled = s.lockedPositions.keys.containsAll(correct.keys)
             if (actualLocks.isEmpty()) return@mutate lobby
             val locked = s.copy(lockedPositions = s.lockedPositions + actualLocks)
             val activeAt = maxOf(lobby.lastActivityAt, stamp)
@@ -735,7 +742,7 @@ class UpdateCellUseCase(
                 lobby.copy(game = locked, lastActivityAt = activeAt)
             }
         }
-        if (actualLocks.isEmpty()) return success(checked, events)
+        if (actualLocks.isEmpty()) return success(checked, events + listOfNotNull(LobbyEvent.AlreadySettled.takeIf { settled }))
         val lockedWords =
             actualLocks.entries.groupBy({ it.value }, { it.key }).map { (finder, cells) ->
                 LobbyEvent.WordLocked(cells.toSet(), finder, stamp)

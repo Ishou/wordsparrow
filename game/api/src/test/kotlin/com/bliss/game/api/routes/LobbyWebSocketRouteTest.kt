@@ -38,6 +38,7 @@ import com.bliss.game.application.usecases.StartGameUseCase
 import com.bliss.game.application.usecases.UpdateCellUseCase
 import com.bliss.game.application.usecases.UseCaseOutcome
 import com.bliss.game.domain.BlockCell
+import com.bliss.game.domain.CellEntry
 import com.bliss.game.domain.GameClue
 import com.bliss.game.domain.GameClueDirection
 import com.bliss.game.domain.GamePuzzle
@@ -74,6 +75,7 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.jupiter.api.Test
@@ -1422,6 +1424,71 @@ class LobbyWebSocketRouteTest {
             ).isEqualTo(1)
         }
 
+    @Test
+    fun `whoever comes over late from the former server shows the others what was written there meanwhile`() =
+        runWith(reconnectGrace = 5.seconds) { harness ->
+            val lobbyId = harness.seedLobby()
+            val code = harness.codeFor(lobbyId)
+            harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
+                val alices = this
+                sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
+                harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
+                    sendText("""{"type":"joinLobby","sessionId":"$sessionB","pseudonym":"$pseudoB","code":"$code"}""")
+                    alices.drainUntil("playerJoined")
+                }
+                harness.startGame(lobbyId)
+                harness.typeLetter(lobbyId, SessionId(sessionB), Position(0, 3), Letter('Z'))
+                harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
+                    sendText("""{"type":"joinLobby","sessionId":"$sessionB","pseudonym":"$pseudoB"}""")
+                    withTimeout(5_000) { while (!alices.receiveText().let { "lobbyState" in it && "\"letter\":\"Z\"" in it }) Unit }
+                }
+            }
+        }
+
+    @Test
+    fun `the end found by the former server is shown by the new one`() {
+        var former: suspend () -> Unit = {}
+        runWith(puzzle = SamplePuzzles.solvable(), wordIsRight = { runBlocking { former() }.let { true } }) { harness ->
+            val lobbyId = harness.seedLobby()
+            harness.startGame(lobbyId)
+            harness.store(lobbyId, locked = false)
+            former = { harness.store(lobbyId, locked = true) }
+            harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
+                sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
+                withTimeout(5_000) { while ("\"state\":\"COMPLETED\"" !in receiveText()) Unit }
+            }
+        }
+    }
+
+    @Test
+    fun `a letter sent again for a word the former server has found shows that word`() =
+        runWith(puzzle = SamplePuzzles.solvable()) { harness ->
+            val lobbyId = harness.seedLobby()
+            harness.startGame(lobbyId)
+            harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
+                sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
+                repeat(2) { drainUntil("lobbyState") }
+                harness.store(lobbyId, locked = true, state = LobbyLifecycleState.IN_PROGRESS)
+                sendText("""{"type":"cellUpdate","row":0,"column":4,"letter":"A"}""")
+                drainUntil("lobbyState")
+            }
+        }
+
+    @Test
+    fun `a letter refused because the former server ended the game shows that end`() =
+        runWith(puzzle = SamplePuzzles.solvable()) { harness ->
+            val lobbyId = harness.seedLobby()
+            harness.startGame(lobbyId)
+            harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
+                sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
+                repeat(2) { drainUntil("lobbyState") }
+                harness.store(lobbyId, locked = true)
+                sendText("""{"type":"cellUpdate","row":0,"column":4,"letter":"A"}""")
+                drainUntil("error")
+                withTimeout(5_000) { while ("\"state\":\"COMPLETED\"" !in receiveText()) Unit }
+            }
+        }
+
     // ---------- words left unchecked ----------
 
     @Test
@@ -1572,6 +1639,26 @@ class LobbyWebSocketRouteTest {
         suspend fun startGame(lobbyId: LobbyId) {
             val out = startGameUseCase(lobbyId, SessionId("0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b"))
             check(out is UseCaseOutcome.Success) { "startGame failed: $out" }
+        }
+
+        /** Stores the full grid of [SamplePuzzles.solvable] and tells nobody, as another server would. */
+        suspend fun store(
+            lobbyId: LobbyId,
+            locked: Boolean,
+            state: LobbyLifecycleState = if (locked) LobbyLifecycleState.COMPLETED else LobbyLifecycleState.IN_PROGRESS,
+        ) {
+            repo.mutate(lobbyId) { lobby ->
+                val now = Instant.now()
+                val player = lobby.players.values.first()
+                val word = mapOf(Position(0, 3) to Letter('P'), Position(0, 4) to Letter('A'))
+                val game =
+                    lobby.game!!.copy(
+                        entries = word.mapValues { CellEntry(player.sessionId, it.value, now) },
+                        lockedPositions = if (locked) word.mapValues { player.playerId } else emptyMap(),
+                        completedAt = now.takeIf { state == LobbyLifecycleState.COMPLETED },
+                    )
+                lobby.copy(state = state, game = game, lastActivityAt = now)
+            }
         }
 
         suspend fun typeLetter(

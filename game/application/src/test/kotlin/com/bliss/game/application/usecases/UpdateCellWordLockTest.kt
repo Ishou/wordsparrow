@@ -444,7 +444,7 @@ class UpdateCellWordLockTest {
             )
             assertThat(out.events.last()).isInstanceOf(LobbyEvent.GameSolved::class)
             assertThat(out.value.game?.completedAt).isEqualTo(last)
-            assertThat(h.recheck(lobby.id).requireSuccess().events).isEmpty()
+            assertThat(h.recheck(lobby.id).requireSuccess().events).containsExactly(LobbyEvent.AlreadySettled)
         }
 
     @Test
