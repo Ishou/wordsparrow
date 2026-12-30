@@ -28,6 +28,7 @@ const tile = css({ display: 'flex', alignItems: 'center', justifyContent: 'cente
 const written = css({ bg: 'ws.surfaceSoft', color: 'ws.text', '@media (forced-colors: active)': { outline: '1px solid CanvasText', outlineOffset: '-1px' } });
 const underCursor = css({ bg: 'ws.action', color: 'ws.onAction', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'Highlight', color: 'HighlightText' } });
 const confirmed = css({ bg: 'ws.cellSolved', color: 'ws.khaki', _dark: { color: 'ws.text' }, '&[data-current]': { outline: '2px solid token(colors.ws.action)', outlineOffset: '-2px' } });
+const ofSolution = css({ bg: 'ws.markerSoft', color: 'ws.onMarkerSoft', borderColor: 'ws.onMarkerSoft', boxShadow: 'inset 0 -3px token(colors.ws.onMarkerSoft)', '&[data-current]': { outline: '2px solid token(colors.ws.action)', outlineOffset: '-2px' } });
 const found = css({ bg: 'var(--player-color)', color: 'ws.onSeat', '&[data-current]': { outline: '2px solid token(colors.ws.seatRing)', outlineOffset: '-2px' } });
 
 const unseen = css({ srOnly: true });
@@ -56,6 +57,8 @@ export interface ClueCardProps {
   readonly letters: ReadonlyArray<string>;
   /** The letters already confirmed, which nothing changes any more. */
   readonly locked: ReadonlyArray<boolean>;
+  /** The letters shown by the solution, which the player did not find. */
+  readonly given?: ReadonlyArray<boolean>;
   /** Seat of the player who found each letter of a shared game. */
   readonly seats: ReadonlyArray<number | undefined>;
   /** Who found the word of a shared game, and their seat when they found all of it. */
@@ -70,7 +73,7 @@ export interface ClueCardProps {
 }
 
 /** The clue being answered, and the way to the ones around it. */
-export function ClueCard({ clue, letters, locked, seats, foundBy, author, current, onLetter, onPrev, onNext }: ClueCardProps) {
+export function ClueCard({ clue, letters, locked, given = [], seats, foundBy, author, current, onLetter, onPrev, onNext }: ClueCardProps) {
   const isDesktop = useIsDesktop();
   const textRef = useRef<HTMLParagraphElement>(null);
   const tilesRef = useRef<HTMLDivElement>(null);
@@ -102,7 +105,7 @@ export function ClueCard({ clue, letters, locked, seats, foundBy, author, curren
     <div ref={tilesRef} className={cx(tiles, !isDesktop && letters.length > MANY && manyTiles)} aria-hidden="true">
       {clue.cells.map(({ row, col }, i) => {
         const seat = locked[i] ? seats[i] : undefined;
-        const look = seat !== undefined ? found : locked[i] ? confirmed : i === current ? underCursor : written;
+        const look = seat !== undefined ? found : given[i] ? ofSolution : locked[i] ? confirmed : i === current ? underCursor : written;
         return (
           <button key={`${row},${col}`} type="button" tabIndex={-1} className={cx(veil, tile, look)} style={seat !== undefined ? seatColorVars(seat) : undefined} data-current={i === current || undefined} disabled={locked[i]} onMouseDown={(event) => event.preventDefault()} onClick={() => onLetter(i)}>
             {letters[i]}

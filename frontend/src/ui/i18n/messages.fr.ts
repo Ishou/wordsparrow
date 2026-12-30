@@ -238,6 +238,7 @@ export const fr = {
   'footer.contact': 'Contact',
   'grid.aria.label': 'Grille',
   'grid.aria.keys': 'Tab ou Entrée : mot suivant. Échap : sortir de la grille, encore Échap : y revenir.',
+  'grid.aria.given': ', lettre révélée',
   'grid.sr.across': 'horizontal',
   'grid.sr.down': 'vertical',
   'grid.sr.length': '{{length}} lettres',

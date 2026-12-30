@@ -53,6 +53,7 @@ type CreateCustomPuzzleRequest = components['schemas']['CreateCustomPuzzleReques
 type ListCustomPuzzlesResponse = components['schemas']['ListCustomPuzzlesResponse'];
 type ValidateWordRequest = components['schemas']['ValidateWordRequest'];
 type PuzzleSummary = components['schemas']['PuzzleSummary'];
+type DailySolution = components['schemas']['DailySolution'];
 type SampleWord = components['schemas']['SampleWord'];
 type SampleVerifyResult = components['schemas']['SampleVerifyResult'];
 
@@ -227,6 +228,18 @@ const gridHandlers = [
     }
     const fullRangeDays = Math.floor((toMs - fromMs) / 86_400_000) + 1;
     return HttpResponse.json({ items, hasMore: fullRangeDays > items.length });
+  }),
+
+  http.get('*/v1/puzzles/daily/solution', ({ request }) => {
+    const date = new URL(request.url).searchParams.get('date') ?? '';
+    if (date >= new Date().toISOString().slice(0, 10)) {
+      return HttpResponse.json({ type: 'https://bliss.example/errors/solution-not-available', title: 'Solution indisponible', status: 404 }, { status: 404 });
+    }
+    const cells = [...fixtureLetterByPosition].map(([at, letter]) => {
+      const [row, column] = at.split(',').map(Number) as [number, number];
+      return { row, column, letter };
+    });
+    return HttpResponse.json({ puzzleId: puzzleFixture.id, date, cells } satisfies DailySolution);
   }),
 
   // GET /v1/puzzles/daily — must match before the `:puzzleId` catch-all
