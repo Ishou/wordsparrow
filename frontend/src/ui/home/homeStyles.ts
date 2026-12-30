@@ -36,9 +36,12 @@ export const raised = cx(sinks, css({ '--veil': 'token(colors.ws.action)', '@med
 // Three distances: the content scrolls, the sky follows from afar, the sun and stars hardly move. Without scroll timelines both stay still.
 const MOVES = '@supports (timeline-scope: --home)';
 const fromAfar = { animationTimeline: '--home', animationRange: '0 1200px', animationTimingFunction: 'linear', animationFillMode: 'both', _motionReduce: { animationName: 'none' } } as const;
-export const homeTimeline = css({ [MOVES]: { scrollTimelineName: '--home' } });
+// Its own layer: where a pixel is a dot, Chrome paints the words again at each step rather than move them over a sky that moves.
+export const homeTimeline = css({ [MOVES]: { scrollTimelineName: '--home', willChange: { base: 'scroll-position', _motionReduce: 'auto' } } });
 export const homeTimelineScope = css({ [MOVES]: { timelineScope: '--home' } });
-export const followsSky = css({ [MOVES]: { animationName: 'wsBackdrop', ...fromAfar } });
+// Without a graphics card the processor draws the whole sky at each step: whole pixels over a plain colour are copied, not blended.
+const wholeSky = { bgColor: 'ws.pageBottom', [MOVES]: { animationName: 'wsBackdrop', ...fromAfar, animationTimingFunction: 'steps(360)' } } as const;
+export const followsSky = css(wholeSky);
 /** For what stands beside the content: nothing passes over it, so it never has to leave. */
 export const drifts = css({ [MOVES]: { animationName: 'wsDrifts', ...fromAfar } });
 /** Cuts the sky at the edge of the page: as overflow of the page itself, focus could scroll it and take the way back out of sight. */
@@ -47,7 +50,7 @@ export const skyFrame = css({ position: 'absolute', inset: 0, overflow: 'hidden'
 export const backdrop = css({
   position: 'absolute', insetInline: 0, top: 0, height: 'calc(100% + 360px)', pointerEvents: 'none',
   bgImage: 'linear-gradient(token(colors.ws.skyTop), token(colors.ws.skyMid) 230px, token(colors.ws.skyBottom) 440px, token(colors.ws.pageTop) 680px, token(colors.ws.pageBottom))',
-  [MOVES]: { animationName: 'wsBackdrop', ...fromAfar },
+  ...wholeSky,
 });
 // Standing still, the sun would stay behind the words: it fades out once the page leaves the top.
 const away = { transition: 'opacity 400ms', '&[data-scrolled=true]': { opacity: 0 } } as const;
