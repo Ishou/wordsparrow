@@ -6,6 +6,8 @@ import assertk.assertions.containsExactly
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
+import assertk.assertions.isNotEqualTo
+import assertk.assertions.isTrue
 import com.bliss.game.api.LobbyUseCases
 import com.bliss.game.api.RaceSamples
 import com.bliss.game.api.RaceSamples.at
@@ -15,6 +17,7 @@ import com.bliss.game.api.SessionManager
 import com.bliss.game.api.testRaces
 import com.bliss.game.api.type
 import com.bliss.game.application.ports.Clock
+import com.bliss.game.application.ports.PuzzleFetchException
 import com.bliss.game.application.ports.PuzzleProvider
 import com.bliss.game.application.ports.WordValidator
 import com.bliss.game.application.usecases.CreateLobbyUseCase
@@ -31,6 +34,7 @@ import com.bliss.game.application.usecases.StartGameUseCase
 import com.bliss.game.application.usecases.UpdateCellUseCase
 import com.bliss.game.domain.GamePuzzle
 import com.bliss.game.domain.Letter
+import com.bliss.game.domain.LobbyMode
 import com.bliss.game.domain.Player
 import com.bliss.game.domain.Position
 import com.bliss.game.domain.SessionId
@@ -100,6 +104,8 @@ class RaceWebSocketRouteTest {
         val http: HttpClient,
         val repo: InMemoryLobbyRepository,
     ) {
+        var nextGrid: () -> GamePuzzle = { RaceSamples.puzzle(UUID.randomUUID()) }
+
         suspend fun connect() = Connection(http.webSocketSession("/v1/lobbies/${lobbyId.value}/ws"))
 
         suspend fun join(player: Player): Connection =
@@ -120,6 +126,12 @@ class RaceWebSocketRouteTest {
             val (session, name) = player.sessionId.value to player.pseudonym.value
             return """{"type":"joinLobby","sessionId":"$session","pseudonym":"$name","code":"A2B3C4"$proof}"""
         }
+
+        suspend fun puzzle() =
+            repo
+                .findById(lobbyId)!!
+                .game!!
+                .puzzle.id
     }
 
     private object Fixed : Clock {
@@ -140,14 +152,16 @@ class RaceWebSocketRouteTest {
     }
 
     private fun lobby(
+        mode: LobbyMode = LobbyMode.RACE,
         grace: Duration = 1.minutes,
         block: suspend Fixture.() -> Unit,
     ) = testApplication {
         val repo = InMemoryLobbyRepository()
-        repo.save(RaceSamples.waiting(alice, bob).copy(ownerUserId = null))
+        repo.save(RaceSamples.waiting(alice, bob).copy(ownerUserId = null, mode = mode))
         val clock = Fixed
         val sessions = SessionManager()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        lateinit var fixture: Fixture
         val useCases =
             LobbyUseCases(
                 CreateLobbyUseCase(repo, clock),
@@ -170,14 +184,15 @@ class RaceWebSocketRouteTest {
                     useCases,
                     repo,
                     SessionSecrets(InMemorySessionSecretRepository()),
-                    testRaces(repo, sessions, scope, clock),
+                    testRaces(repo, sessions, scope, clock) { fixture.nextGrid() },
                     backgroundScope = scope,
                     reconnectGrace = grace,
                 )
             }
         }
         try {
-            Fixture(createClient { install(WebSockets) }, repo).block()
+            fixture = Fixture(createClient { install(WebSockets) }, repo)
+            fixture.block()
         } finally {
             scope.cancel()
         }
@@ -211,6 +226,97 @@ class RaceWebSocketRouteTest {
 
     private fun JsonObject.entries() = getValue("game").jsonObject.getValue("entries").jsonArray
 
+    private suspend fun Connection.writes(
+        letters: String,
+        puzzleId: UUID? = null,
+    ) = letters.forEachIndexed { i, letter ->
+        send("""{"type":"cellUpdate","row":0,"column":${i + 1},"letter":"$letter"${puzzleId?.let { ""","puzzleId":"$it"""" }.orEmpty()}}""")
+    }
+
+    @Test
+    fun `the host chooses the mode, and everybody sees it`() =
+        lobby(LobbyMode.TOGETHER) {
+            val alices = join(alice)
+            val bobs = join(bob)
+            bobs.send("""{"type":"setMode","mode":"RACE"}""")
+            assertThat(bobs.frame("error").text("errorType")).contains("not-owner")
+            alices.send("""{"type":"setMode","mode":"RELAY"}""")
+            assertThat(alices.frame("error").text("status")).isEqualTo("400")
+
+            alices.send("""{"type":"setMode","mode":"RACE"}""")
+
+            for (connection in listOf(alices, bobs)) assertThat(connection.frame("lobbyState").text("mode")).isEqualTo("RACE")
+        }
+
+    @Test
+    fun `the host starts the race for everybody`() =
+        lobby {
+            val alices = join(alice)
+            alices.send("""{"type":"startGame"}""")
+            assertThat(alices.frame("error").text("errorType")).contains("invalid-state")
+            val bobs = join(bob)
+            bobs.send("""{"type":"startGame"}""")
+            assertThat(bobs.frame("error").text("errorType")).contains("not-owner")
+
+            alices.send("""{"type":"startGame"}""")
+
+            for (connection in listOf(alices, bobs)) {
+                assertThat(connection.frame("gameStarted").text("startedAt")).isEqualTo(at.plusSeconds(3).toString())
+                assertThat(connection.next().of(bob, "playing").toBoolean()).isTrue()
+            }
+        }
+
+    @Test
+    fun `a start without a grid is refused, and the host may try again`() =
+        lobby {
+            val alices = join(alice)
+            join(bob)
+            val before = repo.findById(lobbyId)
+            val grid = nextGrid
+            nextGrid = { throw PuzzleFetchException("no puzzle") }
+            alices.send("""{"type":"startGame"}""")
+            assertThat(alices.frame("error").text("status")).isEqualTo("503")
+            assertThat(repo.findById(lobbyId)).isEqualTo(before)
+
+            nextGrid = grid
+            alices.send("""{"type":"startGame"}""")
+            val first =
+                alices
+                    .frame("gameStarted")
+                    .getValue("puzzle")
+                    .jsonObject
+                    .text("id")
+
+            nextGrid = { throw PuzzleFetchException("no puzzle") }
+            alices.send("""{"type":"rematch","puzzleId":"$first"}""")
+            assertThat(alices.frame("error").text("status")).isEqualTo("503")
+            assertThat(puzzle().toString()).isEqualTo(first)
+        }
+
+    @Test
+    fun `everybody plays their own grid and sees where the others are`() =
+        racing { alices, bobs ->
+            bobs.writes("PA", puzzle())
+
+            val (won, before) = bobs.until("gameSolved")
+            assertThat(before).containsExactly("cellUpdated", "cellUpdated", "wordLocked")
+            assertThat(won.getValue("finalEntries").jsonArray.size).isEqualTo(2)
+            assertThat(bobs.next().type).isEqualTo("raceState")
+            val state = alices.next()
+            assertThat(state.type).isEqualTo("raceState")
+            assertThat(state.of(bob, "rank")).isEqualTo("1")
+        }
+
+    @Test
+    fun `moving the cursor tells the others nothing in a race`() =
+        racing { alices, bobs ->
+            bobs.send("""{"type":"cellFocus","row":0,"column":1,"direction":"across"}""")
+            bobs.settle()
+
+            alices.send("""{"type":"renameSelf","newPseudonym":""}""")
+            assertThat(alices.until("error").second).isEmpty()
+        }
+
     @Test
     fun `somebody who comes back finds their letters, once they have joined`() =
         racing { _, _ ->
@@ -237,22 +343,36 @@ class RaceWebSocketRouteTest {
         }
 
     @Test
-    fun `nobody learns where another looks`() =
-        racing { alices, bobs ->
-            bobs.send("""{"type":"cellFocus","row":0,"column":1,"direction":"across"}""")
-            val focus = alices.frame("presenceUpdated")
-            assertThat(focus.getValue("row")).isEqualTo(JsonNull)
-            assertThat(focus.getValue("column")).isEqualTo(JsonNull)
-            assertThat(focus.getValue("direction")).isEqualTo(JsonNull)
-        }
-
-    @Test
     fun `a new name is told in the standings`() =
         racing { alices, bobs ->
             bobs.send("""{"type":"renameSelf","newPseudonym":"Robert"}""")
             val (state, before) = alices.until("raceState")
             assertThat(before).containsExactly("playerRenamed")
             assertThat(state.of(bob, "pseudonym")).isEqualTo("Robert")
+        }
+
+    @Test
+    fun `the host ends a race by naming it, and the countdown begins when all give up`() =
+        racing { alices, bobs ->
+            val first = puzzle()
+            for (frame in listOf("rematch", "returnToSalon")) {
+                alices.send("""{"type":"$frame"}""")
+                assertThat(alices.next().text("errorType")).contains("invalid-state")
+                alices.send("""{"type":"$frame","puzzleId":"x"}""")
+                assertThat(alices.next().text("status")).isEqualTo("400")
+            }
+            bobs.send("""{"type":"giveUp","puzzleId":"$first"}""")
+            assertThat(alices.frame("raceState").of(bob, "gaveUp").toBoolean()).isTrue()
+            alices.send("""{"type":"giveUp","puzzleId":"$first"}""")
+            assertThat(alices.frame("raceState").race().getValue("nextStartAt")).isNotEqualTo(JsonNull)
+
+            alices.send("""{"type":"rematch","puzzleId":"$first"}""")
+            alices.frame("gameStarted")
+            assertThat(alices.next().of(bob, "playing").toBoolean()).isTrue()
+            assertThat(puzzle()).isNotEqualTo(first)
+
+            alices.send("""{"type":"returnToSalon","puzzleId":"${puzzle()}"}""")
+            assertThat(alices.frame("lobbyState").text("state")).isEqualTo("WAITING")
         }
 
     @Test

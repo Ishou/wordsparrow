@@ -25,6 +25,7 @@ import com.bliss.game.domain.GridConfig
 import com.bliss.game.domain.Letter
 import com.bliss.game.domain.Lobby
 import com.bliss.game.domain.LobbyId
+import com.bliss.game.domain.LobbyMode
 import com.bliss.game.domain.PlayerId
 import com.bliss.game.domain.Position
 import com.bliss.game.domain.Pseudonym
@@ -45,6 +46,7 @@ import io.ktor.websocket.Frame
 import io.ktor.websocket.close
 import io.ktor.websocket.readText
 import io.ktor.websocket.send
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -54,6 +56,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import org.slf4j.LoggerFactory
 import java.time.Instant
+import java.util.UUID
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -317,12 +320,42 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
             handleOutcome(outcome, lobbyId, sessionManager, races.rooms)
             memberSessionId
         }
+        is ClientToServerFrame.SetMode -> {
+            val sid =
+                effectiveId ?: run {
+                    sendNotJoined()
+                    return memberSessionId
+                }
+            val mode =
+                LobbyMode.entries.find { it.name == parsed.mode } ?: run {
+                    sendError("Mode inconnu", "Le mode doit être TOGETHER ou RACE.")
+                    return memberSessionId
+                }
+            dispatch(lobbyId, sessionManager, races.rooms) {
+                races.setMode(lobbyId, SessionId(sid), mode, verifiedUserId)
+            }
+            memberSessionId
+        }
+        is ClientToServerFrame.GiveUp -> {
+            effectiveId ?: run {
+                sendNotJoined()
+                return memberSessionId
+            }
+            val puzzleId = parsePuzzleId(parsed.puzzleId) { return memberSessionId }
+            // Outside a race there is nothing to give up, and the race itself says so.
+            sessionManager.racerOn(lobbyId, session)?.let { sendRefusal(races.giveUp(it, puzzleId)) }
+            memberSessionId
+        }
         ClientToServerFrame.StartGame -> {
             val sid =
                 effectiveId ?: run {
                     sendNotJoined()
                     return memberSessionId
                 }
+            if (inRace) {
+                orNoGrid { sendRefusal(races.start(lobbyId, SessionId(sid), verifiedUserId)) }
+                return memberSessionId
+            }
             orNoGrid {
                 dispatch(lobbyId, sessionManager, races.rooms) {
                     useCases.startGame(lobbyId, SessionId(sid), verifiedUserId)
@@ -343,6 +376,13 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
                     sendError("Lettre invalide", "La lettre doit être un caractère majuscule A-Z ou null.")
                     return memberSessionId
                 }
+            val puzzleId = parsed.puzzleId?.let { raw -> parsePuzzleId(raw) { return memberSessionId } }
+            val racer = if (inRace) sessionManager.racerOn(lobbyId, session) else null
+            if (racer != null) {
+                sendRefusal(races.write(racer, Position(parsed.row, parsed.column), letter, puzzleId))
+                presenceAggregator?.recordKeystroke(lobbyId, racer.sessionId)
+                return memberSessionId
+            }
             val outcome =
                 useCases.updateCell(
                     lobbyId,
@@ -351,6 +391,7 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
                     PlayerId.of(verifiedUserId, SessionId(sid)),
                     Position(parsed.row, parsed.column),
                     letter,
+                    puzzleId,
                     turn = races.rooms.sharedTurn(lobbyId),
                 )
             if (outcome is UseCaseOutcome.Failure) send(encode(outcome.error.toErrorFrame()))
@@ -375,8 +416,11 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
                     return memberSessionId
                 }
             val position = PresencePosition(parsed.row, parsed.column, parsed.direction)
-            sessionManager.recordPresence(lobbyId, sid, position)
-            sessionManager.broadcastPresence(lobbyId, sid, position)
+            // In a race the others would learn nothing but the pace of this player (ADR-0133 §2).
+            if (!inRace) {
+                sessionManager.recordPresence(lobbyId, sid, position)
+                sessionManager.broadcastPresence(lobbyId, sid, position)
+            }
             // focus is activity for the idle timer but does not fire a typing edge.
             presenceAggregator?.recordFocus(lobbyId, SessionId(sid))
             memberSessionId
@@ -392,12 +436,17 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
             }
             memberSessionId
         }
-        ClientToServerFrame.Rematch -> {
+        is ClientToServerFrame.Rematch -> {
             val sid =
                 effectiveId ?: run {
                     sendNotJoined()
                     return memberSessionId
                 }
+            val puzzleId = parsed.puzzleId?.let { raw -> parsePuzzleId(raw) { return memberSessionId } }
+            if (inRace) {
+                orNoGrid { sendRefusal(races.start(lobbyId, SessionId(sid), verifiedUserId, puzzleId)) }
+                return memberSessionId
+            }
             orNoGrid {
                 dispatch(lobbyId, sessionManager, races.rooms) {
                     useCases.rematch(lobbyId, SessionId(sid), userId = verifiedUserId)
@@ -405,15 +454,16 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
             }
             memberSessionId
         }
-        ClientToServerFrame.ReturnToSalon -> {
+        is ClientToServerFrame.ReturnToSalon -> {
             val sid =
                 effectiveId ?: run {
                     sendNotJoined()
                     return memberSessionId
                 }
+            val puzzleId = parsed.puzzleId?.let { raw -> parsePuzzleId(raw) { return memberSessionId } }
             val returned =
                 dispatch(lobbyId, sessionManager, races.rooms) {
-                    useCases.returnToSalon(lobbyId, SessionId(sid), verifiedUserId)
+                    useCases.returnToSalon(lobbyId, SessionId(sid), verifiedUserId, puzzleId)
                 }
             // Stops the countdown.
             if (inRace && returned) races.rooms.changed(lobbyId)
@@ -518,6 +568,22 @@ private fun SessionManager.racerOn(
     lobbyId: LobbyId,
     session: DefaultWebSocketServerSession,
 ): LiveRaces.Racer? = recipientOf(lobbyId, session)?.let { LiveRaces.Racer(lobbyId, it.sessionId, it.playerId, it.proved) }
+
+private suspend inline fun DefaultWebSocketServerSession.parsePuzzleId(
+    raw: String,
+    refused: () -> Nothing,
+): UUID =
+    try {
+        UUID.fromString(raw)
+    } catch (_: IllegalArgumentException) {
+        sendError("Grille inconnue", "puzzleId doit être un UUID.")
+        refused()
+    }
+
+/** In a race whoever must hear of a success has already been told. */
+private suspend fun DefaultWebSocketServerSession.sendRefusal(outcome: UseCaseOutcome<*>) {
+    if (outcome is UseCaseOutcome.Failure) send(encode(outcome.error.toErrorFrame()))
+}
 
 /** The grid is fetched before the lobby changes, so a [start] without one leaves the lobby as it was. */
 private suspend fun DefaultWebSocketServerSession.orNoGrid(start: suspend () -> Unit) =
@@ -713,4 +779,9 @@ private fun scheduleRematch(
 private fun encode(frame: ServerToClientFrame): String = ROUTE_JSON.encodeToString(ServerToClientFrame.serializer(), frame)
 
 /** For the graces and auto-restarts of every lobby: one that fails must not end the others. Tests inject their own. */
-internal val defaultBackgroundScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+internal val defaultBackgroundScope: CoroutineScope =
+    CoroutineScope(
+        SupervisorJob() + Dispatchers.Default +
+            // The type only: a message may quote a player's letters (ADR-0133).
+            CoroutineExceptionHandler { _, cause -> log.error("lobby.background_failed cause={}", cause.javaClass.name) },
+    )

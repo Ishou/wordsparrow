@@ -76,7 +76,7 @@ fun Route.lobbies(
     coordinator: LobbyWriteCoordinator,
     rooms: LobbyRooms,
 ) {
-    suspend fun Lobby.shown() = toResponseDto(sessionManager.getPresence(id), rooms.race(id))
+    suspend fun Lobby.shown() = toResponseDto(sessionManager.getPresence(id), rooms.race(this))
 
     route("/v1/lobbies") {
         post {

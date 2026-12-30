@@ -16,15 +16,20 @@ import com.bliss.game.domain.Letter
 import com.bliss.game.domain.LetterCell
 import com.bliss.game.domain.SessionId
 import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandler
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.io.IOException
+import java.net.ServerSocket
+import kotlin.concurrent.thread
 import kotlin.time.Duration.Companion.seconds
 
 class HttpPuzzleProviderTest {
@@ -140,6 +145,38 @@ class HttpPuzzleProviderTest {
                     providerOf { throw IOException("connection refused") }.fetch(5, 5, owner)
                 }
             assertThat(ex.cause).isNotNull().isInstanceOf(IOException::class)
+        }
+
+    @Test
+    fun `an answer cut in the middle, or that is not HTTP, raises UpstreamUnavailable`() {
+        for (answer in listOf("HTTP/1.1 200 OK\r\nContent-Length: 500\r\n\r\n{\"title\"", "secret letters\r\n\r\n")) {
+            ServerSocket(0).use { server ->
+                thread {
+                    server.accept().use {
+                        it.getInputStream().read(ByteArray(8_192))
+                        it.getOutputStream().write(answer.toByteArray())
+                    }
+                }
+                assertThat(unavailable("http://127.0.0.1:${server.localPort}").stackTraceToString()).doesNotContain("secret")
+            }
+        }
+    }
+
+    @Test
+    fun `an unresolved name raises UpstreamUnavailable`() {
+        unavailable("http://grid.invalid")
+    }
+
+    @Test
+    fun `a cancelled fetch stays a cancellation`() {
+        assertThrows<CancellationException> {
+            runTest { providerOf { throw CancellationException("the player left") }.fetch(5, 5, owner) }
+        }
+    }
+
+    private fun unavailable(url: String) =
+        HttpClient(CIO).use { client ->
+            assertThrows<PuzzleProviderException.UpstreamUnavailable> { runBlocking { HttpPuzzleProvider(client, url).fetch(5, 5, owner) } }
         }
 
     @Test
