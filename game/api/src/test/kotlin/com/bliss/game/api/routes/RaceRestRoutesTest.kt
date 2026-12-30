@@ -27,6 +27,7 @@ import com.bliss.game.application.auth.WhoAmI
 import com.bliss.game.application.usecases.ClaimLobbyOwnershipUseCase
 import com.bliss.game.application.usecases.CreateLobbyUseCase
 import com.bliss.game.application.usecases.EraseSessionUseCase
+import com.bliss.game.application.usecases.LeaveAsGuestUseCase
 import com.bliss.game.application.usecases.LeaveLobbyUseCase
 import com.bliss.game.application.usecases.LeaveMembershipUseCase
 import com.bliss.game.application.usecases.ListLobbiesForSession
@@ -109,7 +110,14 @@ class RaceRestRoutesTest {
                     coordinator,
                     fixture.rooms,
                 )
-                sessions(ListLobbiesForSession(repo, repo), EraseSessionUseCase(repo), cookies, secrets, fixture.rooms)
+                sessions(
+                    ListLobbiesForSession(repo, repo),
+                    LeaveAsGuestUseCase(repo, SystemClock),
+                    EraseSessionUseCase(repo),
+                    cookies,
+                    secrets,
+                    fixture.rooms,
+                )
                 lobbyRebind(cookies, repo, coordinator, secrets, fixture.rooms)
             }
         }
@@ -163,6 +171,25 @@ class RaceRestRoutesTest {
             assertThat(frames.map { it.type }).containsExactly("playerLeft", "raceState")
             assertThat(frames.last().names()).containsExactly("Bob", "Carol")
             assertThat(frames.last().nextStartAt()).isNotEqualTo(JsonNull)
+        }
+
+    @Test
+    fun `a guest who leaves from a list is told to the others, once, and so is a host`() =
+        racing {
+            repo.mutate(lobbyId) { it.copy(ownerSessionId = bob.sessionId, ownerUserId = null) }
+            val socket = connect(alice)
+            connect(bob)
+            connect(carol)
+
+            suspend fun leave(player: Player) = repeat(2) { http.delete("/v1/sessions/${player.sessionId.value}/lobbies/${lobbyId.value}") }
+
+            leave(carol)
+            val frames = socket.received()
+            assertThat(frames.map { it.type }).containsExactly("playerLeft", "raceState")
+            assertThat(frames.last().names()).containsExactly("Alice", "Bob")
+
+            leave(bob)
+            assertThat(socket.received().map { it.type }).containsExactly("playerLeft", "ownershipChanged", "raceState")
         }
 
     @Test
