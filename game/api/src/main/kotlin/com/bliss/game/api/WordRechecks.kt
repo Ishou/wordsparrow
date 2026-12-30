@@ -1,6 +1,7 @@
 package com.bliss.game.api
 
 import com.bliss.game.application.ports.LobbyEvent
+import com.bliss.game.application.usecases.UseCaseError
 import com.bliss.game.application.usecases.UseCaseOutcome
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -60,3 +61,13 @@ internal class WordRechecks<K : Any>(
 }
 
 internal fun UseCaseOutcome<*>.unchecked() = this is UseCaseOutcome.Success && LobbyEvent.WordsUnchecked in result.events
+
+/** Something is settled that this server has not told. */
+internal fun UseCaseOutcome<*>.settledBefore() = this is UseCaseOutcome.Success && LobbyEvent.AlreadySettled in result.events
+
+/** The letter was dropped or refused, or its word was found before: the screen that sent it may be behind. */
+internal fun UseCaseOutcome<*>.wasBehind() =
+    when (this) {
+        is UseCaseOutcome.Success -> settledBefore() || result.events.isEmpty()
+        is UseCaseOutcome.Failure -> error == UseCaseError.InvalidState
+    }

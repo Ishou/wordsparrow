@@ -119,6 +119,19 @@ class LobbyRooms(
         snapshotFor(lobbyId, room)?.let { frameFor -> sessions.sendTo(lobbyId, session, frameFor(sessions.recipientOf(lobbyId, session))) }
     }
 
+    /** After [session] joins: to everybody while players come over from the former server, where the others may have written since. */
+    suspend fun joined(
+        lobbyId: LobbyId,
+        session: DefaultWebSocketServerSession,
+    ) = if (takingOver()) snapshot(lobbyId) else snapshotTo(lobbyId, session)
+
+    /** To call when the shared grid is further than this server has told: the former one may have found the word. */
+    suspend fun catchUp(lobbyId: LobbyId) {
+        if (takingOver()) snapshot(lobbyId)
+    }
+
+    private fun takingOver() = !clock.now().isAfter(handoverEnd())
+
     /** To call after each change that the standings may show; does nothing outside a race. */
     suspend fun changed(
         lobbyId: LobbyId,
@@ -254,6 +267,8 @@ class LobbyRooms(
         return { to -> race.seenBy(to?.takeIf { it.proved }?.playerId).toLobbyStateFrame(presence, shown) }
     }
 
+    private fun handoverEnd(): Instant = (openedAt ?: clock.now().also { openedAt = it }) + HANDOVER
+
     /** A restart cuts everybody at once: whoever has not come back yet is lost since now, and their absence counts like any other. */
     private fun resume(
         race: Race,
@@ -262,8 +277,7 @@ class LobbyRooms(
         val lobby = race.lobby
         if (room.known || sessions.connectedCount(lobby.id) == 0) return
         room.known = true
-        val opened = openedAt ?: clock.now().also { openedAt = it }
-        if (lobby.game == null || lobby.lastActivityAt.isAfter(opened + HANDOVER)) return
+        if (lobby.game == null || lobby.lastActivityAt.isAfter(handoverEnd())) return
         room.played = true
         room.awaited = lobby.players.keys - racers(lobby.id)
         scope.launch {

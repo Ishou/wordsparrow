@@ -76,7 +76,8 @@ class WriteRaceLetterUseCase(
         val race = races.findRace(lobbyId) ?: return failure(UseCaseError.InvalidState)
         val puzzle = race.lobby.game?.puzzle
         val grid = race.grids[playerId]
-        if (puzzle == null || grid == null || grid.gaveUp || grid.finish != null) return success(race, emptyList())
+        if (grid?.finish != null) return success(race, listOf(LobbyEvent.AlreadySettled))
+        if (puzzle == null || grid == null || grid.gaveUp) return success(race, emptyList())
         val verdict = words.check(lobbyId, puzzle, written = null, grid.entries.mapValues { it.value.letter }, grid.locked)
         return turn.run { lock(race, playerId, sessionId, verdict, emptyList()) }
     }
@@ -99,7 +100,11 @@ class WriteRaceLetterUseCase(
             races.mutateRace(checked.lobby.id) { current ->
                 before = current.grids[playerId]?.locked.orEmpty()
                 current.lock(playerId, puzzleId, verdict.correct, clock.now())
-            } ?: return success(checked, told)
+            }
+                ?: return success(
+                    checked,
+                    told + listOfNotNull(LobbyEvent.AlreadySettled.takeIf { before.containsAll(verdict.correct.keys) }),
+                )
         val locked = LobbyEvent.WordLocked(race.grids.getValue(playerId).locked - before, playerId, race.lobby.lastActivityAt)
         return success(race, told + listOfNotNull(locked, finishOf(race, playerId, sessionId)))
     }

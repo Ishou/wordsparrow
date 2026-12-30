@@ -10,7 +10,9 @@ import com.bliss.game.api.auth.CALLER
 import com.bliss.game.api.auth.verifiedCaller
 import com.bliss.game.api.dto.ClientToServerFrame
 import com.bliss.game.api.dto.ServerToClientFrame
+import com.bliss.game.api.settledBefore
 import com.bliss.game.api.unchecked
+import com.bliss.game.api.wasBehind
 import com.bliss.game.application.auth.CookieVerifier
 import com.bliss.game.application.ports.LobbyEvent
 import com.bliss.game.application.ports.LobbyRepository
@@ -121,6 +123,7 @@ fun Route.lobbyWebSocketRoute(
     val recheckWords = { lobbyId: LobbyId, atOnce: Boolean ->
         rechecks.ask(lobbyId, if (atOnce) Duration.ZERO else recheckPause, { sessionManager.connectedCount(lobbyId) > 0 }) {
             val outcome = useCases.updateCell.recheck(lobbyId, races.rooms.sharedTurn(lobbyId))
+            if (outcome.settledBefore()) races.rooms.catchUp(lobbyId)
             scheduleRematchIfSolved(outcome, backgroundScope, races.rooms, useCases, lobbyId, rematchDelay)
             !outcome.unchecked()
         }
@@ -351,6 +354,7 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
                     turn = races.rooms.sharedTurn(lobbyId),
                 )
             if (outcome is UseCaseOutcome.Failure) send(encode(outcome.error.toErrorFrame()))
+            if (outcome.wasBehind()) races.rooms.catchUp(lobbyId)
             // ADR-0113: a completed co-op grid arms the server-driven 10s auto-restart on the same room.
             scheduleRematchIfSolved(outcome, backgroundScope, races.rooms, useCases, lobbyId, rematchDelay)
             if (outcome.unchecked()) recheckWords(lobbyId, false)
@@ -496,7 +500,7 @@ private suspend fun DefaultWebSocketServerSession.dispatchJoin(
         racer?.let { races.enter(it) }
         handleOutcome(outcome, lobbyId, sessionManager, races.rooms)
         // The connect-time snapshot predates the seat; this one names the caller as connected, and converges a second device (ADR-0066 (e)).
-        races.rooms.snapshotTo(lobbyId, session)
+        races.rooms.joined(lobbyId, session)
         // A seat taken back broadcasts no event, so this is what tells the others that its player is here again.
         if (outcome.result.events.isEmpty()) {
             sessionManager.getPresence(lobbyId)[sid.value]?.let { sessionManager.broadcastPresence(lobbyId, sid.value, it) }

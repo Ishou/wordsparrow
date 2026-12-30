@@ -86,7 +86,10 @@ class LiveRaces(
     ): UseCaseOutcome<Race> {
         val turn = rooms.letterTurn(racer.lobbyId, racer.playerId)
         return writeLetter(racer.lobbyId, racer.sessionId, racer.playerId, racer.proved, position, letter, puzzleId, turn)
-            .also { if (it.unchecked()) recheck(racer, recheckPause) }
+            .also {
+                if (it.unchecked()) recheck(racer, recheckPause)
+                if (it.wasBehind()) rooms.catchUp(racer.lobbyId)
+            }
     }
 
     suspend fun giveUp(
@@ -101,6 +104,8 @@ class LiveRaces(
         wait: Duration,
     ) = rechecks.ask(racer.lobbyId to racer.playerId, wait, { racer.playerId in sessions.provedPlayers(racer.lobbyId) }) {
         val turn = rooms.letterTurn(racer.lobbyId, racer.playerId)
-        !writeLetter.recheck(racer.lobbyId, racer.sessionId, racer.playerId, racer.proved, turn).unchecked()
+        val outcome = writeLetter.recheck(racer.lobbyId, racer.sessionId, racer.playerId, racer.proved, turn)
+        if (outcome.settledBefore()) rooms.catchUp(racer.lobbyId)
+        !outcome.unchecked()
     }
 }

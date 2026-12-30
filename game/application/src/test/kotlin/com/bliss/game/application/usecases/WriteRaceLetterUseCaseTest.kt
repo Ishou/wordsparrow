@@ -291,7 +291,7 @@ class WriteRaceLetterUseCaseTest {
             assertThat(events[0]).isEqualTo(LobbyEvent.WordLocked(setOf(pPos, aPos), bob.playerId, clock.now()))
             assertThat(events[1]).isInstanceOf<LobbyEvent.GameSolved>()
             assertThat(gridOf(bob).finish?.rank).isEqualTo(1)
-            assertThat(recheck().events()).isEmpty()
+            assertThat(recheck().events()).containsExactly(LobbyEvent.AlreadySettled)
         }
 
     @Test
