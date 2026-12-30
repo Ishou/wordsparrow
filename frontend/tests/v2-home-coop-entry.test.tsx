@@ -149,7 +149,7 @@ describe('games on the home', () => {
     expect(await screen.findByRole('link', { name: /^Avec Tom/ }, { timeout: 4000 })).toHaveAttribute('href', '/lobby/bbbbbbbb');
     expect(screen.getByRole('link', { name: /^Avec Léa/ })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^Avec Ana/ })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Voir les 3' })).toHaveAttribute('href', '/grilles/multijoueur');
+    expect(screen.getByRole('link', { name: 'Voir les 3' })).toHaveAttribute('href', '/grilles/en-cours');
     await expectAxeClean(container);
   });
 

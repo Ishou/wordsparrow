@@ -70,7 +70,7 @@ export function HomeGames({ unexpected = false, ...deps }: HomeGamesProps) {
     <section className={cx(section, unexpected ? below : beside)} data-beside={unexpected ? undefined : ''}>
       <div className={sectionHead}>
         <h2 ref={titleRef} tabIndex={-1} className={cx(sectionTitle, title)}>{t('home.games.title')}</h2>
-        {(missing ? kept?.seeAll : seeAll) ? <SeeAllLink to="/grilles/multijoueur" count={all.length} state={!missing ? 'known' : games.loading ? 'waiting' : 'late'} /> : null}
+        {(missing ? kept?.seeAll : seeAll) ? <SeeAllLink to="/grilles/en-cours" count={all.length} state={!missing ? 'known' : games.loading ? 'waiting' : 'late'} /> : null}
       </div>
       <div className={card}>
         {!missing ? (

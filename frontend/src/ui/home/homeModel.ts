@@ -19,7 +19,7 @@ export interface WeekDay {
 /** `at`: when it was last played. */
 export type StartedGrid = { readonly at?: number } & (
   | { readonly kind: 'daily'; readonly date: string; readonly today?: boolean; readonly title: string; readonly pct: number }
-  | { readonly kind: 'custom'; readonly puzzleId: string; readonly createdOn?: string; /** Absent when no device told when. */ readonly playedAt?: number; readonly title: string; readonly pct: number }
+  | { readonly kind: 'custom'; readonly puzzleId: string; /** Absent when no device told when. */ readonly playedAt?: number; readonly title: string; readonly pct: number }
 );
 
 /** Made by somebody else and opened from a link (ADR-0132). */
@@ -122,7 +122,7 @@ export function deriveStarted(
     const playedAt = lastPlayedOf(grid.id);
     found.push({
       at: playedAt ?? Date.parse(grid.createdAt),
-      kind: 'custom', puzzleId: grid.id, createdOn: grid.createdAt.slice(0, 10), ...(playedAt !== null && { playedAt }), title: `${grid.width} × ${grid.height}`, pct: percent(filled, grid.totalLetterCells),
+      kind: 'custom', puzzleId: grid.id, ...(playedAt !== null && { playedAt }), title: `${grid.width} × ${grid.height}`, pct: percent(filled, grid.totalLetterCells),
     });
   }
   return found.sort((a, b) => b.at - a.at);

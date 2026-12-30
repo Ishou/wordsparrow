@@ -90,8 +90,6 @@ export const NOINDEX_PRERENDER_ROUTES: ReadonlyArray<PrerenderRoute> = [
   { path: '/mes-grilles', title: fr['seo.noindex.mine.title'] },
   { path: '/join', title: fr['seo.shell.join.title'] },
   { path: '/grilles/en-cours', title: fr['seo.noindex.enCours.title'] },
-  { path: '/grilles/a-finir', title: fr['seo.noindex.grillesAFinir.title'] },
-  { path: '/grilles/multijoueur', title: fr['seo.noindex.grillesMultijoueur.title'] },
   { path: '/finish', title: fr['seo.noindex.finish.title'] },
   { path: '/abonnement', title: fr['seo.noindex.abonnement.title'] },
   { path: '/abonnement/succes', title: fr['seo.noindex.abonnementSucces.title'] },

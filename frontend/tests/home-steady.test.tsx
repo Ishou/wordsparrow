@@ -74,7 +74,7 @@ function open(homeMemory: HomeMemory, signedInAs: string | null | undefined = 'M
 
 const section = (name: string | RegExp) => screen.queryByRole('heading', { name })?.closest('section') ?? null;
 const cards = () => [...(section(/^À (finir|jouer)$/)?.querySelectorAll('li a') ?? [])].map((a) => a.getAttribute('href'));
-const seeAll = () => section(/^À (finir|jouer)$/)?.querySelector('a[href="/grilles/a-finir"]')?.textContent;
+const seeAll = () => section(/^À (finir|jouer)$/)?.querySelector('a[href="/grilles/en-cours"]')?.textContent;
 const FINAL = ['/play?grille=c-1', '/play?date=2026-12-26', '/play?date=2026-12-05', '/play?date=2026-12-04'];
 
 async function settle(home: ReturnType<typeof open>) {

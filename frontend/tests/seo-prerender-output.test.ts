@@ -246,14 +246,6 @@ describe.skipIf(!existsSync(resolve(DIST, 'index.html')))(
       expect(html).not.toContain('Aucune partie à plusieurs');
     });
 
-    // Each per-tab route bakes its own tab's skeleton so a hard load lands on the right loader, never a sibling tab's empty state.
-    it('bakes the À plusieurs skeleton into dist/grilles/multijoueur.html', () => {
-      const html = readFileSync(resolve(DIST, 'grilles/multijoueur.html'), 'utf8');
-      expect(html).toContain('>Chargement des parties</p>');
-      expect(html).not.toContain('Tu as tout joué');
-      expect(html).not.toContain('Aucune partie à plusieurs');
-    });
-
     // The build does not know the player: a waiting card here would change height as soon as the app starts.
     it.each(['reglages', 'compte', 'abonnement', 'abonnement/succes', 'abonnement/annule', 'signalements', 'signalements/historique'])('leaves what depends on the player out of dist/%s.html', (name) => {
       const html = readFileSync(resolve(DIST, `${name}.html`), 'utf8');
@@ -264,12 +256,6 @@ describe.skipIf(!existsSync(resolve(DIST, 'index.html')))(
 
     it('bakes the loading state of « Reprends » into dist/grilles/en-cours.html', () => {
       const html = readFileSync(resolve(DIST, 'grilles/en-cours.html'), 'utf8');
-      expect(html).toContain('>Chargement des grilles</p>');
-      expect(html).not.toContain('Aucune grille en cours');
-    });
-
-    it('bakes the À finir skeleton into dist/grilles/a-finir.html', () => {
-      const html = readFileSync(resolve(DIST, 'grilles/a-finir.html'), 'utf8');
       expect(html).toContain('>Chargement des grilles</p>');
       expect(html).not.toContain('Tu as tout joué');
       expect(html).not.toContain('Aucune partie à plusieurs');

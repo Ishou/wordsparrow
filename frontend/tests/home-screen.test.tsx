@@ -75,7 +75,7 @@ describe('HomeScreen', () => {
     expect(screen.queryByRole('link', { name: /^Voir les/ })).toBeNull();
     unmount();
     show({ progress: { [TODAY]: [4, 4], '2026-12-26': [2, 0], '2026-12-25': [1, 0], '2026-12-24': [1, 0] } });
-    expect(await link('Voir les 3')).toHaveAttribute('href', '/grilles/a-finir');
+    expect(await link('Voir les 3')).toHaveAttribute('href', '/grilles/en-cours');
   });
 
   it('holds back a returning player’s page until the session is known', async () => {

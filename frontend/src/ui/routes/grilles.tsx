@@ -6,13 +6,9 @@ import { t } from '@/ui/i18n';
 import { Route as AppLayoutRoute } from './app-layout';
 
 // Each page is its own route, so the prerender bakes the loading state of the right one.
-const VIEW_PATHS = { 'en-cours': '/grilles/en-cours', 'a-finir': '/grilles/a-finir', multijoueur: '/grilles/multijoueur' } as const;
 
 function viewOf(pathname: string): GridsView {
-  if (pathname.startsWith(VIEW_PATHS['en-cours'])) return 'en-cours';
-  if (pathname.startsWith(VIEW_PATHS['a-finir'])) return 'a-finir';
-  if (pathname.startsWith(VIEW_PATHS.multijoueur)) return 'multijoueur';
-  return 'calendrier';
+  return pathname.startsWith('/grilles/en-cours') ? 'en-cours' : 'calendrier';
 }
 
 function GrillesScreen() {
@@ -37,8 +33,7 @@ export const Route = createRoute({
   validateSearch: (search: Record<string, unknown>): { onglet?: 'a-finir' | 'plusieurs' } =>
     search.onglet === 'a-finir' || search.onglet === 'plusieurs' ? { onglet: search.onglet } : {},
   beforeLoad: ({ search }) => {
-    if (search.onglet === 'a-finir') throw redirect({ to: '/grilles/a-finir', replace: true });
-    if (search.onglet === 'plusieurs') throw redirect({ to: '/grilles/multijoueur', replace: true });
+    if (search.onglet) throw redirect({ to: '/grilles/en-cours', replace: true });
   },
   head: () => indexableHeadWithBreadcrumb('/grilles'),
 });
@@ -50,15 +45,8 @@ export const EnCoursRoute = createRoute({
   head: () => noindexHead(t('seo.noindex.enCours.title'), t('seo.noindex.enCours.description')),
 });
 
-// À finir / À plusieurs are personalized (your in-progress grids / your parties) — noindex, but still prerendered so each bakes its own loading skeleton.
-export const AFinirRoute = createRoute({
-  getParentRoute: () => TabsRoute,
-  path: 'grilles/a-finir',
-  head: () => noindexHead(t('seo.noindex.grillesAFinir.title'), t('seo.noindex.grillesAFinir.description')),
-});
+const toEnCours = () => { throw redirect({ to: '/grilles/en-cours', replace: true }); };
 
-export const MultijoueurRoute = createRoute({
-  getParentRoute: () => TabsRoute,
-  path: 'grilles/multijoueur',
-  head: () => noindexHead(t('seo.noindex.grillesMultijoueur.title'), t('seo.noindex.grillesMultijoueur.description')),
-});
+// The two lists it replaced; `_redirects` answers a hard load.
+export const AFinirRoute = createRoute({ getParentRoute: () => TabsRoute, path: 'grilles/a-finir', beforeLoad: toEnCours });
+export const MultijoueurRoute = createRoute({ getParentRoute: () => TabsRoute, path: 'grilles/multijoueur', beforeLoad: toEnCours });

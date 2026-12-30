@@ -1,4 +1,4 @@
-// A player finds their multiplayer games again, on the home page and in « Tes parties ».
+// A player finds their multiplayer games again, on the home page and among all that they began.
 import { expect, test } from '@playwright/test';
 import type { components } from '../src/infrastructure/api/game/types';
 
@@ -36,27 +36,18 @@ for (const [who, session, path] of [['guest', GUEST, '/v1/sessions/:sessionId/lo
   });
 }
 
-test('« Tes parties » sorts the games under way from the finished ones', async ({ page }) => {
+for (const old of ['/grilles/multijoueur', '/grilles/a-finir']) test(`${old} leads to all that was begun, finished games under the rest`, async ({ page }) => {
   await answerWith(page, [...signedIn(), { path: '/v1/users/me/lobbies', body: GAMES }]);
-  await page.goto('/grilles/multijoueur');
+  await page.goto(old);
+  await expect(page).toHaveURL(/\/grilles\/en-cours$/);
 
-  const section = (name: string) => page.locator('section', { has: page.getByRole('heading', { name, exact: true }) });
-  await expect(section('En cours').getByRole('listitem')).toContainText(['Avec Léa et Tom', 'Juste toi']);
-  await expect(section('En cours').getByRole('listitem').nth(1)).toContainText('pas encore lancée');
-  await expect(section('Finies').getByRole('listitem')).toContainText(['Partie du soir']);
+  const items = page.getByRole('main').getByRole('listitem');
+  await expect(items).toContainText(['Avec Léa et Tom', 'Juste toi', 'Partie du soir']);
+  await expect(items.nth(1)).toContainText('pas encore lancée');
+  await expect(page.locator('section', { has: page.getByRole('heading', { name: 'Finies' }) }).getByRole('listitem')).toContainText(['Partie du soir']);
 });
 
-test('without a game, « Tes parties » offers to start or join one', async ({ page }) => {
-  await answerWith(page, [...signedIn(), { path: '/v1/users/me/lobbies', body: [] }]);
-  await page.goto('/grilles/multijoueur');
-
-  await expect(page.getByText('La même grille, à deux ou jusqu’à huit.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Nouvelle partie' })).toBeEnabled();
-  await page.getByRole('link', { name: 'Rejoindre' }).click();
-  await expect(page).toHaveURL(/\/join$/);
-});
-
-for (const path of ['/', '/grilles/multijoueur']) {
+for (const path of ['/', '/grilles/en-cours']) {
   test(`« Quitter » never drops the focus on ${path}`, async ({ page }) => {
     const refused = { method: 'delete', path: '/v1/lobbies/7Hk2pQrS', status: 500 } as const;
     await answerWith(page, [...signedIn(), { path: '/v1/users/me/lobbies', body: GAMES }, refused]);

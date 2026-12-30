@@ -3,8 +3,6 @@ export const PRERENDERED_ROUTE_PATHS = [
   '/play',
   '/grilles',
   '/grilles/en-cours',
-  '/grilles/a-finir',
-  '/grilles/multijoueur',
   '/a-plusieurs',
   '/sur-mesure',
   '/creer',
@@ -38,6 +36,8 @@ export const navigateFallbackDenylist: RegExp[] = [
   /^\/third-party-licenses\.txt$/,
   ...PRERENDERED_ROUTE_PATHS.map((p) => new RegExp(`^${escapeRegExp(p)}/?(\\?.*)?$`)),
   /^\/mots-fleches\//,
+  // Moved: the server leads to the page that took their place.
+  /^\/grilles\/(a-finir|multijoueur)\/?(\?.*)?$/,
   /^\/lobby\//,
   /^\/join\//,
   /^\/mes-grilles\//,
