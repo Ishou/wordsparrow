@@ -387,7 +387,7 @@ ADR-0129  frontend/src/ui/page/PageSky.tsx                 The sky behind every 
 ADR-0129  frontend/src/ui/page/Bough.tsx                   The branch in flower beside the content, narrow or wide, or at the foot of a short page on a phone (§15): rises from the bottom left corner, nothing else added there; there with the first words, never after them
 ADR-0129  frontend/src/ui/home/homeMoments.ts            The home's flourish, once a day (decided in index.html), and today's flower opening; never on the way back, never in the way of a press
 ADR-0129  frontend/src/ui/home/useWink.ts                The sun and the moon answer a touch once: a surprise, never a control nor a hint; the press stays with the page, nothing with reduced motion
-ADR-0129  frontend/src/ui/home/homeStyles.ts             What can be pressed takes `focusable` (veil on hover, focus ring); nothing moves under the pointer, and what has its own ground takes `sinks` when pressed
+ADR-0129  frontend/src/ui/home/homeStyles.ts             What can be pressed takes `focusable` (veil on hover, focus ring around the veil); nothing moves under the pointer, and what has its own ground takes `sinks` when pressed
 ADR-0129  frontend/src/ui/lib/changeSky.ts               Picking an ambience goes through `changeSky`: one body sets, the other rises, and a press meanwhile still counts
 ADR-0129  frontend/src/design-system/touchRoom.ts        Room for a finger around a control (§8): half the way to its neighbour; the container sets a gap under 8 px
 ADR-0129  frontend/src/ui/lib/useWaited.ts               What was waited for fades in (`appears`, `partsAppear`); what was there at once does not move

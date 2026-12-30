@@ -5,7 +5,7 @@ import { css, cx } from 'styled-system/css';
 import { focusable, lineVeil } from '@/ui/home/homeStyles';
 
 export const plainCard = css({ borderRadius: '22px', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', boxShadow: 'wsCard' });
-const lines = css({ listStyle: 'none', margin: 0, padding: '6px 18px', '& > :not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' } });
+const lines = css({ listStyle: 'none', margin: 0, padding: '6px 18px', '& > :not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' }, '& > li:only-child > *': { '--veil-inset': '-6px -18px', '--veil-radius': '22px' } });
 export const settingsCard = cx(plainCard, lines);
 // Over a card: the card's edge goes 3 px past the title, as on the home.
 export const cardTitle = css({ margin: '0 0 8px calc(3px - 0.07em)', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', lineHeight: '20px', color: 'ws.text' });

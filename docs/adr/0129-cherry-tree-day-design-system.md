@@ -141,7 +141,8 @@ edge flicker under the pointer. The veil is rose on a surface, dark on a strong
 button by day, light at night. A picture to choose gets a ring instead, and a
 link inside a text an underline. Only a real pointer hovers, so a tap leaves
 nothing behind. `focusable` in `homeStyles.ts` brings the veil and the focus ring
-together.
+together: the ring goes around the veil, which can be wider than the words, and in a
+card that holds a single line both take the shape of the card.
 
 "Nothing moves" is about the pointer; a press amends it. The veil is there at once, since a short tap would be
 over before one that fades in, and what has its own ground (`sinks`: a button, a

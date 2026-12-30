@@ -6,11 +6,13 @@ export const answers = css({ transition: 'scale {durations.geste} {easings.arriv
 // A veil between the ground of whatever can be pressed and what is drawn on it: nothing moves under the pointer, so its edge never flickers, and nothing drawn turns grey.
 export const veil = cx(touchRoom, css({
   WebkitTapHighlightColor: 'transparent',
-  _after: { content: '""', position: 'absolute', zIndex: -1, inset: 'var(--veil-inset, 0px)', borderRadius: 'var(--veil-radius, inherit)', bg: 'var(--veil, var(--colors-ws-jade-ink))', opacity: 0, pointerEvents: 'none', transition: 'opacity {durations.geste} {easings.arrive}' },
+  _after: { content: '""', position: 'absolute', zIndex: -1, inset: 'var(--veil-inset, 0px)', borderRadius: 'var(--veil-radius, inherit)', bg: 'transparent', pointerEvents: 'none', transition: 'background-color {durations.geste} {easings.arrive}' },
+  // On the veil, not on the element: some veils go past the words, and the ring would cross them.
+  _focusVisible: { outlineStyle: 'none', _after: { outline: '3px solid token(colors.ws.focus)', outlineOffset: '2px' } },
   // Only a real pointer hovers; after a tap, a phone would keep the veil on.
-  '@media (hover: hover) and (pointer: fine)': { '&:hover:not(:disabled)::after': { opacity: 0.08 } },
+  '@media (hover: hover) and (pointer: fine)': { '&:hover:not(:disabled)::after': { bg: 'color-mix(in srgb, var(--veil, var(--colors-ws-jade-ink)) 8%, transparent)' } },
   // At once: a short tap would be over before a veil that fades in.
-  '&:active:not(:disabled)::after': { opacity: 0.2, transitionDuration: '0s' },
+  '&:active:not(:disabled)::after': { bg: 'color-mix(in srgb, var(--veil, var(--colors-ws-jade-ink)) 20%, transparent)', transitionDuration: '0s' },
 }));
 /** For what has its own ground: it goes in under the finger. */
 export const sinks = cx(answers, css({
@@ -22,7 +24,7 @@ export const sinks = cx(answers, css({
 /** Words that lead somewhere, underlined on hover: no veil, they have no ground of their own. */
 export const focusRing = css({ _focusVisible: { outline: '3px solid token(colors.ws.focus)', outlineOffset: '2px' } });
 /** Everything else that can be pressed. */
-export const focusable = cx(veil, focusRing);
+export const focusable = veil;
 /** For a line inside a card: the veil goes past the words on both sides. */
 export const lineVeil = css({ '--veil-inset': '2px -10px', '--veil-radius': '14px', '--veil': 'token(colors.ws.action)' });
 /** For cards, tiles and other shapes with rounded corners under left-aligned words: with the same edge they would look set back. */
@@ -56,10 +58,11 @@ export const skyAction = cx(veil, sinks, css({
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: '54px', marginLeft: { base: '-4px', lg: '-7px' }, paddingInline: '28px', border: 0, borderRadius: '18px',
   bg: 'ws.skyAction', color: 'ws.onSkyAction', fontFamily: 'wsUi', fontSize: '18px', fontWeight: 'black', textDecoration: 'none', cursor: 'pointer',
   boxShadow: '0 10px 20px -8px color-mix(in srgb, token(colors.ws.action) 60%, transparent)', _soir: { '--veil': 'token(colors.ws.onSkyAction)', boxShadow: '0 10px 20px -8px rgba(40,25,60,0.55)' }, _dark: { '--veil': 'token(colors.ws.onSkyAction)', boxShadow: '0 10px 20px -8px rgba(0,0,0,0.55)' },
-  _focusVisible: { outline: '3px solid token(colors.ws.focus)', outlineOffset: '2px' },
   _disabled: { opacity: 0.75, cursor: 'default' },
 }));
 
 export const sectionHead = css({ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: '44px', marginInline: '3px' });
 export const sectionTitle = css({ margin: '0 0 0 -0.02em', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', color: 'ws.skyText', lg: { fontSize: '17px' } });
-export const sectionLink = cx(touchRoom, css({ '--under': '0px', display: 'inline-flex', alignItems: 'center', gap: '4px', minHeight: '44px', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', color: 'ws.skyText', textDecoration: 'none', borderRadius: '10px', '& > svg': { marginRight: '-4px' }, _hover: { textDecoration: 'underline' }, _focusVisible: { outline: '3px solid token(colors.ws.focus)', outlineOffset: '2px' } }));
+/** Without its ring, for a link whose veil already has one. */
+export const sectionWords = cx(touchRoom, css({ '--under': '0px', display: 'inline-flex', alignItems: 'center', gap: '4px', minHeight: '44px', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', color: 'ws.skyText', textDecoration: 'none', borderRadius: '10px', '& > svg': { marginRight: '-4px' }, _hover: { textDecoration: 'underline' } }));
+export const sectionLink = cx(sectionWords, focusRing);
