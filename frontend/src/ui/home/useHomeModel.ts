@@ -15,12 +15,14 @@ import { useDailyArchive } from '@/ui/v2/useDailyArchive';
 import {
   deriveAction,
   deriveCatchUp,
+  deriveReceived,
   deriveStarted,
   deriveToday,
   deriveWeek,
   minutesUntilNextGrid,
   type CatchUpGrid,
   type HomeAction,
+  type ReceivedGrid,
   type StartedGrid,
   type TodayGrid,
   type WeekDay,
@@ -41,6 +43,8 @@ export interface HomeModel {
   readonly week: ReadonlyArray<WeekDay>;
   // Last played first, without today's grid.
   readonly started: ReadonlyArray<StartedGrid>;
+  /** Grids from a link, begun here. */
+  readonly received: ReadonlyArray<ReceivedGrid>;
   // Newest first, never a date kept for subscribers.
   readonly catchUp: ReadonlyArray<CatchUpGrid>;
   // True while the lists are waited for and nothing tells what they will hold.
@@ -139,18 +143,20 @@ export function useHomeModel({ puzzleRepository, soloEntriesStore, customPuzzles
 
   const lists = useMemo(() => {
     const infos = deriveDayInfos(summaries, (id) => progressOf(soloEntriesStore, id), todayIso, canSubscribe);
+    const lastPlayedOf = (id: string) => soloEntriesStore.loadLastPlayed?.(id) ?? null;
     const customs = customGrids.map((grid) => ({ grid, ...progressOf(soloEntriesStore, grid.id) }));
     return {
       infos,
       week: deriveWeek(infos, todayIso),
-      started: deriveStarted(infos.values(), customs, todayIso, (id) => soloEntriesStore.loadLastPlayed?.(id) ?? null).filter((grid) => grid.kind === 'custom' || !grid.today),
+      received: deriveReceived(kept?.received ?? [], (id) => progressOf(soloEntriesStore, id), lastPlayedOf),
+      started: deriveStarted(infos.values(), customs, todayIso, lastPlayedOf).filter((grid) => grid.kind === 'custom' || !grid.today),
       catchUp: deriveCatchUp(infos.values(), todayIso),
       played: soloEntriesStore.hasAnyProgress?.() === true || [...infos.values()].some(({ filled }) => filled > 0),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- progressRevision stands for the stored progress read here
-  }, [summaries, customGrids, soloEntriesStore, todayIso, canSubscribe, progressRevision]);
+  }, [summaries, customGrids, kept, soloEntriesStore, todayIso, canSubscribe, progressRevision]);
 
-  const { infos, week, started, catchUp } = lists;
+  const { infos, week, started, received, catchUp } = lists;
   const played = lists.played || today.status === 'started' || today.status === 'solved';
   const isNewPlayer = played || kept?.playedTogether || presumedIn || authStatus === 'authed' ? false : authStatus === 'loading' ? null : true;
 
@@ -175,6 +181,7 @@ export function useHomeModel({ puzzleRepository, soloEntriesStore, customPuzzles
     retryToday,
     week,
     started,
+    received,
     catchUp,
     listsLoading: waiting && !late && !kept?.dailies.length,
     count: late ? 'late' : waiting ? 'waiting' : 'known',

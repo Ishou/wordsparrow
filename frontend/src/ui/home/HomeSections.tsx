@@ -74,18 +74,18 @@ const shapeOf = (lines: number): Shape => (lines === 0 ? 'none' : lines > BESIDE
 
 function Sections({ model, games, expectedGames: known, onSignIn }: Omit<PlayerSectionsProps, 'multiplayer'> & { readonly games?: Games; readonly expectedGames: number | undefined }) {
   const expectedGames = known ?? 1;
-  const { started, catchUp, action, today, listsLoading } = model;
+  const { started, received, catchUp, action, today, listsLoading } = model;
   // The grid the main button opens is not repeated, but counts on the page of all of them.
   const listed = action.kind === 'finish-other' ? started.slice(1) : started;
   const offered = today.status === 'solved' && started.length === 0 ? 1 : 0;
   const missed = catchUp.slice(offered, offered + LINES).map(toPlay);
-  const resume = useResume({ started: listed, startedLoading: listsLoading, missed, fillTo: LINES, games, awaitGames: expectedGames > 0 });
-  const begun = listed.length + expectedGames;
+  const resume = useResume({ started: [...listed, ...received], startedLoading: listsLoading, missed, fillTo: LINES, games, awaitGames: expectedGames > 0 });
+  const begun = listed.length + received.length + expectedGames;
   const lines = resume.waiting ? (listsLoading ? LINES : Math.min(begun > LINES ? LINES + 1 : LINES, begun + missed.length)) : resume.entries.length + (resume.place === null ? 0 : 1);
   // Taken from the first frame and held: nothing the player is about to press may move.
   const [shape] = useState(() => shapeOf(lines));
   const gamesMissing = games !== undefined && (games.loading || games.failed);
-  const count = started.length + (today.status === 'started' ? 1 : 0) + (gamesMissing ? expectedGames : games ? sortGames(games.list, new Date()).current.length : 0);
+  const count = started.length + received.length + (today.status === 'started' ? 1 : 0) + (gamesMissing ? expectedGames : games ? sortGames(games.list, new Date()).current.length : 0);
   const countState = model.count === 'late' || games?.failed ? 'late' : model.count === 'waiting' || games?.loading ? 'waiting' : 'known';
   const list = <ResumeSection resume={resume} count={count} countState={countState} expected={lines} guessed={resume.waiting && (listsLoading || known === undefined)} lines={shape === 'beside' ? BESIDE : LINES} games={games} />;
   return (

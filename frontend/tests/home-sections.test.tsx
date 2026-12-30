@@ -13,7 +13,7 @@ const daily = (num: number): StartedGrid => ({ kind: 'daily', date: `2026-12-${n
 const missed = (num: number) => ({ date: `2026-12-${num}`, title: `Jour ${num}` });
 
 const model = (over: Partial<HomeModel> = {}): HomeModel => ({
-  todayIso: '2026-12-27', today: { status: 'none' }, retryToday: () => {}, week: [], started: [], catchUp: [],
+  todayIso: '2026-12-27', today: { status: 'none' }, retryToday: () => {}, week: [], started: [], received: [], catchUp: [],
   listsLoading: false, count: 'known', action: { kind: 'play' }, minutesUntilNextGrid: 185, isNewPlayer: false, ...over,
 });
 

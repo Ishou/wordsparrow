@@ -104,8 +104,8 @@ describe('/compte — Se déconnecter partout', () => {
     );
   });
 
-  it('forgets what the home kept', async () => {
-    localStorageHome.remember({ playedTogether: true });
+  it('forgets what the home kept, grids received by link included', async () => {
+    localStorageHome.remember({ received: [{ id: 'r-1', width: 9, height: 9, total: 40 }], playedTogether: true });
     rememberPlayed('d-1');
     renderCompte(authedClient());
     await waitFor(() => expect(logoutAllButton()).toBeInTheDocument());

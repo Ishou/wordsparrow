@@ -1,6 +1,8 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { RouterProvider } from '@tanstack/react-router';
 import { describe, expect, it, vi } from 'vitest';
+import { AuthoredPuzzleError } from '@/application';
+import type { KeptHome } from '@/application/session/HomeMemory';
 import type { Puzzle } from '@/domain';
 import { AuthProvider } from '@/ui/components/auth';
 import { ToastProvider } from '@/ui/components/primitives';
@@ -34,5 +36,27 @@ describe('the link to a grid made for a friend', () => {
     await act(() => router.navigate({ to: '/pour-toi/$puzzleId', params: { puzzleId: 'b' } }));
     expect(await screen.findByRole('heading', { name: 'Yann t’a fait une grille' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Signée Camille' })).toBeNull();
+  });
+
+  it('remembers a grid once it is played, without its author, and forgets it once it is gone', async () => {
+    let kept: Partial<KeptHome> = {};
+    let gone = false;
+    const context = {
+      authoredPuzzles: { open: async () => { if (gone) throw new AuthoredPuzzleError('gone', 'gone'); return grid('a', 'Camille'); } },
+      soloEntriesStore: createInMemorySoloEntriesStore(),
+      puzzleRepository: { listDailySummaries: async () => ({ items: [], hasMore: false }) },
+      puzzleSolver: { validate: async () => ({ solved: false }) },
+      homeMemory: { load: () => kept as KeptHome, remember: (part: Partial<KeptHome>) => { kept = { ...kept, ...part }; } },
+    } as unknown as AppRouterContext;
+    window.history.replaceState({}, '', '/pour-toi/a');
+    const router = createAppRouter({ context, multiplayer: false, emailAuth: false });
+    render(<AuthProvider authClient={{ whoami: vi.fn().mockResolvedValue(null) } as never} getPseudonym={() => 'Lapin 1'}><ToastProvider><RouterProvider router={router} /></ToastProvider></AuthProvider>);
+    const play = await screen.findByRole('button', { name: 'Jouer' });
+    expect(kept.received).toBeUndefined();
+    fireEvent.click(play);
+    await waitFor(() => expect(kept.received).toEqual([{ id: 'a', width: 3, height: 1, total: 2 }]));
+    gone = true;
+    await act(() => router.invalidate());
+    await waitFor(() => expect(kept.received).toEqual([]));
   });
 });

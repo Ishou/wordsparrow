@@ -45,7 +45,7 @@ function leaveEverything(tab: Awaited<ReturnType<typeof openTab>>) {
   tab.revealSoloLetters(tab.id(), GRID, [{ row: 0, column: 0, letter: 'A' }]);
   tab.saveSoloElapsed(tab.id(), GRID, 90);
   tab.saveSoloSyncState(tab.id(), { userId: 'erased', bases: {}, toUpload: [GRID] });
-  tab.home.remember({ player: 'erased', subscriber: true });
+  tab.home.remember({ player: 'erased', subscriber: true, received: [{ id: 'r-1', width: 9, height: 9, total: 40 }] });
   tab.rememberPlayed(GRID);
   tab.authored.save('erased', { entries: [{ word: 'MOT', clue: 'Définition' }], open: { word: '', clue: '' } });
   tab.signIn.remember('Mésange 12');

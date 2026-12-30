@@ -39,6 +39,23 @@ test.describe('the player who gets the link', () => {
     await checked(page, 'finished received grid', page.getByRole('button', { name: 'Le dire à Camille' }));
   });
 
+  test('finds the grid on the home once a letter is in it', async ({ page }) => {
+    await openAs(page, GUEST, `/pour-toi/${EXAMPLE}`);
+    await page.getByRole('button', { name: 'Jouer' }).click();
+    const first = made.cells.find((c) => c.kind === 'letter') as { position: { row: number; column: number } };
+    await page.getByRole('textbox', { name: `Ligne ${first.position.row + 1}, colonne ${first.position.column + 1}`, exact: true }).focus();
+    await page.keyboard.press('A');
+    const kept = () => page.evaluate(() => localStorage.getItem('wordsparrow.home') ?? '');
+    await expect.poll(kept).toContain(EXAMPLE);
+    expect(await kept()).not.toContain('Camille');
+    await page.goto('/');
+    const card = page.getByRole('link', { name: /^Grille reçue/ });
+    await checked(page, 'home with a received grid', card);
+    await card.click();
+    await expect(page).toHaveURL(new RegExp(`/pour-toi/${EXAMPLE}$`));
+    await expect(page.getByRole('heading', { name: 'Signée Camille' })).toBeAttached();
+  });
+
   test('reports the grid, and never one of its clues', async ({ page }) => {
     const asked: string[] = [];
     page.on('request', (r) => asked.push(r.url()));
