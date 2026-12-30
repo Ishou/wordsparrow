@@ -3,7 +3,8 @@ import { css, cx } from 'styled-system/css';
 
 // On a computer the picture stands beside the words instead of between them.
 const layout = css({ display: 'flex', flexDirection: 'column', lg: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 460px', gridTemplateRows: 'auto 1fr', columnGap: '44px', paddingTop: '24px' } });
-const head = css({ textAlign: 'center', color: 'ws.skyText', lg: { gridColumn: '2' } });
+// On a phone a long title reaches under the sun, whose glow comes lower than the bar.
+const head = css({ paddingTop: '16px', textAlign: 'center', color: 'ws.skyText', lg: { gridColumn: '2', paddingTop: 0 } });
 const heading = css({ margin: 0, outline: 'none', fontFamily: 'wsDisplay', fontSize: '33px', fontWeight: 'semibold', lineHeight: '1.15', lg: { fontSize: '40px' } });
 const line = css({ margin: '6px 0 0', fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'bold', lineHeight: '22px', fontVariantNumeric: 'tabular-nums' });
 const frame = css({ alignSelf: 'center', '--picture-max': '56dvh', lg: { gridColumn: '1', gridRow: '1 / 3', alignSelf: 'start', width: '100%', '--picture-max': 'calc(100dvh - 160px)' } });
