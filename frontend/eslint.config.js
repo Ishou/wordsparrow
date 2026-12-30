@@ -116,7 +116,7 @@ export default tseslint.config(
             },
             {
               from: { type: 'ui' },
-              allow: [{ to: { type: 'domain' } }, { to: { type: 'application' } }],
+              allow: [{ to: { type: 'domain' } }, { to: { type: 'application' } }, { to: { type: 'design-system' } }],
             },
             // v2 design system imports nothing from app layers (ADR-0072 standalone invariant).
             { from: { type: 'design-system' }, allow: [] },
@@ -140,11 +140,6 @@ export default tseslint.config(
     files: ['tests/**/*.{ts,tsx}', '**/*.test.{ts,tsx}'],
     languageOptions: { globals: { ...globals.browser, ...globals.es2022, ...globals.node } },
     rules: { 'boundaries/dependencies': 'off', 'boundaries/no-unknown': 'off' },
-  },
-  // Sanctioned DEV-only app→module bridges (ADR-0072): gallery, /play, /home, /grids, /page, /player, /texts, /v2, PuzzleBoard and its motion all consuming the standalone design-system.
-  {
-    files: ['src/ui/routes/design-system.tsx', 'src/ui/play/**', 'src/ui/home/**', 'src/ui/authored/**', 'src/ui/grids/**', 'src/ui/page/**', 'src/ui/player/**', 'src/ui/subscription/**', 'src/ui/texts/**', 'src/ui/v2/**', 'src/ui/components/grid/PuzzleBoard.tsx', 'src/ui/components/grid/useBoardMotion.ts'],
-    rules: { 'boundaries/dependencies': 'off' },
   },
   // UI layer must not render raw Error.message — use messageForApiError() or route-level typed-error mapping.
   {

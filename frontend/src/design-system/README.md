@@ -7,7 +7,6 @@ the live app and migrated in later. Visual contract:
 - Tokens: namespaced `ws.*` in `frontend/panda.config.ts` (coexist with the
   ADR-0043 set; reference as `ws.jade`, `ws.sakura`, … in `css()`).
 - Isolation: `eslint-plugin-boundaries` forbids this module from importing app
-  code, and forbids app code from importing it — except the dev-only
-  `/design-system` gallery route.
+  code; only `src/ui` may import it.
 - Preview: the gallery renders every component + variant and is the
   `/design-sync` surface.
