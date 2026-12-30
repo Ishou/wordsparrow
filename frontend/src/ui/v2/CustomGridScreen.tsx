@@ -3,13 +3,17 @@ import { useNavigate } from '@tanstack/react-router';
 import { css, cx } from 'styled-system/css';
 import { CustomPuzzleError, type CustomPuzzleErrorKind, type CustomPuzzles, type CustomPuzzleSettings } from '@/application';
 import { cellEdge, onCellFace } from '@/design-system';
+import type { AuthClient } from '@/application/auth';
 import { t, type MessageKey } from '@/ui/i18n';
 import { ChoiceTile, tiles } from '@/ui/page/ChoiceTile';
 import { button, errorText, primary } from '@/ui/page/pageStyles';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { cardTitle, plainCard } from '@/ui/player/SettingsRow';
+import { OfferPage } from '@/ui/subscription/OfferPage';
 import { AbonnementSheet } from './AbonnementSheet';
+import { GateLoadingScreen } from './GateLoadingScreen';
 import { GridSizePicker } from './GridSizePicker';
+import { OptionsPicture } from './OptionsPicture';
 import { useCapabilityGate } from './useCapabilityGate';
 import { forgetCustomGrids } from './useCustomGrids';
 
@@ -35,10 +39,25 @@ function Word({ green = false }: { readonly green?: boolean }) {
   return <span className={letters}>{['N', 'I', 'D'].map((l) => <span key={l} className={cx(letter, cellEdge, onCellFace, green ? right : plain)}>{l}</span>)}</span>;
 }
 
+export interface CustomGridScreenProps {
+  readonly customPuzzles?: CustomPuzzles;
+  readonly authClient?: AuthClient;
+}
+
 /** Where a subscriber chooses the size and the rules of a solo grid, then starts it (ADR-0128). */
-export function CustomGridScreen({ customPuzzles }: { readonly customPuzzles?: CustomPuzzles }) {
-  const navigate = useNavigate();
+export function CustomGridScreen({ customPuzzles, authClient }: CustomGridScreenProps) {
   const gate = useCapabilityGate('grilles:generate');
+  // A session that ends while someone chooses must not take the page away: the server says so when they start.
+  const [entered, setEntered] = useState(false);
+  if (gate === 'allowed' && !entered) setEntered(true);
+  if (entered || gate === 'allowed') return <Options customPuzzles={customPuzzles} />;
+  if (gate === 'loading') return <GateLoadingScreen backTo="/" />;
+  const words = { title: t('v2.custom.title'), text: t('v2.custom.offer.text') };
+  return <OfferPage {...words} picture={<OptionsPicture />} signIn={{ title: words.title, description: words.text }} authClient={authClient} />;
+}
+
+function Options({ customPuzzles }: Pick<CustomGridScreenProps, 'customPuzzles'>) {
+  const navigate = useNavigate();
   const [chosen, setChosen] = useState<CustomPuzzleSettings | null>(null);
   const [last, setLast] = useState<CustomPuzzleSettings | null>(null);
   const [pending, setPending] = useState(false);
@@ -48,9 +67,8 @@ export function CustomGridScreen({ customPuzzles }: { readonly customPuzzles?: C
 
   // Start from what the player chose last time, on any device, unless they were quicker.
   useEffect(() => {
-    if (gate !== 'allowed') return;
     customPuzzles?.list().then((grids) => setLast(grids[0] ?? null), () => {});
-  }, [gate, customPuzzles]);
+  }, [customPuzzles]);
 
   const leftRef = useRef(false);
   useEffect(() => {
@@ -61,10 +79,7 @@ export function CustomGridScreen({ customPuzzles }: { readonly customPuzzles?: C
   }, []);
 
   const start = async () => {
-    if (gate !== 'allowed' || !customPuzzles) {
-      setSheetOpen(true);
-      return;
-    }
+    if (!customPuzzles) return;
     setPending(true);
     setError(null);
     try {
@@ -98,7 +113,7 @@ export function CustomGridScreen({ customPuzzles }: { readonly customPuzzles?: C
           </div>
         </div>
       </section>
-      <button type="button" className={cx(button, primary)} onClick={() => void start()} disabled={pending || gate === 'loading'} aria-busy={pending || undefined}>
+      <button type="button" className={cx(button, primary)} onClick={() => void start()} disabled={pending} aria-busy={pending || undefined}>
         {t(pending ? 'v2.custom.starting' : error === ERRORS.busy ? 'common.retry' : 'v2.custom.start')}
       </button>
       {error ? <p className={cx(errorText, alert)} role="alert">{t(error)}</p> : null}

@@ -44,7 +44,8 @@ for (const [path, stays] of [['/sur-mesure', true], ['/join', true], ['/reglages
       const look = () => {
         const svg = document.querySelector('main svg[viewBox="0 0 300 330"]');
         const shown = svg !== null && getComputedStyle(svg).display !== 'none' && svg.checkVisibility();
-        const words = document.querySelector('main > div > header + div')?.childElementCount;
+        // « Chargement… » is not the page yet.
+        const words = document.querySelector('main > div > header + div > :not([role="status"])');
         if (words) seen.push(shown ? `shown ${getComputedStyle(svg).opacity}` : 'none');
         else if (shown) seen.push('under an empty page');
         requestAnimationFrame(look);

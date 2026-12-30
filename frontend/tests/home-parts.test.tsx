@@ -69,7 +69,7 @@ describe('StartedGridCard', () => {
 describe('ModeCards', () => {
   it('leads to the ways to play together, alone, and to write a grid', async () => {
     const onTogether = vi.fn();
-    const { container } = await show(<ModeCards onTogether={onTogether} />);
+    const { container } = await show(<ModeCards onTogether={onTogether} locked={false} />);
     fireEvent.click(screen.getByRole('button', { name: /Joue à plusieurs/ }));
     expect(onTogether).toHaveBeenCalledOnce();
     expect(screen.getByRole('link', { name: 'Rejoins un ami' })).toHaveAttribute('href', '/join');
@@ -80,12 +80,9 @@ describe('ModeCards', () => {
     await expectAxeClean(container);
   });
 
-  it('opens the offer when custom grids are kept for subscribers', async () => {
-    const onCustomLocked = vi.fn();
-    await show(<ModeCards onCustomLocked={onCustomLocked} />);
-    fireEvent.click(screen.getByRole('button', { name: /Joue à l’infini.*réservé aux abonnés/ }));
-    expect(onCustomLocked).toHaveBeenCalledOnce();
-    // Its page shows a made grid, and the way to the offer.
+  it('puts the same lock on both pages kept for subscribers, which show what they bring', async () => {
+    await show(<ModeCards locked />);
+    expect(screen.getByRole('link', { name: /Joue à l’infini.*réservé aux abonnés/ })).toHaveAttribute('href', '/sur-mesure');
     expect(screen.getByRole('link', { name: /Compose ta grille.*réservé aux abonnés/ })).toHaveAttribute('href', '/creer');
     expect(screen.queryByRole('button', { name: /Joue à plusieurs/ })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Rejoins un ami' })).toBeNull();

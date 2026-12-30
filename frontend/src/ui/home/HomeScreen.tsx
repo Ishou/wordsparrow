@@ -10,7 +10,6 @@ import type { Pseudonym, SessionId } from '@/domain/game';
 import { useOptionalAuth } from '@/ui/components/auth';
 import { useCreateOrResume } from '@/ui/components/lobby/useCreateOrResume';
 import { t } from '@/ui/i18n';
-import { AbonnementSheet } from '@/ui/v2/AbonnementSheet';
 import { OwnedGameModal } from '@/ui/v2/multiplayer/OwnedGameModal';
 import { SignInSheet } from '@/ui/v2/SignInSheet';
 import { SkipLink } from '@/ui/v2/SkipLink';
@@ -54,7 +53,7 @@ export interface HomeScreenProps {
 }
 
 export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, lobbyClient, getSession, progressSyncService, homeMemory }: HomeScreenProps) {
-  const [sheet, setSheet] = useState<'together' | 'host' | 'account' | 'offer' | null>(null);
+  const [sheet, setSheet] = useState<'together' | 'host' | 'account' | null>(null);
   const [createFailed, setCreateFailed] = useState(false);
   const { scroller: main, scrolled, onScroll } = useScrolled();
   const closeSheet = () => setSheet(null);
@@ -119,7 +118,7 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
           ) : <VisitorSections onSignIn={() => setSheet('account')} />}
           <ModeCards
             onTogether={multiplayerOn ? () => { setCreateFailed(false); setSheet('together'); } : undefined}
-            onCustomLocked={customLocked ? () => setSheet('offer') : undefined}
+            locked={customLocked}
           />
           {gamesExpected ? null : games}
           <div className={footer}><HomeFooterLinks /></div>
@@ -129,7 +128,6 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
       <TogetherSheet open={sheet === 'together' && !coop.ownedGame} onClose={() => { coop.abandon(); closeSheet(); }} onCreate={createGame} pending={coop.pending} failed={createFailed} />
       <HostSignInSheet open={sheet === 'host'} authClient={authClient} onClose={closeSheet} finalFocusEl={togetherCard} />
       <SignInSheet open={sheet === 'account'} authClient={authClient} onClose={closeSheet} title={t('home.account.title')} description={t('home.account.text')} />
-      <AbonnementSheet open={sheet === 'offer'} context="generate" onClose={closeSheet} />
       <OwnedGameModal lobby={sheet === 'host' ? null : coop.ownedGame} onRejoindre={coop.rejoindre} onStartNew={coop.startNewGame} onClose={() => { coop.dismiss(); closeSheet(); }} startingNew={coop.startingNew} finalFocusEl={togetherCard} />
     </div>
   );

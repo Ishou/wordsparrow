@@ -24,7 +24,7 @@ describe('the page before the offer', () => {
     const component = () => <OfferScreen authoredPuzzles={{ list } as AuthoredPuzzles} authoredDrafts={drafts} />;
     const router = createRouter({ routeTree: createRootRoute({ component }), history: createMemoryHistory() });
     render(<AuthProvider authClient={{ whoami: async () => player } as never} getPseudonym={() => 'Lapin 1'}><RouterProvider router={router} /></AuthProvider>);
-    await screen.findByRole('heading', { name: 'Tes mots, ta grille' });
+    await screen.findByRole('heading', { name: 'Compose ta grille' });
   }
 
   it('speaks of the kept words to the player who wrote them only', async () => {

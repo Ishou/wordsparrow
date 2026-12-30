@@ -69,7 +69,7 @@ describe('making a grid from one’s own words', () => {
   it('offers this feature, not another one, when the subscription ended', async () => {
     await writer({ create: refuse('subscription-required') });
     await press('Créer ma grille');
-    expect(within(await screen.findByRole('dialog', { name: 'Tes mots, ta grille' })).getByText(/^Des grilles avec tes mots, à envoyer par lien/)).toBeInTheDocument();
+    expect(within(await screen.findByRole('dialog', { name: 'Compose ta grille' })).getByText(/^Des grilles avec tes mots, à envoyer par lien/)).toBeInTheDocument();
   });
 });
 
@@ -102,7 +102,7 @@ describe('a session that changes while someone writes', () => {
   it('never shows the words of a player once another one was there', async () => {
     const { whoami } = await session(async () => ({ ...PLAYER, userId: 'player-2' }));
     await checkSession();
-    expect(await page('Tes mots, ta grille')).toBeInTheDocument();
+    expect(await page('Compose ta grille')).toBeInTheDocument();
     whoami.mockResolvedValue(null);
     await checkSession();
     expect(await screen.findByRole('button', { name: 'J’ai déjà un compte' })).toBeInTheDocument();

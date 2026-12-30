@@ -57,14 +57,13 @@ function Face({ hue, icon: ModeIcon, title, weight = 'fill', locked }: FaceProps
 export interface ModeCardsProps {
   /** Absent when multiplayer is off: its card is not shown. */
   readonly onTogether?: () => void;
-  /** Set when the player lacks the subscription: the card opens the offer. */
-  readonly onCustomLocked?: () => void;
+  /** The player lacks the subscription: both pages it is kept for show what they bring instead. */
+  readonly locked: boolean;
 }
 
-export function ModeCards({ onTogether, onCustomLocked }: ModeCardsProps) {
+export function ModeCards({ onTogether, locked }: ModeCardsProps) {
   const shape = cx(card, focusable, raised);
   const cls = cx(shape, everywhere);
-  const solo = <Face hue="custom" icon={Endless} weight="bold" title={t('v2.custom.title')} locked={onCustomLocked !== undefined} />;
   return (
     <section className={wrap}>
       <div className={sectionHead}><h2 className={sectionTitle}>{t('home.modes.title')}</h2></div>
@@ -77,13 +76,11 @@ export function ModeCards({ onTogether, onCustomLocked }: ModeCardsProps) {
             <Link to="/join" className={cx(shape, onComputers)}><Face hue="multi" icon={Hash} weight="bold" title={t('home.together.join')} /></Link>
           </>
         ) : null}
-        {onCustomLocked ? (
-          <button type="button" data-early="custom" className={cls} onClick={onCustomLocked}>{solo}</button>
-        ) : (
-          <Link to="/sur-mesure" data-early="custom" className={cls}>{solo}</Link>
-        )}
+        <Link to="/sur-mesure" className={cls}>
+          <Face hue="custom" icon={Endless} weight="bold" title={t('v2.custom.title')} locked={locked} />
+        </Link>
         <Link to="/creer" className={cls}>
-          <Face hue="words" icon={PencilLine} title={t('authored.title')} locked={onCustomLocked !== undefined} />
+          <Face hue="words" icon={PencilLine} title={t('authored.title')} locked={locked} />
         </Link>
       </div>
     </section>

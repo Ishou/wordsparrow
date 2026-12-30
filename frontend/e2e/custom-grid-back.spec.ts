@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { fr } from '../src/ui/i18n/messages.fr';
-import { answerWith, signedIn } from './lib/api';
+import { answerWith, GUEST, signedIn } from './lib/api';
 import { ANSWERS, fillCells, letterAt, letters, settled, tapCell } from './lib/play';
 
 const back = (page: Page) => page.getByRole('button', { name: 'Retour', exact: true }).click();
@@ -37,3 +37,20 @@ test('Back leaves a custom grid for the home, past the choices and the grid fini
   await back(page);
   await expect(page).toHaveURL(/\/$/);
 });
+
+for (const [name, path] of [['Joue à l’infini', '/sur-mesure'], ['Compose ta grille', '/creer']] as const) {
+  test(`the lock of « ${name} » leads a guest to what it brings and to the way in, and Back finds the home`, async ({ page }) => {
+    await answerWith(page, GUEST);
+    await page.goto('/');
+    await settled(page);
+    await page.getByRole('link', { name: new RegExp(`${name}.*réservé aux abonnés`) }).click();
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await expect(page.getByRole('link', { name: 'Voir l’abonnement' })).toBeVisible();
+    await page.getByRole('button', { name: 'J’ai déjà un compte' }).click();
+    await expect(page.getByRole('dialog', { name }).getByRole('link', { name: 'Continuer avec Google' })).toHaveAttribute('href', new RegExp(encodeURIComponent(path)));
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.getByRole('link', { name: 'Retour', exact: true }).click();
+    await expect(page).toHaveURL(/\/$/);
+  });
+}
