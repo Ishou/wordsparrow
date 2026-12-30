@@ -529,6 +529,11 @@ ADR-0124  .github/workflows/deploy-frontend.yml   Daily scheduled deploy publish
 ADR-0125  infra/backup-check/**                   Daily backup freshness check + weekly restore into a throwaway cluster; manual unblock Job may delete one stuck Backup record; the restored cluster is owned by its Job and never gets a `backup` section
 ADR-0125  .github/workflows/deploy-backup-check.yml  Chart deploy; manual input runs one restore check on demand
 ADR-0125  .github/workflows/unblock-backup.yml     Manual run of the in-cluster Job that deletes one stuck Backup record
+ADR-0134  game/api/deploy/chart/templates/deployment.yaml  Replacement by overlap: RollingUpdate maxSurge 1 / maxUnavailable 0, replicas stays 1, no preStop pause
+ADR-0134  game/api/**/SessionManager.kt            A server told to stop closes with 1012, refuses new sockets with 503 and declares nobody absent
+ADR-0134  game/api/**/LobbyRooms.kt                A game active until one minute after this server's first connection comes from the former one: 30 s for its players to return; until then each arrival shows the lobby to everybody
+ADR-0134  game/infrastructure/**/events/**         During an overlap each server closes the connections of a deleted account that it holds; the durable consumer still handles the event once
+ADR-0134  game/infrastructure/**/db/migration/**   The version in production must keep working on the new schema: add first, remove in a later deploy; a table lock needs a short `lock_timeout`
 ```
 
 ## Adding entries
