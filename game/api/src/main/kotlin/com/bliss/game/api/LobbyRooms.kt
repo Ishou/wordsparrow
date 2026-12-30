@@ -52,7 +52,10 @@ class LobbyRooms(
     private val grace: kotlin.time.Duration = DEFAULT_RECONNECT_GRACE,
 ) {
     private val log = LoggerFactory.getLogger(LobbyRooms::class.java)
-    private val serverStart = clock.now()
+
+    /** When this server took its first connection. Players of the former one come over in the minute that follows. */
+    @Volatile
+    private var openedAt: Instant? = null
 
     private class Countdown(
         val puzzleId: UUID,
@@ -240,7 +243,8 @@ class LobbyRooms(
         val lobby = race.lobby
         if (room.known || sessions.connectedCount(lobby.id) == 0) return
         room.known = true
-        if (lobby.game == null || !lobby.lastActivityAt.isBefore(serverStart)) return
+        val opened = openedAt ?: clock.now().also { openedAt = it }
+        if (lobby.game == null || lobby.lastActivityAt.isAfter(opened + HANDOVER)) return
         room.played = true
         room.awaited = lobby.players.keys - racers(lobby.id)
         scope.launch {
@@ -379,6 +383,7 @@ class LobbyRooms(
     }
 
     private companion object {
+        val HANDOVER: Duration = Duration.ofMinutes(1)
         const val TRIES = 4
         val RETRY_PAUSE = 5.seconds
         val SLOW_RETRY_PAUSE = 30.seconds

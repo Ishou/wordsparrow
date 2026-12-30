@@ -474,6 +474,22 @@ class LobbyRoomsTest {
         }
 
     @Test
+    fun `a race played on the former server until the handover does not wait for whoever stays away`() =
+        racing(alice, bob, carol) {
+            test.advanceTimeBy(5_000)
+            val next = LobbyRooms(repo, repo, sessions, startRace, clock, test.backgroundScope)
+            test.advanceTimeBy(5_000)
+            for (player in listOf(alice, bob, carol)) change { it.giveUp(player.playerId, it.puzzleId(), clock.now())!! }
+            val socket = connect(bob)
+            next.snapshotTo(lobbyId, socket)
+            next.changed(lobbyId)
+            connect(carol)
+            next.changed(lobbyId)
+            test.advanceTimeBy(30_001)
+            assertThat(socket.received().countsDown()).isEqualTo(true)
+        }
+
+    @Test
     fun `somebody still playing before a restart has the time to come back`() =
         racing(alice, bob, carol) {
             for (player in listOf(bob, carol)) change { it.giveUp(player.playerId, it.puzzleId(), clock.now())!! }
