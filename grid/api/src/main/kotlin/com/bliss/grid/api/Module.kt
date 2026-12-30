@@ -42,6 +42,7 @@ import com.bliss.grid.application.puzzle.LoadOrGeneratePuzzleUseCase
 import com.bliss.grid.application.puzzle.PUZZLE_BEST_OF_N
 import com.bliss.grid.application.puzzle.PuzzleReportRepository
 import com.bliss.grid.application.puzzle.PuzzleRepository
+import com.bliss.grid.application.puzzle.ReadCustomSolutionUseCase
 import com.bliss.grid.application.puzzle.ReadDailySolutionUseCase
 import com.bliss.grid.application.puzzle.ResolveWordUseCase
 import com.bliss.grid.application.puzzle.RevealCellHintUseCase
@@ -427,6 +428,7 @@ fun Application.module() {
         customPuzzles(
             createCustomPuzzle,
             CheckCustomWordUseCase(customPuzzleRepository, validateWord),
+            ReadCustomSolutionUseCase(customPuzzleRepository, puzzleRepository),
             customPuzzleRepository,
             cookieVerifier,
         )
