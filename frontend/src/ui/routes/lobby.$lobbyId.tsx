@@ -48,6 +48,11 @@ function V2LobbyEvicted() {
   return <NoticePage title={t('route.lobby.evicted.title')} text={t('route.lobby.evicted.body')} action={{ label: t('route.lobby.evicted.cta'), onClick: () => void navigate({ to: '/' }) }} />;
 }
 
+function V2LobbyFull() {
+  const navigate = useNavigate();
+  return <NoticePage title={t('route.lobby.full.title')} text={t('route.lobby.full.body', { count: MAX_PLAYERS })} action={{ label: t('route.lobby.full.cta'), onClick: () => void navigate({ to: '/' }) }} />;
+}
+
 // Survives the errorComponent's remount-per-attempt so the ladder progresses.
 export const lobbyLoaderRetryPolicy = createLoaderRetryPolicy();
 
@@ -106,6 +111,7 @@ function V2LobbyPage() {
     joinConfirmed,
     lobbyGone,
     evicted,
+    full,
     isStarting,
     isRotating,
     sessionId,
@@ -230,6 +236,10 @@ function V2LobbyPage() {
 
   if (evicted) {
     return <V2LobbyEvicted />;
+  }
+
+  if (full) {
+    return <V2LobbyFull />;
   }
 
   const others = rosterPlayers.filter((p) => p.playerId !== currentPlayerId).map((p) => p.pseudonym);
