@@ -2,6 +2,7 @@ package com.bliss.game.application.usecases
 
 import com.bliss.game.application.ports.Clock
 import com.bliss.game.application.ports.EraseSessionResult
+import com.bliss.game.application.ports.IdleLobbies
 import com.bliss.game.application.ports.LobbyRepository
 import com.bliss.game.application.ports.PuzzleProvider
 import com.bliss.game.application.ports.RaceRepository
@@ -177,6 +178,11 @@ class InMemoryLobbyRepository :
                         lobby.players.values.none { it.userId != null }
                 }.toList()
         }
+
+    override suspend fun findIdle(
+        kind: IdleLobbies,
+        cutoff: Instant,
+    ): List<LobbyId> = storeLock.withLock { store.values.filter { kind.covers(it, cutoff) }.map { it.id } }
 
     override suspend fun eraseSession(
         sessionId: SessionId,

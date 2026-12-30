@@ -1,6 +1,7 @@
 package com.bliss.game.infrastructure
 
 import com.bliss.game.application.ports.EraseSessionResult
+import com.bliss.game.application.ports.IdleLobbies
 import com.bliss.game.application.ports.LobbyRepository
 import com.bliss.game.application.ports.RaceRepository
 import com.bliss.game.domain.Lobby
@@ -144,6 +145,11 @@ class InMemoryLobbyRepository(
                 lobby.ownerUserId == null &&
                 lobby.players.values.none { it.userId != null }
         }
+
+    override suspend fun findIdle(
+        kind: IdleLobbies,
+        cutoff: Instant,
+    ): List<LobbyId> = store.values.filter { kind.covers(it, cutoff) }.map { it.id }
 
     // RGPD Article 17 erasure (ADR-0039). Snapshot the affected lobby ids first, then
     // process each under its own per-lobby lock so the cascade is atomic per lobby.
