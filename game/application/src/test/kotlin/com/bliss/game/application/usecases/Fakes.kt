@@ -358,11 +358,13 @@ class FakePuzzleProvider(
 class FakeWordValidator(
     private val answers: Map<com.bliss.game.domain.Position, com.bliss.game.domain.Letter> = emptyMap(),
     var failingPositions: Set<com.bliss.game.domain.Position> = emptySet(),
+    var meanwhile: suspend () -> Unit = {},
 ) : com.bliss.game.application.ports.WordValidator {
     override suspend fun isWordCorrect(
         puzzleId: java.util.UUID,
         word: Map<com.bliss.game.domain.Position, com.bliss.game.domain.Letter>,
     ): Boolean {
+        meanwhile()
         if (word.keys.any { it in failingPositions }) throw RuntimeException("simulated word-validate outage")
         return word.isNotEmpty() && word.all { (pos, letter) -> answers[pos] == letter }
     }

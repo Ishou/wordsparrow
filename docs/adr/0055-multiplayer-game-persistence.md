@@ -506,6 +506,11 @@ and of the proven account, unless that account still holds another seat there.
 **An account deleted** (ADR-0049) likewise loses the words it found in the games it
 has left. Where it still holds a seat, the seat stays under another name.
 
+**A word being checked** is credited when it is stored, under the lock of the lobby:
+to the seat its finder holds then, to nobody if their session was erased meanwhile.
+One case is accepted: an account that leaves the game and is deleted, both during the
+same check, is still named as the finder of that word.
+
 **A seat held by an account** still needs the cookie of that account (ADR-0066 (g)).
 The seat is read under the lock of the lobby; if another account holds it, the
 lobby is left as it is.
