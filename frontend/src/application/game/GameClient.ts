@@ -116,6 +116,9 @@ export interface GameClient {
   // with the current state on subscribe so a freshly-mounted banner
   // never flashes stale chrome. Multiple subscribers are supported.
   subscribeConnectionState(handler: (state: ConnectionState) => void): Unsubscribe;
+
+  // Every loss of an open connection, one that a quick return keeps out of the states above included.
+  subscribeDrops(handler: () => void): Unsubscribe;
 }
 
 // ----- Server→client event union (AsyncAPI subscribe operation) -----

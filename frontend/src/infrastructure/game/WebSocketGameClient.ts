@@ -280,6 +280,16 @@ export function createWebSocketGameClient(
       return () => { subscribers.delete(handler); };
     },
 
+    subscribeDrops(handler) {
+      let last = connectionState;
+      const follow = (next: ConnectionState) => {
+        if (last === 'connected' && next !== 'connected') handler();
+        last = next;
+      };
+      connectionSubscribers.add(follow);
+      return () => { connectionSubscribers.delete(follow); };
+    },
+
     subscribeConnectionState(handler): Unsubscribe {
       connectionSubscribers.add(handler);
       // Synchronous priming call — a freshly-mounted banner reads the

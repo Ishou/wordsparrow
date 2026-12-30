@@ -382,12 +382,13 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
         hasConnectedRef.current = true;
         return;
       }
-      if (!hasConnectedRef.current) return;
+      if (!hasConnectedRef.current || connectionLostRef.current) return;
+      quiet ??= setTimeout(sayLost, QUIET_MS);
+    });
+    const unsubscribeDrops = gameClient.subscribeDrops(() => {
       // Whatever was asked for went with the connection.
       setIsStarting(false);
       setIsRotating(false);
-      if (connectionLostRef.current) return;
-      quiet ??= setTimeout(sayLost, QUIET_MS);
     });
     // ADR-0027: read the code stash the navigation populated. Read is
     // non-destructive so React StrictMode's mount-unmount-remount
@@ -400,10 +401,13 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
     return () => {
       unsubscribeEvents();
       unsubscribeConnection();
+      unsubscribeDrops();
       if (quiet != null) clearTimeout(quiet);
+      // It lasts until the return, which nobody will tell of any more.
+      if (connectionLostRef.current && !lostInGridRef.current) dismissToast();
       gameClient.disconnect();
     };
-  }, [gameClient, lobbyId, getSession, lobbyJoinCodeStash, showToast, sayLost, sayRestored]);
+  }, [gameClient, lobbyId, getSession, lobbyJoinCodeStash, showToast, dismissToast, sayLost, sayRestored]);
 
   // Terminal server verdict (lobby gone / seat lost): stop retrying and drop the now-wrong reconnection toast.
   useEffect(() => {

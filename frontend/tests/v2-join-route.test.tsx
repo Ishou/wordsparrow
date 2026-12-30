@@ -59,6 +59,7 @@ const stubGameClient: GameClient = {
   giveUp: () => {},
   disconnect: () => {},
   subscribe: () => () => {},
+  subscribeDrops: () => () => {},
   subscribeConnectionState: () => () => {},
 };
 

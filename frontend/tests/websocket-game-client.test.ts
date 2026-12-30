@@ -356,6 +356,35 @@ describe('WebSocketGameClient.subscribeConnectionState', () => {
   });
 });
 
+describe('WebSocketGameClient.subscribeDrops', () => {
+  it('tells once of an open connection that closes, and nothing of one refused', async () => {
+    const client = makeClient();
+    const dropped = vi.fn();
+    const unsubscribe = client.subscribeDrops(dropped);
+    const connect = () => { const done = client.connect({ lobbyId, sessionId, pseudonym }); return { done, ws: MockWebSocket.instances.at(-1)! }; };
+
+    const refused = connect();
+    refused.ws.emitError();
+    refused.ws.close(1006);
+    await expect(refused.done).rejects.toThrow();
+    expect(dropped).not.toHaveBeenCalled();
+
+    const opened = connect();
+    opened.ws.emitOpen();
+    await opened.done;
+    expect(dropped).not.toHaveBeenCalled();
+    opened.ws.close(1006);
+    expect(dropped).toHaveBeenCalledOnce();
+
+    unsubscribe();
+    const last = connect();
+    last.ws.emitOpen();
+    await last.done;
+    last.ws.close(1006);
+    expect(dropped).toHaveBeenCalledOnce();
+  });
+});
+
 describe('WebSocketGameClient.disconnect', () => {
   it('closes the socket with code 1000', async () => {
     const { client, ws } = await connectAndOpen();

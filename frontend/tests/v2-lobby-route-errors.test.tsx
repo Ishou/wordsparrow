@@ -74,6 +74,7 @@ function makeStubGameClient() {
     giveUp: () => {},
     disconnect: () => { calls.disconnect += 1; },
     subscribe: (h) => { subscribers.add(h); return () => { subscribers.delete(h); }; },
+    subscribeDrops: () => () => {},
     subscribeConnectionState: (h) => {
       connectionSubscribers.add(h);
       h('connected');

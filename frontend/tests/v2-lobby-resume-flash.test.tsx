@@ -107,6 +107,7 @@ function makeStubGameClient(): GameClient {
     giveUp: () => {},
     disconnect: () => {},
     subscribe: (h) => { subscribers.add(h); return () => { subscribers.delete(h); }; },
+    subscribeDrops: () => () => {},
     subscribeConnectionState: (h: (s: ConnectionState) => void) => {
       h('connected');
       return () => {};

@@ -69,11 +69,13 @@ interface FakeGameClient extends GameClient {
   readonly subscriberCount: () => number;
   readonly dispatch: (event: GameEvent) => void;
   readonly dispatchConnectionState: (state: ConnectionState) => void;
+  readonly dispatchDrop: () => void;
 }
 
 const makeFakeGameClient = (): FakeGameClient => {
   const subscribers = new Set<(e: GameEvent) => void>();
   const connectionSubscribers = new Set<(s: ConnectionState) => void>();
+  const dropSubscribers = new Set<() => void>();
   let connectionState: ConnectionState = 'connecting';
   const connectCalls: Array<{ lobbyId: LobbyId; code?: string }> = [];
   const disconnectCalls = { count: 0 };
@@ -108,6 +110,8 @@ const makeFakeGameClient = (): FakeGameClient => {
       connectionState = state;
       for (const s of [...connectionSubscribers]) s(state);
     },
+    dispatchDrop: () => { for (const s of [...dropSubscribers]) s(); },
+    subscribeDrops: (handler) => { dropSubscribers.add(handler); return () => { dropSubscribers.delete(handler); }; },
     connect: (args) => { connectCalls.push({ lobbyId: args.lobbyId, code: args.code }); return Promise.resolve(); },
     joinLobby: () => {},
     renameSelf: (p) => { renameCalls.push(p); },
@@ -540,14 +544,29 @@ describe('useLobbyConnection error + connection seams', () => {
       expect(showToast).toHaveBeenCalledTimes(2);
     });
 
-    it('frees the buttons whose request went with the connection', () => {
+    it('frees the buttons whose request went with the connection, even back before anything showed', () => {
       const gameClient = makeFakeGameClient();
       const { result } = renderHook(() => useLobbyConnection(makeArgs(gameClient)));
       act(() => gameClient.dispatchConnectionState('connected'));
       act(() => { result.current.actions.start(); result.current.actions.rotateCode(); });
       expect([result.current.isStarting, result.current.isRotating]).toEqual([true, true]);
-      act(() => gameClient.dispatchConnectionState('reconnecting'));
+      act(() => gameClient.dispatch({ type: 'lobbyState', ...baseLobby } as unknown as GameEvent));
+      expect(result.current.isStarting).toBe(true);
+      act(() => gameClient.dispatchDrop());
       expect([result.current.isStarting, result.current.isRotating]).toEqual([false, false]);
+    });
+
+    it.each([['WAITING', 'reconnecting', 1], ['WAITING', 'connected', 0], ['IN_PROGRESS', 'reconnecting', 0]] as const)('takes its lasting toast away with the screen: %s, %s', (state, last, times) => {
+      const gameClient = makeFakeGameClient();
+      const dismissToast = vi.fn();
+      const args = makeArgs(gameClient, { dismissToast, initialLobby: { ...baseLobby, state } });
+      const { unmount } = renderHook(() => useLobbyConnection(args));
+      act(() => gameClient.dispatchConnectionState('connected'));
+      act(() => gameClient.dispatchConnectionState('reconnecting'));
+      act(() => void vi.advanceTimersByTime(5_000));
+      act(() => gameClient.dispatchConnectionState(last));
+      unmount();
+      expect(dismissToast).toHaveBeenCalledTimes(times);
     });
 
     it('lets the player leave without a connection, and says nothing that would follow them home', () => {
