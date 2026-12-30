@@ -169,7 +169,7 @@ manifesto violation.
 
 - `CLAUDE.md` — the engineering rules this guide follows (dev/prod parity, one-command bootstrap).
 - `MANIFESTO.md` — rationale.
-- `docs/adr/0009-self-managed-k3s-on-hetzner.md` — the prod side of this
+- `docs/adr/0009-self-managed-k8s-deployment.md` — the prod side of this
   contract (companion PR).
 - `terraform/k8s/README.md` — the production cluster's Terraform module
   (later PR).

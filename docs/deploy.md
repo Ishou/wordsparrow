@@ -590,7 +590,7 @@ ingress:
   annotations:
     cert-manager.io/cluster-issuer: "letsencrypt-prod"
     external-dns.alpha.kubernetes.io/hostname: "<host>.wordsparrow.io"
-    external-dns.alpha.kubernetes.io/target: "178.105.38.131"  # Hetzner floating IP
+    external-dns.alpha.kubernetes.io/target: "116.202.180.82"  # Hetzner floating IP
 ```
 
 The `target` annotation overrides whatever ingress-nginx wrote into
@@ -615,7 +615,7 @@ records anyway).
 
 ```sh
 dig +short <host>.wordsparrow.io
-# expected: the floating IP (178.105.38.131 today)
+# expected: the floating IP (116.202.180.82 today)
 # wrong:   a 10.43.x.x ClusterIP
 
 kubectl -n <ns> get ingress <name>
@@ -628,7 +628,7 @@ kubectl -n platform logs deploy/external-dns --tail=50 | grep <host>
 
 **Why we don't bake it into the chart as a hardcoded default:** the
 floating IP is provisioner-specific. The current Hetzner setup uses
-178.105.38.131; an alternate provider would have a different value.
+116.202.180.82; an alternate provider would have a different value.
 Keeping it in `values-prod.yaml` makes the env-specific override
 explicit. **But** the requireness is enforced — every chart in this
 repo carries the annotation in its prod values today. If you ship
