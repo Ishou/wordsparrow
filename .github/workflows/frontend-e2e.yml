@@ -23,9 +23,13 @@ permissions:
   contents: read
 
 jobs:
-  chromium:
+  part:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     defaults:
       run:
         working-directory: frontend
@@ -61,13 +65,25 @@ jobs:
       - name: Browser tests
         env:
           E2E_BUILT_SITE: '1'
-        run: pnpm e2e --project=chromium
+        run: pnpm e2e --project=chromium --shard=${{ matrix.part }}/${{ strategy.job-total }}
 
       - name: Upload screenshots and page snapshots
         if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: frontend-e2e-results
+          name: frontend-e2e-results-${{ matrix.part }}
           path: frontend/test-results
           if-no-files-found: ignore
           retention-days: 7
+
+  # One name for the whole suite, whatever the number of parts.
+  chromium:
+    needs: part
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Every part passed
+        env:
+          RESULT: ${{ needs.part.result }}
+        run: test "$RESULT" = success
