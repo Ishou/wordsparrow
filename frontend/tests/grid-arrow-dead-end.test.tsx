@@ -1,7 +1,7 @@
 import { fireEvent, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { Puzzle } from '@/domain';
-import { Grid } from '@/ui/components/grid/Grid';
+import { GridBoard } from './fixtures/gridBoard';
 
 // `>` a clue, `#` a letter already found, `.` a letter to write.
 const ROWS = [
@@ -19,7 +19,7 @@ const puzzle: Puzzle = {
 const found = new Set(ROWS.flatMap((line, row) => [...line].flatMap((mark, col) => (mark === '#' ? [`${row},${col}`] : []))));
 
 function press(from: readonly [number, number], arrow: string) {
-  const { container } = render(<Grid puzzle={puzzle} validatedPositions={found} />);
+  const { container } = render(<GridBoard puzzle={puzzle} validatedPositions={found} />);
   const cell = container.querySelector<HTMLInputElement>(`input[data-row="${from[0]}"][data-col="${from[1]}"]`)!;
   cell.focus();
   fireEvent.click(cell);

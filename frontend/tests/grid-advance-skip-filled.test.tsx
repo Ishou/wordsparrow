@@ -1,7 +1,7 @@
-import { render, fireEvent } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import type { Cell, Puzzle } from '@/domain';
-import { Grid } from '@/ui/components/grid/Grid';
+import { GridBoard, click, inputAt, typeChar } from './fixtures/gridBoard';
 
 // 5×2 grid: across word "across-2" at (1,1)-(1,4); (1,2) doubles as the first cell of a down word.
 const L = (row: number, col: number): Cell => ({ kind: 'letter', position: { row, col }, entry: '' });
@@ -17,10 +17,6 @@ const PUZZLE: Puzzle = {
   ],
 };
 
-const inputAt = (root: HTMLElement, row: number, col: number) =>
-  root.querySelector<HTMLInputElement>(`[data-cell-kind="letter"][data-row="${row}"][data-col="${col}"]`);
-const click = (el: HTMLElement) => { el.focus(); fireEvent.click(el); };
-const typeChar = (el: HTMLInputElement, ch: string) => fireEvent.keyDown(el, { key: ch });
 
 // Prefill a cell's value directly through the input path, then return focus to `home`.
 function prefill(root: HTMLElement, row: number, col: number, ch: string, home: HTMLInputElement) {
@@ -32,7 +28,7 @@ function prefill(root: HTMLElement, row: number, col: number, ch: string, home: 
 
 describe('typing-advance skip-filled', () => {
   it('skip on: hops over a filled cell to the next empty one', () => {
-    const { container } = render(<Grid puzzle={PUZZLE} skipFilledOnAdvance={() => true} />);
+    const { container } = render(<GridBoard puzzle={PUZZLE} skipFilledOnAdvance={() => true} />);
     const start = inputAt(container, 1, 1)!;
     prefill(container, 1, 2, 'x', start); // (1,2) now filled; focus back on (1,1)
     typeChar(start, 'a');
@@ -42,7 +38,7 @@ describe('typing-advance skip-filled', () => {
   });
 
   it('skip off (default): lands on the immediate next cell even when filled', () => {
-    const { container } = render(<Grid puzzle={PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={PUZZLE} />);
     const start = inputAt(container, 1, 1)!;
     prefill(container, 1, 2, 'x', start);
     typeChar(start, 'a');
@@ -50,7 +46,7 @@ describe('typing-advance skip-filled', () => {
   });
 
   it('skip on: falls back to the immediate next cell when all cells ahead are filled', () => {
-    const { container } = render(<Grid puzzle={PUZZLE} skipFilledOnAdvance={() => true} />);
+    const { container } = render(<GridBoard puzzle={PUZZLE} skipFilledOnAdvance={() => true} />);
     const start = inputAt(container, 1, 1)!;
     prefill(container, 1, 2, 'x', start);
     prefill(container, 1, 3, 'y', start);
@@ -61,7 +57,7 @@ describe('typing-advance skip-filled', () => {
   });
 
   it('skip on: Android insertText path also skips filled cells', () => {
-    const { container } = render(<Grid puzzle={PUZZLE} skipFilledOnAdvance={() => true} />);
+    const { container } = render(<GridBoard puzzle={PUZZLE} skipFilledOnAdvance={() => true} />);
     const start = inputAt(container, 1, 1)!;
     prefill(container, 1, 2, 'x', start);
     start.value = 'a';
