@@ -299,7 +299,19 @@ class RaceTest {
     }
 
     @Test
-    fun `an arrival never begins a countdown, and only stops it for an unfinished grid`() {
+    fun `without its host, a race that nobody plays any more begins the countdown at an arrival`() {
+        val over = racing.finish(bob, 10).let { it.after(it.lobby.with(carol)) }
+        val guests = setOf(bob.playerId, carol.playerId)
+
+        assertThat(over.countdown(guests, RaceEvent.ARRIVAL)).isEqualTo(at(40))
+        assertThat(over.countdown(guests, RaceEvent.ARRIVAL, current = at(35))).isEqualTo(at(35))
+        assertThat(over.countdown(setOf(bob.playerId), RaceEvent.ARRIVAL)).isNull()
+        assertThat(over.finish(alice, 20).countdown(guests + alice.playerId, RaceEvent.ARRIVAL)).isNull()
+        assertThat(over.after(over.lobby.relinquishOwner(at(20)).without(alice)).countdown(guests, RaceEvent.ARRIVAL)).isNull()
+    }
+
+    @Test
+    fun `an arrival never begins a countdown when the host is there, and only stops it for an unfinished grid`() {
         val won = racing.finish(alice, 10)
         val withCarol = won.after(won.lobby.with(carol))
         val waitingForNext = setOf(alice.playerId, carol.playerId)

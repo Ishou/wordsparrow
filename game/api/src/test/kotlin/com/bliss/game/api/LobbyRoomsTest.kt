@@ -32,6 +32,7 @@ import com.bliss.game.infrastructure.InMemoryLobbyRepository
 import io.ktor.server.websocket.DefaultWebSocketServerSession
 import io.ktor.utils.io.InternalAPI
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -100,6 +101,8 @@ class LobbyRoomsTest {
         Fixture(this).run {
             repo.save(RaceSamples.waiting(*players))
             change { it.start(RaceSamples.puzzle(), it.lobby.players.keys, at.minusSeconds(3))!! }
+            // The server has been there since before the race.
+            change { it.copy(lobby = it.lobby.copy(lastActivityAt = at)) }
             block()
         }
     }
@@ -413,23 +416,204 @@ class LobbyRoomsTest {
             assertThat(back.received().countsDown()).isEqualTo(false)
         }
 
+    /** The server starts again 5 seconds after both have given up; [socket] is the first connection to come back. */
+    private suspend fun Fixture.restarted(socket: RecordingSocket): LobbyRooms {
+        test.advanceTimeBy(5_000)
+        return LobbyRooms(repo, repo, sessions, startRace, clock, test.backgroundScope).also {
+            it.snapshotTo(lobbyId, socket)
+            it.changed(lobbyId)
+        }
+    }
+
     @Test
     fun `after a restart there is no countdown, and the host starts`() =
         racing {
             connect(alice)
             val socket = connect(bob)
-            giveUp(alice)
-            giveUp(bob)
-            socket.received()
+            for (player in listOf(alice, bob)) change { it.giveUp(player.playerId, it.puzzleId(), clock.now())!! }
 
-            val restarted = LobbyRooms(repo, repo, sessions, startRace, clock, test.backgroundScope)
-            restarted.snapshotTo(lobbyId, socket)
-            restarted.changed(lobbyId)
+            val restarted = restarted(socket)
+            test.advanceTimeBy(31_000)
             assertThat(socket.received().map { it.nextStartAt() }).containsExactly(JsonNull, JsonNull)
 
             startRace.byHost(lobbyId, alice.sessionId, alice.userId, puzzle(), restarted.startTurn(lobbyId)) { restarted.racers(lobbyId) }
             assertThat(socket.received().map { it.type }).containsExactly("gameStarted", "raceState")
         }
+
+    @Test
+    fun `after a restart a player who does not come back is absent, and the others go on`() =
+        racing(alice, bob, carol) {
+            for (player in listOf(alice, bob, carol)) change { it.giveUp(player.playerId, it.puzzleId(), clock.now())!! }
+            val socket = connect(bob)
+            val restarted = restarted(socket)
+            connect(carol)
+            restarted.changed(lobbyId)
+            test.advanceTimeBy(29_999)
+            assertThat(socket.received().countsDown()).isEqualTo(false)
+            test.advanceTimeBy(2)
+            assertThat(socket.received().countsDown()).isEqualTo(true)
+        }
+
+    @Test
+    fun `after a restart nobody starts alone before a second player is back`() =
+        racing {
+            for (player in listOf(alice, bob)) change { it.giveUp(player.playerId, it.puzzleId(), clock.now())!! }
+            val first = puzzle()
+            val socket = connect(alice)
+            val restarted = restarted(socket)
+
+            suspend fun start() =
+                startRace.byHost(lobbyId, alice.sessionId, alice.userId, first, restarted.startTurn(lobbyId)) { restarted.racers(lobbyId) }
+
+            assertThat(start()).isInstanceOf(UseCaseOutcome.Failure::class)
+            restarted.changed(lobbyId, RaceEvent.GIVE_UP)
+            assertThat(socket.received().countsDown()).isEqualTo(false)
+
+            connect(bob)
+            assertThat(start()).isInstanceOf(UseCaseOutcome.Success::class)
+        }
+
+    @Test
+    fun `somebody still playing before a restart has the time to come back`() =
+        racing(alice, bob, carol) {
+            for (player in listOf(bob, carol)) change { it.giveUp(player.playerId, it.puzzleId(), clock.now())!! }
+            val socket = connect(bob)
+            connect(carol)
+            restarted(socket)
+            test.advanceTimeBy(20_000)
+            connect(alice)
+            test.advanceTimeBy(60_000)
+            assertThat(socket.received().countsDown()).isEqualTo(false)
+        }
+
+    @Test
+    fun `without the host, the return of a second player begins the countdown`() =
+        racing(alice, bob, carol) {
+            for (player in listOf(alice, bob, carol)) change { it.giveUp(player.playerId, it.puzzleId(), clock.now())!! }
+            val socket = connect(bob)
+            restarted(socket).run {
+                test.advanceTimeBy(40_000)
+                assertThat(socket.received().countsDown()).isEqualTo(false)
+
+                connect(carol)
+                changed(lobbyId)
+                assertThat(
+                    socket
+                        .received()
+                        .last()
+                        .nextStartAt()
+                        .jsonPrimitive.content,
+                ).isEqualTo(clock.now().plusSeconds(10).toString())
+            }
+        }
+
+    /** Bob and Carol watch while nobody plays any more, the host is away and grid gives no puzzle; [tries] as in [withoutGrid]. */
+    private fun withoutGridNorHost(block: suspend Fixture.(RecordingSocket, RecordingSocket, MutableList<Long>) -> Unit) =
+        racing(alice, bob, carol) {
+            val (bobs, carols) = connect(bob) to connect(carol)
+            val tries = mutableListOf<Long>()
+            fetch = {
+                tries += test.testScheduler.currentTime / 1_000
+                throw PuzzleFetchException("no puzzle")
+            }
+            change { it.giveUp(alice.playerId, it.puzzleId(), clock.now())!! }
+            giveUp(bob)
+            giveUp(carol)
+            assertThat(bobs.received().countsDown()).isEqualTo(true)
+            block(bobs, carols, tries)
+        }
+
+    @Test
+    fun `without the host the tries go on more slowly, with no countdown shown`() =
+        withoutGridNorHost { bobs, _, tries ->
+            test.advanceTimeBy(90_001)
+            assertThat(tries).containsExactly(10L, 15L, 20L, 25L, 55L, 85L)
+            rooms.changed(lobbyId)
+            assertThat(bobs.received().map { it.nextStartAt() }.distinct()).containsExactly(JsonNull)
+
+            fetch = { RaceSamples.puzzle(UUID.randomUUID()) }
+            test.advanceTimeBy(30_000)
+            assertThat(bobs.received().map { it.type }).containsExactly("gameStarted", "raceState")
+        }
+
+    @Test
+    fun `the tries end when the host comes back, and only the host starts until they leave again`() =
+        withoutGridNorHost { bobs, _, tries ->
+            test.advanceTimeBy(30_000)
+            val alices = connect(alice)
+            rooms.changed(lobbyId)
+            test.advanceTimeBy(300_000)
+            assertThat(tries).containsExactly(10L, 15L, 20L, 25L)
+            assertThat(bobs.received().countsDown()).isEqualTo(false)
+
+            val loss = rooms.lost(lobbyId, alice.playerId)
+            sessions.unregister(lobbyId, alices)
+            rooms.changed(lobbyId)
+            assertThat(bobs.received().countsDown()).isEqualTo(false)
+            rooms.absent(lobbyId, alice.playerId, loss)
+            assertThat(bobs.received().countsDown()).isEqualTo(true)
+        }
+
+    @Test
+    fun `the tries end when a single player is left, and the countdown begins when another comes back`() =
+        withoutGridNorHost { bobs, carols, tries ->
+            test.advanceTimeBy(30_000)
+            sessions.unregister(lobbyId, carols)
+            test.advanceTimeBy(300_000)
+            assertThat(tries).containsExactly(10L, 15L, 20L, 25L)
+            bobs.received()
+
+            connect(carol)
+            rooms.changed(lobbyId)
+            assertThat(bobs.received().countsDown()).isEqualTo(true)
+        }
+
+    @Test
+    fun `a countdown that begins between two slow tries replaces them`() =
+        withoutGridNorHost { _, _, tries ->
+            test.advanceTimeBy(30_000)
+            val dave = Player(SessionId("0190e3a4-7a2c-7c9e-8f1a-000000000004"), carol.pseudonym, clock.now(), seat = 3)
+            change { it.copy(lobby = it.lobby.copy(players = it.lobby.players + (dave.playerId to dave))).enter(dave.playerId)!! }
+            connect(dave)
+            rooms.changed(lobbyId)
+            giveUp(dave)
+
+            test.advanceTimeBy(60_000)
+            assertThat(tries).containsExactly(10L, 15L, 20L, 25L, 40L, 45L, 50L, 55L, 85L)
+        }
+
+    /** The last try is still waiting for its puzzle when [leaving] go; gives whether the race of the others has started. */
+    private suspend fun Fixture.startsAfterADeparture(vararg leaving: RecordingSocket): Boolean {
+        val first = puzzle()
+        test.advanceTimeBy(20_001)
+        fetch = {
+            delay(40.seconds)
+            RaceSamples.puzzle(UUID.randomUUID())
+        }
+        test.advanceTimeBy(20_000)
+        for (socket in leaving) {
+            sessions.unregister(lobbyId, socket)
+            rooms.changed(lobbyId, RaceEvent.DEPARTURE)
+        }
+        test.advanceTimeBy(10_000)
+        assertThat(puzzle()).isEqualTo(first)
+        test.advanceTimeBy(20_000)
+        return puzzle() != first
+    }
+
+    @Test
+    fun `a departure during a try changes nothing while two players are left, and stops it otherwise`() {
+        withoutGridNorHost { bobs, carols, _ ->
+            connect(alice)
+            assertThat(startsAfterADeparture(carols)).isEqualTo(true)
+            assertThat(repo.findRace(lobbyId)!!.grids.keys).isEqualTo(setOf(alice.playerId, bob.playerId))
+            assertThat(bobs.received().map { it.type }.count { it == "gameStarted" }).isEqualTo(1)
+        }
+        withoutGridNorHost { bobs, carols, _ ->
+            connect(alice)
+            assertThat(startsAfterADeparture(carols, bobs)).isEqualTo(false)
+        }
+    }
 
     @Test
     fun `going back to the waiting room ends the countdown`() =

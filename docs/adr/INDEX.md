@@ -441,6 +441,7 @@ ADR-0133  game/api/openapi.yaml                   Races: the REST snapshot has n
 ADR-0133  game/domain/**                          Races: `Lobby` never holds the letters of a race; ranks one by one under the lock, no ties (§2, §4)
 ADR-0133  game/application/**/usecases/LobbyUseCases.kt  Races: every start needs two present players; no row and no race without proof of identity (§5, §7)
 ADR-0133  game/application/**/usecases/LobbyGarbageCollector.kt  Races: a letter accepted in a race is activity of the lobby (§6)
+ADR-0133  game/api/**/LobbyRooms.kt             Races: while the host is away, the return of a second player begins the countdown and a failed start is tried again (§5)
 ADR-0133  game/api/**/routes/LobbyWebSocketRoute.kt  Races: letters, locks and end go to their player only; the 10 s to the next race begin once nobody present is still playing (§5)
 ADR-0133  game/infrastructure/**/persistence/**   `race_grids` follows sign-in, sign-out and renaming; a finisher who leaves keeps their row until the next race; deletion and erasure remove it (§5, §7)
 ADR-0133  frontend/src/ui/v2/multiplayer/**       Races: the choice of mode shows only when the server sends `mode`; the host sees who is still playing before starting again

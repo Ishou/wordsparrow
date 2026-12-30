@@ -99,7 +99,9 @@ of grace of today.
   begin at the win (ADR-0113) but once the race is won and **nobody present is still
   playing**. It needs the same two players as any start. What begins it is a
   finish, a departure, or an absence that passes 30 seconds; never someone joining
-  or coming back: then the host starts. A countdown under way is not begun again.
+  or coming back: then the host starts. While the host is away nobody else could, so
+  the return of a second player begins it too, and a start that fails is tried until
+  the host is back. A countdown under way is not begun again.
   It stops when an unfinished racer comes back, or when the race no longer has
   those two players or a host.
 - The host may start, or go back to the waiting room, as soon as someone has won.
@@ -170,7 +172,9 @@ is sent for the player's own finish. No new identifier.
 - Different: `COMPLETED` means "won", no longer "nobody plays", in a race.
 - `game-api` has one replica, replaced with `Recreate`: a deployment cuts every
   connection for about 30 seconds. Grids and ranks are stored and the clock goes on
-  for everybody. A countdown under way is lost, and the host starts the next race.
+  for everybody. A countdown under way is lost: the host starts the next race. A
+  player who has not come back 30 seconds after the first one is absent, and that
+  absence counts like any other, so the others are not left waiting for them.
 - A tab older than races still works with the fields it knows. If it reconnects to a
   race that is won, it shows the results, even to a player who has not finished;
   never another player's letters.
