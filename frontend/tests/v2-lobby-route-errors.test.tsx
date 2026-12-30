@@ -289,3 +289,12 @@ describe('v2 /lobby/$lobbyId — in-game back does not relinquish (ADR-0098 §2)
     expect(await screen.findByRole('button', { name: 'Reprendre la partie' })).toBeTruthy();
   });
 });
+
+describe('v2 /lobby/$lobbyId — choosing a race (ADR-0133)', () => {
+  it('lets the host in the waiting room send the choice', async () => {
+    const { stub } = renderLobbyRoute(vi.fn().mockResolvedValue({ ...lobby, mode: 'TOGETHER' }));
+    const setMode = vi.spyOn(stub.client, 'setMode');
+    fireEvent.click(await screen.findByRole('button', { name: 'Course chacun sa grille' }));
+    expect(setMode).toHaveBeenCalledExactlyOnceWith('RACE');
+  });
+});

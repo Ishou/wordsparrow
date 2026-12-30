@@ -290,6 +290,7 @@ function V2LobbyPage() {
           isStarting={isStarting}
           isRotating={isRotating}
           onRename={actions.rename}
+          onSetMode={actions.setMode}
           onSetGridConfig={actions.setGridConfig}
           onStart={actions.start}
           onRotateCode={actions.rotateCode}

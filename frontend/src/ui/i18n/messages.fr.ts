@@ -815,7 +815,7 @@ export const fr = {
   'v2.aide.kbd.retour': "Retour arrière",
   'v2.aide.kbd.suppr': "Suppr",
   'v2.aide.multi.heading': "Jouer à plusieurs",
-  'v2.aide.multi.body': "Crée une partie à plusieurs depuis l’accueil et partage le lien : tout le monde joue la même grille, en même temps.",
+  'v2.aide.multi.body': "Crée une partie à plusieurs depuis l’accueil et partage le lien. En mode « Ensemble », vous remplissez une seule grille. En mode « Course », chacun remplit la sienne et le premier à la finir gagne.",
   'v2.aide.install.heading': "Installer l’application",
   'v2.aide.install.body': "WordSparrow s’installe comme une app : grille en plein écran, lancement depuis ton écran d’accueil. Sur Android et sur ordinateur, passe par « Installer l’application » dans les Réglages. Sur iPhone et iPad : bouton Partager de Safari, puis « Sur l’écran d’accueil ».",
   'v2.confidentialite.title': "Confidentialité",
