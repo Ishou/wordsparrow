@@ -29,6 +29,8 @@ const started = { type: 'gameStarted', puzzle, startedAt: inMs(3000) } as unknow
 const raceState = (now: ReturnType<typeof race>) => ({ type: 'raceState', race: now }) as unknown as GameEvent;
 
 let wins = 0;
+let tracked: string[] = [];
+let connection: (state: string) => void = () => {};
 
 async function openLobby(lobby: unknown) {
   const handlers = new Set<(e: GameEvent) => void>();
@@ -36,7 +38,7 @@ async function openLobby(lobby: unknown) {
     get: (_, name) => {
       if (name === 'subscribeDrops') return () => () => {};
       if (name === 'subscribe') return (h: (e: GameEvent) => void) => { handlers.add(h); return () => handlers.delete(h); };
-      if (name === 'subscribeConnectionState') return (h: (s: string) => void) => { h('connected'); return () => {}; };
+      if (name === 'subscribeConnectionState') return (h: (s: string) => void) => { connection = (now) => act(() => h(now)); h('connected'); return () => {}; };
       return name === 'connect' ? () => Promise.resolve() : () => {};
     },
   });
@@ -45,6 +47,7 @@ async function openLobby(lobby: unknown) {
     routeTree: RootRoute.addChildren([AppLayoutRoute.addChildren([LobbyRoute])]),
     history: createMemoryHistory({ initialEntries: ['/lobby/7gQ2xK9p'] }),
     context: {
+      analytics: { trackEvent: (_category: string, action: string) => { tracked.push(action); } },
       authClient, gameClient, lobbyClient: { getLobby: () => Promise.resolve(lobby as Lobby) },
       getSession: () => ({ sessionId: 'me', pseudonym: 'Clea' }), setPseudonym: () => {},
       lobbyJoinCodeStash: { stash: () => {}, read: () => null, clear: () => {} },
@@ -63,7 +66,7 @@ const spoken = (how = 'polite') => [...document.querySelectorAll(`[aria-live=${h
 const racing = (now: ReturnType<typeof race>, state = 'IN_PROGRESS') =>
   ({ ...waiting, state, game: { puzzle, entries: [], lockedPositions: [], startedAt: inMs(-60_000), completedAt: null, race: now } });
 
-beforeEach(() => { wins = 0; vi.useFakeTimers({ now: NOW }); });
+beforeEach(() => { wins = 0; tracked = []; vi.useFakeTimers({ now: NOW }); });
 afterEach(() => vi.useRealTimers());
 
 describe('the start of a race', () => {
@@ -169,4 +172,122 @@ describe('a race somebody else has won', () => {
     expect(wins).toBe(1);
     expect(cells()).toHaveLength(0);
   });
+
+  it('counts a finished grid for my own finish only', async () => {
+    const { send } = await openLobby(racing(under));
+    type('a');
+    send(raceState(theyWon));
+    expect(tracked).toEqual(['grid_started:v1']);
+    send({ type: 'gameSolved', durationMs: 60_000, finalEntries: [] } as unknown as GameEvent);
+    send(raceState(race(standing('me', 'Clea', 0, 100, 2), theyWon.standings[1]!)));
+    expect(tracked).toEqual(['grid_started:v1', 'grid_finished:v1']);
+  });
+});
+
+describe('coming back into a race', () => {
+  const written = (value: string, column = 1) => ({ row: 0, column, letter: value, sessionId: 'me', writtenAt: inMs(0) });
+  const joined = (...entries: unknown[]) => ({ type: 'lobbyState', ...racing(under), game: { ...racing(under).game, entries } }) as unknown as GameEvent;
+
+  it('puts the cursor after my letters, which come once I have proved who I am', async () => {
+    const { send } = await openLobby(racing(under));
+    expect(cells()[0]).toHaveFocus();
+    send(joined(written('O')));
+    expect(cells()[1]).toHaveFocus();
+    type('u');
+    expect(cells().map(({ value }) => value)).toEqual(['O', 'U', '']);
+    send(joined(written('O'), written('U', 2)));
+    expect(cells()[2]).toHaveFocus();
+  });
+
+  it.each([['written', () => type('u'), 1], ['moved', () => { type('ArrowRight'); type('ArrowRight'); }, 2]])('leaves the cursor of a player who has already %s', async (_what, act_, column) => {
+    const { send } = await openLobby(racing(under));
+    act_();
+    expect(cells()[column]).toHaveFocus();
+    send(joined(written('U')));
+    expect(cells()[column]).toHaveFocus();
+  });
+
+  it('keeps my letters and my cell through a cut, whose first snapshot holds none', async () => {
+    const { send } = await openLobby(racing(under));
+    type('a');
+    type('b');
+    connection('reconnecting');
+    connection('connected');
+    send(joined());
+    expect(cells().map(({ value }) => value)).toEqual(['A', 'B', '']);
+    send(joined(written('A'), written('B', 2)));
+    expect(cells().map(({ value }) => value)).toEqual(['A', 'B', '']);
+    expect(cells()[2]).toHaveFocus();
+  });
+
+  it('opens on the next clue when my letters fill the first', async () => {
+    const at = (cell: { position: { column: number } }) => ({ ...cell, position: { row: 1, column: cell.position.column } });
+    const two = { ...puzzle, height: 2, cells: [...puzzle.cells, ...puzzle.cells.map(at)] };
+    const { send } = await openLobby({ ...racing(under), game: { ...racing(under).game, puzzle: two } });
+    const { game, ...rest } = racing(under);
+    send({ type: 'lobbyState', ...rest, game: { ...game, puzzle: two, entries: [written('O'), written('U', 2), written('I', 3)] } } as unknown as GameEvent);
+    expect(document.activeElement).toHaveAccessibleName(/^Ligne 2, colonne 2/);
+  });
+
+  it('never moves the cursor of a shared game', async () => {
+    const { send } = await openLobby({ ...racing(under), mode: 'TOGETHER' });
+    send({ ...joined(written('O')), mode: 'TOGETHER' } as GameEvent);
+    expect(cells()[0]).toHaveFocus();
+  });
+
+  it('takes the letters of the server when they are newer than those I left', async () => {
+    const { send } = await openLobby(racing(theyWon, 'COMPLETED'));
+    type('a');
+    fireEvent.click(screen.getByRole('button', { name: 'Voir le résultat' }));
+    const now = racing(theyWon, 'COMPLETED');
+    send({ type: 'lobbyState', ...now, game: { ...now.game, entries: [written('A'), written('B', 2)] } } as unknown as GameEvent);
+    fireEvent.click(screen.getByRole('button', { name: 'Finir ma grille' }));
+    expect(cells().map(({ value }) => value)).toEqual(['A', 'B', '']);
+  });
+});
+
+describe('the race after one whose result I am looking at', () => {
+  it('opens on its own empty grid', async () => {
+    const { send } = await openLobby(racing(theyWon, 'COMPLETED'));
+    type('a');
+    fireEvent.click(screen.getByRole('button', { name: 'Voir le résultat' }));
+    send({ ...started, puzzle: { ...puzzle, id: 'p2' }, startedAt: new Date(Date.now() + 3000).toISOString() } as unknown as GameEvent, raceState(under));
+    await wait(3100);
+    expect(cells().map(({ value }) => value)).toEqual(['', '', '']);
+    expect(cells()[0]).toHaveFocus();
+  });
+});
+
+describe('a cut of the connection during a race', () => {
+  const lost = 'Connexion perdue — reconnexion en cours…';
+  const toast = () => screen.queryByTestId('toast')?.textContent ?? '';
+
+  it('shows at the result as well, and follows the player back to their grid', async () => {
+    await openLobby(racing(theyWon, 'COMPLETED'));
+    fireEvent.click(screen.getByRole('button', { name: 'Voir le résultat' }));
+    connection('reconnecting');
+    await wait(5100);
+    expect(toast()).toContain(lost);
+    fireEvent.click(screen.getByRole('button', { name: 'Finir ma grille' }));
+    await wait(500);
+    expect(screen.getByTestId('connection-notice')).toBeInTheDocument();
+    expect(toast()).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'Voir le résultat' }));
+    await wait(100);
+    expect(toast()).toContain(lost);
+  });
+});
+
+it('keeps the clock of the server, whatever the time of this device', async () => {
+  const { send } = await openLobby(waiting);
+  // This device is a minute ahead.
+  send({ ...started, startedAt: inMs(3000 - 60_000) } as GameEvent, raceState(under));
+  await wait(5000);
+  expect(screen.getByRole('timer', { name: 'Temps 00:02' })).toBeInTheDocument();
+});
+
+it.each([['RACE', 0], ['TOGETHER', 1]])('shows the cursors of the others in a shared game only: %s', async (mode, count) => {
+  const { container, send } = await openLobby({ ...racing(under), mode, game: { ...racing(under).game, ...(mode === 'RACE' ? {} : { race: undefined }) } });
+  send({ type: 'presenceUpdated', sessionId: 'lea', row: 0, column: 2, direction: 'across', updatedAt: inMs(0) } as unknown as GameEvent);
+  expect(container.querySelectorAll('[data-cursor]')).toHaveLength(count);
 });

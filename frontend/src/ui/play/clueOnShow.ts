@@ -18,16 +18,19 @@ interface Arrival {
   readonly lastWritten?: Position;
   /** Where the player left this same grid, a moment ago. */
   readonly resumeAt?: GridNavigation['localCursor'];
+  /** The player's letters may come after the grid: the cursor then follows them, unless it has moved or written. */
+  readonly lettersFollow?: boolean;
 }
 
 /** The clue on show: the one in hand, or the last one that was; the grid opens with its next cell in hand. */
-export function useClueOnShow(nav: Nav, clues: ReadonlyArray<OrderedClue>, { entryAt, validatedPositions, lastWritten, resumeAt }: Arrival) {
+export function useClueOnShow(nav: Nav, clues: ReadonlyArray<OrderedClue>, { entryAt, validatedPositions, lastWritten, resumeAt, lettersFollow = false }: Arrival) {
   const { currentClue } = nav;
   const inHand = currentClue ? clues.findIndex(({ key }) => key === `${currentClue.definition.position.row}:${currentClue.definition.position.col}:${currentClue.clue.arrow}`) : -1;
-  const [last, setLast] = useState(() => {
+  const opening = () => {
     const isLocked = ({ row, col }: Position) => validatedPositions.has(posKey(row, col));
     return openingClue(clues, (cell) => isLocked(cell) || !!entryAt.get(posKey(cell.row, cell.col)), lastWritten, isLocked);
-  });
+  };
+  const [last, setLast] = useState(opening);
   useEffect(() => {
     if (inHand >= 0) setLast(inHand);
   }, [inHand]);
@@ -36,13 +39,29 @@ export function useClueOnShow(nav: Nav, clues: ReadonlyArray<OrderedClue>, { ent
 
   // Once: whatever arrives later, the cursor belongs to the player.
   const arrived = useRef(false);
+  const waitsAt = useRef<Position | null>(null);
   useEffect(() => {
-    if (arrived.current) return;
-    arrived.current = true;
-    if (resumeAt) return nav.goTo(resumeAt.position, resumeAt.direction);
-    const cell = clue && nextCell(nav, clue.cells);
-    if (cell) nav.goTo(cell, clue.across ? 'across' : 'down');
-  }, [nav, clue, resumeAt]);
+    const open = (at: OrderedClue | undefined) => {
+      const cell = at && nextCell(nav, at.cells);
+      if (cell) nav.goTo(cell, at.across ? 'across' : 'down');
+      return cell ?? null;
+    };
+    if (!arrived.current) {
+      arrived.current = true;
+      if (resumeAt) return nav.goTo(resumeAt.position, resumeAt.direction);
+      const cell = open(clue);
+      if (lettersFollow && entryAt.size === 0) waitsAt.current = cell;
+      return;
+    }
+    const waiting = waitsAt.current;
+    if (!waiting) return;
+    const at = nav.localCursor?.position;
+    const key = posKey(waiting.row, waiting.col);
+    const touched = (at && posKey(at.row, at.col) !== key) || nav.getEntryAt(waiting.row, waiting.col) !== (entryAt.get(key) ?? '');
+    if (!touched && entryAt.size === 0) return;
+    waitsAt.current = null;
+    if (!touched) open(clues[opening()]);
+  });
 
   const stepClue = (dir: 1 | -1) => {
     if (nav.localCursor) return nav.cycleClue(dir);

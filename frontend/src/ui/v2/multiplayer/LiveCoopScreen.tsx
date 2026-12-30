@@ -326,7 +326,7 @@ export function LiveCoopScreen({
   }, [isOwnerless, announcer]);
 
   const orderedClues = useMemo(() => orderClues(puzzle), [puzzle]);
-  const { clue: displayClue, stepClue } = useClueOnShow(nav, orderedClues, { entryAt, validatedPositions, resumeAt });
+  const { clue: displayClue, stepClue } = useClueOnShow(nav, orderedClues, { entryAt, validatedPositions, resumeAt, lettersFollow: inRace });
   const card = displayClue ? clueCard(displayClue, nav, () => stepClue(-1), () => stepClue(1), seatAt) : undefined;
 
   const racers = standings && racersOf(standings, currentPlayerId);
