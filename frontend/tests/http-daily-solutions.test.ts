@@ -16,10 +16,14 @@ describe('HttpDailySolutions', () => {
   });
 
   it('resolves to null as long as the server refuses that day', async () => {
-    await expect(answering(404, { title: 'Solution indisponible', status: 404 }).solutions.fetchSolution('2026-05-04')).resolves.toBeNull();
+    await expect(answering(404, { type: 'https://bliss.example/errors/solution-not-available', title: 'Solution indisponible', status: 404 }).solutions.fetchSolution('2026-05-04')).resolves.toBeNull();
   });
 
-  it('rejects on any other failure', async () => {
-    await expect(answering(500, { title: 'Erreur', status: 500 }).solutions.fetchSolution('2026-05-04')).rejects.toThrow(/500/);
+  it.each([
+    [500, { title: 'Erreur', status: 500 }],
+    [404, { type: 'about:blank', title: 'Not Found', status: 404 }],
+    [404, {}],
+  ])('rejects on any other failure (%s)', async (status, body) => {
+    await expect(answering(status, body).solutions.fetchSolution('2026-05-04')).rejects.toThrow(String(status));
   });
 });
