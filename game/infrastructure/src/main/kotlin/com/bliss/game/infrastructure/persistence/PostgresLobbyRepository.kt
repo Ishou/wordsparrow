@@ -50,6 +50,9 @@ import java.time.Instant
 import java.util.UUID
 import javax.sql.DataSource
 
+private const val FOUND_BY =
+    "game_payload->'lockedPositions' @> jsonb_build_array(jsonb_build_object('lockedBy', CAST(? AS text)))"
+
 /**
  * Postgres-backed [LobbyRepository]. JDBC via Hikari. The atomicity contract
  * the in-memory adapter promises with a per-lobby [java.util.concurrent.locks.ReentrantLock]
@@ -525,21 +528,19 @@ class PostgresLobbyRepository(
         conn: Connection,
         id: LobbyId,
         finder: UUID,
-    ) {
+    ): Boolean =
         conn
             .prepareStatement(
                 "UPDATE lobbies SET game_payload = jsonb_set(game_payload, '{lockedPositions}', (" +
                     "SELECT jsonb_agg(CASE WHEN cell->>'lockedBy' = ? THEN cell - 'lockedBy' ELSE cell END ORDER BY n) " +
                     "FROM jsonb_array_elements(game_payload->'lockedPositions') WITH ORDINALITY AS cells(cell, n))) " +
-                    "WHERE id = ? AND game_payload->'lockedPositions' @> " +
-                    "jsonb_build_array(jsonb_build_object('lockedBy', CAST(? AS text)))",
+                    "WHERE id = ? AND $FOUND_BY",
             ).use { ps ->
                 ps.setString(1, finder.toString())
                 ps.setString(2, id.value)
                 ps.setString(3, finder.toString())
-                ps.executeUpdate()
+                ps.executeUpdate() > 0
             }
-    }
 
     /** The owner's session and account; no account marks a relinquished/vacated (ownerless) lobby (ADR-0098). */
     private fun owners(
@@ -733,13 +734,16 @@ class PostgresLobbyRepository(
         conn: Connection,
         userId: UserId,
         replacementPseudonym: Pseudonym,
-    ): Set<LobbyId> =
-        moveSeats(
-            conn,
-            "user_id = ?",
-            userId.value,
-            { it.accountDeleted(userId, replacementPseudonym) },
-        ) { it.signedOut(userId, replacementPseudonym) }
+    ): Set<LobbyId> {
+        val account = UUID.fromString(userId.value)
+        val named = lockLobbies(conn, "${heldBy("user_id = ?")} UNION SELECT id FROM lobbies WHERE $FOUND_BY", account)
+        val moved =
+            moveSeats(conn, "user_id = ?", userId.value, { it.accountDeleted(userId, replacementPseudonym) }) {
+                it.signedOut(userId, replacementPseudonym)
+            }
+        // In SQL: one game left long ago that no longer reads must not stop the deletion.
+        return moved + (named - moved).filter { forgetFinder(conn, it, account) }
+    }
 
     // ADR-0049 user.renamed: refresh pseudonym only; WHERE excludes already-renamed rows so retry returns empty.
     override suspend fun refreshUserPseudonym(
@@ -782,7 +786,20 @@ class PostgresLobbyRepository(
 
     // ---- internals -----------------------------------------------------
 
-    // Locks the lobbies in id order, as eraseInTransaction does, so that two moves cannot deadlock.
+    private fun heldBy(seatFilter: String) =
+        "SELECT lobby_id FROM lobby_players WHERE $seatFilter UNION SELECT lobby_id FROM race_grids WHERE $seatFilter"
+
+    /** Locks in id order, as eraseInTransaction does, so that two moves cannot deadlock. [key] is every parameter of [ids]. */
+    private fun lockLobbies(
+        conn: Connection,
+        ids: String,
+        key: UUID,
+    ): List<LobbyId> =
+        conn.prepareStatement("SELECT l.id FROM lobbies l WHERE l.id IN ($ids) ORDER BY l.id FOR UPDATE OF l").use { ps ->
+            repeat(ids.count { it == '?' }) { ps.setObject(it + 1, key) }
+            ps.executeQuery().use { rs -> buildList { while (rs.next()) add(LobbyId(rs.getString("id"))) } }
+        }
+
     private fun moveSeats(
         conn: Connection,
         seatFilter: String,
@@ -790,20 +807,7 @@ class PostgresLobbyRepository(
         moveRace: (Race) -> Race?,
         move: (Lobby) -> Lobby?,
     ): Set<LobbyId> {
-        val ids = mutableListOf<LobbyId>()
-        conn
-            .prepareStatement(
-                "SELECT l.id FROM lobbies l " +
-                    "WHERE l.id IN (SELECT lobby_id FROM lobby_players WHERE $seatFilter " +
-                    "UNION SELECT lobby_id FROM race_grids WHERE $seatFilter) " +
-                    "ORDER BY l.id FOR UPDATE OF l",
-            ).use { ps ->
-                ps.setObject(1, UUID.fromString(seatKey))
-                ps.setObject(2, UUID.fromString(seatKey))
-                ps.executeQuery().use { rs ->
-                    while (rs.next()) ids += LobbyId(rs.getString("id"))
-                }
-            }
+        val ids = lockLobbies(conn, heldBy(seatFilter), UUID.fromString(seatKey))
         val touched = mutableSetOf<LobbyId>()
         for (id in ids) {
             val current = loadLobby(conn, id) ?: continue
