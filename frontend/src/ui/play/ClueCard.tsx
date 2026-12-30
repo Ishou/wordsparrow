@@ -4,26 +4,42 @@ import { css, cx } from 'styled-system/css';
 import type { OrderedClue } from '@/ui/components/grid/orderClues';
 import { focusable, veil } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
+import { useLargeText } from '@/ui/lib/display';
 import { play } from '@/ui/lib/motion';
 import { seatColorVars } from '@/ui/lib/playerColor';
 import { useIsDesktop } from '@/ui/lib/useIsDesktop';
 import { quiet } from '@/ui/page/pageStyles';
 
-const card = css({ position: 'relative', display: 'flex', alignItems: 'center', gap: '8px', height: '84px', padding: '0 10px', borderRadius: '22px', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', boxShadow: '0 10px 26px -14px rgba(20,40,50,0.6)', '@media (max-width: 359px)': { '--beside': '4px', gap: '4px', paddingInline: '4px' }, _lying: { height: '76px' } });
+// The sizes of the card in large letters, by the room there is: a phone, a low one or one on its side, a tablet, a computer.
+const sizes = css({
+  _largeText: {
+    // Fifteen letters side by side, on a phone.
+    '--many': '4.2vw',
+    '--card': '118px', '--clue': '25px', '--clue-line': '27px', '--clue-room': '54px', '--clue-long': '19px', '--clue-long-line': '18px', '--clue-longest': '16px', '--tile': '32px', '--tile-font': '20px',
+    '@media (max-height: 699.98px) and (max-width: 1023.98px), (max-height: 699.98px) and (pointer: coarse)': { '--card': '104px', '--clue': '22px', '--clue-line': '24px', '--clue-room': '48px', '--clue-long': '18px', '--clue-long-line': '17px', '--clue-longest': '15px', '--tile': '28px', '--tile-font': '18px' },
+    '@media (max-height: 449.98px) and (max-width: 1023.98px), (max-height: 449.98px) and (pointer: coarse)': { '--card': '88px', '--clue': '20px', '--clue-line': '21px', '--clue-room': '42px', '--clue-long': '18px', '--clue-long-line': '18px', '--clue-longest': '14px', '--tile': '26px', '--tile-font': '17px' },
+    '@media (min-width: 600px) and (min-height: 600px) and (pointer: coarse)': { '--card': '150px', '--clue': '38px', '--clue-line': '40px', '--clue-room': '80px', '--clue-long': '27px', '--clue-long-line': '26px', '--clue-longest': '25px', '--tile': '44px', '--tile-font': '29px' },
+    '@media (min-width: 1024px) and (pointer: fine)': { '--clue': '36px', '--clue-room': '104px', '--clue-long': '28px', '--tile': '44px', '--tile-font': '28px', '--words': '20px', '--words-line': '25px' },
+    '@media (min-width: 1280px) and (pointer: fine)': { '--clue': '44px' },
+  },
+});
+const card = css({ position: 'relative', display: 'flex', alignItems: 'center', gap: '8px', height: 'var(--card, 84px)', padding: '0 10px', borderRadius: '22px', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', boxShadow: '0 10px 26px -14px rgba(20,40,50,0.6)', '@media (max-width: 359px)': { '--beside': '4px', gap: '4px', paddingInline: '4px' }, _lying: { height: 'var(--card, 76px)' } });
 const wideCard = css({ '&&': { display: 'block', height: 'auto', padding: '22px 20px 20px', borderRadius: '26px', boxShadow: '0 18px 40px -20px rgba(20,40,50,0.5)' } });
 // Room for a clue of two lines, so going from one to the next never moves what is around it.
 const words = css({ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '5px' });
-const text = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '38px', margin: 0, overflowWrap: 'anywhere', textAlign: 'center', textWrap: 'balance', fontFamily: 'wsClueAlone', fontSize: '18px', fontWeight: 'semibold', lineHeight: '19px' });
-const longText = css({ '&&': { fontSize: '14px', lineHeight: '14px' } });
-const wideText = css({ display: 'flex', alignItems: 'center', minHeight: '62px', margin: '4px 0 16px -0.04em', overflowWrap: 'anywhere', fontFamily: 'wsClueAlone', fontSize: '28px', fontWeight: 'semibold', lineHeight: '1.1' });
-const longWideText = css({ '&&': { fontSize: '20px' } });
-const detail = css({ margin: 0, display: 'flex', alignItems: 'center', gap: '4px', fontSize: '13px', fontWeight: 'bold', lineHeight: '17px', color: 'ws.textMuted', '@media (min-width: 1024px) and (pointer: fine)': { fontSize: '14px' } });
+const text = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 'var(--clue-room, 38px)', margin: 0, overflowWrap: 'anywhere', textAlign: 'center', textWrap: 'balance', fontFamily: 'wsClueAlone', fontSize: 'var(--clue, 18px)', fontWeight: 'semibold', lineHeight: 'var(--clue-line, 19px)' });
+const longText = css({ '&&': { fontSize: 'var(--clue-long, 14px)', lineHeight: 'var(--clue-long-line, 14px)' } });
+// Three lines of it where the clue is larger; at the usual size the long one already holds.
+const longestText = css({ '&&': { fontSize: 'var(--clue-longest, 14px)', lineHeight: 'var(--clue-long-line, 14px)' } });
+const wideText = css({ display: 'flex', alignItems: 'center', minHeight: 'var(--clue-room, 62px)', margin: '4px 0 16px -0.04em', overflowWrap: 'anywhere', fontFamily: 'wsClueAlone', fontSize: 'var(--clue, 28px)', fontWeight: 'semibold', lineHeight: '1.1' });
+const longWideText = css({ '&&': { fontSize: 'var(--clue-long, 20px)' } });
+const detail = css({ margin: 0, display: 'flex', alignItems: 'center', gap: '4px', fontSize: '13px', fontWeight: 'bold', lineHeight: '17px', color: 'ws.textMuted', '@media (min-width: 1024px) and (pointer: fine)': { fontSize: 'var(--words, 14px)', lineHeight: 'var(--words-line, 17px)' } });
 const step = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none', width: '44px', height: '44px', padding: 0, border: { base: 0, _strongContrast: '2px solid token(colors.ws.cellEdge)' }, borderRadius: '50%', cursor: 'pointer', _disabled: { opacity: 0.4, cursor: 'not-allowed' } });
-const wideStep = css({ '&&': { flex: 1, gap: '6px', height: '46px', borderRadius: '15px', fontSize: '15px', fontWeight: 'black' } });
+const wideStep = css({ '&&': { flex: 1, gap: '6px', height: '46px', borderRadius: '15px', fontSize: 'var(--words, 15px)', fontWeight: 'black' } });
 const steps = css({ display: 'flex', gap: '10px', marginTop: '18px' });
 const tiles = css({ '--beside': '2px', '--under': '18px', display: 'flex', justifyContent: 'center', gap: '2px', '@media (min-width: 1024px) and (pointer: fine)': { justifyContent: 'flex-start', gap: '4px' } });
-const manyTiles = css({ '&&': { gap: '1px', '--beside': '1px', '--tile-font': 'clamp(10px, 3.3vw, 15px)' } });
-const tile = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '1 1 0', minWidth: 0, maxWidth: '26px', height: '26px', padding: 0, border: { base: 0, _strongContrast: '2px solid token(colors.ws.cellEdge)' }, borderRadius: '6px', fontFamily: 'wsDisplay', fontSize: 'var(--tile-font, 15px)', fontWeight: 'semibold', cursor: 'pointer', '@media (min-width: 1024px) and (pointer: fine)': { maxWidth: '29px', height: '33px', borderRadius: '7px', fontSize: '17px', fontWeight: 'medium' }, _disabled: { cursor: 'default' } });
+const manyTiles = css({ '&&': { gap: '1px', '--beside': '1px', '--many-font': 'clamp(10px, var(--many, 3.3vw), var(--tile-font, 15px))' } });
+const tile = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '1 1 0', minWidth: 0, maxWidth: 'var(--tile, 26px)', height: 'var(--tile, 26px)', padding: 0, border: { base: 0, _strongContrast: '2px solid token(colors.ws.cellEdge)' }, borderRadius: '6px', fontFamily: 'wsDisplay', fontSize: 'var(--many-font, var(--tile-font, 15px))', fontWeight: 'semibold', cursor: 'pointer', '@media (min-width: 1024px) and (pointer: fine)': { maxWidth: 'var(--tile, 29px)', height: 'var(--tile, 33px)', borderRadius: '7px', fontSize: 'var(--tile-font, 17px)', fontWeight: 'medium' }, _disabled: { cursor: 'default' } });
 // The same colours as the cells they stand for; exclusive, since two classes for one property race.
 const written = css({ bg: 'ws.surfaceSoft', color: 'ws.text', '@media (forced-colors: active)': { outline: '1px solid CanvasText', outlineOffset: '-1px' } });
 const underCursor = css({ bg: 'ws.action', color: 'ws.onAction', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'Highlight', color: 'HighlightText' } });
@@ -46,8 +62,9 @@ const SLIDE = '10px';
 // The order of the clues in orderClues.
 const isAfter = (a: OrderedClue, b: OrderedClue) => (a.startRow - b.startRow || a.startCol - b.startCol || Number(b.across) - Number(a.across)) > 0;
 
-const LONG = 36;
-const LONG_WIDE = 44;
+const LONG = { usual: 36, large: 30 };
+const LONGEST = 44;
+const LONG_WIDE = { usual: 44, large: 32 };
 const MANY = 11;
 
 export interface ClueCardProps {
@@ -83,7 +100,7 @@ export function ClueCard({ clue, letters, locked, seats, foundBy, author, curren
     play(tilesRef.current, 'clue', [{ opacity: 0 }, { opacity: 1 }], { duration: 'geste' });
   }, [clue]);
   const Arrow = clue.across ? ArrowRight : ArrowDown;
-  const long = clue.text.length > (isDesktop ? LONG_WIDE : LONG);
+  const long = clue.text.length > (isDesktop ? LONG_WIDE : LONG)[useLargeText() ? 'large' : 'usual'];
   const facts = t(clue.across ? 'play.clue.across' : 'play.clue.down', { count: letters.length });
   const previous = (
     <button type="button" className={cx(step, quiet, focusable, isDesktop && wideStep)} onClick={onPrev} disabled={!onPrev} aria-label={t('play.clue.previous')}>
@@ -114,10 +131,10 @@ export function ClueCard({ clue, letters, locked, seats, foundBy, author, curren
   const chosenBy = author ? <p className={cx(onEdge, ofAuthor, isDesktop ? onEdgeLeft : underGrid)}>{t('play.clue.byAuthor', { author })}</p> : null;
   if (!isDesktop) {
     return (
-      <div className={card} role="group" aria-label={t('play.clue')}>
+      <div className={cx(sizes, card)} role="group" aria-label={t('play.clue')}>
         {previous}
         <div className={words}>
-          <p ref={textRef} className={cx(text, long && longText)}>{clue.text}</p>
+          <p ref={textRef} className={cx(text, long && (clue.text.length > LONGEST ? longestText : longText))}>{clue.text}</p>
           {chosenBy}
           <p className={unseen}>{facts}</p>
           {word}
@@ -128,7 +145,7 @@ export function ClueCard({ clue, letters, locked, seats, foundBy, author, curren
     );
   }
   return (
-    <div className={cx(card, wideCard)} role="group" aria-label={t('play.clue')}>
+    <div className={cx(sizes, card, wideCard)} role="group" aria-label={t('play.clue')}>
       <p className={detail}><Arrow size={14} weight="bold" aria-hidden="true" />{facts}</p>
       <p ref={textRef} className={cx(wideText, long && longWideText)}>{clue.text}</p>
       {chosenBy}

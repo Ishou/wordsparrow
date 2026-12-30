@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 /** For a rule read at the moment of a press; a screen that changes with it needs the hooks. */
 export const matches = (query: string) => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(query).matches;
 
-function useMedia(query: string): boolean {
+export function useMedia(query: string): boolean {
   const [is, setIs] = useState(() => matches(query));
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;

@@ -13,9 +13,11 @@ const cursor = css({
   _motionReduce: { transition: 'none', animation: 'none' },
 });
 const badge = css({
-  position: 'absolute', top: '-7px', right: '-7px', display: 'flex', alignItems: 'center', justifyContent: 'center', minWidth: '18px', height: '18px', paddingInline: '3px', borderRadius: '999px',
-  bg: 'var(--player-color)', color: 'var(--player-on)', fontFamily: 'wsUi', fontSize: '11px', fontWeight: 'black', boxShadow: '0 1px 3px rgba(33,75,64,0.3)',
+  position: 'absolute', top: '-7px', right: '-7px', display: 'flex', alignItems: 'center', justifyContent: 'center', minWidth: '1.125em', height: '1.125em', padding: '0 0.1875em', borderRadius: '999px',
+  bg: 'var(--player-color)', color: 'var(--player-on)', fontFamily: 'wsUi', fontWeight: 'black', boxShadow: '0 1px 3px rgba(33,75,64,0.3)',
 });
+
+const initial = css({ fontSize: '0.6875em' });
 
 export interface CoopPresenceLayerProps {
   readonly subscribeToRemotePresence: (handler: (event: GameEvent) => void) => Unsubscribe;
@@ -28,16 +30,16 @@ export interface CoopPresenceLayerProps {
 export function CoopPresenceLayer({ subscribeToRemotePresence, currentSessionId, playersBySessionId, validatedPositions }: CoopPresenceLayerProps) {
   const presences = useRemotePresences(subscribeToRemotePresence, currentSessionId);
   const players = [...playersBySessionId.values()];
-  const { cell, stride } = useBoardGeometry();
+  const { cell, stride, letters } = useBoardGeometry();
   return (
-    <div className={layer} aria-hidden="true">
+    <div className={layer} style={letters ? { fontSize: letters } : undefined} aria-hidden="true">
       {presences.map(({ sessionId, position: { row, col } }) => {
         const player = playersBySessionId.get(sessionId);
         // A found letter already has the colour of its finder.
         if (!player || validatedPositions.has(posKey(row, col))) return null;
         return (
           <div key={sessionId} data-cursor="" className={cursor} style={{ ...seatColorVars(seatOf(players, player)), width: cell, height: cell, transform: `translate(${col * stride}px, ${row * stride}px)` }}>
-            <span className={badge}>{playerInitial(player.pseudonym)}</span>
+            <span className={badge}><span className={initial}>{playerInitial(player.pseudonym)}</span></span>
           </div>
         );
       })}

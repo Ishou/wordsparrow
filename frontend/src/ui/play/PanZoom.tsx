@@ -1,7 +1,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { css, cx } from 'styled-system/css';
 import { reducedMotion } from '@/ui/lib/motion';
-import { approach, boardSize, bound, CLOSE_SCALE, crisp, follow, frameOn, isFar, isSingleView, showsCell, wholeScale, wholeView, type Board, type Camera, type Frame, type Move, type Word } from './camera';
+import { approach, boardSize, bound, CLOSE_SCALE, crisp, follow, frameOn, isFar, isSingleView, READABLE_CELL_PX, showsCell, wholeScale, wholeView, type Board, type Camera, type Frame, type Move, type Word } from './camera';
 
 export interface BoardView {
   /** All the grid is in view. */
@@ -19,7 +19,7 @@ export interface PanZoomHandle {
   follow: (word: Word, move: Move) => void;
   /** Brings the cell in hand into view where the page itself scrolls. */
   scrollPage: () => void;
-  /** Comes close to that point of the screen; false when the clues are already readable. */
+  /** Comes close to that point of the screen; false when it is close enough already. */
   approach: (clientX: number, clientY: number) => boolean;
 }
 
@@ -258,6 +258,8 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
       scaleChosen.current = false;
       word.current = openOnRef.current;
     }
+    // Said before the cells change size, for one at the edge of the grid goes far then.
+    let sawWord = lastFrame.current && word.current ? showsCell(camera.current, word.current, lastFrame.current, lastBoard.current) : null;
     const k = board.stride / lastBoard.current.stride;
     if (k !== 1 || board.dpr !== lastBoard.current.dpr) {
       const { scale, x, y } = camera.current;
@@ -276,7 +278,8 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
       if (view.current && single !== view.current.single) scaleChosen.current = false;
       const scale = scaleChosen.current ? Math.max(camera.current.scale, wholeScale(now, board)) : single ? wholeScale(now, board) : CLOSE_SCALE;
       if (scaleChosen.current ? view.current?.whole : single) return show(wholeView(now, board));
-      const inView = before !== null && held !== undefined && showsCell(camera.current, held, before, board);
+      const inView = before !== null && held !== undefined && (sawWord ?? showsCell(camera.current, held, before, board));
+      sawWord = null;
       if (held && (!touched.current || (inView && scale !== camera.current.scale))) return show(frameOn(held, scale, now, board));
       const kept = approach(camera.current, scale, { x: now.width / 2, y: now.height / 2 }, now, board);
       show(held && inView ? follow(kept, held, 'write', now, board) : kept);
@@ -355,7 +358,7 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
       scrollPage,
       approach: (clientX, clientY) => {
         const vp = vpRef.current;
-        if (!view.current?.far || !vp) return false;
+        if (!vp || !view.current || !(view.current.far || (view.current.whole && !view.current.single && board.readable > READABLE_CELL_PX))) return false;
         const { left, top } = vp.getBoundingClientRect();
         touched.current = true;
         scaleChosen.current = true;

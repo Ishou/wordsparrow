@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 /** Chosen before the first page opens, as on a later visit. */
-export const choose = (page: Page, ...settings: ReadonlyArray<'strongContrast'>): Promise<unknown> => page.addInitScript((all) => {
+export const choose = (page: Page, ...settings: ReadonlyArray<'strongContrast' | 'largeText'>): Promise<unknown> => page.addInitScript((all) => {
   for (const setting of all) localStorage.setItem(`wordsparrow.${setting}`, 'on');
 }, settings);
 

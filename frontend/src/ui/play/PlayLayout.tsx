@@ -26,6 +26,7 @@ const side = css({
   // Where the page scrolls, the clue stays in view.
   '@media (pointer: fine) and (max-width: 1023.98px)': { position: 'sticky', bottom: 0 },
   '@media (min-width: 1024px) and (pointer: fine)': { gap: '12px', width: '310px', maxWidth: 'none', maxHeight: '100%', marginInline: 0, marginBlock: 'auto', padding: 0, xl: { width: '342px' } },
+  _largeText: { maxWidth: '820px', '@media (min-width: 1024px) and (pointer: fine)': { width: '380px', xl: { width: '430px' } } },
   // `static` leaves what is said over the foot of the grid to the whole area.
   _lying: { gridColumn: 2, gridRow: 1, position: 'static', maxWidth: 'none', paddingBlock: '4px 0' },
 });
