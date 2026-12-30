@@ -62,7 +62,6 @@ function renderConnexion(authClient: AuthClient, initialEntry: string) {
         saveElapsed: () => {},
         clearForPuzzle: () => {},
       },
-      tourSeenStore: { get: () => true, set: () => {}, clear: () => {} },
     },
   });
   const utils = render(

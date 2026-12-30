@@ -106,7 +106,6 @@ function renderGate(authClient: AuthClient): ReactNode {
         saveElapsed: () => {},
         clearForPuzzle: () => {},
       },
-      tourSeenStore: { get: () => true, set: () => {}, clear: () => {} },
     },
   });
   return (
@@ -188,7 +187,6 @@ describe('Contribuer pairs capability gate', () => {
           saveElapsed: () => {},
           clearForPuzzle: () => {},
         },
-        tourSeenStore: { get: () => true, set: () => {}, clear: () => {} },
       },
     });
     return (

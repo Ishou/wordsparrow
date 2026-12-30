@@ -140,7 +140,6 @@ function renderGrilles(opts: HarnessOptions = {}) {
         clearLocalSession: () => {},
       },
       soloEntriesStore: soloStore,
-      tourSeenStore: { get: () => true, set: () => {}, clear: () => {} },
       progressSyncService: opts.service,
       homeMemory: localStorageHome,
       ...(withMultiplayer ? { lobbyClient, getSession } : {}),

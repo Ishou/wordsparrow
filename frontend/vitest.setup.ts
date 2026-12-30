@@ -46,10 +46,7 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
   } as unknown as typeof ResizeObserver;
 }
 
-// jsdom doesn't ship `visualViewport`; `@zag-js/tour` reads it on
-// machine start to track boundary size for the spotlight cutout. Stub
-// the minimum surface (size + listener no-ops) so tour-driven specs
-// can mount the machine without ReferenceError.
+// jsdom doesn't ship `visualViewport`.
 if (typeof window !== 'undefined' && typeof window.visualViewport === 'undefined') {
   // Use Object.defineProperty since jsdom marks the prop non-writable.
   Object.defineProperty(window, 'visualViewport', {

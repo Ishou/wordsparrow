@@ -52,7 +52,7 @@ export function AssistButton({ icon, label, ariaLabel, info, disabled, busy, coo
     onActivate();
   };
   return (
-    <div className={slot} data-tour="assist">
+    <div className={slot}>
       {cooling ? null : (
         <InfoPopover info={info} onActivate={onSignIn ?? activate} disabled={disabled} busy={busy}>
           <button type="button" className={cx(pill, ready, isDesktop ? solid : glass, focusable)} aria-label={ariaLabel} aria-haspopup={onSignIn && 'dialog'} onMouseDown={(e) => e.preventDefault()}><span ref={iconRef} className={iconBox}>{icon}</span>{label}</button>

@@ -157,7 +157,6 @@ function renderLobbyRoute(getLobby: LobbyClient['getLobby']) {
         clearLocalSession: () => {},
       },
       soloEntriesStore: emptyStore,
-      tourSeenStore: { get: () => true, set: () => {}, clear: () => {} },
       lobbyClient,
       gameClient: stub.client,
       getSession: () => ({ sessionId, pseudonym }),

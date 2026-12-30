@@ -122,7 +122,6 @@ function renderGate(authClient: AuthClient, initialPath = '/signalements'): Reac
         saveElapsed: () => {},
         clearForPuzzle: () => {},
       },
-      tourSeenStore: { get: () => true, set: () => {}, clear: () => {} },
     } as never,
   });
   return (
