@@ -1368,6 +1368,8 @@ internal class Harness(
         c: Letter?,
     ) = update.invoke(l, s, PlayerId(s.value), p, c)
 
+    suspend fun recheck(l: LobbyId) = update.recheck(l)
+
     suspend fun leave(
         l: LobbyId,
         s: SessionId,

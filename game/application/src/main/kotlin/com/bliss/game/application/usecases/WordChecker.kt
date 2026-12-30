@@ -59,15 +59,10 @@ internal class WordChecker(
         } catch (cause: CancellationException) {
             throw cause
         } catch (cause: Exception) {
-            // ERROR not WARN: no word can be found while this lasts, so it must trip the ERROR-log-burst alert.
-            log.error(
-                "coop.word_validate_failed lobbyId={} puzzleId={} position={} cause={}",
-                lobbyId.value,
-                puzzle.id,
-                written,
-                cause.message,
-                cause,
-            )
+            // ERROR not WARN: no word can be found while this lasts, so it must trip the ERROR-log-burst alert. Who asks again without a letter says so once.
+            if (written != null) {
+                log.error("coop.word_validate_failed lobbyId={} puzzleId={} cause={}", lobbyId.value, puzzle.id, cause.javaClass.name)
+            }
             null
         }
 }

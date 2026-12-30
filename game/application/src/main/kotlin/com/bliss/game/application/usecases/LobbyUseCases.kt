@@ -25,6 +25,7 @@ import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
 import com.bliss.game.domain.analytics.AnalyticsEvent
 import com.bliss.game.domain.canEndRace
+import com.bliss.game.domain.wordPositions
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.time.Duration
@@ -619,7 +620,6 @@ class UpdateCellUseCase(
         // Step 1: write the cell entry; locked cells short-circuit. Completion is decided in step 3 once the winning word locks.
         var writtenAt: Instant? = null
         var entriesAfter: Map<Position, CellEntry> = emptyMap()
-        var solved: Pair<Long, Map<Position, CellEntry>>? = null
         val updated =
             repo.mutate(lobbyId) { lobby ->
                 // A race keeps its letters in its private grids: see WriteRaceLetterUseCase.
@@ -647,73 +647,95 @@ class UpdateCellUseCase(
         val events = mutableListOf<LobbyEvent>(LobbyEvent.CellUpdated(sessionId, position, letter, stamp))
 
         // Step 2: ask grid about the words this letter completes, outside the lock.
-        val session = updated.game ?: return success(updated, events).withSolved(solved)
-        if (letter == null) return success(updated, events).withSolved(solved)
+        val session = updated.game
+        if (session == null || letter == null) return success(updated, events)
         val letters = entriesAfter.mapValues { it.value.letter }
-        val (newLocks, rejectedPositions) = words.check(lobbyId, session.puzzle, position, letters, session.lockedPositions.keys)
+        val verdict = words.check(lobbyId, session.puzzle, position, letters, session.lockedPositions.keys)
         // ADR-0085: broadcast wrong-completion cells so clients shake synchronously, mirror of WordLocked.
-        if (rejectedPositions.isNotEmpty()) events += LobbyEvent.WordRejected(rejectedPositions, stamp)
-        if (newLocks.isEmpty()) return success(updated, events).withSolved(solved)
+        if (verdict.rejected.isNotEmpty()) events += LobbyEvent.WordRejected(verdict.rejected, stamp)
+        if (verdict.unanswered) events += LobbyEvent.WordsUnchecked
+        return lock(updated, verdict.correct, verdict.correct.mapValues { playerId }, sessionId, stamp, events)
+    }
 
-        // Step 3: re-enter the mutator to commit the locks. Filter to positions
-        // whose live letter still matches what was validated — a concurrent
-        // UpdateCellUseCase may have written a different letter between step 1
-        // and here. That write was already broadcast via cellUpdated, so locking
-        // a position with a stale letter would show peers a sage cell with the
-        // wrong letter. Leaving it unlocked lets the correct-letter player
-        // retype to retrigger the lock.
-        var actualLocks = emptySet<Position>()
-        repo.mutate(lobbyId) { lobby ->
-            val s = lobby.game ?: return@mutate lobby
+    /** Asks again about every full word not found yet: the letters already there ask nothing by themselves. */
+    suspend fun recheck(lobbyId: LobbyId): UseCaseOutcome<Lobby> {
+        val lobby = repo.findById(lobbyId) ?: return failure(UseCaseError.LobbyNotFound)
+        val session = lobby.game?.takeIf { lobby.mode != LobbyMode.RACE && lobby.state == LobbyLifecycleState.IN_PROGRESS }
+        val last = session?.entries?.values?.maxByOrNull { it.writtenAt } ?: return success(lobby, emptyList())
+        val letters = session.entries.mapValues { it.value.letter }
+        val verdict = words.check(lobbyId, session.puzzle, written = null, letters, session.lockedPositions.keys)
+        val events = if (verdict.unanswered) listOf(LobbyEvent.WordsUnchecked) else emptyList()
+        return lock(lobby, verdict.correct, lobby.findersOf(verdict.correct.keys), last.sessionId, last.writtenAt, events)
+    }
+
+    /** Each word belongs to whoever wrote its last letter, and a cell shared by two of them to the first (ADR-0086). */
+    private fun Lobby.findersOf(correct: Set<Position>): Map<Position, PlayerId> {
+        val session = game ?: return emptyMap()
+        val found = correct + session.lockedPositions.keys
+        val finders = mutableMapOf<Position, PlayerId>()
+        session.puzzle.clues
+            .map(::wordPositions)
+            .filter { word -> found.containsAll(word) && word.any { it in correct } }
+            .map { word -> word to word.mapNotNull(session.entries::get).maxBy { it.writtenAt } }
+            .sortedBy { (_, last) -> last.writtenAt }
+            .forEach { (word, last) ->
+                val finder = seatBySession(last.sessionId)?.playerId ?: PlayerId(last.sessionId.value)
+                word.filter { it in correct }.forEach { finders.putIfAbsent(it, finder) }
+            }
+        return finders
+    }
+
+    // Step 3: re-enter the mutator to commit the locks. Filter to positions
+    // whose live letter still matches what was validated — a concurrent
+    // write may have put a different letter between step 1 and here. That write
+    // was already broadcast via cellUpdated, so locking a position with a stale
+    // letter would show peers a sage cell with the wrong letter. Leaving it
+    // unlocked lets the correct-letter player retype to retrigger the lock.
+    private suspend fun lock(
+        checked: Lobby,
+        correct: Map<Position, Letter>,
+        finders: Map<Position, PlayerId>,
+        sessionId: SessionId,
+        stamp: Instant,
+        events: List<LobbyEvent>,
+    ): UseCaseOutcome<Lobby> {
+        if (correct.isEmpty()) return success(checked, events)
+        var actualLocks = emptyMap<Position, PlayerId>()
+        var solved: LobbyEvent.GameSolved? = null
+        repo.mutate(checked.id) { lobby ->
+            val s = lobby.game?.takeIf { it.puzzle.id == checked.game?.puzzle?.id } ?: return@mutate lobby
             // First-writer-wins (ADR-0086): re-filter against the live lock map so a
             // position a crossing word locked between step 1 and here keeps its owner.
-            val stillCorrect =
-                newLocks.filter { (pos, checked) -> pos !in s.lockedPositions && s.entries[pos]?.letter == checked }.keys
-            if (stillCorrect.isEmpty()) return@mutate lobby
-            actualLocks = stillCorrect
-            val locked = s.copy(lockedPositions = s.lockedPositions + stillCorrect.associateWith { playerId })
+            actualLocks = finders.filterKeys { it !in s.lockedPositions && s.entries[it]?.letter == correct[it] }
+            if (actualLocks.isEmpty()) return@mutate lobby
+            val locked = s.copy(lockedPositions = s.lockedPositions + actualLocks)
+            val activeAt = maxOf(lobby.lastActivityAt, stamp)
             // Completion (ADR-0084): checked on locks, not the raw cell write — the winning lock tips the grid to solved.
             if (locked.isSolved() && s.completedAt == null) {
-                solved = Duration.between(s.startedAt, stamp).toMillis() to s.entries
-                lobby.copy(
-                    state = LobbyLifecycleState.COMPLETED,
-                    game = locked.copy(completedAt = stamp),
-                    lastActivityAt = stamp,
-                )
+                solved = LobbyEvent.GameSolved(Duration.between(s.startedAt, stamp).toMillis(), s.entries)
+                lobby.copy(state = LobbyLifecycleState.COMPLETED, game = locked.copy(completedAt = stamp), lastActivityAt = activeAt)
             } else {
-                lobby.copy(game = locked, lastActivityAt = stamp)
+                lobby.copy(game = locked, lastActivityAt = activeAt)
             }
         }
-        if (actualLocks.isEmpty()) return success(updated, events).withSolved(solved)
-        events += LobbyEvent.WordLocked(actualLocks, playerId, stamp)
-        val finalLobby = repo.findById(lobbyId) ?: updated
-        val solvedResult = solved
-        if (solvedResult != null) {
+        if (actualLocks.isEmpty()) return success(checked, events)
+        val lockedWords =
+            actualLocks.entries.groupBy({ it.value }, { it.key }).map { (finder, cells) ->
+                LobbyEvent.WordLocked(cells.toSet(), finder, stamp)
+            }
+        val finalLobby = repo.findById(checked.id) ?: checked
+        solved?.let {
             analyticsEventSink.record(
                 AnalyticsEvent.GameSolved(
                     gridSize = finalLobby.gridConfig.toLabel(),
                     playerCount = finalLobby.players.size,
-                    durationMs = solvedResult.first,
+                    durationMs = it.durationMs,
                 ),
                 sessionId,
             )
         }
-        return success(finalLobby, events).withSolved(solved)
+        return success(finalLobby, events + lockedWords + listOfNotNull(solved))
     }
-
-    private fun UseCaseOutcome<Lobby>.withSolved(solved: Pair<Long, Map<Position, CellEntry>>?): UseCaseOutcome<Lobby> =
-        if (solved == null) {
-            this
-        } else {
-            when (this) {
-                is UseCaseOutcome.Success ->
-                    success(
-                        result.value,
-                        result.events + LobbyEvent.GameSolved(solved.first, solved.second),
-                    )
-                is UseCaseOutcome.Failure -> this
-            }
-        }
 
     private fun passthroughOrFailure(
         lobby: Lobby,

@@ -5,9 +5,11 @@ import com.bliss.game.api.LobbyRooms
 import com.bliss.game.api.LobbyUseCases
 import com.bliss.game.api.PresencePosition
 import com.bliss.game.api.SessionManager
+import com.bliss.game.api.WordRechecks
 import com.bliss.game.api.auth.CookieNames
 import com.bliss.game.api.dto.ClientToServerFrame
 import com.bliss.game.api.dto.ServerToClientFrame
+import com.bliss.game.api.unchecked
 import com.bliss.game.application.auth.CookieVerifier
 import com.bliss.game.application.ports.LobbyEvent
 import com.bliss.game.application.ports.LobbyRepository
@@ -104,7 +106,20 @@ fun Route.lobbyWebSocketRoute(
     reconnectGrace: Duration = DEFAULT_RECONNECT_GRACE,
     rematchDelay: Duration = REMATCH_AUTO_START_DELAY,
     cookieVerifier: CookieVerifier? = null,
+    recheckPause: Duration = WordRechecks.PAUSE,
 ) {
+    val rechecks =
+        WordRechecks<LobbyId>(backgroundScope, recheckPause) { lobbyId, cause ->
+            log.warn("coop.recheck_failed lobbyId={} cause={}", lobbyId.value, cause)
+        }
+    val recheckWords = { lobbyId: LobbyId, atOnce: Boolean ->
+        rechecks.ask(lobbyId, if (atOnce) Duration.ZERO else recheckPause, { sessionManager.connectedCount(lobbyId) > 0 }) {
+            val outcome = useCases.updateCell.recheck(lobbyId)
+            if (outcome is UseCaseOutcome.Success) sessionManager.publish(lobbyId, outcome.result.events)
+            scheduleRematchIfSolved(outcome, backgroundScope, sessionManager, useCases, lobbyId, rematchDelay)
+            !outcome.unchecked()
+        }
+    }
     webSocket("/v1/lobbies/{lobbyId}/ws") {
         val lobbyId = parseLobbyIdOrClose() ?: return@webSocket
 
@@ -158,6 +173,7 @@ fun Route.lobbyWebSocketRoute(
                         verifiedPseudonym,
                         backgroundScope,
                         rematchDelay,
+                        recheckWords,
                     )
             }
         } finally {
@@ -231,6 +247,7 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
     verifiedPseudonym: Pseudonym?,
     backgroundScope: CoroutineScope,
     rematchDelay: Duration,
+    recheckWords: (LobbyId, Boolean) -> Unit,
 ): String? {
     val effectiveId =
         if (memberSessionId.isNullOrEmpty()) null else memberSessionId
@@ -238,6 +255,8 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
     return when (parsed) {
         is ClientToServerFrame.JoinLobby ->
             dispatchJoin(parsed, lobbyId, useCases, secrets, races, sessionManager, session, verifiedUserId, verifiedPseudonym)
+                // The server that wrote the letters may have gone before it checked their words.
+                ?.also { if (!inRace) recheckWords(lobbyId, true) }
                 ?: effectiveId
         is ClientToServerFrame.RenameSelf -> {
             val sid =
@@ -320,6 +339,7 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
             handleOutcome(outcome, lobbyId, sessionManager, races.rooms)
             // ADR-0113: a completed co-op grid arms the server-driven 10s auto-restart on the same room.
             scheduleRematchIfSolved(outcome, backgroundScope, sessionManager, useCases, lobbyId, rematchDelay)
+            if (outcome.unchecked()) recheckWords(lobbyId, false)
             // rising typing edge; trailing edge fires from tickOnce after the configured gap.
             presenceAggregator?.recordKeystroke(lobbyId, SessionId(sid))
             memberSessionId
