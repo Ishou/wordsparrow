@@ -336,6 +336,42 @@ describe('a race the host cuts short', () => {
   });
 });
 
+describe('a finished game whose host has left for good', () => {
+  const taken = (owner: string | null) => ({ type: 'ownershipChanged', lobbyId: '7gQ2xK9p', newOwnerSessionId: owner, newOwnerUserId: owner }) as unknown as GameEvent;
+  const together = { ...racing(under, 'COMPLETED'), mode: 'TOGETHER', game: { ...racing(under).game, race: undefined, completedAt: inMs(-2_000) } };
+  const names = () => screen.getAllByRole('button').map((b) => b.textContent);
+
+  it.each([
+    ['a race', racing(iWon, 'COMPLETED'), ['Rejouer la course', 'Revenir au salon', 'Retour à l’accueil']],
+    ['a shared game', together, ['Rejouer ensemble', 'Revenir au salon', 'Retour à l’accueil']],
+  ])('is taken over from its result, then started again: %s', async (_what, lobby, mine) => {
+    const { send } = await openLobby({ ...lobby, ownerSessionId: 'lea' });
+    expect(names()).toEqual(['Retour à l’accueil']);
+    send(taken(null));
+    expect(spoken()).toBe('Cette partie n’a plus d’hôte');
+    expect(screen.getAllByText('Cette partie n’a plus d’hôte').length).toBe(2);
+    expect(names()).toEqual(['Reprendre la partie', 'Retour à l’accueil']);
+    expect(screen.queryByText(/dans \d+ s/)).toBeNull();
+    expect(screen.queryByText('Hôte')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Reprendre la partie' }));
+    await wait(300);
+    expect(screen.getByRole('dialog', { name: 'Connecte-toi pour créer une partie' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Plus tard' }));
+    await wait(500);
+    screen.getByRole('button', { name: 'Reprendre la partie' }).focus();
+    send(taken('me'));
+    expect(names()).toEqual(mine);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+  });
+
+  it('gives who has not finished their grid back first', async () => {
+    const { send } = await openLobby({ ...racing(under), ownerSessionId: 'lea' });
+    send(raceState(theyWon), taken(null));
+    fireEvent.click(screen.getByRole('button', { name: 'Voir le résultat' }));
+    expect(names()).toEqual(['Finir ma grille', 'Reprendre la partie', 'Abandonner la course', 'Retour à l’accueil']);
+  });
+});
+
 describe('the ways out of a race', () => {
   const sentAs = (name: string) => sent.filter(([to]) => to === name);
   const asGuest = (now: ReturnType<typeof race>, state?: string) => ({ ...racing(now, state), ownerSessionId: 'lea' });

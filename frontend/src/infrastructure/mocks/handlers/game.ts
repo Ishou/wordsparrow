@@ -70,7 +70,10 @@ const lobbyWs = ws.link('*://*/v1/lobbies/:lobbyId/ws');
 // e2e outage seam (preview-only bundle, same tree-shake posture as `__msw__`).
 let wsOutage = false;
 let failLobbyFetches = 0;
-const activeWsClients = new Set<{ close: (code?: number, reason?: string) => void }>();
+const activeWsClients = new Set<{ close: (code?: number, reason?: string) => void; send: (data: string) => void }>();
+const tellOwner = (lobbyId: string, owner: string | null, account: string | null) => {
+  for (const c of activeWsClients) c.send(JSON.stringify({ type: 'ownershipChanged', lobbyId, newOwnerSessionId: owner, newOwnerUserId: account }));
+};
 const gameWsTestApi = {
   setOutage(value: boolean) { wsOutage = value; },
   dropAll() { for (const c of [...activeWsClients]) c.close(1011, 'e2e drop'); },
@@ -102,6 +105,11 @@ const gameWsTestApi = {
   // A lobby owner is always let back in (ADR-0066 (b)), so only a non-owner can end up evicted.
   giveOwnershipToBot(lobbyId: string) {
     updateLobby(lobbyId, (current) => ({ ...current, ownerSessionId: BOT_SESSION_ID }));
+  },
+  // The host leaves for good: the bot, since the local player is the one who sees it.
+  hostLeaves(lobbyId: string) {
+    updateLobby(lobbyId, (current) => ({ ...current, ownerSessionId: BOT_SESSION_ID, ownerless: true }));
+    tellOwner(lobbyId, null, null);
   },
   addRacers(lobbyId: string, count: number) { updateLobby(lobbyId, (current) => withRacers(current, count)); },
   deleteLobby,
@@ -316,7 +324,8 @@ export const gameHandlers = [
         `\`${lobbyId}\` does not match the base58 nanoid pattern.`,
       );
     }
-    if (!(await verifyCaller())) return authRequired();
+    const caller = await verifyCaller();
+    if (!caller) return authRequired();
     const lobby = getLobby(lobbyId);
     if (!lobby) {
       return problem(
@@ -327,7 +336,9 @@ export const gameHandlers = [
       );
     }
     // Claim clears the ownerless flag; the caller becomes the owner.
-    const claimed = updateLobby(lobbyId, (current) => ({ ...current, ownerless: false }));
+    const owner = lobby.players.find((p) => p.playerId === caller.userId)?.sessionId ?? lobby.ownerSessionId;
+    const claimed = updateLobby(lobbyId, (current) => ({ ...current, ownerSessionId: owner, ownerless: false }));
+    tellOwner(lobbyId, owner, caller.userId);
     return HttpResponse.json(claimed ?? lobby);
   }),
 

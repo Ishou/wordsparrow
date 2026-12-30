@@ -28,6 +28,7 @@ import { playingWith } from '@/ui/grids/gamesModel';
 import { percent } from '@/ui/home/homeModel';
 import { usePresenceState } from '@/ui/components/grid/usePresenceState';
 import { useAnnouncer } from '@/ui/components/a11y/Announcer';
+import { ClaimButton } from './ClaimButton';
 import { useCoopValidating } from './useCoopValidating';
 import { CoopPresenceLayer } from './CoopPresenceLayer';
 import { LiveTimer } from './LiveTimer';
@@ -287,14 +288,6 @@ export function LiveCoopScreen({
     return unsubscribe;
   }, [subscribeToRemoteCellUpdates, applyRemoteCellUpdate, noteServerReject, puzzle.id, sessionId, say, wordWrong]);
 
-  const [claiming, setClaiming] = useState(false);
-  const handleClaim = useCallback(() => {
-    if (!onClaim || claiming) return;
-    setClaiming(true);
-    // ADR-0098 §6: success broadcasts `ownershipChanged`, flipping `ownerless` false and hiding this button.
-    onClaim().finally(() => setClaiming(false));
-  }, [onClaim, claiming]);
-
   // Peer presence state → typing/idle/lost sets for the roster strip + grid badges.
   const presenceState = usePresenceState(subscribeToRemotePresence, sessionId);
   const typingSessionIds = useMemo(() => {
@@ -377,9 +370,7 @@ export function LiveCoopScreen({
           <div className={claimBanner}>
             <span className={claimPill}>
               {t('v2.multiplayer.coop.ownerless')}
-              <button type="button" className={claimBtn} onClick={handleClaim} disabled={claiming} aria-busy={claiming || undefined}>
-                {claiming ? t('v2.multiplayer.coop.claiming') : t('v2.multiplayer.coop.claim')}
-              </button>
+              <ClaimButton className={claimBtn} onClaim={onClaim} />
             </span>
           </div>
         ) : null}
