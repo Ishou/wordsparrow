@@ -88,7 +88,7 @@ test.describe('the author', () => {
     await expect(page.getByText('Ta grille se prépare')).toBeVisible();
     await answerNow(page, [{ path: '/v1/puzzles/authored', status: 500 }]);
     await expect(page.getByRole('link', { name: /^Léa, Dragon, Judo/ })).toBeVisible({ timeout: 10_000 });
-    await page.getByRole('link', { name: 'Crée ta grille' }).click();
+    await page.getByRole('link', { name: 'Compose ta grille' }).click();
     await expect(word(page)).toBeVisible();
     await expect(page).toHaveURL('/creer');
   });

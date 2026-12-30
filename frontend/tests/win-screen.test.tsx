@@ -297,7 +297,7 @@ describe('dayMonthFr', () => {
 
 it('leads from a grid received to making one, which takes its place', async () => {
   const { router } = await renderWin({ puzzle: { ...puzzleOf(), authored: { authorName: 'Camille' } } });
-  const link = await screen.findByRole('link', { name: 'Créer ma grille' });
+  const link = await screen.findByRole('link', { name: 'Composer ma grille' });
   expect(link).toHaveAttribute('href', '/creer');
   fireEvent.click(link);
   await waitFor(() => expect(router.state.location.pathname).toBe('/creer'));

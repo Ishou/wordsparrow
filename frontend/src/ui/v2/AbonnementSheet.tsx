@@ -13,7 +13,7 @@ const COPY: Record<SheetContext, { readonly titleKey: MessageKey; readonly textK
     textKey: 'v2.abonnement.sheet.grid.text',
   },
   generate: {
-    titleKey: 'v2.abonnement.sheet.generate.title',
+    titleKey: 'v2.custom.title',
     textKey: 'v2.abonnement.sheet.generate.text',
   },
   authored: {

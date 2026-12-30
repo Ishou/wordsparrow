@@ -117,6 +117,17 @@ of a button is what the player asks for, so it says « je »: the button
 « Résilier mon abonnement » opens the window « Résilier ton abonnement ? ». The
 change of person is intended.
 
+The cards of « Jouer autrement » on the home page are the exception (29 December
+2026): each one starts with an order, « Joue à plusieurs », « Joue à l’infini »,
+« Compose ta grille ». « Joue à l’infini » makes a new grid at will: it says what
+the padlock keeps, and stays true as settings are added. It holds because nothing
+counts these grids: a player makes one at a time, as many as they like. The title
+says it all, with no line under it, and the page a card opens to make a grid
+bears the same name; « sur mesure » only describes a grid already made.
+
+The three are equals: on a phone they are three tiles in a row, and turn into
+three rows when the text is large for the width, never two and one.
+
 The card to play together creates nothing by itself: it opens a sheet with « Crée
 une partie » and « Rejoins un ami ». A guest who comes to join a friend presses that
 card first, and would otherwise find themselves in a game of their own.

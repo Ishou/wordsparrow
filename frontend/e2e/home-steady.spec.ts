@@ -112,8 +112,9 @@ for (const width of [390, 1280]) test(`the ways to play hold in their cards when
   await answerWith(page, signedIn());
   await page.goto('/');
   await settled(page);
-  const spilling = await page.locator('section', { has: page.getByRole('link', { name: /^Rejoindre/ }) }).last().evaluate((section) => {
-    const all = [...section.querySelectorAll<HTMLElement>('*')];
+  const spilling = await page.locator('section', { has: page.getByRole('heading', { name: 'Jouer autrement' }) }).last().evaluate((section) => {
+    // The section too: its size decides between tiles and rows.
+    const all = [section as HTMLElement, ...section.querySelectorAll<HTMLElement>('*')];
     const sizes = all.map((el) => parseFloat(getComputedStyle(el).fontSize));
     all.forEach((el, i) => { el.style.fontSize = `${sizes[i]! * 2}px`; el.style.lineHeight = '1.2'; });
     return [...section.querySelectorAll('a, button')].filter((card) => {
@@ -123,4 +124,15 @@ for (const width of [390, 1280]) test(`the ways to play hold in their cards when
     }).map((card) => card.textContent);
   });
   expect(spilling).toEqual([]);
+});
+
+for (const width of [320, 390]) test(`the three ways to play are equals at ${width} px, a row of tiles whose words stand level`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await answerWith(page, signedIn());
+  await page.goto('/');
+  await settled(page);
+  const cards = page.locator('section', { has: page.getByRole('heading', { name: 'Jouer autrement' }) }).last().locator('a, button');
+  await expect(cards).toHaveCount(3);
+  const shapes = await cards.evaluateAll((all) => all.map((card) => { const box = card.getBoundingClientRect(); return [box.top, box.width, box.height, card.children[1]!.getBoundingClientRect().height].map(Math.round).join(' '); }));
+  expect(new Set(shapes).size).toBe(1);
 });

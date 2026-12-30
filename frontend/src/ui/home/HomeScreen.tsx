@@ -118,7 +118,7 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
             />
           ) : <VisitorSections onSignIn={() => setSheet('account')} />}
           <ModeCards
-            multiplayer={multiplayerOn ? { onTogether: () => { setCreateFailed(false); setSheet('together'); }, joinTo: '/join' } : undefined}
+            onTogether={multiplayerOn ? () => { setCreateFailed(false); setSheet('together'); } : undefined}
             onCustomLocked={customLocked ? () => setSheet('offer') : undefined}
           />
           {gamesExpected ? null : games}

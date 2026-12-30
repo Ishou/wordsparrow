@@ -20,7 +20,7 @@ async function openBeforeApp(page: Page, path: string, answers: ReadonlyArray<An
 const appStarted = (page: Page) =>
   page.waitForFunction(() => Object.keys(document.getElementById('root')!).some((key) => key.startsWith('__reactContainer')));
 
-for (const [path, name] of [['/grilles/multijoueur', 'Nouvelle partie'], ['/', /À plusieurs/], ['/', /Garde tes grilles/], ['/', /Sur mesure/]] as const) {
+for (const [path, name] of [['/grilles/multijoueur', 'Nouvelle partie'], ['/', /Joue à plusieurs/], ['/', /Garde tes grilles/], ['/', /Joue à l’infini/]] as const) {
   test(`« ${String(name)} » pressed before the app on ${path} opens what it offers a guest`, async ({ page }) => {
     const start = await openBeforeApp(page, path, GUEST);
     const control = page.getByRole('button', { name });
@@ -41,9 +41,9 @@ test('« Nouvelle partie » pressed twice before the app creates one game', asyn
   expect(created).toBe(1);
 });
 
-test('« Sur mesure » pressed before the app takes a subscriber to the page, not to the offer', async ({ page }) => {
+test('« Joue à l’infini » pressed before the app takes a subscriber to the page, not to the offer', async ({ page }) => {
   const start = await openBeforeApp(page, '/', signedIn({ capabilities: ['hint', 'grilles:generate'] }));
-  await page.getByRole('button', { name: /Sur mesure/ }).click();
+  await page.getByRole('button', { name: /Joue à l’infini/ }).click();
   start();
   await page.waitForURL('/sur-mesure');
   await expect(page.getByRole('dialog')).toHaveCount(0);

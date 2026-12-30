@@ -31,7 +31,7 @@ export function NewGameButtons(props: NewGameProps) {
   return (
     <div className={pair}>
       <button {...createProps(props)} className={cx(button, props.locked ? locked : create, focusable, sinks)}><Icon size={19} weight="bold" aria-hidden="true" />{t('grids.games.new')}</button>
-      <Link to="/join" className={cx(button, join, focusable, sinks)}><Hash size={19} weight="bold" aria-hidden="true" />{t('home.modes.join')}</Link>
+      <Link to="/join" className={cx(button, join, focusable, sinks)}><Hash size={19} weight="bold" aria-hidden="true" />{t('grids.games.join')}</Link>
     </div>
   );
 }

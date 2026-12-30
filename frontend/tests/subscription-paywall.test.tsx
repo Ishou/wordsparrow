@@ -192,14 +192,14 @@ describe('archive paywall markers (ADR-0080 W5a)', () => {
 describe('home custom grid card (ADR-0080)', () => {
   it.each([['subscribe-eligible', CAN_SUBSCRIBE], ['free', FREE]] as const)('shows a lock and opens the offer for a %s player', async (_, whoami) => {
     renderHome(whoami);
-    fireEvent.click(await screen.findByRole('button', { name: /Sur mesure.*réservé aux abonnés/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Joue à l’infini.*réservé aux abonnés/ }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByRole('link', { name: /Voir l’abonnement/i })).toHaveAttribute('href', '/abonnement');
   });
 
   it('leads a subscriber straight to it', async () => {
     renderHome({ ...SUBSCRIBER, capabilities: ['grilles:all', 'grilles:generate'] });
-    expect(await screen.findByRole('link', { name: /Sur mesure/ })).toHaveAttribute('href', '/sur-mesure');
+    expect(await screen.findByRole('link', { name: /Joue à l’infini/ })).toHaveAttribute('href', '/sur-mesure');
     expect(screen.queryByText(/réservé/)).toBeNull();
   });
 });

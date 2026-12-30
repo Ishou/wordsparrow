@@ -380,7 +380,7 @@ ADR-0129  frontend/src/ui/page/Sheet.tsx                 The one sheet: pulled d
 ADR-0129  frontend/src/ui/lib/pageMoves.ts                A page comes in only when gone on to; the one gone back to stands still, at the height it was left
 ADR-0129  frontend/index.html                            Pre-paint sets data-theme (roles) and data-ambiance (sky and what sits on it, background) from wordsparrow.theme (falls back to the former bliss.theme) and the device hour
 ADR-0129  frontend/src/infrastructure/session/localStorageTheme.ts  Setting = « Selon l'heure » (default) or a fixed ambience; sombre reads as Nuit, clair as Après-midi
-ADR-0129  frontend/src/ui/i18n/messages.fr.ts             Words: the site says « tu », the label of a button says « je »
+ADR-0129  frontend/src/ui/i18n/messages.fr.ts             Words: the site says « tu », the label of a button says « je »; the mode cards of the home each start with an order: « Joue à plusieurs », « Joue à l’infini », « Compose ta grille »
 ADR-0129  frontend/src/ui/home/**                        Home is the hub, no navigation bar; branch, flowers and bird are decoration only; legal links stay visible
 ADR-0129  frontend/src/ui/home/TogetherSheet.tsx          The card to play together asks create or join before anything is created (Words)
 ADR-0129  frontend/src/ui/home/HomeBackdrop.tsx           The sky is the background of the whole home page, down to the ground: no edge, slower than the content, moved by CSS only
