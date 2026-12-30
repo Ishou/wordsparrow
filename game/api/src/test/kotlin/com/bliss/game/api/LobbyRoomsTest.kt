@@ -2,11 +2,13 @@ package com.bliss.game.api
 
 import assertk.assertThat
 import assertk.assertions.containsExactly
+import assertk.assertions.endsWith
 import assertk.assertions.hasSize
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isNotEqualTo
+import assertk.assertions.isNotNull
 import assertk.assertions.isNull
 import com.bliss.game.api.RaceSamples.alice
 import com.bliss.game.api.RaceSamples.at
@@ -24,6 +26,7 @@ import com.bliss.game.application.usecases.ReturnToSalonUseCase
 import com.bliss.game.application.usecases.StartRaceUseCase
 import com.bliss.game.application.usecases.UseCaseOutcome
 import com.bliss.game.domain.GamePuzzle
+import com.bliss.game.domain.LobbyCode
 import com.bliss.game.domain.LobbyId
 import com.bliss.game.domain.LobbyMode
 import com.bliss.game.domain.Player
@@ -33,6 +36,7 @@ import com.bliss.game.domain.SessionId
 import com.bliss.game.infrastructure.InMemoryLobbyRepository
 import io.ktor.server.websocket.DefaultWebSocketServerSession
 import io.ktor.utils.io.InternalAPI
+import io.ktor.websocket.CloseReason
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -154,6 +158,60 @@ class LobbyRoomsTest {
                 ).isEqualTo(setOf<String?>("A2B3C4"))
                 assertThat(others.flatMap { it.received() }.filter { "code" in it }).isEmpty()
             }
+        }
+
+    @Test
+    fun `every connection of a player who has no seat any more is told so and closed, without the new code`() =
+        racing(alice, bob, carol) {
+            for (mode in LobbyMode.entries) {
+                repo.mutate(lobbyId) { it.copy(mode = mode, players = RaceSamples.waiting(alice, bob, carol).players) }
+                val gone = listOf(connect(bob), connect(bob, proved = false))
+                val others = listOf(connect(alice), connect(carol), connect(null))
+                repo.mutate(lobbyId) { it.copy(players = it.players - bob.playerId, code = LobbyCode("Z9Y8X7")) }
+                rooms.snapshot(lobbyId)
+                rooms.snapshot(lobbyId)
+                test.runCurrent()
+
+                for (socket in gone) {
+                    val told = socket.received()
+                    assertThat(told.map { it.type }).containsExactly("seatGone", "error")
+                    assertThat(
+                        told
+                            .last()
+                            .getValue("errorType")
+                            .jsonPrimitive.content,
+                    ).endsWith("/wrong-code")
+                    assertThat(socket.closed?.knownReason).isEqualTo(CloseReason.Codes.NORMAL)
+                }
+                for (socket in others) {
+                    assertThat(socket.received().map { it.type }).containsExactly("lobbyState", "lobbyState")
+                    assertThat(socket.closed).isNull()
+                }
+            }
+        }
+
+    @Test
+    fun `a connection whose seat went before its own snapshot receives nothing after the goodbye`() =
+        racing {
+            val carols = connect(carol)
+            rooms.snapshotTo(lobbyId, carols)
+            assertThat(carols.received().map { it.type }).containsExactly("seatGone", "error")
+        }
+
+    @Test
+    fun `a seat taken away by the former server closes its connections here within the first minute`() =
+        racing {
+            val (alices, bobs) = connect(alice) to connect(bob)
+            rooms.joined(lobbyId, alices)
+            listOf(alices, bobs).forEach { it.received() }
+            repo.mutate(lobbyId) { it.copy(players = it.players - bob.playerId) }
+
+            test.advanceTimeBy(59.seconds)
+            assertThat(bobs.received()).isEmpty()
+            test.advanceTimeBy(2.seconds)
+            assertThat(bobs.received().map { it.type }).containsExactly("seatGone", "error")
+            assertThat(bobs.closed).isNotNull()
+            assertThat(alices.closed).isNull()
         }
 
     @Test
