@@ -170,6 +170,17 @@ describe('v2 SalonScreen', () => {
     expect(screen.getByRole('button', { name: /Quitter/ })).toBeTruthy();
   });
 
+  it.each([true, false])('keeps the place of the card until the code comes, host: %s', async (isHost) => {
+    const { container } = await renderSalonReady({ lobby: { ...baseLobby, code: undefined }, isHost });
+    const buttons = [/Afficher le code/, /Copier le lien/, ...(isHost ? [/Nouveau code/] : [])].map((name) => screen.getByRole('button', { name }));
+    for (const button of buttons) {
+      expect(button).toBeDisabled();
+      expect(button).toHaveAttribute('aria-busy', 'true');
+    }
+    expect(screen.getByText('••••••')).toBeTruthy();
+    await expectAxeClean(container);
+  });
+
   it('lists every player with the host badge, the player’s own row and the free seats', async () => {
     await renderSalonReady();
     expect(screen.getByText('Joueurs, 2 sur 8')).toBeTruthy();

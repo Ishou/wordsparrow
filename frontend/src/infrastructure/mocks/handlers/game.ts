@@ -426,7 +426,7 @@ export const gameHandlers = [
         `No lobby with id ${lobbyId}.`,
       );
     }
-    return HttpResponse.json(withoutLetters(lobby));
+    return HttpResponse.json({ ...withoutLetters(lobby), code: undefined });
   }),
 ];
 
@@ -467,8 +467,7 @@ const lobbyWsHandler = lobbyWs.addEventListener('connection', ({ client, params 
         state: lobby.state,
         mode: lobby.mode,
         gridConfig: lobby.gridConfig,
-        // First-class snapshot field — mirrors the wire schema.
-        code: lobby.code,
+        ...(joinedSessionId ? { code: lobby.code } : {}),
         game: joinedSessionId ? lobby.game : withoutLetters(lobby).game,
       }),
     );
@@ -786,6 +785,7 @@ const lobbyWsHandler = lobbyWs.addEventListener('connection', ({ client, params 
         };
         updateLobby(lobbyId, (current) => ({ ...current, players: [...current.players, player] }));
         client.send(JSON.stringify({ type: 'playerJoined', ...player }));
+        sendSnapshot();
         return;
       }
 

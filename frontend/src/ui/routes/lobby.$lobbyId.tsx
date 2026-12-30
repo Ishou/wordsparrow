@@ -230,7 +230,10 @@ function V2LobbyPage() {
   const { copyShareUrl } = actions;
   const handleInvite = useCallback(() => {
     copyShareUrl().then(
-      (result) => { if (result === 'copied') showToast({ text: t('grids.games.copied'), tone: 'info' }); },
+      (result) => {
+        if (result === 'copied') showToast({ text: t('grids.games.copied'), tone: 'info' });
+        else if (result === null) showToast({ text: t('grids.games.copyFailed'), tone: 'error' });
+      },
       () => showToast({ text: t('grids.games.copyFailed'), tone: 'error' }),
     );
   }, [copyShareUrl, showToast]);
@@ -346,7 +349,7 @@ function V2LobbyPage() {
           subscribeToRemoteCellUpdates={actions.subscribeToRemoteCellUpdates}
           subscribeToRemotePresence={actions.subscribeToRemotePresence}
           onLeave={handleLeaveGame}
-          onInvite={lobby.code != null && rosterPlayers.length < MAX_PLAYERS ? handleInvite : undefined}
+          onInvite={rosterPlayers.length < MAX_PLAYERS ? handleInvite : undefined}
           ownerless={lobby.ownerless}
           connectionNotice={connectionNotice}
           onClaim={handleClaim}

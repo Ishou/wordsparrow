@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowsClockwise, Copy, Eye, EyeSlash, PencilSimple, ShareNetwork } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
-import { wordsNotReady } from '@/design-system/notReady';
+import { notReady, wordsNotReady } from '@/design-system/notReady';
 import type { ConnectionState } from '@/application/game';
 import { hostOf } from '@/ui/components/lobby/lobbyView';
 import { MAX_PLAYERS, MAX_PSEUDONYM_LENGTH, seatOf, type Lobby, type LobbyMode, type PlayerId, type Pseudonym } from '@/domain/game';
@@ -43,6 +43,7 @@ export interface SalonScreenProps {
 }
 
 const COPY_FEEDBACK_MS = 2000;
+const HIDDEN_CODE = '•'.repeat(6);
 
 const page = css({ display: 'flex', flexDirection: 'column', gap: '20px' });
 const card = cx(plainCard, css({ padding: '18px' }));
@@ -51,7 +52,7 @@ const headAction = cx(css({ display: 'inline-flex', alignItems: 'center', gap: '
 const codeRow = css({ '--under': '0px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', margin: '0 -4px 14px 0' });
 const code = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '36px', fontWeight: 'semibold', lineHeight: '44px', letterSpacing: '0.12em' });
 const iconButton = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '44px', height: '44px', flex: 'none', padding: 0, border: 0, borderRadius: '50%', bg: 'ws.surfaceSoft', color: 'ws.text', cursor: 'pointer' });
-const share = css({ bg: 'ws.modeMulti', color: 'white' });
+const share = cx(css({ bg: 'ws.modeMulti', color: 'white' }), notReady);
 const copied = css({ margin: '10px 0 0', fontSize: '15px', fontWeight: 'bold', textAlign: 'center', _empty: { display: 'none' } });
 const waiting = css({ display: 'flex', alignItems: 'center', gap: '16px' });
 const grow = css({ flex: 1, minWidth: 0 });
@@ -124,31 +125,32 @@ export function SalonScreen({
     setEditing(false);
   };
 
-
-  const invitation = lobby.code != null ? (
+  // The code comes with the connection. A short wait keeps the look of the card.
+  const awaited = lobby.code == null;
+  const invitation = (
     <section className={cx(card, pastWords)} aria-label={t('lobby.waitingRoom.codeLabel')}>
       <div className={cardHead}>
         <h2>{t('lobby.waitingRoom.codeLabel')}</h2>
         {isHost ? (
-          <button type="button" className={cx(headAction, focusable)} onClick={onRotateCode} disabled={isRotating} aria-busy={isRotating || undefined}>
+          <button type="button" className={cx(headAction, focusable)} onClick={onRotateCode} disabled={isRotating || awaited} aria-busy={isRotating || awaited || undefined}>
             <ArrowsClockwise size={17} weight="bold" aria-hidden="true" />
             {isRotating ? t('v2.multiplayer.salon.rotating') : t('v2.multiplayer.salon.rotate')}
           </button>
         ) : null}
       </div>
       <div className={codeRow}>
-        <p className={code}>{codeRevealed ? lobby.code : '•'.repeat(lobby.code.length)}</p>
-        <button type="button" className={cx(iconButton, focusable, sinks)} onClick={() => setCodeRevealed((v) => !v)} aria-label={codeRevealed ? t('lobby.aria.hideCode') : t('lobby.aria.showCode')}>
+        <p className={code}>{(codeRevealed && lobby.code) || HIDDEN_CODE}</p>
+        <button type="button" className={cx(iconButton, focusable, sinks)} onClick={() => setCodeRevealed((v) => !v)} disabled={awaited} aria-busy={awaited || undefined} aria-label={codeRevealed ? t('lobby.aria.hideCode') : t('lobby.aria.showCode')}>
           {codeRevealed ? <EyeSlash size={21} weight="bold" aria-hidden="true" /> : <Eye size={21} weight="bold" aria-hidden="true" />}
         </button>
       </div>
-      <button type="button" className={cx(button, share)} onClick={handleCopy}>
+      <button type="button" className={cx(button, share)} onClick={handleCopy} disabled={awaited} aria-busy={awaited || undefined}>
         {canShare ? <ShareNetwork size={20} weight="bold" aria-hidden="true" /> : <Copy size={20} weight="bold" aria-hidden="true" />}
         {canShare ? t('lobby.waitingRoom.share') : t('lobby.waitingRoom.copy')}
       </button>
       <p role="status" className={copied}>{justCopied ? t('lobby.waitingRoom.copied') : ''}</p>
     </section>
-  ) : null;
+  );
 
   const rename = editing ? (
     <PlainField
