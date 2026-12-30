@@ -6,6 +6,7 @@ import { Skeleton } from '@/design-system';
 import type { ThemePreference, ThemeStore } from '@/application/session/ThemeStore';
 import { t } from '@/ui/i18n';
 import { changeSky } from '@/ui/lib/changeSky';
+import { useTablet } from '@/ui/lib/display';
 import { useInstallPrompt } from '@/ui/lib/useInstallPrompt';
 import { useWaited } from '@/ui/lib/useWaited';
 import { appears } from '@/ui/page/pageStyles';
@@ -15,6 +16,7 @@ import { useAuth } from '@/ui/components/auth';
 import { useSubscriber } from '@/ui/components/billing';
 import { AmbienceTiles } from './AmbienceTiles';
 import { DISPLAY_SETTINGS, DisplayRow } from './DisplayRow';
+import { KeysTiles } from './KeysTiles';
 import { MotionRow } from './MotionRow';
 import { GuestCard, PlayerName } from './PlayerCard';
 import { PseudonymCard } from './PseudonymCard';
@@ -53,6 +55,7 @@ export function PlayerScreen() {
     await authClient.updateMe(pseudonym);
     await refresh({ sessionChanged: true });
   });
+  const tablet = useTablet();
   const loading = state.status === 'loading';
   const subscriber = loading ? undefined : subscribed;
   const name = state.status === 'authed' ? state.whoami.displayName : loading ? state.lastName : null;
@@ -76,6 +79,7 @@ export function PlayerScreen() {
             <div className={settingsCard}>
               {themeStore ? <Ambience themeStore={themeStore} /> : null}
               {displayStore ? DISPLAY_SETTINGS.map((setting) => <DisplayRow key={setting} store={displayStore} setting={setting} />) : null}
+              {displayStore && tablet ? <KeysTiles store={displayStore} /> : null}
               {soundStore ? <SwitchRow icon={SpeakerHigh} tone="ciel" store={soundStore} label={t('v2.reglages.sound.label')} /> : null}
               {vibration ? <VibrationRow vibration={vibration} /> : null}
               {skipFilledStore ? <SwitchRow icon={SkipForward} tone="vert" store={skipFilledStore} label={t('v2.reglages.grid.skipFilled.label')} sub={t('v2.reglages.grid.skipFilled.sub')} /> : null}

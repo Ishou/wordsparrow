@@ -8,8 +8,10 @@ import type { SoundStore } from '@/application/session/SoundStore';
 import { useLastCell } from '@/ui/components/grid/useLastCell';
 import { focusable } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
+import { useTablet } from '@/ui/lib/display';
 import { roundButton } from '@/ui/page/pageStyles';
 import { DISPLAY_SETTINGS, DisplayRow } from '@/ui/player/DisplayRow';
+import { KeysTiles } from '@/ui/player/KeysTiles';
 import { SettingsRow, type SettingsRowProps } from '@/ui/player/SettingsRow';
 import { SwitchRow } from '@/ui/player/SwitchRow';
 
@@ -37,6 +39,7 @@ export interface GameMenuProps {
 export function GameMenu({ soundStore, displayStore, onInvite, onReport, reportsGrid = false, actions = [], onCard = false }: GameMenuProps) {
   const [open, setOpen] = useState(false);
   const lastCell = useLastCell();
+  const tablet = useTablet();
   const name = t('play.menu');
   const triggerRef = useRef<HTMLButtonElement>(null);
   const next = useRef<(() => void) | null>(null);
@@ -67,6 +70,7 @@ export function GameMenu({ soundStore, displayStore, onInvite, onReport, reports
               {onInvite ? <SettingsRow icon={UserPlus} tone="vert" label={t('grids.games.invite')} onClick={invite} chevron={false} /> : null}
               {soundStore ? <li><SwitchRow icon={SpeakerHigh} tone="ciel" store={soundStore} label={t('v2.reglages.sound.label')} /></li> : null}
               {displayStore ? DISPLAY_SETTINGS.map((setting) => <li key={setting}><DisplayRow store={displayStore} setting={setting} /></li>) : null}
+              {displayStore && tablet ? <li><KeysTiles store={displayStore} /></li> : null}
               {onReport ? <SettingsRow icon={Flag} tone="rose" label={t('signalement.trigger')} sub={t(reportsGrid ? 'play.menu.report.grid' : 'play.menu.report.sub')} onClick={closeThen(onReport)} chevron={false} /> : null}
               {onCard ? null : <SettingsRow icon={Question} tone="sable" label={t('play.menu.help')} to="/aide" chevron={false} />}
               {actions.map(({ onClick, ...action }) => <SettingsRow key={action.label} {...action} tone="sable" onClick={closeThen(onClick)} chevron={false} />)}

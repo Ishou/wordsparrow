@@ -115,11 +115,11 @@ for (const { on, width, height, touch, cell, rows, keys } of SCREENS) {
   });
 }
 
-for (const [width, height, touch] of [...SCREENS.map(({ width, height, touch }) => [width, height, touch] as const), [1366, 650, false], [1366, 440, false], [932, 430, true]] as const) {
-  test(`no text is smaller than without the setting at ${width} × ${height}`, async ({ browser }) => {
+for (const [width, height, touch, thumbs] of [...SCREENS.map(({ width, height, touch }) => [width, height, touch, false] as const), [1366, 650, false, false], [1366, 440, false, false], [932, 430, true, false], [820, 1180, true, true], [1180, 820, true, true], [960, 472, true, true]] as const) {
+  test(`no text is smaller than without the setting at ${width} × ${height}${thumbs ? ', keys under the thumbs' : ''}`, async ({ browser }) => {
     const sizes = async (large: boolean) => {
       const page = await (await browser.newContext({ viewport: { width, height }, ...(touch ? TOUCH : {}) })).newPage();
-      if (large) await choose(page, 'largeText');
+      if (large) await choose(page, 'largeText', ...(thumbs ? ['thumbKeys'] as const : []));
       // A first word of fourteen letters, then clues of every length.
       await page.addInitScript(() => {
         const get = window.fetch;

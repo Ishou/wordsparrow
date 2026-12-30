@@ -1,4 +1,4 @@
-import { css } from 'styled-system/css';
+import { css, cx } from 'styled-system/css';
 import { KeyboardKey } from '@/design-system';
 import { ZoomKey, type ZoomProps } from './ZoomToggle';
 
@@ -33,25 +33,40 @@ const keyRow = css({
   '& button': { flex: 'none', width: 'calc((100% - 45px) / 10)', minWidth: 0 },
 });
 // A wide place at each end, kept empty when there is no view to change: a letter never moves from one grid to another.
-const fullRow = css({ display: 'flex', gap: '5px', '& button': { flex: '1 1 0', minWidth: 0 }, '& > :is(:first-child, :last-child)': { flex: '1.65 1 0' } });
+const fullRow = css({ display: 'flex', gap: '5px', '& button': { flex: '1 1 0', minWidth: 0 }, '& > :first-child > :first-child, & > :last-child > :last-child': { flex: '1.65 1 0' } });
+const half = css({ display: 'contents' });
+// One hand each: five keys, or four of which the end one takes the place of two.
+const splitRow = css({ display: 'flex', justifyContent: 'space-between' });
+const splitHalf = css({ display: 'flex', gap: '5px', width: 'var(--half)', '& button': { flex: 'none', width: 'calc((100% - 20px) / 5)', minWidth: 0 } });
+const wideStart = css({ '& > :first-child': { flex: '1 1 0!' } });
+const wideEnd = css({ '& > :last-child': { flex: '1 1 0!' } });
 
 export interface KeyboardProps {
   readonly onLetter: (letter: string) => void;
   readonly onBackspace: () => void;
   /** Present where there is a grid to look at from near or far. */
   readonly zoom?: ZoomProps;
+  /** In two halves, at both ends of the width. */
+  readonly split?: boolean;
 }
 
-export function Keyboard({ onLetter, onBackspace, zoom }: KeyboardProps) {
+export function Keyboard({ onLetter, onBackspace, zoom, split = false }: KeyboardProps) {
   return (
     <div className={keyboard}>
       {KEY_ROWS.map((rowKeys, r) => {
         const last = r === KEY_ROWS.length - 1;
+        const middle = rowKeys.length / 2;
+        const keys = rowKeys.map((l) => <KeyboardKey key={l} type="letter" label={l} onPress={() => onLetter(l)} />);
         return (
-          <div key={r} className={last ? fullRow : keyRow}>
-            {last ? zoom ? <ZoomKey {...zoom} /> : <span /> : null}
-            {rowKeys.map((l) => <KeyboardKey key={l} type="letter" label={l} onPress={() => onLetter(l)} />)}
-            {last ? <KeyboardKey type="backspace" onPress={onBackspace} /> : null}
+          <div key={r} className={split ? splitRow : last ? fullRow : keyRow}>
+            <div className={split ? cx(splitHalf, last && wideStart) : half}>
+              {last ? zoom ? <ZoomKey {...zoom} /> : <span /> : null}
+              {keys.slice(0, middle)}
+            </div>
+            <div className={split ? cx(splitHalf, last && wideEnd) : half}>
+              {keys.slice(middle)}
+              {last ? <KeyboardKey type="backspace" onPress={onBackspace} /> : null}
+            </div>
           </div>
         );
       })}

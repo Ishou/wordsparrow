@@ -62,6 +62,8 @@ export default defineConfig({
       lying: '@media (pointer: coarse) and (orientation: landscape) and (min-width: 560px) and (max-height: 449.98px)',
       // A tablet laid down: room for the keys under the grid and the clue beside it (ADR-0129 §17).
       lyingTablet: '@media (pointer: coarse) and (orientation: landscape) and (min-width: 900px) and (min-height: 450px)',
+      // The keys of a tablet under the thumbs (data-keys, set pre-paint from wordsparrow.thumbKeys); written twice to win over `_largeText`, which it completes.
+      thumbKeys: { '@media (pointer: coarse) and (min-width: 600px) and (min-height: 600px), (pointer: coarse) and (orientation: landscape) and (min-width: 900px) and (min-height: 450px)': { '[data-keys=thumbs][data-keys] &': '@slot' } },
       // Less motion: what the player chose (data-motion, set pre-paint from wordsparrow.reducedMotion), otherwise what the device asks for.
       motionReduce: { '@media (prefers-reduced-motion: reduce)': { ':root:not([data-motion=full]) &': '@slot' }, '[data-motion=reduced] &': '@slot' },
       // Stronger contrast: what the player chose (data-contrast, set pre-paint from wordsparrow.strongContrast), otherwise what the device asks for.
