@@ -13,13 +13,19 @@ const isDaily = (value: unknown): value is DailySummary => isObject(value) && ty
 const isCustom = (value: unknown): value is CustomPuzzleSummary =>
   isObject(value) && typeof value.id === 'string' && isCount(value.width) && isCount(value.height) && isCount(value.totalLetterCells) && typeof value.createdAt === 'string' && !Number.isNaN(Date.parse(value.createdAt));
 const isToday = (value: unknown): value is KeptToday => isObject(value) && isDay(value.iso) && typeof value.id === 'string' && isCount(value.total);
-const isGames = (value: unknown): value is KeptGames => isObject(value) && isCount(value.width) && Array.isArray(value.rows) && value.rows.every(isCount) && typeof value.seeAll === 'boolean' && (value.until === undefined || (Array.isArray(value.until) && value.until.every((time) => time === null || isCount(time))));
+/** An older version kept the height of each row instead of their number. */
+function gamesOf(value: unknown): KeptGames | undefined {
+  if (!isObject(value)) return undefined;
+  if (Array.isArray(value.rows)) return { count: value.rows.length };
+  return typeof value.count === 'number' && isCount(value.count) ? { count: value.count, ...(value.guess === true && { guess: true }) } : undefined;
+}
 const listOf = <T>(value: unknown, is: (item: unknown) => item is T): T[] => (Array.isArray(value) ? value.filter(is) : []);
 
 function read(): KeptHome | null {
   try {
     const kept: unknown = JSON.parse(globalThis.localStorage?.getItem(KEY) ?? 'null');
     if (!isObject(kept)) return null;
+    const games = gamesOf(kept.games);
     return {
       player: typeof kept.player === 'string' ? kept.player : null,
       subscriber: kept.subscriber === true,
@@ -27,7 +33,7 @@ function read(): KeptHome | null {
       customs: listOf(kept.customs, isCustom),
       ...(isToday(kept.today) && { today: kept.today }),
       ...(isDay(kept.bloomed) && { bloomed: kept.bloomed }),
-      ...(isGames(kept.games) && { games: kept.games }),
+      ...(games && { games }),
       ...(kept.playedTogether === true && { playedTogether: true }),
     };
   } catch {
@@ -44,12 +50,11 @@ export const localStorageHome: HomeMemory = {
       // Without storage, the home fills up as the lists arrive.
     }
   },
+  clear() {
+    try {
+      globalThis.localStorage?.removeItem(KEY);
+    } catch {
+      // Nothing was kept.
+    }
+  },
 };
-
-export function clearKeptHome(): void {
-  try {
-    globalThis.localStorage?.removeItem(KEY);
-  } catch {
-    // Nothing was kept.
-  }
-}

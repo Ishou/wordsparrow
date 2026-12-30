@@ -6,13 +6,11 @@ export interface KeptToday {
   readonly total: number;
 }
 
-/** How tall the games were drawn at this window width: a name can take two lines. */
+/** Unfinished games last seen, so that the home knows whether to wait for some. */
 export interface KeptGames {
-  readonly width: number;
-  readonly rows: ReadonlyArray<number>;
-  readonly seeAll: boolean;
-  /** When each of them goes from the list by itself; null for one still played. */
-  readonly until?: ReadonlyArray<number | null>;
+  readonly count: number;
+  /** Counted from a game that was joined, not from the player's list. */
+  readonly guess?: true;
 }
 
 /** A grid made by somebody else, opened from a link and begun here; who made it is not kept. */
@@ -43,28 +41,22 @@ export interface HomeMemory {
   /** `null` when this browser has never shown a player's home to the end. */
   load(): KeptHome | null;
   remember(part: Partial<KeptHome>): void;
+  /** At sign-out, and when the player erases their data. */
+  clear(): void;
 }
-
-// No window has this width, so the row takes its usual height.
-const ONE_EXPECTED: KeptGames = { width: 0, rows: [1], seeAll: false };
 
 /** Makes the home a player's one for a guest, with a place for the game they will find there. */
 export function rememberSharedGame(memory: HomeMemory): void {
   const kept = memory.load();
-  const expected = Boolean(kept?.games?.rows.length);
+  const expected = (gamesExpected(memory) ?? 0) > 0;
   if (kept?.playedTogether && expected) return;
-  memory.remember({ playedTogether: true, ...(!expected && { games: ONE_EXPECTED }) });
+  memory.remember({ playedTogether: true, ...(!expected && { games: { count: 1, guess: true } }) });
 }
 
-/** The games to expect now, without those that have gone since. */
-export function keptGames(memory: HomeMemory | undefined, now: number): KeptGames | undefined {
-  const games = memory?.load()?.games;
-  if (!games?.until) return games;
-  const { until } = games;
-  return { ...games, rows: games.rows.filter((_, i) => (until[i] ?? Infinity) > now) };
-}
+/** Undefined where nobody ever looked. */
+export const gamesExpected = (memory: HomeMemory | undefined): number | undefined => memory?.load()?.games?.count;
 
 /** A game left for good is not listed: its place would show, then close. */
 export function forgetExpectedGame(memory: HomeMemory): void {
-  if (memory.load()?.games?.width === ONE_EXPECTED.width) memory.remember({ games: { ...ONE_EXPECTED, rows: [] } });
+  if (memory.load()?.games?.guess) memory.remember({ games: { count: 0 } });
 }

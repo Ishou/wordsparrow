@@ -13,7 +13,7 @@ import { TabsRoute as GrillesTabsRoute, Route as GrillesRoute, AFinirRoute as Gr
 import { longDateFr, monthOf } from '@/ui/v2/dailyCalendarModel';
 import { fullDay, monthName } from '@/ui/grids/gridsText';
 import { expectAxeClean } from '@/test/a11y';
-import { clearKeptHome, localStorageHome } from '@/infrastructure/session/localStorageHome';
+import { localStorageHome } from '@/infrastructure/session/localStorageHome';
 import { fakeProgressSync } from './fixtures/fakeProgressSync';
 
 const TODAY = new Date().toISOString().slice(0, 10);
@@ -426,7 +426,7 @@ describe('/grilles — the games among the grids', () => {
     renderGrilles({ lobbyClient, initialEntry: '/grilles/en-cours' });
     await screen.findByRole('link', { name: GAME });
     expect(localStorageHome.load()?.playedTogether).toBe(true);
-    clearKeptHome();
+    localStorageHome.clear();
   });
 
   it('uses the user-scoped list when authed and skips the session-scoped one (ADR-0066)', async () => {
@@ -478,7 +478,7 @@ describe('/grilles — the games among the grids', () => {
     await waitFor(() =>
       expect(screen.queryByRole('link', { name: GAME })).toBeNull(),
     );
-    expect(localStorageHome.load()?.games?.rows).toEqual([]);
+    expect(localStorageHome.load()?.games).toEqual({ count: 0 });
     expect(listMyLobbies).toHaveBeenCalledTimes(2);
   });
 

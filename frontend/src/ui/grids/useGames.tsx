@@ -5,17 +5,13 @@ import { LobbyClientError, type LobbyClient, type LobbySummary } from '@/applica
 import { forgetExpectedGame, rememberSharedGame, type HomeMemory } from '@/application/session/HomeMemory';
 import type { LobbyId, Pseudonym, SessionId } from '@/domain/game';
 import { useAuth } from '@/ui/components/auth';
-import { useCanSubscribe } from '@/ui/components/billing';
-import { useCreateOrResume } from '@/ui/components/lobby/useCreateOrResume';
 import { useToast } from '@/ui/components/primitives';
 import { HostSignInSheet } from '@/ui/home/HostSignInSheet';
-import { t } from '@/ui/i18n';
 import { keepAsking, QUIET_MS } from '@/ui/lib/keepAsking';
 import { useLate } from '@/ui/lib/useLate';
 import { claimRefusal } from '@/ui/v2/multiplayer/ClaimButton';
-import { OwnedGameModal } from '@/ui/v2/multiplayer/OwnedGameModal';
 import { withOwnerSeated } from './gamesModel';
-import type { NewGameProps } from './NewGameButtons';
+import { keepGames, lastGames, type GamesAnswer } from './lastGames';
 
 export interface GamesDeps {
   readonly lobbyClient: LobbyClient;
@@ -30,21 +26,12 @@ export interface Games {
   /** True when the server refused, or has been away for a while, and nothing was known. */
   readonly failed: boolean;
   readonly retry: () => void;
-  readonly newGame: NewGameProps;
   readonly claim: (id: LobbyId) => void;
   /** Rejects on failure, so that the confirmation can offer a retry. */
   readonly leave: (id: LobbyId) => Promise<void>;
   readonly dialogs: ReactNode;
 }
 
-interface GamesAnswer {
-  readonly player: string;
-  readonly list: ReadonlyArray<LobbySummary>;
-  readonly failed?: boolean;
-}
-
-// Survives unmounts, so that coming back to the home shows the games at once; kept with the player they belong to.
-const lastGames = new WeakMap<LobbyClient, GamesAnswer>();
 const PASSING: ReadonlyArray<number | null> = [null, 502, 503, 504];
 const passes = (cause: unknown) => cause instanceof LobbyClientError && PASSING.includes(cause.status);
 const NONE: ReadonlyArray<LobbySummary> = [];
@@ -57,28 +44,13 @@ export function useGames({ lobbyClient, getSession, authClient, homeMemory }: Ga
   const { state: auth, status: authStatus } = useAuth();
   const player = auth.status === 'loading' ? null : auth.status === 'authed' ? auth.whoami.userId : getSession().sessionId;
   const pseudonym = auth.status === 'authed' ? auth.whoami.displayName : getSession().pseudonym;
-  const canSubscribe = useCanSubscribe();
   const { show: showToast } = useToast();
-  const [answer, setAnswer] = useState(() => lastGames.get(lobbyClient));
+  const [answer, setAnswer] = useState<GamesAnswer | undefined>(() => lastGames(lobbyClient));
   const known = answer !== undefined && answer.player === player;
   const list = known ? answer.list : NONE;
   const [asked, setAsked] = useState(0);
   const late = useLate(!known, QUIET_MS, asked);
-  const [signIn, setSignIn] = useState<{ readonly open: boolean; readonly purpose?: 'create' | 'takeOver' }>({ open: false });
-  const coop = useCreateOrResume({
-    lobbyClient,
-    getSession,
-    // Safety net for a session that expired between load and tap (ADR-0083).
-    onError: (cause) => {
-      if (cause instanceof LobbyClientError && cause.kind === 'unauthorized') setSignIn({ open: true });
-      else {
-        showToast({ text: t('grids.games.createFailed'), tone: 'error' });
-        // Perhaps created all the same, its answer lost.
-        setAsked((n) => n + 1);
-      }
-    },
-  });
-
+  const [signIn, setSignIn] = useState(false);
   // ADR-0066: a signed-in player gets the games of all their devices; a guest those of this session.
   const readGames = useCallback(
     () => (authStatus === 'authed' ? lobbyClient.listMyLobbiesForUser() : lobbyClient.listMyLobbies(getSession().sessionId)),
@@ -88,11 +60,15 @@ export function useGames({ lobbyClient, getSession, authClient, homeMemory }: Ga
   useEffect(() => {
     if (player === null) return;
     let left = false;
+    let kept = lastGames(lobbyClient);
     const stop = keepAsking({
       ask: readGames,
       onAnswer: (found) => {
         const next = { player, list: found.map((game) => withOwnerSeated(game, pseudonym)) };
-        lastGames.set(lobbyClient, next);
+        // An answer that comes once a game is open does not know what was played in it.
+        if (left && lastGames(lobbyClient) !== kept) return;
+        keepGames(lobbyClient, next);
+        kept = next;
         if (homeMemory && authStatus === 'anon' && found.length > 0) rememberSharedGame(homeMemory);
         if (!left) setAnswer(next);
       },
@@ -105,7 +81,7 @@ export function useGames({ lobbyClient, getSession, authClient, homeMemory }: Ga
 
   const claim = useCallback((id: LobbyId) => {
     // Taking a game over needs an account (ADR-0083, ADR-0098).
-    if (authStatus === 'anon') return setSignIn({ open: true, purpose: 'takeOver' });
+    if (authStatus === 'anon') return setSignIn(true);
     lobbyClient.claimOwnership(id).then(
       () => navigate({ to: '/lobby/$lobbyId', params: { lobbyId: id } }),
       (error) => showToast({ text: claimRefusal(error), tone: 'error' }),
@@ -124,17 +100,11 @@ export function useGames({ lobbyClient, getSession, authClient, homeMemory }: Ga
       .finally(() => setAsked((n) => n + 1)),
     [lobbyClient, getSession, readGames, homeMemory, authStatus],
   );
-  const closeOwned = () => {
-    coop.dismiss();
-    // Perhaps given up all the same, its answer lost.
-    if (coop.startFailed) setAsked((n) => n + 1);
-  };
   const retry = useCallback(() => {
     setAnswer(undefined);
     setAsked((n) => n + 1);
   }, []);
 
-  const ownsOne = list.some((game) => game.owned && game.state !== 'COMPLETED');
   return {
     list,
     loading: !known && !late,
@@ -142,18 +112,6 @@ export function useGames({ lobbyClient, getSession, authClient, homeMemory }: Ga
     retry,
     claim,
     leave,
-    newGame: {
-      // Only a confirmed guest is stopped here; the server decides for a session still loading.
-      onCreate: () => (authStatus === 'anon' ? setSignIn({ open: true }) : coop.createOrResume()),
-      pending: coop.pending || coop.startingNew,
-      needsAccount: auth.status === 'anon' && !auth.lastName,
-      locked: authStatus === 'authed' && canSubscribe && ownsOne,
-    },
-    dialogs: (
-      <>
-        <HostSignInSheet {...signIn} authClient={authClient} onClose={() => setSignIn((shown) => ({ ...shown, open: false }))} />
-        <OwnedGameModal lobby={coop.ownedGame} onRejoindre={coop.rejoindre} onStartNew={coop.startNewGame} onClose={closeOwned} startingNew={coop.startingNew} failed={coop.startFailed} />
-      </>
-    ),
+    dialogs: <HostSignInSheet open={signIn} purpose="takeOver" authClient={authClient} onClose={() => setSignIn(false)} />,
   };
 }

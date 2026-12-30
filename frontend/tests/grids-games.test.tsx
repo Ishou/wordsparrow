@@ -11,7 +11,7 @@ import { expectAxeClean } from '@/test/a11y';
 import { Toast, ToastProvider } from '@/ui/components/primitives';
 import { GameActions } from '@/ui/grids/GameActions';
 import { GameRow } from '@/ui/grids/GameRow';
-import { gameDay, gameDetail, gameName, goesAt, playingWith, sortGames, withOwnerSeated } from '@/ui/grids/gamesModel';
+import { gameDay, gameDetail, gameName, playingWith, sortGames, withOwnerSeated } from '@/ui/grids/gamesModel';
 import { shareOrCopyInviteUrl } from '@/ui/lib/shareInvite';
 
 const NOW = new Date('2026-12-28T15:00:00');
@@ -117,8 +117,6 @@ describe('a race in the lists', () => {
   it('stays among the games to finish once won, for as long as I have not', () => {
     const forgotten = game({ state: 'COMPLETED', stillToFinish: true, lastActivityAt: at('06-28') });
     expect(sortGames([forgotten, over, won], NOW)).toEqual({ current: [won, forgotten], finished: [over] });
-    expect(goesAt(won)).toBeNull();
-    expect(goesAt(over)).not.toBeNull();
   });
 
   it('opens when won though its host has left: nobody needs one to finish', async () => {

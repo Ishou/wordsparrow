@@ -13,7 +13,7 @@ import { SeeAllLink } from './SeeAllLink';
 import { StartedGridCard } from './StartedGridCard';
 import type { HomeModel } from './useHomeModel';
 
-const visitorMain = css({ display: 'flex', flexDirection: 'column', gap: '20px', minWidth: 0, order: 1, '& > *': { lg: { gridColumn: 'span 2' } } });
+const visitorMain = css({ display: 'flex', flexDirection: 'column', gap: '20px', minWidth: 0, '& > *': { lg: { gridColumn: 'span 2' } } });
 const rows = css({ display: 'flex', flexDirection: 'column', gap: '20px', minWidth: 0 });
 // Half of the row when the games, or the account of a guest without any list, come right after it.
 const week = css({ minWidth: 0, display: 'flex', flexDirection: 'column', lg: { gridColumn: '1 / -1', '&:has(+ [data-beside])': { gridColumn: 'span 2' } } });

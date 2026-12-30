@@ -1,6 +1,6 @@
 import { eraseDaysPlayed } from '@/infrastructure/analytics/localStorageAudience';
 import { localStorageAuthored } from './localStorageAuthored';
-import { clearKeptHome } from './localStorageHome';
+import { localStorageHome } from './localStorageHome';
 import { clearSession, openPageSession, pageIsForgotten, pageSession } from './localStorageSession';
 import { clearAllSoloEntriesForEverySession } from './localStorageSolo';
 import { surveyAnonRatedStore } from './localStorageSurveyAnon';
@@ -27,7 +27,7 @@ export function forgetPlayer(): void {
   // First, so that no open page can write between two of the lines below.
   clearSession();
   clearAllSoloEntriesForEverySession();
-  clearKeptHome();
+  localStorageHome.clear();
   localStorageAuthored.clear();
   clearKeys(() => localStorage, 'wordsparrow.signedInAs', REPORTS);
   surveyAnonRatedStore.clear();
