@@ -22,6 +22,7 @@ export function OwnedGameModal({
   onStartNew,
   onClose,
   startingNew = false,
+  finalFocusEl,
 }: {
   // Non-null opens the modal; `null` keeps it closed.
   readonly lobby: (Lobby & { readonly id: LobbyId }) | null;
@@ -29,6 +30,8 @@ export function OwnedGameModal({
   readonly onStartNew: () => void;
   readonly onClose: () => void;
   readonly startingNew?: boolean;
+  /** Where the focus goes back to, when what opened the sheet is gone. */
+  readonly finalFocusEl?: () => HTMLElement | null;
 }) {
   const canSubscribe = useCanSubscribe();
   const players = lobby?.players ?? [];
@@ -42,6 +45,7 @@ export function OwnedGameModal({
       title={t('v2.multiplayer.owned.title')}
       description={[friends.length > 0 ? t('v2.multiplayer.owned.with', { names }) : t('v2.multiplayer.owned.alone'), day ? t(/^\d/.test(day) ? 'v2.multiplayer.owned.sinceDate' : 'v2.multiplayer.owned.since', { day }) : null].filter(Boolean).join(', ')}
       backdropTestId="owned-game-modal-backdrop"
+      finalFocusEl={finalFocusEl}
     >
       {friends.length > 0 ? <div className={faces}>{players.map((p) => <PlayerFace key={p.playerId} pseudonym={p.pseudonym} seat={seatOf(players, p)} size={players.length > 7 ? 34 : 40} />)}</div> : null}
       <button type="button" className={cx(button, primary)} onClick={onRejoindre} disabled={startingNew}>{t('v2.multiplayer.owned.rejoin')}</button>
