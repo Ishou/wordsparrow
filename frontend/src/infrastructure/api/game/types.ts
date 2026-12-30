@@ -160,10 +160,9 @@ export interface paths {
          *     and non-owner callers alike, with no dedicated "delete game" verb.
          *     The client refetches its list afterwards.
          *
-         *     Cookie-authed; identity comes from the `__Secure-ws_session` cookie,
-         *     so there is no request body. Guests have a session cookie and may
-         *     leave — `401` is only for a missing or invalid session, never for
-         *     guest status.
+         *     For players with an account: identity comes from the
+         *     `__Secure-ws_session` cookie, so there is no request body. A guest
+         *     leaves with `leaveLobbyAsGuest`.
          */
         delete: operations["leaveLobby"];
         options?: never;
@@ -204,6 +203,37 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{sessionId}/lobbies/{lobbyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Leave a lobby as a guest, deleting it if you were alone.
+         * @description The guest counterpart of `leaveLobby` (ADR-0098 amendment
+         *     2026-12-30): powers the "quitter" button of the game lists for a
+         *     player without an account. The guest seat of the session is dropped,
+         *     the lobby is destroyed if it then has no owner and no players, and it
+         *     is no longer listed by `listLobbiesForSession`.
+         *
+         *     Only the guest seat of this session is concerned. A seat held by an
+         *     account is left with `leaveLobby`.
+         *
+         *     Idempotent: the answer is the same whether the seat was dropped just
+         *     now or earlier, whether the session never had one, or whether the
+         *     lobby does not exist.
+         */
+        delete: operations["leaveLobbyAsGuest"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1358,8 +1388,7 @@ export interface operations {
             /**
              * @description The request carries no `__Secure-ws_session` cookie, or the
              *     session was revoked between the cached and fresh whoami lookups.
-             *     Guests are signed-in enough to leave, so this is strictly a
-             *     missing/invalid-session case. RFC 7807;
+             *     RFC 7807;
              *     `type` is `https://bliss.example/errors/auth-required`.
              */
             401: {
@@ -1438,6 +1467,55 @@ export interface operations {
             /**
              * @description Path parameter `sessionId` is not a valid UUID. RFC 7807;
              *     `type` is `https://bliss.example/errors/invalid-session-id`.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: components["responses"]["SessionSecretMismatch"];
+        };
+    };
+    leaveLobbyAsGuest: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Secret of the anonymous session named by the request. The first one
+                 *     received for a session is remembered as a SHA-256 hash; later requests
+                 *     for that session must carry the same one. Never sent in a URL, never
+                 *     returned. Optional while clients adopt it.
+                 */
+                "X-Session-Secret"?: components["parameters"]["SessionSecretHeader"];
+            };
+            path: {
+                /**
+                 * @description UUID v7 identifying the calling player's anonymous session.
+                 *     Validated by the same `SessionId` value class as the WebSocket
+                 *     surface; non-UUID input is rejected with a 400 RFC 7807 problem.
+                 */
+                sessionId: components["parameters"]["SessionIdPath"];
+                /** @description 8-char base58 nanoid identifying the lobby (ADR-0020). */
+                lobbyId: components["parameters"]["LobbyIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The session holds no guest seat in this lobby any more. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /**
+             * @description Path parameter `sessionId` or `lobbyId` is malformed. RFC 7807;
+             *     `type` is `https://bliss.example/errors/invalid-session-id` or
+             *     `https://bliss.example/errors/invalid-lobby-id`.
              */
             400: {
                 headers: {

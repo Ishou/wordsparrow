@@ -371,10 +371,9 @@ paths:
         and non-owner callers alike, with no dedicated "delete game" verb.
         The client refetches its list afterwards.
 
-        Cookie-authed; identity comes from the `__Secure-ws_session` cookie,
-        so there is no request body. Guests have a session cookie and may
-        leave — `401` is only for a missing or invalid session, never for
-        guest status.
+        For players with an account: identity comes from the
+        `__Secure-ws_session` cookie, so there is no request body. A guest
+        leaves with `leaveLobbyAsGuest`.
       tags: [lobbies]
       security:
         - sessionCookie: []
@@ -399,8 +398,7 @@ paths:
           description: |
             The request carries no `__Secure-ws_session` cookie, or the
             session was revoked between the cached and fresh whoami lookups.
-            Guests are signed-in enough to leave, so this is strictly a
-            missing/invalid-session case. RFC 7807;
+            RFC 7807;
             `type` is `https://bliss.example/errors/auth-required`.
           content:
             application/problem+json:
@@ -469,6 +467,42 @@ paths:
           description: |
             Path parameter `sessionId` is not a valid UUID. RFC 7807;
             `type` is `https://bliss.example/errors/invalid-session-id`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403': { $ref: '#/components/responses/SessionSecretMismatch' }
+
+  /v1/sessions/{sessionId}/lobbies/{lobbyId}:
+    delete:
+      operationId: leaveLobbyAsGuest
+      summary: Leave a lobby as a guest, deleting it if you were alone.
+      description: |
+        The guest counterpart of `leaveLobby` (ADR-0098 amendment
+        2026-12-30): powers the "quitter" button of the game lists for a
+        player without an account. The guest seat of the session is dropped,
+        the lobby is destroyed if it then has no owner and no players, and it
+        is no longer listed by `listLobbiesForSession`.
+
+        Only the guest seat of this session is concerned. A seat held by an
+        account is left with `leaveLobby`.
+
+        Idempotent: the answer is the same whether the seat was dropped just
+        now or earlier, whether the session never had one, or whether the
+        lobby does not exist.
+      tags: [sessions]
+      parameters:
+        - $ref: '#/components/parameters/SessionIdPath'
+        - $ref: '#/components/parameters/LobbyIdPath'
+        - $ref: '#/components/parameters/SessionSecretHeader'
+      responses:
+        '204':
+          description: The session holds no guest seat in this lobby any more.
+        '400':
+          description: |
+            Path parameter `sessionId` or `lobbyId` is malformed. RFC 7807;
+            `type` is `https://bliss.example/errors/invalid-session-id` or
+            `https://bliss.example/errors/invalid-lobby-id`.
           content:
             application/problem+json:
               schema:

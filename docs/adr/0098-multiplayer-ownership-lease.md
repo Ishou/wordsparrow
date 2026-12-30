@@ -261,3 +261,22 @@ In a race (ADR-0133), `COMPLETED` means that someone has won, and others may sti
 be playing. An ownerless race can therefore be claimed when it is won too, under
 the same conditions: a seat in the lobby, an account, the quota. Shared games keep
 the rule of §2.
+
+### 2026-12-30 — a guest leaves a game from a list
+
+`DELETE /v1/sessions/{sessionId}/lobbies/{lobbyId}` (`leaveLobbyAsGuest`) lets a
+player without an account get out of a game from the lists. It replaces, for
+guests, what the 2026-07-08 amendment says of the membership endpoint, which stays
+for accounts: one kind of identity per route.
+
+- The session id names the seat and its secret proves the caller (ADR-0130). A
+  mismatch answers `403`.
+- Only the guest seat of that session is dropped. A seat held by an account answers
+  to its cookie only (ADR-0066).
+- The lobby is destroyed when nobody owns it and nobody is left (ADR-0055).
+- If the session was also the last known host of an ownerless lobby, the lobby no
+  longer names it as host, so that the game leaves the list.
+- Leaving is not erasing: for the others the game stays as it was, so the letters and
+  the found words keep their author.
+- For well-formed ids the answer is otherwise `204`, whether or not there was a seat
+  or a lobby: repeating the call is harmless, and it tells nothing about either.
