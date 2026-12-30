@@ -78,6 +78,11 @@ info:
 
     `lobbyState.code` is there for a player who holds a seat (ADR-0029, amendment
     2026-12-30).
+
+    Added in ADR-0029 (amendment 2026-12-30): the owner removes a player with
+    `removePlayer`, which always changes the code. A joined connection whose player
+    has no seat any more gets `seatGone`, then `error` with `wrong-code`, then a
+    close; a client that does not know `seatGone` stops at the second.
   contact: { name: Bliss maintainers, url: https://github.com/Ishou/bliss, email: noreply@bliss.example }
   license: { name: FSL-1.1-MIT, url: https://github.com/Ishou/bliss/blob/main/LICENSE }
 
@@ -113,8 +118,8 @@ channels:
       summary: Frames sent by a connected player to the server.
       description: |
         Every client frame carries a `type` discriminator. Owner-only
-        messages (`setGridConfig`, `setMode`, `startGame`) are rejected with an
-        `error` frame when sent by a non-owner.
+        messages (`setGridConfig`, `setMode`, `startGame`, `removePlayer`) are
+        rejected with an `error` frame when sent by a non-owner.
       tags:
         - { name: lobby }
         - { name: game }
@@ -129,6 +134,7 @@ channels:
           - { $ref: '#/components/messages/CellFocus' }
           - { $ref: '#/components/messages/LeaveLobby' }
           - { $ref: '#/components/messages/RotateCode' }
+          - { $ref: '#/components/messages/RemovePlayer' }
           - { $ref: '#/components/messages/Rematch' }
           - { $ref: '#/components/messages/ReturnToSalon' }
           - { $ref: '#/components/messages/GiveUp' }
@@ -147,6 +153,7 @@ channels:
           - { $ref: '#/components/messages/LobbyState' }
           - { $ref: '#/components/messages/PlayerJoined' }
           - { $ref: '#/components/messages/PlayerLeft' }
+          - { $ref: '#/components/messages/SeatGone' }
           - { $ref: '#/components/messages/PlayerRenamed' }
           - { $ref: '#/components/messages/OwnershipChanged' }
           - { $ref: '#/components/messages/GameStarted' }
@@ -173,12 +180,14 @@ components:
     CellFocus:      { name: cellFocus,      title: Client cell focus,                  summary: Player moved (or cleared) their cursor.,                                                           payload: { $ref: '#/components/schemas/CellFocusPayload' },     description: Pure presence signal; lets peers render the sender's cursor + active word. Carries zero domain meaning. Clients SHOULD throttle to ~5 Hz (200 ms debounce). }
     LeaveLobby:     { name: leaveLobby,     title: Leave lobby,                        summary: Voluntary disconnect; frees the slot immediately.,                                                 payload: { $ref: '#/components/schemas/LeaveLobbyPayload' } }
     RotateCode:     { name: rotateCode,     title: Rotate join code (owner only),      summary: Owner mints a fresh join code in place; old code stops admitting new joiners.,                     payload: { $ref: '#/components/schemas/RotateCodePayload' },    description: "ADR-0029. Owner-only. Server replies with a refreshed `lobbyState` snapshot whose `code` field carries the new value, and rejects with `not-owner` (403) when sent by anyone else. Already-joined sessions stay joined across rotation; only the join authority changes." }
+    RemovePlayer:   { name: removePlayer,   title: Remove a player (owner only),       summary: Owner frees another player's seat; the join code changes with it.,                                  payload: { $ref: '#/components/schemas/RemovePlayerPayload' },  description: "ADR-0029. Owner-only, in any lifecycle state. The others receive `playerLeft`, then a `lobbyState` with the new `code`, then `raceState` in a race. Rejected with `not-owner`, or `invalid-state` for the owner's own seat." }
     Rematch:        { name: rematch,        title: Rematch (owner only),               summary: Owner starts a fresh game in the same lobby from COMPLETED or during a race.,                                        payload: { $ref: '#/components/schemas/RematchPayload' },       description: "ADR-0113. Owner-only, COMPLETED-only except in a race (ADR-0133). Reuses gridConfig; server broadcasts gameStarted. Rejected with not-owner/invalid-state." }
     ReturnToSalon:  { name: returnToSalon,  title: Return to salon (owner only),       summary: Owner returns a COMPLETED lobby or a race to WAITING.,                                     payload: { $ref: '#/components/schemas/ReturnToSalonPayload' }, description: "ADR-0113. Owner-only, COMPLETED-only except in a race (ADR-0133). Clears the game; server broadcasts a lobbyState snapshot." }
     GiveUp:         { name: giveUp,         title: Give up a race,                     summary: A racer stops their own race; final until the next one.,                                           payload: { $ref: '#/components/schemas/GiveUpPayload' },         description: "ADR-0133. Races only. Server broadcasts `raceState`. Rejected with `session-secret-mismatch` without proof of identity, or `invalid-state` without a grid in the current race; dropped once finished or given up." }
     LobbyState:     { name: lobbyState,     title: Lobby snapshot,                     summary: Full lobby state; fires on join and on reconnect.,                                                 payload: { $ref: '#/components/schemas/LobbyStatePayload' } }
     PlayerJoined:   { name: playerJoined,   title: Player joined,                                                                                                                                  payload: { $ref: '#/components/schemas/PlayerJoinedPayload' } }
     PlayerLeft:     { name: playerLeft,     title: Player left,                                                                                                                                    payload: { $ref: '#/components/schemas/PlayerLeftPayload' } }
+    SeatGone:       { name: seatGone,       title: No seat any more,                   summary: The recipient's player no longer holds a seat in this lobby.,                                       payload: { $ref: '#/components/schemas/SeatGonePayload' },      description: "ADR-0029. Sent to the connections concerned only, then `error` with `wrong-code` and a close. Gives no reason. Clients may come back once by themselves, without a code; refused, they say that the player is no longer in the game." }
     PlayerRenamed:  { name: playerRenamed,  title: Player renamed,                                                                                                                                 payload: { $ref: '#/components/schemas/PlayerRenamedPayload' } }
     OwnershipChanged: { name: ownershipChanged, title: Ownership changed,   summary: "A lobby's owner changed — claimed, relinquished, or RGPD-vacated.", payload: { $ref: '#/components/schemas/OwnershipChangedPayload' }, description: "ADR-0098. Broadcast to peers when ownership is claimed (both new-owner ids non-null) or the lobby becomes ownerless via relinquish or RGPD vacate (both null). Lets clients toggle owner-gated affordances and offer the claim action." }
     GameStarted:    { name: gameStarted,    title: Game started,                       summary: Server fetched a puzzle and transitioned to IN_PROGRESS.,                                          payload: { $ref: '#/components/schemas/GameStartedPayload' } }
@@ -609,6 +618,17 @@ components:
       properties:
         type: { type: string, enum: [rotateCode] }
       example: { type: rotateCode }
+    RemovePlayerPayload:
+      type: object
+      required: [type, playerId]
+      description: |
+        ADR-0029. Owner-only. Frees the seat of `playerId` and changes the
+        code in the same write. When that player holds no seat any more, the
+        code changes all the same.
+      properties:
+        type:     { type: string, enum: [removePlayer] }
+        playerId: { $ref: '#/components/schemas/PlayerId' }
+      example: { type: removePlayer, playerId: 0190e3b2-1c45-7d2e-9a3f-c0d1e2f3a4b5 }
     RematchPayload:
       type: object
       required: [type]
@@ -655,7 +675,7 @@ components:
     LobbyStatePayload:
       type: object
       required: [type, players, ownerSessionId, state, gridConfig, game]
-      description: Snapshot fired on join, on reconnect, and on owner-driven lobby field changes (`setGridConfig`, `setMode`, `rotateCode` per ADR-0029).
+      description: Snapshot fired on join, on reconnect, and on owner-driven lobby field changes (`setGridConfig`, `setMode`, `rotateCode` and `removePlayer` per ADR-0029).
       properties:
         type:           { type: string, enum: [lobbyState] }
         players:        { type: array, maxItems: 8, items: { $ref: '#/components/schemas/Player' } }
@@ -709,6 +729,12 @@ components:
         playerId:  { $ref: '#/components/schemas/PlayerId' }
         sessionId: { $ref: '#/components/schemas/SessionId' }
       example: { type: playerLeft, playerId: 0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b, sessionId: 0190e3b2-1c45-7d2e-9a3f-c0d1e2f3a4b5 }
+    SeatGonePayload:
+      type: object
+      required: [type]
+      properties:
+        type: { type: string, enum: [seatGone] }
+      example: { type: seatGone }
     PlayerRenamedPayload:
       type: object
       # Expand phase: playerId added; sessionId retained for the current consumers until Wave 5 migrates them (ADR-0066 amendment (e)).
