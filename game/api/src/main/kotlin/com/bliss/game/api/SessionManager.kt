@@ -346,13 +346,22 @@ class SessionManager(
             Recipient(PlayerId.of(sessionToUserId[session], sessionId), sessionId, bound.proved)
         }
 
+    /** The connections of [lobbyId] that have joined it, each with who it sends as. */
+    fun joined(lobbyId: LobbyId): Map<DefaultWebSocketServerSession, Recipient> =
+        buildMap {
+            for (session in connections[lobbyId].orEmpty()) recipientOf(lobbyId, session)?.let { put(session, it) }
+        }
+
+    fun isRegistered(
+        lobbyId: LobbyId,
+        session: DefaultWebSocketServerSession,
+    ): Boolean = connections[lobbyId]?.contains(session) == true
+
+    /** The lobbies with at least one connection. */
+    fun connectedLobbies(): Set<LobbyId> = connections.keys.toSet()
+
     /** The players who have proved who they are on at least one live connection of [lobbyId]. */
-    fun provedPlayers(lobbyId: LobbyId): Set<PlayerId> =
-        connections[lobbyId]
-            .orEmpty()
-            .mapNotNull { recipientOf(lobbyId, it) }
-            .filter { it.proved }
-            .mapTo(mutableSetOf()) { it.playerId }
+    fun provedPlayers(lobbyId: LobbyId): Set<PlayerId> = joined(lobbyId).values.filter { it.proved }.mapTo(mutableSetOf()) { it.playerId }
 
     /** Says whether [lobbyId] is in race mode, from the lobby just read. */
     fun markRace(

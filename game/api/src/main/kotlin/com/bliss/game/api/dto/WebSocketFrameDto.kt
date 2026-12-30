@@ -153,6 +153,10 @@ sealed class ServerToClientFrame {
     ) : ServerToClientFrame()
 
     @Serializable
+    @SerialName("seatGone")
+    object SeatGone : ServerToClientFrame()
+
+    @Serializable
     @SerialName("playerRenamed")
     data class PlayerRenamed(
         val playerId: String,

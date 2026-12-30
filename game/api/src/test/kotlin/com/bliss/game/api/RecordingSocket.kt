@@ -6,6 +6,7 @@ import io.ktor.utils.io.InternalAPI
 import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
 import io.ktor.websocket.WebSocketExtension
+import io.ktor.websocket.readReason
 import io.ktor.websocket.readText
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
@@ -26,11 +27,18 @@ internal class RecordingSocket : DefaultWebSocketServerSession {
     /** How long the next frame takes to go out. */
     var slow: Duration = Duration.ZERO
 
+    var closed: CloseReason? = null
+        private set
+
     /** What this connection has received since the last call. */
     fun received(): List<JsonObject> = frames.toList().also { frames.clear() }
 
     override suspend fun send(frame: Frame) {
         delay(slow.also { slow = Duration.ZERO })
+        if (frame is Frame.Close) {
+            closed = frame.readReason()
+            return
+        }
         frames += Json.parseToJsonElement((frame as Frame.Text).readText()).jsonObject
     }
 

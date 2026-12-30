@@ -7,6 +7,7 @@ import com.bliss.game.api.mapper.toDto
 import com.bliss.game.api.routes.DEFAULT_RECONNECT_GRACE
 import com.bliss.game.api.routes.publish
 import com.bliss.game.api.routes.publishTo
+import com.bliss.game.api.routes.toErrorFrame
 import com.bliss.game.api.routes.toLobbyStateFrame
 import com.bliss.game.application.ports.Clock
 import com.bliss.game.application.ports.LobbyEvent
@@ -16,6 +17,7 @@ import com.bliss.game.application.ports.RaceRepository
 import com.bliss.game.application.usecases.LobbyTurn
 import com.bliss.game.application.usecases.RaceTurn
 import com.bliss.game.application.usecases.StartRaceUseCase
+import com.bliss.game.application.usecases.UseCaseError
 import com.bliss.game.application.usecases.UseCaseOutcome
 import com.bliss.game.domain.Lobby
 import com.bliss.game.domain.LobbyId
@@ -27,6 +29,8 @@ import com.bliss.game.domain.RaceEvent
 import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
 import io.ktor.server.websocket.DefaultWebSocketServerSession
+import io.ktor.websocket.CloseReason
+import io.ktor.websocket.close
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -117,7 +121,11 @@ class LobbyRooms(
         lobbyId: LobbyId,
         session: DefaultWebSocketServerSession,
     ) = inTurn(lobbyId) { room ->
-        snapshotFor(lobbyId, room)?.let { frameFor -> sessions.sendTo(lobbyId, session, frameFor(sessions.recipientOf(lobbyId, session))) }
+        val frameFor = snapshotFor(lobbyId, room)
+        // The snapshot may have found this very connection without a seat, and said goodbye to it.
+        if (frameFor != null && sessions.isRegistered(lobbyId, session)) {
+            sessions.sendTo(lobbyId, session, frameFor(sessions.recipientOf(lobbyId, session)))
+        }
     }
 
     /** After [session] joins: to everybody while players come over from the former server, where the others may have written since. */
@@ -270,8 +278,11 @@ class LobbyRooms(
         lobbyId: LobbyId,
         room: Room,
     ): ((Recipient?) -> ServerToClientFrame)? {
+        // Before the lobby: a seat is stored before its connection counts as joined, so the lobby read next has it.
+        val joined = sessions.joined(lobbyId)
         val race = races.findRace(lobbyId)
         val lobby = race?.lobby ?: lobbies.findById(lobbyId) ?: return null
+        dismissSeatless(lobby, joined)
         sessions.markRace(lobbyId, lobby.mode == LobbyMode.RACE)
         val presence = sessions.getPresence(lobbyId)
         if (race == null) {
@@ -287,7 +298,37 @@ class LobbyRooms(
 
     private fun Lobby.seats(recipient: Recipient?) = recipient != null && isSeated(recipient.playerId, recipient.sessionId)
 
-    private fun handoverEnd(): Instant = (openedAt ?: clock.now().also { openedAt = it }) + HANDOVER
+    private suspend fun dismissSeatless(
+        lobby: Lobby,
+        joined: Map<DefaultWebSocketServerSession, Recipient>,
+    ) = joined.filterValues { !lobby.seats(it) }.keys.forEach { session ->
+        sessions.unregister(lobby.id, session)
+        FAREWELL.forEach { sessions.sendTo(lobby.id, session, it) }
+        // Closing waits for the network, and the turn must not.
+        scope.launch { session.close(CloseReason(CloseReason.Codes.NORMAL, "no seat")) }
+    }
+
+    private fun handoverEnd(): Instant = (openedAt ?: clock.now().also(::open)) + HANDOVER
+
+    /** Once the former server is gone, a seat it took away without this one knowing still has its connection here. */
+    private fun open(now: Instant) {
+        openedAt = now
+        scope.launch {
+            delay(HANDOVER.toMillis())
+            for (lobbyId in sessions.connectedLobbies()) {
+                try {
+                    inTurn(lobbyId) {
+                        val joined = sessions.joined(lobbyId)
+                        lobbies.findById(lobbyId)?.let { dismissSeatless(it, joined) }
+                    }
+                } catch (cause: CancellationException) {
+                    throw cause
+                } catch (cause: Exception) {
+                    log.warn("lobby.handover_check_failed lobbyId={} cause={}", lobbyId.value, cause.javaClass.name)
+                }
+            }
+        }
+    }
 
     /** A restart cuts everybody at once: whoever has not come back yet is lost since now, and their absence counts like any other. */
     private fun resume(
@@ -437,6 +478,7 @@ class LobbyRooms(
 
     private companion object {
         val HANDOVER: Duration = Duration.ofMinutes(1)
+        val FAREWELL = listOf(ServerToClientFrame.SeatGone, UseCaseError.WrongCode.toErrorFrame())
         const val TRIES = 4
         val RETRY_PAUSE = 5.seconds
         val SLOW_RETRY_PAUSE = 30.seconds

@@ -169,6 +169,23 @@ class PresenceAggregatorTest {
         }
 
     @Test
+    fun `a forgotten session is told to nobody, then or later`() =
+        runTest {
+            val clock = FakeClock()
+            val recorder = RecordingPresenceBroadcaster()
+            val aggregator = PresenceAggregator(clock, recorder)
+            aggregator.recordKeystroke(lobbyId, sessionA)
+            recorder.clear()
+
+            aggregator.forget(sessionA)
+            clock.advance(Duration.ofSeconds(60))
+            aggregator.tickOnce()
+
+            assertThat(recorder.events()).isEmpty()
+            assertThat(aggregator.trackedSessionCount()).isEqualTo(0)
+        }
+
+    @Test
     fun `tickOnce forgets a session after the disconnect grace elapses`() =
         runTest {
             val clock = FakeClock()
