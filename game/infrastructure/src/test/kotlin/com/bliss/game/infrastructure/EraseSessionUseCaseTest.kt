@@ -1,10 +1,11 @@
-package com.bliss.game.application.usecases
+package com.bliss.game.infrastructure
 
 import assertk.assertThat
 import assertk.assertions.containsOnly
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNotNull
 import assertk.assertions.isNull
+import com.bliss.game.application.usecases.EraseSessionUseCase
 import com.bliss.game.domain.BlockCell
 import com.bliss.game.domain.CellEntry
 import com.bliss.game.domain.GamePuzzle
@@ -28,14 +29,14 @@ import java.util.UUID
 
 /**
  * Three-rule cascade (ADR-0055; rule 2 vacates per ADR-0098 §3) verified end-to-end
- * through the EraseSessionUseCase against the test in-memory adapter. Idempotency is
+ * through the EraseSessionUseCase against the in-memory store. Idempotency is
  * asserted on the no-data path.
  */
 class EraseSessionUseCaseTest {
     private val baseInstant: Instant = Instant.parse("2026-05-11T10:00:00Z")
-    private val target = Samples.sessionA
-    private val other = Samples.sessionB
-    private val third = Samples.sessionC
+    private val target = SessionId("0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b")
+    private val other = SessionId("0190e3b2-1c45-7d2e-9a3f-b0c1d2e3f4a5")
+    private val third = SessionId("0190e3b3-2d56-7e3f-8a4b-c1d2e3f4a5b6")
 
     @Test
     fun `rule 1 - owner is the sole player - lobby is deleted`() =

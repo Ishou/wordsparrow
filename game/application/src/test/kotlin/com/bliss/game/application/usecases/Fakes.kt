@@ -178,72 +178,10 @@ class InMemoryLobbyRepository :
                 }.toList()
         }
 
-    // RGPD erasure mirror of the production InMemoryLobbyRepository (ADR-0039).
     override suspend fun eraseSession(
         sessionId: SessionId,
         userId: UserId?,
-    ): EraseSessionResult {
-        var deletedLobbies = 0
-        var vacatedLobbies = 0
-        var removedPlayerships = 0
-        var anonymisedEntries = 0
-        val targets =
-            storeLock.withLock {
-                store.values.filter { it.seatHeldBy(sessionId, userId) != null }.map { it.id }
-            }
-        for (id in targets) {
-            lockFor(id).withLock {
-                val current = storeLock.withLock { store[id] } ?: return@withLock
-                val seat = current.seatHeldBy(sessionId, userId) ?: return@withLock
-                val remaining = current.players - seat.playerId
-                if (current.isCurrentOwner(sessionId, userId) && remaining.isEmpty()) {
-                    storeLock.withLock {
-                        store.remove(id)
-                        locks.remove(id)
-                    }
-                    deletedLobbies += 1
-                    return@withLock
-                }
-                removedPlayerships += 1
-                val newOwnerUserId: com.bliss.game.domain.UserId?
-                val newOwner =
-                    if (current.isCurrentOwner(sessionId, userId)) {
-                        // Rule 2 (ADR-0098 §3): vacate to ownerless rather than transfer.
-                        vacatedLobbies += 1
-                        newOwnerUserId = null
-                        com.bliss.game.domain.SessionId.ANON
-                    } else {
-                        newOwnerUserId = current.ownerUserId
-                        current.ownerSessionId
-                    }
-                val newGame =
-                    current.game?.let { game ->
-                        var count = 0
-                        val rewritten =
-                            game.entries.mapValues { (_, entry) ->
-                                if (entry.sessionId == sessionId) {
-                                    count += 1
-                                    entry.copy(sessionId = com.bliss.game.domain.SessionId.ANON)
-                                } else {
-                                    entry
-                                }
-                            }
-                        anonymisedEntries += count
-                        game.copy(entries = rewritten)
-                    }
-                storeLock.withLock {
-                    store[id] =
-                        current.copy(
-                            players = remaining,
-                            ownerSessionId = newOwner,
-                            ownerUserId = newOwnerUserId,
-                            game = newGame,
-                        )
-                }
-            }
-        }
-        return EraseSessionResult(deletedLobbies, vacatedLobbies, removedPlayerships, anonymisedEntries)
-    }
+    ): EraseSessionResult = error("erasure is tested on the real stores, in infrastructure")
 
     override suspend fun rebindAnonSeats(
         conn: Connection,
