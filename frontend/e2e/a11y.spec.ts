@@ -1,7 +1,7 @@
 // WCAG 2.2 A + AA on every kind of page, by day and at night (ADR-0050, ADR-0129).
 import { expect, test, type Page } from '@playwright/test';
 
-import { answerWith, signedIn } from './lib/api';
+import { answerWith, GUEST, signedIn } from './lib/api';
 import { runAxe } from './lib/axeRun';
 import { startMultiplayerGame } from './lib/multiHelpers';
 import { boxOf, letters, openGrid, PHONE, settled, still, tapCell, wordStart, zoomOut } from './lib/play';
@@ -36,6 +36,22 @@ for (const [ambience, theme] of [['apresMidi', 'light'], ['nuit', 'dark']] as co
         await runAxe(page, `${ambience} ${route}`, route === '/play' && isMobile ? ['target-size'] : []);
       });
     }
+
+    for (const route of ['/sur-mesure', '/creer']) {
+      test(`${route}, kept for subscribers, as a guest`, async ({ page }) => {
+        await answerWith(page, GUEST);
+        await openRoute(page, route);
+        await expect(page.getByRole('link', { name: 'Voir l’abonnement' })).toBeVisible();
+        await runAxe(page, `${ambience} ${route} as a guest`);
+      });
+    }
+
+    test('/sur-mesure, as a subscriber', async ({ page }) => {
+      await answerWith(page, signedIn({ capabilities: ['hint', 'grilles:generate'] }));
+      await openRoute(page, '/sur-mesure');
+      await expect(page.getByRole('button', { name: 'Commencer' })).toBeVisible();
+      await runAxe(page, `${ambience} /sur-mesure as a subscriber`);
+    });
 
     test('waiting room of a multiplayer game', async ({ page }) => {
       await startMultiplayerGame(page, { stopBeforeStart: true });

@@ -6,8 +6,8 @@ import { t } from '@/ui/i18n';
 import { Route as AppLayoutRoute } from './app-layout';
 
 function CustomGridRoute() {
-  const { customPuzzles } = Route.useRouteContext();
-  return <CustomGridScreen customPuzzles={customPuzzles} />;
+  const { customPuzzles, authClient } = Route.useRouteContext();
+  return <CustomGridScreen customPuzzles={customPuzzles} authClient={authClient} />;
 }
 
 export const Route = createRoute({

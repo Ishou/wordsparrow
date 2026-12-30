@@ -12,7 +12,7 @@ const ROUTES = [
   '/', '/grilles', '/grilles/a-finir', '/grilles/multijoueur', '/reglages', '/compte', '/abonnement', '/sur-mesure', '/join',
   '/aide', '/a-propos', '/confidentialite', '/mentions-legales', '/conditions-abonnement', '/this-route-does-not-exist',
 ];
-const GUEST_ROUTES = ['/', '/grilles', '/abonnement', '/connexion'];
+const GUEST_ROUTES = ['/', '/grilles', '/abonnement', '/connexion', '/sur-mesure', '/creer'];
 
 // Too narrow by nature, and side by side without a gap between them.
 const LETTER_KEYS = 'button[data-key=letter]';
@@ -50,7 +50,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 640 }
 
     test('a question from the bottom of the page', async ({ page }) => {
       await openAs(page, PERSONAS.visitor, '/');
-      await page.getByRole('button', { name: /Joue à l’infini/ }).tap();
+      await page.getByRole('button', { name: /Joue à plusieurs/ }).tap();
       await expect(page.getByRole('dialog')).toBeVisible();
       await settled(page);
       await expectRoom(page);

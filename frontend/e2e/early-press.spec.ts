@@ -20,7 +20,7 @@ async function openBeforeApp(page: Page, path: string, answers: ReadonlyArray<An
 const appStarted = (page: Page) =>
   page.waitForFunction(() => Object.keys(document.getElementById('root')!).some((key) => key.startsWith('__reactContainer')));
 
-for (const [path, name] of [['/grilles/multijoueur', 'Nouvelle partie'], ['/', /Joue à plusieurs/], ['/', /Garde tes grilles/], ['/', /Joue à l’infini/]] as const) {
+for (const [path, name] of [['/grilles/multijoueur', 'Nouvelle partie'], ['/', /Joue à plusieurs/], ['/', /Garde tes grilles/]] as const) {
   test(`« ${String(name)} » pressed before the app on ${path} opens what it offers a guest`, async ({ page }) => {
     const start = await openBeforeApp(page, path, GUEST);
     const control = page.getByRole('button', { name });
@@ -41,12 +41,17 @@ test('« Nouvelle partie » pressed twice before the app creates one game', asyn
   expect(created).toBe(1);
 });
 
-test('« Joue à l’infini » pressed before the app takes a subscriber to the page, not to the offer', async ({ page }) => {
+test('« Joue à l’infini » pressed before the app takes a subscriber to the options, past the offer', async ({ page }) => {
+  await page.addInitScript(() => {
+    const look = () => { if (document.querySelector('main a[href="/abonnement"]')) sessionStorage.setItem('offered', 'yes'); requestAnimationFrame(look); };
+    look();
+  });
   const start = await openBeforeApp(page, '/', signedIn({ capabilities: ['hint', 'grilles:generate'] }));
-  await page.getByRole('button', { name: /Joue à l’infini/ }).click();
+  await page.getByRole('link', { name: /Joue à l’infini/ }).click();
+  await page.waitForURL('/sur-mesure', { waitUntil: 'commit' });
   start();
-  await page.waitForURL('/sur-mesure');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Commencer' })).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('offered'))).toBeNull();
 });
 
 test('the offer to create an account, pressed before the app, opens nothing for a signed-in player', async ({ page }) => {
