@@ -127,9 +127,9 @@ The owner of a custom grid gets the same help as on a past daily (ADR-0135):
 never refused and never makes the player wait: nobody else plays this grid, so its
 answers spoil only the owner's own game.
 
-**What a finished grid earns** follows the one rule of the ADR-0135 addendum: with more
-than half of its letters revealed, it is finished and leaves « À finir », without the
-reward.
+**What a finished grid earns** follows the one rule of the ADR-0135 addendum: found alone,
+it flowers; with any letter revealed or its solution seen, it is finished and leaves
+« À finir » as a closed bud.
 
 **One read is enough.** `GET /v1/puzzles/custom/{puzzleId}/solution` returns every
 letter cell, in the shape of a past daily's solution without its date. The page
