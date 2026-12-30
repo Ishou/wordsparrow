@@ -1,5 +1,6 @@
 package com.bliss.survey.infrastructure.nats
 
+import com.bliss.survey.application.ports.MaintainerRole
 import com.bliss.survey.application.usecases.RecomputeTrainingWeightUseCase
 import com.bliss.survey.domain.model.UserId
 import io.nats.client.Connection
@@ -28,11 +29,6 @@ class UserRoleChangedConsumer(
     private val pollWait: Duration = Duration.ofSeconds(1),
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
-
-    private val json =
-        Json {
-            ignoreUnknownKeys = true
-        }
 
     @Volatile
     private var job: Job? = null
@@ -89,12 +85,8 @@ class UserRoleChangedConsumer(
                                 return@launch
                             } ?: continue
                         try {
-                            val event = json.decodeFromString(UserRoleChangedPayload.serializer(), msg.data.decodeToString())
-                            recompute.onRoleChanged(
-                                UserId(UUID.fromString(event.userId)),
-                                event.role,
-                                Instant.parse(event.changedAt),
-                            )
+                            val event = roleChange(msg.data)
+                            recompute.onRoleChanged(event.userId, event.role, event.changedAt)
                             msg.ack()
                         } catch (e: Exception) {
                             log.error("survey_user_role_changed_consume_failed subject={} error={}", msg.subject, e.toString(), e)
@@ -126,3 +118,11 @@ internal data class UserRoleChangedPayload(
     val role: String,
     val changedAt: String,
 )
+
+private val json = Json { ignoreUnknownKeys = true }
+
+internal fun roleChange(data: ByteArray): MaintainerRole =
+    readPayload {
+        val event = json.decodeFromString(UserRoleChangedPayload.serializer(), data.decodeToString())
+        MaintainerRole(UserId(UUID.fromString(event.userId)), event.role, Instant.parse(event.changedAt))
+    }

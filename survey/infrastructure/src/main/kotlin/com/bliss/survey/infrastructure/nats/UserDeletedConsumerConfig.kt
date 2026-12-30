@@ -27,7 +27,7 @@ object UserDeletedConsumerConfig {
 
     val MAX_DELIVER: Long = RETRY_DELAYS.size + 1L
 
-    /** Wait before the next attempt; the last one has no next attempt and gets the shortest. */
+    /** Wait before the next attempt; the last one gets the shortest so its dead letter is not held back. */
     fun retryDelay(deliveredCount: Long): Duration = RETRY_DELAYS.getOrElse(deliveredCount.toInt() - 1) { RETRY_DELAYS.first() }
 
     // No deliver group: NATS accepts one on a live durable but then stops delivering (ADR-0049).

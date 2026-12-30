@@ -33,11 +33,6 @@ class UserDeletedConsumer(
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    private val json =
-        Json {
-            ignoreUnknownKeys = true
-        }
-
     @Volatile
     private var job: Job? = null
 
@@ -106,8 +101,7 @@ class UserDeletedConsumer(
 
     private suspend fun handle(msg: Message) {
         try {
-            val event = json.decodeFromString(UserDeletedPayload.serializer(), msg.data.decodeToString())
-            anonymise.execute(UserId(UUID.fromString(event.userId)))
+            anonymise.execute(deletedAccount(msg.data))
             msg.ack()
         } catch (e: CancellationException) {
             throw e
@@ -135,3 +129,8 @@ internal data class UserDeletedPayload(
     val userId: String,
     val deletedAt: String? = null,
 )
+
+private val json = Json { ignoreUnknownKeys = true }
+
+internal fun deletedAccount(data: ByteArray): UserId =
+    readPayload { UserId(UUID.fromString(json.decodeFromString(UserDeletedPayload.serializer(), data.decodeToString()).userId)) }

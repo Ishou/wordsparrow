@@ -295,6 +295,40 @@ class UserDeletedConsumerTest {
         }
 
     @Test
+    fun `an event that never succeeds ends in the stream the alert watches`() =
+        runBlocking {
+            nats.jetStreamManagement().addStream(
+                StreamConfiguration
+                    .builder()
+                    .name(DLQ_STREAM)
+                    .subjects("${MaxDeliveriesDlqRepublisher.DEFAULT_DLQ_SUBJECT_PREFIX}>")
+                    .storageType(StorageType.Memory)
+                    .build(),
+            )
+            nats.jetStreamManagement().purgeStream(UserDeletedConsumer.STREAM_NAME)
+            val durable = uniqueDurable()
+            val republisher =
+                MaxDeliveriesDlqRepublisher(nats, nats.jetStreamManagement(), UserDeletedConsumer.STREAM_NAME, listOf(durable))
+            republisher.start()
+            val consumer = consumerFor(CapturingRatings(AtomicInteger(), ConcurrentLinkedQueue(), AtomicInteger(Int.MAX_VALUE)), durable)
+            consumer.start()
+
+            val user = publishDeleted()
+            awaitUntil {
+                nats
+                    .jetStreamManagement()
+                    .getStreamInfo(DLQ_STREAM)
+                    .streamState.msgCount > 0
+            }
+            consumer.stop()
+            republisher.close()
+
+            val letter = nats.jetStreamManagement().getMessage(DLQ_STREAM, 1)
+            assertThat(deletedAccount(letter.data!!)).isEqualTo(user)
+            assertThat(letter.headers!!.getFirst(MaxDeliveriesDlqRepublisher.HEADER_CONSUMER)).isEqualTo(durable)
+        }
+
+    @Test
     fun `a durable deleted under the listener is re-created`() =
         runBlocking {
             val durable = uniqueDurable()
@@ -539,5 +573,9 @@ class UserDeletedConsumerTest {
         override suspend fun eraseHandledNotes(): Int = error("not used")
 
         override suspend fun deleteHandledUntil(cutoff: Instant): Int = error("not used")
+    }
+
+    private companion object {
+        const val DLQ_STREAM = "WORDSPARROW_USER_EVENTS_DLQ"
     }
 }
