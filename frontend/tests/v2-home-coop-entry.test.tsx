@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import {
   RouterProvider,
   createMemoryHistory,
@@ -160,44 +160,50 @@ describe('games on the home', () => {
   });
 });
 
+async function openChoices(): Promise<void> {
+  fireEvent.click(await screen.findByRole('button', { name: /à plusieurs/i }));
+  await screen.findByRole('dialog', { name: /à plusieurs/i });
+}
+
 describe('v2 home co-op entry', () => {
   it('hides the co-op button when the multiplayer flag is off', async () => {
     renderHome({ multiplayer: false });
     await screen.findByRole('heading', { level: 1 });
-    expect(screen.queryByRole('button', { name: /À plusieurs/ })).toBeNull();
-    expect(screen.queryByRole('link', { name: /Rejoindre/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /à plusieurs/i })).toBeNull();
   });
 
   it('shows the co-op button when the flag is on', async () => {
     renderHome({ multiplayer: true });
-    expect(await screen.findByRole('button', { name: /À plusieurs/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /à plusieurs/i })).toBeInTheDocument();
   });
 
   it('leads to the page where a code is typed', async () => {
     renderHome({ multiplayer: true });
-    expect(await screen.findByRole('link', { name: /Rejoindre/ })).toHaveAttribute('href', '/join');
+    fireEvent.click(await screen.findByRole('button', { name: /à plusieurs/i }));
+    expect(await screen.findByRole('link', { name: /Rejoins un ami/ })).toHaveAttribute('href', '/join');
   });
 
   it('co-op button is axe-clean (ADR-0050)', async () => {
     const { container } = renderHome({ multiplayer: true });
-    await screen.findByRole('button', { name: /À plusieurs/ });
+    await screen.findByRole('button', { name: /à plusieurs/i });
     await expectAxeClean(container);
   });
 
   it('prompts a guest to sign in and does not create a lobby', async () => {
     const { lobbyClient } = renderHome({ multiplayer: true });
-    const btn = await screen.findByRole('button', { name: /À plusieurs/ });
-    fireEvent.click(btn);
+    await openChoices();
+    fireEvent.click(screen.getByRole('button', { name: /Crée une partie/ }));
     expect(await screen.findByText(/Connecte-toi pour créer une partie/)).toBeInTheDocument();
     expect(lobbyClient.createLobby).not.toHaveBeenCalled();
   });
 
   it('creates a lobby and navigates to it when the caller is signed in', async () => {
     const { lobbyClient, router } = renderHome({ multiplayer: true, whoami: AUTHED_USER });
-    const btn = await screen.findByRole('button', { name: /À plusieurs/ });
-    // waitFor re-clicks until auth resolves to authed; earlier clicks are no-ops (sheet), the authed one creates.
+    await screen.findByRole('link', { name: 'Ton espace, Renard 423' });
+    await openChoices();
+    expect(lobbyClient.createLobby).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /Crée une partie/ }));
     await waitFor(() => {
-      fireEvent.click(btn);
       expect(lobbyClient.createLobby).toHaveBeenCalledWith({
         ownerSessionId: sessionId,
         ownerPseudonym: pseudonym,
@@ -218,11 +224,43 @@ describe('v2 home co-op entry', () => {
         ),
       },
     });
-    const btn = await screen.findByRole('button', { name: /À plusieurs/ });
-    await waitFor(() => {
-      fireEvent.click(btn);
-      expect(lobbyClient.createLobby).toHaveBeenCalled();
-    });
+    await openChoices();
+    fireEvent.click(screen.getByRole('button', { name: /Crée une partie/ }));
     expect(await screen.findByText(/Connecte-toi pour créer une partie/)).toBeInTheDocument();
+    expect(lobbyClient.createLobby).toHaveBeenCalled();
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1));
+  });
+
+  it('says that the game could not be created, and lets the player try again', async () => {
+    const createLobby = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(lobby);
+    const { router } = renderHome({ multiplayer: true, whoami: AUTHED_USER, lobbyClient: { createLobby } });
+    await openChoices();
+    fireEvent.click(screen.getByRole('button', { name: /Crée une partie/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Impossible de créer la partie. Réessaie.');
+    fireEvent.click(screen.getByRole('button', { name: /Crée une partie/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/lobby/${lobbyId}`));
+  });
+
+  it('shows the game already under way in place of the choices', async () => {
+    renderHome({ multiplayer: true, whoami: AUTHED_USER, lobbyClient: { createLobby: vi.fn().mockResolvedValue({ ...lobby, state: 'IN_PROGRESS' }) } });
+    await openChoices();
+    fireEvent.click(screen.getByRole('button', { name: /Crée une partie/ }));
+    await screen.findByRole('button', { name: 'Reprendre ma partie' });
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1));
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('opens no game for a player who closed the sheet before the answer', async () => {
+    let answer: (created: Lobby) => void = () => {};
+    const createLobby = vi.fn(() => new Promise<Lobby>((resolve) => { answer = resolve; }));
+    const { router } = renderHome({ multiplayer: true, whoami: AUTHED_USER, lobbyClient: { createLobby } as never });
+    await openChoices();
+    fireEvent.click(screen.getByRole('button', { name: /Crée une partie/ }));
+    await screen.findByRole('button', { name: /Création…/ });
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await act(async () => answer(lobby));
+    expect(router.state.location.pathname).toBe('/');
   });
 });

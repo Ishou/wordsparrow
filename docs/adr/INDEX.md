@@ -334,7 +334,7 @@ ADR-0098  game/infrastructure/src/main/kotlin/com/bliss/game/infrastructure/pers
 ADR-0098  game/api/openapi.yaml  POST /v1/lobbies/{lobbyId}/ownership (claim): 200 lobby / 401 / 403 not-present-or-owned / 409 quota
 ADR-0098  game/api/openapi.yaml  ownerless boolean on Lobby + LobbySummary (wire ownerless-ness, not inferred from ownershipChanged events); DELETE /v1/lobbies/{lobbyId}/ownership (relinquish): 200 ownerless-lobby / 401 / 403 not-owner / 404
 ADR-0098  game/api/openapi.yaml  DELETE /v1/lobbies/{lobbyId}/membership (leaveLobby): drop caller's seat, relinquish-if-owner, destroy-if-ownerless-and-empty ⇒ delete-if-alone / leave-if-others from a list; 204 / 401 / 403 not-a-member / 404 (amendment 2026-07-08)
-ADR-0098  frontend/src/ui/home/HomeScreen.tsx  handleCreateCoop → useCreateOrResume: IN_PROGRESS create-response ⇒ owned-game modal (rejoin / always-offered new / subtle subscribe hint), else navigate
+ADR-0098  frontend/src/ui/home/HomeScreen.tsx  « Crée une partie » in TogetherSheet → useCreateOrResume: IN_PROGRESS create-response ⇒ owned-game modal (rejoin / always-offered new / subtle subscribe hint), else navigate
 ADR-0098  frontend/src/ui/routes/lobby.$lobbyId.tsx  handleClaim: guest (anon) tapping Reprendre → host sign-in flow first (ownership needs an account, ADR-0083); playing host-less game stays guest-open; start-new no longer occupant-gated — always offered (relinquish→host-less/claimable, not stranded) (2026-07-08 amendment)
 # ADR-0098: Multiplayer lobby ownership as a claimable lease — 1 active game by owner_user_id (sticky across disconnect); explicit relinquish→ownerless→claim; RGPD rule 2 vacates not transfers; 7d ownerless GC; amends ADR-0055 & ADR-0083
 ADR-0099  grid/api/openapi.yaml  New POST /v1/puzzles/{puzzleId}/verify: per-cell `correct` booleans for filled cells only (never the canonical letter), 429 on cooldown with no `cells` array
@@ -382,6 +382,7 @@ ADR-0129  frontend/index.html                            Pre-paint sets data-the
 ADR-0129  frontend/src/infrastructure/session/localStorageTheme.ts  Setting = « Selon l'heure » (default) or a fixed ambience; sombre reads as Nuit, clair as Après-midi
 ADR-0129  frontend/src/ui/i18n/messages.fr.ts             Words: the site says « tu », the label of a button says « je »
 ADR-0129  frontend/src/ui/home/**                        Home is the hub, no navigation bar; branch, flowers and bird are decoration only; legal links stay visible
+ADR-0129  frontend/src/ui/home/TogetherSheet.tsx          The card to play together asks create or join before anything is created (Words)
 ADR-0129  frontend/src/ui/home/HomeBackdrop.tsx           The sky is the background of the whole home page, down to the ground: no edge, slower than the content, moved by CSS only
 ADR-0129  frontend/src/ui/page/PageSky.tsx                 The sky behind every other page (§15): beside the column on a computer, beside the title on a phone, a bough only where there is room
 ADR-0129  frontend/src/ui/page/Bough.tsx                   The branch in flower beside the content, narrow or wide, or at the foot of a short page on a phone (§15): rises from the bottom left corner, nothing else added there; there with the first words, never after them
