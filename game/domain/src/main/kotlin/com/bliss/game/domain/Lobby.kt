@@ -130,7 +130,7 @@ data class Lobby(
         }
     }
 
-    fun isOwner(sessionId: SessionId): Boolean = ownerSessionId == sessionId
+    fun isOwner(sessionId: SessionId): Boolean = !sessionId.isReserved() && ownerSessionId == sessionId
 
     // Ownership is a claimable lease (ADR-0098 §2): a null ownerUserId means relinquished/vacated.
     fun isOwnerless(): Boolean = ownerUserId == null
@@ -180,7 +180,7 @@ data class Lobby(
 
     /** Whether the session alone, without any account, gives access to this lobby. */
     fun isReachedBySession(sessionId: SessionId): Boolean =
-        (isOwnerless() && isOwner(sessionId)) || seatHeldBy(sessionId, userId = null) != null
+        !sessionId.isReserved() && ((isOwnerless() && isOwner(sessionId)) || seatHeldBy(sessionId, userId = null) != null)
 
     fun playersInJoinOrder(): List<Player> = players.values.sortedWith(JOIN_ORDER)
 

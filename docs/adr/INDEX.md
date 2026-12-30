@@ -429,6 +429,8 @@ ADR-0129  frontend/src/design-system/components/Lockup/**   One bird for the log
 ADR-0129  frontend/public/favicon.svg                       Same drawing as `SparrowShapes` (§14); then run `pnpm og:images` for the app icons
 ADR-0130  game/application/src/main/kotlin/com/bliss/game/application/usecases/SessionSecrets.kt   First secret of a guest session is remembered as SHA-256, then required (amends ADR-0018 §6, §7)
 ADR-0130  game/api/src/main/kotlin/com/bliss/game/api/routes/SessionsRoute.kt   Listing and erasing a guest session check X-Session-Secret
+ADR-0130  game/domain/src/main/kotlin/com/bliss/game/domain/Identifiers.kt   The reserved session id is refused wherever a caller names a session, and owns no lobby
+ADR-0130  game/api/src/main/kotlin/com/bliss/game/api/routes/LobbiesRoute.kt   Creating a lobby refuses the reserved session id
 ADR-0130  game/api/src/main/kotlin/com/bliss/game/api/routes/LobbyRebindRoute.kt   Rebinding a guest session to an account checks X-Session-Secret
 ADR-0130  game/api/src/main/kotlin/com/bliss/game/api/routes/LobbyWebSocketRoute.kt   joinLobby checks and remembers sessionSecret; never broadcast
 ADR-0130  game/application/src/main/kotlin/com/bliss/game/application/usecases/LobbyGarbageCollector.kt   Sweeps the hashes of sessions without a seat, 30 days after they were first seen

@@ -30,6 +30,9 @@ seat, the session cookie proves who is asking. Guests get the same separation.
    session, and 30 days after it was first seen once the session holds no seat.
 6. **Adoption is gradual.** The field is optional in the contract while open tabs
    and installed apps update; it becomes required once they have.
+7. **The reserved session id is refused.** It stands for erased players (ADR-0039)
+   and belongs to no caller: every entry point that takes a session id refuses it,
+   and it owns no lobby.
 
 ## Threat model
 

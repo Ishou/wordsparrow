@@ -91,6 +91,21 @@ class LobbyRebindRouteTest {
         }
 
     @Test
+    fun `rebind refuses the reserved session id`() =
+        testApplication {
+            setupApp(AlwaysValidVerifier(whoAmI))
+
+            val response =
+                client.post("/v1/lobbies/players/rebind") {
+                    header(HttpHeaders.Cookie, "${CookieNames.SESSION}=valid-token")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"anonSessionId":"${SessionId.ANON.value}"}""")
+                }
+
+            assertThat(response.status).isEqualTo(HttpStatusCode.Forbidden)
+        }
+
+    @Test
     fun `unbind without Cookie header returns 401`() =
         testApplication {
             setupApp(AlwaysNullVerifier)

@@ -148,6 +148,16 @@ abstract class SeatMovesContract {
             assertThat(reload(lobby)).isEqualTo(lobby.withAccountSeat(accountSeat.copy(userId = null, pseudonym = Pseudonym("Parti"))))
         }
 
+    @Test
+    fun `the reserved session finds no game`() =
+        runTest {
+            val lobby = game(friendSeat, guestSeat)
+            repo.save(lobby)
+
+            assertThat(repo.findBySessionId(SessionId.ANON)).isEmpty()
+            assertThat(repo.findBySessionId(friend).map { it.id }).containsExactlyInAnyOrder(lobby.id)
+        }
+
     private suspend fun signIn(): Set<LobbyId> = withConn { repo.rebindAnonSeats(it, phone, account, name) }
 
     private suspend fun reload(lobby: Lobby): Lobby = repo.findById(lobby.id)!!

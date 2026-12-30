@@ -96,6 +96,9 @@ value class SessionId(
         }
     }
 
+    /** The [ANON] sentinel stands for erased players and is never a caller's own id (ADR-0130). */
+    fun isReserved(): Boolean = this == ANON
+
     companion object {
         /**
          * RGPD-anonymisation sentinel for cell entries authored by an erased

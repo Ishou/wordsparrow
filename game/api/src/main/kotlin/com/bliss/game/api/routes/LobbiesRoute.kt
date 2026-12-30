@@ -87,7 +87,7 @@ fun Route.lobbies(
                     return@post call.respondInvalidCreate("Request body is not a valid CreateLobbyRequest: ${cause.message}")
                 }
             val ownerSessionId =
-                runCatching { SessionId(request.ownerSessionId) }
+                runCatching { SessionId(request.ownerSessionId).also { require(!it.isReserved()) { "ownerSessionId is reserved" } } }
                     .getOrElse { return@post call.respondInvalidCreate(it.message) }
             val rawCookie = call.request.cookies[CookieNames.SESSION]
             // Hosting is gated (ADR-0083): guests get 0 lobbies. Reject anonymous callers before taking any lock.
