@@ -182,6 +182,18 @@ data class Lobby(
     fun isReachedBySession(sessionId: SessionId): Boolean =
         !sessionId.isReserved() && ((isOwnerless() && isOwner(sessionId)) || seatHeldBy(sessionId, userId = null) != null)
 
+    /** Whether [sessionId] has no seat here any more but is still named, by its letters or as the last host. */
+    fun isLeftBehindBy(sessionId: SessionId): Boolean =
+        seatBySession(sessionId) == null &&
+            (
+                (isOwnerless() && isOwner(sessionId)) ||
+                    game
+                        ?.entries
+                        .orEmpty()
+                        .values
+                        .any { it.sessionId == sessionId }
+            )
+
     fun playersInJoinOrder(): List<Player> = players.values.sortedWith(JOIN_ORDER)
 
     /** Returns a copy with [lastActivityAt] advanced to [now]. */

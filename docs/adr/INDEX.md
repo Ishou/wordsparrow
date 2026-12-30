@@ -92,6 +92,7 @@ ADR-0053  frontend/src/sw.ts                       SW navigateFallbackDenylist f
 ADR-0054  frontend/src/ui/**                       Page-shell primitive
 ADR-0054  frontend/src/ui/v2/AppShell.tsx          Amendment 2026-07-09: one AppShell primitive (flow/overlay); document-scroll-lock invariant (html/body/#root height:100% overflow:hidden, one scroll container/screen, safe-area insets at shell edges)
 ADR-0055  game/**/persistence/**                   Multiplayer game persistence
+ADR-0055  game/infrastructure/src/main/kotlin/com/bliss/game/infrastructure/persistence/PostgresLobbyRepository.kt   2026-12-30 amendment: eraseSession also drops `lockedBy` from the words found, and covers the lobbies the session has left (letters, words, last-host mark); the seat is read under the lock
 ADR-0055  game/application/src/main/kotlin/com/bliss/game/application/usecases/LobbyGarbageCollector.kt   GC matrix: WAITING 24h, COMPLETED 7d anon-only (2026-07-03 amendment: authed seat exempts), IN_PROGRESS 30d inactivity (2026-07-09 amendment: findIdleInProgress closes owned immortal-ghost gap under sticky ownership)
 ADR-0055  game/application/src/main/kotlin/com/bliss/game/application/usecases/LobbyUseCases.kt   2026-07-08 amendment: destroy ownerless+empty lobbies immediately (Lobby.isDefunct) on relinquish/leave/erase, not at the 7d GC
 ADR-0055  game/api/src/main/kotlin/com/bliss/game/api/routes/LobbyWebSocketRoute.kt   2026-12-28 amendment: the reconnect grace frees a seat in WAITING only; a started game keeps its seats until an explicit leave

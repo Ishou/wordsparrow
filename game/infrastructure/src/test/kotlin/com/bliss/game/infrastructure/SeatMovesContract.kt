@@ -5,6 +5,7 @@ import assertk.assertions.containsExactlyInAnyOrder
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isTrue
+import com.bliss.game.application.ports.EraseSessionResult
 import com.bliss.game.application.ports.LobbyRepository
 import com.bliss.game.domain.CellEntry
 import com.bliss.game.domain.GamePuzzle
@@ -157,6 +158,91 @@ abstract class SeatMovesContract {
             assertThat(repo.findBySessionId(SessionId.ANON)).isEmpty()
             assertThat(repo.findBySessionId(friend).map { it.id }).containsExactlyInAnyOrder(lobby.id)
         }
+
+    @Test
+    fun `erasing a guest who has left takes their name off their letters and words and nothing else`() =
+        runTest {
+            val lobby = game(accountSeat, friendSeat, guestSeat).copy(ownerUserId = account, players = seats(accountSeat, friendSeat))
+            repo.save(lobby)
+
+            assertThat(repo.eraseSession(phone, userId = null)).isEqualTo(EraseSessionResult(0, 0, 0, anonymisedEntries = 1))
+
+            assertThat(reload(lobby)).isEqualTo(lobby.without(phone, guestSeat.playerId))
+            assertThat(repo.eraseSession(phone, userId = null)).isEqualTo(EraseSessionResult.Empty)
+        }
+
+    @Test
+    fun `erasing the last host of a lobby who has left takes their name off it`() =
+        runTest {
+            val lobby = game(friendSeat).copy(ownerSessionId = phone)
+            repo.save(lobby)
+
+            assertThat(repo.eraseSession(phone, userId = null).vacatedLobbies).isEqualTo(1)
+
+            assertThat(reload(lobby)).isEqualTo(lobby.copy(ownerSessionId = SessionId.ANON))
+        }
+
+    @Test
+    fun `erasing the session of an account needs the account while it holds a seat`() =
+        runTest {
+            val lobby = game(accountSeat, friendSeat).copy(ownerSessionId = laptop)
+            repo.save(lobby)
+
+            assertThat(repo.eraseSession(laptop, userId = null)).isEqualTo(EraseSessionResult.Empty)
+
+            assertThat(reload(lobby)).isEqualTo(lobby)
+        }
+
+    @Test
+    fun `an account keeps the game it owns and has left`() =
+        runTest {
+            val lobby = game(accountSeat).copy(ownerUserId = account, ownerSessionId = laptop, players = emptyMap())
+            repo.save(lobby)
+
+            assertThat(repo.eraseSession(laptop, account).anonymisedEntries).isEqualTo(1)
+
+            assertThat(reload(lobby)).isEqualTo(lobby.without(laptop, accountSeat.playerId))
+        }
+
+    @Test
+    fun `an account seated from another device keeps its words when a left session is erased`() =
+        runTest {
+            val lobby = game(accountSeat, guestSeat).copy(players = seats(accountSeat))
+            repo.save(lobby)
+
+            assertThat(repo.eraseSession(phone, account).anonymisedEntries).isEqualTo(1)
+
+            assertThat(reload(lobby)).isEqualTo(lobby.without(phone, guestSeat.playerId))
+        }
+
+    @Test
+    fun `erasing a seated player leaves their letters and words to nobody`() =
+        runTest {
+            val lobby = game(guestSeat, accountSeat, friendSeat).copy(ownerUserId = account, ownerSessionId = laptop)
+            repo.save(lobby)
+
+            assertThat(repo.eraseSession(phone, userId = null).removedPlayerships).isEqualTo(1)
+            val withoutGuest = lobby.without(phone, guestSeat.playerId).copy(players = seats(accountSeat, friendSeat))
+            assertThat(reload(lobby)).isEqualTo(withoutGuest)
+
+            assertThat(repo.eraseSession(laptop, account).vacatedLobbies).isEqualTo(1)
+            assertThat(reload(lobby)).isEqualTo(
+                withoutGuest
+                    .without(laptop, accountSeat.playerId)
+                    .copy(players = seats(friendSeat), ownerUserId = null, ownerSessionId = SessionId.ANON),
+            )
+        }
+
+    private fun Lobby.without(
+        author: SessionId,
+        finder: PlayerId,
+    ) = copy(
+        game =
+            game!!.copy(
+                entries = game!!.entries.mapValues { (_, it) -> if (it.sessionId == author) it.copy(sessionId = SessionId.ANON) else it },
+                lockedPositions = game!!.lockedPositions.mapValues { (_, it) -> if (it == finder) PlayerId.ANON else it },
+            ),
+    )
 
     private suspend fun signIn(): Set<LobbyId> = withConn { repo.rebindAnonSeats(it, phone, account, name) }
 

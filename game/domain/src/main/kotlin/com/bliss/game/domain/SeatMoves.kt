@@ -54,7 +54,8 @@ private fun Lobby.rekeyed(
         game = game?.creditedTo(old.playerId, new.playerId),
     )
 
-private fun GameSession.creditedTo(
+/** The words that [old] has found become words found by [new]. */
+fun GameSession.creditedTo(
     old: PlayerId,
     new: PlayerId,
 ): GameSession = copy(lockedPositions = lockedPositions.mapValues { (_, finder) -> if (finder == old) new else finder })

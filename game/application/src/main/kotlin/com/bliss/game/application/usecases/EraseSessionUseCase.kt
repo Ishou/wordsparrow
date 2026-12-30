@@ -7,13 +7,15 @@ import com.bliss.game.domain.UserId
 
 /**
  * Thin wrapper over [LobbyRepository.eraseSession] for the three-rule
- * cascade documented in ADR-0039:
+ * cascade documented in ADR-0055:
  *
  *  1. Owner + sole player    → delete the lobby.
- *  2. Owner + others present → transfer ownership to the earliest-joined
- *                              remaining player, drop the erased user, and
- *                              anonymise their entries.
- *  3. Non-owner              → drop the playership and anonymise entries.
+ *  2. Owner + others present → leave the lobby without an owner, to be
+ *                              claimed (ADR-0098 §3), drop the erased user,
+ *                              and anonymise their letters and words found.
+ *  3. Non-owner              → drop the playership and anonymise likewise.
+ *
+ * A lobby the session has left stops naming it (ADR-0055, 2026-12-30).
  *
  * Idempotent: a session id with no server-side data returns all-zero counts.
  */

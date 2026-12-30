@@ -55,18 +55,22 @@ failure surfaces "Veuillez réessayer"):
      `lobbies` row drop cascades to `lobby_players` and
      `lobby_cell_entries` via `ON DELETE CASCADE`, so nothing keyed to
      the lobby survives.
-   - **Rule 2 — owner with remaining players.** Ownership transfers to
-     the earliest-joined remaining player (deterministic so the
-     remaining humans see a stable handoff), the erased user's
+   - **Rule 2 — owner with remaining players.** The lobby is left without
+     an owner, and any remaining player may claim it (ADR-0098 §3). It no
+     longer names the erased user as host, the erased user's
      `lobby_players` row is dropped, and every `lobby_cell_entries`
      row authored by them has `written_by_session_id` set to `NULL`.
+     The words they found no longer name their finder.
      The placed letters survive so the puzzle stays coherent for the
      other players; only attribution is removed.
    - **Rule 3 — non-owner.** The `lobby_players` row is dropped and the
-     erased user's cell-entry attributions are NULLed. The lobby and
-     its owner are otherwise unchanged.
+     erased user's cell-entry attributions are NULLed, and the words they
+     found no longer name them. The lobby and its owner are otherwise
+     unchanged.
 
-   The `race_grids` rows of the session are deleted, in lobbies left too.
+   The `race_grids` rows of the session are deleted, in lobbies left too. In
+   those lobbies its letters and the words it found lose their attribution as
+   well, and a lobby without an owner no longer names it as last host.
 
 4. Matomo visits are intentionally NOT deleted — they are already
    non-attributable by design. The daily-rotated salted hash means visits

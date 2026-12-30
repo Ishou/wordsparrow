@@ -15,6 +15,7 @@ import com.bliss.game.domain.RaceGrid
 import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
 import com.bliss.game.domain.accountDeleted
+import com.bliss.game.domain.creditedTo
 import com.bliss.game.domain.signedIn
 import com.bliss.game.domain.signedOut
 import java.sql.Connection
@@ -160,13 +161,15 @@ class InMemoryLobbyRepository(
         changeGrids { grid ->
             grid.takeUnless { it.player.sessionId == sessionId && (it.player.userId == null || it.player.userId == userId) }
         }
-        val targets = store.values.filter { it.seatHeldBy(sessionId, userId) != null }.map { it.id }
+        val targets = store.values.filter { it.seatHeldBy(sessionId, userId) != null || it.isLeftBehindBy(sessionId) }.map { it.id }
         for (id in targets) {
             lockFor(id).withLock {
                 val current = store[id] ?: return@withLock
-                val seat = current.seatHeldBy(sessionId, userId) ?: return@withLock
-                val ownsLobby = current.isCurrentOwner(sessionId, userId)
-                val remaining = current.players - seat.playerId
+                val seat = current.seatHeldBy(sessionId, userId)
+                if (seat == null && !current.isLeftBehindBy(sessionId)) return@withLock
+                val ownsLobby =
+                    if (seat != null) current.isCurrentOwner(sessionId, userId) else current.isOwnerless() && current.isOwner(sessionId)
+                val remaining = if (seat != null) current.players - seat.playerId else current.players
                 // Erase empties a lobby nobody will own (sole owner or already-ownerless) -> delete outright (ADR-0055/0098).
                 if (remaining.isEmpty() && (ownsLobby || current.isOwnerless())) {
                     store.remove(id)
@@ -175,7 +178,7 @@ class InMemoryLobbyRepository(
                     deletedLobbies += 1
                     return@withLock
                 }
-                removedPlayerships += 1
+                if (seat != null) removedPlayerships += 1
                 val newOwnerSession: SessionId
                 val newOwnerUserId: UserId?
                 if (ownsLobby) {
@@ -201,7 +204,9 @@ class InMemoryLobbyRepository(
                                 }
                             }
                         anonymisedEntries += count
-                        game.copy(entries = rewritten)
+                        listOfNotNull(PlayerId.of(null, sessionId), userId?.let { PlayerId.of(it, sessionId) })
+                            .filter { it !in remaining }
+                            .fold(game.copy(entries = rewritten)) { erased, finder -> erased.creditedTo(finder, PlayerId.ANON) }
                     }
                 store[id] =
                     current.copy(

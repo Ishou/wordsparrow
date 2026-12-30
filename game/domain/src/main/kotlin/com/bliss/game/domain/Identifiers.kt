@@ -138,6 +138,9 @@ value class PlayerId(
     }
 
     companion object {
+        /** Finder of a word once its player is erased. */
+        val ANON: PlayerId = PlayerId(SessionId.ANON.value)
+
         fun of(
             userId: UserId?,
             sessionId: SessionId,

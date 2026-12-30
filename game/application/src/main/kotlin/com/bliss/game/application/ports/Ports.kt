@@ -55,6 +55,8 @@ interface LobbyRepository {
      * Rule 2 vacates an erased owner's lobby to ownerless rather than
      * conscripting the earliest-joined player (ADR-0098 §3). Seats and
      * lobbies of an account other than the verified [userId] are untouched.
+     * The letters and the words found stay, without their author. A lobby the
+     * session has left stops naming it, and stays as it is otherwise.
      */
     suspend fun eraseSession(
         sessionId: SessionId,
@@ -420,7 +422,7 @@ interface WordValidator {
 
 /**
  * Aggregated counts returned by [LobbyRepository.eraseSession]. Each field maps
- * to one ADR-0039 cascade rule; the sum is what `DELETE /v1/sessions/{sessionId}`
+ * to one ADR-0055 cascade rule; the sum is what `DELETE /v1/sessions/{sessionId}`
  * surfaces on the wire.
  */
 data class EraseSessionResult(

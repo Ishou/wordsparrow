@@ -392,13 +392,17 @@ class PostgresLobbyRepository(
      * lobbies locked upfront with `SELECT ... FOR UPDATE` ordered by id to
      * prevent dead-locks against concurrent eraseSession or mutate calls.
      *
+     * A lobby the session has left but that still names it, by its letters, its
+     * words or as the last host, only loses that name.
+     *
      * The three rules applied per lobby:
      *  1. Owner + sole player → DELETE the row (children cascade).
      *  2. Owner + others      → vacate to ownerless: NULL owner_user_id and
      *                           point owner_session_id at the anon sentinel
      *                           (ADR-0098 §3), DELETE the playership, NULL out
-     *                           cell-entry attribution (anonymise).
-     *  3. Non-owner           → DELETE the playership, NULL out attribution.
+     *                           cell-entry attribution and drop `lockedBy` from
+     *                           the words found (anonymise).
+     *  3. Non-owner           → DELETE the playership, anonymise as in 2.
      */
     override suspend fun eraseSession(
         sessionId: SessionId,
@@ -434,19 +438,20 @@ class PostgresLobbyRepository(
         val held = "session_id = ? AND (user_id IS NULL OR user_id = ?)"
         conn
             .prepareStatement(
-                "WITH seats AS (SELECT lobby_id FROM lobby_players WHERE $held), " +
-                    "grids AS (SELECT lobby_id FROM race_grids WHERE $held) " +
-                    "SELECT l.id, l.id IN (SELECT lobby_id FROM seats) AS seated FROM lobbies l " +
-                    "WHERE l.id IN (SELECT lobby_id FROM seats UNION SELECT lobby_id FROM grids) " +
-                    "ORDER BY l.id " +
-                    "FOR UPDATE OF l",
+                "SELECT l.id FROM lobbies l WHERE l.id IN (" +
+                    "SELECT lobby_id FROM lobby_players WHERE $held " +
+                    "UNION SELECT lobby_id FROM race_grids WHERE $held " +
+                    "UNION SELECT lobby_id FROM lobby_cell_entries WHERE written_by_session_id = ? " +
+                    "UNION SELECT id FROM lobbies WHERE owner_session_id = ? AND owner_user_id IS NULL) " +
+                    "ORDER BY l.id FOR UPDATE OF l",
             ).use { ps ->
                 for (first in listOf(1, 3)) {
                     ps.setObject(first, sessionUuid)
                     ps.setObject(first + 1, userUuid, Types.OTHER)
                 }
+                for (named in 5..6) ps.setObject(named, sessionUuid)
                 ps.executeQuery().use { rs ->
-                    while (rs.next()) if (rs.getBoolean("seated")) lobbyIds += LobbyId(rs.getString("id"))
+                    while (rs.next()) lobbyIds += LobbyId(rs.getString("id"))
                 }
             }
         raceGrids.erase(conn, held, sessionUuid, userUuid)
@@ -457,14 +462,16 @@ class PostgresLobbyRepository(
         var removedPlayerships = 0
         var anonymisedEntries = 0
         for (id in lobbyIds) {
-            // Read current state under the row lock acquired above.
-            val (owner, remainingPlayers) = loadOwnerAndRemainingPlayers(conn, id, sessionUuid)
-            if (owner == null) continue // lobby vanished between SELECT and now (impossible inside this tx, but safe).
-            val ownerUser = ownerUserId(conn, id)
+            // Read under the row lock: a seat may have changed hands while this transaction waited for it.
+            val seats = seatUsers(conn, id)
+            val seated = sessionUuid in seats
+            val seatUser = seats[sessionUuid]
+            if (seatUser != null && seatUser != userUuid) continue
+            val (owner, ownerUser) = owners(conn, id) ?: continue
             val alreadyOwnerless = ownerUser == null
-            val ownsLobby = if (ownerUser == null) owner == sessionUuid else ownerUser == userUuid
+            val ownsLobby = if (ownerUser == null) owner == sessionUuid else seated && ownerUser == userUuid
             // Erase empties a lobby nobody will own (sole owner or already-ownerless) -> cascade-delete (ADR-0055/0098).
-            if (remainingPlayers.isEmpty() && (ownsLobby || alreadyOwnerless)) {
+            if ((seats - sessionUuid).isEmpty() && (ownsLobby || alreadyOwnerless)) {
                 conn.prepareStatement("DELETE FROM lobbies WHERE id = ?").use { ps ->
                     ps.setString(1, id.value)
                     ps.executeUpdate()
@@ -476,10 +483,11 @@ class PostgresLobbyRepository(
             val playerRowsDeleted =
                 conn
                     .prepareStatement(
-                        "DELETE FROM lobby_players WHERE lobby_id = ? AND session_id = ?",
+                        "DELETE FROM lobby_players WHERE lobby_id = ? AND $held",
                     ).use { ps ->
                         ps.setString(1, id.value)
                         ps.setObject(2, sessionUuid)
+                        ps.setObject(3, userUuid, Types.OTHER)
                         ps.executeUpdate()
                     }
             removedPlayerships += playerRowsDeleted
@@ -494,6 +502,8 @@ class PostgresLobbyRepository(
                         ps.setObject(2, sessionUuid)
                         ps.executeUpdate()
                     }
+            // The account keeps its words while it holds another seat here.
+            listOfNotNull(sessionUuid, userUuid.takeIf { it !in (seats - sessionUuid).values }).forEach { forgetFinder(conn, id, it) }
             // Rule 2 (ADR-0098 §3): vacate to ownerless - owner_user_id cleared, owner_session_id set to the anon sentinel.
             if (ownsLobby) {
                 conn
@@ -510,54 +520,50 @@ class PostgresLobbyRepository(
         return EraseSessionResult(deletedLobbies, vacatedLobbies, removedPlayerships, anonymisedEntries)
     }
 
-    // ADR-0098: owner_user_id IS NULL marks a relinquished/vacated (ownerless) lobby.
-    private fun ownerUserId(
+    /** A cell without `lockedBy` reads as found by [PlayerId.ANON]. */
+    private fun forgetFinder(
         conn: Connection,
         id: LobbyId,
-    ): UUID? =
-        conn.prepareStatement("SELECT owner_user_id FROM lobbies WHERE id = ?").use { ps ->
+        finder: UUID,
+    ) {
+        conn
+            .prepareStatement(
+                "UPDATE lobbies SET game_payload = jsonb_set(game_payload, '{lockedPositions}', (" +
+                    "SELECT jsonb_agg(CASE WHEN cell->>'lockedBy' = ? THEN cell - 'lockedBy' ELSE cell END ORDER BY n) " +
+                    "FROM jsonb_array_elements(game_payload->'lockedPositions') WITH ORDINALITY AS cells(cell, n))) " +
+                    "WHERE id = ? AND game_payload->'lockedPositions' @> " +
+                    "jsonb_build_array(jsonb_build_object('lockedBy', CAST(? AS text)))",
+            ).use { ps ->
+                ps.setString(1, finder.toString())
+                ps.setString(2, id.value)
+                ps.setString(3, finder.toString())
+                ps.executeUpdate()
+            }
+    }
+
+    /** The owner's session and account; no account marks a relinquished/vacated (ownerless) lobby (ADR-0098). */
+    private fun owners(
+        conn: Connection,
+        id: LobbyId,
+    ): Pair<UUID, UUID?>? =
+        conn.prepareStatement("SELECT owner_session_id, owner_user_id FROM lobbies WHERE id = ?").use { ps ->
             ps.setString(1, id.value)
             ps.executeQuery().use { rs ->
-                if (rs.next()) rs.getObject("owner_user_id", UUID::class.java) else null
+                if (rs.next()) rs.getObject(1, UUID::class.java) to rs.getObject(2, UUID::class.java) else null
             }
         }
 
-    /**
-     * Returns (ownerSessionUuid, remainingPlayers) where `remainingPlayers` is
-     * the list of (sessionId, joinedAt) pairs for every player except [target].
-     */
-    private fun loadOwnerAndRemainingPlayers(
+    /** The seats by session, each with its account if any. */
+    private fun seatUsers(
         conn: Connection,
         id: LobbyId,
-        target: UUID,
-    ): Pair<UUID?, List<Pair<UUID, Instant>>> {
-        val owner =
-            conn
-                .prepareStatement("SELECT owner_session_id FROM lobbies WHERE id = ?")
-                .use { ps ->
-                    ps.setString(1, id.value)
-                    ps.executeQuery().use { rs ->
-                        if (rs.next()) rs.getObject("owner_session_id", UUID::class.java) else null
-                    }
-                } ?: return null to emptyList()
-        val remaining = mutableListOf<Pair<UUID, Instant>>()
-        conn
-            .prepareStatement(
-                "SELECT session_id, joined_at FROM lobby_players " +
-                    "WHERE lobby_id = ? AND session_id <> ?",
-            ).use { ps ->
-                ps.setString(1, id.value)
-                ps.setObject(2, target)
-                ps.executeQuery().use { rs ->
-                    while (rs.next()) {
-                        val sid = rs.getObject("session_id", UUID::class.java)
-                        val joined = rs.getTimestamp("joined_at").toInstant()
-                        remaining += sid to joined
-                    }
-                }
+    ): Map<UUID, UUID?> =
+        conn.prepareStatement("SELECT session_id, user_id FROM lobby_players WHERE lobby_id = ?").use { ps ->
+            ps.setString(1, id.value)
+            ps.executeQuery().use { rs ->
+                buildMap { while (rs.next()) put(rs.getObject(1, UUID::class.java), rs.getObject(2, UUID::class.java)) }
             }
-        return owner to remaining
-    }
+        }
 
     override suspend fun findWaitingByOwnerSession(ownerSessionId: SessionId): Lobby? =
         withContext(Dispatchers.IO) {
@@ -1127,7 +1133,7 @@ private data class LockedCellPayload(
     // legacy payloads pre-ADR-0086 have no owner; absent -> unknown (anon sentinel). A legacy sessionId-keyed value reads forward-compatibly as a PlayerId (ADR-0066 (e)).
     val lockedBy: String? = null,
 ) {
-    fun toDomain(): Pair<Position, PlayerId> = Position(row, column) to (lockedBy?.let { PlayerId(it) } ?: PlayerId(SessionId.ANON.value))
+    fun toDomain(): Pair<Position, PlayerId> = Position(row, column) to (lockedBy?.let { PlayerId(it) } ?: PlayerId.ANON)
 }
 
 @Serializable
