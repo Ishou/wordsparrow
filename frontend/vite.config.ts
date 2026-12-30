@@ -27,8 +27,10 @@ function embeddedFontLicenses(): Plugin {
           if (!/\.(woff2?|ttf|otf)$/.test(source)) continue;
           let dir = path.dirname(path.resolve(__dirname, source));
           // A font cut in this repo has no package: its licence stands beside it.
-          if (!dir.includes('node_modules') && existsSync(path.join(dir, 'OFL.txt'))) {
-            ownNotices.add(path.join(dir, 'OFL.txt'));
+          if (!dir.includes('node_modules')) {
+            const notice = path.join(dir, 'OFL.txt');
+            if (!existsSync(notice)) throw new Error(`${source} is shipped without its licence: ${notice} is missing`);
+            ownNotices.add(notice);
             continue;
           }
           while (dir !== path.dirname(dir)) {
