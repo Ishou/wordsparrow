@@ -1,7 +1,7 @@
 import { render, fireEvent } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import type { Cell, Puzzle } from '@/domain';
-import { Grid } from '@/ui/components/grid/Grid';
+import { GridBoard, click, inputAt, typeChar } from './fixtures/gridBoard';
 
 // 5x4 grid: across-1 (0,1); across-2 (1,1)-(1,4); down-1 (1,2),(2,2),(3,2). Tab order (across before down, by start row,col): across-1 -> across-2 -> down-1.
 const L = (row: number, col: number): Cell => ({ kind: 'letter', position: { row, col }, entry: '' });
@@ -21,14 +21,10 @@ const PUZZLE: Puzzle = {
   ],
 };
 
-const inputAt = (root: HTMLElement, row: number, col: number) =>
-  root.querySelector<HTMLInputElement>(`[data-cell-kind="letter"][data-row="${row}"][data-col="${col}"]`);
-const click = (el: HTMLElement) => { el.focus(); fireEvent.click(el); };
-const typeChar = (el: HTMLInputElement, ch: string) => fireEvent.keyDown(el, { key: ch });
 
 describe('Tab/Enter word cycling lands on the first empty cell', () => {
   it('Tab lands on the first empty cell of the next word (skipping a filled leading cell)', () => {
-    const { container } = render(<Grid puzzle={PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={PUZZLE} />);
     // Pre-fill (1,1), the first cell of across-2.
     const first = inputAt(container, 1, 1)!;
     click(first);
@@ -42,7 +38,7 @@ describe('Tab/Enter word cycling lands on the first empty cell', () => {
   });
 
   it('Tab lands on the first cell when the whole target word is already filled', () => {
-    const { container } = render(<Grid puzzle={PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={PUZZLE} />);
     // Fill all of across-2: (1,1),(1,2),(1,3),(1,4).
     click(inputAt(container, 1, 1)!);
     typeChar(inputAt(container, 1, 1)!, 'a');
@@ -57,7 +53,7 @@ describe('Tab/Enter word cycling lands on the first empty cell', () => {
   });
 
   it('Tab still lands on the first cell when the target word is entirely empty', () => {
-    const { container } = render(<Grid puzzle={PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={PUZZLE} />);
     click(inputAt(container, 0, 1)!);
     fireEvent.keyDown(inputAt(container, 0, 1)!, { key: 'Tab' });
     // across-2 is empty → first empty cell is its first cell (1,1).
