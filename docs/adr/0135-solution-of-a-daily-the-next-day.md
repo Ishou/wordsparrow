@@ -145,3 +145,58 @@ opened yesterday's, and tempts those who are still finishing it.
   past grids, only on today's.
 - Order of delivery: contract, server, then site. The line promising the solution
   ships with the button, never before.
+
+## Addendum (2026-12-30): a letter, a word or the whole grid
+
+Most stuck players want one letter, not the end of the game. On a past daily, everyone
+finds a light bulb, « Révéler », beside « Vérifier ». It replaces the « Solution » button
+of §5, the entry in the menu, and the first sheet of §3.
+
+**« Vérifier » is free there too.** Wherever letters can be revealed, it compares the grid
+with the solution in the browser: no account, no wait between two checks. A wait makes no
+sense beside a free reveal. Right letters lock and wrong ones are shown, as today. Today's
+daily keeps `POST /v1/puzzles/{id}/verify`, its account and its 30 minutes (ADR-0099).
+
+**Three choices, in one sheet.** « Une lettre », « Ce mot », « Toute la grille ».
+
+| Choice | What it does |
+|---|---|
+| Une lettre | the cell in hand if it is empty or wrong, else the first such cell of its word |
+| Ce mot | every empty or wrong cell of the word in hand |
+| Toute la grille | §3 and §4 as they stand: a second press, read-only, nothing written |
+
+- **A letter and a word are written at once**, without a second question. They lock, and
+  keep the look of a letter of the solution, so that players always know which are theirs.
+- **The next letter takes one press.** Once « Une lettre » has been chosen, the bulb gives
+  a letter each time during that visit; the sheet stays in the menu of the grid.
+- **They stay.** The marks are kept with the letters, on the device and on the account
+  (`revealed`, an added field of ADR-0126's payload). An older version of the site keeps
+  the letters and drops the marks.
+- **A screen reader hears** the letter and its place in the word.
+
+**More than half of the grid ends it quietly.** A letter or a word is never refused: the
+whole grid is one choice away anyway. The number of revealed letters only decides what a
+finished grid earns, by one rule for every solo grid that offers this help:
+
+| Revealed letters | A finished grid |
+|---|---|
+| half or fewer | counts like any other: flower, time, statistics, shared text |
+| more than half | is finished and leaves « À finir », without flower, average time or sharing |
+
+The switched-off hints of ADR-0076 had no such rule: they counted in full.
+
+**The letters.** The browser receives the whole solution at the first check or reveal and
+shows only what was asked. That is acceptable here, where the solution is open to all.
+
+**Audience.** `frontend:solution_viewed:v1` also says which `part` was shown (`letter`,
+`word` or `grid`), once each per visit. `grid_finished` is held back by « Toute la
+grille », as in §4, and by a quiet end.
+
+Alternatives considered:
+
+- **« Révéler » in the place of « Vérifier ».** Fewer buttons, but whoever only wants to
+  know where they went wrong would have to take letters.
+- **Refusing letters from half of the grid on.** Absurd beside « Toute la grille ».
+- **No limit at all.** Simpler, but a grid revealed to its last letter would be a win, and
+  its time would lower the player's average.
+- **Not locking a revealed letter.** It is right: erasing it by mistake helps nobody.
