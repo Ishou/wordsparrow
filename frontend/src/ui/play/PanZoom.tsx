@@ -456,6 +456,7 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
   return (
     <div
       ref={vpRef}
+      data-grid-view=""
       className={cx(viewport, className)}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}

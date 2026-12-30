@@ -53,7 +53,8 @@ export function RaceStart({ seconds, again, why, players, currentPlayerId }: {
   return (
     <PlayWaiting title={t(again ? 'v2.multiplayer.race.again' : 'v2.multiplayer.race.title')} titleAlone text={why ?? t('v2.multiplayer.race.sameGrid')} announced={false}>
       <span ref={digitRef} className={digit} aria-hidden="true">{seconds}</span>
-      <ul className={faces} aria-label={t('v2.multiplayer.presence.aria.players')}>
+      {/* Already a grid on screen for `pwa.ts`: a reload would cost seconds of the race. */}
+      <ul data-grid-view="" className={faces} aria-label={t('v2.multiplayer.presence.aria.players')}>
         {players.map((p) => (
           <li key={p.playerId} className={racer}>
             <PlayerFace seat={seatOf(players, p)} pseudonym={p.pseudonym} size={48} />

@@ -117,7 +117,7 @@ for (const href of [fredokaLatinUrl, nunitoLatinUrl]) {
   document.head.appendChild(link);
 }
 // Before anything that could fail: a broken version must still be able to fetch its fix.
-const appUpdates = registerServiceWorker();
+const appUpdates = registerServiceWorker({ gridOnScreen: () => document.querySelector('[data-grid-view]') !== null });
 
 // MSW bootstrap (ADR-0007 §5). Two independent flags pick which API
 // surfaces are intercepted:

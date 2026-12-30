@@ -76,6 +76,8 @@ describe('the start of a race', () => {
     const { send } = await openLobby(waiting);
     send(started, raceState(under));
     expect(screen.getByText('3')).toBeInTheDocument();
+    // No new version may load from here on.
+    expect(document.querySelector('[data-grid-view]')).not.toBeNull();
     expect(within(screen.getByRole('list', { name: 'Joueurs' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['CToi', 'LLea']);
     expect(spoken()).toBe('La course part dans 3 secondes');
     await wait(2900);

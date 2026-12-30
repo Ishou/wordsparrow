@@ -210,6 +210,23 @@ through.
 A forced "minimum version" sent by the server was considered and left out: a
 session in one grid is short, and leaving it is already a safe moment.
 
+## Amendment (2026-12-30): never in front of a grid
+
+"Before the first touch after a return" is also the moment a player looks at the
+grid they have just come back to. A reload there is seen: the page goes blank,
+then comes back.
+
+- **With a grid on screen**, the switch waits until the page is hidden, or for a
+  change of screen that leaves the grid; one that opens a grid waits too. The
+  first touch no longer matters there. Elsewhere nothing changes.
+- **The countdown of a race** counts as a grid on screen.
+- **A crash and a missing file** still reload at once.
+- **No version waits for ever.** Each time the page is hidden asks again, so a
+  phone that froze the page halfway finishes the next time. A grid nobody has
+  touched for an hour, on a screen that never sleeps, counts as left. A mouse that
+  moves and a wheel are touches here, and the hour starts again at each return to
+  the app.
+
 ## Amendment (2026-12-28): pages survive a deploy that is still spreading
 
 Each deploy replaces every hashed file (ADR-0090). While it reaches Cloudflare's
