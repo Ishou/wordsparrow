@@ -1,5 +1,6 @@
 import type { AuthoredDrafts, AuthoredPuzzles } from '@/application';
 import type { AuthClient } from '@/application/auth';
+import { isGuestAsFarAsKnown, useOptionalAuth } from '@/ui/components/auth';
 import { t } from '@/ui/i18n';
 import { GridPicture } from '@/ui/page/GridPicture';
 import { OfferPage } from '@/ui/subscription/OfferPage';
@@ -16,6 +17,7 @@ export interface OfferScreenProps {
 /** What a player without the subscription sees: a grid already made, and the usual way to the offer. */
 export function OfferScreen({ authoredPuzzles, authoredDrafts, authClient }: OfferScreenProps) {
   const player = usePlayerId();
+  const guest = isGuestAsFarAsKnown(useOptionalAuth()?.state);
   const kept = (player !== undefined && authoredDrafts?.load(player)?.entries.length) || 0;
   return (
     <OfferPage
@@ -25,7 +27,7 @@ export function OfferScreen({ authoredPuzzles, authoredDrafts, authClient }: Off
       signIn={{ title: t('authored.title'), description: t('authored.offer.text') }}
       authClient={authClient}
     >
-      <MyGridsRow authoredPuzzles={authoredPuzzles} />
+      {guest ? null : <MyGridsRow authoredPuzzles={authoredPuzzles} />}
     </OfferPage>
   );
 }

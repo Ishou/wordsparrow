@@ -3,11 +3,12 @@ import { useNavigate } from '@tanstack/react-router';
 import { css, cx } from 'styled-system/css';
 import type { AuthoredMakings, AuthoredPuzzleErrorKind } from '@/application';
 import { AUTHORED, type AuthoredEntry } from '@/domain';
+import { Skeleton } from '@/design-system';
+import { isGuestAsFarAsKnown, useOptionalAuth } from '@/ui/components/auth';
 import { t, type MessageKey } from '@/ui/i18n';
 import { errorText } from '@/ui/page/pageStyles';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { AbonnementSheet } from '@/ui/v2/AbonnementSheet';
-import { GateLoadingScreen } from '@/ui/v2/GateLoadingScreen';
 import { SignInSheet } from '@/ui/v2/SignInSheet';
 import { useCapabilityGate } from '@/ui/v2/useCapabilityGate';
 import { FillCard } from './FillCard';
@@ -27,6 +28,8 @@ const fill = css({ lg: { gridColumn: '2', gridRow: '1 / 4', position: 'sticky', 
 const left = css({ minWidth: 0, lg: { gridColumn: '1' } });
 const words = css({ paddingInline: '3px' });
 const alert = css({ textAlign: 'center' });
+const pairPlace = css({ height: '293px' });
+const fillPlace = css({ height: '190px', lg: { height: '437px' } });
 const unseen = css({ srOnly: true });
 
 const SAID: Partial<Record<AuthoredPuzzleErrorKind, MessageKey>> = { 'already-generating': 'authored.error.already-generating', busy: 'authored.error.busy', 'enough-for-today': 'authored.error.enough-for-today' };
@@ -41,6 +44,7 @@ const isPair = (a: AuthoredEntry, b: AuthoredEntry) => a.word === b.word && a.cl
 /** Where a subscriber writes the words of a grid for someone they know (ADR-0132). */
 export function CreateScreen(props: CreateScreenProps) {
   const gate = useCapabilityGate('grilles:generate');
+  const session = useOptionalAuth()?.state;
   // A session that ends while someone writes must not take the page away.
   const signedIn = usePlayerId();
   const [entered, setEntered] = useState<string>();
@@ -48,7 +52,19 @@ export function CreateScreen(props: CreateScreenProps) {
   useLayoutEffect(() => { if (signedIn !== undefined) setEntered((before) => (gate === 'allowed' || before === signedIn ? signedIn : undefined)); }, [gate, signedIn]);
   const writer = gate === 'allowed' ? signedIn : entered;
   if (writer !== undefined) return <Writer key={writer} player={writer} {...props} />;
-  return gate === 'loading' ? <GateLoadingScreen backTo="/" /> : <OfferScreen {...props} />;
+  return gate === 'loading' && !isGuestAsFarAsKnown(session) ? <Opening /> : <OfferScreen {...props} />;
+}
+
+/** The place of the two cards, under the title both answers share. */
+function Opening() {
+  return (
+    <SkyPage title={t('authored.title')} backTo="/" wide>
+      <div className={layout} data-live role="status" aria-busy="true" aria-label={t('common.loading')}>
+        <div className={left}><Skeleton tone="onCard" className={pairPlace} radius={22} /></div>
+        <div className={fill}><Skeleton tone="onCard" className={fillPlace} radius={22} /></div>
+      </div>
+    </SkyPage>
+  );
 }
 
 function Writer({ player, authoredPuzzles, authoredDrafts, authoredMakings, authClient }: CreateScreenProps & { readonly player: string }) {

@@ -24,6 +24,9 @@ export type AuthState =
   | { readonly status: 'anon'; readonly lastName?: string | null }
   | { readonly status: 'authed'; readonly whoami: WhoAmIResult };
 
+/** Last seen here as a guest: the offer is shown at once, without waiting for the server. */
+export const isGuestAsFarAsKnown = (state?: AuthState) => state?.status === 'loading' && state.lastName === null;
+
 export interface RefreshOptions {
   // Skip the anon fallback on a transient whoami() failure — for unattended pollers.
   readonly preserveStateOnFailure?: boolean;
