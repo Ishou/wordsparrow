@@ -91,6 +91,13 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
     else coop.createOrResume();
   };
 
+  const closeOwned = () => {
+    coop.dismiss();
+    closeSheet();
+    // Perhaps given up all the same, its answer lost.
+    if (coop.startFailed) setFailures((n) => n + 1);
+  };
+
   const isPlayer = model.isNewPlayer === false;
   // Games nobody expected come in under the rest: higher up, they would push away what the player is about to press.
   const [gamesExpected] = useState(() => Boolean(keptGames(homeMemory, now.getTime())?.rows.length));
@@ -137,7 +144,7 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
       <TogetherSheet open={sheet === 'together' && !coop.ownedGame} onClose={() => { coop.abandon(); closeSheet(); }} onCreate={createGame} pending={coop.pending} failed={createFailed} />
       <HostSignInSheet open={sheet === 'host'} authClient={authClient} onClose={closeSheet} finalFocusEl={togetherCard} />
       <SignInSheet open={sheet === 'account'} authClient={authClient} onClose={closeSheet} title={t('home.account.title')} description={t('home.account.text')} />
-      <OwnedGameModal lobby={sheet === 'host' ? null : coop.ownedGame} onRejoindre={coop.rejoindre} onStartNew={coop.startNewGame} onClose={() => { coop.dismiss(); closeSheet(); }} startingNew={coop.startingNew} failed={coop.startFailed} finalFocusEl={togetherCard} />
+      <OwnedGameModal lobby={sheet === 'host' ? null : coop.ownedGame} onRejoindre={coop.rejoindre} onStartNew={coop.startNewGame} onClose={closeOwned} startingNew={coop.startingNew} failed={coop.startFailed} finalFocusEl={togetherCard} />
     </div>
   );
 }

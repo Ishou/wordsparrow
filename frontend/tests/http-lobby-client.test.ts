@@ -208,6 +208,15 @@ describe('HttpLobbyClient.relinquishOwnership', () => {
     expect(relinquished.ownerless).toBe(true);
   });
 
+  it('rejects when no answer ever comes', async () => {
+    server.use(http.delete(`${BASE_URL}/v1/lobbies/:lobbyId/ownership`, () => new Promise<never>(() => {})));
+    const real = AbortSignal.timeout.bind(AbortSignal);
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => real(30));
+    await expectError(makeClient().relinquishOwnership(lobbyId), { kind: 'upstream-unavailable', status: null });
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(10_000);
+    timeout.mockRestore();
+  });
+
   it('lifts a 403 (not the owner) into LobbyClientError(kind: validation)', async () => {
     const problem = problemBody(403, 'Only the owner may relinquish',
       'https://bliss.example/errors/lobby-relinquish-forbidden');

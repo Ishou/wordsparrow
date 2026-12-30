@@ -326,6 +326,18 @@ describe('the card to play together, where « Rejoins un ami » is a card too', 
     expect(await screen.findByRole('link', { name: /^Avec Tom/ })).toBeInTheDocument();
   });
 
+  it('reads the games again once the sheet closes on an answer that was lost', async () => {
+    const listMyLobbiesForUser = vi.fn().mockResolvedValueOnce([summary('aaaaaaaa', 'Ana', 10), summary('bbbbbbbb', 'Tom', 12)]).mockResolvedValue([summary('aaaaaaaa', 'Ana', 10)]);
+    open(vi.fn().mockResolvedValue({ ...lobby, state: 'IN_PROGRESS' }), AUTHED_USER, { listMyLobbiesForUser, relinquishOwnership: vi.fn().mockRejectedValue(new Error('too long')) });
+    await screen.findByRole('link', { name: /^Avec Tom/ });
+    fireEvent.click(await card());
+    fireEvent.click(await screen.findByRole('button', { name: /en créer une autre/ }));
+    await screen.findByRole('alert');
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('link', { name: /^Avec Tom/, hidden: true })).toBeNull());
+    await waitFor(async () => expect(await card()).toHaveFocus());
+  });
+
   it('shows the game already under way, and gives the focus back to the card', async () => {
     open(vi.fn().mockResolvedValue({ ...lobby, state: 'IN_PROGRESS' }));
     const button = await card();

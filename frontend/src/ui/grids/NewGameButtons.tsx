@@ -24,8 +24,9 @@ export interface NewGameProps {
 const createProps = ({ onCreate, pending, locked: isLocked }: NewGameProps) => ({
   type: 'button' as const,
   'data-early': 'new-game',
-  onClick: onCreate,
-  disabled: pending,
+  onClick: () => { if (!pending) onCreate(); },
+  // Never `disabled`: a sheet that opens meanwhile could not give the focus back.
+  'aria-disabled': pending || undefined,
   'aria-busy': pending || undefined,
   'aria-label': t(isLocked ? 'grids.games.new.locked' : 'grids.games.new.aria'),
 });
