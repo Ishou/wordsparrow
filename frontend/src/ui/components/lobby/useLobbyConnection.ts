@@ -45,6 +45,8 @@ export interface LobbyConnectionArgs {
   readonly dismissToast: () => void;
   readonly announce: (text: string) => void;
   readonly onJoinDenied: (message: string) => void;
+  /** Start of the race whose result this player went to see, away from a grid they may still finish. */
+  readonly atResultsOf?: string | null;
 }
 
 // Returned by useLobbyConnection; consumed by both the prod route and v2 routes.
@@ -132,6 +134,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
     dismissToast,
     announce,
     onJoinDenied,
+    atResultsOf = null,
   } = args;
 
   // Ref keeps the subscribe handler stable across re-renders.
@@ -220,7 +223,8 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
   // One toast per LOST transition (ADR-0050 one-shot rule) — the retry loop's reconnecting/connecting churn stays silent.
   const connectionLostRef = useRef(false);
   const inGridRef = useRef(false);
-  inGridRef.current = ownState(view.lobby, currentPlayerId) === 'IN_PROGRESS';
+  const inGrid = ownState(view.lobby, currentPlayerId) === 'IN_PROGRESS' && (atResultsOf === null || atResultsOf !== view.lobby.game?.startedAt);
+  inGridRef.current = inGrid;
   // Terminal server verdict received — the teardown disconnect must not re-trigger the lost-toast.
   const terminalRef = useRef(false);
   // The good news comes where the bad one was.
@@ -247,6 +251,14 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
       showToast({ text: t('lobby.toast.reconnected'), tone: 'info' });
     }
   }, [announce, showToast]);
+  // Going between the grid and the result during an outage, a player still sees it.
+  useEffect(() => {
+    if (!connectionLostRef.current || terminalRef.current || lostInGridRef.current === inGrid) return;
+    lostInGridRef.current = inGrid;
+    setConnectionNotice(inGrid ? 'lost' : null);
+    if (inGrid) dismissToast();
+    else showToast({ text: t('lobby.toast.connectionLost'), tone: 'info', duration: null });
+  }, [inGrid, dismissToast, showToast]);
 
   // Single side effect: connect on mount, disconnect on unmount.
   // `joinLobby` is auto-sent by the adapter inside `connect` (the

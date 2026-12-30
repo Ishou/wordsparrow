@@ -42,3 +42,42 @@ test.describe('a race on a phone', () => {
     await expect(letters(page).nth(1)).toBeFocused();
   });
 });
+
+for (const [width, height, friends] of [[1366, 650, 5], [1280, 600, 6], [1280, 800, 6]] as const) {
+  test(`keeps everything beside the grid within reach in a window of ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await startRace(page, friends);
+    await expect(inHand(page)).toBeVisible({ timeout: 5_000 });
+    const inside = async (role: 'button' | 'link', name: string) => {
+      const target = page.getByRole(role, { name, exact: true });
+      await target.scrollIntoViewIfNeeded();
+      const { y, height: tall } = await boxOf(target);
+      expect(y).toBeGreaterThanOrEqual(0);
+      expect(y + tall).toBeLessThanOrEqual(height);
+      await target.click({ trial: true });
+    };
+    await inside('link', 'Aide');
+    await placeRacers(page, [{ percent: 40 }, { percent: 100 }]);
+    await expect(page.getByText('a gagné. Tu peux finir ta grille.')).toBeVisible({ timeout: 10_000 });
+    await inside('link', 'Aide');
+    await inside('button', 'Voir le résultat');
+  });
+}
+
+test('keeps every letter of a racer through a cut, those typed meanwhile included', async ({ page }) => {
+  await startRace(page, 2);
+  await expect(inHand(page)).toBeVisible({ timeout: 5_000 });
+  const cut = (off: boolean) => page.evaluate((now) => { __gameWsTest__.setOutage(now); if (now) __gameWsTest__.dropAll(); }, off);
+  // The server's copy, where only what was sent can be.
+  const kept = () => page.evaluate(() => __gameWsTest__.getLobby(location.pathname.split('/').pop()!).game.entries.map((e) => e.letter).join(''));
+  await page.keyboard.press('x');
+  await expect.poll(kept).toBe('X');
+  await cut(true);
+  await page.keyboard.press('y');
+  await expect(page.getByTestId('connection-notice')).toBeVisible({ timeout: 10_000 });
+  await cut(false);
+  await expect.poll(kept, { timeout: 15_000 }).toBe('XY');
+  await expect(letters(page).nth(0)).toHaveValue('X');
+  await expect(letters(page).nth(1)).toHaveValue('Y');
+  await expect(letters(page).nth(2)).toBeFocused();
+});

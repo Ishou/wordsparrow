@@ -10,7 +10,7 @@ import { createLoaderRetryPolicy } from '@/ui/lib/loaderRetryPolicy';
 import { NoticePage } from '@/ui/page/NoticePage';
 import { LoaderRetry } from '@/ui/v2/LoaderRetry';
 import { useOptionalAuth } from '@/ui/components/auth';
-import { useLobbyConnection } from '@/ui/components/lobby/useLobbyConnection';
+import { useLobbyConnection, type LobbyConnection } from '@/ui/components/lobby/useLobbyConnection';
 import { ownState, withLocalPlayer } from '@/ui/components/lobby/lobbyView';
 import { useCountdownTicker } from '@/ui/components/grid';
 import { HostSignInSheet } from '@/ui/home/HostSignInSheet';
@@ -93,6 +93,9 @@ function V2LobbyPage() {
     auth?.state.status === 'authed' ? auth.state.whoami.userId : getSession().sessionId
   ) as PlayerId;
 
+  // The letters written since the last snapshot are known to the grid alone, which goes away while the result shows.
+  const [gridLeft, setGridLeft] = useState<GridLeft & { readonly startedAt: Instant; readonly snapshot: LobbyConnection['initialEntries']; readonly atResults: boolean } | null>(null);
+
   const {
     view,
     connectionState,
@@ -121,6 +124,7 @@ function V2LobbyPage() {
     dismissToast,
     announce,
     onJoinDenied,
+    atResultsOf: gridLeft?.atResults ? gridLeft.startedAt : null,
   });
 
   const lobby = view.lobby;
@@ -133,8 +137,6 @@ function V2LobbyPage() {
   useEffect(() => {
     if (raceWon) setRacedBefore(true);
   }, [raceWon]);
-  // The letters written since the last snapshot are known to the grid alone, which goes away while the result shows.
-  const [gridLeft, setGridLeft] = useState<GridLeft & { readonly startedAt: Instant; readonly snapshot: typeof initialEntries; readonly atResults: boolean } | null>(null);
   const left = gridLeft?.startedAt === game?.startedAt ? gridLeft : null;
   const ownEntries = left?.snapshot === initialEntries ? left.entries : initialEntries;
 

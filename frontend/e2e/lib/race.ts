@@ -5,7 +5,7 @@ import { startMultiplayerGame } from './multiHelpers';
 interface MockedRacer { percent: number; playing: boolean }
 declare global {
   // The seam of the preview server (`mocks/handlers/game.ts`), reduced to what a race needs.
-  var __gameWsTest__: { addRacers(id: string, count: number): void; getLobby(id: string): { mode?: string; game: { race: { standings: MockedRacer[] } } } };
+  var __gameWsTest__: { setOutage(value: boolean): void; dropAll(): void; addRacers(id: string, count: number): void; getLobby(id: string): { mode?: string; game: { entries: ReadonlyArray<{ letter: string }>; race: { standings: MockedRacer[] } } } };
 }
 
 /** Presses « Lancer » for a race with these friends and the robot. */
