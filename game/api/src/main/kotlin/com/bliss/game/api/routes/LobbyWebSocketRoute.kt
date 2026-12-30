@@ -165,6 +165,7 @@ fun Route.lobbyWebSocketRoute(
             // Before the connection goes, so that a start at this moment does not leave the player out.
             val loss = racer?.let { races.rooms.lost(lobbyId, it) }
             val boundSessionId = sessionManager.unregister(lobbyId, this) ?: memberSessionId
+            races.rooms.disconnected(lobbyId)
             if (loss != null) {
                 backgroundScope.launch {
                     delay(reconnectGrace)

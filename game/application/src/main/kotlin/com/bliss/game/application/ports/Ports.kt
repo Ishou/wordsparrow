@@ -15,6 +15,7 @@ import com.bliss.game.domain.analytics.AnalyticsEvent
 import java.sql.Connection
 import java.time.Instant
 import java.util.UUID
+import kotlin.time.Duration
 
 /**
  * Atomic lobby state operations. The infrastructure adapter (Wave D) holds a
@@ -317,10 +318,11 @@ interface PuzzleProvider {
     ): GamePuzzle
 }
 
-/** [PuzzleProvider.fetch] has no puzzle to give. */
+/** [PuzzleProvider.fetch] has no puzzle to give; [retryAfter] is the wait its source asks for, if any. */
 open class PuzzleFetchException(
     message: String,
     cause: Throwable? = null,
+    val retryAfter: Duration? = null,
 ) : RuntimeException(message, cause)
 
 /** Testable time. `SystemClock` lives in infrastructure (Wave D). */

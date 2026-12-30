@@ -35,7 +35,7 @@ import kotlin.time.Duration.Companion.seconds
 class LiveRaces(
     lobbies: LobbyRepository,
     races: RaceRepository,
-    sessions: SessionManager,
+    private val sessions: SessionManager,
     puzzles: PuzzleProvider,
     words: WordValidator,
     clock: Clock,
@@ -60,7 +60,7 @@ class LiveRaces(
     val setMode = SetModeUseCase(lobbies, clock)
     val rooms = LobbyRooms(lobbies, races, sessions, startRace, clock, scope)
 
-    /** Checks still to do for a player whose words were not all judged. */
+    /** Checks still to do at a short pause for a player whose words were not all judged. */
     private val checksLeft = ConcurrentHashMap<Pair<LobbyId, PlayerId>, Int>()
 
     /** To call once the connection of [racer] counts among the racers, and before its snapshot, which then shows their grid. */
@@ -100,7 +100,7 @@ class LiveRaces(
         giveUpRace(racer.lobbyId, racer.playerId, racer.proved, puzzleId)
             .also { if (it is UseCaseOutcome.Success) rooms.changed(racer.lobbyId, RaceEvent.GIVE_UP) }
 
-    // One series of checks per player: a new need while it runs only gives it all its tries again.
+    // One series of checks per player, slower after a while but for as long as they are there; a new need gives it its quick tries again.
     private fun recheck(
         racer: Racer,
         wait: Duration,
@@ -110,10 +110,10 @@ class LiveRaces(
         scope.launch {
             delay(wait)
             while (true) {
-                val left = checksLeft.computeIfPresent(key) { _, left -> left - 1 } ?: return@launch
-                val over = checkAgain(racer) || left == 0
+                val left = checksLeft.computeIfPresent(key) { _, left -> maxOf(left - 1, 0) } ?: return@launch
+                val over = checkAgain(racer) || (left == 0 && racer.playerId !in sessions.provedPlayers(racer.lobbyId))
                 if (over && checksLeft.remove(key, left)) return@launch
-                delay(recheckPause)
+                delay(if (left > 0) recheckPause else SLOW_RECHECK_PAUSE)
             }
         }
     }
@@ -125,7 +125,8 @@ class LiveRaces(
         } catch (cause: CancellationException) {
             throw cause
         } catch (cause: Exception) {
-            log.warn("race.recheck_failed lobbyId={} cause={}", racer.lobbyId.value, cause.message)
+            // The type only: a message may quote a player's letters (ADR-0133).
+            log.warn("race.recheck_failed lobbyId={} cause={}", racer.lobbyId.value, cause.javaClass.name)
             false
         }
 
@@ -134,5 +135,6 @@ class LiveRaces(
     private companion object {
         const val RECHECKS = 3
         val RECHECK_PAUSE = 5.seconds
+        val SLOW_RECHECK_PAUSE = 30.seconds
     }
 }

@@ -258,21 +258,39 @@ class LiveRacesTest {
         }
 
     @Test
-    fun `the checks stop after a few failures, and a new letter gives them all again`() =
+    fun `the checks go on more slowly for as long as the player is there`() =
         racing {
-            connect(bob)
+            val socket = connect(bob)
             write(bob, first)
             check = { error("grid is away") }
             write(bob, last)
             checks = 0
-            test.advanceTimeBy(60_000)
+            test.advanceTimeBy(15_001)
             assertThat(checks).isEqualTo(3)
+            test.advanceTimeBy(60_000)
+            assertThat(checks).isEqualTo(5)
 
             write(bob, last)
-            test.advanceTimeBy(5_001)
+            checks = 0
+            test.advanceTimeBy(45_001)
+            assertThat(checks).isEqualTo(3)
+
+            socket.received()
+            check = { true }
+            test.advanceTimeBy(30_001)
+            assertThat(socket.received().types()).containsExactly("wordLocked", "gameSolved", "raceState")
+        }
+
+    @Test
+    fun `the checks stop after a few failures once the player has gone`() =
+        racing {
+            val socket = connect(bob)
+            write(bob, first)
+            check = { error("grid is away") }
             write(bob, last)
             checks = 0
-            test.advanceTimeBy(60_000)
+            sessions.unregister(lobbyId, socket)
+            test.advanceTimeBy(600_000)
             assertThat(checks).isEqualTo(3)
         }
 }
