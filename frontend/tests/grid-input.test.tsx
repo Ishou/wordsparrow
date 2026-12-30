@@ -3,7 +3,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { ComponentProps } from 'react';
 import type { Cell, Puzzle } from '@/domain';
 import { Grid } from '@/ui/components/grid/Grid';
-import { useGridNavigation } from '@/ui/components/grid/useGridNavigation';
+import { useGridNavigation, type GridNavigation } from '@/ui/components/grid/useGridNavigation';
+import { GridBoard, click, currentClue, inWord, inputAt, stateAt, typeChar, wrapAt } from './fixtures/gridBoard';
 
 type GestureCallbacks = {
   onZoomStart?: () => void;
@@ -126,58 +127,45 @@ const V_SANDWICH_PUZZLE: Puzzle = {
   ],
 };
 
-const inputAt = (root: HTMLElement, row: number, col: number) =>
-  root.querySelector<HTMLInputElement>(`[data-cell-kind="letter"][data-row="${row}"][data-col="${col}"]`);
-const wrapAt = (root: HTMLElement, row: number, col: number) =>
-  inputAt(root, row, col)?.parentElement ?? null;
-const defAt = (root: HTMLElement, row: number, col: number) =>
-  root.querySelector<HTMLElement>(`[data-cell-kind="definition"][data-row="${row}"][data-col="${col}"]`);
-
-// We avoid userEvent because @testing-library/user-event is not in the
-// dep set (no-new-deps constraint from the workstream brief). The
-// orchestration intercepts every key in onKeyDown, so fireEvent on the
-// synthetic events React listens to is sufficient. `click` mirrors what
-// a real browser does on tap: focus moves to the input *first* (the
-// browser's click default action), then the click event fires. jsdom
-// doesn't auto-focus on `fireEvent.click`, so the helper does it
-// explicitly. In production we removed the explicit `focusCell` call
-// from the click handler so the soft keyboard isn't suppressed on
-// Android / iOS — the browser's native focus-on-click handles it
-// instead, and `handleFocus` reads the resulting focus event.
-const click = (el: HTMLElement) => { el.focus(); fireEvent.click(el); };
-const typeChar = (el: HTMLInputElement, ch: string) => fireEvent.keyDown(el, { key: ch });
 // MobileKeyboard's KeyboardKey activates on pointerdown, not click.
 const pressKeyboardKey = (el: Element) =>
   el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
 
 describe('Grid keyboard interactions', () => {
+  it('keeps the keyboard of the phone closed on every letter, since the game has its own', () => {
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
+    const letters = [...container.querySelectorAll('[data-cell-kind="letter"]')];
+    expect(letters).toHaveLength(TEST_PUZZLE.cells.filter(({ kind }) => kind === 'letter').length);
+    for (const letter of letters) expect(letter).toHaveAttribute('inputmode', 'none');
+  });
+
   it('clicking the wrapper div focuses the inner input', () => {
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     const wrapper = wrapAt(container, 1, 1)!;
     fireEvent.click(wrapper);
     expect(document.activeElement).toBe(inputAt(container, 1, 1));
   });
 
   it('clicking a letter cell focuses it and highlights the current word', () => {
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     const target = inputAt(container, 1, 1)!;
     click(target);
     expect(document.activeElement).toBe(target);
     // Focused cell is excluded from currentWord (its `_focus` style is
     // already the strongest visual).
-    expect(wrapAt(container, 1, 1)?.dataset.inWord).toBe('false');
-    expect(wrapAt(container, 1, 2)?.dataset.inWord).toBe('true');
-    expect(wrapAt(container, 1, 4)?.dataset.inWord).toBe('true');
-    expect(defAt(container, 1, 0)?.dataset.currentClue).toBe('true');
+    expect(inWord(container, 1, 1)).toBe(false);
+    expect(inWord(container, 1, 2)).toBe(true);
+    expect(inWord(container, 1, 4)).toBe(true);
+    expect(currentClue(container)).toBe('across-2');
   });
 
   it('keeps the focused cell and word highlighted after focus leaves the grid', () => {
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     const target = inputAt(container, 1, 1)!;
     click(target);
     // Pre-blur sanity: the cells along across-2 are highlighted as in-word.
-    expect(wrapAt(container, 1, 2)?.dataset.inWord).toBe('true');
-    expect(defAt(container, 1, 0)?.dataset.currentClue).toBe('true');
+    expect(inWord(container, 1, 2)).toBe(true);
+    expect(currentClue(container)).toBe('across-2');
     // Blur the input — simulates the user tapping outside the grid
     // (hint button, page chrome, soft-keyboard transitions). Focus is
     // sticky by design: the player's "active cell" shouldn't disappear
@@ -186,14 +174,14 @@ describe('Grid keyboard interactions', () => {
     // on the cell they were just on. DOM focus also snaps back so
     // typing remains reachable on mobile (soft keyboard up).
     act(() => target.blur());
-    expect(wrapAt(container, 1, 2)?.dataset.inWord).toBe('true');
-    expect(wrapAt(container, 1, 4)?.dataset.inWord).toBe('true');
-    expect(defAt(container, 1, 0)?.dataset.currentClue).toBe('true');
+    expect(inWord(container, 1, 2)).toBe(true);
+    expect(inWord(container, 1, 4)).toBe(true);
+    expect(currentClue(container)).toBe('across-2');
     expect(document.activeElement).toBe(target);
   });
 
   it('does not refocus when focus moves to another grid letter cell', () => {
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     const first = inputAt(container, 1, 1)!;
     const second = inputAt(container, 1, 2)!;
     click(first);
@@ -214,11 +202,14 @@ describe('Grid keyboard interactions', () => {
     external.type = 'text';
     document.body.appendChild(external);
     try {
-      const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+      const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
       const target = inputAt(container, 1, 1)!;
       click(target);
+      const back = vi.spyOn(target, 'focus');
       act(() => external.focus());
       expect(document.activeElement).toBe(external);
+      // jsdom ends on `external` even when the cell takes the focus back.
+      expect(back).not.toHaveBeenCalled();
     } finally {
       external.remove();
     }
@@ -232,18 +223,21 @@ describe('Grid keyboard interactions', () => {
     btn.textContent = 'Hint';
     document.body.appendChild(btn);
     try {
-      const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+      const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
       const target = inputAt(container, 1, 1)!;
       click(target);
+      const back = vi.spyOn(target, 'focus');
       act(() => btn.focus());
       expect(document.activeElement).toBe(btn);
+      // jsdom ends on `btn` even when the cell takes the focus back.
+      expect(back).not.toHaveBeenCalled();
     } finally {
       btn.remove();
     }
   });
 
   it('typing a letter writes it and advances along the current direction', () => {
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     const start = inputAt(container, 1, 1)!;
     click(start);
     typeChar(start, 'l');
@@ -252,7 +246,7 @@ describe('Grid keyboard interactions', () => {
   });
 
   it('typing past the end of the current word does not advance or crash', () => {
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     const last = inputAt(container, 1, 4)!;
     click(last);
     typeChar(last, 'z');
@@ -261,7 +255,7 @@ describe('Grid keyboard interactions', () => {
   });
 
   it('Backspace on a filled first-cell-of-a-clue clears it without moving focus', () => {
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     const target = inputAt(container, 1, 2)!;
     click(target);
     typeChar(target, 'x');
@@ -273,7 +267,7 @@ describe('Grid keyboard interactions', () => {
   });
 
   it('Backspace on a filled non-first cell clears it and steps focus back', () => {
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     const first = inputAt(container, 1, 1)!;
     const second = inputAt(container, 1, 2)!;
     const third = inputAt(container, 1, 3)!;
@@ -289,7 +283,7 @@ describe('Grid keyboard interactions', () => {
   });
 
   it('Backspace on an empty cell moves focus backward and clears that cell', () => {
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     const first = inputAt(container, 1, 1)!;
     click(first);
     typeChar(first, 'a');
@@ -301,7 +295,7 @@ describe('Grid keyboard interactions', () => {
   });
 
   it('arrow keys move focus and switch direction when perpendicular', () => {
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     // Click (1,1) — first of across-2, sets direction = across. Move via
     // ArrowRight to (1,2) so we land there with direction still 'across'
     // (clicking (1,2) directly would now set direction = 'down' because
@@ -329,27 +323,27 @@ describe('Grid keyboard interactions', () => {
   });
 
   it('ArrowRight onto a block-sandwiched cell focuses its only (down) word', () => {
-    const { container } = render(<Grid puzzle={H_SANDWICH_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={H_SANDWICH_PUZZLE} />);
     // Solve across-2 rightward, then jump the block onto the down-only cell.
     click(inputAt(container, 1, 1)!);
     fireEvent.keyDown(inputAt(container, 1, 1)!, { key: 'ArrowRight' });
     fireEvent.keyDown(inputAt(container, 1, 2)!, { key: 'ArrowRight' });
     expect(document.activeElement).toBe(inputAt(container, 1, 4));
     // Direction must flip to down so the sole available word highlights.
-    expect(wrapAt(container, 2, 4)?.dataset.inWord).toBe('true');
-    expect(defAt(container, 0, 4)?.dataset.currentClue).toBe('true');
+    expect(inWord(container, 2, 4)).toBe(true);
+    expect(currentClue(container)).toBe('down-1');
   });
 
   it('ArrowDown onto a block-sandwiched cell focuses its only (across) word', () => {
-    const { container } = render(<Grid puzzle={V_SANDWICH_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={V_SANDWICH_PUZZLE} />);
     // Solve down-1 downward, then jump the block onto the across-only cell.
     click(inputAt(container, 1, 1)!);
     fireEvent.keyDown(inputAt(container, 1, 1)!, { key: 'ArrowDown' });
     fireEvent.keyDown(inputAt(container, 2, 1)!, { key: 'ArrowDown' });
     expect(document.activeElement).toBe(inputAt(container, 4, 1));
-    expect(wrapAt(container, 4, 2)?.dataset.inWord).toBe('true');
-    expect(wrapAt(container, 4, 3)?.dataset.inWord).toBe('true');
-    expect(defAt(container, 4, 0)?.dataset.currentClue).toBe('true');
+    expect(inWord(container, 4, 2)).toBe(true);
+    expect(inWord(container, 4, 3)).toBe(true);
+    expect(currentClue(container)).toBe('across-2');
   });
 
   // Two related behaviors at multi-clue cells:
@@ -360,7 +354,7 @@ describe('Grid keyboard interactions', () => {
   // Cell (1,2) is first of down-1 AND middle of across-2 — perfect for
   // pinning both behaviors.
   it('clicking the first cell of a word focuses that word, then toggles on repeat', () => {
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     // Pre-condition: previous selection on across (across-2 starts at (1,1)).
     click(inputAt(container, 1, 1)!);
     // Now click (1,2) — first letter of down-1. Direction must SWITCH to
@@ -370,20 +364,18 @@ describe('Grid keyboard interactions', () => {
     click(target);
     // down-1 highlighted: cells (2,2) and (3,2) are in-word. across-2's
     // (1,3)/(1,4) are not.
-    expect(wrapAt(container, 2, 2)?.dataset.inWord).toBe('true');
-    expect(wrapAt(container, 3, 2)?.dataset.inWord).toBe('true');
-    expect(wrapAt(container, 1, 3)?.dataset.inWord).toBe('false');
-    expect(wrapAt(container, 1, 4)?.dataset.inWord).toBe('false');
-    expect(defAt(container, 0, 2)?.dataset.currentClue).toBe('true'); // down-1 def
-    expect(defAt(container, 1, 0)?.dataset.currentClue).toBe('false'); // across-2 def
+    expect(inWord(container, 2, 2)).toBe(true);
+    expect(inWord(container, 3, 2)).toBe(true);
+    expect(inWord(container, 1, 3)).toBe(false);
+    expect(inWord(container, 1, 4)).toBe(false);
+    expect(currentClue(container)).toBe('down-1');
     // Repeat-click toggles to the other clue passing through (1,2) — across-2.
     act(() => click(target));
-    expect(wrapAt(container, 1, 3)?.dataset.inWord).toBe('true');
-    expect(wrapAt(container, 1, 4)?.dataset.inWord).toBe('true');
-    expect(wrapAt(container, 2, 2)?.dataset.inWord).toBe('false');
-    expect(wrapAt(container, 3, 2)?.dataset.inWord).toBe('false');
-    expect(defAt(container, 1, 0)?.dataset.currentClue).toBe('true');
-    expect(defAt(container, 0, 2)?.dataset.currentClue).toBe('false');
+    expect(inWord(container, 1, 3)).toBe(true);
+    expect(inWord(container, 1, 4)).toBe(true);
+    expect(inWord(container, 2, 2)).toBe(false);
+    expect(inWord(container, 3, 2)).toBe(false);
+    expect(currentClue(container)).toBe('across-2');
   });
 
   // Pins the regression that prompted the lastClickedRef refactor: even if
@@ -393,19 +385,19 @@ describe('Grid keyboard interactions', () => {
   // it, but the click history is the load-bearing signal — `focused` can
   // still drift on platforms that yank DOM focus mid-interaction.
   it('toggles direction on second click even if focus was lost between clicks', () => {
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     click(inputAt(container, 1, 1)!);
     const target = inputAt(container, 1, 2)!;
     click(target); // direction = down (down-1 starts here)
-    expect(wrapAt(container, 2, 2)?.dataset.inWord).toBe('true');
+    expect(inWord(container, 2, 2)).toBe(true);
     // Simulate the input losing focus (e.g. user briefly tapped the
     // page chrome, soft keyboard hid + reshowed, etc.).
     act(() => target.blur());
     // Second click on the same cell should still toggle direction.
     act(() => click(target));
-    expect(wrapAt(container, 1, 3)?.dataset.inWord).toBe('true');
-    expect(wrapAt(container, 1, 4)?.dataset.inWord).toBe('true');
-    expect(wrapAt(container, 2, 2)?.dataset.inWord).toBe('false');
+    expect(inWord(container, 1, 3)).toBe(true);
+    expect(inWord(container, 1, 4)).toBe(true);
+    expect(inWord(container, 2, 2)).toBe(false);
   });
 
   // Pins the behavioral gap: keyboard navigation away from a cell and back
@@ -413,7 +405,7 @@ describe('Grid keyboard interactions', () => {
   // (starting-clue preference), not a repeat-click toggle.
   // Without the handleFocus reset: isRepeatClick=true and toggle → 'across'. ✗
   it('first click after keyboard navigation away and back focuses starting clue, not toggle', () => {
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     click(inputAt(container, 1, 2)!); // direction = down (down-1 starts here)
     // Arrow away to (2,2) then back to (1,2) — focus moves through handleFocus twice,
     // never through handleClick, so lastClickedRef must be cleared.
@@ -421,9 +413,9 @@ describe('Grid keyboard interactions', () => {
     fireEvent.keyDown(inputAt(container, 2, 2)!, { key: 'ArrowUp' });
     // direction is still 'down'. Without the fix, toggle fires and switches to 'across'.
     click(inputAt(container, 1, 2)!);
-    expect(wrapAt(container, 2, 2)?.dataset.inWord).toBe('true');
-    expect(wrapAt(container, 3, 2)?.dataset.inWord).toBe('true');
-    expect(wrapAt(container, 1, 3)?.dataset.inWord).toBe('false');
+    expect(inWord(container, 2, 2)).toBe(true);
+    expect(inWord(container, 3, 2)).toBe(true);
+    expect(inWord(container, 1, 3)).toBe(false);
   });
 
   // Android Gboard / Samsung keyboards fire `keydown` with
@@ -434,7 +426,7 @@ describe('Grid keyboard interactions', () => {
   // native InputEvent (fireEvent.input doesn't expose `inputType` or
   // `data` on the synthetic event).
   it('Android soft-keyboard input writes uppercase and advances focus', () => {
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     const start = inputAt(container, 1, 1)!;
     click(start);
     start.value = 'l';
@@ -449,7 +441,7 @@ describe('Grid keyboard interactions', () => {
   // `target.value` to just the new letter. This pins that contract — keep
   // `maxLength` off the input.
   it('Android soft-keyboard input replaces an already-filled letter cell', () => {
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     const cell = inputAt(container, 1, 1)!;
     click(cell);
     // Pre-fill: simulate the user having previously typed "A" here.
@@ -463,7 +455,7 @@ describe('Grid keyboard interactions', () => {
   });
 
   it('handleInput blanks the cell when a paste produces multi-char content', () => {
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     const cell = inputAt(container, 1, 1)!;
     click(cell);
     cell.value = 'bonjour';
@@ -472,7 +464,7 @@ describe('Grid keyboard interactions', () => {
   });
 
   it('handleInput blanks the cell when insertText data is not a single letter', () => {
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     const cell = inputAt(container, 1, 1)!;
     click(cell);
     cell.value = '12';
@@ -487,7 +479,7 @@ describe('Grid keyboard interactions', () => {
   // the cell renders 'É' while the validator compares against 'E', and the
   // first letter of every accented word stays visually wrong.
   it('keydown typing strips diacritics from the written letter', () => {
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     const start = inputAt(container, 1, 1)!;
     click(start);
     typeChar(start, 'é');
@@ -496,7 +488,7 @@ describe('Grid keyboard interactions', () => {
   });
 
   it('Android soft-keyboard input strips diacritics from the written letter', () => {
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     const start = inputAt(container, 1, 1)!;
     click(start);
     start.value = 'à';
@@ -511,27 +503,36 @@ describe('Grid keyboard interactions', () => {
   // `target.value` doesn't detect the deletion. Without reconciling against
   // the cell-values mirror, the cell empties visually but the clue banner
   // (which reads the mirror via `getEntryAt`) keeps showing the stale glyph.
-  it('mobile soft-keyboard erase on a filled cell clears the banner letter, not just the DOM input', () => {
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+  it('mobile soft-keyboard erase on a filled cell clears the letter of the clue banner too, not just the DOM input', () => {
+    const hold: { nav?: GridNavigation } = {};
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} hold={hold} />);
     const target = inputAt(container, 1, 1)!;
     click(target);
     typeChar(target, 'x');
     click(target); // typeChar advanced focus; come back to (1,1).
-    expect(target.value).toBe('X');
-    const panel = container.querySelector<HTMLElement>('[data-testid="current-clue-panel"]')!;
-    // Sanity: across-2's letter row currently reads "X···" — the typed X is in the banner.
-    expect(panel.textContent).toContain('X');
-    // Mobile flow: the browser empties the DOM input first, then dispatches
-    // `input` with `deleteContentBackward`. By the time handleInput runs,
-    // target.value is already ''.
+    expect(hold.nav!.getEntryAt(1, 1)).toBe('X');
+    // The browser empties the input first, then dispatches `input`.
     target.value = '';
     act(() => {
       target.dispatchEvent(new InputEvent('input', { inputType: 'deleteContentBackward', data: null, bubbles: true }));
     });
-    expect(target.value).toBe('');
     expect(document.activeElement).toBe(target);
-    // The clue banner must reflect the deletion — no stale 'X' in the letter row.
-    expect(panel.textContent).not.toContain('X');
+    expect(hold.nav!.getEntryAt(1, 1)).toBe('');
+    expect(stateAt(container, 1, 1)).toBe('active');
+  });
+
+  it('two letters of the on-screen keyboard in the same tick land on consecutive cells', () => {
+    const hold: { nav?: GridNavigation } = {};
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} hold={hold} />);
+    click(inputAt(container, 1, 1)!);
+    act(() => {
+      hold.nav!.enterLetter('A');
+      hold.nav!.enterLetter('B');
+    });
+    expect([1, 2, 3].map((col) => inputAt(container, 1, col)!.value)).toEqual(['A', 'B', '']);
+    act(() => hold.nav!.eraseLetter());
+    expect([1, 2, 3].map((col) => inputAt(container, 1, col)!.value)).toEqual(['A', '', '']);
+    expect(document.activeElement).toBe(inputAt(container, 1, 2));
   });
 });
 
@@ -546,7 +547,7 @@ describe('Grid keyboard interactions', () => {
 // wrap at the ends of the list; Shift reverses the direction of travel.
 describe('Grid keyboard interactions — Tab / Enter clue cycling', () => {
   it('Tab from a focused cell moves focus to the first cell of the next word', () => {
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     // Click (1,1) — first of across-2. orderedClues index = 1.
     const start = inputAt(container, 1, 1)!;
     click(start);
@@ -554,15 +555,15 @@ describe('Grid keyboard interactions — Tab / Enter clue cycling', () => {
     // Next clue in order is down-1, starting at (1,2). Direction must
     // flip to 'down' so the new word's cells highlight.
     expect(document.activeElement).toBe(inputAt(container, 1, 2));
-    expect(wrapAt(container, 2, 2)?.dataset.inWord).toBe('true');
-    expect(wrapAt(container, 3, 2)?.dataset.inWord).toBe('true');
+    expect(inWord(container, 2, 2)).toBe(true);
+    expect(inWord(container, 3, 2)).toBe(true);
     // across-2's perpendicular cells must NOT remain highlighted.
-    expect(wrapAt(container, 1, 3)?.dataset.inWord).toBe('false');
-    expect(wrapAt(container, 1, 4)?.dataset.inWord).toBe('false');
+    expect(inWord(container, 1, 3)).toBe(false);
+    expect(inWord(container, 1, 4)).toBe(false);
   });
 
   it('Tab from the last word wraps to the first word', () => {
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     // Click (1,2) — first cell of down-1 (the last clue in orderedClues).
     // Repeat-click logic doesn't apply on the first click; the
     // starting-clue preference picks down-1 → direction='down'.
@@ -574,19 +575,19 @@ describe('Grid keyboard interactions — Tab / Enter clue cycling', () => {
   });
 
   it('Shift+Tab from the first word wraps to the last word', () => {
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     // Click (0,1) — across-1. Shift+Tab walks to down-1's start (1,2).
     const start = inputAt(container, 0, 1)!;
     click(start);
     fireEvent.keyDown(start, { key: 'Tab', shiftKey: true });
     expect(document.activeElement).toBe(inputAt(container, 1, 2));
     // Direction must be 'down' — verify via the down-1 in-word stripe.
-    expect(wrapAt(container, 2, 2)?.dataset.inWord).toBe('true');
-    expect(wrapAt(container, 3, 2)?.dataset.inWord).toBe('true');
+    expect(inWord(container, 2, 2)).toBe(true);
+    expect(inWord(container, 3, 2)).toBe(true);
   });
 
   it('Enter behaves identically to Tab (advances to the next word)', () => {
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     const start = inputAt(container, 1, 1)!;
     click(start);
     fireEvent.keyDown(start, { key: 'Enter' });
@@ -594,7 +595,7 @@ describe('Grid keyboard interactions — Tab / Enter clue cycling', () => {
   });
 
   it('Shift+Enter walks backward like Shift+Tab', () => {
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     // Click (1,1) [across-2, idx 1]. Shift+Enter steps back to across-1 [idx 0].
     const start = inputAt(container, 1, 1)!;
     click(start);
@@ -603,7 +604,7 @@ describe('Grid keyboard interactions — Tab / Enter clue cycling', () => {
   });
 
   it('Tab when no cell is focused picks the first word\'s first cell', () => {
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     // No click — `focused` is still null. Fire Tab on any cell input;
     // the React onKeyDown handler runs regardless of whether the input
     // is the document's activeElement, and the no-focus branch must
@@ -613,25 +614,25 @@ describe('Grid keyboard interactions — Tab / Enter clue cycling', () => {
   });
 
   it('direction flips when Tab moves between an across-word and a down-word', () => {
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     // Start at across-1 (idx 0, across). Tab → across-2 (idx 1, still across).
     click(inputAt(container, 0, 1)!);
     fireEvent.keyDown(inputAt(container, 0, 1)!, { key: 'Tab' });
     expect(document.activeElement).toBe(inputAt(container, 1, 1));
     // across-2's stripe should be highlighted (cells (1,2)..(1,4) in word).
-    expect(wrapAt(container, 1, 2)?.dataset.inWord).toBe('true');
-    expect(wrapAt(container, 1, 4)?.dataset.inWord).toBe('true');
+    expect(inWord(container, 1, 2)).toBe(true);
+    expect(inWord(container, 1, 4)).toBe(true);
     // Tab again → down-1 (idx 2). Direction must flip to 'down'.
     fireEvent.keyDown(inputAt(container, 1, 1)!, { key: 'Tab' });
     expect(document.activeElement).toBe(inputAt(container, 1, 2));
-    expect(wrapAt(container, 2, 2)?.dataset.inWord).toBe('true');
-    expect(wrapAt(container, 3, 2)?.dataset.inWord).toBe('true');
+    expect(inWord(container, 2, 2)).toBe(true);
+    expect(inWord(container, 3, 2)).toBe(true);
     // The across-2 cells perpendicular to (1,2) must not stay lit.
-    expect(wrapAt(container, 1, 3)?.dataset.inWord).toBe('false');
+    expect(inWord(container, 1, 3)).toBe(false);
   });
 
   it('Tab calls preventDefault so the browser does not move focus out of the grid', () => {
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     const start = inputAt(container, 1, 1)!;
     click(start);
     // fireEvent.keyDown returns false when any handler called preventDefault.
@@ -674,7 +675,7 @@ describe('Grid keyboard interactions — Tab / Enter clue cycling', () => {
         { kind: 'letter', position: { row: 2, col: 3 }, entry: '' },
       ],
     };
-    const { container } = render(<Grid puzzle={SPATIAL} />);
+    const { container } = render(<GridBoard puzzle={SPATIAL} />);
     // Click the first cell of across-A → (0,1).
     const startA = inputAt(container, 0, 1)!;
     click(startA);
@@ -700,7 +701,7 @@ describe('Grid keyboard interactions — Tab / Enter clue cycling', () => {
 describe('Grid keyboard interactions — onCellChange callback', () => {
   it('fires (row, col, "L") when desktop letter typing writes a cell', () => {
     const onCellChange = vi.fn();
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} onCellChange={onCellChange} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} onCellChange={onCellChange} />);
     const start = inputAt(container, 1, 1)!;
     click(start);
     typeChar(start, 'l');
@@ -710,7 +711,7 @@ describe('Grid keyboard interactions — onCellChange callback', () => {
 
   it('fires (row, col, null) when Backspace clears a filled cell', () => {
     const onCellChange = vi.fn();
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} onCellChange={onCellChange} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} onCellChange={onCellChange} />);
     const target = inputAt(container, 1, 2)!;
     click(target);
     typeChar(target, 'x');           // (1,2,'X')
@@ -723,7 +724,7 @@ describe('Grid keyboard interactions — onCellChange callback', () => {
 
   it('fires (prevRow, prevCol, null) when Backspace on an empty cell clears the previous cell', () => {
     const onCellChange = vi.fn();
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} onCellChange={onCellChange} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} onCellChange={onCellChange} />);
     const first = inputAt(container, 1, 1)!;
     click(first);
     typeChar(first, 'a');            // (1,1,'A'), focus advances to (1,2)
@@ -736,7 +737,7 @@ describe('Grid keyboard interactions — onCellChange callback', () => {
 
   it('fires (row, col, "L") on Android InputEvent insertText', () => {
     const onCellChange = vi.fn();
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} onCellChange={onCellChange} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} onCellChange={onCellChange} />);
     const start = inputAt(container, 1, 1)!;
     click(start);
     start.value = 'l';
@@ -746,7 +747,7 @@ describe('Grid keyboard interactions — onCellChange callback', () => {
 
   it('does not fire when typing the same letter that is already in the cell', () => {
     const onCellChange = vi.fn();
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} onCellChange={onCellChange} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} onCellChange={onCellChange} />);
     const start = inputAt(container, 1, 1)!;
     click(start);
     typeChar(start, 'l');            // (1,1,'L')
@@ -758,7 +759,7 @@ describe('Grid keyboard interactions — onCellChange callback', () => {
 
   it('does not fire on Android insertText when typing the same letter already in the cell', () => {
     const onCellChange = vi.fn();
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} onCellChange={onCellChange} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} onCellChange={onCellChange} />);
     const start = inputAt(container, 1, 1)!;
     click(start);
     start.value = 'l';
@@ -773,7 +774,7 @@ describe('Grid keyboard interactions — onCellChange callback', () => {
 
   it('does not fire when Backspace on an already-empty first cell has nowhere to walk back', () => {
     const onCellChange = vi.fn();
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} onCellChange={onCellChange} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} onCellChange={onCellChange} />);
     const first = inputAt(container, 1, 1)!;
     click(first);
     fireEvent.keyDown(first, { key: 'Backspace' });
@@ -790,7 +791,7 @@ describe('Grid keyboard interactions — onCellChange callback', () => {
     // the keydown path too — otherwise auto-validation only fires on
     // Android soft-keyboards.
     const onCellFilled = vi.fn();
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} onCellFilled={onCellFilled} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} onCellFilled={onCellFilled} />);
     const start = inputAt(container, 1, 1)!;
     click(start);
     typeChar(start, 'l');
@@ -800,7 +801,7 @@ describe('Grid keyboard interactions — onCellChange callback', () => {
 
   it('fires (row, col, null) when defensive paste-blanking clears the cell', () => {
     const onCellChange = vi.fn();
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} onCellChange={onCellChange} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} onCellChange={onCellChange} />);
     const cell = inputAt(container, 1, 1)!;
     click(cell);
     cell.value = 'bonjour';
@@ -816,7 +817,7 @@ describe('scheduleVisibleScroll', () => {
 
   it('debounces: only the last cell in a rapid focus burst triggers scrollBy', () => {
     const scrollBy = vi.spyOn(window, 'scrollBy');
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     const cell1 = inputAt(container, 1, 1)!;
     const cell2 = inputAt(container, 1, 2)!;
     // Two focus events before the 250 ms window elapses — first timer is
@@ -829,7 +830,7 @@ describe('scheduleVisibleScroll', () => {
 
   it('does not call scrollBy after the component unmounts within the debounce window', () => {
     const scrollBy = vi.spyOn(window, 'scrollBy');
-    const { container, unmount } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container, unmount } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     act(() => { inputAt(container, 1, 1)!.focus(); });
     // Unmount clears the pending timeout via the useEffect cleanup.
     act(() => { unmount(); });
@@ -839,7 +840,7 @@ describe('scheduleVisibleScroll', () => {
 
   it('does not call scrollBy when the focused cell is already in the visible region', () => {
     const scrollBy = vi.spyOn(window, 'scrollBy');
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     const cell = inputAt(container, 1, 1)!;
     // jsdom: window.visualViewport is undefined → vvTop=0, vvHeight=innerHeight.
     // SCROLL_TOP_MARGIN_PX=64, SCROLL_BOTTOM_MARGIN_PX=24.
@@ -857,7 +858,7 @@ describe('scheduleVisibleScroll', () => {
     // steady state in solo mode and in multiplayer when the user has
     // not pinched), the keyboard-avoidance scroll fires unchanged.
     const scrollBy = vi.spyOn(window, 'scrollBy');
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     const cell = inputAt(container, 3, 4)!;
     vi.spyOn(cell, 'getBoundingClientRect').mockReturnValue({
       top: window.innerHeight + 50,
@@ -1200,33 +1201,33 @@ describe('Grid pan/zoom does not touch focus', () => {
 
 describe('Grid keyboard interactions — space-bar direction toggle', () => {
   it('desktop space keydown at an intersection toggles direction', () => {
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     // (1,2) is an intersection; click selects down-1 via the starting-clue preference.
     const target = inputAt(container, 1, 2)!;
     click(target);
-    expect(wrapAt(container, 2, 2)?.dataset.inWord).toBe('true');
+    expect(inWord(container, 2, 2)).toBe(true);
     fireEvent.keyDown(target, { key: ' ' });
     // After the toggle, across-2 is the active word — (1,3)/(1,4) light up.
-    expect(wrapAt(container, 1, 3)?.dataset.inWord).toBe('true');
-    expect(wrapAt(container, 1, 4)?.dataset.inWord).toBe('true');
-    expect(wrapAt(container, 2, 2)?.dataset.inWord).toBe('false');
-    expect(wrapAt(container, 3, 2)?.dataset.inWord).toBe('false');
+    expect(inWord(container, 1, 3)).toBe(true);
+    expect(inWord(container, 1, 4)).toBe(true);
+    expect(inWord(container, 2, 2)).toBe(false);
+    expect(inWord(container, 3, 2)).toBe(false);
   });
 
   it('mobile soft-keyboard space input at an intersection toggles direction', () => {
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     const target = inputAt(container, 1, 2)!;
     click(target);
-    expect(wrapAt(container, 2, 2)?.dataset.inWord).toBe('true');
+    expect(inWord(container, 2, 2)).toBe(true);
     // Mobile: browser stuffs ' ' into target.value; input event carries data === ' '.
     target.value = ' ';
     act(() => {
       target.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: ' ', bubbles: true }));
     });
     // Direction toggled to across; (1,3)/(1,4) now in-word.
-    expect(wrapAt(container, 1, 3)?.dataset.inWord).toBe('true');
-    expect(wrapAt(container, 1, 4)?.dataset.inWord).toBe('true');
-    expect(wrapAt(container, 2, 2)?.dataset.inWord).toBe('false');
+    expect(inWord(container, 1, 3)).toBe(true);
+    expect(inWord(container, 1, 4)).toBe(true);
+    expect(inWord(container, 2, 2)).toBe(false);
     // The space must NOT land in the cell — it's a navigation key, not a letter.
     expect(target.value).toBe('');
     // Focus stays on the same cell — direction toggle never moves the caret.
@@ -1235,7 +1236,7 @@ describe('Grid keyboard interactions — space-bar direction toggle', () => {
 
   it('mobile soft-keyboard space input on a single-clue cell is a no-op', () => {
     // (0,1) is on a single clue — toggling direction would strand the user; handler bails.
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     const target = inputAt(container, 0, 1)!;
     click(target);
     target.value = ' ';
@@ -1249,7 +1250,7 @@ describe('Grid keyboard interactions — space-bar direction toggle', () => {
 
   it('mobile soft-keyboard space on a filled cell does not erase the letter', () => {
     // Space-detection runs before the non-letter blanking branch — typed letter survives.
-    const { container } = render(<Grid puzzle={TEST_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={TEST_PUZZLE} />);
     const target = inputAt(container, 1, 2)!;
     click(target);
     // Type a letter, then come back to the same cell.
@@ -1270,7 +1271,7 @@ describe('Grid keyboard interactions — validated cells preserve focus', () => 
   it('tapping a validated cell does not move focus off the previously focused mutable cell', () => {
     const validated = new Set<string>(['1,3']);
     const { container } = render(
-      <Grid puzzle={TEST_PUZZLE} validatedPositions={validated} />,
+      <GridBoard puzzle={TEST_PUZZLE} validatedPositions={validated} />,
     );
     const editable = inputAt(container, 1, 1)!;
     click(editable);
@@ -1289,18 +1290,18 @@ describe('Grid keyboard interactions — validated cells preserve focus', () => 
   it('tapping a validated cell does not change the active word', () => {
     const validated = new Set<string>(['1,2']);
     const { container } = render(
-      <Grid puzzle={TEST_PUZZLE} validatedPositions={validated} />,
+      <GridBoard puzzle={TEST_PUZZLE} validatedPositions={validated} />,
     );
     // Focus across-2 via (1,1).
     click(inputAt(container, 1, 1)!);
-    expect(wrapAt(container, 1, 4)?.dataset.inWord).toBe('true');
+    expect(inWord(container, 1, 4)).toBe(true);
     // Tap the validated cell at (1,2) — would otherwise switch to down-1.
     const lockedWrapper = wrapAt(container, 1, 2)!;
     fireEvent.mouseDown(lockedWrapper);
     fireEvent.click(lockedWrapper);
     // across-2 still active — (1,4) still in-word, (2,2) not.
-    expect(wrapAt(container, 1, 4)?.dataset.inWord).toBe('true');
-    expect(wrapAt(container, 2, 2)?.dataset.inWord).toBe('false');
+    expect(inWord(container, 1, 4)).toBe(true);
+    expect(inWord(container, 2, 2)).toBe(false);
   });
 });
 
@@ -1317,7 +1318,7 @@ describe('Grid smart-focus on click', () => {
     // 'across'. Then click (1,3) — which is also the first letter of
     // down-A. Smart-focus must keep direction 'across' because
     // across-B's prefix is fully filled at (1,3).
-    const { container } = render(<Grid puzzle={SMART_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={SMART_PUZZLE} />);
     const start = inputAt(container, 1, 1)!;
     click(start);
     typeChar(start, 'h');
@@ -1328,11 +1329,10 @@ describe('Grid smart-focus on click', () => {
     click(c13);
     // across-B remains current → cells (1,4) along the row are in-word,
     // and down-A's cells (2,3)/(3,3) are NOT in-word.
-    expect(wrapAt(container, 1, 4)?.dataset.inWord).toBe('true');
-    expect(wrapAt(container, 2, 3)?.dataset.inWord).toBe('false');
-    expect(wrapAt(container, 3, 3)?.dataset.inWord).toBe('false');
-    expect(defAt(container, 1, 0)?.dataset.currentClue).toBe('true');  // across-B
-    expect(defAt(container, 0, 3)?.dataset.currentClue).toBe('false'); // down-A
+    expect(inWord(container, 1, 4)).toBe(true);
+    expect(inWord(container, 2, 3)).toBe(false);
+    expect(inWord(container, 3, 3)).toBe(false);
+    expect(currentClue(container)).toBe('across-B');
   });
 
   it('with unfilled prefix, still routes to the perpendicular real-start (regression guard)', () => {
@@ -1341,30 +1341,28 @@ describe('Grid smart-focus on click', () => {
     // unfilled → prefixFilled returns false. down-A is the first cell
     // of its word (idx 0 → vacuously filled) → only down-A is a
     // smart-start candidate → switch direction to down.
-    const { container } = render(<Grid puzzle={SMART_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={SMART_PUZZLE} />);
     click(inputAt(container, 1, 1)!);  // direction = 'across'
     click(inputAt(container, 1, 3)!);
-    expect(wrapAt(container, 2, 3)?.dataset.inWord).toBe('true');  // down-A
-    expect(wrapAt(container, 3, 3)?.dataset.inWord).toBe('true');
-    expect(wrapAt(container, 1, 4)?.dataset.inWord).toBe('false'); // not across-B
-    expect(defAt(container, 0, 3)?.dataset.currentClue).toBe('true');  // down-A def
-    expect(defAt(container, 1, 0)?.dataset.currentClue).toBe('false'); // across-B def
+    expect(inWord(container, 2, 3)).toBe(true);  // down-A
+    expect(inWord(container, 3, 3)).toBe(true);
+    expect(inWord(container, 1, 4)).toBe(false); // not across-B
+    expect(currentClue(container)).toBe('down-A');
   });
 
   it('partial prefix does not trigger smart-start', () => {
     // Fill only (1,1), leave (1,2) empty. across-B prefix at (1,3) has
     // a gap → smart-start fails. down-A vacuously smart-start → wins.
-    const { container } = render(<Grid puzzle={SMART_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={SMART_PUZZLE} />);
     const c11 = inputAt(container, 1, 1)!;
     click(c11);
     typeChar(c11, 'h');
     // Auto-advance landed focus on (1,2); click (1,3) directly without
     // typing into (1,2).
     click(inputAt(container, 1, 3)!);
-    expect(wrapAt(container, 2, 3)?.dataset.inWord).toBe('true');  // down-A wins
-    expect(wrapAt(container, 1, 4)?.dataset.inWord).toBe('false');
-    expect(defAt(container, 0, 3)?.dataset.currentClue).toBe('true');
-    expect(defAt(container, 1, 0)?.dataset.currentClue).toBe('false'); // across-B def not current
+    expect(inWord(container, 2, 3)).toBe(true);  // down-A wins
+    expect(inWord(container, 1, 4)).toBe(false);
+    expect(currentClue(container)).toBe('down-A');
   });
 
   it('filled-prefix smart-start outranks a perpendicular real-start, even when current direction matches the real-start', () => {
@@ -1375,23 +1373,22 @@ describe('Grid smart-focus on click', () => {
     // starts — only clues with at least one filled prefix cell are.
     // So across-B's non-vacuous smart-start outranks down-A's real-
     // start regardless of current direction.
-    const { container } = render(<Grid puzzle={SMART_PUZZLE} />);
+    const { container } = render(<GridBoard puzzle={SMART_PUZZLE} />);
     click(inputAt(container, 1, 1)!);
     typeChar(inputAt(container, 1, 1)!, 'h');
     typeChar(inputAt(container, 1, 2)!, 'e');
     // Move direction to 'down' via a down-only cell (cell (2,3) — row
     // 2 has no across clue, so only down-A passes through).
     click(inputAt(container, 2, 3)!);
-    expect(wrapAt(container, 1, 3)?.dataset.inWord).toBe('true');  // sanity: down-A active
+    expect(inWord(container, 1, 3)).toBe(true);  // sanity: down-A active
     // Now click (1,3). across-B has filled prefix (smart-start);
     // down-A has only a real-start (vacuous, no longer a smart-start).
     // across-B wins — current direction is overridden.
     click(inputAt(container, 1, 3)!);
-    expect(wrapAt(container, 1, 4)?.dataset.inWord).toBe('true');  // across-B
-    expect(wrapAt(container, 2, 3)?.dataset.inWord).toBe('false'); // not down-A
-    expect(wrapAt(container, 3, 3)?.dataset.inWord).toBe('false');
-    expect(defAt(container, 1, 0)?.dataset.currentClue).toBe('true');  // across-B def
-    expect(defAt(container, 0, 3)?.dataset.currentClue).toBe('false'); // down-A def
+    expect(inWord(container, 1, 4)).toBe(true);  // across-B
+    expect(inWord(container, 2, 3)).toBe(false); // not down-A
+    expect(inWord(container, 3, 3)).toBe(false);
+    expect(currentClue(container)).toBe('across-B');
   });
 });
 
@@ -1492,38 +1489,6 @@ describe('Grid mounts MobileKeyboard on touch-primary', () => {
       pressKeyboardKey(getByLabelText('Lettre A'));
       expect(inputAt(container, 1, 1)!.value).toBe('A');
       expect(document.activeElement).toBe(inputAt(container, 1, 2));
-    } finally {
-      window.matchMedia = original;
-    }
-  });
-
-  it('two keyboard letter taps in the same tick each land on consecutive cells', () => {
-    const original = window.matchMedia;
-    setTouchPrimary(true);
-    try {
-      const { container, getByLabelText } = render(<Grid puzzle={TEST_PUZZLE} />);
-      click(inputAt(container, 1, 1)!);
-      act(() => {
-        pressKeyboardKey(getByLabelText('Lettre A'));
-        pressKeyboardKey(getByLabelText('Lettre B'));
-      });
-      expect(inputAt(container, 1, 1)!.value).toBe('A');
-      expect(inputAt(container, 1, 2)!.value).toBe('B');
-      expect(document.activeElement).toBe(inputAt(container, 1, 3));
-    } finally {
-      window.matchMedia = original;
-    }
-  });
-
-  it('tapping backspace clears the previous letter and moves focus back', () => {
-    const original = window.matchMedia;
-    setTouchPrimary(true);
-    try {
-      const { container, getByLabelText } = render(<Grid puzzle={TEST_PUZZLE} />);
-      click(inputAt(container, 1, 1)!);
-      pressKeyboardKey(getByLabelText('Lettre A'));
-      pressKeyboardKey(getByLabelText('Effacer'));
-      expect(inputAt(container, 1, 1)!.value).toBe('');
     } finally {
       window.matchMedia = original;
     }
