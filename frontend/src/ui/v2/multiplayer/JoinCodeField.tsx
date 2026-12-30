@@ -2,6 +2,7 @@ import { useState, type ClipboardEvent, type KeyboardEvent, type Ref, type Synth
 import { css } from 'styled-system/css';
 import { LOBBY_CODE_LENGTH, normaliseLobbyCode, readPastedLobbyCode } from '@/domain/game/lobbyCode';
 import { t } from '@/ui/i18n';
+import { PlainField } from '@/ui/page/PlainField';
 
 const field = css({ position: 'relative', display: 'flex', gap: '8px', height: '58px', margin: '18px 0 16px' });
 const box = css({
@@ -102,10 +103,9 @@ export function JoinCodeField({ value, onChange, onProblem, errorId, hintId, inp
           {value[i] ?? (i === active ? <span className={caret} /> : null)}
         </span>
       ))}
-      <input
+      <PlainField
         ref={inputRef}
         className={input}
-        type="text"
         value={value}
         onChange={(e) => onInput(e.target.value)}
         onPaste={onPaste}
@@ -116,13 +116,10 @@ export function JoinCodeField({ value, onChange, onProblem, errorId, hintId, inp
         aria-label={t('join.field')}
         aria-describedby={errorId != null ? `${errorId} ${hintId}` : hintId}
         aria-invalid={errorId != null || undefined}
-        autoComplete="off"
         autoCapitalize="characters"
         autoCorrect="off"
         spellCheck={false}
         enterKeyHint="go"
-        data-1p-ignore="true"
-        data-lpignore="true"
       />
     </div>
   );

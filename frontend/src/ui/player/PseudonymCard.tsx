@@ -4,6 +4,7 @@ import { css, cx } from 'styled-system/css';
 import { InvalidDisplayNameError } from '@/application/auth';
 import { t } from '@/ui/i18n';
 import { button, errorText, field, fieldLabel, pastWords, primary, quiet, roundButton, rowPastWords } from '@/ui/page/pageStyles';
+import { PlainField } from '@/ui/page/PlainField';
 import { focusable } from '@/ui/home/homeStyles';
 import { PlayerName, type PlayerNameProps } from './PlayerCard';
 import { plainCard } from './SettingsRow';
@@ -71,7 +72,7 @@ export function PseudonymCard({ displayName, subscriber, waited, level, onSave }
   return (
     <form className={cx(plainCard, form, pastWords)} onSubmit={(event) => void save(event)} onKeyDown={(event) => { if (event.key === 'Escape') close(); }}>
       <label className={fieldLabel} htmlFor="pseudonym">{t('v2.compte.aria.pseudonym')}</label>
-      <input ref={input} id="pseudonym" className={field} value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={40} autoComplete="off" disabled={saving} aria-invalid={error !== null || undefined} aria-describedby={error ? 'pseudonym-error' : undefined} />
+      <PlainField ref={input} id="pseudonym" className={field} value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={40} disabled={saving} aria-invalid={error !== null || undefined} aria-describedby={error ? 'pseudonym-error' : undefined} />
       {error ? <p id="pseudonym-error" role="alert" className={errorText}>{error}</p> : null}
       <div className={cx(actions, rowPastWords)}>
         <button type="submit" className={cx(button, primary)} disabled={saving || draft.trim().length === 0}>{t('common.save')}</button>

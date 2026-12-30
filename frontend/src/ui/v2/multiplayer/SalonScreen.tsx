@@ -7,6 +7,7 @@ import { focusable, sinks } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
 import { useCanNativeShare, type ShareInviteResult } from '@/ui/lib/shareInvite';
 import { button, errorText, field, pastWords, primary } from '@/ui/page/pageStyles';
+import { PlainField } from '@/ui/page/PlainField';
 import { PlayerFace } from '@/ui/page/PlayerFace';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { cardTitle, plainCard } from '@/ui/player/SettingsRow';
@@ -142,7 +143,7 @@ export function SalonScreen({
   ) : null;
 
   const rename = editing ? (
-    <input
+    <PlainField
       className={field}
       aria-label={t('v2.multiplayer.salon.aria.pseudonymField')}
       value={draft}
