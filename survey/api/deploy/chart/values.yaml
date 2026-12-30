@@ -129,7 +129,7 @@ calibration:
   seedEnabled: false
   sourceBatch: "gold_v1"
   tier: "mid"
-# JetStream durable consumer bootstrap (pre-install/pre-upgrade Job).
+# Bootstrap of the user-role-changed JetStream durable (pre-install/pre-upgrade Job).
 consumerBootstrap:
   enabled: true
 # Post-upgrade re-materialize Job for GoldWindowPolicy changes (ADR-0056).

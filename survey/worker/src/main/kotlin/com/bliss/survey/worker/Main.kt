@@ -184,15 +184,13 @@ private fun runForgetHandledReports(): Int {
     return 0
 }
 
-// Idempotent; pre-install Job only. See UserDeletedConsumerConfig.bootstrap().
+// Idempotent; pre-install Job only. survey-api creates the user-deleted durable itself (ADR-0049).
 private fun runBootstrapConsumer(): Int =
     withNatsConnection { conn ->
-        UserDeletedConsumerConfig.bootstrap(conn)
         UserRoleChangedConsumerConfig.bootstrap(conn)
         log.info(
-            "event=consumer_bootstrap_done stream={} durables={},{}",
-            UserDeletedConsumerConfig.STREAM_NAME,
-            UserDeletedConsumerConfig.DURABLE_NAME,
+            "event=consumer_bootstrap_done stream={} durable={}",
+            UserRoleChangedConsumerConfig.STREAM_NAME,
             UserRoleChangedConsumerConfig.DURABLE_NAME,
         )
         0

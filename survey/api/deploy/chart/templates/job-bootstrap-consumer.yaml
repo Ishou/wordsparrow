@@ -1,5 +1,5 @@
 {{- if .Values.consumerBootstrap.enabled }}
-{{/* Pre-upgrade: creates the durable before the api Deployment binds to it. */}}
+{{/* Pre-upgrade: creates the user-role-changed durable before the api binds to it; the api creates the user-deleted one (ADR-0049). */}}
 apiVersion: batch/v1
 kind: Job
 metadata:
