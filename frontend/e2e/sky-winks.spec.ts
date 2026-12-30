@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { answerWith, GUEST } from './lib/api';
-import { boxOf, PHONE, settled } from './lib/play';
+import { boxOf, inHand, PHONE, settled } from './lib/play';
 
 test.use(PHONE);
 
@@ -89,6 +89,9 @@ test.describe('with a mouse', () => {
 
   test('a move that ends over the sun is not a touch', async ({ page }) => {
     await open(page, '/play', 'apresMidi');
+    // The sun of the page that waits for the grid gives way to another one.
+    await expect(inHand(page)).toBeVisible();
+    await settled(page);
     const { x, y, width } = await boxOf(page.locator('[data-sky-body]:visible'));
     const middle = [x + width / 2, y + width / 2] as const;
     await page.mouse.move(middle[0] - 200, middle[1]);
