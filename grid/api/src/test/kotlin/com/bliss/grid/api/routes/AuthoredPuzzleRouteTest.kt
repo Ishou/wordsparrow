@@ -17,6 +17,7 @@ import com.bliss.grid.application.puzzle.FindPuzzleUseCase
 import com.bliss.grid.application.puzzle.GeneratePuzzleUseCase
 import com.bliss.grid.application.puzzle.GenerationSlots
 import com.bliss.grid.application.puzzle.LoadOrGeneratePuzzleUseCase
+import com.bliss.grid.application.puzzle.ReadCustomSolutionUseCase
 import com.bliss.grid.application.puzzle.ResolveWordUseCase
 import com.bliss.grid.application.puzzle.RevealCellHintUseCase
 import com.bliss.grid.application.puzzle.ValidatePuzzleUseCase
@@ -136,6 +137,7 @@ class AuthoredPuzzleRouteTest {
                 customPuzzles(
                     CreateCustomPuzzleUseCase(generator, custom, coordinator, UUID::randomUUID),
                     CheckCustomWordUseCase(custom, validateWord),
+                    ReadCustomSolutionUseCase(custom, puzzles),
                     custom,
                     verifier,
                 )
@@ -223,6 +225,7 @@ class AuthoredPuzzleRouteTest {
                     postJson("check-word", """{"cells":[$CELLS]}"""),
                     postJson("validate-word", """{"cells":[$CELLS]}"""),
                     postJson("resolve-word", """{"clueText":"métal"}"""),
+                    client.get("/v1/puzzles/custom/$id/solution") { cookie("__Secure-ws_session", "c") },
                 )
 
             assertThat(refused.map { it.status }.toSet()).isEqualTo(setOf(HttpStatusCode.NotFound))

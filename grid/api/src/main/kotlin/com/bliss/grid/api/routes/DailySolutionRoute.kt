@@ -59,7 +59,7 @@ fun Route.dailySolution(readDailySolution: ReadDailySolutionUseCase) {
     }
 }
 
-private fun lettersOf(grid: Grid): List<RevealedCellDto> =
+internal fun lettersOf(grid: Grid): List<RevealedCellDto> =
     grid.cells
         .mapNotNull { (position, cell) ->
             (cell as? LetterCell)?.let { RevealedCellDto(position.row.value, position.column.value, it.letter.toString()) }

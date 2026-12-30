@@ -3,6 +3,7 @@ package com.bliss.grid.api.routes
 import com.bliss.grid.api.auth.CAPABILITY_REQUIRED_TYPE
 import com.bliss.grid.api.dto.CreateCustomPuzzleRequest
 import com.bliss.grid.api.dto.CustomPuzzleSettingsDto
+import com.bliss.grid.api.dto.CustomPuzzleSolutionDto
 import com.bliss.grid.api.dto.CustomPuzzleSummaryDto
 import com.bliss.grid.api.dto.ListCustomPuzzlesResponseDto
 import com.bliss.grid.api.dto.ValidateWordRequest
@@ -16,6 +17,7 @@ import com.bliss.grid.application.puzzle.CreateCustomPuzzleUseCase
 import com.bliss.grid.application.puzzle.CustomPuzzleRepository
 import com.bliss.grid.application.puzzle.FilledCellInput
 import com.bliss.grid.application.puzzle.GenerationSlots
+import com.bliss.grid.application.puzzle.ReadCustomSolutionUseCase
 import com.bliss.grid.application.puzzle.ValidateWordOutcome
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -42,6 +44,7 @@ private const val GENERATION_IN_PROGRESS_TYPE: String = "https://bliss.example/e
 fun Route.customPuzzles(
     createCustomPuzzle: CreateCustomPuzzleUseCase,
     checkCustomWord: CheckCustomWordUseCase,
+    readCustomSolution: ReadCustomSolutionUseCase,
     customPuzzles: CustomPuzzleRepository,
     cookieVerifier: CookieVerifier,
     mapper: GridToPuzzleMapper = GridToPuzzleMapper(),
@@ -110,6 +113,18 @@ fun Route.customPuzzles(
                 },
             ),
         )
+    }
+
+    get("/v1/puzzles/custom/{puzzleId}/solution") {
+        call.response.header(HttpHeaders.CacheControl, "private, no-store")
+        val caller = call.requireSession(cookieVerifier) ?: return@get
+        val puzzleId = call.puzzleIdOrProblem() ?: return@get
+        val stored = withContext(Dispatchers.IO) { readCustomSolution.execute(puzzleId, caller.userId) }
+        if (stored == null) {
+            call.respondPuzzleNotFound()
+        } else {
+            call.respond(CustomPuzzleSolutionDto(puzzleId.toString(), lettersOf(stored.grid)))
+        }
     }
 
     post("/v1/puzzles/{puzzleId}/check-word") {
