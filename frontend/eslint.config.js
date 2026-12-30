@@ -173,7 +173,7 @@ export default tseslint.config(
   },
   // Deferred bilingual legal prose: exempt from the French-copy guard only — Error.message guard still applies.
   {
-    files: ['src/ui/components/PrivacyNotice.tsx', 'src/ui/texts/ConditionsAbonnementScreen.tsx'],
+    files: ['src/ui/texts/ConditionsAbonnementScreen.tsx'],
     rules: {
       'no-restricted-syntax': [
         'error',
