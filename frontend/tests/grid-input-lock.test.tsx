@@ -164,14 +164,12 @@ describe('grid input lock — race on the last letter', () => {
   });
 });
 
-// Mirrors PlayScreen's requestHint/requestVerify, both gated on validation.pending.
+// Mirrors PlayScreen's requestVerify, gated on validation.pending.
 function AssistHarness({
   solver,
-  onHintRequest,
   onVerifyRequest,
 }: {
   solver: PuzzleSolver;
-  onHintRequest: () => void;
   onVerifyRequest: () => void;
 }) {
   const validation = usePuzzleValidation(PUZZLE, solver);
@@ -179,26 +177,23 @@ function AssistHarness({
     onCellChange: () => validation.onGridChanged(),
     isInputLocked: () => validation.pending,
   });
-  const requestHint = () => { if (!validation.pending) onHintRequest(); };
   const requestVerify = () => { if (!validation.pending) onVerifyRequest(); };
   return (
     <div>
       {renderCells(nav, validation.validated)}
-      <button data-testid="hint-btn" type="button" onClick={requestHint}>hint</button>
       <button data-testid="verify-btn" type="button" onClick={requestVerify}>verify</button>
     </div>
   );
 }
 
-describe('assist-request gating — hint/verify skip while a whole-grid verdict is pending', () => {
+describe('assist-request gating — verify skips while a whole-grid verdict is pending', () => {
   afterEach(() => { vi.restoreAllMocks(); });
 
-  it('drops hint and verify requests fired during the in-flight validation window', async () => {
+  it('drops a verify request fired during the in-flight validation window', async () => {
     const { solver } = makeDeferredSolver();
-    const onHintRequest = vi.fn();
     const onVerifyRequest = vi.fn();
     const { container } = render(
-      <AssistHarness solver={solver} onHintRequest={onHintRequest} onVerifyRequest={onVerifyRequest} />,
+      <AssistHarness solver={solver} onVerifyRequest={onVerifyRequest} />,
     );
     const c1 = inputAt(container, 0, 1)!;
     const c2 = inputAt(container, 0, 2)!;
@@ -213,9 +208,7 @@ describe('assist-request gating — hint/verify skip while a whole-grid verdict 
     });
     expect(solver.validate).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(container.querySelector('[data-testid="hint-btn"]')!);
     fireEvent.click(container.querySelector('[data-testid="verify-btn"]')!);
-    expect(onHintRequest).not.toHaveBeenCalled();
     expect(onVerifyRequest).not.toHaveBeenCalled();
   });
 });

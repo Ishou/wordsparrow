@@ -119,9 +119,6 @@ export const fr = {
   'play.clue.foundByMore': 'Trouvé par {{name}} et {{count}} autres',
   'play.clue.me': 'toi',
   'play.clue.byAuthor': 'Mot signé {{author}}',
-  'play.hint.aria.remaining': 'Indice — {{remaining}} restants',
-  'play.hint': 'Indice',
-  'play.hint.label': 'Indice · {{remaining}}',
   'play.word.wrong': 'Pas encore ce mot-là',
   'play.verify.nothing': 'Pose d’abord quelques lettres',
   'play.verify.right_one': '{{count}} juste',
@@ -168,8 +165,6 @@ export const fr = {
   'play.solution.key.own': 'Tes lettres',
   'play.solution.key.given': 'La solution',
   'play.solution.back': 'Revenir à ma grille',
-  'play.hint.info':
-    'Révèle une lettre de la case active. Un nouvel indice toutes les 10 minutes.',
   'play.results.cta': 'Voir les résultats',
   'play.sound.aria.mute': 'Couper les sons',
   'play.sound.aria.unmute': 'Activer les sons',

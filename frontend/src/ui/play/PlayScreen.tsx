@@ -3,7 +3,7 @@ import { Lightbulb, MagnifyingGlass, Trophy } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import type { ProgressSyncService } from '@/application/progress';
 import type { Position, Puzzle } from '@/domain';
-import type { CustomPuzzles, DailySolutions, PuzzleRepository, PuzzleSolver, RevealedWordCell } from '@/application';
+import type { CustomPuzzles, DailySolutions, PuzzleRepository, PuzzleSolver } from '@/application';
 import type { AuthClient } from '@/application/auth';
 import type { AnalyticsPort } from '@/application/analytics';
 import type { ReportSurface, SurveyClient } from '@/application/survey';
@@ -15,7 +15,7 @@ import type { Vibration } from '@/application/session/Vibration';
 import type { SkipFilledStore } from '@/application/session/SkipFilledStore';
 import { Button } from '@/design-system';
 import { t } from '@/ui/i18n';
-import { useGridNavigation, type Direction } from '@/ui/components/grid/useGridNavigation';
+import { useGridNavigation } from '@/ui/components/grid/useGridNavigation';
 import { orderClues } from '@/ui/components/grid/orderClues';
 import { posKey } from '@/ui/components/grid/playLayout';
 import type { BoardView } from './PanZoom';
@@ -23,9 +23,7 @@ import { PuzzleBoard, type PuzzleBoardHandle } from '@/ui/components/grid/Puzzle
 import { inputAt } from '@/ui/components/grid/lockedLetters';
 import { useTouchPrimary, useResumeBlurOnPwa } from '@/ui/components/keyboard';
 import { usePuzzleValidation } from '@/ui/components/grid/usePuzzleValidation';
-import { useHintRequest } from '@/ui/components/grid/useHintRequest';
 import { useGridVerification } from '@/ui/components/grid/useGridVerification';
-import { ACTIVE_ASSIST_MODE } from '@/ui/components/grid/assistMode';
 import { minutesLeft } from '@/ui/components/grid/AssistCooldown';
 import { useAssistGate, useOptionalAuth } from '@/ui/components/auth';
 import { isoUtcDate } from '@/ui/v2/dailyCalendarModel';
@@ -113,7 +111,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
     return m;
   }, [initialEntries]);
 
-  // Locked cells (assist-revealed/verified + auto-validated words) seed synchronously from the store so validated cells never paint unvalidated first.
+  // Locked cells (revealed, checked or confirmed) seed synchronously from the store so validated cells never paint unvalidated first.
   const loadLocked = useCallback(
     (id: string) => new Set(soloEntriesStore.loadLockedCells(id).map((c) => posKey(c.row, c.column))),
     [soloEntriesStore],
@@ -187,40 +185,6 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
     [soloEntriesStore, puzzle.id, checkGrid, reportPlayerAction],
   );
 
-  const handleHintReveal = useCallback(
-    (cells: ReadonlyArray<RevealedWordCell>) => {
-      for (const cell of cells) {
-        const input = document.querySelector<HTMLInputElement>(
-          `input[data-cell-kind="letter"][data-row="${cell.row}"][data-col="${cell.column}"]`,
-        );
-        if (input) input.value = cell.letter;
-        soloEntriesStore.save(puzzle.id, cell.row, cell.column, cell.letter);
-        soloEntriesStore.lockCell(puzzle.id, cell.row, cell.column);
-      }
-      setLockedAssistCells((prev) => {
-        const next = new Set(prev);
-        for (const cell of cells) next.add(posKey(cell.row, cell.column));
-        return next;
-      });
-      userActedRef.current = true;
-      reportPlayerAction();
-      // A hint that fills the last cell triggers the whole-grid binary check.
-      checkGrid();
-    },
-    [soloEntriesStore, puzzle.id, checkGrid, reportPlayerAction],
-  );
-
-  const handleHintConsumed = useCallback(() => soloEntriesStore.recordHintUsed(puzzle.id), [soloEntriesStore, puzzle.id]);
-
-  const hint = useHintRequest(
-    puzzle.id,
-    puzzle.hintsRemaining,
-    puzzleSolver,
-    handleHintReveal,
-    handleHintConsumed,
-    puzzle.secondsUntilNextHint ?? null,
-  );
-
   const validatedPositions = useMemo<ReadonlySet<string>>(() => {
     if (lockedAssistCells.size === 0) return validation.validated;
     if (validation.validated.size === 0) return lockedAssistCells;
@@ -229,7 +193,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
     return merged;
   }, [validation.validated, lockedAssistCells]);
 
-  // Verify's correct cells lock via the same persist path hint reveal uses; letters are already saved (typed by the player).
+  // Verify's correct cells lock ; letters are already saved (typed by the player).
   const handleVerifyCorrect = useCallback(
     (positions: ReadonlyArray<{ row: number; column: number }>) => {
       for (const p of positions) soloEntriesStore.lockCell(puzzle.id, p.row, p.column);
@@ -310,17 +274,13 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   const validatedRef = useRef(validatedPositions);
   validatedRef.current = validatedPositions;
 
-  // Last focused cell + its axis — survive blur so the out-of-grid hint button can resolve the active word.
   const activeFocusRef = useRef<Position | null>(null);
-  const activeDirectionRef = useRef<Direction>('across');
 
   const skipFilled = useCallback(() => skipFilledStore?.load() ?? true, [skipFilledStore]);
   const nav = useGridNavigation(puzzle, {
     onCellChange: handleCellChange,
-    onFocusChange: (position, direction) => {
-      if (!position) return;
-      activeFocusRef.current = position;
-      if (direction) activeDirectionRef.current = direction;
+    onFocusChange: (position) => {
+      if (position) activeFocusRef.current = position;
     },
     // Suppress the hook's keyboard-avoidance auto-scroll — the board keeps the cell in hand in view itself.
     getZoomScale: () => 2,
@@ -336,16 +296,8 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
     for (const e of initialEntries) applyRemoteCellUpdate(e.row, e.column, e.letter);
   }, [initialEntries, applyRemoteCellUpdate]);
 
-  const requestHint = useCallback(() => {
-    const f = activeFocusRef.current;
-    // Reveal re-checks the grid (ADR-0076 §7); mid-verdict that would bump requestSeqRef and drop it.
-    if (!f || validatedRef.current.has(posKey(f.row, f.col)) || validation.pending) return;
-    userActedRef.current = true;
-    hint.request(f.row, f.col, activeDirectionRef.current);
-  }, [hint, validation.pending]);
-
   const requestVerify = useCallback(() => {
-    // Same race as requestHint: a correct-cell lock re-checks the grid mid-verdict.
+    // The check locks the right cells, which asks for the verdict of the whole grid again and would drop the one on its way.
     if (validation.pending) return;
     userActedRef.current = true;
     verification.verify();
@@ -489,7 +441,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
 
   const secondsToVerify = verification.secondsUntilNextVerify;
   const offersSolution = isFree && !won && !shown;
-  const verify = won || shown ? null : ACTIVE_ASSIST_MODE === 'verify' ? (
+  const verify = won || shown ? null : (
     <AssistButton
       icon={<MagnifyingGlass size={18} weight="bold" aria-hidden="true" />}
       label={t(isDesktop ? 'play.verify.label.wide' : 'play.verify.label')}
@@ -508,34 +460,13 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
         availableAnnouncement: t('grid.verify.cooldown.available'),
       }}
     />
-  ) : ACTIVE_ASSIST_MODE === 'hint' ? (
-    <AssistButton
-      icon={<Lightbulb size={18} weight="fill" aria-hidden="true" />}
-      label={t('play.hint.label', { remaining: hint.hintsRemaining })}
-      ariaLabel={t('play.hint.aria.remaining', { remaining: hint.hintsRemaining })}
-      info={assistGate ? assistGate.reason : t('play.hint.info')}
-      onActivate={requestHint}
-      disabled={assistGate != null || hint.pending || validation.pending}
-      busy={hint.pending || validation.pending}
-      cooling={hint.exhausted && (hint.secondsUntilNextHint ?? 0) > 0}
-      cooldown={{
-        visible: hint.hintsRemaining < puzzle.hintsAllowed && hint.secondsUntilNextHint !== null,
-        secondsRemaining: hint.secondsUntilNextHint,
-        intervalSeconds: 600,
-        what: t('play.hint'),
-        label: t('play.assist.wait', { count: minutesLeft(hint.secondsUntilNextHint) }),
-        availableAnnouncement: 'Un indice est de nouveau disponible.',
-        progressAnnouncement: `Régénération d’un indice en cours, ${hint.hintsRemaining} sur ${puzzle.hintsAllowed}.`,
-      }}
-    />
-  ) : null;
+  );
   const assist = offersSolution ? (
     <>
       {verify}
       <RevealButton gives={givesLetters ? 'letter' : 'choice'} onClick={askToSignIn ?? (givesLetters ? () => solution.ask('letter') : openSolution)} />
     </>
   ) : verify;
-  const assistError = ACTIVE_ASSIST_MODE === 'hint' ? hint.errorMessage : verification.errorMessage;
 
   const boardView = shown ? solutionView : view;
   const boardLook = { className: fill, padTop: 6, padBottom: isDesktop ? 6 : 8, padX: isDesktop ? 8 : 4, edgeFade: true };
@@ -560,8 +491,8 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
       zoom={boardView.single ? undefined : { whole: boardView.whole, onToggle: () => (shown ? solutionBoardRef : boardRef).current?.toggleZoom() }}
       messages={
         // A header-sized slot: an assist error needs action, so it takes precedence over the generic whole-grid failure.
-        won || shown ? null : assistError ? (
-          <p className={messageError} role="alert">{assistError}</p>
+        won || shown ? null : verification.errorMessage ? (
+          <p className={messageError} role="alert">{verification.errorMessage}</p>
         ) : validation.failMessage ? (
           <p className={messageInfo} role="status" aria-live="polite">{validation.failMessage}</p>
         ) : null

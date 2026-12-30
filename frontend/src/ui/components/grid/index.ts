@@ -14,4 +14,3 @@ export {
   useGridVerification,
   type GridVerificationState,
 } from './useGridVerification';
-export { type AssistMode, ACTIVE_ASSIST_MODE } from './assistMode';
