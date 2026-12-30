@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Lightbulb, MagnifyingGlass, Trophy } from '@phosphor-icons/react';
-import { css } from 'styled-system/css';
+import { css, cx } from 'styled-system/css';
 import type { ProgressSyncService } from '@/application/progress';
 import type { Position, Puzzle } from '@/domain';
-import type { CustomPuzzles, PuzzleRepository, PuzzleSolver, RevealedWordCell } from '@/application';
+import type { CustomPuzzles, DailySolutions, PuzzleRepository, PuzzleSolver, RevealedWordCell } from '@/application';
 import type { AuthClient } from '@/application/auth';
 import type { AnalyticsPort } from '@/application/analytics';
 import type { ReportSurface, SurveyClient } from '@/application/survey';
@@ -29,8 +29,16 @@ import { ACTIVE_ASSIST_MODE } from '@/ui/components/grid/assistMode';
 import { minutesLeft } from '@/ui/components/grid/AssistCooldown';
 import { useAssistGate } from '@/ui/components/auth';
 import { isoUtcDate } from '@/ui/v2/dailyCalendarModel';
+import { useTodayIso } from '@/ui/v2/useTodayIso';
 import { SignInSheet } from '@/ui/v2/SignInSheet';
 import { WinScreen } from './WinScreen';
+import { cellsToReveal } from './cellsToReveal';
+import { RevealButton } from './RevealButton';
+import { SolutionKey } from './SolutionKey';
+import { SolutionSheet } from './SolutionSheet';
+import { useSolution, type SolutionOptions } from './useSolution';
+import { useSolutionReading } from './useSolutionReading';
+import { useDelayedAnnouncement } from './useDelayedAnnouncement';
 import { useStoredProgress } from './useStoredProgress';
 import { useNotice } from './useNotice';
 import type { Finish } from './useFinale';
@@ -49,6 +57,13 @@ import { dayTitle, percent } from '@/ui/home/homeModel';
 
 // On a computer the arrows and shadows of the last cells need a little room past the page's margin.
 const viewportFill = css({ flex: '1', minHeight: 0, minWidth: 0, '@media (pointer: fine) and (max-width: 1023.98px)': { minHeight: '188px', _largeText: { minHeight: '212px' } }, '@media (min-width: 1024px) and (pointer: fine)': { marginInline: '-8px' }, _lying: { gridColumn: 1, gridRow: '1 / 3' }, _largeText: { _lyingTablet: { gridColumn: 1, gridRow: 1 } } });
+// The solution shows over the player's grid, which keeps its letters and its place under it.
+const boards = css({ position: 'relative', display: 'grid', gridTemplate: 'minmax(0, 1fr) / minmax(0, 1fr)', '& > *': { gridArea: '1 / 1', minWidth: 0, minHeight: 0, display: 'flex' } });
+const fill = css({ flex: 1, minWidth: 0, minHeight: 0 });
+const HIDDEN = { visibility: 'hidden' } as const;
+const NEVER = () => false;
+// The letter arrives once the sheet no longer lies over the grid.
+const AFTER_SHEET_MS = 260;
 // Post-win: bottom bar becomes a single re-entry to the celebration.
 // In a small window of a computer it may lie over the grid.
 const resultsBtn = css({ width: '100%', gap: '9px', '@media (pointer: fine) and (max-width: 1023.98px)': { '&&': { bg: 'ws.surface' } } });
@@ -62,6 +77,7 @@ export interface PlayScreenProps {
   readonly soloEntriesStore: SoloEntriesStore;
   readonly puzzleRepository: PuzzleRepository;
   readonly customPuzzles?: CustomPuzzles;
+  readonly dailySolutions?: DailySolutions;
   readonly soundPlayer?: SoundPlayer;
   readonly soundStore?: SoundStore;
   readonly displayStore?: DisplayStore;
@@ -76,11 +92,12 @@ export interface PlayScreenProps {
   readonly onReportGrid?: () => void;
 }
 
-export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzleRepository, customPuzzles, soundPlayer, soundStore, displayStore, skipFilledStore, vibration, surveyClient, reportSurface = 'daily', analytics, progressSyncService, authClient, onReportGrid }: PlayScreenProps) {
+export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzleRepository, customPuzzles, dailySolutions, soundPlayer, soundStore, displayStore, skipFilledStore, vibration, surveyClient, reportSurface = 'daily', analytics, progressSyncService, authClient, onReportGrid }: PlayScreenProps) {
   const [winDismissed, setWinDismissed] = useState(false);
   const goBack = useGoBack();
   // Read once: midnight must not rename an open grid.
-  const [title] = useState(() => (puzzle.authored ? t('authored.play.title', { author: puzzle.authored.authorName }) : puzzle.custom ? `${puzzle.width} × ${puzzle.height}` : dayTitle(date ?? isoUtcDate(new Date()))));
+  const [day] = useState(() => date ?? isoUtcDate(new Date()));
+  const [title] = useState(() => (puzzle.authored ? t('authored.play.title', { author: puzzle.authored.authorName }) : puzzle.custom ? `${puzzle.width} × ${puzzle.height}` : dayTitle(day)));
   const boardRef = useRef<PuzzleBoardHandle>(null);
   const touchPrimary = useTouchPrimary();
   // Pre-emptive blur on hide so reopening the PWA doesn't re-pop the OS keyboard (inputMode="none" is ignored on resume).
@@ -106,8 +123,24 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
     setLockedAssistCells(loadLocked(puzzle.id));
   }, [puzzle.id, loadLocked]);
 
+  const loadRevealed = useCallback(() => new Set(soloEntriesStore.loadRevealedCells?.(puzzle.id).map((c) => posKey(c.row, c.column))), [soloEntriesStore, puzzle.id]);
+  const [revealed, setRevealed] = useState<ReadonlySet<string>>(loadRevealed);
+
   // Only cells validated after a real interaction animate.
   const userActedRef = useRef(false);
+
+  const isDaily = !puzzle.custom && !puzzle.authored;
+  const isPast = day < useTodayIso();
+  const revealRef = useRef<SolutionOptions['onReveal']>(() => {});
+  const source = isDaily && isPast && dailySolutions ? () => dailySolutions.fetchSolution(day) : undefined;
+  const solution = useSolution({ puzzle, source, analytics, onReveal: (...asked) => revealRef.current(...asked) });
+  const { shown } = solution;
+  const [helped, setHelped] = useState(() => soloEntriesStore.isHelped?.(puzzle.id) ?? false);
+  useEffect(() => {
+    if (!shown) return;
+    soloEntriesStore.markHelped?.(puzzle.id);
+    setHelped(true);
+  }, [shown, soloEntriesStore, puzzle.id]);
 
   const [wonLive, setWonLive] = useState(false);
   // Resume from the persisted elapsed time (synced across devices via the progress blob) instead of restarting at 0.
@@ -116,7 +149,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
     analytics,
     grid: puzzle,
     resumed: initialEntries.length > 0,
-    finished: wonLive,
+    finished: wonLive && !helped,
     seconds: clock.now,
   });
 
@@ -229,9 +262,30 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
 
   // Verify plays its own woven sweep; this one-shot ref keeps the generic word cue from doubling up on the lock it triggers.
   const suppressWordCueRef = useRef(false);
+  const lettersRef = useRef(solution.lettersToCheck);
+  lettersRef.current = solution.lettersToCheck;
+  const accountGate = useAssistGate();
+  const [signingIn, setSigningIn] = useState(false);
+  const mustSignIn = accountGate?.signIn === true;
+  const canBeFree = source !== undefined;
+  const isFree = canBeFree && !solution.tooEarly;
+  // Where letters can be revealed, the check is made here, with neither account nor wait (ADR-0135).
+  const checkedPuzzle = useMemo<Puzzle>(() => (canBeFree ? { ...puzzle, secondsUntilNextVerify: null } : puzzle), [canBeFree, puzzle]);
+  const checker = useMemo<Pick<PuzzleSolver, 'verify'>>(() => (isFree ? {
+    verify: async (id, cells) => {
+      const answer = await lettersRef.current();
+      if (answer === 'tooEarly') {
+        if (!mustSignIn) return puzzleSolver.verify(id, cells);
+        setSigningIn(true);
+        return { cells: [], secondsUntilNextVerify: 0 };
+      }
+      const letterAt = new Map(answer?.cells.map((c) => [posKey(c.row, c.column), c.letter]));
+      return { cells: answer ? cells.map((c) => ({ row: c.row, column: c.column, correct: letterAt.get(posKey(c.row, c.column)) === c.letter })) : [], secondsUntilNextVerify: 0 };
+    },
+  } : puzzleSolver), [isFree, mustSignIn, setSigningIn, puzzleSolver]);
   const verification = useGridVerification(
-    puzzle,
-    puzzleSolver,
+    checkedPuzzle,
+    checker,
     validatedPositions,
     handleVerifyCorrect,
     soundPlayer,
@@ -243,8 +297,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
     },
   );
   rewrittenRef.current = verification.noteRewritten;
-  const assistGate = useAssistGate();
-  const [signingIn, setSigningIn] = useState(false);
+  const assistGate = isFree ? null : accountGate;
   const askToSignIn = assistGate?.signIn ? () => setSigningIn(true) : undefined;
 
   // Stable ref so callbacks always read the latest validated set.
@@ -267,7 +320,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
     getZoomScale: () => 2,
     isCellValidated: (row, col) => validatedRef.current.has(posKey(row, col)),
     // Freeze input while the whole-grid verdict is in flight so a late keystroke can't overwrite the last letter or void a winning validation (ADR-0076).
-    isInputLocked: () => validation.pending,
+    isInputLocked: () => validation.pending || shown !== null,
     skipFilledOnAdvance: skipFilled,
   });
 
@@ -296,7 +349,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   const letterCount = letterCells.length;
   const progress = percent(letterCells.filter(({ row, col }) => nav.getEntryAt(row, col) !== '' || validatedPositions.has(posKey(row, col))).length, letterCount);
   const won = letterCount > 0 && validatedPositions.size >= letterCount;
-  useTicking(clock, !won);
+  useTicking(clock, !won && !shown);
   // Read while the board still stands where it was played, and dropped once the result has been seen.
   const finishRef = useRef<Finish | undefined>(undefined);
   const wasWon = useRef(won);
@@ -331,6 +384,49 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   const lastEntry = initialEntries[initialEntries.length - 1];
   const { clue: displayClue, stepClue } = useClueOnShow(nav, orderedClues, { entryAt, validatedPositions, lastWritten: lastEntry && { row: lastEntry.row, col: lastEntry.column } });
 
+  const reading = useSolutionReading({ puzzle, shown, own: nav, revealed, clues: orderedClues, clueOfOwn: displayClue });
+  const [solutionView, setSolutionView] = useState<BoardView>(view);
+  const solutionBoardRef = useRef<PuzzleBoardHandle>(null);
+  const solutionLayerRef = useRef<HTMLDivElement>(null);
+  const ownLayerRef = useRef<HTMLDivElement>(null);
+  const askedFrom = useRef<Element | null>(null);
+  const openSolution = () => {
+    askedFrom.current = document.activeElement;
+    solution.open();
+  };
+  const { givesLetters } = solution;
+  const announce = useDelayedAnnouncement();
+  revealRef.current = (part, letters) => {
+    if (!displayClue) return;
+    const word = displayClue.cells;
+    const given = cellsToReveal(part, letters, word, nav.localCursor?.position, nav.getEntryAt);
+    if (given.length === 0) return say(t('play.reveal.nothing'));
+    userActedRef.current = true;
+    soloEntriesStore.reveal?.(puzzle.id, given);
+    for (const { row, column, letter } of given) {
+      applyRemoteCellUpdate(row, column, letter);
+      rewrittenRef.current(row, column);
+    }
+    window.setTimeout(() => given.forEach(({ row, column, letter }) => boardRef.current?.wrote(row, column, letter)), solution.step ? AFTER_SHEET_MS : 0);
+    const added = given.map(({ row, column }) => posKey(row, column));
+    setLockedAssistCells((before) => new Set([...before, ...added]));
+    setRevealed((before) => new Set([...before, ...added]));
+    setHelped(true);
+    reportPlayerAction();
+    checkGrid();
+    const [first] = given;
+    nav.goTo({ row: first!.row, col: first!.column }, displayClue.across ? 'across' : 'down');
+    // The focus of the button or of the sheet goes to the letter that has just arrived.
+    askedFrom.current = null;
+    announce(part === 'word'
+      ? t('play.reveal.said.word', { letters: word.map(({ row, col }) => letters.cells.find((c) => c.row === row && c.column === col)?.letter).join(', ') })
+      : t('play.reveal.said.letter', { place: t('grid.sr.letter', { letter: first!.letter, place: word.findIndex(({ row, col }) => row === first!.row && col === first!.column) + 1, length: word.length }) }));
+  };
+  const givenCount = shown ? reading.given.size : null;
+  useEffect(() => {
+    if (givenCount !== null) announce(givenCount === 0 ? t('play.solution.shown.none') : t('play.solution.shown', { count: givenCount }));
+  }, [givenCount, announce]);
+
   // userActedRef gates out the mount-time validation of persisted entries, so reviewing a done grid is not counted as finishing it.
   useEffect(() => {
     if (won && userActedRef.current) setWonLive(true);
@@ -362,6 +458,8 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
       changed = true;
     }
     setLockedAssistCells(loadLocked(puzzle.id));
+    setRevealed(loadRevealed());
+    setHelped(soloEntriesStore.isHelped?.(puzzle.id) ?? false);
     clock.set(Math.max(clock.now(), soloEntriesStore.loadElapsed(puzzle.id)));
     if (changed) checkGrid();
   });
@@ -384,18 +482,19 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   }, [soloEntriesStore, puzzle.id, won, clock]);
 
   const secondsToVerify = verification.secondsUntilNextVerify;
-  const assist = won ? null : ACTIVE_ASSIST_MODE === 'verify' ? (
+  const offersSolution = isFree && !won && !shown;
+  const verify = won || shown ? null : ACTIVE_ASSIST_MODE === 'verify' ? (
     <AssistButton
       icon={<MagnifyingGlass size={18} weight="bold" aria-hidden="true" />}
       label={t(isDesktop ? 'play.verify.label.wide' : 'play.verify.label')}
-      info={assistGate ? assistGate.reason : t('play.verify.info')}
+      info={assistGate ? assistGate.reason : t(isFree ? 'play.verify.info.free' : 'play.verify.info')}
       onActivate={requestVerify}
       onSignIn={askToSignIn}
       disabled={(assistGate != null && !askToSignIn) || verification.pending || validation.pending}
       busy={verification.pending || validation.pending}
       cooling={(secondsToVerify ?? 0) > 0}
       cooldown={{
-        visible: secondsToVerify !== null,
+        visible: !isFree && secondsToVerify !== null,
         secondsRemaining: secondsToVerify,
         intervalSeconds: 1800,
         what: t('play.verify.label'),
@@ -424,7 +523,16 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
       }}
     />
   ) : null;
+  const assist = offersSolution ? (
+    <>
+      {verify}
+      <RevealButton gives={givesLetters ? 'letter' : 'choice'} onClick={givesLetters ? () => solution.ask('letter') : openSolution} />
+    </>
+  ) : verify;
   const assistError = ACTIVE_ASSIST_MODE === 'hint' ? hint.errorMessage : verification.errorMessage;
+
+  const boardView = shown ? solutionView : view;
+  const boardLook = { className: fill, padTop: 6, padBottom: isDesktop ? 6 : 8, padX: isDesktop ? 8 : 4, edgeFade: true };
 
   return (
     <PlayLayout
@@ -437,12 +545,16 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
       // What a player wrote never reaches the survey (ADR-0132).
       report={{ client: puzzle.authored ? undefined : surveyClient, surface: reportSurface, puzzleId: puzzle.id }}
       onReportGrid={onReportGrid}
-      clue={displayClue && { ...clueCard(displayClue, nav, () => stepClue(-1), () => stepClue(1)), author: displayClue.byAuthor ? puzzle.authored?.authorName : undefined }}
+      actions={offersSolution && givesLetters ? [{ icon: Lightbulb, label: t('play.reveal.other'), onClick: openSolution }] : undefined}
+      clue={shown ? reading.clue && {
+        ...clueCard(reading.clue, { ...reading.nav, isCellValidated: nav.isCellValidated }, () => reading.nav.cycleClue(-1), () => reading.nav.cycleClue(1)),
+        given: reading.clue.cells.map(({ row, col }) => reading.given.has(posKey(row, col))),
+      } : displayClue && { ...clueCard(displayClue, nav, () => stepClue(-1), () => stepClue(1)), given: displayClue.cells.map(({ row, col }) => revealed.has(posKey(row, col))), author: displayClue.byAuthor ? puzzle.authored?.authorName : undefined }}
       assist={assist}
-      zoom={view.single ? undefined : { whole: view.whole, onToggle: () => boardRef.current?.toggleZoom() }}
+      zoom={boardView.single ? undefined : { whole: boardView.whole, onToggle: () => (shown ? solutionBoardRef : boardRef).current?.toggleZoom() }}
       messages={
         // A header-sized slot: an assist error needs action, so it takes precedence over the generic whole-grid failure.
-        won ? null : assistError ? (
+        won || shown ? null : assistError ? (
           <p className={messageError} role="alert">{assistError}</p>
         ) : validation.failMessage ? (
           <p className={messageInfo} role="status" aria-live="polite">{validation.failMessage}</p>
@@ -450,35 +562,54 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
       }
       notice={notice}
       // They stay under the result, which fades in over them: without them the board would move just as it leaves.
-      keys={won && !finishRef.current ? undefined : { onLetter: nav.enterLetter, onBackspace: () => nav.eraseLetter() }}
+      keys={shown || (won && !finishRef.current) ? undefined : { onLetter: nav.enterLetter, onBackspace: () => nav.eraseLetter() }}
       results={
         won ? (
           <Button variant="secondary" className={resultsBtn} onClick={() => setWinDismissed(false)}>
             <Trophy aria-hidden="true" weight="fill" />
             {t('play.results.cta')}
           </Button>
-        ) : null
+        ) : shown ? <SolutionKey onBack={solution.back} /> : null
       }
       board={
-        <PuzzleBoard
-          ref={boardRef}
-          puzzle={puzzle}
-          nav={nav}
-          validatedPositions={validatedPositions}
-          vibration={vibration}
-          validatingPositions={confirmation.validatingPositions}
-          wrongPositions={verification.wrongPositions}
-          entryAt={entryAt}
-          solvedDefCells={solvedDefCells}
-          className={viewportFill}
-          padTop={6}
-          padBottom={isDesktop ? 6 : 8}
-          padX={isDesktop ? 8 : 4}
-          onViewChange={setView}
-          clueKey={displayClue?.key}
-          edgeFade
-          celebrateGuard={() => userActedRef.current}
-        />
+        <div className={cx(viewportFill, boards)}>
+          <div ref={ownLayerRef} inert={shown !== null} style={shown ? HIDDEN : undefined}>
+            <PuzzleBoard
+              ref={boardRef}
+              puzzle={puzzle}
+              nav={nav}
+              validatedPositions={validatedPositions}
+              vibration={vibration}
+              validatingPositions={confirmation.validatingPositions}
+              wrongPositions={verification.wrongPositions}
+              givenPositions={revealed}
+              entryAt={entryAt}
+              solvedDefCells={solvedDefCells}
+              {...boardLook}
+              onViewChange={setView}
+              clueKey={displayClue?.key}
+              celebrateGuard={() => userActedRef.current}
+            />
+          </div>
+          {shown ? (
+            <div ref={solutionLayerRef}>
+              <PuzzleBoard
+                ref={solutionBoardRef}
+                puzzle={puzzle}
+                nav={reading.nav}
+                validatedPositions={validatedPositions}
+                givenPositions={reading.given}
+                readOnly
+                entryAt={reading.letterAt}
+                solvedDefCells={solvedDefCells}
+                {...boardLook}
+                onViewChange={setSolutionView}
+                clueKey={reading.clue?.key}
+                celebrateGuard={NEVER}
+              />
+            </div>
+          ) : null}
+        </div>
       }
       over={
         <>
@@ -487,6 +618,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
               puzzle={puzzle}
               seconds={clock.now()}
               finish={finishRef.current}
+              helped={helped}
               vibration={vibration}
               puzzleRepository={puzzleRepository}
               soloEntriesStore={soloEntriesStore}
@@ -497,7 +629,17 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
               }}
             />
           ) : null}
-          <SignInSheet open={signingIn} authClient={authClient} onClose={() => setSigningIn(false)} title={t('play.verify.signIn.title')} description={t('play.verify.signIn.text')} />
+          <SignInSheet open={signingIn} authClient={authClient} onClose={() => setSigningIn(false)} title={t('play.verify.signIn.title')} description={`${t('play.verify.signIn.text')}${isDaily && dailySolutions ? ` ${t('play.solution.promise')}` : ''}`} />
+          <SolutionSheet
+            step={solution.step}
+            state={solution.state}
+            helped={helped}
+            onChoose={(part) => (part === 'grid' ? solution.confirm() : solution.ask(part))}
+            onShowGrid={() => solution.ask('grid')}
+            onOpenNewGrid={() => window.location.assign(`/play?date=${day}`)}
+            onClose={solution.close}
+            finalFocusEl={() => (askedFrom.current instanceof HTMLElement && askedFrom.current.isConnected && !solutionLayerRef.current ? askedFrom.current : (solutionLayerRef.current ?? ownLayerRef.current)?.querySelector<HTMLElement>('input[tabindex="0"]') ?? null)}
+          />
         </>
       }
     />

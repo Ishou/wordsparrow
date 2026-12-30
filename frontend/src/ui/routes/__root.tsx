@@ -1,6 +1,6 @@
 import { HeadContent, Outlet, createRootRouteWithContext } from '@tanstack/react-router';
 import { css } from 'styled-system/css';
-import type { AuthoredDrafts, AuthoredMakings, AuthoredPuzzles, CustomPuzzles, PuzzleRepository, PuzzleSolver, WordsRepository } from '@/application';
+import type { AuthoredDrafts, AuthoredMakings, AuthoredPuzzles, CustomPuzzles, DailySolutions, PuzzleRepository, PuzzleSolver, WordsRepository } from '@/application';
 import type { AnalyticsPort, AudienceChoice } from '@/application/analytics';
 import type { AuthClient } from '@/application/auth';
 import type { BillingClient } from '@/application/billing';
@@ -52,6 +52,8 @@ export interface AppRouterContext {
   readonly puzzleSolver: PuzzleSolver;
   // Subscriber-made solo grids (ADR-0128); optional so route-level Vitest fixtures can omit it.
   readonly customPuzzles?: CustomPuzzles;
+  // Solutions of past dailies (ADR-0135); optional like the above.
+  readonly dailySolutions?: DailySolutions;
   // Grids made from a player's own words (ADR-0132); optional like the above.
   readonly authoredPuzzles?: AuthoredPuzzles;
   readonly authoredDrafts?: AuthoredDrafts;
