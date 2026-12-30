@@ -131,7 +131,7 @@ function ownGrid(held: GameSession, received: GameSession): Pick<GameSession, 'e
 export function reduceLobby(current: LobbyView, event: GameEvent, receivedAt: number = Date.now()): LobbyView {
   switch (event.type) {
     case 'lobbyState': {
-      // `code` is first-class on the snapshot. `durationMs` is filled from the snapshot only when no live `gameSolved` has populated it yet (reload-into-COMPLETED path); see `deriveDurationMs`.
+      // The first snapshot of a connection may come without the code, which the page then keeps. `durationMs` is filled from the snapshot only when no live `gameSolved` has populated it yet (reload-into-COMPLETED path); see `deriveDurationMs`.
       const held = current.lobby.game;
       const sameGrid = event.game != null && held?.puzzle.id === event.game.puzzle.id;
       const inRace = event.mode === 'RACE';
@@ -143,7 +143,7 @@ export function reduceLobby(current: LobbyView, event: GameEvent, receivedAt: nu
         lobby: {
           players: event.players, ownerSessionId: event.ownerSessionId,
           state: event.state, mode: event.mode, gridConfig: event.gridConfig, game,
-          code: event.code,
+          code: event.code ?? current.lobby.code,
           // ADR-0098: the WS snapshot carries no ownerless flag; another owner in it tells of a claim made while this client was away.
           ...(current.lobby.ownerless && event.ownerSessionId === current.lobby.ownerSessionId ? { ownerless: true } : {}),
         },

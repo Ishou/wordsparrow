@@ -132,9 +132,8 @@ export interface LobbyStateEvent {
   readonly state: LobbyLifecycleState;
   readonly mode?: LobbyMode;
   readonly gridConfig: GridConfig;
-  // Always present — first-class snapshot field so future server-side
-  // mutations propagate via the same channel as every other lobby field.
-  readonly code: string;
+  // For a player who holds a seat (ADR-0029).
+  readonly code?: string;
   readonly game: GameSession | null;
 }
 

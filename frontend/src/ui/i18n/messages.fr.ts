@@ -399,7 +399,7 @@ export const fr = {
   'v2.multiplayer.mode.race.rule': 'Chacun sa grille, la même pour tous',
   'v2.multiplayer.salon.size': 'Grille {{width}} × {{height}}, choisie par l’hôte',
   'v2.multiplayer.salon.you': 'Toi',
-  'v2.multiplayer.salon.youConnecting': 'Toi, connexion en cours',
+  'v2.multiplayer.salon.youConnecting': 'Toi, connexion…',
   'v2.multiplayer.salon.youOffline': 'Toi, hors ligne',
   'v2.multiplayer.salon.online': 'En ligne',
   'v2.multiplayer.salon.free_one': 'Encore {{count}} place',

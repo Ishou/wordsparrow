@@ -110,6 +110,15 @@ describe('the start of a race', () => {
     expect(container.querySelector('[data-row][style]')).toBeNull();
   });
 
+  it('offers to invite from the start, and says so when there is no code to share yet', async () => {
+    await openLobby({ ...racing(under), code: undefined });
+    fireEvent.click(screen.getByRole('button', { name: 'Options de la grille' }));
+    await wait(50);
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Options de la grille' })).getByText('Inviter'));
+    await wait(50);
+    expect(screen.getByTestId('toast')).toHaveTextContent('Impossible de copier le lien.');
+  });
+
   it('calls the next one a new race', async () => {
     const { send } = await openLobby(racing(theyWon, 'COMPLETED'));
     send({ ...started, startedAt: new Date(Date.now() + 3000).toISOString() } as GameEvent, raceState(under));

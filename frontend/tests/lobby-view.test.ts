@@ -101,6 +101,10 @@ describe('reduceLobby', () => {
     expect(result.lobby.code).toBe('ZZ9YY8');
   });
 
+  it('keeps the code it has when a snapshot comes without one', () => {
+    expect(reduceLobby(baseView, { type: 'lobbyState', ...baseLobby, code: undefined }).lobby.code).toBe('A2B3C4');
+  });
+
   it('gives the game to whoever takes it over, seen live or on coming back', () => {
     const owner = (newOwnerSessionId: SessionId | null) => ({ type: 'ownershipChanged', lobbyId: '7gQ2xK9p', newOwnerSessionId, newOwnerUserId: newOwnerSessionId && 'u-1' }) as unknown as GameEvent;
     const snapshot = (ownerSessionId_: SessionId) => ({ type: 'lobbyState', ...baseLobby, ownerSessionId: ownerSessionId_ }) as unknown as GameEvent;
