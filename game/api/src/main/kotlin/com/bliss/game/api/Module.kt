@@ -276,7 +276,7 @@ fun Application.module() {
             analyticsEventSink,
         )
     val rosterBroadcaster = WebSocketLobbyRosterBroadcaster(liveRaces.rooms)
-    val wsRevocationBroadcaster = WebSocketRevocationBroadcasterAdapter(sessionManager)
+    val wsRevocationBroadcaster = WebSocketRevocationBroadcasterAdapter(sessionManager, cookieVerifier)
 
     // NATS JetStream subscribers (ADR-0049); gated on NATS_URL so test harness boots without a NATS server.
     val natsUrl = System.getenv("NATS_URL")?.takeIf { it.isNotBlank() }

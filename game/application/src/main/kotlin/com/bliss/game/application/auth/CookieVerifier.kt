@@ -13,6 +13,9 @@ interface CookieVerifier {
 
     /** Cache-bypassing identity lookup; refreshes cache on 200, invalidates on 401, fails closed on 5xx. */
     suspend fun verifyFresh(rawCookieValue: String?): WhoAmI?
+
+    /** Drops every answer kept about [userId]. */
+    fun forget(userId: UserId) = Unit
 }
 
 class IdentityUnavailableException : RuntimeException("identity-api gave no answer")
