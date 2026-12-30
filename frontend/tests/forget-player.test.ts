@@ -4,12 +4,13 @@ import { reportGuardKey } from '@/application/signalement/reportClue';
 import type { LobbyId } from '@/domain/game';
 
 const GRID = 'grid-1';
+const PLACE = { position: { row: 0, col: 1 }, direction: 'across', view: { scale: 1, x: 0, y: 0, whole: false, single: false, chosen: false, width: 390, height: 500, cell: 56, stride: 60, dpr: 2, pageTop: 0, pageHeight: 0 } } as const;
 const SETTINGS = ['wordsparrow.theme', 'wordsparrow.strongContrast', 'wordsparrow.largeText', 'wordsparrow.thumbKeys', 'wordsparrow.reducedMotion', 'wordsparrow.vibration', 'bliss.sound', 'bliss.skipFilled', 'wordsparrow.audience'];
 
 // Each tab runs its own copy of the modules, over the storage they share.
 async function openTab() {
   vi.resetModules();
-  const [session, solo, home, authored, signIn, survey, codes, audience, played, forget] = await Promise.all([
+  const [session, solo, home, authored, signIn, survey, codes, audience, played, forget, places] = await Promise.all([
     import('@/infrastructure/session/localStorageSession'),
     import('@/infrastructure/session/localStorageSolo'),
     import('@/infrastructure/session/localStorageHome'),
@@ -20,6 +21,7 @@ async function openTab() {
     import('@/infrastructure/analytics/localStorageAudience'),
     import('@/infrastructure/session/localStoragePlayed'),
     import('@/infrastructure/session/forgetPlayer'),
+    import('@/infrastructure/session/sessionStorageGridPlace'),
   ]);
   const reload = vi.fn();
   const [sessionId, id] = [forget.openPage(reload), session.getOrCreateSessionId];
@@ -35,7 +37,7 @@ async function openTab() {
     debounceMs: 0,
     delay: () => Promise.resolve(),
   });
-  return { ...session, ...solo, ...played, ...forget, home: home.localStorageHome, authored: authored.localStorageAuthored, signIn: signIn.localStorageSignIn, survey: survey.surveyAnonRatedStore, codes: codes.sessionStorageLobbyJoinCodeStash, days: audience.localStorageDaysPlayed, reload, sessionId, id, client, sync };
+  return { ...session, ...solo, ...played, ...forget, home: home.localStorageHome, authored: authored.localStorageAuthored, signIn: signIn.localStorageSignIn, survey: survey.surveyAnonRatedStore, places: places.sessionStorageGridPlace, codes: codes.sessionStorageLobbyJoinCodeStash, days: audience.localStorageDaysPlayed, reload, sessionId, id, client, sync };
 }
 
 function leaveEverything(tab: Awaited<ReturnType<typeof openTab>>) {
@@ -52,6 +54,7 @@ function leaveEverything(tab: Awaited<ReturnType<typeof openTab>>) {
   tab.survey.add('item-1');
   tab.codes.stash('lobby-1' as LobbyId, 'ABCD');
   tab.days.save(['2026-12-30']);
+  tab.places.keep(GRID, PLACE);
 }
 const report = () => localStorage.setItem(reportGuardKey({ clueText: 'Définition', puzzleId: GRID }), '2026-12-30');
 const storedKeys = () => Object.keys(localStorage).sort();
@@ -146,6 +149,8 @@ describe('another tab open on a grid', () => {
     window.dispatchEvent(new StorageEvent('storage', { key: 'bliss.session.id' }));
     window.dispatchEvent(new StorageEvent('storage', { key: 'bliss.session.id' }));
 
+    other.places.keep(GRID, PLACE);
+    expect(sessionStorage).toHaveLength(0);
     expect(other.reload).toHaveBeenCalledOnce();
     expect(erasing.reload).not.toHaveBeenCalled();
     expect(storedKeys()).toEqual(['bliss.session.id']);
@@ -171,6 +176,17 @@ it('a page whose storage is cleared goes on keeping its letters, and another one
   expect([playing.reload, other.reload].map((reload) => reload.mock.calls.length)).toEqual([0, 1]);
   const next = await openTab();
   expect(next.loadSoloEntries(next.id(), GRID)).toEqual([{ row: 0, column: 0, letter: 'A' }]);
+});
+
+it('forgets the place in the grid once the player is known to have signed out, not at each visit of a guest', async () => {
+  const tab = await openTab();
+  tab.signIn.remember(null);
+  tab.places.keep(GRID, PLACE);
+  tab.signIn.remember(null);
+  tab.signIn.remember('Mésange 12');
+  expect(tab.places.read(GRID)).toEqual(PLACE);
+  tab.signIn.remember(null);
+  expect(tab.places.read(GRID)).toBeNull();
 });
 
 it('a page keeps its session, and its next letters, when the storage refuses for a moment', async () => {

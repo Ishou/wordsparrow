@@ -1,5 +1,6 @@
 import type { SignInMemory } from '@/application/session/SignInMemory';
 import { keepForPlayer } from './localStorageSession';
+import { sessionStorageGridPlace } from './sessionStorageGridPlace';
 
 const KEY = 'wordsparrow.signedInAs';
 
@@ -13,6 +14,7 @@ export const localStorageSignIn: SignInMemory = {
     }
   },
   remember(displayName) {
+    if (displayName === null && localStorageSignIn.load()) sessionStorageGridPlace.forget();
     try {
       keepForPlayer(KEY, displayName ?? '');
     } catch {
