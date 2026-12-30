@@ -14,17 +14,22 @@ import { Keyboard, type KeyboardProps } from './Keyboard';
 import { PlayHeader } from './PlayHeader';
 import { ZoomToggle, type ZoomProps } from './ZoomToggle';
 
-const area = css({ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', '@media (pointer: fine) and (max-width: 1023.98px)': { flexShrink: 0, minHeight: 'min-content' }, '@media (min-width: 1024px) and (pointer: fine)': { flexDirection: 'row', gap: '24px', padding: '0 24px 20px', xl: { gap: '48px', paddingInline: '48px' } } });
+const area = css({ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', '@media (pointer: fine) and (max-width: 1023.98px)': { flexShrink: 0, minHeight: 'min-content' }, '@media (min-width: 1024px) and (pointer: fine)': { flexDirection: 'row', gap: '24px', padding: '0 24px 20px', xl: { gap: '48px', paddingInline: '48px' } },
+  // The keys as wide as on a phone held upright, but never more than half.
+  _lying: { '--beside-grid': 'min(50%, 390px)', position: 'relative', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) var(--beside-grid)', gridTemplateRows: 'auto minmax(0, 1fr)' },
+});
 // Under the grid on phones, beside it on computers, but before it for Tab, which stays in there once it gets in.
 const side = css({
   order: 1, position: 'relative', zIndex: 3, flex: 'none', display: 'flex', flexDirection: 'column', gap: '8px', width: '100%', maxWidth: '520px', marginInline: 'auto', padding: '8px 10px calc(env(safe-area-inset-bottom) + 8px)',
   // Where the page scrolls, the clue stays in view.
   '@media (pointer: fine) and (max-width: 1023.98px)': { position: 'sticky', bottom: 0 },
   '@media (min-width: 1024px) and (pointer: fine)': { gap: '12px', width: '310px', maxWidth: 'none', maxHeight: '100%', marginInline: 0, marginBlock: 'auto', padding: 0, xl: { width: '342px' } },
+  // `static` leaves what is said over the foot of the grid to the whole area.
+  _lying: { gridColumn: 2, gridRow: 1, position: 'static', maxWidth: 'none', paddingBlock: '4px 0' },
 });
 // On a touch screen the keys follow the grid, or a screen reader would cross the whole alphabet to reach it.
-const underGrid = css({ order: 1, position: 'relative', zIndex: 3, flex: 'none', width: '100%', maxWidth: '520px', marginInline: 'auto', padding: '0 10px calc(env(safe-area-inset-bottom) + 8px)' });
-const beforeKeys = css({ paddingBottom: '8px' });
+const underGrid = css({ order: 1, position: 'relative', zIndex: 3, flex: 'none', width: '100%', maxWidth: '520px', marginInline: 'auto', padding: '0 10px calc(env(safe-area-inset-bottom) + 8px)', _lying: { gridColumn: 2, gridRow: 2, alignSelf: 'end', maxWidth: 'none', paddingBottom: 'calc(env(safe-area-inset-bottom) + 6px)' } });
+const beforeKeys = css({ paddingBottom: '8px', _lying: { paddingBottom: 0 } });
 // Beside the grid it scrolls in a low window, with room around it for the shadows and the focus rings.
 const column = css({ display: 'contents', '@media (min-width: 1024px) and (pointer: fine)': { display: 'flex', flexDirection: 'column', gap: '12px', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', scrollbarWidth: 'thin', margin: '-14px -22px -40px', padding: '14px 22px 40px', '& > *': { flex: 'none' } } });
 // In a race on a low screen, the lanes come first.

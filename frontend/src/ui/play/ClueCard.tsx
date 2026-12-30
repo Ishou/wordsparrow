@@ -9,7 +9,7 @@ import { seatColorVars } from '@/ui/lib/playerColor';
 import { useIsDesktop } from '@/ui/lib/useIsDesktop';
 import { quiet } from '@/ui/page/pageStyles';
 
-const card = css({ position: 'relative', display: 'flex', alignItems: 'center', gap: '8px', height: '84px', padding: '0 10px', borderRadius: '22px', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', boxShadow: '0 10px 26px -14px rgba(20,40,50,0.6)', '@media (max-width: 359px)': { '--beside': '4px', gap: '4px', paddingInline: '4px' } });
+const card = css({ position: 'relative', display: 'flex', alignItems: 'center', gap: '8px', height: '84px', padding: '0 10px', borderRadius: '22px', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', boxShadow: '0 10px 26px -14px rgba(20,40,50,0.6)', '@media (max-width: 359px)': { '--beside': '4px', gap: '4px', paddingInline: '4px' }, _lying: { height: '76px' } });
 const wideCard = css({ '&&': { display: 'block', height: 'auto', padding: '22px 20px 20px', borderRadius: '26px', boxShadow: '0 18px 40px -20px rgba(20,40,50,0.5)' } });
 // Room for a clue of two lines, so going from one to the next never moves what is around it.
 const words = css({ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '5px' });

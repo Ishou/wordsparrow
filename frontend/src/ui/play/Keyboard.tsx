@@ -22,6 +22,8 @@ const keyboard = css({
   marginInline: 'auto',
   // Whatever the width: a computer has its own keys, and a page zoomed in has no room for these.
   '@media (pointer: fine)': { display: 'none' },
+  // Lower where the header and the clue (168 px) leave less than three full rows.
+  _lying: { '& button': { height: 'clamp(36px, (100dvh - 168px - env(safe-area-inset-bottom)) / 3, 44px)' } },
 });
 // Up to 10 keys across, each a tenth of the row (45px = 9 inter-key gaps × 5px).
 const keyRow = css({

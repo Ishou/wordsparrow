@@ -47,7 +47,7 @@ import { useIsDesktop } from '@/ui/lib/useIsDesktop';
 import { dayTitle, percent } from '@/ui/home/homeModel';
 
 // On a computer the arrows and shadows of the last cells need a little room past the page's margin.
-const viewportFill = css({ flex: '1', minHeight: 0, minWidth: 0, '@media (pointer: fine) and (max-width: 1023.98px)': { minHeight: '188px' }, '@media (min-width: 1024px) and (pointer: fine)': { marginInline: '-8px' } });
+const viewportFill = css({ flex: '1', minHeight: 0, minWidth: 0, '@media (pointer: fine) and (max-width: 1023.98px)': { minHeight: '188px' }, '@media (min-width: 1024px) and (pointer: fine)': { marginInline: '-8px' }, _lying: { gridColumn: 1, gridRow: '1 / 3' } });
 // Post-win: bottom bar becomes a single re-entry to the celebration.
 // In a small window of a computer it may lie over the grid.
 const resultsBtn = css({ width: '100%', gap: '9px', '@media (pointer: fine) and (max-width: 1023.98px)': { '&&': { bg: 'ws.surface' } } });

@@ -361,6 +361,14 @@ The wheel then scrolls the page, and zooms with Ctrl only. From 1024 px the
 column beside the grid scrolls, never the page. A page under a finger does not
 scroll, whatever its height.
 
+On a phone on its side (a finger first, wider than high, 560 px wide or more,
+under 450 px high) the clue and the keys stand beside the grid, not under it: one
+under the other they left it no whole cell (30 December 2026). An upright phone
+in a split screen and a small tablet keep them under it. They take the right half, 390 px at
+most, about the width they have on a phone held upright, so the grid always has
+half or more. The keys go from 44 px down to 36 px high where the clue would
+touch them. The play screen stays clear of the notch on both sides.
+
 ### 11. The font of the clues (amends §5)
 
 A clue is read in a cell of 26 to 56 px, so its font is chosen for the most

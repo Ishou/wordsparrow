@@ -56,6 +56,8 @@ export default defineConfig({
       // ADR-0129: an ambience changes the sky, what sits on it, and the page background; night also switches the roles above.
       matin: '[data-ambiance=matin] &',
       soir: '[data-ambiance=soir] &',
+      // A phone on its side (ADR-0129 §10). The width leaves out an upright one in a split screen, the height an 8-inch tablet.
+      lying: '@media (pointer: coarse) and (orientation: landscape) and (min-width: 560px) and (max-height: 449.98px)',
       // Less motion: what the player chose (data-motion, set pre-paint from wordsparrow.reducedMotion), otherwise what the device asks for.
       motionReduce: { '@media (prefers-reduced-motion: reduce)': { ':root:not([data-motion=full]) &': '@slot' }, '[data-motion=reduced] &': '@slot' },
     },
