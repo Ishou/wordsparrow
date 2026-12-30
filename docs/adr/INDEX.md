@@ -411,6 +411,7 @@ ADR-0129  frontend/src/design-system/touchRoom.ts        Room for a finger aroun
 ADR-0129  frontend/src/ui/lib/useWaited.ts               What was waited for fades in (`appears`, `partsAppear`); what was there at once does not move
 ADR-0129  frontend/src/ui/page/pageStyles.ts             Rounded shapes go past the words above them, never set back: `pastWords`, `rowPastWords`, and `cardPastWords` in homeStyles.ts
 ADR-0129  frontend/src/design-system/components/DefCell/clueLayout.ts  Clue font (§11): size and lines come from the character widths written by scripts/fonts/clue_font.py, never from measuring the page
+ADR-0129  scripts/fonts/clue_font.py                   Clue fonts (§11): Fredoka with the open « a » of Google Sans Flex, in the cells and beside the grid; renamed, both notices in the files and in `fonts/OFL.txt`
 ADR-0129  frontend/src/ui/page/**                        Controls float over a page that dissolves under them; no band and no tint behind them
 ADR-0129  frontend/src/ui/v2/**                          Design system « une journée dans le cerisier »: roles, shapes, motion, 44 px targets
 ADR-0129  frontend/src/ui/home/HomeGames.tsx             What nobody expected comes in under the rest (§5): the games take only the room kept from the last visit

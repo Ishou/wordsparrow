@@ -24,7 +24,7 @@ const cutClues = (page: Page) =>
         const shares = `${(text.width / part.width).toFixed(3)} × ${(text.height / part.height).toFixed(3)}`;
         const advances = [...(span.getAttribute('data-lines') ?? '')].map((letter) => {
           const pen = document.createElement('canvas').getContext('2d')!;
-          pen.font = '500 13px "Fredoka Clue"';
+          pen.font = '500 13px "WordSparrow Clue"';
           return pen.measureText(letter).width.toFixed(1);
         }).join(' ');
         const font = [...document.fonts].filter(({ family }) => family.includes('Clue')).map(({ status }) => status);
