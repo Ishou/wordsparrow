@@ -101,3 +101,21 @@ test.describe('on small phones', () => {
     });
   }
 });
+
+test.describe('without a host any more', () => {
+  test.use({ ...PHONE, viewport: { width: 390, height: 844 } });
+  for (const [name, finish] of RESULTS.slice(1)) {
+    test(`« ${name} » says why it can be taken over beside the button, at once`, async ({ page }) => {
+      await finish(page);
+      await expect(heading(page, name)).toBeVisible();
+      await page.evaluate(() => __gameWsTest__.hostLeaves(location.pathname.split('/').pop()!));
+      const why = page.getByRole('heading', { name: 'Cette partie n’a plus d’hôte' });
+      const claim = page.getByRole('button', { name: 'Reprendre la partie' });
+      await expect(why).toBeInViewport({ ratio: 1 });
+      await expect(claim).toBeInViewport({ ratio: 1 });
+      expect(await scrolled(page, name)).toBe(0);
+      const [reason, button] = [(await why.boundingBox())!, (await claim.boundingBox())!];
+      expect(button.y - reason.y - reason.height).toBeLessThan(20);
+    });
+  }
+});

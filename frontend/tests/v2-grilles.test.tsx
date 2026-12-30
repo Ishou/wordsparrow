@@ -524,7 +524,7 @@ describe('/grilles — à plusieurs', () => {
     // capabilities:null ⇒ whoami resolves null ⇒ AuthProvider settles 'anon'.
     renderGrilles({ lobbyClient, capabilities: null, initialEntry: '/grilles/multijoueur' });
     fireEvent.click(await screen.findByRole('button', { name: GAME }));
-    expect(await screen.findByText('Connecte-toi pour créer une partie')).toBeTruthy();
+    expect(await screen.findByText('Connecte-toi pour reprendre la partie')).toBeTruthy();
     expect(claimOwnership).not.toHaveBeenCalled();
   });
 });

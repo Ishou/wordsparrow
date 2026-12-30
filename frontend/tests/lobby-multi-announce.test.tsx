@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { multiAnnouncementFor, type MultiAnnounceContext } from '@/ui/components/lobby/lobbyEvents';
 import type { GameEvent } from '@/application/game';
+import type { PlayerId } from '@/domain/game';
 
 const baseCtx: MultiAnnounceContext = {
-  localSessionId: 'local-session',
-  pseudonymBySessionId: new Map([
-    ['session-alice', 'Alice'],
-    ['session-bob', 'Bob'],
+  localPlayerId: 'local' as PlayerId,
+  pseudonymByPlayerId: new Map([
+    ['alice' as PlayerId, 'Alice'],
+    ['bob' as PlayerId, 'Bob'],
   ]),
   readLetterAt: () => '',
 };
@@ -15,7 +16,7 @@ describe('multiAnnouncementFor', () => {
   it('announces "<name> a rejoint la partie" for a remote playerJoined', () => {
     const event = {
       type: 'playerJoined',
-      sessionId: 'session-alice',
+      playerId: 'alice', sessionId: 'another-device',
       pseudonym: 'Alice',
       joinedAt: '2026-05-10T00:00:00Z',
     } as unknown as GameEvent;
@@ -25,7 +26,7 @@ describe('multiAnnouncementFor', () => {
   it("returns null for the local user's own playerJoined", () => {
     const event = {
       type: 'playerJoined',
-      sessionId: 'local-session',
+      playerId: 'local', sessionId: 'another-device',
       pseudonym: 'Self',
       joinedAt: '2026-05-10T00:00:00Z',
     } as unknown as GameEvent;
@@ -33,17 +34,17 @@ describe('multiAnnouncementFor', () => {
   });
 
   it('announces "<name> a quitté la partie" for a remote playerLeft', () => {
-    const event = { type: 'playerLeft', sessionId: 'session-bob' } as unknown as GameEvent;
+    const event = { type: 'playerLeft', playerId: 'bob', sessionId: 'another-device' } as unknown as GameEvent;
     expect(multiAnnouncementFor(event, baseCtx)).toBe('Bob a quitté la partie');
   });
 
   it('falls back to "Un joueur" when pseudonym is unknown', () => {
-    const event = { type: 'playerLeft', sessionId: 'session-unknown' } as unknown as GameEvent;
+    const event = { type: 'playerLeft', playerId: 'unknown', sessionId: 'another-device' } as unknown as GameEvent;
     expect(multiAnnouncementFor(event, baseCtx)).toBe('Un joueur a quitté la partie');
   });
 
   it("returns null for the local user's own playerLeft", () => {
-    const event = { type: 'playerLeft', sessionId: 'local-session' } as unknown as GameEvent;
+    const event = { type: 'playerLeft', playerId: 'local', sessionId: 'another-device' } as unknown as GameEvent;
     expect(multiAnnouncementFor(event, baseCtx)).toBeNull();
   });
 
@@ -91,7 +92,7 @@ describe('multiAnnouncementFor', () => {
   it('returns null for unrelated events (cellUpdated, presenceUpdated)', () => {
     const cell = {
       type: 'cellUpdated',
-      sessionId: 'session-alice',
+      playerId: 'alice', sessionId: 'another-device',
       row: 0, column: 1, letter: 'X',
       writtenAt: '2026-05-10T00:00:00Z',
     } as unknown as GameEvent;
@@ -99,7 +100,7 @@ describe('multiAnnouncementFor', () => {
 
     const presence = {
       type: 'presenceUpdated',
-      sessionId: 'session-alice',
+      playerId: 'alice', sessionId: 'another-device',
       row: 0, column: 1, direction: 'across',
     } as unknown as GameEvent;
     expect(multiAnnouncementFor(presence, baseCtx)).toBeNull();

@@ -37,7 +37,7 @@ const lower = [{ row: 1, column: 1, lockedBy: me }, { row: 1, column: 2, lockedB
 async function open(standings: readonly RaceStanding[], overrides: Partial<RaceResultsProps> = {}) {
   const props: RaceResultsProps = {
     state: standings.length === 0 || standings.some((s) => s.rank !== null) ? 'COMPLETED' : 'IN_PROGRESS',
-    race: { standings, nextStartAt: null }, startedAt, players: NAMES.slice(0, 3).map(playerNamed), currentPlayerId: me, ownerSessionId: 'Mésange' as SessionId, isHost: false, canStart: true,
+    race: { standings, nextStartAt: null }, startedAt, players: NAMES.slice(0, 3).map(playerNamed), currentPlayerId: me, host: playerNamed('Mésange', 0), isHost: false, canStart: true,
     puzzle, entries: [{ row: 0, column: 1, letter: 'O' }], lockedPositions: lower,
     onFinish: vi.fn(), onGiveUp: vi.fn(), onRematch: vi.fn(), onReturnToSalon: vi.fn(), onHome: vi.fn(), ...overrides,
   };

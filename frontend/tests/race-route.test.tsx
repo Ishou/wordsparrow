@@ -355,7 +355,7 @@ describe('a finished game whose host has left for good', () => {
     expect(screen.queryByText('Hôte')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Reprendre la partie' }));
     await wait(300);
-    expect(screen.getByRole('dialog', { name: 'Connecte-toi pour créer une partie' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Connecte-toi pour reprendre la partie' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Plus tard' }));
     await wait(500);
     screen.getByRole('button', { name: 'Reprendre la partie' }).focus();
@@ -375,7 +375,7 @@ describe('a finished game whose host has left for good', () => {
     const claim = screen.getByRole('button', { name: 'Reprendre la partie' });
     fireEvent.click(claim);
     await wait(300);
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Connecte-toi pour créer une partie' })).getByRole('button', { name: 'Plus tard' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Connecte-toi pour reprendre la partie' })).getByRole('button', { name: 'Plus tard' }));
     await wait(500);
     claim.focus();
     send(taken('me'));
@@ -403,6 +403,21 @@ describe('a finished game whose host has left for good', () => {
     await openLobby({ ...lobby, ownerless: true });
     expect(screen.queryByRole('button', { name: 'Reprendre la partie' })).toBeNull();
     expect(screen.getByRole('button', { name: /^Rejouer/ })).toBeInTheDocument();
+  });
+
+  it('names who took it over from another device than the one that holds their seat', async () => {
+    const account = { ...player('u-bob', 'Bob', 1), sessionId: 's-tablet' };
+    const byBob = [{ type: 'ownershipChanged', lobbyId: '7gQ2xK9p', newOwnerSessionId: 's-phone', newOwnerUserId: 'u-bob' }] as unknown as GameEvent[];
+    const orphan = { ownerSessionId: 'gone', ownerless: true, players: [waiting.players[0]!, account] };
+    const { send, unmount } = await openLobby({ ...waiting, ...orphan });
+    send(...byBob);
+    expect(screen.getByRole('heading', { level: 2, name: 'Bob va lancer la course' })).toBeInTheDocument();
+    expect(screen.getByText('Hôte')).toBeInTheDocument();
+    unmount();
+    const result = await openLobby({ ...together, ...orphan });
+    result.send(...byBob);
+    expect(screen.getByText('Bob va lancer la partie')).toBeInTheDocument();
+    expect(screen.getByText('Hôte')).toBeInTheDocument();
   });
 
   it('tells the others who took it over', async () => {

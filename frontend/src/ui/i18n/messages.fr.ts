@@ -83,6 +83,7 @@ export const fr = {
   'home.miniGame.aria.cellSuffix': ' — lettre {{index}} sur {{total}}',
   'home.miniGame.skip': 'Passer ›',
   'home.host.signInPrompt': 'Connecte-toi pour créer une partie',
+  'home.host.takeOverPrompt': 'Connecte-toi pour reprendre la partie',
   'home.host.subtitle': 'Héberger une partie demande un compte. Rejoindre avec un code reste possible sans compte.',
   'v2.signin.connecting': 'Connexion…',
   'v2.signin.google': 'Continuer avec Google',
@@ -1181,6 +1182,7 @@ export const fr = {
   'route.lobby.evicted.title': 'La partie a continué sans toi',
   'route.lobby.evicted.body':
     'Ta connexion est restée coupée trop longtemps et ta place a été libérée. Demande un nouveau code pour revenir.',
+  'route.lobby.evicted.signedOut': 'Tu n’es plus connecté au compte qui tenait ta place. Demande un nouveau code pour revenir.',
   'route.lobby.evicted.cta': 'Accueil',
   'route.lobby.placeholder.connecting': 'Connexion à la partie…',
   'route.lobby.placeholder.loading': 'Chargement de la partie…',

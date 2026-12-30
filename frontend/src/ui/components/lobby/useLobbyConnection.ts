@@ -478,16 +478,14 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
   // of the state-folding path. Local user's own join/leave events are
   // filtered by `multiAnnouncementFor` (returning null = no announce).
   useEffect(() => {
-    const pseudonymBySessionId = new Map(
-      lobby.players.map((p) => [p.sessionId, p.pseudonym] as const),
-    );
-    const ctx: MultiAnnounceContext = { localSessionId: sessionId, inRace, pseudonymBySessionId };
+    const pseudonymByPlayerId = new Map(lobby.players.map((p) => [p.playerId, p.pseudonym] as const));
+    const ctx: MultiAnnounceContext = { localPlayerId: currentPlayerId, inRace, pseudonymByPlayerId };
     const unsubscribe = gameClient.subscribe((event) => {
       const text = multiAnnouncementFor(event, ctx);
       if (text != null) announce(text);
     });
     return unsubscribe;
-  }, [gameClient, sessionId, inRace, lobby.players, announce]);
+  }, [gameClient, currentPlayerId, inRace, lobby.players, announce]);
 
   // Unlike a letter, a button's request is not kept for later: without a connection it fails, and that is said at once.
   const ask = useCallback((send: () => void): boolean => {

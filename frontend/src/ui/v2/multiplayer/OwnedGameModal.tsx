@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { CaretRight, LockSimple } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
+import { hostOf } from '@/ui/components/lobby/lobbyView';
 import { seatOf, type Lobby, type LobbyId } from '@/domain/game';
 import { gameDay } from '@/ui/grids/gamesModel';
 import { focusable, sinks } from '@/ui/home/homeStyles';
@@ -35,7 +36,8 @@ export function OwnedGameModal({
 }) {
   const canSubscribe = useCanSubscribe();
   const players = lobby?.players ?? [];
-  const friends = players.filter((p) => p.sessionId !== lobby?.ownerSessionId).map((p) => p.pseudonym);
+  const me = lobby && hostOf(lobby);
+  const friends = players.filter((p) => p !== me).map((p) => p.pseudonym);
   const day = lobby?.game ? gameDay(lobby.game.startedAt, new Date()) : null;
   const names = friends.length > 2 ? t('v2.multiplayer.owned.friends', { count: friends.length }) : friends.join(' et ');
   return (

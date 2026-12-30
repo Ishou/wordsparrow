@@ -10,6 +10,7 @@ import type {
   GameCell,
   GameDefinitionCell,
   GamePuzzle,
+  PlayerId,
 } from '@/domain/game';
 import { t } from '@/ui/i18n';
 
@@ -88,10 +89,10 @@ function gameArrowToArrow(arrow: GameArrowDirection): ArrowDirection {
 }
 
 export interface MultiAnnounceContext {
-  readonly localSessionId: string;
+  readonly localPlayerId: PlayerId;
   /** A race says itself when it starts. */
   readonly inRace?: boolean;
-  readonly pseudonymBySessionId: ReadonlyMap<string, string>;
+  readonly pseudonymByPlayerId: ReadonlyMap<PlayerId, string>;
   // Reads the player's letter at (row, col) — '' when empty. Defaults
   // to a DOM query (ADR-0002 §4: cell values live in the DOM).
   readonly readLetterAt?: (row: number, col: number) => string;
@@ -115,12 +116,12 @@ export function multiAnnouncementFor(
 
   switch (event.type) {
     case 'playerJoined': {
-      if (event.sessionId === ctx.localSessionId) return null;
+      if (event.playerId === ctx.localPlayerId) return null;
       return t('lobby.sr.playerJoined', { name: event.pseudonym });
     }
     case 'playerLeft': {
-      if (event.sessionId === ctx.localSessionId) return null;
-      const name = ctx.pseudonymBySessionId.get(event.sessionId) ?? t('lobby.sr.unknownPlayer');
+      if (event.playerId === ctx.localPlayerId) return null;
+      const name = ctx.pseudonymByPlayerId.get(event.playerId) ?? t('lobby.sr.unknownPlayer');
       return t('lobby.sr.playerLeft', { name });
     }
     case 'ownershipChanged':

@@ -11,7 +11,7 @@ import { NoticePage } from '@/ui/page/NoticePage';
 import { LoaderRetry } from '@/ui/v2/LoaderRetry';
 import { useOptionalAuth } from '@/ui/components/auth';
 import { useLobbyConnection, type LobbyConnection } from '@/ui/components/lobby/useLobbyConnection';
-import { isHostOf, mayStartRace, ownState, standingOf, withLocalPlayer } from '@/ui/components/lobby/lobbyView';
+import { hostOf, isHostOf, mayStartRace, ownState, standingOf, withLocalPlayer } from '@/ui/components/lobby/lobbyView';
 import { useCountdownTicker } from '@/ui/components/grid';
 import { usePresenceState } from '@/ui/components/grid/usePresenceState';
 import { HostSignInSheet } from '@/ui/home/HostSignInSheet';
@@ -43,10 +43,28 @@ function V2LobbyIntrouvable() {
   return <NoticePage interrupts title={t('route.lobby.introuvable.title')} text={t('route.lobby.introuvable.body')} action={{ label: t('route.lobby.introuvable.cta'), onClick: () => void navigate({ to: '/' }) }} />;
 }
 
+const IDENTITY_LIMIT_MS = 1_500;
+
 // ADR-0018 §5 accepted gap: a rejoin denied after the server's 30s grace freed the seat lands here.
 function V2LobbyEvicted() {
   const navigate = useNavigate();
-  return <NoticePage interrupts title={t('route.lobby.evicted.title')} text={t('route.lobby.evicted.body')} action={{ label: t('route.lobby.evicted.cta'), onClick: () => void navigate({ to: '/' }) }} />;
+  const auth = useOptionalAuth();
+  // Signed out meanwhile, their account perhaps deleted: a player comes back as nobody, which the server refuses the same way.
+  const [wasSignedIn] = useState(auth?.state.status === 'authed');
+  const [asked, setAsked] = useState<'waiting' | 'answered' | 'late'>('waiting');
+  const refresh = auth?.refresh;
+  useEffect(() => {
+    if (!wasSignedIn || !refresh) return;
+    const settle = (how: 'answered' | 'late') => setAsked((now) => (now === 'waiting' ? how : now));
+    const limit = setTimeout(() => settle('late'), IDENTITY_LIMIT_MS);
+    void refresh({ preserveStateOnFailure: true }).finally(() => settle('answered'));
+    return () => clearTimeout(limit);
+  }, [wasSignedIn, refresh]);
+  // An answer that comes late changes nothing: a screen reader has begun to read.
+  const signedOut = asked === 'answered' && auth?.state.status === 'anon';
+  const cut = t('route.lobby.evicted.body');
+  const text = signedOut ? t('route.lobby.evicted.signedOut') : wasSignedIn && asked === 'waiting' ? '' : cut;
+  return <NoticePage interrupts title={t('route.lobby.evicted.title')} text={text} longest={wasSignedIn ? cut : undefined} action={{ label: t('route.lobby.evicted.cta'), onClick: () => void navigate({ to: '/' }) }} />;
 }
 
 function V2LobbyFull() {
@@ -141,17 +159,6 @@ function V2LobbyPage() {
   const { game } = lobby;
   const inRace = lobby.mode === 'RACE';
   const state = ownState(lobby, currentPlayerId);
-  const isHost = isHostOf(lobby, sessionId, currentPlayerId);
-  const host = lobby.players.find((p) => p.sessionId === lobby.ownerSessionId);
-  const skippedBy = view.raceSkipped && host && !isHost ? t('v2.multiplayer.race.hostSkips', { name: host.pseudonym }) : null;
-  const secondsToStart = useRaceStart(inRace && state === 'IN_PROGRESS' && game ? Date.parse(game.startedAt) + (view.clockOffsetMs ?? 0) : null, skippedBy);
-  const raceUnderWay = inRace && game !== null && secondsToStart === 0;
-  const [racedBefore, setRacedBefore] = useState(false);
-  useEffect(() => {
-    if (raceUnderWay) setRacedBefore(true);
-  }, [raceUnderWay]);
-  const left = gridLeft?.startedAt === game?.startedAt ? gridLeft : null;
-  const ownEntries = left?.snapshot === initialEntries ? left.entries : initialEntries;
 
   // An authed user's real seat carries their account name (server-verified), so the synthesized fallback must too — otherwise a reconnect snapshot gap flashes the local guest pseudonym (ADR-0066 (d) amendment).
   const localPseudonym =
@@ -163,12 +170,24 @@ function V2LobbyPage() {
     [lobby.players, currentPlayerId, sessionId, localPseudonym],
   );
 
+  const isHost = isHostOf(lobby, sessionId, currentPlayerId);
+  const host = hostOf({ ...lobby, players: rosterPlayers });
+  const skippedBy = view.raceSkipped && host && !isHost ? t('v2.multiplayer.race.hostSkips', { name: host.pseudonym }) : null;
+  const secondsToStart = useRaceStart(inRace && state === 'IN_PROGRESS' && game ? Date.parse(game.startedAt) + (view.clockOffsetMs ?? 0) : null, skippedBy);
+  const raceUnderWay = inRace && game !== null && secondsToStart === 0;
+  const [racedBefore, setRacedBefore] = useState(false);
+  useEffect(() => {
+    if (raceUnderWay) setRacedBefore(true);
+  }, [raceUnderWay]);
+  const left = gridLeft?.startedAt === game?.startedAt ? gridLeft : null;
+  const ownEntries = left?.snapshot === initialEntries ? left.entries : initialEntries;
+
   // Followed here, from one screen to the next: the result opens knowing who left during the grid.
   const peers = usePresenceState(inRace ? actions.subscribeToRemotePresence : undefined, sessionId);
   const canStart = mayStartRace(rosterPlayers, game?.race, peers);
 
   // The home lists a game once it has started.
-  const guestPlays = auth?.state.status === 'anon' && joinConfirmed && lobby.state !== 'WAITING';
+  const guestPlays = auth?.state.status === 'anon' && joinConfirmed && !evicted && lobby.state !== 'WAITING';
   useEffect(() => {
     if (guestPlays && homeMemory) rememberSharedGame(homeMemory);
   }, [guestPlays, homeMemory]);
@@ -238,7 +257,7 @@ function V2LobbyPage() {
   }, [auth, lobbyClient, lobbyId, showToast]);
 
   const onClaim = lobby.ownerless && !isHost ? handleClaim : undefined;
-  const signIn = <HostSignInSheet open={hostSignInOpen} authClient={ctx.authClient} onClose={() => setHostSignInOpen(false)} />;
+  const signIn = <HostSignInSheet purpose="takeOver" open={hostSignInOpen} authClient={ctx.authClient} onClose={() => setHostSignInOpen(false)} />;
 
   // The only involuntary exits from the game surface: server-confirmed 404 or a freed seat (honest states).
   if (lobbyGone) {
@@ -344,7 +363,7 @@ function V2LobbyPage() {
           startedAt={game.startedAt}
           players={rosterPlayers}
           currentPlayerId={currentPlayerId}
-          ownerSessionId={lobby.ownerSessionId}
+          host={host}
           isHost={isHost}
           canStart={canStart}
           puzzle={gridPuzzle}
@@ -373,7 +392,7 @@ function V2LobbyPage() {
           entries={initialEntries}
           players={rosterPlayers}
           currentPlayerId={currentPlayerId}
-          ownerSessionId={lobby.ownerSessionId}
+          host={host}
           lockedPositions={lobby.game?.lockedPositions ?? []}
           secondsUntilRematch={secondsUntilRematch}
           isHost={isHost}

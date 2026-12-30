@@ -63,11 +63,17 @@ export function deriveDurationMs(
   return diff >= 0 ? diff : 0;
 }
 
+/** Whose game it is. An account may play from another device than the one that holds its seat. */
+export function hostOf({ players, ownerSessionId, ownerUserId, ownerless }: Lobby): Player | undefined {
+  if (ownerless) return undefined;
+  return players.find((p) => (ownerUserId === undefined ? p.sessionId === ownerSessionId : p.playerId === ownerUserId));
+}
+
 /** As the server decides (ADR-0098): the account that owns the game, or its guest; one who gave it up and came back is no host. */
-export function isHostOf({ players, ownerSessionId, ownerUserId, ownerless }: Lobby, sessionId: SessionId, playerId: PlayerId): boolean {
+export function isHostOf(lobby: Lobby, sessionId: SessionId, playerId: PlayerId): boolean {
+  const { ownerSessionId, ownerUserId, ownerless } = lobby;
   if (ownerless) return sessionId === ownerSessionId && (playerId as string) === sessionId;
-  // An account may hold its seat from another device than this one.
-  const owner = ownerUserId ?? players.find((p) => p.sessionId === ownerSessionId)?.playerId;
+  const owner = ownerUserId ?? hostOf(lobby)?.playerId;
   return owner === undefined ? sessionId === ownerSessionId : playerId === owner;
 }
 
