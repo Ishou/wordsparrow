@@ -193,6 +193,10 @@ class InMemoryPairRatingRepository : PairRatingRepository {
     override suspend fun deleteById(id: PairRatingId) {
         rows.removeAll { it.id == id }
     }
+
+    override suspend fun anonymiseForUser(userId: UserId) {
+        rows.replaceAll { if (it.userId == userId) it.copy(userId = null, latencyMs = null) else it }
+    }
 }
 
 class InMemoryRatingRepository : RatingRepository {

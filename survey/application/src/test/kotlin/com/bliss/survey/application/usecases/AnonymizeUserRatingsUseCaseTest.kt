@@ -122,6 +122,7 @@ class AnonymizeUserRatingsUseCaseTest {
             val uc =
                 AnonymizeUserRatingsUseCase(
                     ratings,
+                    InMemoryPairRatingRepository(),
                     proposedBy,
                     items,
                     progress,
@@ -151,6 +152,7 @@ class AnonymizeUserRatingsUseCaseTest {
             val useCase =
                 AnonymizeUserRatingsUseCase(
                     ratings = InMemoryRatingRepository(),
+                    pairRatings = InMemoryPairRatingRepository(),
                     proposedBy = InMemoryProposedByRepository(),
                     items = InMemorySurveyItemRepository(),
                     progress = InMemoryUserProgressRepository(),

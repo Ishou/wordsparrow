@@ -2,6 +2,7 @@ package com.bliss.survey.application.usecases
 
 import com.bliss.survey.application.ports.ActionLogRepository
 import com.bliss.survey.application.ports.MaintainerRoleRepository
+import com.bliss.survey.application.ports.PairRatingRepository
 import com.bliss.survey.application.ports.ProposedByRepository
 import com.bliss.survey.application.ports.RatingRepository
 import com.bliss.survey.application.ports.SignalementRepository
@@ -11,6 +12,7 @@ import com.bliss.survey.domain.model.UserId
 
 class AnonymizeUserRatingsUseCase(
     private val ratings: RatingRepository,
+    private val pairRatings: PairRatingRepository,
     private val proposedBy: ProposedByRepository,
     private val items: SurveyItemRepository,
     private val progress: UserProgressRepository,
@@ -22,6 +24,7 @@ class AnonymizeUserRatingsUseCase(
         val optedOut = proposedBy.listOptedOutByUser(userId)
         if (optedOut.isNotEmpty()) items.deleteByIds(optedOut)
         ratings.anonymiseForUser(userId)
+        pairRatings.anonymiseForUser(userId)
         proposedBy.deleteByUser(userId)
         progress.deleteByUser(userId)
         maintainerRoles.delete(userId)

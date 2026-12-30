@@ -184,3 +184,7 @@ Design:
 - Disagreement triage UI for the maintainer.
 - Cross-language extension (FR-specific today via the `pos`/`categorie`
   enums from `bliss-clue-ai/docs/style_guide.md §7`).
+
+**Pair ratings of a deleted account (added 2026-12-30):** the `user.deleted`
+consumer treats `pair_ratings` like `ratings`: `user_id` and `latency_ms` → NULL,
+`created_at` coarsened to month. The preference stays, for training.

@@ -104,6 +104,7 @@ ADR-0055  game/application/src/main/kotlin/com/bliss/game/application/usecases/L
 ADR-0055  game/api/src/main/kotlin/com/bliss/game/api/routes/LobbyWebSocketRoute.kt   2026-12-28 amendment: the reconnect grace frees a seat in WAITING only; a started game keeps its seats until an explicit leave
 ADR-0055  game/api/src/main/kotlin/com/bliss/game/api/SessionManager.kt   2026-12-28 amendment: presence lists every connected player, null positions without a focused cell
 ADR-0056  survey/**                                Survey bounded context (RLHF clue rating; pairwise comparison task pulled from v2 deferral)
+# ADR-0056: addition 2026-12-30 (pair ratings of a deleted account) — unlinked like `ratings` on user.deleted: user_id + latency_ms NULL, created_at to the month
 ADR-0057  modal_jobs/**                            Cloud-GPU finetune lane (Modal); "second lane / training-only" framing amended by ADR-0087 (sole lane, generation included)
 ADR-0058  data/external/**                         Licensed-data posture (commercial intent); per-source verdict matrix
 ADR-0058  data/dbnary/**                           DBnary SA-acceptance + distribution discipline
