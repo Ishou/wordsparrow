@@ -537,6 +537,27 @@ describe('/grilles — à plusieurs', () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it('stays focusable while it creates, and reads the games again once the sheet closes on a lost answer', async () => {
+    const listMyLobbiesForUser = vi.fn().mockResolvedValueOnce([LOBBY]).mockResolvedValue([]);
+    let answer: (owned: unknown) => void = () => {};
+    const createLobby = vi.fn(() => new Promise((resolve) => { answer = resolve; }));
+    const relinquishOwnership = vi.fn().mockRejectedValue(new Error('too long'));
+    renderGrilles({ lobbyClient: { listMyLobbiesForUser, createLobby, relinquishOwnership } as unknown as LobbyClient, capabilities: [], initialEntry: '/grilles/multijoueur' });
+    await screen.findByRole('link', { name: GAME });
+    const add = screen.getByRole('button', { name: /Nouvelle partie/ });
+    fireEvent.click(add);
+    expect(add).toBeEnabled();
+    expect(add).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(add);
+    expect(createLobby).toHaveBeenCalledOnce();
+    await act(async () => answer({ ...LOBBY, ownerSessionId: 's-1', players: [], game: null }));
+    fireEvent.click(await screen.findByRole('button', { name: /en créer une autre/ }));
+    await screen.findByRole('alert');
+    expect(listMyLobbiesForUser).toHaveBeenCalledOnce();
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('link', { name: GAME, hidden: true })).toBeNull());
+  });
+
   it('lists a game created all the same, its answer lost', async () => {
     const listMyLobbiesForUser = vi.fn().mockResolvedValueOnce([]).mockResolvedValue([LOBBY]);
     const createLobby = vi.fn().mockRejectedValue(new Error('too long'));

@@ -124,6 +124,11 @@ export function useGames({ lobbyClient, getSession, authClient, homeMemory }: Ga
       .finally(() => setAsked((n) => n + 1)),
     [lobbyClient, getSession, readGames, homeMemory, authStatus],
   );
+  const closeOwned = () => {
+    coop.dismiss();
+    // Perhaps given up all the same, its answer lost.
+    if (coop.startFailed) setAsked((n) => n + 1);
+  };
   const retry = useCallback(() => {
     setAnswer(undefined);
     setAsked((n) => n + 1);
@@ -147,7 +152,7 @@ export function useGames({ lobbyClient, getSession, authClient, homeMemory }: Ga
     dialogs: (
       <>
         <HostSignInSheet {...signIn} authClient={authClient} onClose={() => setSignIn((shown) => ({ ...shown, open: false }))} />
-        <OwnedGameModal lobby={coop.ownedGame} onRejoindre={coop.rejoindre} onStartNew={coop.startNewGame} onClose={coop.dismiss} startingNew={coop.startingNew} failed={coop.startFailed} />
+        <OwnedGameModal lobby={coop.ownedGame} onRejoindre={coop.rejoindre} onStartNew={coop.startNewGame} onClose={closeOwned} startingNew={coop.startingNew} failed={coop.startFailed} />
       </>
     ),
   };

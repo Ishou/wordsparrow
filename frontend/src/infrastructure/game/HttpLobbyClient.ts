@@ -147,7 +147,7 @@ export function createHttpLobbyClient(
     },
     async relinquishOwnership(lobbyId: LobbyId) {
       const wire = await safeRequest(() =>
-        client.DELETE('/v1/lobbies/{lobbyId}/ownership', { params: { path: { lobbyId } } }),
+        client.DELETE('/v1/lobbies/{lobbyId}/ownership', { params: { path: { lobbyId } }, signal: AbortSignal.timeout(LIMIT_MS) }),
       );
       return wireToDomain(wire);
     },
