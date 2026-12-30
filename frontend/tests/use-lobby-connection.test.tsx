@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type ConnectionState,
   type GameClient,
@@ -430,95 +430,161 @@ describe('useLobbyConnection error + connection seams', () => {
     expect(result.current.connectionState).toBe('disconnected');
   });
 
-  it('shows ONE sticky toast per lost transition — not one per retry attempt', () => {
-    const gameClient = makeFakeGameClient();
-    const showToast = vi.fn();
-    const announce = vi.fn();
-    renderHook(() => useLobbyConnection(makeArgs(gameClient, { showToast, announce })));
-    act(() => gameClient.dispatchConnectionState('connected'));
-    act(() => gameClient.dispatchConnectionState('reconnecting'));
-    expect(showToast).toHaveBeenCalledTimes(1);
-    expect(showToast).toHaveBeenCalledWith({
-      text: 'Connexion perdue — reconnexion en cours…',
-      tone: 'info',
-      duration: null,
+  describe('what is said of a lost connection', () => {
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+
+    it.each(['WAITING', 'IN_PROGRESS'] as const)('says nothing of an absence of less than 5 s, nor of the return: %s', (state) => {
+      const gameClient = makeFakeGameClient();
+      const [showToast, announce] = [vi.fn(), vi.fn()];
+      const { result } = renderHook(() => useLobbyConnection(makeArgs(gameClient, { showToast, announce, initialLobby: { ...baseLobby, state } })));
+      act(() => gameClient.dispatchConnectionState('connected'));
+      for (let cut = 0; cut < 3; cut++) {
+        act(() => gameClient.dispatchConnectionState('reconnecting'));
+        act(() => void vi.advanceTimersByTime(4_900));
+        act(() => gameClient.dispatchConnectionState('connected'));
+      }
+      act(() => void vi.advanceTimersByTime(60_000));
+      expect(result.current.connectionNotice).toBeNull();
+      expect(showToast).not.toHaveBeenCalled();
+      expect(announce).not.toHaveBeenCalled();
     });
-    // Toast owns its own aria-live region (Toast.tsx) — no separate announce() call.
-    expect(announce).not.toHaveBeenCalled();
-    // The retry loop cycles reconnecting → connecting → reconnecting… — no additional toast per attempt.
-    act(() => gameClient.dispatchConnectionState('connecting'));
-    act(() => gameClient.dispatchConnectionState('reconnecting'));
-    act(() => gameClient.dispatchConnectionState('connecting'));
-    expect(showToast).toHaveBeenCalledTimes(1);
-  });
 
-  it('replaces the sticky toast with a brief « Connexion rétablie » on recovery', () => {
-    const gameClient = makeFakeGameClient();
-    const showToast = vi.fn();
-    const announce = vi.fn();
-    renderHook(() => useLobbyConnection(makeArgs(gameClient, { showToast, announce })));
-    act(() => gameClient.dispatchConnectionState('connected'));
-    act(() => gameClient.dispatchConnectionState('reconnecting'));
-    act(() => gameClient.dispatchConnectionState('connecting'));
-    act(() => gameClient.dispatchConnectionState('connected'));
-    expect(showToast).toHaveBeenLastCalledWith({ text: 'Connexion rétablie', tone: 'info' });
-    // Toast owns its own aria-live region (Toast.tsx) — no separate announce() call.
-    expect(announce).not.toHaveBeenCalled();
-
-    // A second outage re-arms the pair.
-    act(() => gameClient.dispatchConnectionState('reconnecting'));
-    expect(showToast).toHaveBeenLastCalledWith({
-      text: 'Connexion perdue — reconnexion en cours…',
-      tone: 'info',
-      duration: null,
+    it('shows ONE sticky toast per lost transition — not one per retry attempt', () => {
+      const gameClient = makeFakeGameClient();
+      const showToast = vi.fn();
+      const announce = vi.fn();
+      renderHook(() => useLobbyConnection(makeArgs(gameClient, { showToast, announce })));
+      act(() => gameClient.dispatchConnectionState('connected'));
+      act(() => gameClient.dispatchConnectionState('reconnecting'));
+      act(() => void vi.advanceTimersByTime(4_999));
+      expect(showToast).not.toHaveBeenCalled();
+      act(() => void vi.advanceTimersByTime(1));
+      expect(showToast).toHaveBeenCalledTimes(1);
+      expect(showToast).toHaveBeenCalledWith({
+        text: 'Connexion perdue — reconnexion en cours…',
+        tone: 'info',
+        duration: null,
+      });
+      // Toast owns its own aria-live region (Toast.tsx) — no separate announce() call.
+      expect(announce).not.toHaveBeenCalled();
+      // The retry loop cycles reconnecting → connecting → reconnecting… — no additional toast per attempt.
+      act(() => gameClient.dispatchConnectionState('connecting'));
+      act(() => gameClient.dispatchConnectionState('reconnecting'));
+      act(() => gameClient.dispatchConnectionState('connecting'));
+      expect(showToast).toHaveBeenCalledTimes(1);
     });
-  });
 
-  it('in a grid, tells the screen instead of raising a toast over the keys, and still announces it', () => {
-    vi.useFakeTimers();
-    const gameClient = makeFakeGameClient();
-    const showToast = vi.fn();
-    const announce = vi.fn();
-    const initialLobby: Lobby = { ...baseLobby, state: 'IN_PROGRESS' };
-    const { result } = renderHook(() => useLobbyConnection(makeArgs(gameClient, { showToast, announce, initialLobby })));
-    act(() => gameClient.dispatchConnectionState('connected'));
-    expect(result.current.connectionNotice).toBeNull();
-    act(() => gameClient.dispatchConnectionState('reconnecting'));
-    act(() => gameClient.dispatchConnectionState('connecting'));
-    act(() => gameClient.dispatchConnectionState('reconnecting'));
-    expect(result.current.connectionNotice).toBe('lost');
-    expect(announce).toHaveBeenCalledExactlyOnceWith('Connexion perdue — reconnexion en cours…');
-    act(() => gameClient.dispatchConnectionState('connected'));
-    expect(result.current.connectionNotice).toBe('restored');
-    expect(announce).toHaveBeenLastCalledWith('Connexion rétablie');
-    act(() => void vi.advanceTimersByTime(3_000));
-    expect(result.current.connectionNotice).toBeNull();
-    expect(showToast).not.toHaveBeenCalled();
-    vi.useRealTimers();
-  });
+    it('replaces the sticky toast with a brief « Connexion rétablie » on recovery', () => {
+      const gameClient = makeFakeGameClient();
+      const showToast = vi.fn();
+      const announce = vi.fn();
+      renderHook(() => useLobbyConnection(makeArgs(gameClient, { showToast, announce })));
+      act(() => gameClient.dispatchConnectionState('connected'));
+      act(() => gameClient.dispatchConnectionState('reconnecting'));
+      act(() => gameClient.dispatchConnectionState('connecting'));
+      act(() => void vi.advanceTimersByTime(5_000));
+      act(() => gameClient.dispatchConnectionState('connected'));
+      expect(showToast).toHaveBeenLastCalledWith({ text: 'Connexion rétablie', tone: 'info' });
+      // Toast owns its own aria-live region (Toast.tsx) — no separate announce() call.
+      expect(announce).not.toHaveBeenCalled();
 
-  it('treats a terminal disconnected like any other lost state — toast, no bounce seam', () => {
-    const gameClient = makeFakeGameClient();
-    const showToast = vi.fn();
-    const onJoinDenied = vi.fn();
-    renderHook(() => useLobbyConnection(makeArgs(gameClient, { showToast, onJoinDenied })));
-    act(() => gameClient.dispatchConnectionState('connected'));
-    act(() => gameClient.dispatchConnectionState('disconnected'));
-    expect(showToast).toHaveBeenCalledWith({
-      text: 'Connexion perdue — reconnexion en cours…',
-      tone: 'info',
-      duration: null,
+      // A second outage re-arms the pair.
+      act(() => gameClient.dispatchConnectionState('reconnecting'));
+      act(() => void vi.advanceTimersByTime(5_000));
+      expect(showToast).toHaveBeenLastCalledWith({
+        text: 'Connexion perdue — reconnexion en cours…',
+        tone: 'info',
+        duration: null,
+      });
     });
-    expect(onJoinDenied).not.toHaveBeenCalled();
-  });
 
-  it('never toasts before the first successful connection', () => {
-    const gameClient = makeFakeGameClient();
-    const showToast = vi.fn();
-    renderHook(() => useLobbyConnection(makeArgs(gameClient, { showToast })));
-    act(() => gameClient.dispatchConnectionState('disconnected'));
-    act(() => gameClient.dispatchConnectionState('reconnecting'));
-    expect(showToast).not.toHaveBeenCalled();
+    it('in a grid, tells the screen instead of raising a toast over the keys, and still announces it', () => {
+      const gameClient = makeFakeGameClient();
+      const showToast = vi.fn();
+      const announce = vi.fn();
+      const initialLobby: Lobby = { ...baseLobby, state: 'IN_PROGRESS' };
+      const { result } = renderHook(() => useLobbyConnection(makeArgs(gameClient, { showToast, announce, initialLobby })));
+      act(() => gameClient.dispatchConnectionState('connected'));
+      expect(result.current.connectionNotice).toBeNull();
+      act(() => gameClient.dispatchConnectionState('reconnecting'));
+      act(() => gameClient.dispatchConnectionState('connecting'));
+      act(() => gameClient.dispatchConnectionState('reconnecting'));
+      expect(result.current.connectionNotice).toBeNull();
+      act(() => void vi.advanceTimersByTime(5_000));
+      expect(result.current.connectionNotice).toBe('lost');
+      expect(announce).toHaveBeenCalledExactlyOnceWith('Connexion perdue — reconnexion en cours…');
+      act(() => gameClient.dispatchConnectionState('connected'));
+      expect(result.current.connectionNotice).toBe('restored');
+      expect(announce).toHaveBeenLastCalledWith('Connexion rétablie');
+      act(() => void vi.advanceTimersByTime(3_000));
+      expect(result.current.connectionNotice).toBeNull();
+      expect(showToast).not.toHaveBeenCalled();
+    });
+
+    it.each(['start', 'rotateCode', 'rematch', 'returnToSalon', 'rename', 'setGridConfig', 'setMode'] as const)('says so at once when a button needs the connection, and leaves the button free: %s', (name) => {
+      const gameClient = makeFakeGameClient();
+      const closed = () => { throw new Error('WebSocketGameClient: socket is not open'); };
+      Object.assign(gameClient, { startGame: closed, rotateCode: closed, rematch: closed, returnToSalon: closed, renameSelf: closed, setGridConfig: closed, setMode: closed });
+      const showToast = vi.fn();
+      const { result } = renderHook(() => useLobbyConnection(makeArgs(gameClient, { showToast })));
+      act(() => gameClient.dispatchConnectionState('connected'));
+      const press = () => act(() => (result.current.actions[name] as (...a: unknown[]) => void)(9, 9));
+      press();
+      press();
+      expect(showToast).toHaveBeenCalledExactlyOnceWith({ text: 'Connexion perdue — reconnexion en cours…', tone: 'info', duration: null });
+      expect([result.current.isStarting, result.current.isRotating]).toEqual([false, false]);
+      // Back before the retry showed: no change of state, only the snapshot.
+      act(() => gameClient.dispatch({ type: 'lobbyState', ...baseLobby } as unknown as GameEvent));
+      expect(showToast).toHaveBeenLastCalledWith({ text: 'Connexion rétablie', tone: 'info' });
+      expect(showToast).toHaveBeenCalledTimes(2);
+    });
+
+    it('frees the buttons whose request went with the connection', () => {
+      const gameClient = makeFakeGameClient();
+      const { result } = renderHook(() => useLobbyConnection(makeArgs(gameClient)));
+      act(() => gameClient.dispatchConnectionState('connected'));
+      act(() => { result.current.actions.start(); result.current.actions.rotateCode(); });
+      expect([result.current.isStarting, result.current.isRotating]).toEqual([true, true]);
+      act(() => gameClient.dispatchConnectionState('reconnecting'));
+      expect([result.current.isStarting, result.current.isRotating]).toEqual([false, false]);
+    });
+
+    it('lets the player leave without a connection, and says nothing that would follow them home', () => {
+      const gameClient = makeFakeGameClient();
+      gameClient.leaveLobby = () => { throw new Error('WebSocketGameClient: socket is not open'); };
+      const showToast = vi.fn();
+      const { result } = renderHook(() => useLobbyConnection(makeArgs(gameClient, { showToast })));
+      act(() => gameClient.dispatchConnectionState('connected'));
+      expect(() => act(() => result.current.actions.leave())).not.toThrow();
+      expect(showToast).not.toHaveBeenCalled();
+    });
+
+    it('treats a terminal disconnected like any other lost state — toast, no bounce seam', () => {
+      const gameClient = makeFakeGameClient();
+      const showToast = vi.fn();
+      const onJoinDenied = vi.fn();
+      renderHook(() => useLobbyConnection(makeArgs(gameClient, { showToast, onJoinDenied })));
+      act(() => gameClient.dispatchConnectionState('connected'));
+      act(() => gameClient.dispatchConnectionState('disconnected'));
+      act(() => void vi.advanceTimersByTime(5_000));
+      expect(showToast).toHaveBeenCalledWith({
+        text: 'Connexion perdue — reconnexion en cours…',
+        tone: 'info',
+        duration: null,
+      });
+      expect(onJoinDenied).not.toHaveBeenCalled();
+    });
+
+    it('never toasts before the first successful connection', () => {
+      const gameClient = makeFakeGameClient();
+      const showToast = vi.fn();
+      renderHook(() => useLobbyConnection(makeArgs(gameClient, { showToast })));
+      act(() => gameClient.dispatchConnectionState('disconnected'));
+      act(() => gameClient.dispatchConnectionState('reconnecting'));
+      act(() => void vi.advanceTimersByTime(5_000));
+      expect(showToast).not.toHaveBeenCalled();
+    });
   });
 
   it('sends the mode, then names the grid of each letter in a race only', () => {

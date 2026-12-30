@@ -65,10 +65,12 @@ export interface ReconnectingGameClientOptions {
   readonly maxAttempts?: number;
   // Attempt 1 fires instantly; attempt 2 waits this long (ms), doubling per attempt after, capped at `maxDelayMs`. Default 500.
   readonly baseDelayMs?: number;
-  // Maximum delay between attempts (ms). Default 10_000.
+  // Maximum delay between attempts (ms), once the outage has lasted a minute. Default 10_000.
   readonly maxDelayMs?: number;
+  // The same during the first minute, the time a server takes to be replaced. Default 2_000.
+  readonly firstMinuteMaxDelayMs?: number;
   // Multiplicative jitter half-width. Each scheduled delay is multiplied
-  // by `1 + (random() * 2 - 1) * jitterRatio`. Default 0.15 — ±15 %.
+  // by `1 + (random() * 2 - 1) * jitterRatio`. Default 0.3: a replaced server gets everybody back at once.
   // Set to 0 in tests for deterministic timing.
   readonly jitterRatio?: number;
   // Test injection. Default `setTimeout` / `clearTimeout` / `Math.random`.
@@ -98,7 +100,9 @@ const cellKey = (row: number, column: number): string => `${row},${column}`;
 const DEFAULT_MAX_ATTEMPTS = Number.POSITIVE_INFINITY;
 const DEFAULT_BASE_DELAY_MS = 500;
 const DEFAULT_MAX_DELAY_MS = 10_000;
-const DEFAULT_JITTER_RATIO = 0.15;
+const DEFAULT_FIRST_MINUTE_MAX_DELAY_MS = 2_000;
+const FIRST_MINUTE_MS = 60_000;
+const DEFAULT_JITTER_RATIO = 0.3;
 
 export function createReconnectingGameClient(
   options: ReconnectingGameClientOptions,
@@ -107,6 +111,7 @@ export function createReconnectingGameClient(
   const maxAttempts = options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
   const baseDelayMs = options.baseDelayMs ?? DEFAULT_BASE_DELAY_MS;
   const maxDelayMs = options.maxDelayMs ?? DEFAULT_MAX_DELAY_MS;
+  const firstMinuteMaxDelayMs = Math.min(options.firstMinuteMaxDelayMs ?? DEFAULT_FIRST_MINUTE_MAX_DELAY_MS, maxDelayMs);
   const jitterRatio = options.jitterRatio ?? DEFAULT_JITTER_RATIO;
   const schedule: ScheduleFn = options.setTimeoutFn ?? ((h, d) => setTimeout(h, d));
   const cancel: CancelFn = options.clearTimeoutFn ?? ((h) => clearTimeout(h));
@@ -114,6 +119,7 @@ export function createReconnectingGameClient(
 
   let lastConnectArgs: ConnectArgs | null = null;
   let attempts = 0;
+  let outageSince: number | null = null;
   let delayHandle: ReturnType<typeof setTimeout> | null = null;
   let voluntaryClose = false;
   let started = false;
@@ -159,7 +165,8 @@ export function createReconnectingGameClient(
     // attempt is 1-indexed; attempt 1 is instant, then exponential capped.
     if (attempt <= 1) return 0;
     const exp = baseDelayMs * 2 ** (attempt - 2);
-    const capped = Math.min(exp, maxDelayMs);
+    const inFirstMinute = outageSince != null && Date.now() - outageSince < FIRST_MINUTE_MS;
+    const capped = Math.min(exp, inFirstMinute ? firstMinuteMaxDelayMs : maxDelayMs);
     if (jitterRatio === 0) return capped;
     const factor = 1 + (random() * 2 - 1) * jitterRatio;
     return Math.max(0, Math.round(capped * factor));
@@ -321,6 +328,7 @@ export function createReconnectingGameClient(
     }
     if (innerState === 'connected') {
       attempts = 0;
+      outageSince = null;
       silentAttempt = false;
       clearPendingTimer();
       awaitingReplay = pendingCellWrites.size > 0;
@@ -334,6 +342,7 @@ export function createReconnectingGameClient(
       return;
     }
     queueUnanswered();
+    outageSince ??= Date.now();
     // innerState === 'disconnected' (the bare adapter does not emit
     // 'reconnecting'; that variant is reserved for this wrapper).
     if (voluntaryClose) {
@@ -355,6 +364,7 @@ export function createReconnectingGameClient(
       lastConnectArgs = args;
       voluntaryClose = false;
       attempts = 0;
+      outageSince = null;
       silentAttempt = false;
       awaitingReplay = false;
       clearPendingTimer();
