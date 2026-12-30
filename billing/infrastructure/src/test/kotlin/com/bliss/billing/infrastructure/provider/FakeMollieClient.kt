@@ -59,6 +59,7 @@ class FakeMollieClient : MollieClient {
     override suspend fun getCustomerEmail(customerId: String): String? = customerEmails[customerId]
 
     var customerPayments: MolliePaymentPage = MolliePaymentPage(emptyList(), null)
+    var paymentPages: Map<String?, MolliePaymentPage> = emptyMap()
     var lastListCustomerId: String? = null
     var lastListFrom: String? = null
     var lastListLimit: Int? = null
@@ -71,7 +72,7 @@ class FakeMollieClient : MollieClient {
         lastListCustomerId = customerId
         lastListFrom = from
         lastListLimit = limit
-        return customerPayments
+        return paymentPages[from] ?: customerPayments
     }
 
     override suspend fun createSubscription(

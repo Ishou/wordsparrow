@@ -254,3 +254,42 @@ sentences on the `user` field of the Apple callback.
   does not require one.
 - A legal email needs an address (ADR-0094). Without one, billing retries for
   about two days, then marks the email as failed and logs an alert.
+
+## Amendment 2026-12-30: the address of an order never paid is erased after 30 days
+
+### Context
+The 2026-12-29 amendment on invoicing evidence leaves unpaid checkouts out of the
+ten years. No local column proves that an order was never paid: the subscription
+row goes with the account, and a payment may be known to the provider only.
+
+### Decision
+A daily job, `billing-worker --erase-abandoned-checkouts`, sets
+`billing_checkout_consents.email` to null for a user when all of this holds:
+
+1. the last order the user started is at least 30 days old;
+2. billing holds no subscription, legal email or renewal notice for that user;
+3. the provider lists at least one payment for that user, and every one of them
+   is `expired`, `canceled` or `failed`, without a payment date.
+
+Anything else keeps the address and is counted in the log: a payment taken (a
+refunded or disputed one stays `paid`), one still `open` or `pending`, an unknown
+status, no customer or no payment found, no answer. The statement that erases
+checks 1 and 2 again.
+
+- **The decision covers a user, not one order.** A consent has no link to a
+  payment, so a player who paid once keeps every address given, under the ten
+  years.
+- **The consent row stays, without the address.** If a payment came in after all,
+  the accepted terms are still on file, and the legal emails go to the address
+  held by the provider.
+- At most 200 users a run, drawn at random, so that kept ones never block others.
+- A run stops after five refusals in a row, and fails when the provider refused
+  some requests and settled no user's case: a wrong key must not look like a success.
+
+A `paid_at` column was considered. It would hold only what our webhook saw, and
+a payment it missed is the case that must never be erased.
+
+### Consequences
+- A player who starts a new order before the 30 days restarts the period.
+- The provider keeps its own customer record, with the address, as before.
+- "Nothing removes it", in the 2026-12-29 amendment, no longer holds.

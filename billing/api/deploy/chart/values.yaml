@@ -191,6 +191,16 @@ reconcile:
   resources:
     requests: {cpu: 100m, memory: 256Mi}
     limits: {cpu: 500m, memory: 512Mi}
+# Daily erasure of the address of orders never paid (ADR-0082); prod enables.
+eraseAbandonedCheckouts:
+  enabled: false
+  # 04:45 UTC: after the 04:30 expiry sweep.
+  schedule: "45 4 * * *"
+  # 10 minutes: at most 200 users, one Mollie call each.
+  activeDeadlineSeconds: 600
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: 500m, memory: 512Mi}
 # Dedicated Secret holding the Brevo transactional API key (key BREVO_API_KEY; same value as identity). Own lifecycle, separate from the bootstrapped envFromSecret. Empty ⇒ not wired (dark).
 brevoApiKeySecret: ""
 # Kubernetes Secret to envFrom; carries MOLLIE_API_KEY. Bootstrapped per ADR-0009 §10.

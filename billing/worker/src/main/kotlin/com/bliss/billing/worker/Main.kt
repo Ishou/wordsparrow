@@ -1,18 +1,21 @@
 package com.bliss.billing.worker
 
 import com.bliss.billing.application.ports.BillingProviderPort
+import com.bliss.billing.application.ports.CheckoutAddressStore
 import com.bliss.billing.application.ports.Clock
 import com.bliss.billing.application.ports.ContractConfirmationNotifier
 import com.bliss.billing.application.ports.EmailSender
 import com.bliss.billing.application.ports.EventIdGenerator
 import com.bliss.billing.application.ports.OfferPrice
 import com.bliss.billing.application.ports.OutboundEmailStore
+import com.bliss.billing.application.ports.PaymentHistory
 import com.bliss.billing.application.ports.RenewalNoticeLedger
 import com.bliss.billing.application.ports.SubscriptionOffer
 import com.bliss.billing.application.ports.SubscriptionPublisher
 import com.bliss.billing.application.ports.SubscriptionRepository
 import com.bliss.billing.application.usecases.DeletionReplaySummary
 import com.bliss.billing.application.usecases.DrainEmailOutbox
+import com.bliss.billing.application.usecases.EraseAbandonedCheckoutAddresses
 import com.bliss.billing.application.usecases.ExpireLapsedCancellations
 import com.bliss.billing.application.usecases.HandleUserDeleted
 import com.bliss.billing.application.usecases.LegalEmailNotifier
@@ -29,6 +32,7 @@ import com.bliss.billing.infrastructure.email.BillingBrevoEmailSender
 import com.bliss.billing.infrastructure.nats.NatsDeletedAccounts
 import com.bliss.billing.infrastructure.nats.NatsSubscriptionPublisher
 import com.bliss.billing.infrastructure.persistence.BillingDatabase
+import com.bliss.billing.infrastructure.persistence.PostgresCheckoutAddressStore
 import com.bliss.billing.infrastructure.persistence.PostgresConsentRepository
 import com.bliss.billing.infrastructure.persistence.PostgresMollieCustomerStore
 import com.bliss.billing.infrastructure.persistence.PostgresOutboundEmailStore
@@ -36,6 +40,7 @@ import com.bliss.billing.infrastructure.persistence.PostgresRenewalNoticeLedger
 import com.bliss.billing.infrastructure.persistence.PostgresSubscriptionRepository
 import com.bliss.billing.infrastructure.provider.MollieBillingAdapter
 import com.bliss.billing.infrastructure.provider.MollieConfig
+import com.bliss.billing.infrastructure.provider.MolliePaymentHistory
 import com.bliss.billing.infrastructure.provider.SdkMollieClient
 import com.fasterxml.uuid.Generators
 import io.ktor.client.engine.cio.CIO
@@ -62,6 +67,7 @@ fun main(args: Array<String>) {
             args.contains("--send-renewal-notices") -> runSendRenewalNotices()
             args.contains("--drain-email-outbox") -> runDrainEmailOutbox()
             args.contains("--expire-lapsed-cancellations") -> runExpireLapsedCancellations()
+            args.contains("--erase-abandoned-checkouts") -> runEraseAbandonedCheckouts()
             args.isEmpty() || args.contains("--reconcile") -> runReconcile()
             else -> {
                 log.error("event=worker_unknown_arguments args=\"{}\"", args.joinToString(separator = " "))
@@ -74,7 +80,8 @@ fun main(args: Array<String>) {
 
 private fun printUsage() {
     log.info(
-        "usage: billing-worker [--reconcile] | [--send-renewal-notices] | [--drain-email-outbox] | [--expire-lapsed-cancellations] | --help",
+        "usage: billing-worker [--reconcile] | [--send-renewal-notices] | [--drain-email-outbox] | [--expire-lapsed-cancellations] | " +
+            "[--erase-abandoned-checkouts] | --help",
     )
 }
 
@@ -163,6 +170,17 @@ private fun runExpireLapsedCancellations(): Int {
         exit
     } finally {
         natsConnection.close()
+        database.stop()
+    }
+}
+
+private fun runEraseAbandonedCheckouts(): Int {
+    val database = BillingDatabase(poolName = "billing-worker", maxPoolSize = 2, requireUrl = true).apply { start() }
+    return try {
+        val dataSource = database.dataSource() ?: error("BILLING_DATABASE_URL produced a null DataSource")
+        val payments = MolliePaymentHistory(SdkMollieClient(MollieConfig.fromEnv()), PostgresMollieCustomerStore(dataSource))
+        eraseAbandonedCheckoutsAndExit(PostgresCheckoutAddressStore(dataSource), payments, Clock { Instant.now() })
+    } finally {
         database.stop()
     }
 }
@@ -259,6 +277,28 @@ internal fun expireLapsedCancellationsAndExit(
             summary.postponed,
         )
         0
+    }
+
+internal fun eraseAbandonedCheckoutsAndExit(
+    addresses: CheckoutAddressStore,
+    payments: PaymentHistory,
+    clock: Clock,
+): Int =
+    runBlocking {
+        val summary = EraseAbandonedCheckoutAddresses(addresses, payments, clock).execute()
+        log.info(
+            "event=billing_erase_abandoned_checkouts_done checked={} addresses_erased={} " +
+                "kept_paid={} kept_payable={} kept_unknown={} kept_changed={} kept_unanswered={} kept_not_reached={}",
+            summary.checked,
+            summary.addressesErased,
+            summary.keptPaid,
+            summary.keptPayable,
+            summary.keptUnknown,
+            summary.keptChanged,
+            summary.keptUnanswered,
+            summary.keptNotReached,
+        )
+        if (summary.providerSilent) 1 else 0
     }
 
 internal fun drainEmailOutboxAndExit(

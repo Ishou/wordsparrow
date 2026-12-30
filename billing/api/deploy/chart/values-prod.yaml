@@ -54,6 +54,9 @@ expireCancellations:
 # Daily comparison with the payment provider (ADR-0078). Reuses the renewalNotices worker image digest.
 reconcile:
   enabled: true
+# Daily erasure of the address of orders never paid (ADR-0082). Reuses the renewalNotices worker image digest.
+eraseAbandonedCheckouts:
+  enabled: true
 # Legally-mandated durable-medium emails (ADR-0094 §1-2): contract confirmation, per-charge receipt, résiliation — live in prod. The outbox (above) guarantees delivery; an immediate send never blocks checkout/webhook/cancel.
 email:
   enabled: true
