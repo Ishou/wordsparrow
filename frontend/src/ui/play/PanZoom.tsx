@@ -17,6 +17,8 @@ export interface PanZoomHandle {
   toggle: (word: Word) => void;
   /** Keeps the cell in hand in view, moving as little as possible. */
   follow: (word: Word, move: Move) => void;
+  /** Brings the cell in hand into view where the page itself scrolls. */
+  scrollPage: () => void;
   /** Comes close to that point of the screen; false when the clues are already readable. */
   approach: (clientX: number, clientY: number) => boolean;
 }
@@ -53,6 +55,9 @@ const fade = css({ position: 'absolute', inset: 0, pointerEvents: 'none', border
 // Distance (px) over which a cut-off side edge softens into the field — kept narrow so the fade doesn't eat board width on a phone.
 const EDGE_FADE_PX = 18;
 
+// Left around the cell in hand when the page scrolls to it.
+const PAGE_EDGE_PX = 4;
+
 const TAP_SLOP = 6;
 const ALMOST_WHOLE = 1.02;
 const GLIDE_MS = 240;
@@ -61,6 +66,13 @@ const GLIDE = `transform ${GLIDE_MS}ms cubic-bezier(0.25, 0.1, 0.25, 1)`;
 const WHEEL_ZOOM_K = 0.003;
 const WHEEL_ZOOM_MAX = 0.3; // cap one event at ~±30% so a fast flick can't jump
 const PINCH_ZOOM_BOOST = 6; // ctrlKey wheel = trackpad pinch; its deltas are tiny
+
+const PAGE = '[data-page-scroll]';
+/** The page around the grid, where it scrolls and is too low for all it holds. */
+function scrollingPage(vp: HTMLElement | null): Element | null {
+  const page = vp?.closest(PAGE);
+  return page && page.scrollHeight > page.clientHeight && getComputedStyle(page).overflowY === 'auto' ? page : null;
+}
 
 /** Where the stage is on screen at this instant, halfway through a glide included. */
 function cameraOnScreen(stage: HTMLElement): Camera | null {
@@ -162,6 +174,21 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
     return () => vp.removeEventListener('scroll', onScroll);
   }, []);
 
+  /** Where the page itself scrolls, brings the cell in hand between the top and the clue. */
+  const scrollPage = useCallback(() => {
+    const vp = vpRef.current;
+    const page = scrollingPage(vp);
+    if (!vp || !page || !word.current) return;
+    const { across, line, at } = word.current;
+    const { top, bottom } = page.getBoundingClientRect();
+    const { scale, y } = camera.current;
+    const cellTop = vp.getBoundingClientRect().top + y + (across ? line : at) * board.stride * scale;
+    const over = cellTop - PAGE_EDGE_PX - top;
+    const under = cellTop + board.cell * scale + PAGE_EDGE_PX - (page.querySelector('[data-over-grid]')?.getBoundingClientRect().top ?? bottom);
+    if (over < 0) page.scrollTop += over;
+    else if (under > 0) page.scrollTop += Math.min(under, over);
+  }, [board]);
+
   const show = useCallback(
     (next: Camera, glide = false) => {
       const st = stRef.current;
@@ -259,16 +286,34 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
     const ro = new ResizeObserver(() => {
       const { width, height } = frame();
       if (width !== lastFrame.current?.width || height !== lastFrame.current.height) fit();
+      // The page may get lower around a grid that keeps its height.
+      scrollPage();
     });
     ro.observe(vp);
+    const page = vp.closest(PAGE);
+    if (page) ro.observe(page);
     return () => ro.disconnect();
-  }, [board, frame, show]);
+  }, [board, frame, scrollPage, show]);
+
+  // The faded edges are drawn in line with the sky, which does not scroll.
+  useEffect(() => {
+    const page = vpRef.current?.closest(PAGE);
+    if (!page) return;
+    const redraw = () => {
+      fadeShown.current = '';
+      drawFade(frame());
+    };
+    page.addEventListener('scroll', redraw, { passive: true });
+    return () => page.removeEventListener('scroll', redraw);
+  }, [drawFade, frame]);
 
   // Wheel must be a non-passive native listener so preventDefault stops page scroll.
   useEffect(() => {
     const vp = vpRef.current;
     if (!vp) return;
     const onWheel = (e: WheelEvent) => {
+      // Nothing else would scroll the page, which the grid fills; a pinch comes with `ctrlKey`.
+      if (!e.ctrlKey && scrollingPage(vp)) return;
       e.preventDefault();
       touched.current = true;
       catchGlide();
@@ -297,6 +342,7 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
         touched.current = true;
         scaleChosen.current = true;
         show(whole ? frameOn(held, CLOSE_SCALE, now, board) : wholeView(now, board), true);
+        scrollPage();
       },
       follow: (held, move) => {
         const next = follow(camera.current, held, move, frame(), board);
@@ -304,7 +350,9 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
         const opening = !touched.current;
         touched.current = true;
         if (next !== camera.current) show(next, !opening);
+        scrollPage();
       },
+      scrollPage,
       approach: (clientX, clientY) => {
         const vp = vpRef.current;
         if (!view.current?.far || !vp) return false;
@@ -315,7 +363,7 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
         return true;
       },
     }),
-    [board, frame, show],
+    [board, frame, scrollPage, show],
   );
 
   // Capture only after a drag starts, so a tap's click still reaches the cell.
