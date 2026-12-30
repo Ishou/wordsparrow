@@ -30,6 +30,10 @@ info:
 
     Reconnect: a client may close and reopen the WebSocket within ~30s while
     keeping its slot — the server identifies the player by `sessionId`.
+    A server that is being replaced closes every socket with code 1012
+    (Service Restart) and answers 503 to new handshakes: the client comes back
+    with its usual back-off, and sends again the `cellUpdate` frames it had no
+    `cellUpdated` for. Nobody is reported lost or absent for that cut.
 
     Changelog (still 0.1.0 — pre-release wire latitude):
     - `GameDefinitionCell` now carries `clues: array of GameDefinitionClue`
