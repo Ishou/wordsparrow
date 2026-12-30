@@ -227,6 +227,22 @@ then comes back.
   moves and a wheel are touches here, and the hour starts again at each return to
   the app.
 
+### The place in the grid survives a load
+
+Any load of the page on the same grid (ours, F5, a phone that had closed the tab)
+opens on the same cell, direction, view and scroll, from the first frame.
+
+- **Kept in `sessionStorage`** (`wordsparrow.gridPlace`) when the page is hidden or
+  goes away: one place at most, for this tab, with no letter in it.
+- **No time limit.** It lasts as long as the tab: a page the phone closed then
+  behaves like one it kept.
+- **For the first screen of a page only.** Moving to another screen forgets it, so
+  a grid opened from the home still opens on the last word written. So do
+  finishing or restarting the grid, signing out and erasing one's data. A round of
+  a shared game has its own place, even on the same grid.
+- **Another size of window** keeps the middle of the grid and the scale, within
+  the bounds of the grid, and the cell in hand in view if it was.
+
 ## Amendment (2026-12-28): pages survive a deploy that is still spreading
 
 Each deploy replaces every hashed file (ADR-0090). While it reaches Cloudflare's

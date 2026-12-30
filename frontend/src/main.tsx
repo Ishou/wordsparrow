@@ -6,6 +6,7 @@ import { loadSkipFilled, saveSkipFilled } from '@/infrastructure/session/localSt
 import { localStorageDisplay } from '@/infrastructure/session/localStorageDisplay';
 import { localStorageReducedMotion } from '@/infrastructure/session/localStorageReducedMotion';
 import { lastPlayed, rememberPlayed } from '@/infrastructure/session/localStoragePlayed';
+import { sessionStorageGridPlace } from '@/infrastructure/session/sessionStorageGridPlace';
 import { localStorageHome } from '@/infrastructure/session/localStorageHome';
 import { localStorageAuthored } from '@/infrastructure/session/localStorageAuthored';
 import { localStorageSignIn } from '@/infrastructure/session/localStorageSignIn';
@@ -342,7 +343,7 @@ enableMocks()
     const places = readPlacesConfigFromEnv();
     const audience = countDaysPlayed(tracker, { store: localStorageDaysPlayed, today: localDay, allowed: () => matomo !== null && audienceAllowed() });
     const analytics = countPlace(audience, arrivalPlace, createPlaceSender(places, audienceAllowed));
-    const baseContext = { authoredPuzzles, authoredDrafts: localStorageAuthored, authoredMakings: authoredMakings({ puzzles: authoredPuzzles, drafts: localStorageAuthored, analytics }), authClient, getPseudonym, surveyClient, correctionClient, surveyAnonStore: surveyAnonRatedStore, analytics, audienceChoice, winSharePlace: places ? SHARED_WIN : undefined, progressSyncService, homeMemory: localStorageHome, billingClient, themeStore, soundStore, skipFilledStore, reducedMotionStore: localStorageReducedMotion, displayStore: localStorageDisplay, vibration: createVibration(), soundPlayer };
+    const baseContext = { gridPlaces: sessionStorageGridPlace, authoredPuzzles, authoredDrafts: localStorageAuthored, authoredMakings: authoredMakings({ puzzles: authoredPuzzles, drafts: localStorageAuthored, analytics }), authClient, getPseudonym, surveyClient, correctionClient, surveyAnonStore: surveyAnonRatedStore, analytics, audienceChoice, winSharePlace: places ? SHARED_WIN : undefined, progressSyncService, homeMemory: localStorageHome, billingClient, themeStore, soundStore, skipFilledStore, reducedMotionStore: localStorageReducedMotion, displayStore: localStorageDisplay, vibration: createVibration(), soundPlayer };
     const context = multiplayer
       ? (() => {
           const gameApiBaseUrl = import.meta.env.VITE_GAME_API_BASE_URL;
@@ -391,6 +392,11 @@ enableMocks()
     const emailAuth = import.meta.env.VITE_FEATURE_EMAIL_AUTH === 'true';
     const router = createAppRouter({ context, multiplayer, emailAuth });
     namePagesWith((pathname) => pageTemplate(router, pathname));
+
+    // Only the first screen of a page may be one the player was already on.
+    router.subscribe('onBeforeNavigate', ({ fromLocation, hrefChanged }) => {
+      if (fromLocation && hrefChanged) sessionStorageGridPlace.forget();
+    });
 
     // `onResolved` fires once a navigation completes, the first page included.
     router.subscribe('onResolved', (event) => {

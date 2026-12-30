@@ -16,6 +16,7 @@ import {
   type ReactNode,
 } from 'react';
 import { css, cx } from 'styled-system/css';
+import type { GridView } from '@/application/session/GridPlaceStore';
 import type { Vibration } from '@/application/session/Vibration';
 import type { ArrowDirection, Cell as DomainCell, DefinitionClue, Position, Puzzle } from '@/domain';
 import { Cell, DefCell, onCellFace, type AnswerDirection, type CellState } from '@/design-system';
@@ -227,6 +228,8 @@ export interface PuzzleBoardHandle {
   readonly checked: () => void;
   // Where the grid stands in the window.
   readonly place: () => DOMRect | undefined;
+  // What the player sees of the grid, to open it there again.
+  readonly view: () => GridView | null;
 }
 
 export interface PuzzleBoardProps {
@@ -239,6 +242,8 @@ export interface PuzzleBoardProps {
   readonly seatAt?: ReadonlyMap<string, number>;
   // Key of the clue on show (see orderClues), which the grid opens on before any cell is in hand.
   readonly clueKey?: string;
+  // The view to come back to after the page was loaded again.
+  readonly openAt?: GridView;
   // Delay-gated upstream; solo uses the auto-validation hook, coop uses locally-completed-not-yet-locked.
   readonly validatingPositions?: ReadonlySet<string>;
   // Seed letters for the uncontrolled inputs, keyed `row,col`.
@@ -275,6 +280,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     validatedPositions,
     seatAt,
     clueKey,
+    openAt,
     validatingPositions,
     entryAt,
     solvedDefCells,
@@ -451,6 +457,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
         vibration?.buzz('key');
       },
       place: () => boardRef.current?.getBoundingClientRect(),
+      view: () => pzRef.current?.view() ?? null,
       checked: () => { checking.current = true; },
       leaned,
       received,
@@ -464,6 +471,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
       className={className}
       board={board}
       openOn={inHand}
+      openAt={openAt}
       padTop={padTop}
       padBottom={padBottom}
       padX={padX}

@@ -273,6 +273,8 @@ const SCROLL_TOP_MARGIN_PX = 64;
 const SCROLL_BOTTOM_MARGIN_PX = 24;
 
 export interface UseGridNavigationOptions {
+  // The cell in hand from the first frame on; read once.
+  readonly startAt?: GridNavigation['localCursor'];
   // Fires whenever a cell value transitions old → new. `letter` is the
   // post-normalization (uppercased) value or `null` when the cell was
   // cleared. Solo callers omit this; multiplayer callers wire it to the
@@ -332,8 +334,8 @@ export function nextAdvanceIndex(
 export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOptions): GridNavigation {
   const lookup = useMemo(() => buildLookup(puzzle), [puzzle]);
   const refs = useRef(new Map<string, HTMLInputElement>());
-  const [focused, setFocused] = useState<Position | null>(null);
-  const [direction, setDirection] = useState<Direction>('across');
+  const [focused, setFocused] = useState<Position | null>(options?.startAt?.position ?? null);
+  const [direction, setDirection] = useState<Direction>(options?.startAt?.direction ?? 'across');
   // Stash in a ref so existing useCallback closures don't gain a new dep
   // (and so consumers passing an inline function don't churn handlers).
   const onCellChangeRef = useRef(options?.onCellChange);
@@ -455,6 +457,12 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
     stateRef.current = { ...stateRef.current, focused: p };
     setFocused(p);
   }, []);
+
+  const [startAt] = useState(options?.startAt);
+  useEffect(() => {
+    // The view is already in place: the browser must not scroll to the cell.
+    if (startAt && !document.activeElement?.closest(DIALOG)) refs.current.get(key(startAt.position))?.focus({ preventScroll: true });
+  }, [startAt]);
 
   const registerCellRef = useCallback((el: HTMLInputElement | null) => {
     if (!el) return;
