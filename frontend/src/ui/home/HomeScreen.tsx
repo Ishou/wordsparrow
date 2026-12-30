@@ -9,6 +9,7 @@ import type { SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
 import type { Pseudonym, SessionId } from '@/domain/game';
 import { useOptionalAuth } from '@/ui/components/auth';
 import { useCreateOrResume } from '@/ui/components/lobby/useCreateOrResume';
+import { useToast } from '@/ui/components/primitives';
 import { t } from '@/ui/i18n';
 import { OwnedGameModal } from '@/ui/v2/multiplayer/OwnedGameModal';
 import { SignInSheet } from '@/ui/v2/SignInSheet';
@@ -59,6 +60,7 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
   const closeSheet = () => setSheet(null);
   // These sheets follow the choices, which are gone when they close.
   const togetherCard = () => main.current?.querySelector<HTMLElement>('[data-early="new-game"]') ?? null;
+  const { show: showToast } = useToast();
   const auth = useOptionalAuth();
   const { authClient } = useRouteContext({ from: '__root__' });
   const model = useHomeModel({ puzzleRepository, soloEntriesStore, customPuzzles, progressSyncService, homeMemory });
@@ -75,7 +77,8 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
     // Safety net for a session that expired between load and tap (ADR-0083).
     onError: (cause) => {
       if (cause instanceof LobbyClientError && cause.kind === 'unauthorized') setSheet('host');
-      else setCreateFailed(true);
+      else if (sheet === 'together') setCreateFailed(true);
+      else showToast({ text: t('grids.games.createFailed'), tone: 'error' });
     },
   });
   const createGame = () => {
@@ -118,6 +121,8 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
           ) : <VisitorSections onSignIn={() => setSheet('account')} />}
           <ModeCards
             onTogether={multiplayerOn ? () => { setCreateFailed(false); setSheet('together'); } : undefined}
+            onCreate={createGame}
+            creating={coop.pending && sheet === null}
             guest={!playerName}
             locked={customLocked}
           />
@@ -129,7 +134,7 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
       <TogetherSheet open={sheet === 'together' && !coop.ownedGame} onClose={() => { coop.abandon(); closeSheet(); }} onCreate={createGame} pending={coop.pending} failed={createFailed} />
       <HostSignInSheet open={sheet === 'host'} authClient={authClient} onClose={closeSheet} finalFocusEl={togetherCard} />
       <SignInSheet open={sheet === 'account'} authClient={authClient} onClose={closeSheet} title={t('home.account.title')} description={t('home.account.text')} />
-      <OwnedGameModal lobby={sheet === 'host' ? null : coop.ownedGame} onRejoindre={coop.rejoindre} onStartNew={coop.startNewGame} onClose={() => { coop.dismiss(); closeSheet(); }} startingNew={coop.startingNew} finalFocusEl={togetherCard} />
+      <OwnedGameModal lobby={sheet === 'host' ? null : coop.ownedGame} onRejoindre={coop.rejoindre} onStartNew={coop.startNewGame} onClose={() => { coop.dismiss(); closeSheet(); }} startingNew={coop.startingNew} failed={coop.startFailed} finalFocusEl={togetherCard} />
     </div>
   );
 }

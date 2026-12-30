@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import type { LobbyClient } from '@/application/game';
+import { LobbyClientError, type LobbyClient } from '@/application/game';
 import { onDismissEntry } from '@/ui/lib/useBackDismiss';
 import type { Lobby, LobbyId, Pseudonym, SessionId } from '@/domain/game';
 
 // Shared "create a co-op game, or resume the one you already own" flow (ADR-0098 §6): a create response in IN_PROGRESS can only be a resume of the one active game you already own, so surface the modal instead of navigating.
+
+// The game is no longer theirs: an earlier request gave it up and only its answer was lost.
+const alreadyGone = (cause: unknown) => cause instanceof LobbyClientError && (cause.status === 403 || cause.status === 404);
 
 type OwnedLobby = Lobby & { readonly id: LobbyId };
 
@@ -28,6 +31,8 @@ export interface UseCreateOrResume {
   readonly abandon: () => void;
   // Relinquish-then-create in flight.
   readonly startingNew: boolean;
+  // The old game could not be given up: said in the modal, which stays open.
+  readonly startFailed: boolean;
 }
 
 export function useCreateOrResume({
@@ -39,6 +44,7 @@ export function useCreateOrResume({
   const [pending, setPending] = useState(false);
   const [ownedGame, setOwnedGame] = useState<OwnedLobby | null>(null);
   const [startingNew, setStartingNew] = useState(false);
+  const [startFailed, setStartFailed] = useState(false);
 
   const attempt = useRef(0);
   // An answer that comes once the player has gone elsewhere must not bring them back.
@@ -83,6 +89,7 @@ export function useCreateOrResume({
   const dismiss = useCallback(() => {
     // ADR-0098 §6: ignored mid-relinquish so a stray dismiss/Escape can't override startNewGame's pending navigation.
     if (startingNew) return;
+    setStartFailed(false);
     setOwnedGame(null);
   }, [startingNew]);
 
@@ -90,11 +97,15 @@ export function useCreateOrResume({
     const old = ownedGame;
     if (!old || startingNew) return;
     setStartingNew(true);
+    setStartFailed(false);
+    let givenUp = false;
     const mine = (attempt.current += 1);
     const { sessionId, pseudonym } = getSession();
     // ADR-0098 §6 amendment: synchronous REST relinquish frees quota BEFORE create, so create can't race the WS frame and hand back the same IN_PROGRESS game.
     lobbyClient
       .relinquishOwnership(old.id)
+      .catch((cause: unknown) => { if (!alreadyGone(cause)) throw cause; })
+      .then(() => { givenUp = true; })
       .then(() => (attempt.current === mine ? lobbyClient.createLobby({ ownerSessionId: sessionId, ownerPseudonym: pseudonym }) : null))
       .then(async (created) => {
         if (!created || attempt.current !== mine) return;
@@ -109,9 +120,12 @@ export function useCreateOrResume({
       .catch((cause: unknown) => {
         if (attempt.current !== mine) return;
         setStartingNew(false);
-        onError?.(cause);
+        // Nothing is left to resume: the next press only has to create.
+        if (givenUp) setOwnedGame(null);
+        if (givenUp || (cause instanceof LobbyClientError && cause.kind === 'unauthorized')) onError?.(cause);
+        else setStartFailed(true);
       });
   }, [ownedGame, startingNew, getSession, lobbyClient, goToLobby, onError]);
 
-  return { createOrResume, pending, ownedGame, rejoindre, startNewGame, dismiss, abandon, startingNew };
+  return { createOrResume, pending, ownedGame, rejoindre, startNewGame, dismiss, abandon, startingNew, startFailed };
 }

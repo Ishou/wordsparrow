@@ -128,13 +128,16 @@ bears the same name; « sur mesure » only describes a grid already made.
 The three are equals: on a phone they are three tiles in a row, and turn into
 three rows when the text is large for the width, never two and one.
 
-A computer has room for a fourth, « Rejoins un ami », right after « Joue à
-plusieurs »: it leads straight to the page that asks for the code. A phone does not
+A computer has room for a fourth, « Rejoins un ami », right after « Crée une
+partie »: it leads straight to the page that asks for the code. A phone does not
 show it, nor does a screen reader find it there: the sheet offers the same.
 
-The card to play together creates nothing by itself: it opens a sheet with « Crée
-une partie » and « Rejoins un ami ». A guest who comes to join a friend presses that
-card first, and would otherwise find themselves in a game of their own. Someone
+Where « Rejoins un ami » is not shown, the card to play together creates nothing by
+itself: it opens a sheet with « Crée une partie » and « Rejoins un ami ». A guest who
+comes to join a friend presses that card first, and would otherwise find themselves
+in a game of their own. Where « Rejoins un ami » stands beside it, the choice is
+already on the screen: the card is titled « Crée une partie », and a press creates
+the game. One width decides for the two cards, the title and the press. Someone
 signed out goes to a page instead, `/a-plusieurs`, which says that creating needs a
 free account and that joining a friend needs none; once signed in they come back
 to it, and still press before a game is created.

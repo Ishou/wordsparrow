@@ -80,7 +80,7 @@ function CreateGame({ lobbyClient, getSession, onSignedOut }: Pick<UseCreateOrRe
         {t(coop.pending ? 'home.coop.cta.creating' : 'home.together.page.create')}
       </button>
       {failed ? <p className={cx(errorText, failure)} role="alert">{t('grids.games.createFailed')}</p> : null}
-      <OwnedGameModal lobby={coop.ownedGame} onRejoindre={coop.rejoindre} onStartNew={coop.startNewGame} onClose={coop.dismiss} startingNew={coop.startingNew} />
+      <OwnedGameModal lobby={coop.ownedGame} onRejoindre={coop.rejoindre} onStartNew={coop.startNewGame} onClose={coop.dismiss} startingNew={coop.startingNew} failed={coop.startFailed} />
     </>
   );
 }

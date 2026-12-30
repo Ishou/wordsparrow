@@ -14,7 +14,7 @@ for (const [device, use] of Object.entries({ phone: PHONE, computer: { viewport:
       await answerWith(page, GUEST);
       await page.goto('/');
       await settled(page);
-      await page.getByRole('link', { name: 'Joue à plusieurs' }).click();
+      await page.getByRole('link', { name: device === 'phone' ? 'Joue à plusieurs' : 'Crée une partie', exact: true }).click();
       await expect(page).toHaveURL(/\/a-plusieurs$/);
       await expect(create(page)).toBeVisible();
     });

@@ -94,11 +94,7 @@ test('a phone keeps three ways to play; a computer also leads straight to a frie
   await expect(join).toHaveCount(0);
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect(join).toHaveCount(1);
-  // Behind the sheet that offers it too, the card is out of reach.
-  await page.getByRole('button', { name: 'Joue à plusieurs' }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await expect(page.getByRole('link', { name: /Rejoins un ami/ })).toHaveCount(1);
-  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Crée une partie', exact: true })).toBeVisible();
   await join.click();
   await expect(page).toHaveURL(/\/join$/);
 });

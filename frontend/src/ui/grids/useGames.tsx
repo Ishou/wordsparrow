@@ -143,7 +143,7 @@ export function useGames({ lobbyClient, getSession, authClient, homeMemory }: Ga
     dialogs: (
       <>
         <HostSignInSheet {...signIn} authClient={authClient} onClose={() => setSignIn((shown) => ({ ...shown, open: false }))} />
-        <OwnedGameModal lobby={coop.ownedGame} onRejoindre={coop.rejoindre} onStartNew={coop.startNewGame} onClose={coop.dismiss} startingNew={coop.startingNew} />
+        <OwnedGameModal lobby={coop.ownedGame} onRejoindre={coop.rejoindre} onStartNew={coop.startNewGame} onClose={coop.dismiss} startingNew={coop.startingNew} failed={coop.startFailed} />
       </>
     ),
   };
