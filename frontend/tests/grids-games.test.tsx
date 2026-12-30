@@ -62,6 +62,15 @@ describe('the name and detail of a game', () => {
     expect(gameName(game({ title: 'Grille du soir' }))).toBe('Grille du soir');
   });
 
+  it('says less where there is room for one line', () => {
+    const of = (over: Partial<LobbySummary>) => gameDetail(game({ lastActivityAt: at('10-05'), ...over }), NOW, true);
+    expect(of({})).toBe('24 %, 5 oct.');
+    expect(of({ stillToFinish: true })).toBe('course, 24 %');
+    expect(of({ stillToFinish: true, state: 'COMPLETED' })).toBe('course gagnée');
+    expect(of({ state: 'WAITING' })).toBe('pas encore lancée');
+    expect(of({ state: 'WAITING', ownerless: true })).toBe('pas encore lancée, sans hôte');
+  });
+
   it.each([['12-28', 'aujourd’hui'], ['12-27', 'hier'], ['12-22', 'mardi 22'], ['12-21', '21 décembre'], ['06-28', '28 juin']])('says %s as %s', (day, text) => {
     expect(gameDay(at(day), NOW)).toBe(text);
   });

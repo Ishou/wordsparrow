@@ -40,7 +40,7 @@ export function useArrives(): boolean {
   return arrives;
 }
 
-const keyOf = (location: { readonly state: { readonly __TSR_key?: string } } | undefined) => location?.state.__TSR_key;
+export const keyOf = (location: { readonly state: { readonly __TSR_key?: string } } | undefined) => location?.state.__TSR_key;
 
 /** The height a page was left at, for its own scroller; kept until the site is closed. */
 export function useKeptScroll<T extends HTMLElement>() {

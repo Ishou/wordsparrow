@@ -192,7 +192,7 @@ describe('v2 home co-op entry', () => {
   it('leads a player to the page where a code is typed', async () => {
     const { container } = renderHome({ multiplayer: true, whoami: AUTHED_USER });
     await openChoices();
-    expect(screen.getByRole('link', { name: /Rejoins un ami/ })).toHaveAttribute('href', '/join');
+    expect(within(screen.getByRole('dialog')).getByRole('link', { name: /Rejoins un ami/ })).toHaveAttribute('href', '/join');
     await expectAxeClean(container);
   });
 

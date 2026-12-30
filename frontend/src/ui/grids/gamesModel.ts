@@ -4,17 +4,18 @@ import { t } from '@/ui/i18n';
 const DAY_MS = 86_400_000;
 const WEEKDAY = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric' });
 const DAY_MONTH = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' });
+const SHORT_DAY_MONTH = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' });
 
 const dayStart = (date: Date): number => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 
 /** "aujourd’hui", "hier", "lundi 21" within the week, then "28 juin". */
-export function gameDay(iso: string, now: Date): string {
+export function gameDay(iso: string, now: Date, short = false): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
   const days = Math.round((dayStart(now) - dayStart(date)) / DAY_MS);
   if (days <= 0) return t('grids.games.today');
   if (days === 1) return t('grids.games.yesterday');
-  return (days < 7 ? WEEKDAY : DAY_MONTH).format(date);
+  return (days < 7 ? WEEKDAY : short ? SHORT_DAY_MONTH : DAY_MONTH).format(date);
 }
 
 export function gameName(game: LobbySummary): string {
@@ -42,16 +43,19 @@ export function withOwnerSeated(game: LobbySummary, pseudonym: string): LobbySum
 /** Nothing left to play in it: a won race goes on for who has not finished (ADR-0133 §6). */
 const isOver = (game: LobbySummary): boolean => game.state === 'COMPLETED' && !game.stillToFinish;
 
-export function gameDetail(game: LobbySummary, now: Date): string {
-  const day = gameDay(game.lastActivityAt, now);
+/** `short` holds on one line of a narrow card: a race, or a game to start, goes without its day. */
+export function gameDetail(game: LobbySummary, now: Date, short = false): string {
+  const day = gameDay(game.lastActivityAt, now, short);
   const race = game.stillToFinish !== undefined;
   if (isOver(game)) return t(race ? 'grids.games.race.done' : 'grids.games.done', { day });
-  if (game.state === 'COMPLETED') return t('grids.games.race.won');
+  if (game.state === 'COMPLETED') return t(short ? 'grids.games.race.wonShort' : 'grids.games.race.won');
   const { solvedCells, totalCells } = game.progress;
   const pct = totalCells > 0 ? Math.round((solvedCells / totalCells) * 100) : 0;
   // Who has given up, or came too late, has no share of their own.
   const played = !race ? `${pct} %` : game.stillToFinish ? `${t('grids.games.race')}, ${pct} %` : t('grids.games.race.going');
-  return [game.state === 'WAITING' ? t('grids.games.waiting') : played, game.ownerless ? t('grids.games.ownerless') : day].join(', ');
+  const said = game.state === 'WAITING' ? t('grids.games.waiting') : played;
+  if (short && !game.ownerless && (race || game.state === 'WAITING')) return said;
+  return [said, game.ownerless ? t('grids.games.ownerless') : day].join(', ');
 }
 
 export interface SortedGames {

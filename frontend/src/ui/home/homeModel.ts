@@ -1,4 +1,5 @@
 import type { CustomPuzzleSummary } from '@/application';
+import type { KeptReceived } from '@/application/session/HomeMemory';
 import { longDateFr, type DayInfo } from '@/ui/v2/dailyCalendarModel';
 
 /** `helped` is finished too, with letters revealed or the solution seen (ADR-0135). */
@@ -15,9 +16,23 @@ export interface WeekDay {
   readonly available: boolean;
 }
 
-export type StartedGrid =
+/** `at`: when it was last played. */
+export type StartedGrid = { readonly at?: number } & (
   | { readonly kind: 'daily'; readonly date: string; readonly today?: boolean; readonly title: string; readonly pct: number }
-  | { readonly kind: 'custom'; readonly puzzleId: string; readonly createdOn?: string; readonly title: string; readonly pct: number };
+  | { readonly kind: 'custom'; readonly puzzleId: string; readonly createdOn?: string; /** Absent when no device told when. */ readonly playedAt?: number; readonly title: string; readonly pct: number }
+);
+
+/** Made by somebody else and opened from a link (ADR-0132). */
+export interface ReceivedGrid {
+  readonly kind: 'received';
+  readonly puzzleId: string;
+  readonly title: string;
+  readonly pct: number;
+  readonly at: number;
+  readonly playedAt?: number;
+}
+
+export type ResumeGrid = StartedGrid | ReceivedGrid;
 
 export interface CatchUpGrid {
   readonly date: string;
@@ -94,22 +109,37 @@ export function deriveStarted(
   todayIso: string,
   lastPlayedOf: (puzzleId: string) => number | null,
 ): ReadonlyArray<StartedGrid> {
-  const found: Array<{ readonly at: number; readonly grid: StartedGrid }> = [];
+  const found: Array<StartedGrid & { readonly at: number }> = [];
   for (const { summary, status, filled } of days) {
     if (status !== 'progress') continue;
     found.push({
       at: lastPlayedOf(summary.id) ?? utcMidnight(summary.date).getTime(),
-      grid: { kind: 'daily', date: summary.date, ...(summary.date === todayIso && { today: true }), title: dayTitle(summary.date), pct: percent(filled, summary.totalLetterCells) },
+      kind: 'daily', date: summary.date, ...(summary.date === todayIso && { today: true }), title: dayTitle(summary.date), pct: percent(filled, summary.totalLetterCells),
     });
   }
   for (const { grid, locked, filled } of customs) {
     if (locked >= grid.totalLetterCells) continue;
+    const playedAt = lastPlayedOf(grid.id);
     found.push({
-      at: lastPlayedOf(grid.id) ?? Date.parse(grid.createdAt),
-      grid: { kind: 'custom', puzzleId: grid.id, createdOn: grid.createdAt.slice(0, 10), title: `${grid.width} × ${grid.height}`, pct: percent(filled, grid.totalLetterCells) },
+      at: playedAt ?? Date.parse(grid.createdAt),
+      kind: 'custom', puzzleId: grid.id, createdOn: grid.createdAt.slice(0, 10), ...(playedAt !== null && { playedAt }), title: `${grid.width} × ${grid.height}`, pct: percent(filled, grid.totalLetterCells),
     });
   }
-  return found.sort((a, b) => b.at - a.at).map(({ grid }) => grid);
+  return found.sort((a, b) => b.at - a.at);
+}
+
+/** Grids received by link, begun here and unfinished. */
+export function deriveReceived(
+  grids: ReadonlyArray<KeptReceived>,
+  progressOf: (puzzleId: string) => GridProgress,
+  lastPlayedOf: (puzzleId: string) => number | null,
+): ReadonlyArray<ReceivedGrid> {
+  return grids.flatMap(({ id, width, height, total }) => {
+    const { locked, filled } = progressOf(id);
+    if (filled === 0 || locked >= total) return [];
+    const playedAt = lastPlayedOf(id);
+    return [{ kind: 'received' as const, puzzleId: id, title: `${width} × ${height}`, pct: percent(filled, total), at: playedAt ?? 0, ...(playedAt !== null && { playedAt }) }];
+  });
 }
 
 /** Published grids the player may open and never started, newest first; today's is the main action. */

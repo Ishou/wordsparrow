@@ -77,7 +77,7 @@ describe('useHomeModel', () => {
       sync.announce();
     });
     expect(result.current.today).toEqual({ status: 'solved', seconds: 90 });
-    expect(result.current.action).toEqual({ kind: 'finish-other', grid: { kind: 'daily', date: '2026-09-24', title: 'Jeudi 24', pct: 50 } });
+    expect(result.current.action).toMatchObject({ kind: 'finish-other', grid: { kind: 'daily', date: '2026-09-24', title: 'Jeudi 24', pct: 50 } });
   });
 
   it('retries after an error', async () => {
