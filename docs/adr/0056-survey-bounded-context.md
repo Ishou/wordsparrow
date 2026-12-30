@@ -188,3 +188,11 @@ Design:
 **Pair ratings of a deleted account (added 2026-12-30):** the `user.deleted`
 consumer treats `pair_ratings` like `ratings`: `user_id` and `latency_ms` → NULL,
 `created_at` coarsened to month. The preference stays, for training.
+
+**Proposed clues a player asked to delete (added 2026-12-30):** they go with
+every rating on them, other raters' included. A rating is a mark on one text and
+means nothing without it; keeping it would take a schema change, and keeping the
+clue would go against the choice. A rating of another clue that led to the
+proposal stays, without the link. A proposal whose text the corpus already had is
+not the player's row: only the link goes. Player reports hold their own copy of the
+clue served in a grid and are not touched.

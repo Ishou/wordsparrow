@@ -368,6 +368,17 @@ class PgSurveyItemRepository(
             }
         }
 
+    override suspend fun deleteProposedWithRatings(ids: Collection<ItemId>): Unit =
+        withContext(Dispatchers.IO) {
+            if (ids.isEmpty()) return@withContext
+            withTxConnection(dataSource) { conn ->
+                conn.prepareStatement(DELETE_PROPOSED_WITH_RATINGS_SQL).use { stmt ->
+                    stmt.setArray(1, conn.createArrayOf("uuid", ids.map { it.value }.toTypedArray()))
+                    stmt.executeUpdate()
+                }
+            }
+        }
+
     override suspend fun updateTrainingWeight(
         id: ItemId,
         weight: Double,
@@ -499,6 +510,25 @@ class PgSurveyItemRepository(
             """
 
         const val DELETE_BY_IDS_SQL = "DELETE FROM survey_items WHERE item_id = ANY (?)"
+
+        // One statement: foreign keys are checked at its end, once every reference is gone.
+        const val DELETE_PROPOSED_WITH_RATINGS_SQL =
+            """
+            WITH gone AS (
+              SELECT item_id FROM survey_items WHERE item_id = ANY (?) AND source = 'rater_proposed'
+            ), links AS (
+              DELETE FROM proposed_by WHERE proposed_item_id IN (SELECT item_id FROM gone)
+            ), pairs AS (
+              DELETE FROM pair_ratings
+               WHERE left_item_id IN (SELECT item_id FROM gone) OR right_item_id IN (SELECT item_id FROM gone)
+            ), on_item AS (
+              DELETE FROM ratings WHERE item_id IN (SELECT item_id FROM gone)
+            ), on_parent AS (
+              UPDATE ratings SET proposed_item_id = NULL
+               WHERE proposed_item_id IN (SELECT item_id FROM gone) AND item_id NOT IN (SELECT item_id FROM gone)
+            )
+            DELETE FROM survey_items WHERE item_id IN (SELECT item_id FROM gone)
+            """
 
         const val UPDATE_TRAINING_WEIGHT_SQL =
             "UPDATE survey_items SET training_weight = ? WHERE item_id = ?"

@@ -47,6 +47,9 @@ interface SurveyItemRepository {
 
     suspend fun deleteByIds(ids: Collection<ItemId>)
 
+    /** Deletes those of [ids] that a rater wrote, with every rating on them; a clue the corpus already had stays. */
+    suspend fun deleteProposedWithRatings(ids: Collection<ItemId>)
+
     suspend fun updateTrainingWeight(
         id: ItemId,
         weight: Double,

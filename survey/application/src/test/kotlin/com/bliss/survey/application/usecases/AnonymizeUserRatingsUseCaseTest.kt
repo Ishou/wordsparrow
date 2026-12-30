@@ -61,7 +61,7 @@ class AnonymizeUserRatingsUseCaseTest {
             val progress = InMemoryUserProgressRepository()
             val user = UserId(UUID.randomUUID())
 
-            val contribItem = item()
+            val contribItem = item().copy(source = Source.RATER_PROPOSED)
             items.insert(contribItem)
             proposedBy.insert(contribItem.id, user, optedOut = true)
 

@@ -26,6 +26,7 @@ import com.bliss.survey.domain.model.Rating
 import com.bliss.survey.domain.model.RatingId
 import com.bliss.survey.domain.model.ReportId
 import com.bliss.survey.domain.model.ReportStatus
+import com.bliss.survey.domain.model.Source
 import com.bliss.survey.domain.model.SubmittedAs
 import com.bliss.survey.domain.model.SurveyAction
 import com.bliss.survey.domain.model.SurveyItem
@@ -161,6 +162,9 @@ class InMemorySurveyItemRepository : SurveyItemRepository {
     override suspend fun deleteByIds(ids: Collection<ItemId>) {
         for (id in ids) items.remove(id)
     }
+
+    override suspend fun deleteProposedWithRatings(ids: Collection<ItemId>) =
+        deleteByIds(ids.filter { items[it]?.source == Source.RATER_PROPOSED })
 
     val trainingWeights: MutableMap<ItemId, Double> = linkedMapOf()
 
