@@ -66,7 +66,7 @@ export interface SortedGames {
 const KEPT_MS = 7 * DAY_MS;
 
 /** When a finished game leaves the lists; null for one still played. */
-export const goesAt = (game: LobbySummary): number | null => (isOver(game) ? Date.parse(game.lastActivityAt) + KEPT_MS : null);
+const goesAt = (game: LobbySummary): number | null => (isOver(game) ? Date.parse(game.lastActivityAt) + KEPT_MS : null);
 
 /** Both lists last played first; a finished game leaves after 7 days, though the server keeps an account's (ADR-0055). */
 export function sortGames(games: ReadonlyArray<LobbySummary>, now: Date): SortedGames {

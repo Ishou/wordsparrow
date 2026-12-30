@@ -49,36 +49,31 @@ async function movedWhileLoading(page: Page, arrived: () => Promise<void>): Prom
   return page.evaluate(() => [...(window as unknown as { __moved: Set<string> }).__moved]);
 }
 
-const GONE = 1;
-const VISITS = {
-  'games nobody expected': { rows: [], seeAll: false },
-  'more games than last time': { rows: [60], seeAll: false },
-  'one game fewer, finished a week ago': { rows: [60, 60], seeAll: true, until: [null, GONE] },
-};
+const VISITS = { 'games nobody expected': 0, 'more games than last time': 1 };
 
 for (const [device, viewport] of Object.entries({ phone: { width: 390, height: 844 }, computer: { width: 1280, height: 900 } })) {
   test.describe(`the home on a ${device}`, () => {
     test.use({ viewport });
 
-    for (const [visit, games] of Object.entries(VISITS)) test(`keeps its links in place with ${visit}`, async ({ page }) => {
+    for (const [visit, count] of Object.entries(VISITS)) test(`keeps its links in place with ${visit}`, async ({ page }) => {
       await page.addInitScript(([name, kept]) => {
         localStorage.setItem('wordsparrow.signedInAs', name);
         localStorage.setItem('wordsparrow.home', JSON.stringify({ games: kept }));
-      }, [PLAYER.displayName, { width: viewport.width, ...games }] as const);
-      await answerWith(page, [...signedIn(), { path: '/v1/users/me/lobbies', body: 'until' in games ? GAMES.slice(0, 1) : GAMES, lateMs: LATE }]);
+      }, [PLAYER.displayName, { count }] as const);
+      await answerWith(page, [...signedIn(), { path: '/v1/users/me/lobbies', body: GAMES, lateMs: LATE }]);
       expect(await movedWhileLoading(page, () => gamesCome(page))).toEqual([]);
     });
   });
 }
 
-for (const { width, rows } of [{ width: 390, rows: [61, 60] }, { width: 1280, rows: [61, 60] }, { width: 1280, rows: [60] }]) test(`the games come back by themselves after the server was away, and move nothing, ${rows.length} at ${width} px`, async ({ page }) => {
+for (const { width, count } of [{ width: 390, count: 2 }, { width: 1280, count: 2 }, { width: 1280, count: 1 }]) test(`the games come back by themselves after the server was away, and move nothing, ${count} at ${width} px`, async ({ page }) => {
   const path = '/v1/users/me/lobbies';
   await page.setViewportSize({ width, height: 1400 });
   await page.clock.install();
   await page.addInitScript(([name, kept]) => {
     localStorage.setItem('wordsparrow.signedInAs', name);
     localStorage.setItem('wordsparrow.home', JSON.stringify({ games: kept }));
-  }, [PLAYER.displayName, { width, rows, seeAll: true }] as const);
+  }, [PLAYER.displayName, { count }] as const);
   await answerWith(page, [...signedIn(), { path, status: 503 }]);
   const message = page.getByText('Impossible de charger tes parties.');
   const cardOf = (name: string) => page.locator('section', { has: page.getByRole('heading', { name }) }).locator('> div').nth(1).boundingBox();

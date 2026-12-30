@@ -4,7 +4,7 @@ import { css, cx } from 'styled-system/css';
 import type { CustomPuzzles, PuzzleRepository } from '@/application';
 import { LobbyClientError, type LobbyClient } from '@/application/game';
 import type { ProgressSyncService } from '@/application/progress';
-import { keptGames, type HomeMemory } from '@/application/session/HomeMemory';
+import { gamesExpected as expectedGames, type HomeMemory } from '@/application/session/HomeMemory';
 import type { SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
 import type { Pseudonym, SessionId } from '@/domain/game';
 import { useOptionalAuth } from '@/ui/components/auth';
@@ -40,6 +40,7 @@ const heldBack = css({ '& > div, & > header > div, & > section > div:not([aria-h
 // Cards run 3 px past the titles on both sides: with the same edge, their rounded corners make them look set back.
 const below = css({ position: 'relative', display: 'flex', flexDirection: 'column', gap: '20px', paddingTop: '20px', paddingBottom: '16px', '& > *': { marginInline: '-3px' }, lg: { paddingTop: '26px' } });
 const footer = css({ marginTop: '-4px', order: 2, lg: { marginTop: 0 } });
+const modes = css({ minWidth: 0 });
 const srOnly = css({ srOnly: true });
 
 export interface HomeScreenProps {
@@ -100,7 +101,7 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
 
   const isPlayer = model.isNewPlayer === false;
   // Games nobody expected come in under the rest: higher up, they would push away what the player is about to press.
-  const [gamesExpected] = useState(() => Boolean(keptGames(homeMemory, now.getTime())?.rows.length));
+  const [gamesExpected] = useState(() => (expectedGames(homeMemory) ?? 0) > 0);
   const games = multiplayerOn && isPlayer ? <HomeGames key={failures} lobbyClient={lobbyClient} getSession={getSession} authClient={authClient} homeMemory={homeMemory} unexpected={!gamesExpected} /> : undefined;
   useLayoutEffect(() => {
     if (model.isNewPlayer !== null) delete document.documentElement.dataset.returning;
@@ -129,13 +130,15 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
               onSignIn={isGuest ? () => setSheet('account') : undefined}
             />
           ) : <VisitorSections onSignIn={() => setSheet('account')} />}
-          <ModeCards
-            onTogether={multiplayerOn ? () => { setCreateFailed(false); setSheet('together'); } : undefined}
-            onCreate={createGame}
-            creating={coop.pending && sheet === null}
-            guest={!playerName}
-            locked={customLocked}
-          />
+          <div className={modes} data-modes="">
+            <ModeCards
+              onTogether={multiplayerOn ? () => { setCreateFailed(false); setSheet('together'); } : undefined}
+              onCreate={createGame}
+              creating={coop.pending && sheet === null}
+              guest={!playerName}
+              locked={customLocked}
+            />
+          </div>
           {gamesExpected ? null : games}
           <div className={footer}><HomeFooterLinks /></div>
         </div>

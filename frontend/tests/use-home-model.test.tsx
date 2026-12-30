@@ -110,7 +110,7 @@ describe('useHomeModel', () => {
     for (const day of days.slice(0, 8)) for (const col of [0, 1]) store.lockCell(day, 0, col);
     const remember = vi.fn<HomeMemory['remember']>();
     const repo = repository({ listDailySummaries: async () => ({ items: days.map(summary), hasMore: false }) });
-    renderHook(() => useHomeModel({ puzzleRepository: repo, soloEntriesStore: store, homeMemory: { load: () => null, remember } }), {
+    renderHook(() => useHomeModel({ puzzleRepository: repo, soloEntriesStore: store, homeMemory: { load: () => null, remember, clear: () => {} } }), {
       wrapper: ({ children }) => <AuthProvider authClient={{ ...signedOutAuthClient(), whoami: async () => ({ userId: 'u-1', displayName: 'Mésange', role: 'player', capabilities: ['grilles:all'] }) }} getPseudonym={() => 'Mésange'}>{children}</AuthProvider>,
     });
     await waitFor(() => expect(remember).toHaveBeenCalledWith(expect.objectContaining({ dailies: expect.anything() })));

@@ -10,7 +10,9 @@ import {
   LobbyClientError,
 } from '@/application/game';
 import type { HomeMemory } from '@/application/session/HomeMemory';
-import { clearKeptHome, localStorageHome } from '@/infrastructure/session/localStorageHome';
+import { localStorageHome } from '@/infrastructure/session/localStorageHome';
+import { keepGames, lastGames } from '@/ui/grids/lastGames';
+import type { LobbySummary } from '@/application/game';
 import type { SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
 import type { AuthClient } from '@/application/auth/AuthClient';
 import { AuthProvider } from '@/ui/components/auth';
@@ -310,7 +312,7 @@ describe('v2 /lobby/$lobbyId — claiming an ownerless game (ADR-0098 §6 / ADR-
 });
 
 describe('v2 /lobby/$lobbyId — a seat lost', () => {
-  afterEach(clearKeptHome);
+  afterEach(localStorageHome.clear);
   const signedIn = { userId: 'u-1', displayName: 'Lapin 472', capabilities: [] };
   const CUT = /^Ta connexion est restée coupée trop longtemps/;
   const SIGNED_OUT = 'Tu n’es plus connecté au compte qui tenait ta place. Demande un nouveau code pour revenir.';
@@ -332,7 +334,7 @@ describe('v2 /lobby/$lobbyId — a seat lost', () => {
     await waitFor(() => expect(whoami).toHaveBeenCalledTimes(before ? 2 : 1));
     await act(async () => { await Promise.resolve(); });
     expect(await screen.findByText(words, { ignore: '[aria-hidden]' })).toBeTruthy();
-    if (before) expect(localStorageHome.load()?.games?.rows ?? []).toEqual([]);
+    if (before) expect(localStorageHome.load()?.games?.count ?? 0).toBe(0);
   });
 
   it.each([
@@ -366,8 +368,40 @@ describe('v2 /lobby/$lobbyId — a seat lost', () => {
   });
 });
 
+describe('v2 /lobby/$lobbyId — its line in the games the home shows first', () => {
+  const summary = (id: string, lastActivityAt: string) => ({ id, code: 'A2B3C4', state: 'IN_PROGRESS', gridConfig: { width: 7, height: 7 }, playerCount: 1, connectedCount: 1, lastActivityAt, progress: { solvedCells: 0, totalCells: 1 } }) as LobbySummary;
+  const other = summary('other', '2026-06-28T15:30:00Z');
+  const before = summary(lobbyId, '2026-06-26T15:30:00Z');
+  const enter = async (known: LobbySummary[], player: string = sessionId) => {
+    const { router, lobbyClient } = makeRouter(async () => inProgressLobby);
+    keepGames(lobbyClient, { player, list: known });
+    renderRouter(router);
+    await act(async () => { await goLobby(router); });
+    await screen.findByRole('button', { name: 'Options de la grille' });
+    const list = () => [...lastGames(lobbyClient)!.list].sort((a, b) => Date.parse(b.lastActivityAt) - Date.parse(a.lastActivityAt)).map(({ id }) => id);
+    return { router, list };
+  };
+
+  it('puts a game just joined first', async () => {
+    const { list } = await enter([other]);
+    await waitFor(() => expect(list()).toEqual([lobbyId, 'other']));
+  });
+
+  it('leaves a game only looked at in its place, and puts it first once somebody writes in it', async () => {
+    const { list } = await enter([other, before]);
+    expect(list()).toEqual(['other', lobbyId]);
+    act(() => { for (const tell of [...subscribers]) tell({ type: 'cellUpdated', sessionId, row: 0, column: 0, letter: 'A', writtenAt: '2026-06-28T16:00:00Z' } as GameEvent); });
+    expect(list()).toEqual([lobbyId, 'other']);
+  });
+
+  it('writes nothing in the list of somebody else', async () => {
+    const { list } = await enter([other], 'u-9');
+    expect(list()).toEqual(['other']);
+  });
+});
+
 describe('v2 /lobby/$lobbyId — what the home will know of a shared game', () => {
-  afterEach(clearKeptHome);
+  afterEach(localStorageHome.clear);
 
   const enter = async (lobby: Lobby, authClient: AuthClient = stubAuthClient) => {
     const { router } = makeRouter(async () => lobby, authClient, localStorageHome);
@@ -377,10 +411,10 @@ describe('v2 /lobby/$lobbyId — what the home will know of a shared game', () =
 
   it('remembers that a guest played, and frees the place of a game they left', async () => {
     await enter({ ...inProgressLobby, state: 'COMPLETED' });
-    await waitFor(() => expect(localStorageHome.load()).toMatchObject({ playedTogether: true, games: { rows: [expect.any(Number)] } }));
+    await waitFor(() => expect(localStorageHome.load()).toMatchObject({ playedTogether: true, games: { count: 1 } }));
     act(() => screen.getByRole('button', { name: 'Retour à l’accueil' }).click());
     await screen.findByText('accueil');
-    expect(localStorageHome.load()).toMatchObject({ playedTogether: true, games: { rows: [] } });
+    expect(localStorageHome.load()).toMatchObject({ playedTogether: true, games: { count: 0 } });
   });
 
   it('keeps nothing for a game that has not started', async () => {

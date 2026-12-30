@@ -6,7 +6,7 @@ import { matches } from '@/ui/lib/useIsDesktop';
 import { focusable, raised, sectionHead, sectionTitle } from './homeStyles';
 
 // Rows while the words are large for the width, tiles as soon as three fit side by side: in em, so that both follow the size of the text.
-const wrap = css({ order: 1, containerType: 'inline-size', fontSize: '14px' });
+const wrap = css({ containerType: 'inline-size', fontSize: '14px' });
 const TILES = '@container (min-width: 18.4em)';
 // On a computer, four in a row until large words need two rows of two.
 const FOUR = '@container (min-width: 60em)';

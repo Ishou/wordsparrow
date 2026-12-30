@@ -22,6 +22,7 @@ import { PlayWaiting } from '@/ui/play/PlayWaiting';
 import { SalonScreen } from '@/ui/v2/multiplayer/SalonScreen';
 import { loadClueFont } from '@/ui/components/grid/loadClueFont';
 import { LiveCoopScreen, type GridLeft } from '@/ui/v2/multiplayer/LiveCoopScreen';
+import { useKeptGame } from '@/ui/grids/useKeptGame';
 import { useGroupGridAnalytics } from '@/ui/v2/multiplayer/useGroupGridAnalytics';
 import { useCoopWinCue } from '@/ui/v2/multiplayer/useCoopWinCue';
 import { RaceResults } from '@/ui/v2/multiplayer/RaceResults';
@@ -195,21 +196,26 @@ function V2LobbyPage() {
   // Coop win cue on the live IN_PROGRESS→COMPLETED transition (the screen unmounts into Résultats).
   useCoopWinCue(inRace && standingOf(game?.race, currentPlayerId)?.rank == null ? 'IN_PROGRESS' : state, ctx.soundPlayer);
 
+  const kept = useKeptGame({ lobbyClient, lobbyId: lobbyId as LobbyId, lobby, players: rosterPlayers, currentPlayerId, isHost, seated: joinConfirmed && !evicted && !full && !lobbyGone, subscribe: actions.subscribeToRemoteCellUpdates });
+
   const countLetter = useGroupGridAnalytics({ analytics: ctx.analytics, lobby: { ...lobby, state }, durationMs: view.durationMs, sessionId, playerId: currentPlayerId });
   const { cellUpdate } = actions;
+  const { played: keepPlayed, left: keepLeft } = kept;
   const handleCellChange = useCallback(
     (row: number, column: number, letter: string | null) => {
       countLetter(letter);
       cellUpdate(row, column, letter);
+      keepPlayed();
     },
-    [countLetter, cellUpdate],
+    [countLetter, cellUpdate, keepPlayed],
   );
 
   const handleLeave = useCallback(() => {
     actions.leave();
+    keepLeft();
     if (homeMemory) forgetExpectedGame(homeMemory);
     void navigate({ to: '/' });
-  }, [actions, homeMemory, navigate]);
+  }, [actions, keepLeft, homeMemory, navigate]);
 
   // Going home costs nothing: a race is left for good only when nothing is left in it for this player, neither a grid nor a host to start the next one.
   const nothingLeft = state === 'COMPLETED' && lobby.ownerless === true && !isHost;

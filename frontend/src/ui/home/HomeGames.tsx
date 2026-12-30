@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { css, cx } from 'styled-system/css';
 import type { LobbySummary } from '@/application/game';
-import { keptGames } from '@/application/session/HomeMemory';
+import { gamesExpected } from '@/application/session/HomeMemory';
 import { Skeleton } from '@/design-system';
 import { GameActions } from '@/ui/grids/GameActions';
 import { GameRow, gameList } from '@/ui/grids/GameRow';
-import { gameName, goesAt, sortGames } from '@/ui/grids/gamesModel';
+import { gameName, sortGames } from '@/ui/grids/gamesModel';
 import { RetryButton } from '@/ui/grids/RetryButton';
 import { useGames, type GamesDeps } from '@/ui/grids/useGames';
 import { t } from '@/ui/i18n';
@@ -45,11 +45,10 @@ export interface HomeGamesProps extends GamesDeps {
 export function HomeGames({ unexpected = false, ...deps }: HomeGamesProps) {
   const { homeMemory } = deps;
   const games = useGames(deps);
-  const [kept] = useState(() => keptGames(homeMemory, Date.now()));
-  const [room] = useState(() => (unexpected ? SHOWN : Math.min(SHOWN, games.loading ? kept?.rows.length ?? SHOWN : games.list.length)));
+  const [expected] = useState(() => gamesExpected(homeMemory));
+  const [room] = useState(() => (unexpected ? SHOWN : Math.min(SHOWN, games.loading ? expected ?? SHOWN : games.list.length)));
   const waited = useWaited(games.loading);
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
   const now = new Date();
   const all = inOrder(games.list, now);
   const missing = games.loading || games.failed;
@@ -58,23 +57,20 @@ export function HomeGames({ unexpected = false, ...deps }: HomeGamesProps) {
 
   useEffect(() => {
     if (missing) return;
-    const rows = [...(listRef.current?.children ?? [])].map((row) => (row as HTMLElement).offsetHeight);
-    const all = inOrder(games.list, new Date());
-    const next = all.slice(0, SHOWN);
-    homeMemory?.remember({ games: { width: window.innerWidth, rows: next.map((_, i) => rows[i] ?? ROW_HEIGHT), seeAll: all.length > SHOWN, until: next.map(goesAt) } });
+    homeMemory?.remember({ games: { count: sortGames(games.list, new Date()).current.length } });
   }, [missing, games.list, homeMemory]);
 
-  if (missing ? !kept?.rows.length : all.length === 0) return games.dialogs;
-  const rows = kept?.width === window.innerWidth ? kept.rows : (kept?.rows ?? []).map(() => ROW_HEIGHT);
+  if (missing ? !expected : all.length === 0) return games.dialogs;
+  const rows = [ROW_HEIGHT + 1, ROW_HEIGHT].slice(-(expected ?? 0));
   return (
     <section className={cx(section, unexpected ? below : beside)} data-beside={unexpected ? undefined : ''}>
       <div className={sectionHead}>
         <h2 ref={titleRef} tabIndex={-1} className={cx(sectionTitle, title)}>{t('home.games.title')}</h2>
-        {(missing ? kept?.seeAll : seeAll) ? <SeeAllLink to="/grilles/en-cours" count={all.length} state={!missing ? 'known' : games.loading ? 'waiting' : 'late'} /> : null}
+        {(missing ? (expected ?? 0) > SHOWN : seeAll) ? <SeeAllLink to="/grilles/en-cours" count={all.length} state={!missing ? 'known' : games.loading ? 'waiting' : 'late'} /> : null}
       </div>
       <div className={card}>
         {!missing ? (
-          <ul className={cx(gameList, waited && appears)} ref={listRef}>
+          <ul className={cx(gameList, waited && appears)}>
             {shown.map((game) => (
               <GameRow key={game.id} game={game} now={now} onClaim={games.claim} actions={<GameActions game={game} name={gameName(game)} onLeave={games.leave} />} />
             ))}

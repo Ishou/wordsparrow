@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CustomPuzzles, CustomPuzzleSummary, DailySummary, PuzzleRepository } from '@/application';
 import type { AuthClient } from '@/application/auth';
 import { LobbyClientError, type LobbyClient, type LobbySummary } from '@/application/game';
-import { keptGames, rememberSharedGame, type HomeMemory, type KeptHome } from '@/application/session/HomeMemory';
+import { rememberSharedGame, type HomeMemory, type KeptHome } from '@/application/session/HomeMemory';
 import type { Puzzle } from '@/domain';
 import type { Pseudonym, SessionId } from '@/domain/game';
 import { AuthProvider } from '@/ui/components/auth';
@@ -33,6 +33,7 @@ function memory(kept: KeptHome | null = null): HomeMemory & { kept: KeptHome | n
     kept,
     load: () => self.kept,
     remember: (part: Partial<KeptHome>) => { self.kept = { ...(self.kept ?? { player: null, subscriber: false, dailies: [], customs: [] }), ...part }; },
+    clear: () => { self.kept = null; },
   };
   return self;
 }
@@ -160,20 +161,15 @@ describe('the home while its sources answer one after the other', () => {
     expect(seeAll()).toBe('Voir les 3');
   });
 
-  it('gives games no more room than was kept, and remembers how many to expect and until when', async () => {
-    const kept = memory({ player: 'u-1', subscriber: true, dailies: DAYS.slice(0, 7), customs: [], games: { width: 0, rows: [60], seeAll: false } });
+  it('gives games no more room than was kept, and remembers how many to expect', async () => {
+    const kept = memory({ player: 'u-1', subscriber: true, dailies: DAYS.slice(0, 7), customs: [], games: { count: 1 } });
     const home = open(kept);
     await home.whoami.answer(player);
     const over = { ...game('b'), state: 'COMPLETED' } as LobbySummary;
     await home.games.answer([game('a'), over]);
     expect(within(section('Tes parties')!).getAllByRole('listitem')).toHaveLength(1);
     expect(within(section('Tes parties')!).getByRole('link', { name: 'Voir les 2' })).toBeInTheDocument();
-    expect(kept.kept?.games).toMatchObject({ seeAll: false, until: [null, Date.parse('2027-01-02T10:00:00Z')] });
-    expect(kept.kept?.games?.rows).toHaveLength(2);
-    home.unmount();
-
-    vi.setSystemTime(new Date('2027-01-02T10:00:00Z'));
-    expect(keptGames(kept, Date.now())?.rows).toHaveLength(1);
+    expect(kept.kept?.games).toEqual({ count: 1 });
   });
 
   it('puts games nobody expected under the rest', async () => {
@@ -184,7 +180,7 @@ describe('the home while its sources answer one after the other', () => {
   });
 
   it('says that the games are out of reach where they were expected', async () => {
-    const home = open(memory({ player: 'u-1', subscriber: true, dailies: DAYS.slice(0, 7), customs: [], games: { width: window.innerWidth, rows: [60, 80], seeAll: false } }));
+    const home = open(memory({ player: 'u-1', subscriber: true, dailies: DAYS.slice(0, 7), customs: [], games: { count: 2 } }));
     await home.whoami.answer(player);
     await home.games.fail();
     expect(screen.getByText('Impossible de charger tes parties.')).toBeInTheDocument();
@@ -193,7 +189,7 @@ describe('the home while its sources answer one after the other', () => {
   });
 
   it.each([[null, true, true], [502, true, false], [503, true, false], [504, true, false], [500, false, false], [401, false, false]])('after a failure with status %s, asks again quietly: %s (« Réessayer » focused: %s)', async (status, again, focused) => {
-    const home = open(memory({ player: 'u-1', subscriber: true, dailies: DAYS.slice(0, 7), customs: [], games: { width: window.innerWidth, rows: [60, 80], seeAll: false } }));
+    const home = open(memory({ player: 'u-1', subscriber: true, dailies: DAYS.slice(0, 7), customs: [], games: { count: 2 } }));
     const away = () => Promise.reject(new LobbyClientError({ kind: 'upstream-unavailable', status, problem: null, message: 'away' }));
     home.listMyLobbiesForUser.mockImplementation(away);
     await home.whoami.answer(player);
@@ -219,7 +215,7 @@ describe('the home while its sources answer one after the other', () => {
   });
 
   it('sends the focus to the title of the page when there is no game after all', async () => {
-    const home = open(memory({ player: 'u-1', subscriber: true, dailies: DAYS.slice(0, 7), customs: [], games: { width: window.innerWidth, rows: [60], seeAll: false } }));
+    const home = open(memory({ player: 'u-1', subscriber: true, dailies: DAYS.slice(0, 7), customs: [], games: { count: 1 } }));
     await home.whoami.answer(player);
     await act(() => vi.advanceTimersByTimeAsync(46_000));
     screen.getByRole('button', { name: 'Réessayer' }).focus();
@@ -229,7 +225,7 @@ describe('the home while its sources answer one after the other', () => {
   });
 
   it('gives the placeholder another chance when the player asks again', async () => {
-    const home = open(memory({ player: 'u-1', subscriber: true, dailies: DAYS.slice(0, 7), customs: [], games: { width: window.innerWidth, rows: [60], seeAll: false } }));
+    const home = open(memory({ player: 'u-1', subscriber: true, dailies: DAYS.slice(0, 7), customs: [], games: { count: 1 } }));
     await home.whoami.answer(player);
     await act(() => vi.advanceTimersByTimeAsync(46_000));
     act(() => screen.getByRole('button', { name: 'Réessayer' }).click());

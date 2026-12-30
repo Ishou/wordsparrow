@@ -74,7 +74,7 @@ for (const [device, use] of [['a phone', PHONE], ['a computer', {}]] as const) {
     test('/: games expected since the last visit take the place kept for them', async ({ page }) => {
       await page.addInitScript(() => {
         localStorage.setItem('wordsparrow.signedInAs', 'Mésange');
-        localStorage.setItem('wordsparrow.home', JSON.stringify({ games: { width: 0, rows: [60, 60], seeAll: true } }));
+        localStorage.setItem('wordsparrow.home', JSON.stringify({ games: { count: 2 } }));
       });
       await become(page, PERSONAS.subscriber, 'apresMidi');
       const shifts = await slowAndWatched(page);
