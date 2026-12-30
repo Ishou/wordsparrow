@@ -24,8 +24,11 @@ test('a page comes in when gone on to, and the one before is found as it was lef
   await settled(page);
   expect(await arrivals()).toBe(0);
 
-  await page.getByRole('main').evaluate((main) => main.scrollTo(0, 100));
-  await expect.poll(() => top(page)).toBe(100);
+  // A click scrolls to a link too near the edge: done before, so that the height is the one the page is left at.
+  await page.getByRole('link', { name: 'Confidentialité' }).scrollIntoViewIfNeeded();
+  await settled(page);
+  const left = await top(page);
+  expect(left).toBeGreaterThan(50);
   await page.getByRole('link', { name: 'Confidentialité' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /confidentialité/i })).toBeVisible();
   // Its bar and its words, together.
@@ -34,7 +37,7 @@ test('a page comes in when gone on to, and the one before is found as it was lef
 
   await page.getByRole('link', { name: 'Retour' }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect.poll(() => top(page)).toBe(100);
+  await expect.poll(() => top(page)).toBe(left);
   await page.goForward();
   await expect(page.getByRole('heading', { level: 1, name: /confidentialité/i })).toBeVisible();
   expect(await arrivals()).toBe(2);
