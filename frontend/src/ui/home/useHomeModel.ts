@@ -56,7 +56,7 @@ export interface HomeModel {
 // Only what is the same for every player: a puzzle also carries the hints left to one of them.
 type DailyFacts = Pick<Puzzle, 'id'> & { readonly total: number };
 // The missed days on screen, and the one the main button may offer.
-const KEPT_CATCH_UP = 4;
+const KEPT_CATCH_UP = 5;
 type DailyAnswer = { readonly iso: string; readonly result: DailyFacts | 'unavailable' | 'error' };
 
 const factsOf = ({ id, cells }: Puzzle): DailyFacts => ({ id, total: cells.filter((cell) => cell.kind === 'letter').length });

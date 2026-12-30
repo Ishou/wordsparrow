@@ -52,6 +52,9 @@ export const backdrop = css({
 const away = { transition: 'opacity 400ms', '&[data-scrolled=true]': { opacity: 0 } } as const;
 export const farAway = css({ [MOVES]: { animationName: 'wsFarAway', ...fromAfar }, '@supports not (timeline-scope: --home)': away, _motionReduce: away });
 
+/** On a computer every row of the home shares these four columns; a row that is not full stays on the left. */
+export const fourColumns = css({ lg: { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', columnGap: '16px' } });
+
 // Tablets keep the phone layout in one centred column; computers get the wide one.
 export const column = css({ width: '100%', marginInline: 'auto', paddingInline: '22px', maxWidth: '604px', lg: { maxWidth: '1088px', paddingInline: '24px' } });
 

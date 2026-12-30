@@ -2,6 +2,9 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DailySummary, PuzzleRepository } from '@/application';
 import type { Puzzle } from '@/domain';
+import type { HomeMemory } from '@/application/session/HomeMemory';
+import { signedOutAuthClient } from '@/test/auth';
+import { AuthProvider } from '@/ui/components/auth';
 import { useHomeModel } from '@/ui/home/useHomeModel';
 import { createInMemorySoloEntriesStore } from './fixtures/inMemorySoloEntriesStore';
 import { fakeProgressSync } from './fixtures/fakeProgressSync';
@@ -99,5 +102,19 @@ describe('useHomeModel', () => {
     expect(result.current.todayIso).toBe('2026-09-27');
     expect(repo.fetchDaily).toHaveBeenCalledTimes(2);
     await waitFor(() => expect(result.current.today.status).toBe('none'));
+  });
+
+  it('keeps for the next visit the four missed days shown and the one the main button offers', async () => {
+    const days = Array.from({ length: 20 }, (_, i) => `2026-09-${26 - i}`.replace(/-(\d)$/, '-0$1'));
+    const store = createInMemorySoloEntriesStore();
+    for (const day of days.slice(0, 8)) for (const col of [0, 1]) store.lockCell(day, 0, col);
+    const remember = vi.fn<HomeMemory['remember']>();
+    const repo = repository({ listDailySummaries: async () => ({ items: days.map(summary), hasMore: false }) });
+    renderHook(() => useHomeModel({ puzzleRepository: repo, soloEntriesStore: store, homeMemory: { load: () => null, remember } }), {
+      wrapper: ({ children }) => <AuthProvider authClient={{ ...signedOutAuthClient(), whoami: async () => ({ userId: 'u-1', displayName: 'Mésange', role: 'player', capabilities: ['grilles:all'] }) }} getPseudonym={() => 'Mésange'}>{children}</AuthProvider>,
+    });
+    await waitFor(() => expect(remember).toHaveBeenCalledWith(expect.objectContaining({ dailies: expect.anything() })));
+    const dailies = remember.mock.calls.flatMap(([part]) => (part.dailies ? [part.dailies] : [])).at(-1)!;
+    expect(dailies.map(({ date }) => date).filter((date) => date < days[7]!)).toEqual(days.slice(8, 13));
   });
 });
