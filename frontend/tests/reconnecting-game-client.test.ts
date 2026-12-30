@@ -17,7 +17,7 @@ function makeFakeInnerClient() {
   const connectCalls: Array<{ lobbyId: LobbyId; code?: string }> = [];
   const disconnectCalls = { count: 0 };
   const giveUpCalls: string[] = [];
-  const cellUpdateCalls: Array<{ row: number; column: number; letter: string | null }> = [];
+  const cellUpdateCalls: Array<{ row: number; column: number; letter: string | null; puzzleId?: string }> = [];
   const cellFocusCalls: Array<Parameters<GameClient['cellFocus']>> = [];
   const connectionSubscribers = new Set<(s: ConnectionState) => void>();
   const eventSubscribers = new Set<(e: GameEvent) => void>();
@@ -42,12 +42,12 @@ function makeFakeInnerClient() {
     setGridConfig: () => {},
     setMode: () => {},
     startGame: () => {},
-    cellUpdate: (row, column, letter) => {
+    cellUpdate: (row, column, letter, puzzleId) => {
       // Mirror the bare adapter: sends on a non-open socket throw.
       if (connectionState !== 'connected') {
         throw new Error('WebSocketGameClient: socket is not open');
       }
-      cellUpdateCalls.push({ row, column, letter: letter as unknown as string | null });
+      cellUpdateCalls.push({ row, column, letter: letter as unknown as string | null, puzzleId });
     },
     cellFocus: (...focus) => {
       if (connectionState !== 'connected') {
@@ -468,10 +468,10 @@ describe('ReconnectingGameClient', () => {
     const p = client.connect(connectArgs);
     fake.resolveOpen();
     await p;
-    client.cellUpdate(1, 2, 'A' as never);
+    client.cellUpdate(1, 2, 'A' as never, 'p1');
     client.startGame();
 
-    expect(fake.cellUpdateCalls).toEqual([{ row: 1, column: 2, letter: 'A' }]);
+    expect(fake.cellUpdateCalls).toEqual([{ row: 1, column: 2, letter: 'A', puzzleId: 'p1' }]);
     expect(startGameCalls.count).toBe(1);
   });
 
@@ -562,7 +562,7 @@ describe('ReconnectingGameClient', () => {
       type: 'lobbyState', players: [], ownerSessionId: sessionId, state: 'IN_PROGRESS', mode: 'RACE',
       gridConfig: { width: 5, height: 5 }, code: 'A2B3C4', game: { puzzle: { id: 'current' } } as never,
     });
-    expect(fake.cellUpdateCalls).toEqual([{ row: 0, column: 2, letter: 'B' }]);
+    expect(fake.cellUpdateCalls).toEqual([{ row: 0, column: 2, letter: 'B', puzzleId: 'current' }]);
   });
 
   it('queues a cellUpdate made after reconnect but before the lobbyState replay, instead of racing the flush', async () => {

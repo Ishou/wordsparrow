@@ -28,7 +28,8 @@ function SoundTool({ store }: { readonly store: SoundStore }) {
 
 export interface GameCardProps {
   readonly title: string;
-  readonly progress: number;
+  /** Absent in a race, where the lanes say it. */
+  readonly progress?: number;
   readonly time: ReactNode;
   readonly soundStore?: SoundStore;
   readonly onReport?: () => void;
@@ -44,12 +45,12 @@ export function GameCard({ title, progress, time, soundStore, onReport, zoom, ch
         <h1 className={heading}>{title}</h1>
         <span className={clock}>{time}</span>
       </div>
-      <div className={advance}>
+      {progress === undefined ? null : <div className={advance}>
         <span className={track} role="progressbar" aria-label={t('play.aria.progress')} aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
           <span className={done} style={{ width: `${progress}%` }} />
         </span>
         <span aria-hidden="true">{progress} %</span>
-      </div>
+      </div>}
       {children}
       <div className={tools}>
         {soundStore ? <SoundTool store={soundStore} /> : null}
