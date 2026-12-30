@@ -100,7 +100,10 @@ export function useGames({ lobbyClient, getSession, authClient, homeMemory }: Ga
     );
   }, [lobbyClient, authStatus, navigate, showToast]);
 
-  const leave = useCallback((id: LobbyId) => lobbyClient.leaveLobby(id).then(() => setAsked((n) => n + 1)), [lobbyClient]);
+  const leave = useCallback(
+    (id: LobbyId) => lobbyClient.leaveLobby(id, authStatus === 'authed' ? undefined : getSession().sessionId).then(() => setAsked((n) => n + 1)),
+    [lobbyClient, getSession, authStatus],
+  );
   const retry = useCallback(() => {
     setAnswer(undefined);
     setAsked((n) => n + 1);

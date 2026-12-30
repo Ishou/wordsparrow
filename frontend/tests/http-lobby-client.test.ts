@@ -252,6 +252,43 @@ describe('HttpLobbyClient.leaveLobby', () => {
   });
 });
 
+describe('HttpLobbyClient.leaveLobby, for a guest', () => {
+  const ROUTE = `${BASE_URL}/v1/sessions/:sessionId/lobbies/:lobbyId`;
+
+  it('names the seat by the session and proves it with the secret', async () => {
+    const asked: unknown[] = [];
+    server.use(http.delete(ROUTE, ({ params, request }) => {
+      asked.push(params, request.headers.get('X-Session-Secret'), new URL(request.url).search);
+      return new HttpResponse(null, { status: 204 });
+    }));
+    await expect(makeClient().leaveLobby(lobbyId, sessionId)).resolves.toBeUndefined();
+    expect(asked).toEqual([{ sessionId, lobbyId }, SESSION_SECRET, '']);
+  });
+
+  it('rejects when refused', async () => {
+    const problem = problemBody(403, 'Secret mismatch', 'https://bliss.example/errors/session-secret-mismatch');
+    server.use(http.delete(ROUTE, () => respondProblem(403, problem)));
+    await expectError(makeClient().leaveLobby(lobbyId, sessionId), { kind: 'validation', status: 403, type: problem.type });
+  });
+
+  it('rejects when the network is cut', async () => {
+    server.use(http.delete(ROUTE, () => HttpResponse.error()));
+    await expectError(makeClient().leaveLobby(lobbyId, sessionId), { kind: 'upstream-unavailable', status: null });
+  });
+
+  it.each([
+    ['a guest', ROUTE, () => makeClient().leaveLobby(lobbyId, sessionId)],
+    ['a signed-in player', `${BASE_URL}/v1/lobbies/:lobbyId/membership`, () => makeClient().leaveLobby(lobbyId)],
+  ])('rejects when no answer ever comes, for %s', async (_who, route, leave) => {
+    server.use(http.delete(route, () => new Promise<never>(() => {})));
+    const real = AbortSignal.timeout.bind(AbortSignal);
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => real(30));
+    await expectError(leave(), { kind: 'upstream-unavailable', status: null });
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(10_000);
+    timeout.mockRestore();
+  });
+});
+
 describe('HttpLobbyClient.listMyLobbies', () => {
   const summaryFixture: components['schemas']['LobbySummary'] = {
     id: '7Hk2pQrS',

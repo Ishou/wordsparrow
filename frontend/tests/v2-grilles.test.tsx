@@ -464,7 +464,7 @@ describe('/grilles — à plusieurs', () => {
     expect(await screen.findByText('Impossible de reprendre la partie.')).toBeTruthy();
   });
 
-  it('leaving a game confirms, calls leaveLobby and refetches the list so the row drops (ADR-0098 §6)', async () => {
+  it('a guest leaving a game confirms, calls leaveLobby and refetches the list so the row drops (ADR-0098 §6)', async () => {
     const leaveLobby = vi.fn().mockResolvedValue(undefined);
     const listMyLobbies = vi
       .fn()
@@ -474,14 +474,22 @@ describe('/grilles — à plusieurs', () => {
     renderGrilles({ lobbyClient, initialEntry: '/grilles/multijoueur' });
     await chooseLeave();
     fireEvent.click(await screen.findByRole('button', { name: 'Quitter' }));
-    await waitFor(() => expect(leaveLobby).toHaveBeenCalledWith(LOBBY.id));
+    await waitFor(() => expect(leaveLobby).toHaveBeenCalledWith(LOBBY.id, listMyLobbies.mock.calls[0]![0]));
     await waitFor(() =>
       expect(screen.queryByRole('link', { name: GAME })).toBeNull(),
     );
     expect(listMyLobbies).toHaveBeenCalledTimes(2);
   });
 
-  it('surfaces a toast when leaving a game fails', async () => {
+  it('leaves by the account of a signed-in player, not by the session', async () => {
+    const leaveLobby = vi.fn().mockResolvedValue(undefined);
+    renderGrilles({ lobbyClient: { listMyLobbiesForUser: () => Promise.resolve([LOBBY]), leaveLobby } as unknown as LobbyClient, capabilities: [], initialEntry: '/grilles/multijoueur' });
+    await chooseLeave();
+    fireEvent.click(await screen.findByRole('button', { name: 'Quitter' }));
+    await waitFor(() => expect(leaveLobby).toHaveBeenCalledExactlyOnceWith(LOBBY.id, undefined));
+  });
+
+  it('surfaces a toast when leaving a game fails, and keeps the game in the list', async () => {
     const leaveLobby = vi.fn().mockRejectedValue(new Error('boom'));
     const lobbyClient = {
       listMyLobbies: () => Promise.resolve([LOBBY]),
@@ -491,6 +499,8 @@ describe('/grilles — à plusieurs', () => {
     await chooseLeave();
     fireEvent.click(await screen.findByRole('button', { name: 'Quitter' }));
     expect(await screen.findByText('Impossible de quitter la partie. Réessaie.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(await screen.findByRole('link', { name: GAME })).toBeTruthy();
   });
 
   it('a guest (anon) tapping an ownerless row is prompted to sign in and never claims (ADR-0083)', async () => {
