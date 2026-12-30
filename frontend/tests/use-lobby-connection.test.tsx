@@ -427,6 +427,18 @@ describe('useLobbyConnection error + connection seams', () => {
     expect(result.current.view.lobby.ownerless).toBe(false);
   });
 
+  it.each([
+    ['in the waiting room', baseLobby, 1],
+    ['in the grid, which says it itself', { ...baseLobby, state: 'IN_PROGRESS', game: { startedAt: '2026-05-02T15:31:00Z', completedAt: null, puzzle: { id: 'p1', cells: [] }, entries: [], lockedPositions: [] } } as unknown as Lobby, 0],
+  ])('tells once that the host left during the cut: %s', async (_where, initialLobby, times) => {
+    const gameClient = makeFakeGameClient();
+    const announce = vi.fn();
+    const read = { ...initialLobby, ownerless: true };
+    renderHook(() => useLobbyConnection(makeArgs(gameClient, { initialLobby, announce, readLobby: () => Promise.resolve(read) })));
+    for (const state of ['reconnecting', 'connected', 'reconnecting', 'connected'] as const) await act(async () => gameClient.dispatchConnectionState(state));
+    expect(announce.mock.calls.filter(([text]) => text === 'Cette partie n’a plus d’hôte')).toHaveLength(times);
+  });
+
   it('sets pseudonymError on invalid-pseudonym and clears it via clearPseudonymError', () => {
     const gameClient = makeFakeGameClient();
     const { result } = renderHook(() => useLobbyConnection(makeArgs(gameClient)));

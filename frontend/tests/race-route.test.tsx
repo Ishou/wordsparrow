@@ -384,6 +384,11 @@ describe('a finished game whose host has left for good', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   });
 
+  it('never counts down from more than the ten seconds of the server, even on a late clock', async () => {
+    await openLobby({ ...together, game: { ...together.game, completedAt: inMs(60_000) } });
+    expect(screen.getByText(/dans (10|9) s/)).toBeInTheDocument();
+  });
+
   it('no longer counts down for a shared game once it has been without a host', async () => {
     const { send } = await openLobby({ ...together, ownerSessionId: 'lea' });
     expect(screen.getByText(/dans \d+ s/)).toBeInTheDocument();
