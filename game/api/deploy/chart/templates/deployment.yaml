@@ -29,10 +29,7 @@ spec:
     spec:
       serviceAccountName: {{ include "bliss-game-api.serviceAccountName" . }}
       securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
-      # Give in-flight WebSocket handshakes time to drain before SIGKILL.
-      # Ktor's graceful shutdown closes WS sessions with a 1001 "Going
-      # Away" frame; 30 s covers a slow client RTT + the application's
-      # final write of any pending lobby state.
+      # The server closes its sockets with 1012 and is gone in a few seconds.
       terminationGracePeriodSeconds: 30
       {{- if .Values.database.enabled }}
       # Block the api container until the CNPG `-rw` Service accepts

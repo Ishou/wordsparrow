@@ -3,6 +3,7 @@ package com.bliss.game.api.routes
 import assertk.assertThat
 import assertk.assertions.contains
 import assertk.assertions.doesNotContain
+import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isNotEqualTo
@@ -61,6 +62,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.server.application.install
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.testApplication
+import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
 import io.ktor.websocket.send
@@ -1364,6 +1366,61 @@ class LobbyWebSocketRouteTest {
             }
         }
     }
+
+    // ---------- a server being replaced ----------
+
+    @Test
+    fun `a server being replaced closes with 1012, loses no player and lets nobody in`() =
+        runWithPresence { harness, _, broadcaster, _ ->
+            val lobbyId = harness.seedLobby()
+            harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
+                sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
+                drainUntil("lobbyState")
+                drainUntil("lobbyState")
+                harness.sessionManager.leave()
+                for (frame in incoming) Unit
+                assertThat(closeReason.await()?.code).isEqualTo(CloseReason.Codes.SERVICE_RESTART.code)
+            }
+            assertThat(harness.sessionManager.connectedCount(lobbyId)).isEqualTo(0)
+            assertThat(broadcaster.eventsOfType<LobbyEvent.ConnectionLost>()).isEmpty()
+            assertThat(runCatching { harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {} }.isFailure).isEqualTo(true)
+        }
+
+    @Test
+    fun `the letter being written when the server leaves is stored and its word judged`() =
+        runWith(puzzle = SamplePuzzles.solvable(), wordIsRight = { Thread.sleep(300).let { true } }) { harness ->
+            val lobbyId = harness.seedLobby()
+            harness.startGame(lobbyId)
+            harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
+                sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
+                sendText("""{"type":"cellUpdate","row":0,"column":3,"letter":"P"}""")
+                drainUntil("cellUpdated")
+                sendText("""{"type":"cellUpdate","row":0,"column":4,"letter":"A"}""")
+                delay(100)
+                harness.sessionManager.leave()
+            }
+            assertThat(harness.repo.findById(lobbyId)!!.state).isEqualTo(LobbyLifecycleState.COMPLETED)
+        }
+
+    @Test
+    fun `a grace that ends while the server leaves takes no seat`() =
+        runWith(reconnectGrace = 300.milliseconds) { harness ->
+            val lobbyId = harness.seedLobby()
+            harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
+                sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
+                drainUntil("lobbyState")
+                drainUntil("lobbyState")
+            }
+            withTimeout(5_000) { while (harness.sessionManager.connectedCount(lobbyId) > 0) delay(5) }
+            harness.sessionManager.leave()
+            delay(600)
+            assertThat(
+                harness.repo
+                    .findById(lobbyId)
+                    ?.players
+                    ?.size,
+            ).isEqualTo(1)
+        }
 
     // ---------- words left unchecked ----------
 
