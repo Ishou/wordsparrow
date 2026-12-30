@@ -153,6 +153,21 @@ class LobbyRooms(
             inTurn(lobbyId) { step().also { if (it is UseCaseOutcome.Success) sessions.publish(lobbyId, it.result.events) } }
         }
 
+    /** The turn of a removal: its connections go first, then the others hear of the departure, and of the new code. */
+    suspend fun removalTurn(
+        lobbyId: LobbyId,
+        step: suspend () -> UseCaseOutcome<Lobby>,
+    ): UseCaseOutcome<Lobby> =
+        inTurn(lobbyId) { room ->
+            step().also { outcome ->
+                if (outcome !is UseCaseOutcome.Success) return@also
+                val frameFor = snapshotFor(lobbyId, room)
+                sessions.publish(lobbyId, outcome.result.events)
+                frameFor?.let { sessions.sendEach(lobbyId, it) }
+                tell(lobbyId, room, RaceEvent.DEPARTURE)
+            }
+        }
+
     /** Tells everybody [events] already stored, before or after a snapshot but never while one is being read. */
     suspend fun announce(
         lobbyId: LobbyId,

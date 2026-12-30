@@ -454,6 +454,22 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
             }
             memberSessionId
         }
+        is ClientToServerFrame.RemovePlayer -> {
+            val sid =
+                effectiveId ?: run {
+                    sendNotJoined()
+                    return memberSessionId
+                }
+            val removed =
+                try {
+                    PlayerId(parsed.playerId)
+                } catch (_: IllegalArgumentException) {
+                    sendError("Joueur inconnu", "playerId doit être un UUID.")
+                    return memberSessionId
+                }
+            sendRefusal(races.remove(lobbyId, SessionId(sid), verifiedUserId, removed))
+            memberSessionId
+        }
         is ClientToServerFrame.Rematch -> {
             val sid =
                 effectiveId ?: run {
@@ -604,7 +620,7 @@ private suspend inline fun DefaultWebSocketServerSession.parsePuzzleId(
         refused()
     }
 
-/** In a race whoever must hear of a success has already been told. */
+/** Whoever must hear of a success has already been told. */
 private suspend fun DefaultWebSocketServerSession.sendRefusal(outcome: UseCaseOutcome<*>) {
     if (outcome is UseCaseOutcome.Failure) send(encode(outcome.error.toErrorFrame()))
 }

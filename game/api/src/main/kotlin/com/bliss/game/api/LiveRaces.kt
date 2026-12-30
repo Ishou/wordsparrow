@@ -8,11 +8,13 @@ import com.bliss.game.application.ports.RaceRepository
 import com.bliss.game.application.ports.WordValidator
 import com.bliss.game.application.usecases.EnterRaceUseCase
 import com.bliss.game.application.usecases.GiveUpRaceUseCase
+import com.bliss.game.application.usecases.RemovePlayerUseCase
 import com.bliss.game.application.usecases.SetModeUseCase
 import com.bliss.game.application.usecases.StartRaceUseCase
 import com.bliss.game.application.usecases.UseCaseOutcome
 import com.bliss.game.application.usecases.WriteRaceLetterUseCase
 import com.bliss.game.domain.Letter
+import com.bliss.game.domain.Lobby
 import com.bliss.game.domain.LobbyId
 import com.bliss.game.domain.PlayerId
 import com.bliss.game.domain.Position
@@ -50,6 +52,8 @@ class LiveRaces(
     private val enterRace = EnterRaceUseCase(races)
     private val writeLetter = WriteRaceLetterUseCase(races, clock, words, analytics)
     private val giveUpRace = GiveUpRaceUseCase(races, clock)
+
+    private val removePlayer = RemovePlayerUseCase(lobbies, races, clock)
 
     val setMode = SetModeUseCase(lobbies, clock)
     val rooms = LobbyRooms(lobbies, races, sessions, startRace, clock, scope)
@@ -98,6 +102,14 @@ class LiveRaces(
     ): UseCaseOutcome<Race> =
         giveUpRace(racer.lobbyId, racer.playerId, racer.proved, puzzleId)
             .also { if (it is UseCaseOutcome.Success) rooms.changed(racer.lobbyId, RaceEvent.GIVE_UP) }
+
+    /** The host removes [removed], in a race or not. */
+    suspend fun remove(
+        lobbyId: LobbyId,
+        sessionId: SessionId,
+        userId: UserId?,
+        removed: PlayerId,
+    ): UseCaseOutcome<Lobby> = rooms.removalTurn(lobbyId) { removePlayer(lobbyId, sessionId, userId, removed) }
 
     private fun recheck(
         racer: Racer,
