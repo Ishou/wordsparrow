@@ -13,8 +13,6 @@ const card = cx(plainCard, css({ padding: '20px 18px 18px' }));
 const hint = css({ margin: 0, fontSize: '16px', lineHeight: '24px' });
 const alert = css({ margin: '0 0 14px' });
 const paste = css({ marginTop: '12px' });
-// An incomplete code keeps a label one can read; doubled to win over the shared disabled style.
-const notYet = css({ bg: 'color-mix(in srgb, token(colors.ws.textMuted) 14%, token(colors.ws.surfaceSoft))', color: 'ws.textMuted', '&&:disabled': { opacity: 1 } });
 const footnote = css({ margin: '16px 3px 0', fontSize: '15px', fontWeight: 'bold', lineHeight: '21px' });
 const srOnly = css({ srOnly: true });
 
@@ -80,7 +78,7 @@ export function JoinScreen() {
           inputRef={inputRef}
         />
         {error != null ? <p id={ERROR_ID} className={cx(errorText, alert)} role="alert">{t(error)}</p> : null}
-        <button type="submit" className={cx(button, ready ? primary : notYet)} disabled={!ready}>
+        <button type="submit" className={cx(button, primary)} disabled={!ready}>
           {t('join.submit')}
         </button>
         {canPaste ? (

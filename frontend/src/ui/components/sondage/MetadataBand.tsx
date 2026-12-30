@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { css, cx } from 'styled-system/css';
+import { notReady, wordsNotReady } from '@/design-system/notReady';
 import type { SurveyCategorie, SurveyItem, SurveyPos } from '@/application/survey';
 import { CATEGORIE_OPTIONS, POS_OPTIONS, categorieLabel, posLabel } from './labels';
 import { InlineEditableRow } from './InlineEditableRow';
@@ -122,7 +123,7 @@ const difficultyValStyles = cx(valStyles, css({ alignSelf: 'center' }));
 
 const actionsRowStyles = css({ display: 'flex', alignItems: 'center', gap: 'sm', marginBlockStart: '2px' });
 
-const primaryButtonStyles = css({
+const primaryButtonStyles = cx(css({
   display: 'inline-flex',
   alignItems: 'center',
   gap: 'sm',
@@ -138,9 +139,8 @@ const primaryButtonStyles = css({
   cursor: 'pointer',
   transition: 'background-color 120ms ease-out, opacity 120ms ease-out',
   _hover: { bg: 'primary.400' },
-  _disabled: { opacity: 0.55, cursor: 'default' },
   _focusVisible: { outline: '2px solid token(colors.focusRing)', outlineOffset: '2px' },
-});
+}), notReady);
 
 const kbdStyles = css({
   fontFamily: 'mono',
@@ -153,7 +153,7 @@ const kbdStyles = css({
   color: 'inherit',
 });
 
-const resetButtonStyles = css({
+const resetButtonStyles = cx(css({
   marginInlineStart: 'auto',
   display: 'inline-flex',
   alignItems: 'center',
@@ -169,9 +169,8 @@ const resetButtonStyles = css({
   border: 'none',
   cursor: 'pointer',
   _hover: { color: 'error' },
-  _disabled: { opacity: 0.4, cursor: 'default', _hover: { color: 'fgMuted' } },
   _focusVisible: { outline: '2px solid token(colors.focusRing)', outlineOffset: '2px', borderRadius: 'sm' },
-});
+}), wordsNotReady);
 
 const chipRowStyles = css({ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px', margin: 0 });
 
@@ -212,7 +211,7 @@ const addedChipStyles = css({
   _focusVisible: { outline: '2px solid token(colors.focusRing)', outlineOffset: '2px' },
 });
 
-const optionChipStyles = css({
+const optionChipStyles = cx(css({
   display: 'inline-flex',
   alignItems: 'center',
   paddingInline: '8px',
@@ -225,9 +224,8 @@ const optionChipStyles = css({
   border: '1px solid token(colors.border)',
   cursor: 'pointer',
   _hover: { borderColor: 'accent', color: 'accent' },
-  _disabled: { opacity: 0.5, cursor: 'not-allowed' },
   _focusVisible: { outline: '2px solid token(colors.focusRing)', outlineOffset: '2px' },
-});
+}), wordsNotReady);
 
 const expanderStyles = css({
   alignSelf: 'flex-start',
@@ -253,7 +251,7 @@ const categoriesEditorStyles = css({
 });
 
 // Nature is a native single-select so one click opens the option list (no two-click trigger indirection).
-const posSelectStyles = css({
+const posSelectStyles = cx(css({
   appearance: 'none',
   fontFamily: 'body',
   fontSize: 'sm',
@@ -273,8 +271,7 @@ const posSelectStyles = css({
   backgroundSize: '5px 5px, 5px 5px',
   backgroundRepeat: 'no-repeat',
   _focusVisible: { outline: '2px solid token(colors.focusRing)', outlineOffset: '2px' },
-  _disabled: { opacity: 0.5, cursor: 'not-allowed' },
-});
+}), wordsNotReady);
 
 const tagListStyles = css({ display: 'inline-flex', flexWrap: 'wrap', gap: '4px', alignItems: 'baseline' });
 

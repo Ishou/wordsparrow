@@ -63,7 +63,7 @@ function Order({ cadence, pending, error, onPay, onClose }: Omit<OrderSheetProps
       </div>
       {error ? <p className={errorText} role="alert">{error}</p> : null}
       <button type="button" className={cx(button, primary)} onClick={onPay} disabled={!terms || !waiver || pending} aria-busy={pending || undefined}>{t('v2.abonnement.cta.confirm')}</button>
-      <button type="button" className={cx(button, quiet)} onClick={onClose} disabled={pending}>{t('v2.abonnement.confirm.modify')}</button>
+      <button type="button" className={cx(button, quiet)} onClick={onClose} disabled={pending} aria-busy={pending || undefined}>{t('v2.abonnement.confirm.modify')}</button>
     </>
   );
 }

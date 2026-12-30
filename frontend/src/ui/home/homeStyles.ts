@@ -1,4 +1,5 @@
 import { css, cx } from 'styled-system/css';
+import { notReady } from '@/design-system/notReady';
 import { touchRoom } from '@/design-system/touchRoom';
 
 // One list for every class that needs a transition: two of them on the same element would race.
@@ -10,7 +11,7 @@ export const veil = cx(touchRoom, css({
   // On the veil, not on the element: some veils go past the words, and the ring would cross them.
   _focusVisible: { outlineStyle: 'none', _after: { outline: '3px solid token(colors.ws.focus)', outlineOffset: '2px' } },
   // Only a real pointer hovers; after a tap, a phone would keep the veil on.
-  '@media (hover: hover) and (pointer: fine)': { '&:hover:not(:disabled)::after': { bg: 'color-mix(in srgb, var(--veil, var(--colors-ws-jade-ink)) 8%, transparent)' } },
+  '@media (hover: hover) and (pointer: fine)': { '&:hover:not(:disabled:not([aria-busy=true]))::after': { bg: 'color-mix(in srgb, var(--veil, var(--colors-ws-jade-ink)) 8%, transparent)' } },
   // At once: a short tap would be over before a veil that fades in.
   '&:active:not(:disabled)::after': { bg: 'color-mix(in srgb, var(--veil, var(--colors-ws-jade-ink)) 20%, transparent)', transitionDuration: '0s' },
 }));
@@ -30,7 +31,7 @@ export const lineVeil = css({ '--veil-inset': '2px -10px', '--veil-radius': '14p
 /** For cards, tiles and other shapes with rounded corners under left-aligned words: with the same edge they would look set back. */
 export const cardPastWords = css({ marginInline: '-3px' });
 /** For a card on the page: its shadow deepens too. */
-export const raised = cx(sinks, css({ '--veil': 'token(colors.ws.action)', '@media (hover: hover) and (pointer: fine)': { '&:hover:not(:disabled)': { boxShadow: '0 12px 28px -10px rgba(33, 75, 64, 0.42)' } } }));
+export const raised = cx(sinks, css({ '--veil': 'token(colors.ws.action)', '@media (hover: hover) and (pointer: fine)': { '&:hover:not(:disabled:not([aria-busy=true]))': { boxShadow: '0 12px 28px -10px rgba(33, 75, 64, 0.42)' } } }));
 
 // Three distances: the content scrolls, the sky follows from afar, the sun and stars hardly move. Without scroll timelines both stay still.
 const MOVES = '@supports (timeline-scope: --home)';
@@ -63,8 +64,7 @@ export const skyAction = cx(veil, sinks, css({
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: '54px', marginLeft: { base: '-4px', lg: '-7px' }, paddingInline: '28px', border: 0, borderRadius: '18px',
   bg: 'ws.skyAction', color: 'ws.onSkyAction', fontFamily: 'wsUi', fontSize: '18px', fontWeight: 'black', textDecoration: 'none', cursor: 'pointer',
   boxShadow: '0 10px 20px -8px color-mix(in srgb, token(colors.ws.action) 60%, transparent)', _soir: { '--veil': 'token(colors.ws.onSkyAction)', boxShadow: '0 10px 20px -8px rgba(40,25,60,0.55)' }, _dark: { '--veil': 'token(colors.ws.onSkyAction)', boxShadow: '0 10px 20px -8px rgba(0,0,0,0.55)' },
-  _disabled: { opacity: 0.75, cursor: 'default' },
-}));
+}), notReady);
 
 export const sectionHead = css({ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: '44px', marginInline: '3px' });
 export const sectionTitle = css({ margin: '0 0 0 -0.02em', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', color: 'ws.skyText', lg: { fontSize: '17px' } });

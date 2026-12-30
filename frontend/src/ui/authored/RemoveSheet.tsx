@@ -12,7 +12,7 @@ export function RemoveSheet({ open, busy, failure, onClose, onConfirm }: { reado
     <Sheet open={open} onClose={() => { if (!busy) onClose(); }} role="alertdialog" title={t('authored.remove.title')} description={t('authored.remove.text')}>
       {failure}
       <div className={row}>
-        <button type="button" className={cx(button, quiet)} onClick={() => { if (!busy) onClose(); }} aria-disabled={busy || undefined}>{t('common.cancel')}</button>
+        <button type="button" className={cx(button, quiet)} onClick={() => { if (!busy) onClose(); }} aria-disabled={busy || undefined} aria-busy={busy || undefined}>{t('common.cancel')}</button>
         <button type="button" className={cx(button, danger)} onClick={() => { if (!busy) onConfirm(); }} aria-disabled={busy || undefined} aria-busy={busy || undefined}>{t('authored.remove.confirm')}</button>
       </div>
     </Sheet>

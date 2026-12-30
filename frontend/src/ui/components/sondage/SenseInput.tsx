@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { css, cx } from 'styled-system/css';
+import { wordsNotReady } from '@/design-system/notReady';
 import { normalizeForMatch } from '@/application/survey';
 import { t } from '@/ui/i18n';
 import { WRITING_FIELD } from '@/ui/lib/plainField';
@@ -27,7 +28,7 @@ const comboStyles = css({
   _focusWithin: { borderColor: 'accent' },
 });
 
-const inputStyles = css({
+const inputStyles = cx(css({
   flex: '1 1 auto',
   minWidth: 0,
   border: 'none',
@@ -37,8 +38,7 @@ const inputStyles = css({
   fontFamily: 'body',
   fontSize: 'body',
   padding: 'sm',
-  _disabled: { opacity: 0.5, cursor: 'not-allowed' },
-});
+}), wordsNotReady);
 
 const listboxStyles = css({
   position: 'absolute',

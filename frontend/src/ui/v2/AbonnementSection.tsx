@@ -199,6 +199,7 @@ function AbonnementPanel({ client, bare }: AbonnementSectionProps) {
                   type="button"
                   className={cx(button, primary)}
                   disabled={reactivating}
+                  aria-busy={reactivating || undefined}
                   onClick={() => void reactivate()}
                 >
                   {reactivating ? t('v2.abonnement.reactivate.pending') : t('v2.abonnement.reactivate.cta')}
@@ -229,7 +230,7 @@ function AbonnementPanel({ client, bare }: AbonnementSectionProps) {
 
       <Sheet open={confirming} onClose={() => setConfirming(false)} title={t('v2.abonnement.cancelDialog.title')} description={subscription?.periodEnd ? t('v2.abonnement.cancelDialog.bodyUntil', { date: periodDateFr(subscription.periodEnd) }) : t('v2.abonnement.cancelDialog.body')}>
         {cancelError !== null ? <p className={errorText} role="alert">{cancelError}</p> : null}
-        <button type="button" className={cx(button, primary)} disabled={canceling} onClick={() => void confirmCancel()}>
+        <button type="button" className={cx(button, primary)} disabled={canceling} aria-busy={canceling || undefined} onClick={() => void confirmCancel()}>
           {canceling ? t('v2.abonnement.cancelDialog.confirming') : t('v2.abonnement.cancelDialog.confirm')}
         </button>
         <button type="button" className={cx(button, quiet)} onClick={() => setConfirming(false)}>{t('v2.abonnement.cancelDialog.keep')}</button>

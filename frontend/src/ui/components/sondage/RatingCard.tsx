@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { css, cx } from 'styled-system/css';
+import { wordsNotReady } from '@/design-system/notReady';
 import type { LikertScore, SurveyCategorie, SurveyClient, SurveyItem, SurveyPos } from '@/application/survey';
 import { POS_OPTIONS, posLabel } from './labels';
 import { MetadataBand } from './MetadataBand';
@@ -122,7 +123,7 @@ const verdictRowStyles = css({
   gap: 'sm',
 });
 
-const verdictButtonBase = css({
+const verdictButtonBase = cx(css({
   minHeight: '64px',
   display: 'inline-flex',
   flexDirection: 'column',
@@ -141,8 +142,7 @@ const verdictButtonBase = css({
     outline: '2px solid token(colors.focusRing)',
     outlineOffset: '2px',
   },
-  _disabled: { opacity: 0.5, cursor: 'not-allowed' },
-});
+}), wordsNotReady);
 
 const verdictBadStyles = css({
   bg: 'errorBg',

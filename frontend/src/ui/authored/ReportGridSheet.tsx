@@ -49,8 +49,8 @@ export function ReportGridSheet({ puzzleId, authoredPuzzles, open, onClose }: { 
       </fieldset>
       {state === 'failed' ? <p className={errorText} role="alert">{t('signalement.error')}</p> : null}
       <div className={actions}>
-        <button type="button" className={cx(button, quiet)} onClick={close} disabled={state === 'busy'}>{t('common.cancel')}</button>
-        <button type="button" className={cx(button, primary)} onClick={send} disabled={!reason || state === 'busy'}>{t('signalement.submit')}</button>
+        <button type="button" className={cx(button, quiet)} onClick={close} disabled={state === 'busy'} aria-busy={state === 'busy' || undefined}>{t('common.cancel')}</button>
+        <button type="button" className={cx(button, primary)} onClick={send} disabled={!reason || state === 'busy'} aria-busy={state === 'busy' || undefined}>{t('signalement.submit')}</button>
       </div>
     </Sheet>
   );

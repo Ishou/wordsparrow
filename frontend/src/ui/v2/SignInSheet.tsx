@@ -12,7 +12,7 @@ const emailAuthEnabled = import.meta.env.VITE_FEATURE_EMAIL_AUTH === 'true';
 
 const note = css({ margin: 0, fontSize: '14px', fontWeight: 'semibold', lineHeight: '20px', color: 'ws.textMuted' });
 const noteLink = css({ fontWeight: 'black', color: 'ws.text', textDecoration: 'underline', textUnderlineOffset: '3px' });
-const busy = css({ pointerEvents: 'none', opacity: 0.85 });
+const busy = css({ pointerEvents: 'none' });
 const spin = css({ animation: 'wsSpin 0.7s linear infinite' });
 
 export interface SignInSheetProps {
@@ -40,7 +40,7 @@ export function SignInSheet({ open, authClient, onClose, title, description, bac
   return (
     <Sheet open={open} onClose={onClose} title={title} description={description} backdropTestId={backdropTestId} finalFocusEl={finalFocusEl}>
       {/* Anchor required: the browser must follow the 302 chain to accept the callback Set-Cookie. */}
-      <a href={href} aria-disabled={disabled ? true : undefined} aria-busy={redirecting || undefined} className={cx(button, deep, redirecting && busy)} onClick={() => { if (href !== '#') setRedirecting(true); }}>
+      <a href={href} aria-disabled={disabled ? true : undefined} aria-busy={redirecting || !returnTo || undefined} className={cx(button, deep, redirecting && busy)} onClick={() => { if (href !== '#') setRedirecting(true); }}>
         {redirecting ? <CircleNotch size={21} weight="bold" aria-hidden="true" className={spin} /> : <GoogleLogo size={21} weight="bold" aria-hidden="true" />}
         {redirecting ? t('v2.signin.connecting') : t('v2.signin.google')}
       </a>

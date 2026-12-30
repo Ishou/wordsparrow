@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { css, cx } from 'styled-system/css';
+import { wordsNotReady } from '@/design-system/notReady';
 import { useToast } from '@/ui/components/primitives';
 import { focusable, sinks } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
@@ -7,7 +8,7 @@ import { rowPastWords } from '@/ui/page/pageStyles';
 import { Sheet } from '@/ui/page/Sheet';
 
 const buttons = cx(rowPastWords, css({ display: 'flex', gap: '10px' }));
-const button = css({ flex: 1, minHeight: '54px', border: 0, borderRadius: '18px', fontFamily: 'wsUi', fontSize: '17px', fontWeight: 'black', cursor: 'pointer', _disabled: { cursor: 'progress', opacity: 0.8 } });
+const button = cx(css({ flex: 1, minHeight: '54px', border: 0, borderRadius: '18px', fontFamily: 'wsUi', fontSize: '17px', fontWeight: 'black', cursor: 'pointer' }), wordsNotReady);
 const cancel = css({ bg: 'ws.surfaceSoft', color: 'ws.text', '--veil': 'token(colors.ws.action)' });
 const confirm = css({ bg: 'ws.action', color: 'ws.onAction' });
 
@@ -50,7 +51,7 @@ export function LeaveSheet({ open, alone, opener, onClose, onConfirm }: {
       description={t(alone ? 'lobby.leave.confirm.deleteBody' : 'lobby.leave.confirm.leaveBody')}
     >
       <div className={buttons}>
-        <button type="button" className={cx(button, cancel, focusable, sinks)} onClick={() => { if (!pending) onClose(); }} aria-disabled={pending || undefined}>{t('lobby.leave.confirm.cancel')}</button>
+        <button type="button" className={cx(button, cancel, focusable, sinks)} onClick={() => { if (!pending) onClose(); }} aria-disabled={pending || undefined} aria-busy={pending || undefined}>{t('lobby.leave.confirm.cancel')}</button>
         <button type="button" className={cx(button, confirm, focusable, sinks)} onClick={leave} aria-disabled={pending || undefined} aria-busy={pending || undefined}>
           {pending ? t('lobby.leave.processing') : t(alone ? 'lobby.leave.confirm.delete' : 'lobby.leave.confirm.leave')}
         </button>

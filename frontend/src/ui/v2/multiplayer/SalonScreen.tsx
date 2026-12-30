@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowsClockwise, Copy, Eye, EyeSlash, PencilSimple, ShareNetwork } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
+import { wordsNotReady } from '@/design-system/notReady';
 import type { ConnectionState } from '@/application/game';
 import { hostOf } from '@/ui/components/lobby/lobbyView';
 import { MAX_PLAYERS, MAX_PSEUDONYM_LENGTH, seatOf, type Lobby, type LobbyMode, type PlayerId, type Pseudonym } from '@/domain/game';
@@ -46,7 +47,7 @@ const COPY_FEEDBACK_MS = 2000;
 const page = css({ display: 'flex', flexDirection: 'column', gap: '20px' });
 const card = cx(plainCard, css({ padding: '18px' }));
 const cardHead = css({ '--under': '0px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: '44px', margin: '-8px 0 0', '& > h2': { margin: 0, fontSize: '15px', fontWeight: 'black' } });
-const headAction = css({ display: 'inline-flex', alignItems: 'center', gap: '7px', minHeight: '44px', padding: 0, border: 0, borderRadius: '10px', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', cursor: 'pointer', _disabled: { opacity: 0.55, cursor: 'not-allowed' } });
+const headAction = cx(css({ display: 'inline-flex', alignItems: 'center', gap: '7px', minHeight: '44px', padding: 0, border: 0, borderRadius: '10px', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', cursor: 'pointer' }), wordsNotReady);
 const codeRow = css({ '--under': '0px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', margin: '0 -4px 14px 0' });
 const code = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '36px', fontWeight: 'semibold', lineHeight: '44px', letterSpacing: '0.12em' });
 const iconButton = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '44px', height: '44px', flex: 'none', padding: 0, border: 0, borderRadius: '50%', bg: 'ws.surfaceSoft', color: 'ws.text', cursor: 'pointer' });

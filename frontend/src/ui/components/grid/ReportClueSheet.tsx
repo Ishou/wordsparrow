@@ -118,8 +118,8 @@ export function ReportClueSheet({ surveyClient, surface, clueText, puzzleId, ope
       </p>
       {failure ? <p className={errorText} role="alert">{failure}</p> : null}
       <div className={actions}>
-        <button type="button" className={cx(button, quiet)} onClick={close} disabled={submitting}>{t('signalement.cancel')}</button>
-        <button type="button" className={cx(button, primary)} onClick={() => { void submit(); }} disabled={!reason || submitting}>{t('signalement.submit')}</button>
+        <button type="button" className={cx(button, quiet)} onClick={close} disabled={submitting} aria-busy={submitting || undefined}>{t('signalement.cancel')}</button>
+        <button type="button" className={cx(button, primary)} onClick={() => { void submit(); }} disabled={!reason || submitting} aria-busy={submitting || undefined}>{t('signalement.submit')}</button>
       </div>
     </Sheet>
   );

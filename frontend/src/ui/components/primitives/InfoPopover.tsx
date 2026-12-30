@@ -82,6 +82,7 @@ export function InfoPopover({
   const trigger = cloneElement(children as ReactElement<Record<string, unknown>>, {
     onClick: handleClick,
     'aria-disabled': disabled || undefined,
+    'aria-busy': busy || undefined,
     'aria-describedby': disabled ? descId : touchDescribedBy,
     ...(touch
       ? { ...longPress.handlers, style: { ...childStyle, ...noSelectStyle } }
