@@ -7,6 +7,8 @@ export const cellFace = {
   active: css({ bg: 'ws.action', color: 'ws.onAction', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'Highlight', color: 'HighlightText' } }),
   solved: css({ bg: 'ws.cellSolved', color: 'ws.text', '--edge': 'token(colors.ws.cellSolvedEdge)' }),
   wrong: css({ bg: 'ws.cellWrong', color: 'ws.cellWrongInk', '--edge': 'token(colors.ws.cellWrongEdge)' }),
+  // ADR-0135: a letter of the solution, which the player did not find.
+  given: css({ bg: 'ws.markerSoft', color: 'ws.onMarkerSoft', '--edge': { base: 'token(colors.ws.marker)', _strongContrast: 'token(colors.ws.onMarkerSoft)' } }),
   // ADR-0129 §7: a letter found in a shared game wears its finder's seat colour, the same in every ambience.
   seat: css({ bg: 'var(--player-color)', color: 'ws.onSeat', '--edge': { base: 'rgba(33,75,64,0.28)', _strongContrast: 'token(colors.ws.onSeat)' } }),
 };

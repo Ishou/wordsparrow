@@ -75,6 +75,7 @@ const letterInput = css({
 const letterInputIdle = css({ color: 'ws.text' });
 const letterInputOnActive = css({ color: 'ws.onAction', '@media (forced-colors: active)': { forcedColorAdjust: 'none', color: 'HighlightText' } });
 const letterInputOnSeat = css({ color: 'ws.onSeat' });
+const letterInputGiven = css({ color: 'ws.onMarkerSoft' });
 const letterInputWrong = css({ color: 'ws.cellWrongInk' });
 // The end of its animation, in useBoardMotion.
 const leaning = css({ transform: 'rotate(-9deg) translateY(1px)' });
@@ -104,6 +105,8 @@ const LetterSlot = memo(function LetterSlot({
   registerCellRef,
   on,
   wrong,
+  given,
+  readOnly,
   seat,
   arrows,
 }: {
@@ -127,19 +130,24 @@ const LetterSlot = memo(function LetterSlot({
   readonly on: CellEvents;
   // « Vérifier » found this letter wrong, and it has not been written again.
   readonly wrong: boolean;
+  // A letter of the solution, which the player did not find.
+  readonly given: boolean;
+  readonly readOnly: boolean;
   readonly arrows?: readonly AnswerDirection[];
 }) {
-  const state: CellState = validated
-    ? 'solved'
-    : focused
-      ? 'active'
-      : currentWord
-        ? 'activeWord'
-        : wrong
-          ? 'wrong'
-          : written
-            ? 'filled'
-            : 'empty';
+  const state: CellState = given
+    ? 'given'
+    : validated
+      ? 'solved'
+      : focused
+        ? 'active'
+        : currentWord
+          ? 'activeWord'
+          : wrong
+            ? 'wrong'
+            : written
+              ? 'filled'
+              : 'empty';
   const tinted = validated && seat !== undefined;
   return (
     // mousedown-preventDefault keeps pan-start on a cell from stealing focus.
@@ -156,13 +164,13 @@ const LetterSlot = memo(function LetterSlot({
       <input
         ref={registerCellRef}
         {...GRID_INPUT_GUARDS}
-        aria-label={`Ligne ${row + 1}, colonne ${col + 1}`}
+        aria-label={`Ligne ${row + 1}, colonne ${col + 1}${given ? t('grid.aria.given') : ''}`}
         defaultValue={entry}
-        readOnly={validated || touchPrimary}
-        aria-readonly={validated || undefined}
+        readOnly={validated || readOnly || touchPrimary}
+        aria-readonly={validated || readOnly || undefined}
         aria-invalid={wrong || undefined}
         tabIndex={tabStop ? 0 : -1}
-        className={cx(letterInput, onCellFace, state === 'active' ? letterInputOnActive : tinted ? letterInputOnSeat : wrong ? letterInputWrong : letterInputIdle, wrong && leaning)}
+        className={cx(letterInput, onCellFace, state === 'active' ? letterInputOnActive : given ? letterInputGiven : tinted ? letterInputOnSeat : wrong ? letterInputWrong : letterInputIdle, wrong && leaning)}
         data-row={row}
         data-col={col}
         data-cell-kind="letter"
@@ -239,6 +247,9 @@ export interface PuzzleBoardProps {
   readonly solvedDefCells?: ReadonlySet<string>;
   // Letters « Vérifier » found wrong, until they are written again (solo only).
   readonly wrongPositions?: ReadonlySet<string>;
+  // Letters that came from the solution (ADR-0135).
+  readonly givenPositions?: ReadonlySet<string>;
+  readonly readOnly?: boolean;
   // Forwarded to PanZoom's viewport element — the screen owns sizing + background.
   readonly className?: string;
   // PanZoom pan-inset overrides.
@@ -268,6 +279,8 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     entryAt,
     solvedDefCells,
     wrongPositions = NONE,
+    givenPositions = NONE,
+    readOnly = false,
     className,
     padTop,
     padBottom,
@@ -502,6 +515,8 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
                   registerCellRef={nav.registerCellRef}
                   on={on}
                   wrong={wrongPositions.has(k) && !validatedPositions.has(k)}
+                  given={givenPositions.has(k)}
+                  readOnly={readOnly}
                   seat={seatAt?.get(k)}
                   arrows={arrowsAt.get(k)}
                 />

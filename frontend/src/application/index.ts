@@ -20,6 +20,7 @@ export type {
 export { HintRequestError, VerifyRequestError } from './puzzle';
 export { CustomPuzzleError } from './puzzle';
 export type { CustomPuzzleErrorKind, CustomPuzzles, CustomPuzzleSettings, CustomPuzzleSummary } from './puzzle';
+export type { GridSolution, DailySolutions } from './puzzle';
 export { fetchAllDailySummaries } from './puzzle';
 export type {
   SampleWord,

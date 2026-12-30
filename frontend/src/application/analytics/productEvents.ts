@@ -38,6 +38,12 @@ export function trackSoloGridFinished(analytics: AnalyticsPort, grid: GridSize, 
   emit(analytics, GRID_FINISHED, { gridSize: `${grid.width}x${grid.height}`, mode: soloMode(grid) }, seconds);
 }
 
+export type SolutionPart = 'letter' | 'word' | 'grid';
+
+export function trackSolutionViewed(analytics: AnalyticsPort, grid: GridSize, part: SolutionPart): void {
+  emit(analytics, 'solution_viewed:v1', { gridSize: `${grid.width}x${grid.height}`, part });
+}
+
 type Size = Pick<GridSize, 'width' | 'height'>;
 type GroupMode = 'group' | 'race';
 
