@@ -34,7 +34,7 @@ async function renderResultats(overrides: Partial<ResultatsScreenProps> = {}) {
     entries: [{ row: 0, column: 1, letter: 'O' }, { row: 0, column: 2, letter: 'R' }],
     players,
     currentPlayerId: guestPlayerId,
-    ownerSessionId: ownerId,
+    host: players[0],
     lockedPositions: [],
     secondsUntilRematch: 10,
     isHost: false,
@@ -71,7 +71,7 @@ describe('v2 ResultatsScreen', () => {
 
   it('orders players with as many letters by seat', async () => {
     const seated = [{ ...players[0], seat: 5 }, { ...players[1], seat: 2 }];
-    await renderResultats({ players: seated, lockedPositions: found([[ownerPlayerId, 2], [guestPlayerId, 2]]) });
+    await renderResultats({ players: seated, host: seated[0], lockedPositions: found([[ownerPlayerId, 2], [guestPlayerId, 2]]) });
     expect(rows()).toEqual(['AToi2 lettres', 'LLéaHôte2 lettres']);
   });
 
@@ -99,7 +99,7 @@ describe('v2 ResultatsScreen', () => {
       return line;
     };
     expect(await lineOf({})).toBe('Léa va lancer la partie');
-    expect(await lineOf({ players: players.slice(1) })).toBe('L’hôte va lancer la partie');
+    expect(await lineOf({ players: players.slice(1), host: undefined })).toBe('L’hôte va lancer la partie');
     expect(await lineOf({ secondsUntilRematch: 3 })).toBe('Nouvelle partie dans 3 s');
     expect(await lineOf({ isHost: true })).toBe('\u00a0');
     expect(await lineOf({ onClaim: vi.fn() })).toBe('\u00a0');

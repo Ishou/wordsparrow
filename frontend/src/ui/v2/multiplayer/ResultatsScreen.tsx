@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { css, cx } from 'styled-system/css';
 import type { Puzzle } from '@/domain';
-import { seatOf, type LockedCell, type Player, type PlayerId, type SessionId } from '@/domain/game';
+import { seatOf, type LockedCell, type Player, type PlayerId } from '@/domain/game';
 import { tallyValidatedLetters } from '@/application/game';
 import { posKey } from '@/ui/components/grid/playLayout';
 import { playTime } from '@/ui/home/homeText';
@@ -11,9 +11,9 @@ import { button, onSky, primary } from '@/ui/page/pageStyles';
 import { PlayerFace } from '@/ui/page/PlayerFace';
 import { ResultLayout, ResultLine } from '@/ui/page/ResultLayout';
 import { SkyPage } from '@/ui/page/SkyPage';
-import { ClaimButton } from './ClaimButton';
+import { ClaimCard } from './ClaimCard';
 import { hostStarts } from './hostStarts';
-import { count, crowded, list, mainAction, name, noHost, others, row } from './resultStyles';
+import { claimInView, count, crowded, list, mainAction, name, others, row } from './resultStyles';
 import { useTitleAfterClaim } from './useTitleAfterClaim';
 
 const hostBadge = css({ flex: 'none', padding: '4px 10px', borderRadius: '9px', bg: 'ws.markerSoft', color: 'ws.onMarkerSoft', fontSize: '13.5px', fontWeight: 'black' });
@@ -25,7 +25,8 @@ export interface ResultatsScreenProps {
   readonly entries: ReadonlyArray<{ readonly row: number; readonly column: number; readonly letter: string }>;
   readonly players: ReadonlyArray<Player>;
   readonly currentPlayerId: PlayerId;
-  readonly ownerSessionId: SessionId;
+  /** Undefined while unknown. */
+  readonly host: Player | undefined;
   readonly lockedPositions: ReadonlyArray<LockedCell>;
   // ADR-0113: cosmetic countdown to the server-driven auto-restart; the server is the timer authority.
   readonly secondsUntilRematch: number | null;
@@ -38,7 +39,7 @@ export interface ResultatsScreenProps {
 }
 
 /** The end of a shared game: the grid in everyone's colours and the letters each one found (ADR-0102). */
-export function ResultatsScreen({ durationMs, puzzle, entries, players, currentPlayerId, ownerSessionId, lockedPositions, secondsUntilRematch, isHost, onRematchNow, onCancelRematch, onClaim, onHome }: ResultatsScreenProps) {
+export function ResultatsScreen({ durationMs, puzzle, entries, players, currentPlayerId, host, lockedPositions, secondsUntilRematch, isHost, onRematchNow, onCancelRematch, onClaim, onHome }: ResultatsScreenProps) {
   // ADR-0066 (e): score is account-scoped — tally + lookup key on `playerId`.
   const scores = useMemo(() => tallyValidatedLetters(lockedPositions), [lockedPositions]);
   const lettersOf = (p: Player) => scores.get(p.playerId) ?? 0;
@@ -58,7 +59,7 @@ export function ResultatsScreen({ durationMs, puzzle, entries, players, currentP
   // The server starts the next game only if somebody is there at zero; whoever comes back later waits for the host.
   const next = claimable ? null
     : secondsUntilRematch && !timerLost ? t('v2.multiplayer.resultats.autoRestart', { seconds: secondsUntilRematch })
-      : isHost ? null : hostStarts(players, ownerSessionId, false);
+      : isHost ? null : hostStarts(host, false);
   return (
     <SkyPage backTo="/" wide>
       <ResultLayout
@@ -78,17 +79,12 @@ export function ResultatsScreen({ durationMs, puzzle, entries, players, currentP
             <li key={p.playerId} className={row}>
               <PlayerFace seat={seatOf(players, p)} pseudonym={p.pseudonym} size={38} />
               <span className={name}>{p.playerId === currentPlayerId ? t('v2.multiplayer.salon.you') : p.pseudonym}</span>
-              {p.sessionId === ownerSessionId && !claimable ? <span className={hostBadge}>{t('v2.multiplayer.host.badge')}</span> : null}
+              {p === host && !claimable ? <span className={hostBadge}>{t('v2.multiplayer.host.badge')}</span> : null}
               {lockedPositions.length > 0 ? <span className={count}>{t('v2.multiplayer.resultats.letterCount', { count: lettersOf(p) })}</span> : null}
             </li>
           ))}
         </ul>
-        {onClaim ? (
-          <>
-            <p className={noHost}>{t('v2.multiplayer.coop.ownerless')}</p>
-            <div className={mainAction}><ClaimButton className={cx(button, primary)} onClaim={onClaim} /></div>
-          </>
-        ) : null}
+        {onClaim ? <ClaimCard className={claimInView} onClaim={onClaim} /> : null}
         {isHost ? <div className={mainAction}><button type="button" className={cx(button, primary)} onClick={onRematchNow}>{t('v2.multiplayer.resultats.rematchNow')}</button></div> : null}
         <div className={others}>
           {isHost ? <button type="button" className={cx(button, onSky)} onClick={onCancelRematch}>{t('v2.multiplayer.resultats.cancelRematch')}</button> : null}

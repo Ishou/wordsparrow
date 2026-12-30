@@ -62,13 +62,13 @@ export function useGames({ lobbyClient, getSession, authClient, homeMemory }: Ga
   const list = known ? answer.list : NONE;
   const [asked, setAsked] = useState(0);
   const late = useLate(!known, QUIET_MS, asked);
-  const [signInOpen, setSignInOpen] = useState(false);
+  const [signIn, setSignIn] = useState<{ readonly open: boolean; readonly purpose?: 'create' | 'takeOver' }>({ open: false });
   const coop = useCreateOrResume({
     lobbyClient,
     getSession,
     // Safety net for a session that expired between load and tap (ADR-0083).
     onError: (cause) => {
-      if (cause instanceof LobbyClientError && cause.kind === 'unauthorized') setSignInOpen(true);
+      if (cause instanceof LobbyClientError && cause.kind === 'unauthorized') setSignIn({ open: true });
       else showToast({ text: t('grids.games.createFailed'), tone: 'error' });
     },
   });
@@ -94,7 +94,7 @@ export function useGames({ lobbyClient, getSession, authClient, homeMemory }: Ga
 
   const claim = useCallback((id: LobbyId) => {
     // Taking a game over needs an account (ADR-0083, ADR-0098).
-    if (authStatus === 'anon') return setSignInOpen(true);
+    if (authStatus === 'anon') return setSignIn({ open: true, purpose: 'takeOver' });
     lobbyClient.claimOwnership(id).then(
       () => navigate({ to: '/lobby/$lobbyId', params: { lobbyId: id } }),
       (error) => showToast({ text: claimRefusal(error), tone: 'error' }),
@@ -123,13 +123,13 @@ export function useGames({ lobbyClient, getSession, authClient, homeMemory }: Ga
     leave,
     newGame: {
       // Only a confirmed guest is stopped here; the server decides for a session still loading.
-      onCreate: () => (authStatus === 'anon' ? setSignInOpen(true) : coop.createOrResume()),
+      onCreate: () => (authStatus === 'anon' ? setSignIn({ open: true }) : coop.createOrResume()),
       pending: coop.pending || coop.startingNew,
       locked: authStatus === 'authed' && canSubscribe && ownsOne,
     },
     dialogs: (
       <>
-        <HostSignInSheet open={signInOpen} authClient={authClient} onClose={() => setSignInOpen(false)} />
+        <HostSignInSheet {...signIn} authClient={authClient} onClose={() => setSignIn((shown) => ({ ...shown, open: false }))} />
         <OwnedGameModal lobby={coop.ownedGame} onRejoindre={coop.rejoindre} onStartNew={coop.startNewGame} onClose={coop.dismiss} startingNew={coop.startingNew} />
       </>
     ),

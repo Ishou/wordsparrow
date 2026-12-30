@@ -90,8 +90,8 @@ const stubAuthClient: AuthClient = {
   signInUrl: (provider, returnTo) => `https://auth.test/${provider}?return=${returnTo}`,
 };
 
+const subscribers = new Set<(e: GameEvent) => void>();
 function makeStubGameClient(): GameClient {
-  const subscribers = new Set<(e: GameEvent) => void>();
   return {
     connect: () => Promise.resolve(),
     joinLobby: () => {},
@@ -278,7 +278,7 @@ describe('v2 /lobby/$lobbyId — claiming an ownerless game (ADR-0098 §6 / ADR-
     act(() => {
       screen.getByRole('button', { name: 'Reprendre la partie' }).click();
     });
-    expect(await screen.findByText('Connecte-toi pour créer une partie')).toBeTruthy();
+    expect(await screen.findByText('Connecte-toi pour reprendre la partie')).toBeTruthy();
     expect(lobbyClient.claimOwnership).not.toHaveBeenCalled();
   });
 
@@ -307,7 +307,64 @@ describe('v2 /lobby/$lobbyId — claiming an ownerless game (ADR-0098 §6 / ADR-
       screen.getByRole('button', { name: 'Reprendre la partie' }).click();
     });
     await waitFor(() => expect(lobbyClient.claimOwnership).toHaveBeenCalledWith(lobbyId));
-    expect(screen.queryByText('Connecte-toi pour créer une partie')).toBeNull();
+    expect(screen.queryByText('Connecte-toi pour reprendre la partie')).toBeNull();
+  });
+});
+
+describe('v2 /lobby/$lobbyId — a seat lost', () => {
+  afterEach(clearKeptHome);
+  const signedIn = { userId: 'u-1', displayName: 'Lapin 472', capabilities: [] };
+  const CUT = /^Ta connexion est restée coupée trop longtemps/;
+  const SIGNED_OUT = 'Tu n’es plus connecté au compte qui tenait ta place. Demande un nouveau code pour revenir.';
+
+  it.each([
+    ['still signed in', signedIn, () => Promise.resolve(signedIn), CUT],
+    ['signed out meanwhile', signedIn, () => Promise.resolve(null), SIGNED_OUT],
+    ['who cannot be asked for', signedIn, () => Promise.reject(new Error('offline')), CUT],
+    ['who never signed in', null, () => Promise.resolve(null), CUT],
+  ] as const)('gives its reason to a player %s', async (_who, before, after, words) => {
+    const whoami = vi.fn<AuthClient['whoami']>().mockResolvedValueOnce(before).mockImplementation(after);
+    const authClient: AuthClient = { ...stubAuthClient, whoami };
+    const seat = { ...inProgressLobby.players[0]!, playerId: (before?.userId ?? sessionId) as PlayerId };
+    const { router } = makeRouter(async () => ({ ...inProgressLobby, players: [seat] }), authClient, localStorageHome);
+    renderRouter(router, authClient);
+    await act(async () => { await goLobby(router); });
+    await screen.findByRole('button', { name: 'Options de la grille' });
+    act(() => { for (const tell of [...subscribers]) tell({ type: 'error', errorType: 'https://bliss.example/errors/wrong-code', title: 'Refus' }); });
+    await waitFor(() => expect(whoami).toHaveBeenCalledTimes(before ? 2 : 1));
+    await act(async () => { await Promise.resolve(); });
+    expect(await screen.findByText(words, { ignore: '[aria-hidden]' })).toBeTruthy();
+    if (before) expect(localStorageHome.load()?.games?.rows ?? []).toEqual([]);
+  });
+
+  it.each([
+    ['holds its reason until the answer', 0, SIGNED_OUT],
+    ['gives the old reason for good when the answer is too late', 1_600, CUT],
+  ])('%s', async (_what, lateMs, words) => {
+    let answer!: (nobody: null) => void;
+    const whoami = vi.fn<AuthClient['whoami']>().mockResolvedValueOnce(signedIn).mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    const authClient: AuthClient = { ...stubAuthClient, whoami };
+    const seat = { ...inProgressLobby.players[0]!, playerId: signedIn.userId as PlayerId };
+    const { router } = makeRouter(async () => ({ ...inProgressLobby, players: [seat] }), authClient, localStorageHome);
+    renderRouter(router, authClient);
+    await act(async () => { await goLobby(router); });
+    await screen.findByRole('button', { name: 'Options de la grille' });
+    vi.useFakeTimers();
+    try {
+      act(() => { for (const tell of [...subscribers]) tell({ type: 'error', errorType: 'https://bliss.example/errors/wrong-code', title: 'Refus' }); });
+      const title = screen.getByRole('heading', { name: 'La partie a continué sans toi' });
+      const said = { ignore: '[aria-hidden]' };
+      const region = title.parentElement!.querySelector('[role="status"]')!;
+      expect(title).toHaveFocus();
+      expect(region).toBeInTheDocument();
+      act(() => { vi.advanceTimersByTime(1_400); });
+      expect(screen.queryByText(CUT, said)).toBeNull();
+      act(() => { vi.advanceTimersByTime(lateMs); });
+      if (lateMs) expect(screen.getByText(CUT, said)).toBeTruthy();
+      await act(async () => { answer(null); await Promise.resolve(); });
+      expect(region).toContainElement(screen.getByText(words, said));
+      expect(title).toHaveFocus();
+    } finally { vi.useRealTimers(); }
   });
 });
 
