@@ -54,6 +54,7 @@ describe('multiAnnouncementFor', () => {
       startedAt: '2026-05-10T00:00:00Z',
     } as unknown as GameEvent;
     expect(multiAnnouncementFor(event, baseCtx)).toBe('La partie commence');
+    expect(multiAnnouncementFor(event, { ...baseCtx, inRace: true })).toBeNull();
   });
 
   it('reads letters via readLetterAt and announces "mot validé : WORD"', () => {

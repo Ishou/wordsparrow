@@ -89,6 +89,8 @@ function gameArrowToArrow(arrow: GameArrowDirection): ArrowDirection {
 
 export interface MultiAnnounceContext {
   readonly localSessionId: string;
+  /** A race says itself when it starts. */
+  readonly inRace?: boolean;
   readonly pseudonymBySessionId: ReadonlyMap<string, string>;
   // Reads the player's letter at (row, col) — '' when empty. Defaults
   // to a DOM query (ADR-0002 §4: cell values live in the DOM).
@@ -122,7 +124,7 @@ export function multiAnnouncementFor(
       return t('lobby.sr.playerLeft', { name });
     }
     case 'gameStarted': {
-      return t('lobby.sr.gameStarted');
+      return ctx.inRace ? null : t('lobby.sr.gameStarted');
     }
     case 'wordLocked': {
       const word = event.positions

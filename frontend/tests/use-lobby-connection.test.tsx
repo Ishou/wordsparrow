@@ -579,6 +579,20 @@ describe('useLobbyConnection error + connection seams', () => {
       expect(showToast).not.toHaveBeenCalled();
     });
 
+    it('does the same for who still plays a race that somebody else has won', () => {
+      const gameClient = makeFakeGameClient();
+      const { result } = renderHook(() => useLobbyConnection(makeArgs(gameClient, { initialLobby: { ...baseLobby, mode: 'RACE' } })));
+      const mine = { playerId: baseLobby.players[0]!.playerId, pseudonym, seat: 0, percent: 40, rank: null, finishedAt: null, playing: true };
+      const won = { ...mine, playerId: 'other' as PlayerId, rank: 1, finishedAt: '2026-05-02T15:35:00Z', playing: false };
+      act(() => gameClient.dispatchConnectionState('connected'));
+      act(() => gameClient.dispatch({ type: 'gameStarted', puzzle, startedAt: '2026-05-02T15:31:00Z' }));
+      act(() => gameClient.dispatch({ type: 'raceState', race: { standings: [mine, won], nextStartAt: null } }));
+      act(() => gameClient.dispatchConnectionState('reconnecting'));
+      act(() => void vi.advanceTimersByTime(5_000));
+      expect(result.current.view.lobby.state).toBe('COMPLETED');
+      expect(result.current.connectionNotice).toBe('lost');
+    });
+
     it('treats a terminal disconnected like any other lost state — toast, no bounce seam', () => {
       const gameClient = makeFakeGameClient();
       const showToast = vi.fn();

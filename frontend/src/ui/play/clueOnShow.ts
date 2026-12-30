@@ -16,10 +16,12 @@ interface Arrival {
   readonly entryAt: ReadonlyMap<string, string>;
   readonly validatedPositions: ReadonlySet<string>;
   readonly lastWritten?: Position;
+  /** Where the player left this same grid, a moment ago. */
+  readonly resumeAt?: GridNavigation['localCursor'];
 }
 
 /** The clue on show: the one in hand, or the last one that was; the grid opens with its next cell in hand. */
-export function useClueOnShow(nav: Nav, clues: ReadonlyArray<OrderedClue>, { entryAt, validatedPositions, lastWritten }: Arrival) {
+export function useClueOnShow(nav: Nav, clues: ReadonlyArray<OrderedClue>, { entryAt, validatedPositions, lastWritten, resumeAt }: Arrival) {
   const { currentClue } = nav;
   const inHand = currentClue ? clues.findIndex(({ key }) => key === `${currentClue.definition.position.row}:${currentClue.definition.position.col}:${currentClue.clue.arrow}`) : -1;
   const [last, setLast] = useState(() => {
@@ -37,9 +39,10 @@ export function useClueOnShow(nav: Nav, clues: ReadonlyArray<OrderedClue>, { ent
   useEffect(() => {
     if (arrived.current) return;
     arrived.current = true;
+    if (resumeAt) return nav.goTo(resumeAt.position, resumeAt.direction);
     const cell = clue && nextCell(nav, clue.cells);
     if (cell) nav.goTo(cell, clue.across ? 'across' : 'down');
-  }, [nav, clue]);
+  }, [nav, clue, resumeAt]);
 
   const stepClue = (dir: 1 | -1) => {
     if (nav.localCursor) return nav.cycleClue(dir);
