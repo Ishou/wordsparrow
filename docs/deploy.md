@@ -797,13 +797,31 @@ Secret in the `wordsparrow` namespace (creation one-liner in
 continues, and a purge HTTP failure logs `edge_purge_failed` without
 failing the Job (staleness is bounded by the until-midnight edge TTL).
 
-**Replace grids from seven days back to six days ahead** with the `Regenerate
-Dailies (k8s)` workflow: pick the first day and the number of days. It runs the nightly job's
-own image and settings. Each replaced grid gets a new id, so players lose their
-progress on a day they have already started.
+**Replace daily grids** with the `Regenerate Dailies (k8s)` workflow. Give the
+first day as a date for past days (from 2026-01-01, up to 60 days, ending before
+today), or in days from today to reach today and the coming days (-7 to 6, up to 7
+days). It runs the nightly job's own image and settings, oldest day first. Each
+replaced grid gets a new id (ADR-0081), so a day that players had started or finished
+shows as not played.
 
-**Replace older grids** (fresh UUID per date, ADR-0081) from a terminal, by
-materializing the one-off Job from the chart — never commit
+A run of 60 days takes a few minutes. Keep it clear of the nightly jobs (02:00 to
+05:00 UTC). Start one run at a time and wait for it to end: a third run cancels the
+one that is queued. If a run fails, its summary lists the days that were not replaced:
+start again from the first of them. A job that was killed prints no summary; the days
+it had finished are replaced but not purged, so run the same range again.
+
+**Undo a replacement.** The previous grids stay in the `puzzles` table. Detach the
+new ones and the previous grids are served again, with the progress made on them:
+
+```sql
+UPDATE puzzles SET puzzle_date = NULL
+ WHERE puzzle_date BETWEEN '2026-01-01' AND '2026-03-01'
+   AND created_at >= '<start of the run, UTC>';
+```
+
+Then purge the edge for those days with the manual command below.
+
+**From a terminal**, materialize the one-off Job from the chart — never commit
 `regenerateDailies.enabled: true`:
 
 ```sh
@@ -820,12 +838,21 @@ Backdate or widen the window with
 `--set 'regenerateDailies.extraArgs={--start-offset,-7,--window-days,14}'`.
 The Job self-deletes one hour after finishing (`ttlSecondsAfterFinished`).
 
-**Manual purge fallback** when the automatic purge failed:
+**Manual purge**, after an undo or when the automatic purge failed. The edge keeps
+one copy per `Origin` (ADR-0089 §3), so each address needs three entries, and
+Cloudflare takes 30 entries per call:
 
 ```sh
-curl -X POST "https://api.cloudflare.com/client/v4/zones/$ZONE_ID/purge_cache" \
-  -H "Authorization: Bearer $PURGE_TOKEN" -H "Content-Type: application/json" \
-  --data '{"files":["https://api.wordsparrow.io/v1/puzzles/daily","https://api.wordsparrow.io/v1/puzzles/daily?date=2026-07-03"]}'
+FROM=2026-01-01 TO=2026-03-01
+URL=https://api.wordsparrow.io/v1/puzzles/daily
+{ echo "$URL"; for ((d = $(date -ud "$FROM" +%s); d <= $(date -ud "$TO" +%s); d += 86400)); do
+    echo "$URL?date=$(date -ud "@$d" +%F)"; done; } \
+  | jq -Rnc '[inputs | ., {url: ., headers: {Origin: ("https://wordsparrow.io", "https://www.wordsparrow.io")}}]
+      | range(0; length; 30) as $i | {files: .[$i:$i + 30]}' \
+  | while read -r body; do
+      curl -sS -X POST "https://api.cloudflare.com/client/v4/zones/$ZONE_ID/purge_cache" \
+        -H "Authorization: Bearer $PURGE_TOKEN" -H "Content-Type: application/json" --data "$body"
+    done
 ```
 
 
