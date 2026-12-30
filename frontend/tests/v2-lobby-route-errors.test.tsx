@@ -255,6 +255,20 @@ describe('v2 /lobby/$lobbyId loader error routing', () => {
   });
 });
 
+describe('v2 /lobby/$lobbyId — a game whose seats are all taken', () => {
+  it('says so on a page of its own, once and for all, and leads home', async () => {
+    const seated = Array.from({ length: 8 }, (_, i) => ({ ...lobby.players[0]!, playerId: `p${i}` as PlayerId, sessionId: `s${i}` as SessionId }));
+    const { router, stub } = renderLobbyRoute(vi.fn().mockResolvedValue({ ...lobby, ownerSessionId: 's0', players: seated }));
+    expect(await screen.findByText('Connexion à la partie…')).toBeTruthy();
+    stub.dispatch({ type: 'error', errorType: 'https://bliss.example/errors/lobby-full', title: 'Salon complet', status: 409 });
+    expect(await screen.findByRole('heading', { name: 'La partie est complète' })).toBeTruthy();
+    expect(screen.queryByText('Salon complet')).toBeNull();
+    expect(stub.calls.disconnect).toBe(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Accueil' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+  });
+});
+
 describe('v2 /lobby/$lobbyId — in-game back does not relinquish (ADR-0098 §2)', () => {
   it('navigates home on the back arrow WITHOUT sending a leaveLobby frame', async () => {
     const getLobby = vi.fn().mockResolvedValue(inProgressLobby);

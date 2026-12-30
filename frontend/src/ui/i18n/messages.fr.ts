@@ -1174,6 +1174,9 @@ export const fr = {
   'route.lobby.introuvable.title': 'Partie introuvable',
   'route.lobby.introuvable.body': "Cette partie n’existe plus ou le lien a expiré.",
   'route.lobby.introuvable.cta': 'Accueil',
+  'route.lobby.full.title': 'La partie est complète',
+  'route.lobby.full.body': 'Les {{count}} places sont prises.',
+  'route.lobby.full.cta': 'Accueil',
   'route.lobby.evicted.title': 'La partie a continué sans toi',
   'route.lobby.evicted.body':
     'Ta connexion est restée coupée trop longtemps et ta place a été libérée. Demande un nouveau code pour revenir.',

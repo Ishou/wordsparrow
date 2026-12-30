@@ -63,6 +63,8 @@ export interface LobbyConnection {
   // True once the server said the lobby no longer exists (404 protocol frame on rejoin) — the route renders the introuvable screen.
   readonly lobbyGone: boolean;
   // Rejoin denied after we HAD a seat (ADR-0018 §5 grace elapsed) — routes to the honest evicted screen.
+  /** Every seat is taken: this player never got in. */
+  readonly full: boolean;
   readonly evicted: boolean;
   readonly isStarting: boolean;
   readonly isRotating: boolean;
@@ -177,6 +179,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
   // Server-confirmed "this lobby no longer exists" — the only case that may claim the game is gone (honest 404, never a transient outage).
   const [lobbyGone, setLobbyGone] = useState(false);
   const [evicted, setEvicted] = useState(false);
+  const [full, setFull] = useState(false);
   // ADR-0027: gate the WaitingRoom render on a confirmed join so a new
   // joiner whose code the server is about to reject doesn't see the
   // lobby contents (player list with the owner) flash before the
@@ -299,6 +302,11 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
         setJoinDeniedCase('race-identity');
         setJoinDenied(event.detail ?? t('lobby.error.joinDenied'));
       }
+      const noSeat = event.type === 'error' && event.errorType === 'https://bliss.example/errors/lobby-full' && !joinConfirmedRef.current;
+      if (noSeat) {
+        terminalRef.current = true;
+        setFull(true);
+      }
       // Post-join denial = evicted while offline (ADR-0018 §5) — honest screen, not a misleading wrong-code bounce.
       if (isRejoinDenialFrame(event) && joinConfirmedRef.current) {
         terminalRef.current = true;
@@ -361,6 +369,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
           event.errorType === 'https://bliss.example/errors/invalid-pseudonym' ||
           event.errorType === 'https://bliss.example/errors/wrong-code' ||
           raceIdentityRefused ||
+          noSeat ||
           isLobbyGoneFrame(event) ||
           (isRejoinDenialFrame(event) && joinConfirmedRef.current) ||
           (event.errorType === 'https://bliss.example/errors/protocol' &&
@@ -421,12 +430,12 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
     };
   }, [gameClient, lobbyId, getSession, lobbyJoinCodeStash, showToast, dismissToast, sayLost, sayRestored]);
 
-  // Terminal server verdict (lobby gone / seat lost): stop retrying and drop the now-wrong reconnection toast.
+  // Terminal server verdict (lobby gone / seat lost / no seat left): stop retrying and drop the now-wrong reconnection toast.
   useEffect(() => {
-    if (!lobbyGone && !evicted) return;
+    if (!lobbyGone && !evicted && !full) return;
     dismissToast();
     gameClient.disconnect();
-  }, [lobbyGone, evicted, gameClient, dismissToast]);
+  }, [lobbyGone, evicted, full, gameClient, dismissToast]);
 
   // Bounce the user back to Accueil with an error toast when the WS
   // join was denied (wrong code, pre-join protocol error, etc.). The
@@ -661,6 +670,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
     joinConfirmed,
     lobbyGone,
     evicted,
+    full,
     isStarting,
     isRotating,
     sessionId,
