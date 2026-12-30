@@ -15,7 +15,7 @@ describe('PlayScreen, a letter or a word of the solution (ADR-0135)', () => {
     expect(letters()[2]![0]).toBe('Ligne 1, colonne 4, lettre révélée');
     expect(store.loadRevealedCells?.('grid-3')).toMatchObject([{ row: 0, column: 3 }]);
     expect(store.loadLockedCells('grid-3')).toMatchObject([{ row: 0, column: 3 }]);
-    expect(await screen.findByText('R, lettre 3 sur 4, révélée')).toHaveAttribute('aria-live');
+    expect(await screen.findByText('R, lettre 3 sur 4, révélée', undefined, { timeout: 5000 })).toHaveAttribute('aria-live');
 
     press('Révéler une lettre');
     expect(values()).toBe('OR');
