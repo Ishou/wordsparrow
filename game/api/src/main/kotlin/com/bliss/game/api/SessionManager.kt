@@ -10,13 +10,18 @@ import io.ktor.websocket.CloseReason
 import io.ktor.websocket.close
 import io.ktor.websocket.send
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * In-process registry of WebSocket sessions keyed by lobby. Single-replica
@@ -167,6 +172,29 @@ class SessionManager(
         }
     }
 
+    /** True once this server is being replaced: nobody new comes in, and nobody it cuts is lost or absent. */
+    @Volatile
+    var leaving = false
+        private set
+
+    /** Closes every connection once the frame it is handling is done, and waits for them for [patience] at most. */
+    suspend fun leave(patience: Duration = 3.seconds) {
+        leaving = true
+        withTimeoutOrNull(patience) {
+            for (session in connections.values.flatten()) launch { session.closeForRestart() }
+            while (connections.isNotEmpty()) delay(10)
+        }
+    }
+
+    private suspend fun DefaultWebSocketServerSession.closeForRestart() {
+        try {
+            close(CloseReason(CloseReason.Codes.SERVICE_RESTART, "restart"))
+        } catch (cause: Exception) {
+            currentCoroutineContext().ensureActive()
+            log.warn("ws.restart.close_failed cause={}", cause.javaClass.name)
+        }
+    }
+
     /** Sends GOING_AWAY to every socket bound to [userId]; returns the count ordered to close. */
     suspend fun closeAllForUser(userId: UserId): Int {
         val sockets = userIdToSessions[userId]?.toList().orEmpty()
@@ -299,6 +327,7 @@ class SessionManager(
             session.send(payload)
         } catch (cause: Throwable) {
             currentCoroutineContext().ensureActive()
+            if (leaving) return
             log.warn("ws.send.failed lobbyId={} cause={}", lobbyId.value, cause.message)
         }
     }

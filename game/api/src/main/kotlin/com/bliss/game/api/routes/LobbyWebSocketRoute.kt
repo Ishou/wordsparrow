@@ -30,7 +30,10 @@ import com.bliss.game.domain.RaceEvent
 import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.SessionSecret
 import com.bliss.game.domain.UserId
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.createRouteScopedPlugin
 import io.ktor.server.application.install
+import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.route
 import io.ktor.server.websocket.DefaultWebSocketServerSession
@@ -123,7 +126,11 @@ fun Route.lobbyWebSocketRoute(
             !outcome.unchecked()
         }
     }
-    val route = route("/v1/lobbies/{lobbyId}/ws") { cookieVerifier?.let { install(verifiedCaller(it)) } }
+    val route =
+        route("/v1/lobbies/{lobbyId}/ws") {
+            install(refusedWhile { sessionManager.leaving })
+            cookieVerifier?.let { install(verifiedCaller(it)) }
+        }
     route.webSocket {
         val lobbyId = parseLobbyIdOrClose() ?: return@webSocket
 
@@ -135,6 +142,8 @@ fun Route.lobbyWebSocketRoute(
         }
 
         sessionManager.register(lobbyId, this)
+        // A handshake under way when the server began to leave.
+        if (sessionManager.leaving) close(CloseReason(CloseReason.Codes.SERVICE_RESTART, "restart"))
 
         // Server-verified identity for the authed rejoin arms — never from a client frame (ADR-0066 (b)).
         val whoAmI = call.attributes.getOrNull(CALLER)
@@ -174,7 +183,9 @@ fun Route.lobbyWebSocketRoute(
                     )
             }
         } finally {
-            val racer = sessionManager.recipientOf(lobbyId, this)?.takeIf { it.proved && sessionManager.isRace(lobbyId) }?.playerId
+            val restarting = sessionManager.leaving
+            val racer =
+                sessionManager.recipientOf(lobbyId, this)?.takeIf { !restarting && it.proved && sessionManager.isRace(lobbyId) }?.playerId
             // Before the connection goes, so that a start at this moment does not leave the player out.
             val loss = racer?.let { races.rooms.lost(lobbyId, it) }
             val boundSessionId = sessionManager.unregister(lobbyId, this) ?: memberSessionId
@@ -182,10 +193,10 @@ fun Route.lobbyWebSocketRoute(
             if (loss != null) {
                 backgroundScope.launch {
                     delay(reconnectGrace)
-                    races.rooms.absent(lobbyId, racer, loss)
+                    if (!sessionManager.leaving) races.rooms.absent(lobbyId, racer, loss)
                 }
             }
-            if (boundSessionId != null) {
+            if (boundSessionId != null && !restarting) {
                 // connectionLost fires here; playerLeft is scheduled by the grace coroutine.
                 presenceAggregator?.recordDisconnect(lobbyId, SessionId(boundSessionId))
                 scheduleReconnectGrace(
@@ -202,6 +213,11 @@ fun Route.lobbyWebSocketRoute(
         }
     }
 }
+
+private fun refusedWhile(leaving: () -> Boolean) =
+    createRouteScopedPlugin("RefusedWhileLeaving") {
+        onCall { call -> if (leaving()) call.respond(HttpStatusCode.ServiceUnavailable) }
+    }
 
 private suspend fun DefaultWebSocketServerSession.parseLobbyIdOrClose(): LobbyId? {
     val raw = call.parameters["lobbyId"]
@@ -602,6 +618,8 @@ private fun scheduleReconnectGrace(
     }
     backgroundScope.launch {
         if (grace > Duration.ZERO) delay(grace)
+        // They may be back on the server that takes over, which this one cannot see.
+        if (sessionManager.leaving) return@launch
         if (sessionManager.isPlayerConnected(lobbyId, sessionId, userId)) {
             // Reconnected or a sibling device joined inside the window — seat is held.
             return@launch
