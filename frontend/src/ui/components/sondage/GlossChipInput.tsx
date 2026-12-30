@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { css, cx } from 'styled-system/css';
 import { normalizeForMatch } from '@/application/survey';
 import { t } from '@/ui/i18n';
+import { WRITING_FIELD } from '@/ui/lib/plainField';
 
 const fieldStyles = css({
   display: 'flex',
@@ -258,9 +259,9 @@ export function GlossChipInput({
           </span>
         ))}
         <input
+          {...WRITING_FIELD}
           ref={inputRef}
           id={inputId}
-          type="text"
           role="combobox"
           aria-label={ariaLabel}
           aria-autocomplete="list"

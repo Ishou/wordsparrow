@@ -4,6 +4,7 @@ import { AUTHORED, typeClue, typeWord, wordInCells, type AuthoredEntry, type Clu
 import { useTouchPrimary } from '@/ui/components/keyboard/useTouchPrimary';
 import { t } from '@/ui/i18n';
 import { button, deep, field, fieldLabel, pastWords } from '@/ui/page/pageStyles';
+import { PlainField } from '@/ui/page/PlainField';
 import { plainCard } from '@/ui/player/SettingsRow';
 import { WordStrip } from './WordStrip';
 
@@ -99,8 +100,8 @@ export function PairWriter({ open, problem, changing, wordField, said, onSay, on
       <label className={fieldLabel} htmlFor="authored-word">{t('authored.word')}</label>
       <div className={cellsPast}>
         <WordStrip onCard clue={open.clue.trim() || '?'} word={inCells} writing={writing} cursor={cursor} length={Math.min(AUTHORED.maxLetters, Math.max(FEWEST_CELLS, count + (writing === 'word' ? 1 : 0)))}>
-          <input
-            ref={wordField} id="authored-word" className={typed} {...typing('word')} type="text" autoComplete="off" autoCorrect="off" autoCapitalize="characters" spellCheck={false} enterKeyHint="next"
+          <PlainField
+            ref={wordField} id="authored-word" className={typed} {...typing('word')} autoCorrect="off" autoCapitalize="characters" spellCheck={false} enterKeyHint="next"
             aria-describedby="authored-hint" autoFocus={!touch}
             onSelect={follow} onKeyDown={onEnter} onFocus={() => setWriting('word')} onBlur={() => setWriting(undefined)}
           />
@@ -109,8 +110,8 @@ export function PairWriter({ open, problem, changing, wordField, said, onSay, on
       <p id="authored-hint" className={hint} role="status">{said ? t(`authored.hint.${said}`) : null}</p>
       <label className={fieldLabel} htmlFor="authored-clue">{t('authored.clue')}</label>
       <div className={clueLine}>
-        <input
-          id="authored-clue" className={cx(field, clueLeft <= COUNT_FROM && beforeCount)} {...typing('clue')} type="text" autoComplete="off" maxLength={AUTHORED.maxClue} enterKeyHint="done"
+        <PlainField
+          id="authored-clue" className={cx(field, clueLeft <= COUNT_FROM && beforeCount)} {...typing('clue')} maxLength={AUTHORED.maxClue}
           placeholder={t('authored.clue.example')}
           onKeyDown={onEnter} onFocus={() => setWriting('clue')} onBlur={() => setWriting(undefined)}
         />

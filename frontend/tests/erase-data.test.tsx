@@ -60,6 +60,7 @@ afterEach(() => {
 async function openAndTypeConfirmation() {
   fireEvent.click(screen.getByRole('button', { name: 'Effacer mes données' }));
   const input = await screen.findByLabelText('Ton pseudo');
+  expect(input).toHaveAttribute('type', 'search');
   fireEvent.change(input, { target: { value: DISPLAY_NAME } });
 }
 

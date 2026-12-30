@@ -42,7 +42,7 @@ describe('JoinScreen', () => {
 
   it('shows the code in clear without looking like a password', async () => {
     const { field } = await open();
-    expect(field.type).toBe('text');
+    expect(field.type).toBe('search');
     expect(field.autocomplete).toBe('off');
     expect(screen.getAllByRole('textbox')).toHaveLength(1);
   });

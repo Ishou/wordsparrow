@@ -221,6 +221,7 @@ describe('v2 SalonScreen', () => {
     const { props } = await renderSalonReady();
     fireEvent.click(screen.getByRole('button', { name: 'Changer mon pseudo' }));
     const input = screen.getByRole('textbox', { name: 'Ton pseudonyme' });
+    expect(input).toHaveAttribute('type', 'search');
     fireEvent.change(input, { target: { value: 'Pinson' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(props.onRename).toHaveBeenCalledExactlyOnceWith('Pinson');

@@ -3,6 +3,7 @@ import { useNavigate, useRouteContext } from '@tanstack/react-router';
 import { cx } from 'styled-system/css';
 import { t } from '@/ui/i18n';
 import { button, danger, errorText, field, fieldLabel, quiet } from '@/ui/page/pageStyles';
+import { PlainField } from '@/ui/page/PlainField';
 import { Sheet } from '@/ui/page/Sheet';
 import { useAuth } from '@/ui/components/auth';
 
@@ -63,7 +64,7 @@ export function EraseData() {
       >
         <div>
           <label className={fieldLabel} htmlFor="erase-pseudonym">{t('v2.erase.label')}</label>
-          <input id="erase-pseudonym" className={field} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} disabled={deleting} />
+          <PlainField id="erase-pseudonym" className={field} value={typed} onChange={(e) => setTyped(e.target.value)} autoCapitalize="off" autoCorrect="off" spellCheck={false} disabled={deleting} />
           {failed ? <p role="alert" className={errorText}>{t('v2.erase.failed')}</p> : null}
         </div>
         <button type="button" className={cx(button, danger)} onClick={() => void confirm()} disabled={!canConfirm}>

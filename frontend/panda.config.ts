@@ -41,6 +41,10 @@ import { defineConfig } from '@pandacss/dev';
 // baseline policy.
 export default defineConfig({
   preflight: true,
+  globalCss: {
+    // Only Android has to take these fields for a search (`PLAIN_FIELD`).
+    'input[type=search]': { appearance: 'none', '&::-webkit-search-cancel-button, &::-webkit-search-decoration': { display: 'none' } },
+  },
   include: ['./src/**/*.{ts,tsx}', './og/*.tsx'],
   exclude: [],
   jsxFramework: 'react',
