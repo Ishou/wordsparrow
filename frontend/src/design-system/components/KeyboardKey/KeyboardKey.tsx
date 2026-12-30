@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
+import { useRef, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { Check, Backspace } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import { touchRoom } from '../../touchRoom';
@@ -46,13 +46,34 @@ const ARIA: Record<KeyboardKeyType, string | undefined> = {
   backspace: 'Effacer',
 };
 
+// On a key while it answers a screen reader: the grid leaves the focus there (useGridNavigation).
+const PRESSED_BY_EAR = 'data-pressed-by-ear';
+// The click of a finger or a mouse comes this soon after it is lifted.
+const CLICK_AFTER_MS = 1000;
+
 export function KeyboardKey(props: KeyboardKeyProps) {
   const { type, label, onPress } = props;
+  const lastPointer = useRef(-Infinity);
   // Fire on primary-button pointerdown + preventDefault so the focused grid cell never blurs (cursor stays put).
   const handlePointerDown = (e: PointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0) return;
     e.preventDefault();
+    lastPointer.current = e.timeStamp;
     onPress?.();
+  };
+  // A hold may last: its click is counted from the release.
+  const handlePointerUp = (e: PointerEvent<HTMLButtonElement>) => {
+    lastPointer.current = e.timeStamp;
+  };
+  // A screen reader presses with a click alone.
+  const handleClick = (e: MouseEvent<HTMLButtonElement>) => {
+    const ofPointer = e.timeStamp - lastPointer.current < CLICK_AFTER_MS;
+    lastPointer.current = -Infinity;
+    if (ofPointer) return;
+    const key = e.currentTarget;
+    key.toggleAttribute(PRESSED_BY_EAR, true);
+    onPress?.();
+    key.removeAttribute(PRESSED_BY_EAR);
   };
   // Enter/Space activation for keyboard users (pointerdown won't fire for them).
   const handleKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
@@ -68,6 +89,8 @@ export function KeyboardKey(props: KeyboardKeyProps) {
       aria-label={ARIA[type] ?? label}
       className={cx(touchRoom, base, byType[type])}
       onPointerDown={handlePointerDown}
+      onPointerUp={handlePointerUp}
+      onClick={handleClick}
       onKeyDown={handleKeyDown}
       onContextMenu={handleContextMenu}
     >

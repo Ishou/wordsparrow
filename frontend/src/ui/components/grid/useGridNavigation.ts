@@ -118,6 +118,8 @@ export interface GridNavigation {
 
 const leavesRight = (arrow: ArrowDirection) => arrow === 'right' || arrow === 'right-down';
 const DIALOG = '[role="dialog"], [role="alertdialog"]';
+// Set by KeyboardKey while it answers a screen reader.
+const PRESSED_BY_EAR = '[data-pressed-by-ear]';
 const key = (p: Position) => `${p.row},${p.col}`;
 const same = (a: Position | null, b: Position | null) =>
   a !== null && b !== null && a.row === b.row && a.col === b.col;
@@ -488,7 +490,10 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
   const focusCell = useCallback((p: Position) => {
     setStop(null);
     // A dialog over the grid keeps the focus.
-    if (!document.activeElement?.closest(DIALOG)) refs.current.get(key(p))?.focus();
+    if (!document.activeElement?.closest(DIALOG)) {
+      // A screen reader follows the focus: it stays on the key, to write the next letter.
+      (document.querySelector<HTMLElement>(PRESSED_BY_EAR) ?? refs.current.get(key(p)))?.focus();
+    }
     // Sync mirror eagerly so re-entrant enterLetter calls in the same React tick see the updated position.
     stateRef.current = { ...stateRef.current, focused: p };
     setFocused(p);
