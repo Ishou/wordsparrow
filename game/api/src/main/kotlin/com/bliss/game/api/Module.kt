@@ -15,6 +15,7 @@ import com.bliss.game.application.usecases.ClaimLobbyOwnershipUseCase
 import com.bliss.game.application.usecases.CreateLobbyUseCase
 import com.bliss.game.application.usecases.EraseSessionUseCase
 import com.bliss.game.application.usecases.JoinLobbyUseCase
+import com.bliss.game.application.usecases.LeaveAsGuestUseCase
 import com.bliss.game.application.usecases.LeaveLobbyUseCase
 import com.bliss.game.application.usecases.LeaveMembershipUseCase
 import com.bliss.game.application.usecases.ListLobbiesForSession
@@ -375,6 +376,7 @@ fun Application.module() {
         )
         sessions(
             ListLobbiesForSession(lobbyRepository, lobbyRepository),
+            LeaveAsGuestUseCase(lobbyRepository, SystemClock, analyticsEventSink),
             EraseSessionUseCase(lobbyRepository),
             cookieVerifier,
             sessionSecrets,

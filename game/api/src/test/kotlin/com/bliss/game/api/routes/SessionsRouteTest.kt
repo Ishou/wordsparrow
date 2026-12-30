@@ -16,7 +16,9 @@ import com.bliss.game.api.dto.LobbySummaryPlayerDto
 import com.bliss.game.api.testRaces
 import com.bliss.game.application.auth.CookieVerifier
 import com.bliss.game.application.auth.WhoAmI
+import com.bliss.game.application.ports.Clock
 import com.bliss.game.application.usecases.EraseSessionUseCase
+import com.bliss.game.application.usecases.LeaveAsGuestUseCase
 import com.bliss.game.application.usecases.ListLobbiesForSession
 import com.bliss.game.application.usecases.SessionSecrets
 import com.bliss.game.domain.GamePuzzle
@@ -119,7 +121,7 @@ class SessionsRouteTest {
         }
 
     @Test
-    fun `listing and erasing refuse the reserved session id`() =
+    fun `listing, erasing and leaving refuse the reserved session id`() =
         testApplication {
             val repo = InMemoryLobbyRepository()
             val seeded = lobby(LobbyId.generate(), SessionId(sessionId))
@@ -130,8 +132,10 @@ class SessionsRouteTest {
             for (secret in listOf(null, "a".repeat(64))) {
                 val list = client.get("/v1/sessions/$reserved/lobbies") { secret?.let { header("X-Session-Secret", it) } }
                 val erasure = client.delete("/v1/sessions/$reserved") { secret?.let { header("X-Session-Secret", it) } }
+                val leave =
+                    client.delete("/v1/sessions/$reserved/lobbies/${seeded.id.value}") { secret?.let { header("X-Session-Secret", it) } }
 
-                for (response in listOf(list, erasure)) {
+                for (response in listOf(list, erasure, leave)) {
                     assertThat(response.status).isEqualTo(HttpStatusCode.Forbidden)
                     assertThat(response.bodyAsText()).contains("session-secret-mismatch")
                 }
@@ -373,6 +377,41 @@ class SessionsRouteTest {
         }
 
     @Test
+    fun `a guest leaves a game for good, and only with the secret of their session`() =
+        testApplication {
+            val repo = InMemoryLobbyRepository()
+            val guest = SessionId(sessionId)
+            val shared = lobby(id = LobbyId.generate(), owner = SessionId(otherSessionId)).withGuest(guest)
+            repo.save(shared)
+            setupApp(repo)
+            val client = jsonClient()
+
+            suspend fun leave(
+                id: String = shared.id.value,
+                secret: String? = "a".repeat(64),
+            ) = client.delete("/v1/sessions/$sessionId/lobbies/$id") { header("X-Session-Secret", secret) }
+
+            client.get("/v1/sessions/$sessionId/lobbies") { header("X-Session-Secret", "a".repeat(64)) }
+            for (other in listOf("b".repeat(64), null)) assertThat(leave(secret = other).status).isEqualTo(HttpStatusCode.Forbidden)
+            assertThat(repo.findById(shared.id)!!.players.size).isEqualTo(2)
+
+            val answers = List(2) { leave() } + leave(LobbyId.generate().value)
+            for (answer in answers) assertThat(answer.status to answer.bodyAsText()).isEqualTo(HttpStatusCode.NoContent to "")
+            assertThat(
+                repo
+                    .findById(shared.id)!!
+                    .players.keys
+                    .map { it.value },
+            ).containsExactly(otherSessionId)
+            assertThat(
+                client.get("/v1/sessions/$sessionId/lobbies") { header("X-Session-Secret", "a".repeat(64)) }.bodyAsText(),
+            ).isEqualTo("[]")
+
+            assertThat(leave("0").bodyAsText()).contains("https://bliss.example/errors/invalid-lobby-id")
+            assertThat(client.delete("/v1/sessions/x/lobbies/${shared.id.value}").bodyAsText()).contains("errors/invalid-session-id")
+        }
+
+    @Test
     fun `listing remembers nothing for a session without a seat`() =
         testApplication {
             setupApp(InMemoryLobbyRepository())
@@ -410,10 +449,25 @@ class SessionsRouteTest {
                 exception<IllegalArgumentException> { call, _ -> call.respond(HttpStatusCode.BadRequest) }
             }
             routing {
-                sessions(ListLobbiesForSession(repo, repo), EraseSessionUseCase(repo), cookies, secrets, testRaces(repo).rooms)
+                sessions(
+                    ListLobbiesForSession(repo, repo),
+                    LeaveAsGuestUseCase(repo, clock),
+                    EraseSessionUseCase(repo),
+                    cookies,
+                    secrets,
+                    testRaces(repo).rooms,
+                )
             }
         }
     }
+
+    private val clock =
+        object : Clock {
+            override fun now() = baseInstant
+        }
+
+    private fun Lobby.withGuest(guest: SessionId) =
+        Player(guest, Pseudonym("Bob"), baseInstant, seat = 1).let { copy(players = players + (it.playerId to it)) }
 
     // Defaults to IN_PROGRESS so the helper produces lobbies that the GET
     // listing returns. Per the ADR-0039 amendment of 2026-05-12, WAITING

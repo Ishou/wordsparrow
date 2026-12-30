@@ -332,6 +332,7 @@ ADR-0098  game/application/src/main/kotlin/com/bliss/game/application/usecases/L
 ADR-0098  game/application/src/main/kotlin/com/bliss/game/application/usecases/LobbyGarbageCollector.kt  GC gains ownerless (owner_user_id IS NULL) non-terminal idle>7d sweep via findIdleOwnerless (amends ADR-0055 matrix)
 ADR-0098  game/domain/src/main/kotlin/com/bliss/game/domain/Lobby.kt  Ownership-lease transitions: isOwnerless()/relinquishOwner()/claimOwner(); owner_user_id null = ownerless
 ADR-0098  game/api/src/main/kotlin/com/bliss/game/api/routes/LobbiesRoute.kt  Create counts active OWNED games; POST /v1/lobbies/{id}/ownership claim route (quota-gated, present-only)
+ADR-0098  game/api/src/main/kotlin/com/bliss/game/api/routes/SessionsRoute.kt  A guest leaves a game from a list: guest seat only, always 204, an ownerless lobby forgets its last host (amendment 2026-12-30)
 ADR-0098  game/api/src/main/kotlin/com/bliss/game/api/routes/LobbyWebSocketRoute.kt  Explicit leaveLobby frame relinquishes ownership; disconnect grace path drops presence only, keeps owner_user_id
 ADR-0098  game/infrastructure/src/main/kotlin/com/bliss/game/infrastructure/persistence/PostgresLobbyRepository.kt  findActiveByOwnerUser + findIdleOwnerless; eraseSession rule 2 vacates (owner_user_id NULL + owner_session_id sentinel) instead of transferring
 ADR-0098  game/api/openapi.yaml  POST /v1/lobbies/{lobbyId}/ownership (claim): 200 lobby / 401 / 403 not-present-or-owned / 409 quota
@@ -429,7 +430,7 @@ ADR-0129  frontend/src/ui/play/clueOnShow.ts                A grid opens with th
 ADR-0129  frontend/src/design-system/components/Lockup/**   One bird for the logo and the mascot (§14); one bird per view: the name alone where the bird is in the scenery
 ADR-0129  frontend/public/favicon.svg                       Same drawing as `SparrowShapes` (§14); then run `pnpm og:images` for the app icons
 ADR-0130  game/application/src/main/kotlin/com/bliss/game/application/usecases/SessionSecrets.kt   First secret of a guest session is remembered as SHA-256, then required (amends ADR-0018 §6, §7)
-ADR-0130  game/api/src/main/kotlin/com/bliss/game/api/routes/SessionsRoute.kt   Listing and erasing a guest session check X-Session-Secret
+ADR-0130  game/api/src/main/kotlin/com/bliss/game/api/routes/SessionsRoute.kt   Listing and erasing a guest session, and leaving one of its games, check X-Session-Secret
 ADR-0130  game/domain/src/main/kotlin/com/bliss/game/domain/Identifiers.kt   The reserved session id is refused wherever a caller names a session, and owns no lobby
 ADR-0130  game/api/src/main/kotlin/com/bliss/game/api/routes/LobbiesRoute.kt   Creating a lobby refuses the reserved session id
 ADR-0130  game/api/src/main/kotlin/com/bliss/game/api/routes/LobbyRebindRoute.kt   Rebinding a guest session to an account checks X-Session-Secret

@@ -46,7 +46,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 private const val INVALID_CREATE_TYPE = "https://bliss.example/errors/invalid-lobby-create-request"
-private const val INVALID_LOBBY_ID_TYPE = "https://bliss.example/errors/invalid-lobby-id"
+internal const val INVALID_LOBBY_ID_TYPE = "https://bliss.example/errors/invalid-lobby-id"
 private const val INVALID_LOBBY_CODE_TYPE = "https://bliss.example/errors/invalid-lobby-code"
 private const val LOBBY_NOT_FOUND_TYPE = "https://bliss.example/errors/lobby-not-found"
 private const val AUTH_REQUIRED_TYPE = "https://bliss.example/errors/auth-required"

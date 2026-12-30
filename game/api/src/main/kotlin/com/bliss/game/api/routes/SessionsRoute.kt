@@ -8,17 +8,24 @@
 // PR #11 of the multiplayer persistence rollout). Three-rule cascade
 // applied per lobby; always idempotent, always returns 200 with the
 // per-rule counts (zero is a valid success).
+//
+// DELETE /v1/sessions/{sessionId}/lobbies/{lobbyId} — a guest leaves a game
+// from the lists (ADR-0098 amendment 2026-12-30). Always 204.
 package com.bliss.game.api.routes
 
 import com.bliss.game.api.LobbyRooms
 import com.bliss.game.api.auth.CookieNames
 import com.bliss.game.api.dto.DeleteSessionResponseDto
 import com.bliss.game.api.dto.ProblemDetails
+import com.bliss.game.api.dto.ServerToClientFrame
 import com.bliss.game.api.mapper.toDto
 import com.bliss.game.application.auth.CookieVerifier
 import com.bliss.game.application.usecases.EraseSessionUseCase
+import com.bliss.game.application.usecases.LeaveAsGuestUseCase
 import com.bliss.game.application.usecases.ListLobbiesForSession
 import com.bliss.game.application.usecases.SessionSecrets
+import com.bliss.game.domain.LobbyId
+import com.bliss.game.domain.RaceEvent
 import com.bliss.game.domain.SessionId
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
@@ -36,6 +43,7 @@ private const val INVALID_SESSION_ID_TYPE = "https://bliss.example/errors/invali
 
 fun Route.sessions(
     listLobbies: ListLobbiesForSession,
+    leave: LeaveAsGuestUseCase,
     erase: EraseSessionUseCase,
     verifier: CookieVerifier,
     secrets: SessionSecrets,
@@ -60,6 +68,32 @@ fun Route.sessions(
                 return@get call.respondSessionSecretMismatch()
             }
             call.respond(summaries.map { it.toDto() })
+        }
+        delete("{sessionId}/lobbies/{lobbyId}") {
+            val sessionId =
+                runCatching { SessionId(call.parameters["sessionId"].orEmpty()) }.getOrNull()
+                    ?: return@delete call.respondSessionProblem(
+                        HttpStatusCode.BadRequest,
+                        "sessionId invalide",
+                        INVALID_SESSION_ID_TYPE,
+                        "sessionId doit être un UUID v7",
+                    )
+            val lobbyId =
+                runCatching { LobbyId(call.parameters["lobbyId"].orEmpty()) }.getOrNull()
+                    ?: return@delete call.respondSessionProblem(
+                        HttpStatusCode.BadRequest,
+                        "Identifiant de salon invalide",
+                        INVALID_LOBBY_ID_TYPE,
+                        "Le paramètre lobbyId doit être un identifiant base58 de 8 caractères.",
+                    )
+            if (!secrets.accepts(sessionId, call.sessionSecret())) return@delete call.respondSessionSecretMismatch()
+            val left = leave(lobbyId, sessionId)
+            if (left.events.isNotEmpty()) {
+                rooms.announce(lobbyId, left.events)
+                if (left.wasHost) rooms.announce(lobbyId, ServerToClientFrame.OwnershipChanged(lobbyId.value, null, null))
+                rooms.changed(lobbyId, RaceEvent.DEPARTURE)
+            }
+            call.respond(HttpStatusCode.NoContent)
         }
         delete("{sessionId}") {
             val raw = call.parameters["sessionId"].orEmpty()
