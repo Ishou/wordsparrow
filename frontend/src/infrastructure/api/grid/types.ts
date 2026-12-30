@@ -170,6 +170,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/puzzles/custom/{puzzleId}/solution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fetch the solution of the caller's own custom grid.
+         * @description Returns every letter of a custom grid to its owner, at any time and as
+         *     often as asked (ADR-0128, amendment 2026-12-30). Needs a session but
+         *     not `grilles:generate`: a started grid keeps its help once the
+         *     subscription ends.
+         *
+         *     Any other grid is the same 404 as an unknown id: one of another
+         *     account, a daily, a grid of a multiplayer game, or a grid made from a
+         *     player's own words. Every answer, refusals included, is sent with
+         *     `Cache-Control: private, no-store`.
+         */
+        get: operations["getCustomPuzzleSolution"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/puzzles/authored": {
         parameters: {
             query?: never;
@@ -1176,6 +1204,41 @@ export interface components {
              * @example 2026-05-09
              */
             date: string;
+            /**
+             * @description Every letter cell of the grid, row by row.
+             * @example [
+             *       {
+             *         "row": 0,
+             *         "column": 1,
+             *         "letter": "P"
+             *       },
+             *       {
+             *         "row": 0,
+             *         "column": 2,
+             *         "letter": "A"
+             *       },
+             *       {
+             *         "row": 0,
+             *         "column": 3,
+             *         "letter": "S"
+             *       }
+             *     ]
+             */
+            cells: {
+                /** @description Zero-indexed row of the cell. */
+                row: number;
+                /** @description Zero-indexed column of the cell. */
+                column: number;
+                /** @description Solution letter, single uppercase A-Z, without diacritics. */
+                letter: string;
+            }[];
+        };
+        /**
+         * @description The letters of a custom grid (ADR-0128), in the shape of `DailySolution`
+         *     without its date.
+         */
+        CustomPuzzleSolution: {
+            puzzleId: components["schemas"]["PuzzleId"];
             /**
              * @description Every letter cell of the grid, row by row.
              * @example [
@@ -2484,6 +2547,71 @@ export interface operations {
                      * @example 20
                      */
                     "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getCustomPuzzleSolution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID v7 identifier of the puzzle. */
+                puzzleId: components["parameters"]["PuzzleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Solution of the caller's grid. */
+            200: {
+                headers: {
+                    /**
+                     * @description No cache keeps the answer.
+                     * @example private, no-store
+                     */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomPuzzleSolution"];
+                };
+            };
+            /**
+             * @description Path parameter `puzzleId` is not a valid UUID. RFC 7807;
+             *     `type` is `https://bliss.example/errors/invalid-puzzle-id`.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description No valid `__Secure-ws_session` cookie; the same answer for every
+             *     id. RFC 7807;
+             *     `type` is `https://bliss.example/errors/auth-required`.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description No custom grid of the caller has this id. RFC 7807;
+             *     `type` is `https://bliss.example/errors/puzzle-not-found`.
+             */
+            404: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content: {

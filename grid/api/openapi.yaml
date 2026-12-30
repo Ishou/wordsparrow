@@ -476,6 +476,64 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
 
+  /v1/puzzles/custom/{puzzleId}/solution:
+    get:
+      operationId: getCustomPuzzleSolution
+      summary: Fetch the solution of the caller's own custom grid.
+      description: |
+        Returns every letter of a custom grid to its owner, at any time and as
+        often as asked (ADR-0128, amendment 2026-12-30). Needs a session but
+        not `grilles:generate`: a started grid keeps its help once the
+        subscription ends.
+
+        Any other grid is the same 404 as an unknown id: one of another
+        account, a daily, a grid of a multiplayer game, or a grid made from a
+        player's own words. Every answer, refusals included, is sent with
+        `Cache-Control: private, no-store`.
+      tags: [puzzles]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/PuzzleId'
+      responses:
+        '200':
+          description: Solution of the caller's grid.
+          headers:
+            Cache-Control:
+              description: No cache keeps the answer.
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomPuzzleSolution'
+        '400':
+          description: |
+            Path parameter `puzzleId` is not a valid UUID. RFC 7807;
+            `type` is `https://bliss.example/errors/invalid-puzzle-id`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: |
+            No valid `__Secure-ws_session` cookie; the same answer for every
+            id. RFC 7807;
+            `type` is `https://bliss.example/errors/auth-required`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: |
+            No custom grid of the caller has this id. RFC 7807;
+            `type` is `https://bliss.example/errors/puzzle-not-found`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
   /v1/puzzles/authored:
     post:
       operationId: createAuthoredPuzzle
@@ -2513,6 +2571,36 @@ components:
           format: date
           description: The requested UTC date.
           example: '2026-05-09'
+        cells:
+          type: array
+          minItems: 1
+          description: Every letter cell of the grid, row by row.
+          items:
+            type: object
+            required: [row, column, letter]
+            properties:
+              row: { type: integer, minimum: 0, description: Zero-indexed row of the cell. }
+              column: { type: integer, minimum: 0, description: Zero-indexed column of the cell. }
+              letter:
+                type: string
+                minLength: 1
+                maxLength: 1
+                pattern: '^[A-Z]$'
+                description: Solution letter, single uppercase A-Z, without diacritics.
+          example:
+            - { row: 0, column: 1, letter: P }
+            - { row: 0, column: 2, letter: A }
+            - { row: 0, column: 3, letter: S }
+
+    CustomPuzzleSolution:
+      type: object
+      description: |
+        The letters of a custom grid (ADR-0128), in the shape of `DailySolution`
+        without its date.
+      required: [puzzleId, cells]
+      properties:
+        puzzleId:
+          $ref: '#/components/schemas/PuzzleId'
         cells:
           type: array
           minItems: 1
