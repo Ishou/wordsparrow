@@ -52,6 +52,18 @@ describe('payloadsEqual', () => {
     expect(payloadsEqual(typedAt(1), typedAt())).toBe(true);
   });
 
+  it('detects a mark of the solution', () => {
+    const cell = { r: 0, c: 0 };
+    expect(payloadsEqual(payload({ revealed: [cell] }), payload({}))).toBe(false);
+    expect(payloadsEqual(payload({ revealed: [cell] }), payload({ revealed: [{ r: 0, c: 1 }] }))).toBe(false);
+    expect(payloadsEqual(payload({ revealed: [cell] }), payload({ revealed: [cell] }))).toBe(true);
+  });
+
+  it('detects help', () => {
+    expect(payloadsEqual(payload({ helped: true }), payload({}))).toBe(false);
+    expect(payloadsEqual(payload({ helped: true }), payload({ helped: true }))).toBe(true);
+  });
+
   it('detects an erasure or a restart', () => {
     expect(payloadsEqual(payload({ erased: [{ r: 0, c: 0, t: 1 }] }), payload({}))).toBe(false);
     expect(payloadsEqual(payload({ restartedAt: 1 }), payload({}))).toBe(false);

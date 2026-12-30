@@ -28,6 +28,8 @@ function encodeGrid(grid: SoloStorePayload): string {
     t: times.some((t) => t > 0) ? times : undefined,
     k: grid.lockedCells.flatMap(({ r, c }) => [r, c]),
     x: grid.erased?.flatMap(({ r, c, t }) => [r, c, t]),
+    v: grid.revealed?.flatMap(({ r, c }) => [r, c]),
+    a: grid.helped,
     h: grid.hintsUsed || undefined,
     s: grid.elapsedSeconds || undefined,
     b: grid.restartedAt,
@@ -46,6 +48,8 @@ function decodeGrid(raw: string): SoloStorePayload {
     entries: rows(stored?.e, 3).map(([r, c, l], i) => ({ r, c, l, t: times[i] || undefined })),
     lockedCells: rows(stored?.k, 2).map(([r, c]) => ({ r, c })),
     erased: rows(stored?.x, 3).map(([r, c, t]) => ({ r, c, t })),
+    revealed: rows(stored?.v, 2).map(([r, c]) => ({ r, c })),
+    helped: stored?.a,
     hintsUsed: stored?.h,
     elapsedSeconds: stored?.s,
     restartedAt: stored?.b,
@@ -199,6 +203,26 @@ export function saveSoloLockedCell(sessionId: string, puzzleId: string, row: num
   writeGrid(sessionId, puzzleId, withTimes({ ...grid, lockedCells: [...grid.lockedCells, { r: row, c: column }] }));
 }
 
+export function loadSoloRevealedCells(sessionId: string, puzzleId: string): SoloLockedCell[] {
+  return (readGrid(sessionId, puzzleId).revealed ?? []).map((e) => ({ row: e.r, column: e.c }));
+}
+
+/** Writes letters of the solution, locks them and remembers where they come from, all at once. */
+export function revealSoloLetters(sessionId: string, puzzleId: string, letters: ReadonlyArray<SoloEntry>): void {
+  const grid = readGrid(sessionId, puzzleId);
+  const cells = letters.map(({ row, column }) => ({ r: row, c: column }));
+  const given: SoloStorePayload = { ...EMPTY_PAYLOAD, entries: letters.map(({ row, column, letter }) => ({ r: row, c: column, l: letter })), lockedCells: cells, revealed: cells, helped: true, restartedAt: grid.restartedAt };
+  writeGrid(sessionId, puzzleId, mergeProgress({ payload: grid }, { payload: given }));
+}
+
+export function isSoloGridHelped(sessionId: string, puzzleId: string): boolean {
+  return readGrid(sessionId, puzzleId).helped === true;
+}
+
+export function markSoloGridHelped(sessionId: string, puzzleId: string): void {
+  writeGrid(sessionId, puzzleId, { ...readGrid(sessionId, puzzleId), helped: true });
+}
+
 export function loadSoloHintsUsed(sessionId: string, puzzleId: string): number {
   return readGrid(sessionId, puzzleId).hintsUsed;
 }
@@ -226,7 +250,7 @@ export function saveSoloElapsed(sessionId: string, puzzleId: string, seconds: nu
 /** Starts a grid over; the time kept here voids the copy on other devices (ADR-0126). */
 export function clearSoloEntriesForPuzzle(sessionId: string, puzzleId: string): void {
   const grid = readGrid(sessionId, puzzleId);
-  if (hasProgress(grid)) writeGrid(sessionId, puzzleId, { ...EMPTY_PAYLOAD, restartedAt: nextTime(grid) });
+  if (hasProgress(grid)) writeGrid(sessionId, puzzleId, { ...EMPTY_PAYLOAD, ...(grid.helped && { helped: true }), restartedAt: nextTime(grid) });
 }
 
 /** The full blob for one puzzle — backs the sync layer's merge (ADR-0075). */

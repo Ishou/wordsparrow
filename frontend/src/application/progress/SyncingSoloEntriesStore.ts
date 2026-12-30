@@ -9,6 +9,16 @@ export function createSyncingSoloEntriesStore(
   return {
     load: (puzzleId) => inner.load(puzzleId),
     loadLockedCells: (puzzleId) => inner.loadLockedCells(puzzleId),
+    loadRevealedCells: (puzzleId) => inner.loadRevealedCells?.(puzzleId) ?? [],
+    reveal: (puzzleId, letters) => {
+      inner.reveal?.(puzzleId, letters);
+      onMutate(puzzleId);
+    },
+    isHelped: (puzzleId) => inner.isHelped?.(puzzleId) ?? false,
+    markHelped: (puzzleId) => {
+      inner.markHelped?.(puzzleId);
+      onMutate(puzzleId);
+    },
     loadHintsUsed: (puzzleId) => inner.loadHintsUsed(puzzleId),
     loadElapsed: (puzzleId) => inner.loadElapsed(puzzleId),
     loadLastPlayed: (puzzleId) => inner.loadLastPlayed?.(puzzleId) ?? null,
