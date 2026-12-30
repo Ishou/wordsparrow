@@ -166,6 +166,39 @@ describe('localStorageSolo cell times (ADR-0126)', () => {
     expect(loadSoloPayload(SESSION, PUZZLE_A).entries).toEqual([{ r: 0, c: 0, l: 'A' }]);
   });
 
+  it('letters of the solution replace, lock and keep their mark after a reload', async () => {
+    const { saveSoloLetter, revealSoloLetters } = await loadFresh();
+    saveSoloLetter(SESSION, PUZZLE_A, 0, 0, 'Z');
+    revealSoloLetters(SESSION, PUZZLE_A, [{ row: 0, column: 0, letter: 'A' }, { row: 0, column: 1, letter: 'B' }]);
+    const { loadSoloEntries, loadSoloLockedCells, loadSoloRevealedCells } = await loadFresh();
+    expect(loadSoloEntries(SESSION, PUZZLE_A)).toEqual([{ row: 0, column: 0, letter: 'A' }, { row: 0, column: 1, letter: 'B' }]);
+    const cells = [{ row: 0, column: 0 }, { row: 0, column: 1 }];
+    expect(loadSoloLockedCells(SESSION, PUZZLE_A)).toEqual(cells);
+    expect(loadSoloRevealedCells(SESSION, PUZZLE_A)).toEqual(cells);
+  });
+
+  it('remembers help after a restart, whichever move follows', async () => {
+    const { saveSoloLetter, revealSoloLetters, markSoloGridHelped, isSoloGridHelped, clearSoloEntriesForPuzzle, saveSoloElapsed } = await loadFresh();
+    expect(isSoloGridHelped(SESSION, PUZZLE_A)).toBe(false);
+    revealSoloLetters(SESSION, PUZZLE_A, [{ row: 0, column: 0, letter: 'A' }]);
+    markSoloGridHelped(SESSION, PUZZLE_B);
+    for (const id of [PUZZLE_A, PUZZLE_B]) {
+      clearSoloEntriesForPuzzle(SESSION, id);
+      saveSoloLetter(SESSION, id, 0, 1, 'B');
+      saveSoloElapsed(SESSION, id, 5);
+      saveSoloLetter(SESSION, id, 0, 1, null);
+      expect((await loadFresh()).isSoloGridHelped(SESSION, id)).toBe(true);
+    }
+  });
+
+  it('letters can be revealed in a grid that was started over', async () => {
+    const { saveSoloLetter, clearSoloEntriesForPuzzle, revealSoloLetters, loadSoloRevealedCells } = await loadFresh();
+    saveSoloLetter(SESSION, PUZZLE_A, 0, 0, 'Z');
+    clearSoloEntriesForPuzzle(SESSION, PUZZLE_A);
+    revealSoloLetters(SESSION, PUZZLE_A, [{ row: 0, column: 0, letter: 'A' }]);
+    expect(loadSoloRevealedCells(SESSION, PUZZLE_A)).toEqual([{ row: 0, column: 0 }]);
+  });
+
   it('starting over keeps only the time it happened', async () => {
     const { saveSoloLetter, clearSoloEntriesForPuzzle, loadSoloPayload } = await loadFresh();
     saveSoloLetter(SESSION, PUZZLE_A, 0, 0, 'A');

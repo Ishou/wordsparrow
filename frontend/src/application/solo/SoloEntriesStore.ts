@@ -16,6 +16,12 @@ export interface SoloEntriesStore {
   save(puzzleId: string, row: number, column: number, letter: string | null): void;
   loadLockedCells(puzzleId: string): ReadonlyArray<SoloLockedCell>;
   lockCell(puzzleId: string, row: number, column: number): void;
+  // Cells whose letter the player took from the solution (ADR-0135); they are locked too.
+  loadRevealedCells?(puzzleId: string): ReadonlyArray<SoloLockedCell>;
+  reveal?(puzzleId: string, letters: ReadonlyArray<SoloEntry>): void;
+  // Any letter or the whole solution was shown; starting over does not undo it.
+  isHelped?(puzzleId: string): boolean;
+  markHelped?(puzzleId: string): void;
   // Number of hints already consumed on this puzzle (0 when none).
   // The hint counter is ephemeral React state; persisting the running
   // tally per-puzzle lets a page reload restore `hintsRemaining` from
@@ -56,6 +62,10 @@ export interface SoloEntriesStorage {
   ): void;
   loadLocked(sessionId: string, puzzleId: string): ReadonlyArray<SoloLockedCell>;
   lockCell(sessionId: string, puzzleId: string, row: number, column: number): void;
+  loadRevealed?(sessionId: string, puzzleId: string): ReadonlyArray<SoloLockedCell>;
+  reveal?(sessionId: string, puzzleId: string, letters: ReadonlyArray<SoloEntry>): void;
+  isHelped?(sessionId: string, puzzleId: string): boolean;
+  markHelped?(sessionId: string, puzzleId: string): void;
   loadHintsUsed(sessionId: string, puzzleId: string): number;
   recordHintUsed(sessionId: string, puzzleId: string): void;
   loadElapsed(sessionId: string, puzzleId: string): number;
@@ -75,6 +85,10 @@ export function createSoloEntriesStore(deps: SoloEntriesStoreDeps): SoloEntriesS
     loadLockedCells: (puzzleId) => storage.loadLocked(getSessionId(), puzzleId),
     lockCell: (puzzleId, row, column) =>
       storage.lockCell(getSessionId(), puzzleId, row, column),
+    loadRevealedCells: (puzzleId) => storage.loadRevealed?.(getSessionId(), puzzleId) ?? [],
+    reveal: (puzzleId, letters) => storage.reveal?.(getSessionId(), puzzleId, letters),
+    isHelped: (puzzleId) => storage.isHelped?.(getSessionId(), puzzleId) ?? false,
+    markHelped: (puzzleId) => storage.markHelped?.(getSessionId(), puzzleId),
     loadHintsUsed: (puzzleId) => storage.loadHintsUsed(getSessionId(), puzzleId),
     recordHintUsed: (puzzleId) => storage.recordHintUsed(getSessionId(), puzzleId),
     loadElapsed: (puzzleId) => storage.loadElapsed(getSessionId(), puzzleId),

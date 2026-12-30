@@ -17,6 +17,31 @@ function sortedLocks(p: SoloStorePayload) {
   return [...p.lockedCells].sort((a, b) => `${a.r},${a.c}`.localeCompare(`${b.r},${b.c}`));
 }
 
+describe('mergeProgress — letters of the solution (ADR-0135)', () => {
+  const cell = { r: 0, c: 0 };
+  const revealed = { payload: payload({ entries: [{ ...cell, l: 'A' }], lockedCells: [cell], revealed: [cell] }), updatedAt: T1 };
+
+  it('keeps the mark whichever side has it, over a letter typed later', () => {
+    const typed = { payload: payload({ entries: [{ ...cell, l: 'Z' }] }), updatedAt: T2 };
+    for (const merged of [mergeProgress(revealed, typed), mergeProgress(typed, revealed)]) {
+      expect(sortedEntries(merged)).toEqual([{ ...cell, l: 'A' }]);
+      expect(merged.revealed).toEqual([cell]);
+    }
+  });
+
+  it('remembers the help of either side, even after a restart, and invents none', () => {
+    const helped = { payload: payload({ helped: true }), updatedAt: T1 };
+    const restarted = { payload: payload({ restartedAt: Date.parse(T2) }), updatedAt: T2 };
+    expect(mergeProgress(helped, restarted).helped).toBe(true);
+    expect(mergeProgress(restarted, helped).helped).toBe(true);
+    expect(mergeProgress(restarted, { payload: EMPTY_PAYLOAD })).not.toHaveProperty('helped');
+  });
+
+  it('drops the mark with the grid that was started over', () => {
+    expect(mergeProgress(revealed, { payload: payload({ restartedAt: Date.parse(T2) }) }).revealed).toBeUndefined();
+  });
+});
+
 describe('mergeProgress — filled cells', () => {
   it('unions disjoint cells from both sides', () => {
     const merged = mergeProgress(

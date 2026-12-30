@@ -2,9 +2,10 @@ import type { SoloEntriesStore, SoloEntry, SoloLockedCell } from '@/application/
 
 /** A complete `SoloEntriesStore` that lives in memory. */
 export function createInMemorySoloEntriesStore(): SoloEntriesStore {
-  const grids = new Map<string, { entries: SoloEntry[]; locked: SoloLockedCell[]; hints: number; elapsed: number }>();
+  const grids = new Map<string, { entries: SoloEntry[]; locked: SoloLockedCell[]; revealed: SoloLockedCell[]; hints: number; elapsed: number }>();
+  const helped = new Set<string>();
   const grid = (id: string) => {
-    const found = grids.get(id) ?? { entries: [], locked: [], hints: 0, elapsed: 0 };
+    const found = grids.get(id) ?? { entries: [], locked: [], revealed: [], hints: 0, elapsed: 0 };
     grids.set(id, found);
     return found;
   };
@@ -20,6 +21,17 @@ export function createInMemorySoloEntriesStore(): SoloEntriesStore {
       const g = grid(id);
       if (!g.locked.some((c) => c.row === row && c.column === column)) g.locked.push({ row, column });
     },
+    loadRevealedCells: (id) => [...grid(id).revealed],
+    reveal: (id, letters) => {
+      const g = grid(id);
+      const isGiven = (e: SoloLockedCell) => letters.some((l) => l.row === e.row && l.column === e.column);
+      g.entries = [...g.entries.filter((e) => !isGiven(e)), ...letters];
+      g.locked = [...g.locked.filter((e) => !isGiven(e)), ...letters];
+      helped.add(id);
+      g.revealed = [...g.revealed.filter((e) => !isGiven(e)), ...letters];
+    },
+    isHelped: (id) => helped.has(id),
+    markHelped: (id) => void helped.add(id),
     loadHintsUsed: (id) => grid(id).hints,
     recordHintUsed: (id) => void (grid(id).hints += 1),
     loadElapsed: (id) => grid(id).elapsed,

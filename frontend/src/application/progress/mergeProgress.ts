@@ -53,6 +53,9 @@ export function mergeProgress(local: TimestampedPayload, remote: TimestampedPayl
   const merged = [...byCell.values()];
   const erased = merged.filter((e) => e.rank === TYPED && e.l === '').map(({ r, c, t }) => ({ r, c, t }));
 
+  const wasRevealed = new Set(current.flatMap((side) => side.payload.revealed ?? []).map((e) => cellKey(e.r, e.c)));
+  const revealed = merged.filter((e) => e.rank === LOCKED_LETTER && wasRevealed.has(cellKey(e.r, e.c))).map(({ r, c }) => ({ r, c }));
+
   return {
     entries: merged
       .filter((e) => e.l !== '')
@@ -62,6 +65,9 @@ export function mergeProgress(local: TimestampedPayload, remote: TimestampedPayl
     // Two devices both counting ⇒ keep the larger.
     elapsedSeconds: Math.max(...current.map((side) => side.payload.elapsedSeconds)),
     ...(erased.length > 0 && { erased }),
+    ...(revealed.length > 0 && { revealed }),
+    // Of the two sides even when one of them was started over since.
+    ...((local.payload.helped || remote.payload.helped) && { helped: true }),
     ...(restartedAt > 0 && { restartedAt }),
   };
 }
