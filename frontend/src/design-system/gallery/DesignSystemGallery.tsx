@@ -116,7 +116,7 @@ export function DesignSystemGallery() {
           </div>
         </Card>
 
-        <Card name="DefCell" desc="Définitions en Fredoka étroite · centrées, 13, 11,5 ou 10 px pour une case de 56 px. Rose pour la seule définition en cours.">
+        <Card name="DefCell" desc="Définitions en Fredoka étroite · centrées, 13, 11,5, 11 ou 10 px pour une case de 56 px. Rose pour la seule définition en cours.">
           <div className={css({ display: 'inline-flex', gap: '24px', bg: 'ws.jade', borderRadius: '13px', padding: '18px 26px', flexWrap: 'wrap', alignItems: 'flex-start' })}>
             <Var label="Single" w={58}><DefCell clues={['Oiseau']} /></Var>
             <Var label="Active" w={58}><DefCell clues={['Capitale']} activeClue={0} /></Var>

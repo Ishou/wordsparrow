@@ -11,10 +11,11 @@ const MAX_LINES = 4;
 
 const KEPT_WHOLE = false;
 const CUT_ALLOWED = true;
-// In order of preference: a word is cut only when the clue does not fit whole at 11.5 px.
+// In order of preference: a word is cut only when the clue does not fit whole at 11 px.
 const ATTEMPTS = [
   [13, KEPT_WHOLE],
   [11.5, KEPT_WHOLE],
+  [11, KEPT_WHOLE],
   [13, CUT_ALLOWED],
   [11.5, CUT_ALLOWED],
   [10, KEPT_WHOLE],

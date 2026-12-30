@@ -32,7 +32,9 @@ describe('layoutClue', () => {
     ['even lines', 'Nom donné à Jacob', 'whole', 13, ['Nom', 'donné', 'à Jacob']],
     ['two lines in half a cell', 'Pays de Marrakech', 'half', 11.5, ['Pays de', 'Marrakech']],
     ['no cut word when 10 px is enough', 'Cabinet sans ministre', 'half', 10, ['Cabinet sans', 'ministre']],
-    ['a word cut at 13 px when 11.5 px does not take it whole', 'Connaissance sommaire', 'whole', 13, ['Connais-', 'sance', 'sommaire']],
+    ['a word kept whole at 11 px in half a cell', 'Scientifique', 'half', 11, ['Scientifique']],
+    ['a word kept whole at 11 px in a cell of its own', 'Union européenne', 'whole', 11, ['Union', 'européenne']],
+    ['a word cut at 13 px when 11 px does not take it whole', 'Connaissance sommaire', 'whole', 13, ['Connais-', 'sance', 'sommaire']],
     ['a compound word broken at its hyphen', 'Vin d’Aloxe-Corton', 'half', 10, ['Vin d’Aloxe-', 'Corton']],
     ['no line starting with a question mark', 'Où va le train ?', 'half', 11.5, ['Où va le', 'train ?']],
   ] as const)('gives %s', (_, clue, box, size, lines) => {
