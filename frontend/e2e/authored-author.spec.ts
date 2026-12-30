@@ -69,13 +69,12 @@ test.describe('the author', () => {
     await answerNow(page, [{ method: 'post', path: '/v1/puzzles/authored', status: 422, body: { type: 'x', title: 'x', status: 422, leftOutEntryIndexes: [3] } }]);
     await create(page).click();
     const sheet = page.getByRole('dialog', { name: '1 mot n’a pas trouvé sa place' });
-    await checked(page, 'words that do not fit');
+    await checked(page, 'words that do not fit', sheet);
     await sheet.getByRole('button', { name: 'Changer mes mots' }).click();
     await expect(page.getByRole('button', { name: /^Changer Médor/ })).toContainText('Sans place');
     await answerNow(page, [{ method: 'post', path: '/v1/puzzles/authored', pending: true }]);
     await create(page).click();
-    await expect(page.getByRole('heading', { name: 'Ta grille arrive' })).toBeVisible();
-    await checked(page, 'grid being made');
+    await checked(page, 'grid being made', page.getByRole('heading', { name: 'Ta grille arrive' }));
   });
 
   test('writes another grid from the list that told the first one is made', async ({ page }) => {
@@ -95,9 +94,9 @@ test.describe('the author', () => {
 
   test('finds a grid again, starts from its words, and deletes it', async ({ page }) => {
     await openAs(page, SUBSCRIBER, '/mes-grilles');
-    await checked(page, 'list of grids');
+    await checked(page, 'list of grids', page.getByRole('link', { name: /Léa, Licorne/ }));
     await page.getByRole('link', { name: /Léa, Licorne/ }).click();
-    await checked(page, 'made grid');
+    await checked(page, 'made grid', page.getByRole('heading', { name: 'Ta grille est prête' }));
     await page.getByRole('button', { name: 'Reprendre mes mots' }).click();
     await expect(page.getByRole('button', { name: /^Enlever/ })).toHaveCount(6);
     await page.goBack();
@@ -115,8 +114,7 @@ test.describe('the author', () => {
     await openAs(page, [...GUEST, { path: '/v1/puzzles/authored', status: 401 }], `/mes-grilles/${EXAMPLE}`);
     await expect(page).toHaveURL(`/pour-toi/${EXAMPLE}`);
     await page.goto('/mes-grilles');
-    await expect(page.getByRole('button', { name: 'Se connecter' })).toBeVisible();
-    await checked(page, 'list of grids of a guest');
+    await checked(page, 'list of grids of a guest', page.getByRole('button', { name: 'Se connecter' }));
   });
 
   test('does not leave the words on the screen for the next player', async ({ page }) => {
@@ -137,19 +135,16 @@ test.describe('every screen of the author, on a phone', () => {
     test(`writing, ${theme}`, async ({ page }) => {
       await page.addInitScript((value) => localStorage.setItem('wordsparrow.theme', value), theme);
       await openAs(page, SUBSCRIBER, '/creer');
-      await expect(word(page)).toBeVisible();
-      await checked(page, `empty, ${theme}`);
+      await checked(page, `empty, ${theme}`, word(page));
       await write(page, PAIRS);
       await page.keyboard.type('noel2');
-      await expect(page.getByText('Pas de chiffre')).toBeVisible();
-      await checked(page, `three words, ${theme}`);
+      await checked(page, `three words, ${theme}`, page.getByText('Pas de chiffre'));
     });
   }
   test('a made grid, on the narrowest one', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
     await openAs(page, SUBSCRIBER, `/mes-grilles/${EXAMPLE}`);
-    await expect(page.getByRole('button', { name: 'Reprendre mes mots' })).toBeVisible();
-    await checked(page, 'made grid, 320 px');
+    await checked(page, 'made grid, 320 px', page.getByRole('button', { name: 'Reprendre mes mots' }));
   });
   // With the room of the arrow taken away, these words need a second line.
   test('the row of a grid keeps its height once it is made', async ({ page }) => {
@@ -167,7 +162,6 @@ test.describe('every screen of the author, on a phone', () => {
   });
   test('without the subscription', async ({ page }) => {
     await openAs(page, GUEST, '/creer');
-    await expect(page.getByRole('link', { name: 'Voir l’abonnement' })).toBeVisible();
-    await checked(page, 'offer');
+    await checked(page, 'offer', page.getByRole('link', { name: 'Voir l’abonnement' }));
   });
 });

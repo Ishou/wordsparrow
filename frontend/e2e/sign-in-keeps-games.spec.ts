@@ -20,10 +20,9 @@ test('signing in in another tab hands the guest’s seats over, once', async ({ 
   await page.addInitScript((id) => window.localStorage.setItem('bliss.session.id', id), GUEST_ID);
   await answerWith(page, [...GUEST, { method: 'post', path: REBIND, status: 204 }]);
 
-  // The page reads « guest » before the answer comes, and coming back too early would not ask again.
-  const firstAnswer = page.waitForResponse('**/v1/auth/whoami');
+  // The page reads « guest » before the answer comes, and coming back before it is read would not ask again.
   await page.goto('/');
-  await (await firstAnswer).finished();
+  await page.waitForFunction(() => localStorage.getItem('wordsparrow.signedInAs') !== null);
   await expect(page.getByRole('link', { name: 'Ton espace et tes réglages' })).toBeVisible();
   await answerNow(page, signedIn());
   await comeBack(page);

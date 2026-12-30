@@ -19,8 +19,7 @@ const signed = (authorName: string) => {
 test.describe('the player who gets the link', () => {
   test('sees whose grid it is, plays without an account and tells its author', async ({ page }) => {
     await openAs(page, GUEST, `/pour-toi/${EXAMPLE}`);
-    await expect(page.getByRole('heading', { name: 'Camille t’a fait une grille' })).toBeVisible();
-    await checked(page, 'received grid');
+    await checked(page, 'received grid', page.getByRole('heading', { name: 'Camille t’a fait une grille' }));
     expect(await page.title()).not.toContain('Camille');
     const robots = await page.locator('meta[name=robots]').evaluateAll((tags) => tags.map((tag) => tag.getAttribute('content')));
     expect(robots).not.toEqual([]);
@@ -37,7 +36,7 @@ test.describe('the player who gets the link', () => {
     await last.focus();
     await page.keyboard.press(first.letter);
     await expect(page.getByRole('button', { name: 'Le dire à Camille' })).toBeVisible({ timeout: 15_000 });
-    await checked(page, 'finished received grid');
+    await checked(page, 'finished received grid', page.getByRole('button', { name: 'Le dire à Camille' }));
   });
 
   test('reports the grid, and never one of its clues', async ({ page }) => {
@@ -51,7 +50,7 @@ test.describe('the player who gets the link', () => {
     const sheet = page.getByRole('dialog', { name: 'Signaler cette grille' });
     await expect(sheet.getByRole('button', { name: 'Envoyer' })).toBeDisabled();
     await sheet.getByLabel('Une insulte').check();
-    await checked(page, 'report of a grid');
+    await checked(page, 'report of a grid', sheet);
     await sheet.getByRole('button', { name: 'Envoyer' }).click();
     await expect(sheet).toBeHidden();
     expect(asked.filter((url) => url.includes('/v1/survey'))).toEqual([]);
@@ -61,8 +60,7 @@ test.describe('the player who gets the link', () => {
     test(`is told to ask for the link again when the grid ${why}`, async ({ page }) => {
       await openAs(page, GUEST, `/pour-toi/${id}`);
       await expect(page.getByRole('heading', { name: 'Grille introuvable' })).toBeVisible();
-      await expect(page.getByText('Redemande le lien')).toBeVisible();
-      await checked(page, 'grid that is gone');
+      await checked(page, 'grid that is gone', page.getByText('Redemande le lien'));
     });
   }
 

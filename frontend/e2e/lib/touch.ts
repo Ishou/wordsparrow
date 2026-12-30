@@ -36,6 +36,7 @@ export function touchZones(page: Page, except = ''): Promise<TouchZone[]> {
     for (const el of shown) {
       el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
       await new Promise(requestAnimationFrame);
+      if (!el.isConnected) throw new Error(`« ${nameOf(el)} » left the page while it was measured: wait for what comes after it`);
       const box = el.getBoundingClientRect();
       const x = box.x + box.width / 2;
       const y = box.y + box.height / 2;
