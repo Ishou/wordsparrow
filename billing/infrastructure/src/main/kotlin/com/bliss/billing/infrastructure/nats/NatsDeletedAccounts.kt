@@ -35,7 +35,7 @@ class NatsDeletedAccounts(
         runCatching {
             val event = json.decodeFromString(UserDeletedPayload.serializer(), checkNotNull(message.data).decodeToString())
             DeletedAccount(UUID.fromString(event.userId), event.deletedAt?.let(Instant::parse) ?: checkNotNull(message.time).toInstant())
-        }.onFailure { log.warn("event=billing_deletion_unreadable seq={}", message.seq, it) }.getOrNull()
+        }.onFailure { log.warn("event=billing_deletion_unreadable seq={} error={}", message.seq, it::class.simpleName) }.getOrNull()
 
     private companion object {
         const val NO_MESSAGE_FOUND = 10037
