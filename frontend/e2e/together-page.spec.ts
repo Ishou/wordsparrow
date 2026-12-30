@@ -62,8 +62,8 @@ test.describe('playing together before anything has answered, on a phone', () =>
       await expect(join).toBeInViewport({ ratio: 1 });
       await page.evaluate(() => document.fonts.ready);
       // The app draws the page again over the one the build wrote.
-      await expect.poll(() => join.boundingBox()).not.toBeNull();
-      const before = await join.boundingBox();
+      let before: Awaited<ReturnType<typeof join.boundingBox>> = null;
+      await expect.poll(async () => { before = await join.boundingBox(); return before; }).not.toBeNull();
       await expect(page.getByRole('button', { name: 'Créer une partie' })).toBeVisible();
       expect(await join.boundingBox()).toEqual(before);
     });
