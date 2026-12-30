@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
-import { CaretRight, UsersThree } from '@phosphor-icons/react';
+import { CaretRight } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import type { LobbySummary } from '@/application/game';
 import type { LobbyId } from '@/domain/game';
 import { focusable } from '@/ui/home/homeStyles';
-import { PlayerFace } from '@/ui/page/PlayerFace';
+import { Crowd } from '@/ui/resume/Crowd';
 import { gameDetail, gameName } from './gamesModel';
 
 export const gameList = css({ listStyle: 'none', margin: 0, padding: 0 });
@@ -15,25 +15,6 @@ const words = css({ flex: 1, minWidth: 0 });
 const name = css({ display: 'block', fontSize: '15px', fontWeight: 'black', lineHeight: '20px', overflowWrap: 'anywhere' });
 const detail = css({ display: 'block', fontSize: '13px', fontWeight: 'bold', lineHeight: '18px', color: 'ws.textMuted' });
 const caret = css({ flex: 'none' });
-const faces = css({ display: 'flex', flex: 'none' });
-const face = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '34px', height: '34px', borderRadius: '50%', boxShadow: '0 0 0 2px token(colors.ws.surface)', '&:not(:first-child)': { marginLeft: '-7px' } });
-const unknownFace = css({ bg: 'ws.modeMulti', color: 'white' });
-
-const FACES = 3;
-
-function Faces({ game }: { readonly game: LobbySummary }) {
-  if (!game.players?.length) return <span className={faces} aria-hidden="true"><span className={cx(face, unknownFace)}><UsersThree size={19} weight="fill" /></span></span>;
-  // The colour goes with the seat; the player comes first in their own list.
-  const seats = game.players.map((player, index) => ({ ...player, seat: player.seat ?? index })).sort((a, b) => Number(b.self) - Number(a.self));
-  return (
-    <span className={faces} aria-hidden="true">
-      {seats.slice(0, seats.length > 4 ? FACES : 4).map(({ pseudonym, seat }) => (
-        <span key={seat} className={face}><PlayerFace pseudonym={pseudonym} seat={seat} size={34} /></span>
-      ))}
-    </span>
-  );
-}
-
 /** One multiplayer game; a game without a host is claimed instead of opened (ADR-0098). */
 export function GameRow({ game, now, onClaim, actions }: {
   readonly game: LobbySummary;
@@ -44,7 +25,7 @@ export function GameRow({ game, now, onClaim, actions }: {
 }) {
   const face = (
     <>
-      <Faces game={game} />
+      <Crowd game={game} size={38} />
       <span className={words}><span className={name}>{gameName(game)}</span>{' '}<span className={detail}>{gameDetail(game, now)}</span></span>
       {actions ? null : <CaretRight className={caret} size={16} weight="bold" aria-hidden="true" />}
     </>

@@ -15,6 +15,14 @@ export interface KeptGames {
   readonly until?: ReadonlyArray<number | null>;
 }
 
+/** A grid made by somebody else, opened from a link and begun here; who made it is not kept. */
+export interface KeptReceived {
+  readonly id: string;
+  readonly width: number;
+  readonly height: number;
+  readonly total: number;
+}
+
 /** What a grid is, never how far the player got: progress is always read from the device's own grids. */
 export interface KeptHome {
   /** The account the custom grids belong to; null for a guest. */

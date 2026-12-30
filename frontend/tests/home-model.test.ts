@@ -5,6 +5,7 @@ import {
   dayTitle,
   deriveAction,
   deriveCatchUp,
+  deriveReceived,
   deriveStarted,
   deriveToday,
   deriveWeek,
@@ -63,6 +64,16 @@ describe('deriveToday', () => {
   });
 });
 
+describe('deriveReceived', () => {
+  it('lists the grids of others that have a letter and are not finished', () => {
+    const received = ['begun', 'empty', 'done'].map((id) => ({ id, width: 11, height: 9, total: 40 }));
+    const progress = { begun: { locked: 0, filled: 10 }, empty: { locked: 0, filled: 0 }, done: { locked: 40, filled: 40 } };
+    expect(deriveReceived(received, (id) => progress[id as keyof typeof progress], () => 7)).toEqual([
+      { kind: 'received', puzzleId: 'begun', title: '11 × 9', pct: 25, at: 7, playedAt: 7 },
+    ]);
+  });
+});
+
 describe('deriveStarted', () => {
   const infos = infosOf({ [TODAY]: 3, '2026-09-24': 5, '2026-09-20': 2, '2026-09-19': 10, '2026-09-18': 0 }, { locked: { '2026-09-19': 10 } });
 
@@ -72,10 +83,10 @@ describe('deriveStarted', () => {
       { grid: custom('c2', '2026-09-23T10:00:00Z'), filled: 20, locked: 20 },
     ];
     expect(deriveStarted(infos.values(), customs, TODAY, never)).toEqual([
-      { kind: 'daily', date: TODAY, today: true, title: 'Samedi 26', pct: 30 },
-      { kind: 'daily', date: '2026-09-24', title: 'Jeudi 24', pct: 50 },
-      { kind: 'custom', puzzleId: 'c1', createdOn: '2026-09-22', title: '11 × 13', pct: 25 },
-      { kind: 'daily', date: '2026-09-20', title: 'Dimanche 20', pct: 20 },
+      { at: Date.parse(TODAY), kind: 'daily', date: TODAY, today: true, title: 'Samedi 26', pct: 30 },
+      { at: Date.parse('2026-09-24'), kind: 'daily', date: '2026-09-24', title: 'Jeudi 24', pct: 50 },
+      { at: Date.parse('2026-09-22T10:00:00Z'), kind: 'custom', puzzleId: 'c1', createdOn: '2026-09-22', title: '11 × 13', pct: 25 },
+      { at: Date.parse('2026-09-20'), kind: 'daily', date: '2026-09-20', title: 'Dimanche 20', pct: 20 },
     ]);
   });
 
