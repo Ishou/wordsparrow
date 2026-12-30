@@ -119,3 +119,53 @@ the session and daily buckets are untouched.
   a player who starts one a day. No purge is planned.
 - Starting a multiplayer game now depends on the shared service token; a token
   drift already raises an alert.
+
+## Amendment — help on a custom grid (2026-12-30)
+
+The owner of a custom grid gets the same help as on a past daily (ADR-0135):
+« Vérifier », and revealing a letter, the current word or the whole grid. Help is
+never refused and never makes the player wait: nobody else plays this grid, so its
+answers spoil only the owner's own game.
+
+**What a finished grid earns** follows the one rule of the ADR-0135 addendum: with more
+than half of its letters revealed, it is finished and leaves « À finir », without the
+reward.
+
+**One read is enough.** `GET /v1/puzzles/custom/{puzzleId}/solution` returns every
+letter cell, in the shape of a past daily's solution without its date. The page
+derives the four actions from it and asks for it only once the player presses one.
+
+- **Who.** The session must be the grid's owner. As for `check-word` (§2), the
+  subscription is not asked for: a started grid stays playable once it ends, and its
+  help stays with it. The choice of confirming words as they are filled changes
+  nothing here either.
+- **Refusals.** Without a session, the same 401 for every id. With one, the same 404
+  for a grid of another account, a daily, a grid of a game together, a grid made from
+  a player's words (ADR-0132) and an unknown id.
+- **Caches.** Every answer, refusals included, is `private, no-store`.
+
+`/verify`, `/hints` and `check-word` are unchanged. « Vérifier » on a custom grid
+compares with this solution, so it needs neither `/verify` nor its 30 minutes. The
+grid document still carries no letter (ADR-0076).
+
+**A custom grid is nobody else's grid.** The server mints its id and builds a new grid
+for it. A daily is always inserted under an id of its own and no code gives a date to
+a stored grid. `game-api` mints a new id for each game and takes none from a player,
+so a game together or a race cannot be played on a custom grid.
+
+**Threat model.**
+
+| Threat | Control |
+|---|---|
+| Read the letters of a daily to come, a game or a race | Only an id with an owner row is served, checked on the stored row before the grid is read |
+| Read another account's grid | Owner compared with the session on each call; the refusal is that of an unknown id |
+| Letters left on a shared computer | `private, no-store`; the offline cache of the site keeps no such answer |
+| Another site asking with the player's cookie | Same cookie and CORS posture as `check-word` (ADR-0048) |
+
+A solution read does not change the grid: letters, locks and the end of the game stay
+with the page, as before (ADR-0126).
+
+**Not chosen.** A route for each action: four contracts for letters the owner may read
+anyway. The letters inside the grid document: anyone with the id can read that one.
+Widening `/v1/puzzles/daily/solution`: it is public, cacheable, and answers from a
+date.
