@@ -1,0 +1,19 @@
+import { CircleHalf, type Icon } from '@phosphor-icons/react';
+import type { DisplaySetting, DisplayStore } from '@/application/session/DisplayStore';
+import { t } from '@/ui/i18n';
+import type { MessageKey } from '@/ui/i18n';
+import { changeDisplay, useDisplay } from '@/ui/lib/display';
+import { Toggle } from './SwitchRow';
+
+const ROWS: Record<DisplaySetting, { readonly icon: Icon; readonly label: MessageKey }> = {
+  strongContrast: { icon: CircleHalf, label: 'v2.reglages.contrast.label' },
+};
+
+export const DISPLAY_SETTINGS = Object.keys(ROWS) as readonly DisplaySetting[];
+
+/** How the site is drawn, the same line in the settings and in the menu of a grid. */
+export function DisplayRow({ store, setting }: { readonly store: DisplayStore; readonly setting: DisplaySetting }) {
+  const on = useDisplay(setting);
+  const { icon, label } = ROWS[setting];
+  return <Toggle icon={icon} tone="sable" on={on} onChange={(next) => changeDisplay(store, setting, next)} label={t(label)} />;
+}

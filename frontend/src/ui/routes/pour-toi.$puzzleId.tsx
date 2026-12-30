@@ -18,10 +18,10 @@ function Received({ puzzle }: { readonly puzzle: Puzzle }) {
   const [playing, setPlaying] = useState(() => jouer || context.soloEntriesStore.load(puzzle.id).length > 0);
   const [reporting, setReporting] = useState(false);
   if (!playing) return <ReceivedScreen puzzle={puzzle} authoredPuzzles={authoredPuzzles} analytics={context.analytics} onPlay={() => setPlaying(true)} />;
-  const { puzzleRepository, puzzleSolver, soloEntriesStore, soundPlayer, soundStore, skipFilledStore, vibration, analytics, progressSyncService, authClient } = context;
+  const { puzzleRepository, puzzleSolver, soloEntriesStore, soundPlayer, soundStore, displayStore, skipFilledStore, vibration, analytics, progressSyncService, authClient } = context;
   return (
     <>
-      <PlayScreen {...{ puzzle, puzzleRepository, puzzleSolver, soloEntriesStore, soundPlayer, soundStore, skipFilledStore, vibration, analytics, progressSyncService, authClient }} onReportGrid={() => setReporting(true)} />
+      <PlayScreen {...{ puzzle, puzzleRepository, puzzleSolver, soloEntriesStore, soundPlayer, soundStore, displayStore, skipFilledStore, vibration, analytics, progressSyncService, authClient }} onReportGrid={() => setReporting(true)} />
       <ReportGridSheet puzzleId={puzzle.id} authoredPuzzles={authoredPuzzles} open={reporting} onClose={() => setReporting(false)} />
     </>
   );

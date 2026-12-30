@@ -397,6 +397,8 @@ ADR-0128  game/infrastructure/src/main/kotlin/com/bliss/game/infrastructure/Http
 ADR-0129  frontend/panda.config.ts                       Colour families, day/night roles; screens use roles, never raw colours (amends ADR-0072, ADR-0088)
 ADR-0129  frontend/panda.config.ts                       Motion: duration and easing tokens (`geste`, `passage`, `eclosion`, `fete`); reduced motion is `_motionReduce` (device, unless the player chose), set in the tokens, and in a style only to stop a loop or change what moves
 ADR-0129  frontend/src/infrastructure/session/localStorageReducedMotion.ts  Less motion: the choice of the player (`data-motion`, set pre-paint), otherwise what the device asks for; styles use `_motionReduce`, code `reducedMotion()`, never the media query itself
+ADR-0129  frontend/src/infrastructure/session/localStorageDisplay.ts  How the site is drawn, by choice (§17): « Contraste renforcé », kept on the device, set pre-paint on `<html>`; styles use `_strongContrast`, code `useDisplay`
+ADR-0129  frontend/src/ui/player/DisplayRow.tsx           The same rows in the settings and in the menu of a grid (§17); one is added only once it works on every kind of grid
 ADR-0129  frontend/panda.config.ts                       Stronger contrast (§17): `_strongContrast` in the tokens, and in a style only for a line or a ring
 ADR-0129  frontend/src/ui/page/Sheet.tsx                 The one sheet: pulled down by its head, a window on a computer; no new screen draws its own
 ADR-0129  frontend/src/ui/lib/pageMoves.ts                A page comes in only when gone on to; the one gone back to stands still, at the height it was left

@@ -14,6 +14,7 @@ import { HomeFooterLinks } from '@/ui/home/HomeFooterLinks';
 import { useAuth } from '@/ui/components/auth';
 import { useSubscriber } from '@/ui/components/billing';
 import { AmbienceTiles } from './AmbienceTiles';
+import { DISPLAY_SETTINGS, DisplayRow } from './DisplayRow';
 import { MotionRow } from './MotionRow';
 import { GuestCard, PlayerName } from './PlayerCard';
 import { PseudonymCard } from './PseudonymCard';
@@ -47,7 +48,7 @@ export function PlayerScreen() {
   const subscribed = useSubscriber();
   const signOut = useSignOut();
   const { canInstall, promptInstall } = useInstallPrompt();
-  const { authClient, themeStore, soundStore, skipFilledStore, reducedMotionStore, vibration, puzzleRepository, soloEntriesStore, customPuzzles, progressSyncService } = useRouteContext({ from: '__root__' });
+  const { authClient, themeStore, soundStore, skipFilledStore, reducedMotionStore, displayStore, vibration, puzzleRepository, soloEntriesStore, customPuzzles, progressSyncService } = useRouteContext({ from: '__root__' });
   const rename = authClient && (async (pseudonym: string) => {
     await authClient.updateMe(pseudonym);
     await refresh({ sessionChanged: true });
@@ -74,6 +75,7 @@ export function PlayerScreen() {
             <h2 className={cardTitle}>{t('v2.reglages.title')}</h2>
             <div className={settingsCard}>
               {themeStore ? <Ambience themeStore={themeStore} /> : null}
+              {displayStore ? DISPLAY_SETTINGS.map((setting) => <DisplayRow key={setting} store={displayStore} setting={setting} />) : null}
               {soundStore ? <SwitchRow icon={SpeakerHigh} tone="ciel" store={soundStore} label={t('v2.reglages.sound.label')} /> : null}
               {vibration ? <VibrationRow vibration={vibration} /> : null}
               {skipFilledStore ? <SwitchRow icon={SkipForward} tone="vert" store={skipFilledStore} label={t('v2.reglages.grid.skipFilled.label')} sub={t('v2.reglages.grid.skipFilled.sub')} /> : null}

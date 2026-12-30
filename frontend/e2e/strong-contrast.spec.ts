@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { runAxe } from './lib/axeRun';
-import { atNight, looks } from './lib/display';
+import { atNight, choose, looks } from './lib/display';
 import { startMultiplayerGame } from './lib/multiHelpers';
 import { openGrid, PHONE, settled, tapCell, wordStart } from './lib/play';
 import { startRace } from './lib/race';
@@ -51,4 +51,27 @@ test('a race passes the same checks', async ({ page }) => {
   await startRace(page, 2);
   await settled(page);
   await runAxe(page, 'race, strong contrast');
+});
+
+test('it follows the device until the player chooses, from the menu of the grid, and nothing moves', async ({ page }) => {
+  await page.emulateMedia({ contrast: 'more' });
+  await openGrid(page);
+  const cell = '[data-cell-state="empty"]';
+  expect((await looks(page, cell)).line).toBe(1.5);
+  const box = await page.locator(cell).first().boundingBox();
+  await page.getByRole('button', { name: 'Options de la grille' }).click();
+  await page.getByText('Contraste renforcé').click();
+  await expect.poll(async () => (await looks(page, cell)).line).toBe(0);
+  expect(await page.locator(cell).first().boundingBox()).toEqual(box);
+  await page.reload();
+  await settled(page);
+  expect((await looks(page, cell)).line).toBe(0);
+});
+
+test('the settings pass the same checks', async ({ page }) => {
+  await choose(page, 'strongContrast');
+  await page.goto('/reglages');
+  await settled(page);
+  await expect(page.getByRole('switch', { name: 'Contraste renforcé' })).toBeChecked();
+  await runAxe(page, 'settings, strong contrast');
 });

@@ -44,8 +44,6 @@ test.describe('the player who gets the link', () => {
     page.on('request', (r) => asked.push(r.url()));
     await openAs(page, GUEST, `/pour-toi/${EXAMPLE}`);
     await page.getByRole('button', { name: 'Jouer' }).click();
-    const menu = page.getByRole('button', { name: 'Options de la grille' });
-    if (await menu.isVisible()) await menu.click();
     await page.getByRole('button', { name: /^Signaler/ }).click();
     const sheet = page.getByRole('dialog', { name: 'Signaler cette grille' });
     await expect(sheet.getByRole('button', { name: 'Envoyer' })).toBeDisabled();

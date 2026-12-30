@@ -6,6 +6,7 @@ import type { GameEvent, Unsubscribe } from '@/application/game';
 import { tallyValidatedLetters } from '@/application/game';
 import { seatOf, type Player, type PlayerId, type RaceStanding, type SessionId } from '@/domain/game';
 import type { SoundPlayer } from '@/application/session/SoundPlayer';
+import type { DisplayStore } from '@/application/session/DisplayStore';
 import type { SoundStore } from '@/application/session/SoundStore';
 import type { Vibration } from '@/application/session/Vibration';
 import type { SkipFilledStore } from '@/application/session/SkipFilledStore';
@@ -91,6 +92,7 @@ export interface LiveCoopScreenProps {
   readonly connectionNotice?: 'lost' | 'restored' | null;
   readonly soundPlayer?: SoundPlayer;
   readonly soundStore?: SoundStore;
+  readonly displayStore?: DisplayStore;
   readonly skipFilledStore?: SkipFilledStore;
   readonly vibration?: Vibration;
   readonly surveyClient?: SurveyClient;
@@ -123,6 +125,7 @@ export function LiveCoopScreen({
   connectionNotice = null,
   soundPlayer,
   soundStore,
+  displayStore,
   skipFilledStore,
   vibration,
   surveyClient,
@@ -346,6 +349,7 @@ export function LiveCoopScreen({
       onInvite={onInvite}
       actions={actions}
       soundStore={soundStore}
+      displayStore={displayStore}
       report={{ client: surveyClient, surface: 'multiplayer', puzzleId: puzzle.id }}
       clue={card && { ...card, foundBy: foundBy(card, players, currentPlayerId) }}
       zoom={view.single ? undefined : { whole: view.whole, onToggle: () => boardRef.current?.toggleZoom() }}

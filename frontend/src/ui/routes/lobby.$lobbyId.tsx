@@ -346,6 +346,7 @@ function V2LobbyPage() {
           onClaim={handleClaim}
           soundPlayer={ctx.soundPlayer}
           soundStore={ctx.soundStore}
+          displayStore={ctx.displayStore}
           skipFilledStore={ctx.skipFilledStore}
           vibration={ctx.vibration}
           surveyClient={ctx.surveyClient}
