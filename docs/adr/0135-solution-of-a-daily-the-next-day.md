@@ -174,29 +174,42 @@ daily keeps `POST /v1/puzzles/{id}/verify`, its account and its 30 minutes (ADR-
   the letters and drops the marks.
 - **A screen reader hears** the letter and its place in the word.
 
-**More than half of the grid ends it quietly.** A letter or a word is never refused: the
-whole grid is one choice away anyway. The number of revealed letters only decides what a
-finished grid earns, by one rule for every solo grid that offers this help:
+**A flower or a bud.** A letter or a word is never refused: the whole grid is one choice
+away anyway. Help only decides what a finished grid earns, by one rule for every solo grid
+that offers it:
 
-| Revealed letters | A finished grid |
+| The player | Finished, the grid |
 |---|---|
-| half or fewer | counts like any other: flower, time, statistics, shared text |
-| more than half | is finished and leaves « À finir », without flower, average time or sharing |
+| found it alone | is in flower and counts: average time, shared text |
+| took a letter or a word, or saw the whole solution | stays a closed bud: it leaves « À finir » and counts as finished, without average time or sharing |
 
-The switched-off hints of ADR-0076 had no such rule: they counted in full.
+- **« Vérifier » is not help.** It gives no letter.
+- **One mark**, `helped`, kept with the progress like `revealed`. It is set by the first
+  letter or word given, or the first view of the solution, even one copied by hand.
+  Between two devices, one mark is enough.
+- **« Recommencer » keeps it.** Otherwise: see the solution, start over, copy, flower.
+- **The bud has a shape of its own**, in the week, the month and the end screen, and its
+  own words for a screen reader. Colour alone would not tell it from a flower.
+- **The sheet says it once**, in one line, as long as the grid has had no help.
+- Grids finished before this rule keep their flower: the hints of ADR-0076, now switched
+  off, are not counted as help. A device that still runs an older version of the site
+  drops the mark when it saves, and the grid may then flower. Accepted: the only thing at
+  stake is the player's own drawing.
 
 **The letters.** The browser receives the whole solution at the first check or reveal and
 shows only what was asked. That is acceptable here, where the solution is open to all.
 
 **Audience.** `frontend:solution_viewed:v1` also says which `part` was shown (`letter`,
-`word` or `grid`), once each per visit. `grid_finished` is held back by « Toute la
-grille », as in §4, and by a quiet end.
+`word` or `grid`), once each per visit. `grid_finished` is sent for a flower only, never
+for a bud.
 
 Alternatives considered:
 
 - **« Révéler » in the place of « Vérifier ».** Fewer buttons, but whoever only wants to
   know where they went wrong would have to take letters.
 - **Refusing letters from half of the grid on.** Absurd beside « Toute la grille ».
-- **No limit at all.** Simpler, but a grid revealed to its last letter would be a win, and
-  its time would lower the player's average.
+- **A flower for every finished grid.** Simpler, but two presses would give one for any
+  past day, and flowers would mean nothing.
+- **A flower up to half of the letters revealed** (first version of this addendum). Half
+  a grid given is not a grid found, and the whole solution could still be copied.
 - **Not locking a revealed letter.** It is right: erasing it by mistake helps nobody.
