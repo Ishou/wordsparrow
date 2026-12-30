@@ -3,7 +3,8 @@ import { css, cx } from 'styled-system/css';
 import { Defs } from './HomeGreetingArt';
 import type { DayStatus } from './homeModel';
 
-const layer = css({ position: 'absolute', inset: 0, pointerEvents: 'none', '--k': '1', lg: { '--k': '1.45' } });
+// The bird flies in from beyond the edge, which must not let the page scroll sideways.
+const layer = css({ position: 'absolute', inset: 0, overflowX: 'clip', pointerEvents: 'none', '--k': '1', lg: { '--k': '1.45' } });
 const bough = css({ position: 'absolute', left: 0, bottom: 'calc(12px * var(--k))', width: '100%', height: 'calc(34px * var(--k))' });
 const perch = css({ position: 'absolute', transform: 'translateX(-50%)', left: 'calc(8.7% + 13.77% * var(--i))', bottom: 'calc(var(--y) * var(--k))', width: 'calc(var(--s) * var(--k))', height: 'calc(var(--s) * var(--k))', lg: { left: 'calc(11.7% + 12.75% * var(--i))' } });
 

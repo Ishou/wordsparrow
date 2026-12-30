@@ -70,3 +70,20 @@ test('the bird leaves its place to the flower of a grid just finished, once', as
   await settled(page);
   expect(await bird()).toEqual(['wsBirdMoves', 'wsBirdHops']);
 });
+
+for (const width of [320, 1280]) test(`the bird that flies in never widens the page at ${width} px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.addInitScript(() => {
+    const seen = Object.assign(window, { __widest: 0, __flew: false });
+    const look = () => {
+      const main = document.querySelector('main');
+      if (main) seen.__widest = Math.max(seen.__widest, main.scrollWidth - main.clientWidth);
+      if (document.querySelector('[data-bird]')?.getAnimations().length) seen.__flew = true;
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await page.goto('/');
+  await settled(page);
+  expect(await page.evaluate(() => { const { __widest, __flew } = window as unknown as { __widest: number; __flew: boolean }; return { widest: __widest, flew: __flew }; })).toEqual({ widest: 0, flew: true });
+});
