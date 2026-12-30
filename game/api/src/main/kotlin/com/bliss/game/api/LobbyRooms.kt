@@ -13,6 +13,7 @@ import com.bliss.game.application.ports.LobbyEvent
 import com.bliss.game.application.ports.LobbyRepository
 import com.bliss.game.application.ports.PuzzleFetchException
 import com.bliss.game.application.ports.RaceRepository
+import com.bliss.game.application.usecases.LobbyTurn
 import com.bliss.game.application.usecases.RaceTurn
 import com.bliss.game.application.usecases.StartRaceUseCase
 import com.bliss.game.application.usecases.UseCaseOutcome
@@ -123,6 +124,24 @@ class LobbyRooms(
         lobbyId: LobbyId,
         event: RaceEvent = RaceEvent.ARRIVAL,
     ) = inTurn(lobbyId) { room -> tell(lobbyId, room, event) }
+
+    /** The turn of a letter or a word of the shared grid: a snapshot read before it is sent before it. */
+    fun sharedTurn(lobbyId: LobbyId): LobbyTurn =
+        LobbyTurn { step ->
+            inTurn(lobbyId) { step().also { if (it is UseCaseOutcome.Success) sessions.publish(lobbyId, it.result.events) } }
+        }
+
+    /** Tells everybody [events] already stored, before or after a snapshot but never while one is being read. */
+    suspend fun announce(
+        lobbyId: LobbyId,
+        events: List<LobbyEvent>,
+    ) = inTurn(lobbyId) { sessions.publish(lobbyId, events) }
+
+    /** Same as above, for a change of host. */
+    suspend fun announce(
+        lobbyId: LobbyId,
+        frame: ServerToClientFrame.OwnershipChanged,
+    ) = inTurn(lobbyId) { sessions.broadcast(lobbyId, frame) }
 
     /** The turn of a start: `gameStarted` to everybody, then the standings. */
     fun startTurn(lobbyId: LobbyId): RaceTurn =
