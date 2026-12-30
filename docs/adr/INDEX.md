@@ -83,6 +83,7 @@ ADR-0049  */api/src/**/nats/**                     JetStream cross-context event
 ADR-0049  */infrastructure/src/**/nats/**          JetStream consumer pattern
 ADR-0049  */infrastructure/src/**/nats/*Consumer.kt  2026-12-29 amendment: the api creates its durable and retries the bind; one replica listens; never add a deliver group to a live durable
 ADR-0049  game/infrastructure/**/persistence/PostgresRefusedAccounts.kt  2026-12-30 amendment: once user.deleted is handled, no seat, lobby or word is given to the account; asked under the lobby lock, by a transaction that shares the account's lock; forgotten after an hour
+ADR-0049  game/api/**/WebSocketRevocationBroadcasterAdapter.kt  2026-12-30 amendment: drops what identity said of a deleted account, then answers its pages as somebody without a seat, and closes them
 ADR-0049  game/domain/src/main/kotlin/com/bliss/game/domain/SeatMoves.kt  2026-12-30 amendment: withoutDeleted says which accounts a write newly names, and refuses or unnames the deleted ones
 ADR-0050  frontend/**                              A11y baseline: WCAG AA, axe-core via Playwright
 ADR-0050  frontend/src/ui/components/grid/useGridSpeech.ts  What the grid says: clue, length, letters; each letter and its place; « mot complet », never whether it is right; one polite message, the last one

@@ -174,6 +174,9 @@ gets a new place.
 ### Consequences
 - A deleted account that asks for a lobby gets the 401 of a signed-out caller; one that
   asks for a seat is answered as somebody who has neither a seat nor the code.
+- Each server that hears of the deletion drops what identity told it about the account,
+  then tells its open pages the same before it closes them. A page comes back after a
+  close, whatever its code, and stops at that answer: no new code or frame is needed.
 - `docs/privacy/retention-schedule.md` has the new row.
 
 Threat model: nobody gains access. The id comes from the event, never from a request, and

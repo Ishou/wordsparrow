@@ -54,6 +54,10 @@ class HttpCookieVerifier(
 
     override suspend fun verifyFresh(rawCookieValue: String?): WhoAmI? = cookieIn(rawCookieValue)?.let { ask(it, fresh = true) }?.value
 
+    override fun forget(userId: UserId) {
+        cache.values.removeIf { it.value?.userId == userId }
+    }
+
     private fun cookieIn(raw: String?) = raw?.takeIf { it.isNotBlank() }
 
     private fun cached(cookie: String): Entry? = cache[cookie]?.takeIf { it.expiresAt.isAfter(now()) }

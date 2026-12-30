@@ -92,6 +92,24 @@ class HttpCookieVerifierTest {
         }
 
     @Test
+    fun `an account forgotten is asked about again, and no other`() =
+        runTest {
+            val calls = AtomicInteger()
+            val verifier = HttpCookieVerifier(client(calls) { _ -> { respond(okBody, HttpStatusCode.OK, jsonHeaders) } }, baseUrl)
+            verifier.verify("phone")
+            verifier.verify("laptop")
+
+            verifier.forget(UserId("33333333-3333-3333-3333-333333333333"))
+            verifier.verify("phone")
+            assertThat(calls.get()).isEqualTo(2)
+
+            verifier.forget(UserId(sampleUserId))
+            verifier.verify("phone")
+            verifier.verify("laptop")
+            assertThat(calls.get()).isEqualTo(4)
+        }
+
+    @Test
     fun `401 response is cached as anon (null) without re-hitting the wire`() =
         runTest {
             val calls = AtomicInteger()

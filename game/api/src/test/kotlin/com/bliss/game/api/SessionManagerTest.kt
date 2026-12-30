@@ -272,7 +272,7 @@ class SessionManagerTest {
             val userId = UserId("0190e3a4-7a2c-4c9e-8f1a-9b2d3e4f5a6b")
             harness.manager.bindUserId(lobbyId, harness.sessions[0], userId)
             harness.manager.bindUserId(lobbyId, harness.sessions[1], userId)
-            val closed = harness.manager.closeAllForUser(userId)
+            val closed = harness.manager.closeAllForUser(userId, "bye")
             assertThat(closed).isEqualTo(2)
             harness.awaitClosed(0)
             harness.awaitClosed(1)
@@ -282,7 +282,7 @@ class SessionManagerTest {
     fun `closeAllForUser is a noop when no socket is bound to that user`() =
         withSessions(count = 1) { harness ->
             val userId = UserId("0190e3a4-7a2c-4c9e-8f1a-9b2d3e4f5a6c")
-            assertThat(harness.manager.closeAllForUser(userId)).isEqualTo(0)
+            assertThat(harness.manager.closeAllForUser(userId, "bye")).isEqualTo(0)
         }
 
     @Test
@@ -292,7 +292,7 @@ class SessionManagerTest {
             val other = UserId("0190e3a4-7a2c-4c9e-8f1a-9b2d3e4f5a6d")
             harness.manager.bindUserId(lobbyId, harness.sessions[0], target)
             harness.manager.bindUserId(lobbyId, harness.sessions[1], other)
-            val closed = harness.manager.closeAllForUser(target)
+            val closed = harness.manager.closeAllForUser(target, "bye")
             assertThat(closed).isEqualTo(1)
             harness.awaitClosed(0)
             assertThat(harness.manager.connectedCount(lobbyId) in 1..2).isTrue()
@@ -304,7 +304,7 @@ class SessionManagerTest {
             val userId = UserId("0190e3a4-7a2c-4c9e-8f1a-9b2d3e4f5a6b")
             harness.manager.bindUserId(lobbyId, harness.sessions.single(), userId)
             harness.manager.unregister(lobbyId, harness.sessions.single())
-            assertThat(harness.manager.closeAllForUser(userId)).isEqualTo(0)
+            assertThat(harness.manager.closeAllForUser(userId, "bye")).isEqualTo(0)
         }
 
     @Test

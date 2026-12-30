@@ -195,19 +195,23 @@ class SessionManager(
         }
     }
 
-    /** Sends GOING_AWAY to every socket bound to [userId]; returns the count ordered to close. */
-    suspend fun closeAllForUser(userId: UserId): Int {
+    /** Sends [farewell], then GOING_AWAY, to every socket bound to [userId]; returns the count ordered to close. */
+    suspend fun closeAllForUser(
+        userId: UserId,
+        farewell: String,
+    ): Int {
         val sockets = userIdToSessions[userId]?.toList().orEmpty()
         var closed = 0
         for (session in sockets) {
             try {
+                session.send(farewell)
                 session.close(CloseReason(CloseReason.Codes.GOING_AWAY, "session-revoked"))
                 closed++
             } catch (cause: Throwable) {
                 log.warn(
                     "ws.revoke.close_failed userId={} cause={}",
                     userId.value,
-                    cause.message,
+                    cause.javaClass.simpleName,
                 )
             }
         }
