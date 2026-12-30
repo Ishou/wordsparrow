@@ -82,6 +82,7 @@ function makeGameClient(): Dispatchable {
     giveUp: () => {},
     disconnect: () => {},
     subscribe: (h) => { subscribers.add(h); return () => { subscribers.delete(h); }; },
+    subscribeDrops: () => () => {},
     subscribeConnectionState: (h: (s: ConnectionState) => void) => { h('connected'); return () => {}; },
     dispatch: (event) => { for (const s of [...subscribers]) s(event); },
   };

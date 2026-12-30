@@ -457,6 +457,8 @@ export function createReconnectingGameClient(
       };
     },
 
+    subscribeDrops: (handler) => inner.subscribeDrops(handler),
+
     subscribeConnectionState(handler: (s: ConnectionState) => void): Unsubscribe {
       subscribers.add(handler);
       handler(state);

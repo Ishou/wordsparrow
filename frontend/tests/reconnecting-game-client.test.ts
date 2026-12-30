@@ -71,6 +71,12 @@ function makeFakeInnerClient() {
       eventSubscribers.add(handler);
       return () => { eventSubscribers.delete(handler); };
     },
+    subscribeDrops: (handler) => {
+      let last = connectionState;
+      const follow = (next: ConnectionState) => { if (last === 'connected' && next !== 'connected') handler(); last = next; };
+      connectionSubscribers.add(follow);
+      return () => { connectionSubscribers.delete(follow); };
+    },
     subscribeConnectionState: (handler) => {
       connectionSubscribers.add(handler);
       handler(connectionState);
@@ -159,7 +165,10 @@ describe('ReconnectingGameClient', () => {
     expect(states).toEqual(['disconnected', 'connecting', 'connected']);
 
     // Mid-session drop: NO externally-visible transition — the instant retry is silent.
+    const dropped = vi.fn();
+    client.subscribeDrops(dropped);
     fake.drop();
+    expect(dropped).toHaveBeenCalledOnce();
     expect(states).toEqual(['disconnected', 'connecting', 'connected']);
     await vi.advanceTimersByTimeAsync(0);
     expect(fake.connectCalls.length).toBe(2);
