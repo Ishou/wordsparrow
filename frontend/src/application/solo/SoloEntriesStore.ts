@@ -45,6 +45,18 @@ export function countFilledCells(store: SoloEntriesStore, puzzleId: string): num
   return keys.size;
 }
 
+export interface SoloProgress {
+  readonly locked: number;
+  readonly filled: number;
+  readonly helped?: boolean;
+}
+
+export const progressOf = (store: SoloEntriesStore, puzzleId: string): SoloProgress => ({
+  locked: store.loadLockedCells(puzzleId).length,
+  filled: countFilledCells(store, puzzleId),
+  helped: store.isHelped?.(puzzleId) ?? false,
+});
+
 export interface SoloEntriesStoreDeps {
   readonly getSessionId: () => string;
   readonly storage: SoloEntriesStorage;

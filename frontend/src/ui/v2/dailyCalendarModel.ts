@@ -1,4 +1,5 @@
 import type { DailySummary } from '@/application';
+import type { SoloProgress } from '@/application/solo/SoloEntriesStore';
 
 export type DayStatus = 'done' | 'progress' | 'new' | 'paywalled';
 
@@ -8,6 +9,8 @@ export interface DayInfo {
   // Cells with content (typed ∪ locked) — drives the progress ring; done is derived from locked alone.
   readonly filled: number;
   readonly today: boolean;
+  /** Letters were revealed, or the solution seen: once done, a bud rather than a flower. */
+  readonly helped?: boolean;
 }
 
 export interface CalendarCell {
@@ -107,19 +110,19 @@ export function derivePrefetchDates(infos: ReadonlyMap<string, DayInfo>, month: 
 
 export function deriveDayInfos(
   summaries: ReadonlyArray<DailySummary>,
-  progressOf: (summaryId: string) => { locked: number; filled: number },
+  progressOf: (summaryId: string) => SoloProgress,
   todayIso: string,
   canSubscribe: boolean,
 ): ReadonlyMap<string, DayInfo> {
   const out = new Map<string, DayInfo>();
   for (const summary of summaries) {
-    const { locked, filled } = progressOf(summary.id);
+    const { locked, filled, helped } = progressOf(summary.id);
     const total = summary.totalLetterCells;
     const base: DayStatus = total > 0 && locked >= total ? 'done' : filled > 0 ? 'progress' : 'new';
     // Cosmetic lock: older than 7 days, unstarted ('new' implies filled === 0), non-subscriber (ADR-0080 W5a; server enforces in W5b).
     const status: DayStatus =
       base === 'new' && canSubscribe && daysSince(summary.date, todayIso) > 7 ? 'paywalled' : base;
-    out.set(summary.date, { summary, status, filled, today: summary.date === todayIso });
+    out.set(summary.date, { summary, status, filled, today: summary.date === todayIso, ...(helped && { helped }) });
   }
   return out;
 }

@@ -26,6 +26,7 @@ describe('WeekStrip', () => {
     day(21, { status: 'solved', pct: 100 }),
     day(22, { status: 'started', pct: 62 }),
     day(23),
+    day(20, { status: 'helped', pct: 100 }),
     day(24, { available: false }),
     day(27, { today: true }),
   ];
@@ -34,6 +35,8 @@ describe('WeekStrip', () => {
     const { container } = await show(<WeekStrip days={days} />);
     expect(screen.getByRole('link', { name: 'Jour 21 décembre — terminée' })).toHaveAttribute('href', '/play?date=2026-12-21');
     expect(screen.getByRole('link', { name: 'Jour 22 décembre — commencée — 62 %' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Jour 20 décembre — terminée avec une aide, en bourgeon' }).querySelector('[data-sepals]')).not.toBeNull();
+    expect(container.querySelectorAll('[data-sepals]')).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Jour 27 décembre (aujourd’hui) — à jouer' })).toHaveAttribute('href', '/play');
     await expectAxeClean(container);
   });

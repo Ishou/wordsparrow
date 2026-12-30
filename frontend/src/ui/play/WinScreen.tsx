@@ -44,6 +44,8 @@ export interface WinScreenProps {
   readonly vibration?: Vibration;
   readonly puzzleRepository: PuzzleRepository;
   readonly soloEntriesStore: SoloEntriesStore;
+  /** Letters were revealed or the solution seen: a bud, without time or anything to share (ADR-0135). */
+  readonly helped?: boolean;
   readonly onReplay: () => void;
   // Shows the finished grid itself.
   readonly onDismiss: () => void;
@@ -84,7 +86,7 @@ function CustomWin(props: WinScreenProps) {
 }
 
 function DailyWin(props: WinScreenProps) {
-  const { puzzle, seconds, puzzleRepository, soloEntriesStore } = props;
+  const { puzzle, seconds, helped = false, puzzleRepository, soloEntriesStore } = props;
   const { todayIso, date, next, week, loading, upToDate } = useNextDaily({ puzzleId: puzzle.id, isSubscriber: useSubscriber(), puzzleRepository, soloEntriesStore });
   const { winSharePlace } = useRouteContext({ from: '__root__' });
   const [copied, setCopied] = useState(false);
@@ -118,7 +120,7 @@ function DailyWin(props: WinScreenProps) {
       ) : (
         <Link to="/grilles" className={cx(button, primary)}>{t(upToDate ? 'home.play.cta.browse' : 'play.win.browse')}</Link>
       )}
-      {date !== null || loading ? (
+      {!helped && (date !== null || loading) ? (
         <button type="button" className={cx(button, onSky)} onClick={share} disabled={date === null}>
           <ShareNetwork size={19} weight="bold" aria-hidden="true" />
           {t(seconds > 0 ? 'play.win.share' : 'play.win.share.grid')}
@@ -129,8 +131,9 @@ function DailyWin(props: WinScreenProps) {
   );
 }
 
-function Win({ puzzle, seconds, finish, vibration, soloEntriesStore, onReplay, onDismiss, day, children }: WinScreenProps & { readonly day: ReactNode; readonly children: ReactNode }) {
-  const time = seconds > 0 ? playTime(seconds) : null;
+function Win({ puzzle, seconds, finish: justNow, helped = false, vibration, soloEntriesStore, onReplay, onDismiss, day, children }: WinScreenProps & { readonly day: ReactNode; readonly children: ReactNode }) {
+  const finish = helped ? undefined : justNow;
+  const time = seconds > 0 && !helped ? playTime(seconds) : null;
   const dialog = useRef<HTMLDivElement>(null);
   const finale = useFinale(dialog, finish, vibration);
   const [letters] = useState(() => soloEntriesStore.load(puzzle.id));
@@ -139,9 +142,9 @@ function Win({ puzzle, seconds, finish, vibration, soloEntriesStore, onReplay, o
       <Dialog.Content ref={dialog} className={screen} {...finale} aria-label={t('play.win.aria.dialog')}>
         <SkyPage backTo="/" wide inDialog>
           <ResultLayout
-            title={t('play.win.headline')}
+            title={t(helped ? 'play.win.headline.helped' : 'play.win.headline')}
             facts={day === null && time === null ? null : <ResultLine>{day}{time === null ? null : t(day === null ? 'play.win.time' : 'play.win.inTime', { time })}</ResultLine>}
-            picture={<GridPicture puzzle={puzzle} letters={letters} fresh={finish !== undefined} />}
+            picture={<GridPicture puzzle={puzzle} letters={letters} fresh={finish !== undefined} inBud={helped} />}
             prominent
           >
             {children}

@@ -1,7 +1,8 @@
 import type { CustomPuzzleSummary } from '@/application';
 import { longDateFr, type DayInfo } from '@/ui/v2/dailyCalendarModel';
 
-export type DayStatus = 'solved' | 'started' | 'none';
+/** `helped` is finished too, with letters revealed or the solution seen (ADR-0135). */
+export type DayStatus = 'solved' | 'helped' | 'started' | 'none';
 
 export interface WeekDay {
   readonly iso: string;
@@ -65,7 +66,7 @@ export function dayOf(iso: string, info: DayInfo | undefined, today: boolean): W
     num: date.getUTCDate(),
     label: longDateFr(iso),
     today,
-    status: info?.status === 'done' ? 'solved' : info?.status === 'progress' ? 'started' : 'none',
+    status: info?.status === 'done' ? (info.helped ? 'helped' : 'solved') : info?.status === 'progress' ? 'started' : 'none',
     pct: info ? percent(info.filled, info.summary.totalLetterCells) : 0,
     available: info !== undefined,
   };

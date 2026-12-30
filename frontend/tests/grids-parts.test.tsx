@@ -53,6 +53,13 @@ describe('MonthCalendar', () => {
     await expectAxeClean(container);
   });
 
+  it('counts only flowers, not the buds of grids finished with help', async () => {
+    const helped = deriveDayInfos(['2026-12-24', '2026-12-26'].map((date) => ({ id: date, date, gridNumber: 1, difficulty: null, totalLetterCells: 10 })), (id) => ({ filled: 10, locked: 10, helped: id === '2026-12-26' }), TODAY, false);
+    await show(calendar({ infos: helped }));
+    expect(screen.getByText('1 grille fleurie')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Samedi 26 décembre — terminée avec une aide, en bourgeon' })).toBeInTheDocument();
+  });
+
   it('opens the offer from a day kept for subscribers and from the line below', async () => {
     const onLocked = vi.fn();
     await show(calendar({ onLocked }));
