@@ -91,6 +91,21 @@ describe('v2 ResultatsScreen', () => {
     expect(screen.queryByText(/Nouvelle partie/)).toBeNull();
   });
 
+  it('tells a guest who they wait for once nothing counts down, unless the game has no host', async () => {
+    const lineOf = async (overrides: Partial<ResultatsScreenProps>) => {
+      const { unmount } = await renderResultats({ secondsUntilRematch: 0, ...overrides });
+      const line = screen.getByRole('timer').textContent;
+      unmount();
+      return line;
+    };
+    expect(await lineOf({})).toBe('Léa va lancer la partie');
+    expect(await lineOf({ players: players.slice(1) })).toBe('L’hôte va lancer la partie');
+    expect(await lineOf({ secondsUntilRematch: 3 })).toBe('Nouvelle partie dans 3 s');
+    expect(await lineOf({ isHost: true })).toBe('\u00a0');
+    expect(await lineOf({ onClaim: vi.fn() })).toBe('\u00a0');
+    expect(await lineOf({ secondsUntilRematch: 3, onClaim: vi.fn() })).toBe('\u00a0');
+  });
+
   it('lets the host alone restart or go back to the room', async () => {
     const { props, unmount } = await renderResultats({ isHost: true });
     fireEvent.click(screen.getByRole('button', { name: 'Rejouer ensemble' }));

@@ -12,6 +12,7 @@ import { PlayerFace } from '@/ui/page/PlayerFace';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { cardTitle, plainCard } from '@/ui/player/SettingsRow';
 import { GridSizePicker } from '@/ui/v2/GridSizePicker';
+import { hostStarts } from './hostStarts';
 import { ModeDrawing, ModePicker } from './ModePicker';
 
 export interface SalonScreenProps {
@@ -174,7 +175,7 @@ export function SalonScreen({
           <section className={cx(card, waiting)}>
             <PlayerFace pseudonym={host?.pseudonym ?? ''} seat={host ? seatOf(lobby.players, host) : 0} size={56} />
             <div className={lobby.mode ? grow : undefined}>
-              <h2 className={waitingTitle}>{host ? t(inRace ? 'v2.multiplayer.salon.hostStartsRace' : 'v2.multiplayer.salon.hostStarts', { name: host.pseudonym }) : t(inRace ? 'v2.multiplayer.salon.someHostStartsRace' : 'v2.multiplayer.salon.someHostStarts')}</h2>
+              <h2 className={waitingTitle}>{hostStarts(lobby.players, lobby.ownerSessionId, inRace)}</h2>
               <p className={detail}>{inRace ? t('v2.multiplayer.mode.race.rule') : t('v2.multiplayer.salon.size', { width: lobby.gridConfig.width, height: lobby.gridConfig.height })}</p>
               {lobby.mode ? <div className={waitingDrawing}><ModeDrawing mode={lobby.mode} onCard /></div> : null}
             </div>

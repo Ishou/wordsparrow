@@ -336,6 +336,7 @@ function V2LobbyPage() {
           startedAt={game.startedAt}
           players={rosterPlayers}
           currentPlayerId={currentPlayerId}
+          ownerSessionId={lobby.ownerSessionId}
           isHost={isHost}
           canStart={canStart}
           puzzle={gridPuzzle}
