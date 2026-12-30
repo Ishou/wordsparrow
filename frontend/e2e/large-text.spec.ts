@@ -1,4 +1,4 @@
-// « Grands caractères »: larger cells, letters and clue, in a grid that stays close and follows the word.
+// « Grands caractères »: larger cells, letters, clue and keys, in a grid that stays close and follows the word.
 import { expect, test, type Page } from '@playwright/test';
 
 import { runAxe } from './lib/axeRun';
@@ -12,13 +12,15 @@ const SCREENS = [
   { on: 'a computer', width: 1280, height: 800, touch: false, cell: 92, rows: 7 },
   { on: 'a small computer', width: 1024, height: 640, touch: false, cell: 92, rows: 5 },
   { on: 'a computer zoomed in twice', width: 640, height: 400, touch: false, cell: 64, rows: 3 },
-  { on: 'a tablet held upright', width: 820, height: 1180, touch: true, cell: 104, rows: 7 },
-  { on: 'a tablet laid down', width: 1180, height: 820, touch: true, cell: 84, rows: 4 },
-  { on: 'a phone', width: 390, height: 844, touch: true, cell: 74, rows: 5 },
-  { on: 'a low phone', width: 360, height: 640, touch: true, cell: 64, rows: 4 },
-  { on: 'a phone on its side', width: 844, height: 390, touch: true, cell: 64, rows: 4 },
-  { on: 'a low phone on its side', width: 780, height: 280, touch: true, cell: 64, rows: 3 },
-] as const;
+  { on: 'a tablet held upright', width: 820, height: 1180, touch: true, cell: 104, rows: 6, keys: [75, 64, 36] },
+  { on: 'a small tablet held upright', width: 600, height: 1024, touch: true, cell: 104, rows: 5, keys: [53, 64, 36] },
+  { on: 'a tablet laid down', width: 1180, height: 820, touch: true, cell: 84, rows: 6, keys: [111, 48, 34] },
+  { on: 'a small tablet laid down', width: 1024, height: 768, touch: true, cell: 84, rows: 6, keys: [95, 48, 34] },
+  { on: 'a phone', width: 390, height: 844, touch: true, cell: 74, rows: 6, keys: [32, 52, 28] },
+  { on: 'a low phone', width: 360, height: 640, touch: true, cell: 64, rows: 4, keys: [29, 52, 26] },
+  { on: 'a phone on its side', width: 844, height: 390, touch: true, cell: 64, rows: 4, keys: [32, 44, 24] },
+  { on: 'a low phone on its side', width: 780, height: 280, touch: true, cell: 64, rows: 3, keys: [32, 36, 24] },
+] satisfies ReadonlyArray<{ on: string; width: number; height: number; touch: boolean; cell: number; rows: number; keys?: readonly [number, number, number] }>;
 
 const LONG = ['Il a longtemps cru que la Terre était au centre de tout', 'Vendit son aînesse pour un plat'];
 
@@ -32,7 +34,7 @@ async function expectInHandShown(page: Page) {
   expect(cell.y + cell.height).toBeLessThanOrEqual(view.y + view.height + 0.5);
 }
 
-for (const { on, width, height, touch, cell, rows } of SCREENS) {
+for (const { on, width, height, touch, cell, rows, keys } of SCREENS) {
   test(`on ${on}, the grid is close, follows the word, and shows whole at one press`, async ({ browser }) => {
     const page = await (await browser.newContext({ viewport: { width, height }, ...(touch ? TOUCH : {}) })).newPage();
     await choose(page, 'largeText');
@@ -56,6 +58,29 @@ for (const { on, width, height, touch, cell, rows } of SCREENS) {
     await zoomIn(page);
     await expectInHandShown(page);
     expect((await boxOf(inHand(page))).width).toBeCloseTo(cell, 0);
+    await page.context().close();
+  });
+
+  if (keys) test(`on ${on}, the keys take the width there is, and their letters follow`, async ({ browser }) => {
+    const page = await (await browser.newContext({ viewport: { width, height }, ...TOUCH })).newPage();
+    await choose(page, 'largeText');
+    await openGrid(page);
+    const [wide, high, letter] = keys;
+    const all = await page.locator('[data-key]').evaluateAll((every) => every.map((one) => {
+      const [{ x, y, width, height, right, bottom }, face] = [one.getBoundingClientRect(), one.firstElementChild!.getBoundingClientRect()];
+      return { x, y, width, height, right, bottom, spill: Math.max(face.right - right, x - face.left, parseFloat(getComputedStyle(one).fontSize) - height), size: parseFloat(getComputedStyle(one).fontSize) };
+    }));
+    expect(all[0]!.width).toBeGreaterThanOrEqual(wide);
+    for (const { height: tall, spill, size, right, bottom } of all) {
+      expect(tall).toBeGreaterThanOrEqual(high);
+      expect(size).toBeGreaterThanOrEqual(letter);
+      expect(spill).toBeLessThanOrEqual(0);
+      expect(right).toBeLessThanOrEqual(width);
+      expect(bottom).toBeLessThanOrEqual(height);
+    }
+    // Never over the clue.
+    const clue = await boxOf(clueCard(page));
+    if (all[0]!.x < clue.x + clue.width) expect(all[0]!.y).toBeGreaterThanOrEqual(clue.y + clue.height);
     await page.context().close();
   });
 
@@ -90,7 +115,7 @@ for (const { on, width, height, touch, cell, rows } of SCREENS) {
   });
 }
 
-for (const [width, height, touch] of [...SCREENS.map(({ width, height, touch }) => [width, height, touch] as const), [1366, 650, false], [1366, 440, false], [1024, 698, true], [600, 1024, true]] as const) {
+for (const [width, height, touch] of [...SCREENS.map(({ width, height, touch }) => [width, height, touch] as const), [1366, 650, false], [1366, 440, false], [932, 430, true]] as const) {
   test(`no text is smaller than without the setting at ${width} × ${height}`, async ({ browser }) => {
     const sizes = async (large: boolean) => {
       const page = await (await browser.newContext({ viewport: { width, height }, ...(touch ? TOUCH : {}) })).newPage();

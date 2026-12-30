@@ -18,12 +18,12 @@ const keyboard = css({
   alignItems: 'stretch',
   width: '100%',
   // Cap + centre here so the keypad renders identically whatever the wrapper (home dock vs play bottom bar).
-  maxWidth: '520px',
+  maxWidth: 'var(--keys, 520px)',
   marginInline: 'auto',
   // Whatever the width: a computer has its own keys, and a page zoomed in has no room for these.
   '@media (pointer: fine)': { display: 'none' },
   // Lower where the header and the clue (168 px) leave less than three full rows.
-  _lying: { '& button': { height: 'clamp(36px, (100dvh - 168px - env(safe-area-inset-bottom)) / 3, 44px)' } },
+  _lying: { '& button': { height: 'clamp(36px, (100dvh - var(--over-keys, 168px) - env(safe-area-inset-bottom)) / 3, 44px)' } },
 });
 // Up to 10 keys across, each a tenth of the row (45px = 9 inter-key gaps × 5px).
 const keyRow = css({

@@ -16,17 +16,19 @@ const sizes = css({
     // Fifteen letters side by side, on a phone.
     '--many': '4.2vw',
     '--card': '118px', '--clue': '25px', '--clue-line': '27px', '--clue-room': '54px', '--clue-long': '19px', '--clue-long-line': '18px', '--clue-longest': '16px', '--tile': '32px', '--tile-font': '20px',
-    '@media (max-height: 699.98px) and (max-width: 1023.98px), (max-height: 699.98px) and (pointer: coarse)': { '--card': '104px', '--clue': '22px', '--clue-line': '24px', '--clue-room': '48px', '--clue-long': '18px', '--clue-long-line': '17px', '--clue-longest': '15px', '--tile': '28px', '--tile-font': '18px' },
+    '@media (max-height: 699.98px) and (max-width: 899.98px), (max-height: 699.98px) and (max-width: 1023.98px) and (pointer: fine)': { '--card': '104px', '--clue': '22px', '--clue-line': '24px', '--clue-room': '48px', '--clue-long': '18px', '--clue-long-line': '17px', '--clue-longest': '15px', '--tile': '28px', '--tile-font': '18px' },
     '@media (max-height: 449.98px) and (max-width: 1023.98px), (max-height: 449.98px) and (pointer: coarse)': { '--card': '88px', '--clue': '20px', '--clue-line': '21px', '--clue-room': '42px', '--clue-long': '18px', '--clue-long-line': '18px', '--clue-longest': '14px', '--tile': '26px', '--tile-font': '17px' },
     '@media (min-width: 600px) and (min-height: 600px) and (pointer: coarse)': { '--card': '150px', '--clue': '38px', '--clue-line': '40px', '--clue-room': '80px', '--clue-long': '27px', '--clue-long-line': '26px', '--clue-longest': '25px', '--tile': '44px', '--tile-font': '29px' },
+    // Beside the grid, whose height it does not change: the arrows go under the words.
+    _lyingTablet: { '--card': 'auto', '--many': '18px', '--clue': '34px', '--clue-line': '37px', '--clue-room': '150px', '--clue-long': '27px', '--clue-long-line': '29px', '--clue-longest': '25px', '--tile-font': '26px', '@media (max-height: 599.98px)': { '--clue': '25px', '--clue-line': '28px', '--clue-room': '84px', '--clue-long': '19px', '--clue-long-line': '21px', '--clue-longest': '17px', '--tile': '30px', '--tile-font': '20px' } },
     '@media (min-width: 1024px) and (pointer: fine)': { '--clue': '36px', '--clue-room': '104px', '--clue-long': '28px', '--tile': '44px', '--tile-font': '28px', '--words': '20px', '--words-line': '25px' },
     '@media (min-width: 1280px) and (pointer: fine)': { '--clue': '44px' },
   },
 });
-const card = css({ position: 'relative', display: 'flex', alignItems: 'center', gap: '8px', height: 'var(--card, 84px)', padding: '0 10px', borderRadius: '22px', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', boxShadow: '0 10px 26px -14px rgba(20,40,50,0.6)', '@media (max-width: 359px)': { '--beside': '4px', gap: '4px', paddingInline: '4px' }, _lying: { height: 'var(--card, 76px)' } });
+const card = css({ position: 'relative', display: 'flex', alignItems: 'center', gap: '8px', height: 'var(--card, 84px)', padding: '0 10px', borderRadius: '22px', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', boxShadow: '0 10px 26px -14px rgba(20,40,50,0.6)', '@media (max-width: 359px)': { '--beside': '4px', gap: '4px', paddingInline: '4px' }, _lying: { height: 'var(--card, 76px)' }, _largeText: { _lyingTablet: { flexWrap: 'wrap', justifyContent: 'space-between', gap: '14px 8px', padding: '18px 14px 14px' } } });
 const wideCard = css({ '&&': { display: 'block', height: 'auto', padding: '22px 20px 20px', borderRadius: '26px', boxShadow: '0 18px 40px -20px rgba(20,40,50,0.5)' } });
 // Room for a clue of two lines, so going from one to the next never moves what is around it.
-const words = css({ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '5px' });
+const words = css({ _largeText: { _lyingTablet: { order: -1, flex: 'none', width: '100%', gap: '14px' } }, flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '5px' });
 const text = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 'var(--clue-room, 38px)', margin: 0, overflowWrap: 'anywhere', textAlign: 'center', textWrap: 'balance', fontFamily: 'wsClueAlone', fontSize: 'var(--clue, 18px)', fontWeight: 'semibold', lineHeight: 'var(--clue-line, 19px)' });
 const longText = css({ '&&': { fontSize: 'var(--clue-long, 14px)', lineHeight: 'var(--clue-long-line, 14px)' } });
 // Three lines of it where the clue is larger; at the usual size the long one already holds.

@@ -559,6 +559,13 @@ The colours of the device (`forced-colors`) still win over it.
   A grid that is whole at almost that size has no close view.
 - The clue is 44 px on a computer, 38 px on a tablet, 25 px on a phone, three lines of a
   smaller size when it is long. Its card keeps one height, so the grid never moves.
+- The keys on the screen take the width there is and their letters follow: 75 × 64 px on
+  a tablet of 820 px held upright, where they were a block of 500 px in the middle, and
+  52 px high on a phone, whose width was already full. The grid keeps five whole rows or
+  more on a phone of 844 px, four on one of 640 px.
+- On a tablet laid down the clue stands beside the grid, its arrows under the words, and
+  the keys run under both, 48 px high: with the clue above them, the grid had four rows,
+  not six.
 - A window of a computer lower than 320 px is a page zoomed in some four times: it
   already shows large letters, and one more size would leave no room for the grid.
 
