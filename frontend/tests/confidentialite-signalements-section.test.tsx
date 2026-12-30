@@ -35,10 +35,10 @@ describe('ConfidentialiteScreen — signalements RGPD section', () => {
     const { container } = renderScreen();
 
     expect(
-      await screen.findByRole('heading', { level: 2, name: 'Signalements de définitions' }),
+      await screen.findByRole('heading', { level: 2, name: 'Signaler une définition' }),
     ).toBeTruthy();
-    expect(screen.getByText(/on enregistre le mot et la définition/)).toBeTruthy();
-    expect(screen.getByText(/anonymisés/)).toBeTruthy();
+    expect(screen.getByText(/On garde le mot, la définition, la raison et ta note/)).toBeTruthy();
+    expect(screen.getByText(/Ta note est effacée dès que le signalement est traité\. Le reste l’est un an plus tard/)).toBeTruthy();
 
     await expectAxeClean(container);
   });
