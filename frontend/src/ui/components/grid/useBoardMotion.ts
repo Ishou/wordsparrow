@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react';
 import { css, cx } from 'styled-system/css';
-import { cellEdge, cellFace, onCellFace } from '@/design-system';
+import { cellEdge, cellFace, cellRing, onCellFace } from '@/design-system';
 import { ms, play, playAndRemove, type Frame } from '@/ui/lib/motion';
 import { posKey } from './playLayout';
 import type { Clue, GridNavigation } from './useGridNavigation';
@@ -17,7 +17,7 @@ const PACE_OF = 8;
 
 const over = css({ position: 'absolute', inset: 0, borderRadius: '8px', pointerEvents: 'none' });
 // What the cell looked like before, laid over its new face and fading: the colours come in without being repainted.
-const former = (face: keyof typeof cellFace) => cx(over, cellFace[face], cellEdge);
+const former = (face: keyof typeof cellFace) => cx(over, cellFace[face], face === 'word' ? cellRing : cellEdge);
 // A wrong letter keeps its ink until the pass reaches it.
 const INK = 'var(--colors-ws-text)';
 const ghost = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'wsDisplay', fontWeight: 'semibold', fontSize: '1.95em', lineHeight: 1, color: 'ws.text', zIndex: 1 });

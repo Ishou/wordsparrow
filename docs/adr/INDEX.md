@@ -421,8 +421,8 @@ ADR-0129  frontend/src/infrastructure/session/localStorageVibration.ts  The play
 ADR-0129  frontend/src/ui/components/grid/useGridNavigation.ts  Arrow keys (§10): stop on a definition with a word left, unless the only one leaves straight ahead; pass over what is found, never a dead end
 ADR-0129  frontend/src/ui/components/grid/leaveGrid.ts  Leaving the grid with a keyboard (§10): one Tab stop, last on the page; Escape goes to « Retour », Escape again comes back to the letter
 ADR-0129  frontend/src/ui/components/grid/useGridVerification.ts  A letter « Vérifier » found wrong (§12): leaning, with a cross, until it is written again; never told by its colour alone
-ADR-0129  frontend/src/design-system/components/Cell/**     A confirmed cell carries a leaf (§12): never told by its colour alone. The cursor on it is a 4 px outline, its word a 2 px one (§10)
-ADR-0129  frontend/src/design-system/components/Cell/cellLook.ts  Edge of a letter cell (§10), at its foot and on its right, written once: `cellFace`, `cellEdge`, and `onCellFace` to centre the letter inside it
+ADR-0129  frontend/src/design-system/components/Cell/**     A confirmed cell carries a leaf (§12): never told by its colour alone. Each letter of the current word has a 2 px outline, 4 px on a found letter where the cursor is (§10)
+ADR-0129  frontend/src/design-system/components/Cell/cellLook.ts  Edge of a letter cell (§10), at its foot and on its right, written once: `cellFace`, `cellEdge`, `cellRing` for the current word, and `onCellFace` to centre the letter inside it
 ADR-0129  frontend/src/design-system/components/DefCell/**  Clue text (§10): three sizes, when a word may be broken; the arrow leaves the clue cell for the answer's first cell
 ADR-0129  frontend/src/design-system/components/DefCell/**  The clue of a word its author chose (§10) is violet, found or not, pink while answered; the clue panel says whose word it is
 ADR-0129  frontend/src/ui/play/**                        Phone panel (§10): view button in the keyboard, « Vérifier » or the players in the header

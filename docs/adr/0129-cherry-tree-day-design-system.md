@@ -339,6 +339,7 @@ Sizes are for a 56 px cell and scale with it:
 | Arrow | leaves the clue cell, where a yellow tab carries it today, for the first cell of the answer: a thin stroke |
 | Current clue | pink like its word, alone when the cell holds two clues |
 | Clue of a word its author chose | violet where the site's are green, on its half only when the cell holds two; lighter by day and darker at night once found, like the green. The clue panel says « Mot signé Camille », on its top edge, so that nothing moves: never told by colour alone (29 December 2026) |
+| Current word | a pink line of 2 px around each of its letters, in place of their edge, and around a word shown on a white card: its pale ground alone is 1.3 by day and 1.0 at night against an empty cell. It takes no room, so no letter moves; the cell of the cursor stays solid pink, without a line (30 December 2026) |
 | Confirmed letter in the current word | keeps its colour, with a pink ring of 2 px; 4 px where the cursor is, as on a definition (29 December 2026) |
 
 The phone panel holds the clue with the letters of its word, then the keyboard.
