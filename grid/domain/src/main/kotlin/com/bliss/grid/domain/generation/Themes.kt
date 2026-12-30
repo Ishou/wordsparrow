@@ -61,7 +61,7 @@ object Themes {
      */
     const val SIGLE: String = "sigle"
 
-    /** Wordplay and idiom clues; preferred over plain ones, up to a cap that grows with the grid (ADR-0123). */
+    /** Wordplay and idiom clues; preferred over plain ones shown equally long ago, up to a cap that grows with the grid (ADR-0123). */
     const val PLAYFUL: String = "playful"
 
     /** Words an average player does not know, listed in the private corpus (ADR-0127). */

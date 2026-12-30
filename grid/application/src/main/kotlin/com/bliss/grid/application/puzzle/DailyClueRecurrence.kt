@@ -27,6 +27,19 @@ object DailyClueRecurrence {
         return forbidden
     }
 
+    /** Days between [targetDate] and the nearest grid, before or after, that shows each clue (ADR-0123). */
+    fun daysSinceShown(
+        targetDate: LocalDate,
+        neighborPairsByDate: Map<LocalDate, Set<ClueId>>,
+    ): Map<ClueId, Long> {
+        val days = HashMap<ClueId, Long>()
+        for ((sourceDate, pairs) in neighborPairsByDate) {
+            val distance = Math.abs(targetDate.toEpochDay() - sourceDate.toEpochDay())
+            for (pair in pairs) days.merge(pair, distance, ::minOf)
+        }
+        return days
+    }
+
     // Stable across JVMs and regenerations: String.hashCode is specified, so a given (pair, day) always rolls the same horizon.
     internal fun horizonDays(
         pair: ClueId,

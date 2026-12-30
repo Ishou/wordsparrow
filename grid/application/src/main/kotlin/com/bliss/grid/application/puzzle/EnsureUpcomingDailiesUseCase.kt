@@ -120,19 +120,21 @@ class EnsureUpcomingDailiesUseCase(
 
     // Forbid clues used by stored neighbor grids within a random 14..20-day window (ADR-0031 amendment): date-derived, so order-independent and regeneration-safe.
     private fun cooldownPolicyFor(date: LocalDate): ClueCooldownPolicy {
+        val neighbors = neighborPairsByDate(date)
         val forbidden =
             DailyClueRecurrence.forbiddenPairs(
                 targetDate = date,
-                neighborPairsByDate = neighborPairsByDate(date),
+                neighborPairsByDate = neighbors,
                 minGapDays = recurrenceMinGapDays,
                 maxGapDays = recurrenceMaxGapDays,
             )
-        return ClueCooldownPolicy.fromSet(forbidden)
+        return ClueCooldownPolicy.fromSet(forbidden, DailyClueRecurrence.daysSinceShown(date, neighbors))
     }
 
     private fun neighborPairsByDate(date: LocalDate): Map<LocalDate, Set<ClueId>> {
         val out = HashMap<LocalDate, Set<ClueId>>()
-        for (offset in -recurrenceMaxGapDays..recurrenceMaxGapDays) {
+        val radius = maxOf(recurrenceMaxGapDays, CLUE_MEMORY_DAYS)
+        for (offset in -radius..radius) {
             if (offset == 0) continue
             val neighbor = date.plusDays(offset.toLong())
             val stored = puzzleRepository.getCurrentForDate(neighbor) ?: continue
@@ -185,8 +187,11 @@ class EnsureUpcomingDailiesUseCase(
         /** Adjacent days within this many days never share a clue; the hard floor of the recurrence window (ADR-0031 amendment). */
         const val DEFAULT_RECURRENCE_MIN_GAP_DAYS: Int = 14
 
-        /** Upper bound of the random per-clue recurrence gap; also the radius of stored neighbors consulted (ADR-0031 amendment). */
+        /** Upper bound of the random per-clue recurrence gap (ADR-0031 amendment). */
         const val DEFAULT_RECURRENCE_MAX_GAP_DAYS: Int = 20
+
+        /** Radius of stored grids consulted, so that a word shows its clues in turn (ADR-0123). */
+        const val CLUE_MEMORY_DAYS: Int = 90
 
         /** 1 preserves single-shot; the daily worker overrides to 8 (ADR-0095). */
         const val DEFAULT_BEST_OF_N: Int = 1
