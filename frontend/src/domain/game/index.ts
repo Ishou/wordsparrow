@@ -29,4 +29,4 @@ export type {
   RaceStanding,
   SessionId,
 } from './types';
-export { isRaceOver, MAX_PLAYERS, MAX_PSEUDONYM_LENGTH, seatOf } from './types';
+export { isAway, isRaceOver, MAX_PLAYERS, MAX_PSEUDONYM_LENGTH, seatOf } from './types';

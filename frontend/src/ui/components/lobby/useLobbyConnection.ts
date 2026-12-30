@@ -367,7 +367,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
             !joinConfirmedRef.current);
         if (!inlineHandled) {
           showToast({
-            text: messageForGameErrorEvent(event, { wasStarting: isStartingRef.current }),
+            text: messageForGameErrorEvent(event, { wasStarting: isStartingRef.current, inRace: inRaceRef.current }),
             tone: 'error',
           });
         }
@@ -514,7 +514,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
 
   const racePuzzleId = inRace ? lobby.game?.puzzle.id : undefined;
   const rematch = useCallback(() => {
-    ask(() => gameClient.rematch(racePuzzleId));
+    setIsStarting(ask(() => gameClient.rematch(racePuzzleId)));
   }, [ask, gameClient, racePuzzleId]);
 
   const returnToSalon = useCallback(() => {
@@ -679,10 +679,14 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
 // specific context. When the frame arrives mid Start-game flow and ships
 // no `detail`, the copy pins the error to the action the user just took.
 export function messageForGameErrorEvent(
-  event: { readonly detail?: string; readonly title: string },
-  context: { readonly wasStarting: boolean },
+  event: { readonly errorType: string; readonly detail?: string; readonly title: string },
+  context: { readonly wasStarting: boolean; readonly inRace: boolean },
 ): string {
   if (event.detail != null && event.detail.length > 0) return event.detail;
+  // The server's title for a state that refuses the request is meant for us.
+  if (event.errorType === 'https://bliss.example/errors/invalid-state') {
+    return t(!context.wasStarting ? 'lobby.error.generic' : context.inRace ? 'lobby.error.raceNeedsTwo' : 'lobby.error.cannotStart');
+  }
   // When the click that's in flight is a Démarrer, the start-specific
   // copy beats the server's title — it stays grounded in the action the
   // user just took, even if the server's title is more abstract.

@@ -366,6 +366,22 @@ describe('useLobbyConnection error + connection seams', () => {
     );
   });
 
+  it.each([
+    ['RACE', 'start', 'Il faut être au moins deux en ligne pour lancer la course.'],
+    ['RACE', 'rematch', 'Il faut être au moins deux en ligne pour lancer la course.'],
+    ['TOGETHER', 'start', 'Impossible de démarrer la partie. Réessaie.'],
+    ['TOGETHER', 'rematch', 'Impossible de démarrer la partie. Réessaie.'],
+    ['TOGETHER', 'returnToSalon', 'Une erreur est survenue. Réessaie.'],
+  ] as const)('says a refused request in the words of a player: %s, %s', (mode, request, text) => {
+    const gameClient = makeFakeGameClient();
+    const showToast = vi.fn();
+    const args = makeArgs(gameClient, { showToast });
+    const { result } = renderHook(() => useLobbyConnection({ ...args, initialLobby: { ...args.initialLobby, mode } }));
+    act(() => result.current.actions[request]());
+    act(() => gameClient.dispatch({ type: 'error', errorType: 'https://bliss.example/errors/invalid-state', title: 'État de salon invalide pour cette opération' }));
+    expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ text, tone: 'error' }));
+  });
+
   it('sets pseudonymError on invalid-pseudonym and clears it via clearPseudonymError', () => {
     const gameClient = makeFakeGameClient();
     const { result } = renderHook(() => useLobbyConnection(makeArgs(gameClient)));

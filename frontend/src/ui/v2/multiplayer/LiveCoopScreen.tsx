@@ -65,7 +65,7 @@ export interface LiveCoopScreenProps {
   readonly onResults?: (grid: GridLeft) => void;
   readonly resumeAt?: GridLeft['at'];
   /** Absent until everybody's place is known. */
-  readonly raceActions?: Omit<RaceActions, 'currentPlayerId' | 'canSkip' | 'onGiveUp'> & { readonly onGiveUp: (grid: GridLeft) => void };
+  readonly raceActions?: Omit<RaceActions, 'currentPlayerId' | 'onGiveUp'> & { readonly onGiveUp: (grid: GridLeft) => void };
   // Authoritative duration once COMPLETED; freezes the timer and lights the grid.
   readonly frozenAtMs?: number;
   readonly isCompleted: boolean;
@@ -334,9 +334,7 @@ export function LiveCoopScreen({
     }),
     at: nav.localCursor,
   });
-  // The standings tell only the absence of those who still race: a cut connection tells it of the others.
-  const present = players.filter((p) => !racers?.find((r) => r.playerId === p.playerId)?.offline && !presenceState.get(p.sessionId)?.connectionLost).length;
-  const { actions, questions } = useRaceActions(raceActions && { ...raceActions, currentPlayerId, canSkip: present >= 2, onGiveUp: () => raceActions.onGiveUp(gridNow()) });
+  const { actions, questions } = useRaceActions(raceActions && { ...raceActions, currentPlayerId, onGiveUp: () => raceActions.onGiveUp(gridNow()) });
 
   return (
     <PlayLayout

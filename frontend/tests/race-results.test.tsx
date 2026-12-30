@@ -37,7 +37,7 @@ const lower = [{ row: 1, column: 1, lockedBy: me }, { row: 1, column: 2, lockedB
 async function open(standings: readonly RaceStanding[], overrides: Partial<RaceResultsProps> = {}) {
   const props: RaceResultsProps = {
     state: standings.length === 0 || standings.some((s) => s.rank !== null) ? 'COMPLETED' : 'IN_PROGRESS',
-    race: { standings, nextStartAt: null }, startedAt, players: NAMES.slice(0, 3).map(playerNamed), currentPlayerId: me, isHost: false,
+    race: { standings, nextStartAt: null }, startedAt, players: NAMES.slice(0, 3).map(playerNamed), currentPlayerId: me, isHost: false, canStart: true,
     puzzle, entries: [{ row: 0, column: 1, letter: 'O' }], lockedPositions: lower,
     onFinish: vi.fn(), onGiveUp: vi.fn(), onRematch: vi.fn(), onReturnToSalon: vi.fn(), onHome: vi.fn(), ...overrides,
   };
@@ -51,7 +51,7 @@ async function open(standings: readonly RaceStanding[], overrides: Partial<RaceR
   const view = render(<RouterProvider router={router} />);
   await screen.findByRole('main');
   await act(async () => {});
-  return { props, update: (race: RaceResultsProps['race'], clockOffsetMs = 0, state = props.state) => act(() => set({ race, clockOffsetMs, state })), ...view };
+  return { props, set: (changes: Partial<RaceResultsProps>) => act(() => set(changes)), update: (race: RaceResultsProps['race'], clockOffsetMs = 0, state = props.state) => act(() => set({ race, clockOffsetMs, state })), ...view };
 }
 
 const rows = () => screen.getAllByRole('listitem').map((li) => li.textContent);
@@ -258,6 +258,21 @@ describe('RaceResults', () => {
     screen.getByRole('button', { name: 'Passer à la course suivante' }).focus();
     await update({ standings: [quit(1, 49), quit(2, 49)], nextStartAt: null });
     expect(heading()).toHaveFocus();
+  });
+
+  it('offers the next race to a host only while somebody else is there, and says who it waits for', async () => {
+    const { set } = await open([won, finisher(1, 2, 401)], { isHost: true });
+    screen.getByRole('button', { name: 'Rejouer la course' }).focus();
+    await set({ canStart: false });
+    expect(buttons()).toEqual(['Revenir au salon', 'Retour à l’accueil']);
+    expect(heading()).toHaveFocus();
+    expect(screen.getAllByText('En attente d’un autre joueur')).toHaveLength(2);
+    expect(said()).toBe('En attente d’un autre joueur');
+    await set({ canStart: false, race: { standings: [won, racer(1, 49)], nextStartAt: null } });
+    expect(buttons()).toEqual(['Finir ma grille', 'Revenir au salon', 'Abandonner la course', 'Retour à l’accueil']);
+    expect(screen.getByRole('heading', { level: 1 }).parentElement).toHaveTextContent('Tu n’as pas fini ta grille');
+    await set({ canStart: false, race: { standings: [won, finisher(1, 2, 401)], nextStartAt: null }, isHost: false, onClaim: vi.fn() });
+    expect(screen.getByRole('heading', { level: 1 }).parentElement).not.toHaveTextContent('En attente');
   });
 
   it('asks before giving up after the win, then says it', async () => {

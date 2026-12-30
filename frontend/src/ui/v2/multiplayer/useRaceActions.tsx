@@ -12,7 +12,7 @@ export interface RaceActions {
   readonly currentPlayerId: PlayerId;
   readonly isHost: boolean;
   /** Two players there, without whom no race starts. */
-  readonly canSkip: boolean;
+  readonly canStart: boolean;
   readonly offline: boolean;
   readonly onSkip: () => void;
   readonly onReturnToSalon: () => void;
@@ -25,7 +25,7 @@ export function useRaceActions(given: RaceActions | undefined): { readonly actio
   const close = useCallback(() => setAsking(null), []);
   const lastCell = useLastCell();
   if (!given) return { questions: null };
-  const { state, race, currentPlayerId, isHost, canSkip, offline, onSkip, onReturnToSalon, onGiveUp } = given;
+  const { state, race, currentPlayerId, isHost, canStart, offline, onSkip, onReturnToSalon, onGiveUp } = given;
   const ends = isHost && !isRaceOver(state, race);
   const othersPlay = race.standings.some((s) => s.playing && s.playerId !== currentPlayerId);
   const action = (what: RaceEnding | 'giveUp', icon: GameAction['icon'], label: string, sub?: string): GameAction =>
@@ -37,7 +37,7 @@ export function useRaceActions(given: RaceActions | undefined): { readonly actio
   const question = { state, race, currentPlayerId, onClose: close, finalFocusEl: lastCell };
   return {
     actions: [
-      ...(ends && canSkip ? [action('skip', SkipForward, t('v2.multiplayer.race.skip'), t('v2.multiplayer.race.menu.everyone'))] : []),
+      ...(ends && canStart ? [action('skip', SkipForward, t('v2.multiplayer.race.skip'), t('v2.multiplayer.race.menu.everyone'))] : []),
       ...(ends ? [action('salon', ArrowUUpLeft, t('v2.multiplayer.resultats.cancelRematch'), t('v2.multiplayer.race.menu.everyone'))] : []),
       action('giveUp', HandPalm, t('v2.multiplayer.race.giveUp'), othersPlay ? t('v2.multiplayer.race.menu.othersGoOn') : undefined),
     ],

@@ -372,6 +372,16 @@ describe('a finished game whose host has left for good', () => {
   });
 });
 
+it('does not offer the next race to a host whose friends left during the grid, once at its result', async () => {
+  const { send } = await openLobby(racing(race(under.standings[0]!, theyWon.standings[1]!)));
+  send({ type: 'connectionLost', sessionId: 'lea' } as unknown as GameEvent);
+  send(raceState(race(iWon.standings[0]!, standing('lea', 'Lea', 1, 100, 2))));
+  expect(screen.getAllByText('En attente d’un autre joueur').length).toBeGreaterThan(0);
+  expect(screen.queryByRole('button', { name: 'Rejouer la course' })).toBeNull();
+  send({ type: 'presenceUpdated', sessionId: 'lea', row: null, column: null, direction: null } as unknown as GameEvent);
+  expect(screen.getByRole('button', { name: 'Rejouer la course' })).toBeInTheDocument();
+});
+
 describe('the ways out of a race', () => {
   const sentAs = (name: string) => sent.filter(([to]) => to === name);
   const asGuest = (now: ReturnType<typeof race>, state?: string) => ({ ...racing(now, state), ownerSessionId: 'lea' });
