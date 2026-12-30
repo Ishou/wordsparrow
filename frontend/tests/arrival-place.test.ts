@@ -62,7 +62,7 @@ describe('countPlace', () => {
     for (let i = 0; i < 2; i += 1) {
       trackSoloGridStarted(analytics, grid);
       trackSoloGridFinished(analytics, grid, 60);
-      trackGroupGridStarted(analytics, grid);
+      trackGroupGridStarted(analytics, grid, 'race');
     }
     expect(sent).toEqual(['essai arrived', 'essai started', 'essai finished']);
     expect(trackEvent).toHaveBeenCalledTimes(6);
