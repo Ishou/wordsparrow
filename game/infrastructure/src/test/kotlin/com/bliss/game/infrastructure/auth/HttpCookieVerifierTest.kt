@@ -2,8 +2,10 @@ package com.bliss.game.infrastructure.auth
 
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isInstanceOf
 import assertk.assertions.isNotNull
 import assertk.assertions.isNull
+import com.bliss.game.application.auth.IdentityUnavailableException
 import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.UserId
 import io.ktor.client.HttpClient
@@ -69,6 +71,24 @@ class HttpCookieVerifierTest {
 
             assertThat(result).isNotNull()
             assertThat(result!!.capabilities).isEqualTo(setOf("multiplayer:host-unlimited", "grilles:all"))
+        }
+
+    @Test
+    fun `no answer from identity-api is told apart from an anonymous caller`() =
+        runTest {
+            suspend fun outcome(
+                status: HttpStatusCode?,
+                body: String = okBody,
+            ) = runCatching {
+                val http = client(AtomicInteger()) { _ -> { respond(body, status ?: error("connection refused"), jsonHeaders) } }
+                HttpCookieVerifier(http, baseUrl).verifyOrThrow("cookie-value")?.userId
+            }
+            assertThat(outcome(HttpStatusCode.OK).getOrThrow()).isEqualTo(UserId(sampleUserId))
+            assertThat(outcome(HttpStatusCode.Unauthorized).getOrThrow()).isNull()
+            val cut = outcome(HttpStatusCode.OK, okBody.dropLast(5))
+            for (none in listOf(null, HttpStatusCode.BadGateway, HttpStatusCode.ServiceUnavailable).map { outcome(it) } + cut) {
+                assertThat(none.exceptionOrNull()).isNotNull().isInstanceOf(IdentityUnavailableException::class)
+            }
         }
 
     @Test

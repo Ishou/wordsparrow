@@ -6,7 +6,8 @@ import com.bliss.game.api.LobbyUseCases
 import com.bliss.game.api.PresencePosition
 import com.bliss.game.api.SessionManager
 import com.bliss.game.api.WordRechecks
-import com.bliss.game.api.auth.CookieNames
+import com.bliss.game.api.auth.CALLER
+import com.bliss.game.api.auth.verifiedCaller
 import com.bliss.game.api.dto.ClientToServerFrame
 import com.bliss.game.api.dto.ServerToClientFrame
 import com.bliss.game.api.unchecked
@@ -29,7 +30,9 @@ import com.bliss.game.domain.RaceEvent
 import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.SessionSecret
 import com.bliss.game.domain.UserId
+import io.ktor.server.application.install
 import io.ktor.server.routing.Route
+import io.ktor.server.routing.route
 import io.ktor.server.websocket.DefaultWebSocketServerSession
 import io.ktor.server.websocket.webSocket
 import io.ktor.websocket.CloseReason
@@ -120,7 +123,8 @@ fun Route.lobbyWebSocketRoute(
             !outcome.unchecked()
         }
     }
-    webSocket("/v1/lobbies/{lobbyId}/ws") {
+    val route = route("/v1/lobbies/{lobbyId}/ws") { cookieVerifier?.let { install(verifiedCaller(it)) } }
+    route.webSocket {
         val lobbyId = parseLobbyIdOrClose() ?: return@webSocket
 
         val current = repo.findById(lobbyId)
@@ -132,15 +136,8 @@ fun Route.lobbyWebSocketRoute(
 
         sessionManager.register(lobbyId, this)
 
-        // Server-verified identity for the authed rejoin arms — never from a client frame (ADR-0066 (b)); verify failure means anonymous-for-this-socket.
-        val whoAmI =
-            if (cookieVerifier != null) {
-                call.request.cookies[CookieNames.SESSION]
-                    ?.takeIf { it.isNotBlank() }
-                    ?.let { rawCookie -> runCatching { cookieVerifier.verify(rawCookie) }.getOrNull() }
-            } else {
-                null
-            }
+        // Server-verified identity for the authed rejoin arms — never from a client frame (ADR-0066 (b)).
+        val whoAmI = call.attributes.getOrNull(CALLER)
         val verifiedUserId: UserId? = whoAmI?.userId
         // Authed sockets seat under the verified account name, not the client join frame (ADR-0066 (b) 2026-07-14 amendment).
         val verifiedPseudonym: Pseudonym? = whoAmI?.displayName

@@ -16,6 +16,7 @@ import com.bliss.game.api.SessionManager
 import com.bliss.game.api.SystemClock
 import com.bliss.game.api.auth.CookieNames
 import com.bliss.game.api.testRaces
+import com.bliss.game.application.auth.IdentityUnavailableException
 import com.bliss.game.application.ports.Clock
 import com.bliss.game.application.ports.LobbyEvent
 import com.bliss.game.application.ports.PresenceBroadcaster
@@ -300,6 +301,26 @@ class LobbyWebSocketRouteTest {
             } finally {
                 backgroundJob.cancel()
             }
+        }
+
+    @Test
+    fun `an account nobody can verify is asked to come back, not taken for a stranger`() =
+        runWith { harness ->
+            val lobbyId = harness.seedLobbyOwnedBy(UserId("11111111-1111-1111-1111-111111111111"))
+            val refused =
+                runCatching {
+                    harness.client.webSocket(
+                        "/v1/lobbies/${lobbyId.value}/ws",
+                        { header("Cookie", "__Secure-ws_session=$UNVERIFIABLE") },
+                    ) {}
+                }
+            assertThat(refused.isFailure).isEqualTo(true)
+            assertThat(harness.sessionManager.connectedCount(lobbyId)).isEqualTo(0)
+            assertThat(
+                harness.repo
+                    .findById(lobbyId)!!
+                    .players.size,
+            ).isEqualTo(1)
         }
 
     // ADR-0066 (b) 2026-07-14 amendment: an authed socket seats under the verified account name (FixedCookieVerifier -> "Alice"), never the guest pseudonym in the join frame.
@@ -1692,6 +1713,9 @@ class LobbyWebSocketRouteTest {
         override suspend fun verify(rawCookieValue: String?): com.bliss.game.application.auth.WhoAmI? = who(rawCookieValue)
 
         override suspend fun verifyFresh(rawCookieValue: String?): com.bliss.game.application.auth.WhoAmI? = who(rawCookieValue)
+
+        override suspend fun verifyOrThrow(rawCookieValue: String?): com.bliss.game.application.auth.WhoAmI? =
+            if (rawCookieValue == UNVERIFIABLE) throw IdentityUnavailableException() else who(rawCookieValue)
     }
 
     private object SamplePuzzles {
@@ -1786,3 +1810,5 @@ private suspend fun DefaultClientWebSocketSession.receiveText(): String =
 private suspend fun DefaultClientWebSocketSession.sendText(text: String) {
     send(text)
 }
+
+private const val UNVERIFIABLE = "identity-is-away"

@@ -25,6 +25,7 @@ import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
 import com.bliss.game.domain.analytics.AnalyticsEvent
 import com.bliss.game.domain.canEndRace
+import com.bliss.game.domain.heldFrom
 import com.bliss.game.domain.wordPositions
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
@@ -164,19 +165,18 @@ class JoinLobbyUseCase(
             // Capacity is gated only on a genuinely new seat; re-seating your own account is a net-zero no-op.
             if (existing == null && lobby.players.size >= Lobby.MAX_PLAYERS) return lobby
             val now = clock.now()
-            val nextPlayers =
+            val seated =
                 if (existing != null) {
                     // Second device of the same account: no new row, but point the seat's transport session at the joining device so it (not only the first device) can rename/leave (ADR-0066 (e)).
-                    lobby.players + (seatPid to existing.copy(sessionId = sessionId))
+                    lobby.heldFrom(sessionId, seatPid)
                 } else {
                     // An authed socket seats under its server-verified account name, never the client frame (ADR-0066 (b) 2026-07-14 amendment); anon joins keep the client pseudonym.
                     val player = Player(sessionId, verifiedPseudonym ?: pseudonym, now, userId = seatUserId, seat = lobby.firstFreeSeat())
                     emitted = LobbyEvent.PlayerJoined(player)
-                    lobby.players + (seatPid to player)
+                    lobby.copy(players = lobby.players + (seatPid to player))
                 }
-            return lobby.copy(
+            return seated.copy(
                 ownerSessionId = if (rebindOwner) sessionId else lobby.ownerSessionId,
-                players = nextPlayers,
                 lastActivityAt = now,
             )
         }
@@ -192,10 +192,7 @@ class JoinLobbyUseCase(
                     userId != null && userId == lobby.ownerUserId -> seat(lobby, seatUserId = userId, rebindOwner = true)
                     // Reconnect / same-account second device: seat already present under pid; re-point its transport session at the joining device so this device can rename/leave (ADR-0066 (e)). Code is intentionally NOT checked here (ADR-0027).
                     lobby.hasJoined(pid) ->
-                        lobby.copy(
-                            players = lobby.players + (pid to lobby.players.getValue(pid).copy(sessionId = sessionId)),
-                            lastActivityAt = clock.now(),
-                        )
+                        lobby.heldFrom(sessionId, pid).touched(clock.now())
                     // Owner re-entry without a code (ADR-0039), only for a lobby no account owns: an account owner re-enters through the arm above.
                     lobby.isOwnerless() && lobby.isOwner(sessionId) -> seat(lobby, seatUserId = null, rebindOwner = false)
                     code != lobby.code.value -> {
@@ -624,7 +621,7 @@ class UpdateCellUseCase(
             repo.mutate(lobbyId) { lobby ->
                 // A race keeps its letters in its private grids: see WriteRaceLetterUseCase.
                 if (lobby.mode == LobbyMode.RACE || lobby.state != LobbyLifecycleState.IN_PROGRESS) return@mutate lobby
-                if (!lobby.hasJoined(playerId)) return@mutate lobby
+                val seat = lobby.players[playerId] ?: return@mutate lobby
                 val session = lobby.game ?: return@mutate lobby
                 if (puzzleId != null && puzzleId != session.puzzle.id) return@mutate lobby
                 // Locked cells silently ignore writes — no event, no broadcast, no lastActivityAt
@@ -635,7 +632,7 @@ class UpdateCellUseCase(
                     if (letter == null) {
                         session.entries - position
                     } else {
-                        session.entries + (position to CellEntry(sessionId, letter, now))
+                        session.entries + (position to CellEntry(seat.sessionId, letter, now))
                     }
                 entriesAfter = entries
                 lobby.copy(game = session.copy(entries = entries), lastActivityAt = now)

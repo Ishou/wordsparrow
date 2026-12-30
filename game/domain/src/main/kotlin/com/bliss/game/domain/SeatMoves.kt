@@ -33,6 +33,18 @@ fun Lobby.signedOut(
     return rekeyed(account, account.copy(userId = null, pseudonym = pseudonym))
 }
 
+/** The seat of [playerId] follows the device that comes last (ADR-0066 (e)), and so do the letters it has written. */
+fun Lobby.heldFrom(
+    sessionId: SessionId,
+    playerId: PlayerId,
+): Lobby {
+    val seat = players.getValue(playerId)
+    return copy(
+        players = players + (playerId to seat.copy(sessionId = sessionId)),
+        game = game?.writtenBy(seat.sessionId, sessionId),
+    )
+}
+
 private fun Lobby.rekeyed(
     old: Player,
     new: Player,
