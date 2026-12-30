@@ -252,6 +252,26 @@ interface LobbyRepository {
      */
     suspend fun findIdleInProgress(cutoff: Instant): List<Lobby>
 
+    /** The lobbies of [kind] without activity since [cutoff]. Their games are not read: one that no longer reads is cleaned up as well. */
+    suspend fun findIdle(
+        kind: IdleLobbies,
+        cutoff: Instant,
+    ): List<LobbyId>
+
+    /** Deletes [id] if [kind] still covers it, checked under its lock: somebody may have come back since [findIdle]. */
+    suspend fun deleteIdle(
+        id: LobbyId,
+        kind: IdleLobbies,
+        cutoff: Instant,
+    ): Boolean {
+        var deleted = false
+        mutate(id) { lobby ->
+            deleted = kind.covers(lobby, cutoff)
+            lobby.takeUnless { deleted }
+        }
+        return deleted
+    }
+
     /** Anon→authed: sets userId + pseudonym on seats where sessionId == anonSessionId AND userId == null; a seat the account already has takes over the letters and words of the guest one. Must be called on a [LobbyWriteCoordinator]-locked [conn]. Idempotent. Returns touched lobby ids. */
     suspend fun rebindAnonSeats(
         conn: Connection,

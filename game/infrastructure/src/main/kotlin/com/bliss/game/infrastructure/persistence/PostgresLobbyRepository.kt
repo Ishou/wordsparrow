@@ -2,6 +2,7 @@ package com.bliss.game.infrastructure.persistence
 
 import com.bliss.game.application.ports.ClaimOutcome
 import com.bliss.game.application.ports.EraseSessionResult
+import com.bliss.game.application.ports.IdleLobbies
 import com.bliss.game.application.ports.LobbyRepository
 import com.bliss.game.application.ports.RaceRepository
 import com.bliss.game.application.ports.RelinquishOutcome
@@ -702,6 +703,62 @@ class PostgresLobbyRepository(
                 ids.mapNotNull { loadLobby(conn, it) }
             }
         }
+
+    override suspend fun findIdle(
+        kind: IdleLobbies,
+        cutoff: Instant,
+    ): List<LobbyId> =
+        withContext(Dispatchers.IO) {
+            ds.connection.use { conn ->
+                conn.prepareStatement("SELECT l.id FROM lobbies l WHERE ${idle(kind)}").use { ps ->
+                    ps.setTimestamp(1, Timestamp.from(cutoff))
+                    ps.executeQuery().use { rs -> buildList { while (rs.next()) add(LobbyId(rs.getString("id"))) } }
+                }
+            }
+        }
+
+    override suspend fun deleteIdle(
+        id: LobbyId,
+        kind: IdleLobbies,
+        cutoff: Instant,
+    ): Boolean =
+        withContext(Dispatchers.IO) {
+            ds.connection.use { conn ->
+                conn.autoCommit = false
+                try {
+                    // Locked by a statement of its own, so that the next one sees the seats as whoever held the lock left them.
+                    conn.prepareStatement("SELECT 1 FROM lobbies WHERE id = ? FOR UPDATE").use { ps ->
+                        ps.setString(1, id.value)
+                        ps.executeQuery().close()
+                    }
+                    val deleted =
+                        conn.prepareStatement("DELETE FROM lobbies l WHERE ${idle(kind)} AND l.id = ?").use { ps ->
+                            ps.setTimestamp(1, Timestamp.from(cutoff))
+                            ps.setString(2, id.value)
+                            ps.executeUpdate() > 0
+                        }
+                    conn.commit()
+                    deleted
+                } catch (e: Exception) {
+                    conn.rollback()
+                    throw e
+                } finally {
+                    conn.autoCommit = true
+                }
+            }
+        }
+
+    /** [IdleLobbies.covers] in SQL. */
+    private fun idle(kind: IdleLobbies): String =
+        "l.last_activity_at <= ? AND " +
+            when (kind) {
+                IdleLobbies.WAITING -> "l.state = 'WAITING'"
+                IdleLobbies.COMPLETED ->
+                    "l.state = 'COMPLETED' AND l.owner_user_id IS NULL AND NOT EXISTS " +
+                        "(SELECT 1 FROM lobby_players p WHERE p.lobby_id = l.id AND p.user_id IS NOT NULL)"
+                IdleLobbies.OWNERLESS -> "l.state <> 'COMPLETED' AND l.owner_user_id IS NULL"
+                IdleLobbies.IN_PROGRESS -> "l.state = 'IN_PROGRESS'"
+            }
 
     // Runs on the advisory-locked [conn] from LobbyWriteCoordinator, as the two moves below.
     override suspend fun rebindAnonSeats(

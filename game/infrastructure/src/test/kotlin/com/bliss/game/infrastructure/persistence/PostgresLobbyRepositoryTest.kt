@@ -16,6 +16,7 @@ import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import com.bliss.game.application.ports.ClaimOutcome
 import com.bliss.game.application.ports.EraseSessionResult
+import com.bliss.game.application.ports.IdleLobbies
 import com.bliss.game.application.ports.RelinquishOutcome
 import com.bliss.game.domain.BlockCell
 import com.bliss.game.domain.CellEntry
@@ -521,6 +522,46 @@ class PostgresLobbyRepositoryTest : SeatMovesContract() {
             val result = repo.findIdleCompleted(baseInstant)
 
             assertThat(result.map { it.id }).containsExactly(idleCompleted.id)
+        }
+
+    @Test
+    fun `a game that no longer reads is cleaned up like the others`() =
+        runTest {
+            val ids =
+                listOf(LobbyLifecycleState.IN_PROGRESS, LobbyLifecycleState.COMPLETED).map { state ->
+                    val game = inProgressLobby(id = LobbyId.generate())
+                    val finished = game.game!!.copy(completedAt = baseInstant)
+                    repo.save(if (state == LobbyLifecycleState.COMPLETED) game.copy(state = state, game = finished) else game)
+                    makeUnreadable(game.id)
+                    game.id
+                }
+            val cutoff = baseInstant.plusSeconds(60)
+
+            for ((id, kind) in ids.zip(listOf(IdleLobbies.OWNERLESS, IdleLobbies.COMPLETED))) {
+                assertThat(repo.findIdle(kind, cutoff)).containsExactly(id)
+                assertThat(repo.deleteIdle(id, kind, cutoff.minusSeconds(1))).isEqualTo(false)
+                assertThat(repo.deleteIdle(id, kind, cutoff)).isEqualTo(true)
+                assertThat(repo.findById(id)).isNull()
+            }
+        }
+
+    @Test
+    fun `a finished game whose player signs in while the cleanup waits for it stays`() =
+        runBlocking {
+            val lobby = completedLobby(LobbyId.generate())
+            repo.save(lobby)
+            val cutoff = baseInstant.plusSeconds(3600)
+            val signedIn = Player(sessionA, Pseudonym("Isho"), baseInstant, userId = UserId("44444444-4444-4444-4444-444444444444"))
+            lateinit var deleted: Deferred<Boolean>
+
+            repo.mutate(lobby.id) { current ->
+                deleted = async(Dispatchers.IO) { repo.deleteIdle(lobby.id, IdleLobbies.COMPLETED, cutoff) }
+                awaitBlockedTransaction()
+                current.copy(players = mapOf(signedIn.playerId to signedIn))
+            }
+
+            assertThat(deleted.await()).isEqualTo(false)
+            assertThat(repo.findById(lobby.id)!!.players.keys).isEqualTo(setOf(signedIn.playerId))
         }
 
     // ADR-0039 amendment 2026-05-12: WAITING lobbies are excluded from the
