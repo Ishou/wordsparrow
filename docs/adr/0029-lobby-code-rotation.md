@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted (amended 2026-12-30: the lobby snapshot carries the code for a seated player)
 
 ## Context
 
@@ -197,3 +197,13 @@ join code.
   domain class's KDoc and not duplicated here.
 - The MSW preview mode mirrors the rotation handler so review deploys
   exercise the wire path end-to-end without a real backend.
+
+## Amendment 2026-12-30 — the lobby snapshot carries the code for a seated player
+
+The code is for the players of a lobby to pass on. `lobbyState` carries it for a
+connection whose player holds a seat in the state that the frame is built from, and
+leaves it out otherwise. Over REST, the answers to `createLobby`, `claimLobbyOwnership` and
+`getLobbyByCode` carry it, and so do the lists of a player's own games.
+
+A site already open accepts a lobby without a code. The links that the site makes are
+`/join/<code>`, and a seated player comes back without a code (ADR-0027): neither changes.

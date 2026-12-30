@@ -778,9 +778,9 @@ export interface components {
              *     input). Six uppercase alphanumeric characters, drawn from the
              *     unambiguous Crockford-style alphabet (no `0`/`O`, `1`/`I`,
              *     `L`) so a player reading the code aloud cannot land on a
-             *     different lobby. Always present for lobbies created after the
-             *     join-by-code wave (PR #262). Will be promoted to `required`
-             *     in phase 3 once all clients expect the field.
+             *     different lobby. Present in the answers of `createLobby`,
+             *     `claimLobbyOwnership` and `getLobbyByCode`. A seated player
+             *     receives it in the WebSocket `lobbyState` (ADR-0029).
              * @example A2B3C4
              */
             code?: string;
@@ -1100,7 +1100,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Lobby found. Body matches `GET /v1/lobbies/{lobbyId}`. */
+            /** @description Lobby found. Body matches `GET /v1/lobbies/{lobbyId}`, with the `code`. */
             200: {
                 headers: {
                     [name: string]: unknown;
