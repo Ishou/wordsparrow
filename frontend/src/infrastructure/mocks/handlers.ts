@@ -47,7 +47,6 @@ import { surveyApiHandlers } from './handlers/survey';
 type Puzzle = components['schemas']['Puzzle'];
 type Position = components['schemas']['Position'];
 type ValidatePuzzleRequest = components['schemas']['ValidatePuzzleRequest'];
-type RevealCellHintRequest = components['schemas']['RevealCellHintRequest'];
 type VerifyGridRequest = components['schemas']['VerifyGridRequest'];
 type CreateCustomPuzzleRequest = components['schemas']['CreateCustomPuzzleRequest'];
 type ListCustomPuzzlesResponse = components['schemas']['ListCustomPuzzlesResponse'];
@@ -111,48 +110,6 @@ const fixtureSolutionCells = [...fixtureLetterByPosition].map(([at, letter]) => 
   return { row, column, letter };
 });
 const fixtureLetterCellCount = fixtureLetterByPosition.size;
-
-// Resolve the whole word covering (row, column) along the axis — mirrors the server's placement lookup for preview parity.
-function resolveFixtureWord(
-  row: number,
-  column: number,
-  direction: 'across' | 'down',
-): ReadonlyArray<{ row: number; column: number; letter: string }> | null {
-  const dr = direction === 'down' ? 1 : 0;
-  const dc = direction === 'across' ? 1 : 0;
-  if (!fixtureLetterByPosition.has(`${row},${column}`)) return null;
-  let r = row;
-  let c = column;
-  while (fixtureLetterByPosition.has(`${r - dr},${c - dc}`)) {
-    r -= dr;
-    c -= dc;
-  }
-  const cells: { row: number; column: number; letter: string }[] = [];
-  while (fixtureLetterByPosition.has(`${r},${c}`)) {
-    cells.push({ row: r, column: c, letter: fixtureLetterByPosition.get(`${r},${c}`)! });
-    r += dr;
-    c += dc;
-  }
-  return cells;
-}
-
-// Per-puzzle hint counter. Resets on module reload (preview only). The
-// real server scopes this per (puzzle, player); for MSW we only need
-// the budget-exhaustion transition.
-const hintsRemainingByPuzzle = new Map<string, number>();
-
-const HINT_PROBLEM_BUDGET = {
-  type: 'https://bliss.example/errors/hint-budget-exhausted',
-  title: 'Indices épuisés',
-  status: 429,
-  detail: 'hintsRemaining: 0',
-};
-const HINT_PROBLEM_INVALID_COORD = {
-  type: 'https://bliss.example/errors/invalid-coord',
-  title: 'Coordonnées invalides',
-  status: 400,
-  detail: 'coordinate is out of bounds or does not point at a letter cell',
-};
 
 // Per-puzzle verify cooldown (ADR-0099): epoch ms of the last successful call. Resets on module reload (preview only).
 const lastVerifiedAtByPuzzle = new Map<string, number>();
@@ -308,32 +265,6 @@ const gridHandlers = [
       id: puzzleId,
       secondsUntilNextVerify: verifyCooldownSecondsFor(puzzleId),
     });
-  }),
-
-  // POST /v1/puzzles/{id}/hints — preview parity: resolve the word at (row, column, direction), decrement the per-puzzle budget, 429 when exhausted, 400 on a non-letter coord.
-  http.post('*/v1/puzzles/:puzzleId/hints', async ({ params, request }) => {
-    const puzzleId = String(params.puzzleId);
-    const body = (await request.json()) as RevealCellHintRequest;
-    const word = resolveFixtureWord(body.row, body.column, body.direction);
-    if (!word) {
-      return HttpResponse.json(HINT_PROBLEM_INVALID_COORD, {
-        status: 400,
-        headers: { 'content-type': 'application/problem+json' },
-      });
-    }
-    const remaining = hintsRemainingByPuzzle.get(puzzleId) ??
-      (puzzleFixture.hintsAllowed ?? 3);
-    if (remaining <= 0) {
-      return HttpResponse.json(HINT_PROBLEM_BUDGET, {
-        status: 429,
-        headers: { 'content-type': 'application/problem+json' },
-      });
-    }
-    const next = remaining - 1;
-    hintsRemainingByPuzzle.set(puzzleId, next);
-    const allowed = puzzleFixture.hintsAllowed ?? 3;
-    const secondsUntilNextHint = next < allowed ? 600 : null;
-    return HttpResponse.json({ cells: word, hintsRemaining: next, secondsUntilNextHint });
   }),
 
   // POST /v1/puzzles/{id}/validate — preview parity: a pure binary verdict (ADR-0076 §§7–9), no positional data on the wire.
