@@ -497,7 +497,7 @@ ADR-0112  infra/platform/templates/fip-egress-snat-daemonset.yaml  Amends ADR-01
 ADR-0113  game/domain/**/Lobby.kt                         Lobby lifecycle gains COMPLETED->IN_PROGRESS (rematch) and COMPLETED->WAITING (return to salon) edges; COMPLETED no longer terminal
 ADR-0113  game/application/**/usecases/*                  RematchUseCase + ReturnToSalonUseCase (owner-only, COMPLETED-only; share StartGame puzzle-fetch/session-build); state-guarded under mutate
 ADR-0113  game/api/asyncapi.yaml                          Adds owner-only rematch + returnToSalon command frames; reuses gameStarted / lobbyState broadcasts (no new server->client event)
-ADR-0113  game/api/**/routes/LobbyWebSocketRoute*         Wires the two commands; scheduleRematch on the gameSolved path (backgroundScope + delay, re-check state + completedAt, mirrors scheduleReconnectGrace)
+ADR-0113  game/api/**/routes/LobbyWebSocketRoute*         Wires the two commands; scheduleRematch on the gameSolved path (backgroundScope + delay, only with somebody present, re-check state + completedAt, mirrors scheduleReconnectGrace)
 ADR-0113  frontend/src/**/multiplayer/ResultatsScreen*    10s "Nouvelle partie dans N" countdown (completedAt+delay); host Rejouer maintenant / Annuler; all keep Accueil
 ADR-0115  survey/api/openapi.yaml                        `mine` self-report flag on SignalementSummary; GET /v1/signalements/historique (flat, 200-cap, contribuer-gated)
 ADR-0115  survey/**/*Signalement*                         Amends ADR-0103: self-flag derived from reporter_id at read time (RGPD-safe); historique is a triaged-only, ungrouped, capped maintainer view

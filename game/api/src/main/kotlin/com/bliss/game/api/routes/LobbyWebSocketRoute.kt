@@ -127,7 +127,7 @@ fun Route.lobbyWebSocketRoute(
         rechecks.ask(lobbyId, if (atOnce) Duration.ZERO else recheckPause, { sessionManager.connectedCount(lobbyId) > 0 }) {
             val outcome = useCases.updateCell.recheck(lobbyId, races.rooms.sharedTurn(lobbyId))
             if (outcome.settledBefore()) races.rooms.catchUp(lobbyId)
-            scheduleRematchIfSolved(outcome, backgroundScope, races.rooms, useCases, lobbyId, rematchDelay)
+            scheduleRematchIfSolved(outcome, backgroundScope, sessionManager, races.rooms, useCases, lobbyId, rematchDelay)
             !outcome.unchecked()
         }
     }
@@ -397,7 +397,7 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
             if (outcome is UseCaseOutcome.Failure) send(encode(outcome.error.toErrorFrame()))
             if (outcome.wasBehind()) races.rooms.catchUp(lobbyId)
             // ADR-0113: a completed co-op grid arms the server-driven 10s auto-restart on the same room.
-            scheduleRematchIfSolved(outcome, backgroundScope, races.rooms, useCases, lobbyId, rematchDelay)
+            scheduleRematchIfSolved(outcome, backgroundScope, sessionManager, races.rooms, useCases, lobbyId, rematchDelay)
             if (outcome.unchecked()) recheckWords(lobbyId, false)
             // rising typing edge; trailing edge fires from tickOnce after the configured gap.
             presenceAggregator?.recordKeystroke(lobbyId, SessionId(sid))
@@ -729,6 +729,7 @@ private fun scheduleReconnectGrace(
 private fun <T> scheduleRematchIfSolved(
     outcome: UseCaseOutcome<T>,
     backgroundScope: CoroutineScope,
+    sessionManager: SessionManager,
     rooms: LobbyRooms,
     useCases: LobbyUseCases,
     lobbyId: LobbyId,
@@ -740,6 +741,7 @@ private fun <T> scheduleRematchIfSolved(
     val completedAt = solved.game?.completedAt ?: return
     scheduleRematch(
         backgroundScope = backgroundScope,
+        sessionManager = sessionManager,
         rooms = rooms,
         useCases = useCases,
         lobbyId = lobbyId,
@@ -753,6 +755,7 @@ private fun <T> scheduleRematchIfSolved(
 /** Schedules the ADR-0113 10s auto-restart; re-check-guarded like [scheduleReconnectGrace], no job map. */
 private fun scheduleRematch(
     backgroundScope: CoroutineScope,
+    sessionManager: SessionManager,
     rooms: LobbyRooms,
     useCases: LobbyUseCases,
     lobbyId: LobbyId,
@@ -763,6 +766,8 @@ private fun scheduleRematch(
 ) {
     backgroundScope.launch {
         if (rematchDelay > Duration.ZERO) delay(rematchDelay)
+        // A game nobody is there for would still count as the host's active one.
+        if (sessionManager.provedPlayers(lobbyId).isEmpty()) return@launch
         val outcome =
             try {
                 useCases.rematch(lobbyId, ownerSessionId, completedAt, ownerUserId)

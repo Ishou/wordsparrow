@@ -1521,7 +1521,7 @@ class LobbyWebSocketRouteTest {
             val lobbyId = harness.seedLobby()
             harness.startGame(lobbyId)
             harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
-                sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
+                joinWithProof()
                 sendText("""{"type":"cellUpdate","row":0,"column":3,"letter":"P"}""")
                 sendText("""{"type":"cellUpdate","row":0,"column":4,"letter":"A"}""")
                 drainUntil("gameSolved")
@@ -1531,6 +1531,9 @@ class LobbyWebSocketRouteTest {
     }
 
     // ---------- rematch auto-restart (ADR-0113) ----------
+
+    private suspend fun DefaultClientWebSocketSession.joinWithProof() =
+        sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA","sessionSecret":"${"ab".repeat(32)}"}""")
 
     @Test
     fun `an auto-restart without a grid leaves the other lobbies alone`() =
@@ -1551,7 +1554,7 @@ class LobbyWebSocketRouteTest {
             grid = null
             harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
                 receiveText() // initial snapshot
-                sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
+                joinWithProof()
                 sendText("""{"type":"cellUpdate","row":0,"column":3,"letter":"P"}""")
                 sendText("""{"type":"cellUpdate","row":0,"column":4,"letter":"A"}""")
                 drainUntil("gameSolved")
@@ -1579,7 +1582,7 @@ class LobbyWebSocketRouteTest {
             harness.startGame(lobbyId)
             harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
                 receiveText() // initial snapshot
-                sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
+                joinWithProof()
                 sendText("""{"type":"cellUpdate","row":0,"column":3,"letter":"P"}""")
                 sendText("""{"type":"cellUpdate","row":0,"column":4,"letter":"A"}""")
                 drainUntil("gameSolved")
@@ -1597,7 +1600,7 @@ class LobbyWebSocketRouteTest {
             harness.startGame(lobbyId)
             harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
                 receiveText() // initial snapshot
-                sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
+                joinWithProof()
                 sendText("""{"type":"cellUpdate","row":0,"column":3,"letter":"P"}""")
                 sendText("""{"type":"cellUpdate","row":0,"column":4,"letter":"A"}""")
                 drainUntil("gameSolved")
@@ -1616,6 +1619,44 @@ class LobbyWebSocketRouteTest {
                 assertThat(stray).isNull()
                 // Assert while the socket is open — closing it triggers grace=0 disconnect cleanup that deletes the empty lobby, racing the read.
                 assertThat(harness.repo.findById(lobbyId)!!.state).isEqualTo(LobbyLifecycleState.WAITING)
+            }
+        }
+
+    @Test
+    fun `no game starts by itself once everybody has gone, and the host who comes back starts it`() =
+        runWith(rematchDelay = 300.milliseconds, puzzle = SamplePuzzles.solvable()) { harness ->
+            val lobbyId = harness.seedLobby()
+            harness.startGame(lobbyId)
+            harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
+                joinWithProof()
+                sendText("""{"type":"cellUpdate","row":0,"column":3,"letter":"P"}""")
+                sendText("""{"type":"cellUpdate","row":0,"column":4,"letter":"A"}""")
+                drainUntil("gameSolved")
+            }
+            delay(800)
+            assertThat(harness.repo.findById(lobbyId)!!.state).isEqualTo(LobbyLifecycleState.COMPLETED)
+
+            harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
+                joinWithProof()
+                sendText("""{"type":"rematch"}""")
+                drainUntil("gameStarted")
+            }
+        }
+
+    @Test
+    fun `the next game starts for a host who went away and came back in time`() =
+        runWith(rematchDelay = 1500.milliseconds, puzzle = SamplePuzzles.solvable()) { harness ->
+            val lobbyId = harness.seedLobby()
+            harness.startGame(lobbyId)
+            harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
+                joinWithProof()
+                sendText("""{"type":"cellUpdate","row":0,"column":3,"letter":"P"}""")
+                sendText("""{"type":"cellUpdate","row":0,"column":4,"letter":"A"}""")
+                drainUntil("gameSolved")
+            }
+            harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
+                joinWithProof()
+                drainUntil("gameStarted")
             }
         }
 
