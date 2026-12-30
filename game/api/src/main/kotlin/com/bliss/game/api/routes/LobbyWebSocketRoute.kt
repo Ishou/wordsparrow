@@ -14,6 +14,9 @@ import com.bliss.game.api.settledBefore
 import com.bliss.game.api.unchecked
 import com.bliss.game.api.wasBehind
 import com.bliss.game.application.auth.CookieVerifier
+import com.bliss.game.application.auth.WhoAmI
+import com.bliss.game.application.lobby.LobbyWriteCoordinator
+import com.bliss.game.application.ports.AccountDeletedException
 import com.bliss.game.application.ports.LobbyEvent
 import com.bliss.game.application.ports.LobbyRepository
 import com.bliss.game.application.ports.PuzzleFetchException
@@ -112,6 +115,7 @@ fun Route.lobbyWebSocketRoute(
     repo: LobbyRepository,
     secrets: SessionSecrets,
     races: LiveRaces,
+    coordinator: LobbyWriteCoordinator,
     presenceAggregator: PresenceAggregator? = null,
     backgroundScope: CoroutineScope = defaultBackgroundScope,
     reconnectGrace: Duration = DEFAULT_RECONNECT_GRACE,
@@ -129,6 +133,14 @@ fun Route.lobbyWebSocketRoute(
             if (outcome.settledBefore()) races.rooms.catchUp(lobbyId)
             scheduleRematchIfSolved(outcome, backgroundScope, sessionManager, races.rooms, useCases, lobbyId, rematchDelay)
             !outcome.unchecked()
+        }
+    }
+    // As at sign-in, in this lobby alone: a session holds one seat, so the guest seat of this browser becomes the account's.
+    val signIn: suspend (LobbyId, SessionId, WhoAmI) -> Unit = { lobbyId, sessionId, account ->
+        if (repo.findById(lobbyId)?.hasJoined(PlayerId.of(null, sessionId)) == true) {
+            coordinator
+                .withUserLock(account.userId) { repo.rebindAnonSeats(it, sessionId, account.userId, account.displayName, lobbyId) }
+                .forEach { races.rooms.snapshot(it) }
         }
     }
     val route =
@@ -153,8 +165,6 @@ fun Route.lobbyWebSocketRoute(
         // Server-verified identity for the authed rejoin arms — never from a client frame (ADR-0066 (b)).
         val whoAmI = call.attributes.getOrNull(CALLER)
         val verifiedUserId: UserId? = whoAmI?.userId
-        // Authed sockets seat under the verified account name, not the client join frame (ADR-0066 (b) 2026-07-14 amendment).
-        val verifiedPseudonym: Pseudonym? = whoAmI?.displayName
         verifiedUserId?.let { sessionManager.bindUserId(lobbyId, this, it) }
         // Initial snapshot to this socket only — bootstrap signal for the UI.
         // Carries the current ephemeral presence map so a refreshing client
@@ -180,8 +190,8 @@ fun Route.lobbyWebSocketRoute(
                         this,
                         memberSessionId,
                         presenceAggregator,
-                        verifiedUserId,
-                        verifiedPseudonym,
+                        whoAmI,
+                        signIn,
                         backgroundScope,
                         rematchDelay,
                         recheckWords,
@@ -262,18 +272,19 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
     session: DefaultWebSocketServerSession,
     memberSessionId: String?,
     presenceAggregator: PresenceAggregator?,
-    verifiedUserId: UserId?,
-    verifiedPseudonym: Pseudonym?,
+    whoAmI: WhoAmI?,
+    signIn: suspend (LobbyId, SessionId, WhoAmI) -> Unit,
     backgroundScope: CoroutineScope,
     rematchDelay: Duration,
     recheckWords: (LobbyId, Boolean) -> Unit,
 ): String? {
+    val verifiedUserId = whoAmI?.userId
     val effectiveId =
         if (memberSessionId.isNullOrEmpty()) null else memberSessionId
     val inRace = sessionManager.isRace(lobbyId)
     return when (parsed) {
         is ClientToServerFrame.JoinLobby ->
-            dispatchJoin(parsed, lobbyId, useCases, secrets, races, sessionManager, session, verifiedUserId, verifiedPseudonym)
+            dispatchJoin(parsed, lobbyId, useCases, secrets, races, sessionManager, session, whoAmI, signIn)
                 // The server that wrote the letters may have gone before it checked their words.
                 ?.also { if (!inRace) recheckWords(lobbyId, true) }
                 ?: effectiveId
@@ -508,8 +519,8 @@ private suspend fun DefaultWebSocketServerSession.dispatchJoin(
     races: LiveRaces,
     sessionManager: SessionManager,
     session: DefaultWebSocketServerSession,
-    verifiedUserId: UserId?,
-    verifiedPseudonym: Pseudonym?,
+    whoAmI: WhoAmI?,
+    signIn: suspend (LobbyId, SessionId, WhoAmI) -> Unit,
 ): String? {
     val sid =
         try {
@@ -537,8 +548,14 @@ private suspend fun DefaultWebSocketServerSession.dispatchJoin(
         return null
     }
     // Server-verified identity from connect-time cookie verification — the client join frame carries no userId, and an authed seat takes the verified account name over parsed.pseudonym (ADR-0066 (b) + 2026-07-14 amendment).
-    val proved = verifiedUserId != null || secret != null
-    val outcome = useCases.joinLobby(lobbyId, sid, pseudo, parsed.code, verifiedUserId, verifiedPseudonym, proved)
+    val proved = whoAmI != null || secret != null
+    val outcome =
+        try {
+            whoAmI?.let { signIn(lobbyId, sid, it) }
+            useCases.joinLobby(lobbyId, sid, pseudo, parsed.code, whoAmI?.userId, whoAmI?.displayName, proved)
+        } catch (_: AccountDeletedException) {
+            UseCaseOutcome.Failure(UseCaseError.WrongCode)
+        }
     return if (outcome is UseCaseOutcome.Success) {
         // Bind the socket to the player's sessionId so a subsequent
         // disconnect can answer "is another tab of this browser still
@@ -552,7 +569,7 @@ private suspend fun DefaultWebSocketServerSession.dispatchJoin(
         // The connect-time snapshot predates the seat; this one names the caller as connected, and converges a second device (ADR-0066 (e)).
         races.rooms.joined(lobbyId, session)
         // A seat taken back broadcasts no event, so this is what tells the others that its player is here again.
-        if (outcome.result.events.isEmpty()) {
+        if (outcome.result.events.none { it is LobbyEvent.PlayerJoined }) {
             sessionManager.getPresence(lobbyId)[sid.value]?.let { sessionManager.broadcastPresence(lobbyId, sid.value, it) }
         }
         racer?.let { races.arrived(it) }
@@ -622,9 +639,12 @@ private suspend fun <T> DefaultWebSocketServerSession.handleOutcome(
                     it is LobbyEvent.GridConfigChanged ||
                         it is LobbyEvent.ModeChanged ||
                         it is LobbyEvent.CodeRotated ||
-                        it is LobbyEvent.ReturnedToSalon
+                        it is LobbyEvent.ReturnedToSalon ||
+                        it is LobbyEvent.SeatSetAside
                 }
             if (needsSnapshot) rooms.snapshot(lobbyId)
+            // The seat set aside may be the last host's, and the snapshot does not say that nobody hosts.
+            if (LobbyEvent.SeatSetAside in outcome.result.events) rooms.tellIfWithoutHost(lobbyId)
         }
         is UseCaseOutcome.Failure ->
             send(encode(outcome.error.toErrorFrame()))

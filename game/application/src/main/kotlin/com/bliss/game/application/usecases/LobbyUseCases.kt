@@ -27,6 +27,7 @@ import com.bliss.game.domain.UserId
 import com.bliss.game.domain.analytics.AnalyticsEvent
 import com.bliss.game.domain.canEndRace
 import com.bliss.game.domain.heldFrom
+import com.bliss.game.domain.heldOnlyBy
 import com.bliss.game.domain.wordPositions
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
@@ -150,7 +151,7 @@ class JoinLobbyUseCase(
         // Whether this connection has proved who it is; only a race needs it (ADR-0133 §7).
         proved: Boolean = false,
     ): UseCaseOutcome<Lobby> {
-        var emitted: LobbyEvent? = null
+        val emitted = mutableListOf<LobbyEvent>()
         var refusal: UseCaseError? = null
         // Account-scoped seat key (ADR-0066 (e)): authed -> userId, anon -> sessionId. A second device of one account maps to the same key.
         val pid = PlayerId.of(userId, sessionId)
@@ -158,23 +159,21 @@ class JoinLobbyUseCase(
         // Idempotent upsert keyed on [pid]: a second device of the same account is a no-op, so no seat-move and no missing PlayerLeft. May rebind ownership to the caller.
         fun seat(
             lobby: Lobby,
-            seatUserId: UserId?,
             rebindOwner: Boolean,
-        ): Lobby {
-            val seatPid = PlayerId.of(seatUserId, sessionId)
-            val existing = lobby.players[seatPid]
+        ): Lobby? {
+            val existing = lobby.players[pid]
             // Capacity is gated only on a genuinely new seat; re-seating your own account is a net-zero no-op.
-            if (existing == null && lobby.players.size >= Lobby.MAX_PLAYERS) return lobby
+            if (existing == null && lobby.players.size >= Lobby.MAX_PLAYERS) return null
             val now = clock.now()
             val seated =
                 if (existing != null) {
                     // Second device of the same account: no new row, but point the seat's transport session at the joining device so it (not only the first device) can rename/leave (ADR-0066 (e)).
-                    lobby.heldFrom(sessionId, seatPid)
+                    lobby.heldFrom(sessionId, pid)
                 } else {
                     // An authed socket seats under its server-verified account name, never the client frame (ADR-0066 (b) 2026-07-14 amendment); anon joins keep the client pseudonym.
-                    val player = Player(sessionId, verifiedPseudonym ?: pseudonym, now, userId = seatUserId, seat = lobby.firstFreeSeat())
-                    emitted = LobbyEvent.PlayerJoined(player)
-                    lobby.copy(players = lobby.players + (seatPid to player))
+                    val player = Player(sessionId, verifiedPseudonym ?: pseudonym, now, userId = userId, seat = lobby.firstFreeSeat())
+                    emitted += LobbyEvent.PlayerJoined(player)
+                    lobby.copy(players = lobby.players + (pid to player))
                 }
             return seated.copy(
                 ownerSessionId = if (rebindOwner) sessionId else lobby.ownerSessionId,
@@ -184,26 +183,26 @@ class JoinLobbyUseCase(
 
         val updated =
             try {
-                repo.mutate(lobbyId) { lobby ->
+                repo.mutate(lobbyId) { stored ->
+                    val lobby = stored.heldOnlyBy(pid, sessionId)
                     when {
                         lobby.mode == LobbyMode.RACE && !proved -> {
                             refusal = UseCaseError.SessionSecretMismatch
-                            lobby
+                            stored
                         }
                         // Authed owner (re)join, possibly from a new device: rebind ownerSessionId even when the seat exists (ADR-0066 (b)); seat is idempotent by pid.
-                        userId != null && userId == lobby.ownerUserId -> seat(lobby, seatUserId = userId, rebindOwner = true)
+                        userId != null && userId == lobby.ownerUserId -> seat(lobby, rebindOwner = true) ?: stored
                         // Reconnect / same-account second device: seat already present under pid; re-point its transport session at the joining device so this device can rename/leave (ADR-0066 (e)). Code is intentionally NOT checked here (ADR-0027).
-                        lobby.hasJoined(pid) ->
-                            lobby.heldFrom(sessionId, pid).touched(clock.now())
+                        lobby.hasJoined(pid) -> lobby.heldFrom(sessionId, pid).touched(clock.now())
                         // Owner re-entry without a code (ADR-0039), only for a lobby no account owns: an account owner re-enters through the arm above.
-                        lobby.isOwnerless() && lobby.isOwner(sessionId) -> seat(lobby, seatUserId = null, rebindOwner = false)
+                        lobby.isOwnerless() && lobby.isOwner(sessionId) -> seat(lobby, rebindOwner = false) ?: stored
                         code != lobby.code.value -> {
                             refusal = UseCaseError.WrongCode
-                            lobby
+                            stored
                         }
-                        // Stamp the server-verified userId onto a fresh authed join so findByUserId surfaces the game cross-device and after relinquish (ADR-0066 (c)); anon joins pass null.
-                        else -> seat(lobby, seatUserId = userId, rebindOwner = false)
-                    }
+                        // The seat carries the server-verified userId, so findByUserId surfaces the game cross-device and after relinquish (ADR-0066 (c)); anon joins pass null.
+                        else -> seat(lobby, rebindOwner = false) ?: stored
+                    }.also { if (it !== stored && lobby !== stored) emitted += LobbyEvent.SeatSetAside }
                 }
             } catch (_: AccountDeletedException) {
                 // As for somebody who has neither a seat here nor the code.
@@ -211,10 +210,10 @@ class JoinLobbyUseCase(
             } ?: return failure(UseCaseError.LobbyNotFound)
         refusal?.let { return failure(it) }
         if (updated.isFull() && !updated.hasJoined(pid)) return failure(UseCaseError.LobbyFull)
-        if (emitted != null) {
+        if (emitted.any { it is LobbyEvent.PlayerJoined }) {
             analyticsEventSink.record(AnalyticsEvent.LobbyJoined(updated.players.size), sessionId)
         }
-        return success(updated, listOfNotNull(emitted))
+        return success(updated, emitted)
     }
 }
 

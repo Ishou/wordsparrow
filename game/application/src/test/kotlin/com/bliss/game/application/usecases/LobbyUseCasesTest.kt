@@ -517,6 +517,25 @@ class LobbyUseCasesTest {
             assertThat(h.repo.findById(lobby.id)).isEqualTo(lobby)
         }
 
+    @Test
+    fun `JoinLobby seats the account of the last host who has signed in since, without the code`() =
+        runTest {
+            val h = harness()
+            val lobby = h.create(sessionA, alice, userId = userA).value
+            val left = lobby.copy(ownerUserId = null, ownerSessionId = sessionB)
+            h.repo.save(left)
+
+            h.repo.refuseAccount(userB, h.clock.now())
+            val refused = h.joinWithUserId(lobby.id, sessionB, bob, code = null, userId = userB)
+            assertThat((refused as UseCaseOutcome.Failure).error).isEqualTo(UseCaseError.WrongCode)
+            assertThat(h.repo.findById(lobby.id)).isEqualTo(left)
+
+            h.repo.forgetRefusedAccounts(h.clock.now().plusSeconds(1))
+            val out = h.joinWithUserId(lobby.id, sessionB, bob, code = null, userId = userB).requireSuccess()
+            assertThat(out.value.players.keys).isEqualTo(setOf(PlayerId(userA.value), PlayerId(userB.value)))
+            assertThat(out.value.seatBySession(sessionB)?.userId).isEqualTo(userB)
+        }
+
     // ADR-0066 (d): authed seat takes the verified account pseudonym, not the client frame.
     @Test
     fun `JoinLobby seats an authed joiner under the verified account pseudonym, not the client-sent one`() =

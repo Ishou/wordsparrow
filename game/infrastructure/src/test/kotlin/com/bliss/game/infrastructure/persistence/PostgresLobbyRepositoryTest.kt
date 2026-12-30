@@ -1469,6 +1469,20 @@ class PostgresLobbyRepositoryTest : SeatMovesContract() {
             }
         }
 
+    @Test
+    fun `signing in to one game does not read the others`() =
+        runTest {
+            val guest = Player(sessionC, Pseudonym("Isho"), baseInstant, seat = 1)
+            val (one, other) =
+                List(2) { inProgressLobby(LobbyId.generate()).copy(code = LobbyCode.generate()) }
+                    .map { it.copy(players = it.players + (guest.playerId to guest)) }
+                    .onEach { repo.save(it) }
+            makeUnreadable(other.id)
+            val account = UserId("44444444-4444-4444-4444-444444444444")
+
+            assertThat(withConn { repo.rebindAnonSeats(it, sessionC, account, guest.pseudonym, only = one.id) }).isEqualTo(setOf(one.id))
+        }
+
     private fun makeUnreadable(id: LobbyId) =
         dataSource.connection.use { conn ->
             conn.prepareStatement("UPDATE lobbies SET game_payload = game_payload - 'puzzle' WHERE id = ?").use { ps ->

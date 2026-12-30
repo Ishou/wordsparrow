@@ -167,6 +167,8 @@ ADR-0066  game/domain/src/main/kotlin/com/bliss/game/domain/Lobby.kt   Amendment
 ADR-0066  game/application/**/usecases/LobbyUseCases.kt   Amendment 2026-12-28 (f): every owner command and the re-entry without a code take the server-verified userId
 ADR-0066  game/api/src/main/kotlin/com/bliss/game/api/routes/SessionsRoute.kt   Amendment 2026-12-28 (g): the session list and erasure cover guest seats; an account's seats need its verified cookie
 ADR-0066  game/infrastructure/src/main/kotlin/com/bliss/game/infrastructure/persistence/PostgresLobbyRepository.kt   Amendment 2026-12-28 (g): findBySessionId and eraseSession leave account-held lobbies and seats out unless the caller's userId matches
+ADR-0066  game/domain/src/main/kotlin/com/bliss/game/domain/SeatMoves.kt   Amendment 2026-12-30 (h): a session holds one seat of a lobby; heldOnlyBy gives another account's seat a session that no browser holds, and it is the last host no more
+ADR-0066  game/api/src/main/kotlin/com/bliss/game/api/routes/LobbyWebSocketRoute.kt   Amendment 2026-12-30 (h): an account that joins from a session with a guest seat takes that seat first, in that lobby alone; everybody gets the snapshot when a seat changes hands or device
 ADR-0067  infra/tools-upgrade-sources.yaml           Superseded by ADR-0068; see ADR-0068 row
 ADR-0068  scripts/breaking-bump/**                   Deterministic core of the breaking-bump pipeline (routing, schema, identity)
 ADR-0068  .github/workflows/breaking-bump-*.yml      Breaking-bump dispatcher + pipeline + tests workflows; implementer forks `chore/claude-<dep>-v<to>`

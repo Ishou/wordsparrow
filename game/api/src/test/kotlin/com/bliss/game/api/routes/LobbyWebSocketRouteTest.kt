@@ -52,6 +52,7 @@ import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
 import com.bliss.game.infrastructure.InMemoryLobbyRepository
+import com.bliss.game.infrastructure.InMemoryLobbyWriteCoordinator
 import com.bliss.game.infrastructure.InMemorySessionSecretRepository
 import com.bliss.game.infrastructure.PuzzleProviderException
 import io.ktor.client.HttpClient
@@ -280,6 +281,7 @@ class LobbyWebSocketRouteTest {
                         repo,
                         SessionSecrets(InMemorySessionSecretRepository()),
                         testRaces(repo, sessionManager),
+                        InMemoryLobbyWriteCoordinator(),
                         backgroundScope = CoroutineScope(backgroundJob + Dispatchers.Default),
                         reconnectGrace = Duration.ZERO,
                         cookieVerifier = FixedCookieVerifier("owner-cookie", ownerUser),
@@ -360,6 +362,7 @@ class LobbyWebSocketRouteTest {
                         repo,
                         SessionSecrets(InMemorySessionSecretRepository()),
                         testRaces(repo, sessionManager),
+                        InMemoryLobbyWriteCoordinator(),
                         backgroundScope = CoroutineScope(backgroundJob + Dispatchers.Default),
                         reconnectGrace = Duration.ZERO,
                         cookieVerifier = FixedCookieVerifier("owner-cookie", ownerUser),
@@ -1793,6 +1796,7 @@ class LobbyWebSocketRouteTest {
                     repo,
                     SessionSecrets(InMemorySessionSecretRepository()),
                     testRaces(repo, sessionManager),
+                    InMemoryLobbyWriteCoordinator(),
                     backgroundScope = if (ownScope) backgroundScope else defaultBackgroundScope,
                     reconnectGrace = reconnectGrace,
                     rematchDelay = rematchDelay,
@@ -1861,6 +1865,7 @@ class LobbyWebSocketRouteTest {
                         repo,
                         SessionSecrets(InMemorySessionSecretRepository()),
                         testRaces(repo, sessionManager),
+                        InMemoryLobbyWriteCoordinator(),
                         presenceAggregator = presenceAggregator,
                         backgroundScope = backgroundScope,
                         // 30s grace: keeps lobby alive across parts; cancelled by backgroundJob.cancel().

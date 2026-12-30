@@ -176,10 +176,11 @@ class InMemoryLobbyRepository :
         anonSessionId: SessionId,
         userId: UserId,
         newPseudonym: Pseudonym,
+        only: LobbyId?,
     ): Set<LobbyId> {
         val touched = mutableSetOf<LobbyId>()
         storeLock.withLock {
-            store.entries.forEach { (id, lobby) ->
+            store.entries.filter { only == null || it.key == only }.forEach { (id, lobby) ->
                 val seat = lobby.seatBySession(anonSessionId) ?: return@forEach
                 if (seat.userId != null) return@forEach
                 store[id] = lobby.rekeyedSeat(seat, seat.copy(userId = userId, pseudonym = newPseudonym))

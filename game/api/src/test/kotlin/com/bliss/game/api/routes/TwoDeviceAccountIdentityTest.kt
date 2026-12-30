@@ -40,6 +40,7 @@ import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
 import com.bliss.game.infrastructure.InMemoryLobbyRepository
+import com.bliss.game.infrastructure.InMemoryLobbyWriteCoordinator
 import com.bliss.game.infrastructure.InMemorySessionSecretRepository
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.WebSockets
@@ -129,6 +130,7 @@ class TwoDeviceAccountIdentityTest {
                         repo,
                         SessionSecrets(InMemorySessionSecretRepository()),
                         testRaces(repo, sessionManager),
+                        InMemoryLobbyWriteCoordinator(),
                         backgroundScope = CoroutineScope(backgroundJob + Dispatchers.Default),
                         reconnectGrace = 200.milliseconds,
                         cookieVerifier = TwoCookieVerifier(mapOf("cookie-a" to account, "cookie-b" to account)),

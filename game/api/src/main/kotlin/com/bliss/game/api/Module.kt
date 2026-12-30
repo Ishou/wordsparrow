@@ -391,6 +391,7 @@ fun Application.module() {
             lobbyRepository,
             sessionSecrets,
             liveRaces,
+            lobbyWriteCoordinator,
             presenceAggregator,
             cookieVerifier = cookieVerifier,
         )

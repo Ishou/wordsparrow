@@ -7,6 +7,7 @@ import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isNotEqualTo
+import assertk.assertions.isNotNull
 import assertk.assertions.isTrue
 import com.bliss.game.api.LobbyUseCases
 import com.bliss.game.api.RaceSamples
@@ -16,6 +17,8 @@ import com.bliss.game.api.RaceSamples.writes
 import com.bliss.game.api.SessionManager
 import com.bliss.game.api.testRaces
 import com.bliss.game.api.type
+import com.bliss.game.application.auth.CookieVerifier
+import com.bliss.game.application.auth.WhoAmI
 import com.bliss.game.application.ports.Clock
 import com.bliss.game.application.ports.PuzzleFetchException
 import com.bliss.game.application.ports.PuzzleProvider
@@ -34,16 +37,22 @@ import com.bliss.game.application.usecases.StartGameUseCase
 import com.bliss.game.application.usecases.UpdateCellUseCase
 import com.bliss.game.domain.GamePuzzle
 import com.bliss.game.domain.Letter
+import com.bliss.game.domain.LobbyCode
+import com.bliss.game.domain.LobbyId
 import com.bliss.game.domain.LobbyMode
 import com.bliss.game.domain.Player
 import com.bliss.game.domain.Position
+import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.SessionId
+import com.bliss.game.domain.UserId
 import com.bliss.game.infrastructure.InMemoryLobbyRepository
+import com.bliss.game.infrastructure.InMemoryLobbyWriteCoordinator
 import com.bliss.game.infrastructure.InMemorySessionSecretRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocketSession
+import io.ktor.client.request.cookie
 import io.ktor.server.application.install
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.testApplication
@@ -103,10 +112,21 @@ class RaceWebSocketRouteTest {
     private class Fixture(
         val http: HttpClient,
         val repo: InMemoryLobbyRepository,
+        private val clock: Fixed,
     ) {
+        /** In the first minute of a server, whoever joins makes it tell everybody. */
+        fun afterTheFirstMinute() {
+            clock.now = at.plusSeconds(61)
+        }
+
         var nextGrid: () -> GamePuzzle = { RaceSamples.puzzle(UUID.randomUUID()) }
 
-        suspend fun connect() = Connection(http.webSocketSession("/v1/lobbies/${lobbyId.value}/ws"))
+        suspend fun connect(signedIn: Boolean = false) =
+            Connection(
+                http.webSocketSession("/v1/lobbies/${lobbyId.value}/ws") {
+                    if (signedIn) cookie("__Secure-ws_session", "bob")
+                },
+            )
 
         suspend fun join(player: Player): Connection =
             connect().also { connection ->
@@ -134,8 +154,21 @@ class RaceWebSocketRouteTest {
                 .puzzle.id
     }
 
-    private object Fixed : Clock {
-        override fun now(): Instant = at
+    private companion object {
+        val ACCOUNT = WhoAmI(UserId("33333333-3333-3333-3333-333333333333"), Pseudonym("Robert"))
+
+        val ACCOUNT_COOKIE =
+            object : CookieVerifier {
+                override suspend fun verify(rawCookieValue: String?) = ACCOUNT.takeIf { rawCookieValue == "bob" }
+
+                override suspend fun verifyFresh(rawCookieValue: String?) = verify(rawCookieValue)
+            }
+    }
+
+    private class Fixed : Clock {
+        @Volatile var now: Instant = at
+
+        override fun now(): Instant = now
     }
 
     private object NoShared : PuzzleProvider, WordValidator {
@@ -158,7 +191,7 @@ class RaceWebSocketRouteTest {
     ) = testApplication {
         val repo = InMemoryLobbyRepository()
         repo.save(RaceSamples.waiting(alice, bob).copy(ownerUserId = null, mode = mode))
-        val clock = Fixed
+        val clock = Fixed()
         val sessions = SessionManager()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         lateinit var fixture: Fixture
@@ -185,13 +218,15 @@ class RaceWebSocketRouteTest {
                     repo,
                     SessionSecrets(InMemorySessionSecretRepository()),
                     testRaces(repo, sessions, scope, clock) { fixture.nextGrid() },
+                    InMemoryLobbyWriteCoordinator(),
                     backgroundScope = scope,
                     reconnectGrace = grace,
+                    cookieVerifier = ACCOUNT_COOKIE,
                 )
             }
         }
         try {
-            fixture = Fixture(createClient { install(WebSockets) }, repo)
+            fixture = Fixture(createClient { install(WebSockets) }, repo, clock)
             fixture.block()
         } finally {
             scope.cancel()
@@ -223,6 +258,12 @@ class RaceWebSocketRouteTest {
         .map { it.jsonObject }
         .single { it.text("playerId") == player.playerId.value }
         .text(key)
+
+    private fun JsonObject.seats() =
+        getValue("players").jsonArray.map { it.jsonObject }.associate {
+            it.text("playerId") to
+                it.text("sessionId")
+        }
 
     private fun JsonObject.entries() = getValue("game").jsonObject.getValue("entries").jsonArray
 
@@ -340,6 +381,85 @@ class RaceWebSocketRouteTest {
             assertThat(connection.next().entries()).isEmpty()
             connection.send(joining(RaceSamples.carol, secret = null))
             assertThat(connection.next().text("errorType")).contains("session-secret-mismatch")
+        }
+
+    @Test
+    fun `a guest who comes back signed in takes their seat and their grid along`() =
+        racing { alices, bobs ->
+            bobs.writes("A")
+            bobs.settle()
+            bobs.close()
+
+            val back = connect(signedIn = true)
+            back.send(joining(bob))
+            back.settle()
+
+            val race = repo.findRace(lobbyId)!!
+            val seat = bob.copy(userId = ACCOUNT.userId, pseudonym = ACCOUNT.displayName)
+            assertThat(race.lobby.players[seat.playerId]).isEqualTo(seat)
+            assertThat(race.lobby.players.keys).isEqualTo(setOf(alice.playerId, seat.playerId))
+            assertThat(
+                race.grids
+                    .getValue(seat.playerId)
+                    .entries.size,
+            ).isEqualTo(1)
+            assertThat(alices.frame("raceState")).isNotNull()
+        }
+
+    @Test
+    fun `the others are told whose seat a guest's has become`() =
+        lobby(LobbyMode.TOGETHER) {
+            val elsewhere =
+                RaceSamples
+                    .waiting(
+                        alice,
+                        bob,
+                    ).copy(id = LobbyId.generate(), code = LobbyCode.generate(), mode = LobbyMode.TOGETHER)
+            repo.save(elsewhere)
+            val alices = join(alice)
+            afterTheFirstMinute()
+
+            val back = connect(signedIn = true)
+            back.send(joining(bob))
+            back.settle()
+
+            val seats = alices.frame("lobbyState").seats()
+            assertThat(
+                seats,
+            ).isEqualTo(listOf(alice, bob.copy(userId = ACCOUNT.userId)).associate { it.playerId.value to it.sessionId.value })
+            assertThat(repo.findById(elsewhere.id)).isEqualTo(elsewhere)
+        }
+
+    @Test
+    fun `the others are told when a guest joins from the device of an account's seat`() =
+        lobby(LobbyMode.TOGETHER) {
+            val seat = bob.copy(userId = ACCOUNT.userId)
+            repo.save(RaceSamples.waiting(alice, seat).copy(ownerUserId = null, ownerSessionId = seat.sessionId, mode = LobbyMode.TOGETHER))
+            val alices = join(alice)
+            afterTheFirstMinute()
+
+            join(bob)
+
+            val (state, before) = alices.until("lobbyState")
+            assertThat(before).containsExactly("playerJoined")
+            val seats = state.seats()
+            assertThat(seats[bob.playerId.value]).isEqualTo(bob.sessionId.value)
+            assertThat(seats.getValue(seat.playerId.value)).isNotEqualTo(bob.sessionId.value)
+            // The account had hosted last, and the page offers the game again only on this frame.
+            assertThat(alices.frame("ownershipChanged")["newOwnerSessionId"]).isEqualTo(JsonNull)
+        }
+
+    @Test
+    fun `a deleted account is refused like somebody without a seat, and leaves the guest seat of its browser`() =
+        racing { _, _ ->
+            repo.refuseAccount(ACCOUNT.userId, at)
+            val before = repo.findRace(lobbyId)!!.lobby.players
+
+            val back = connect(signedIn = true)
+            back.send(joining(bob))
+
+            assertThat(back.frame("error").text("errorType")).isEqualTo("https://bliss.example/errors/wrong-code")
+            assertThat(repo.findRace(lobbyId)!!.lobby.players).isEqualTo(before)
         }
 
     @Test
