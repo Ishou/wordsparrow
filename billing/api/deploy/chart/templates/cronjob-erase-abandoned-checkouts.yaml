@@ -1,0 +1,63 @@
+{{- if .Values.eraseAbandonedCheckouts.enabled -}}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "bliss-billing-api.fullname" . }}-erase-abandoned-checkouts
+  labels: {{- include "bliss-billing-api.labels" . | nindent 4 }}
+    app.kubernetes.io/component: erase-abandoned-checkouts
+spec:
+  schedule: {{ .Values.eraseAbandonedCheckouts.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: {{ .Values.eraseAbandonedCheckouts.activeDeadlineSeconds }}
+      # No retries: the next day's run checks every address still on file again.
+      backoffLimit: 0
+      template:
+        metadata:
+          labels: {{- include "bliss-billing-api.selectorLabels" . | nindent 12 }}
+            app.kubernetes.io/component: erase-abandoned-checkouts
+        spec:
+          serviceAccountName: {{ include "bliss-billing-api.serviceAccountName" . }}
+          restartPolicy: Never
+          securityContext: {{- toYaml .Values.podSecurityContext | nindent 12 }}
+          containers:
+            - name: worker
+              image: {{ include "bliss-billing-api.workerImage" . | quote }}
+              imagePullPolicy: {{ .Values.renewalNotices.image.pullPolicy }}
+              securityContext: {{- toYaml .Values.containerSecurityContext | nindent 16 }}
+              command: ["/app/bin/billing-worker"]
+              args: ["--erase-abandoned-checkouts"]
+              env:
+                # CNPG-managed connection string (same key the api Deployment uses).
+                - name: BILLING_DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ .Values.database.clusterName }}-app
+                      key: uri
+                # Required at boot by MollieConfig.fromEnv; this job only reads payments.
+                - name: BILLING_CHECKOUT_SUCCESS_URL
+                  value: {{ required "checkout.successUrl is required" .Values.checkout.successUrl | quote }}
+                - name: BILLING_CHECKOUT_CANCEL_URL
+                  value: {{ required "checkout.cancelUrl is required" .Values.checkout.cancelUrl | quote }}
+                - name: BILLING_WEBHOOK_URL
+                  value: {{ required "checkout.webhookUrl is required" .Values.checkout.webhookUrl | quote }}
+                {{- with .Values.renewalNotices.env }}
+                {{- toYaml . | nindent 16 }}
+                {{- end }}
+              {{- with .Values.envFromSecret }}
+              envFrom:
+                # Secret carries MOLLIE_API_KEY; bootstrapped per ADR-0009 §10.
+                - secretRef: {name: {{ . }}}
+              {{- end }}
+              {{- with .Values.eraseAbandonedCheckouts.resources }}
+              resources: {{- toYaml . | nindent 16 }}
+              {{- end }}
+              # readOnlyRootFilesystem requires a writable /tmp (JVM PerfData etc).
+              volumeMounts:
+                - {name: tmp, mountPath: /tmp}
+          volumes:
+            - {name: tmp, emptyDir: {}}
+{{- end }}

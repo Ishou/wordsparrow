@@ -155,16 +155,9 @@ class SdkMollieClient(
                     .payments()
                     .orElse(emptyList())
                     .map { it.toRecord() }
-            MolliePaymentPage(
-                payments,
-                nextCursorFrom(
-                    body
-                        .links()
-                        .next()
-                        .flatMap { it.href() }
-                        .orElse(null),
-                ),
-            )
+            val next = body.links().next()
+            val cursor = nextCursorFrom(next.flatMap { it.href() }.orElse(null))
+            MolliePaymentPage(payments, cursor, nextUnreadable = next.isPresent && cursor == null)
         }
 
     override suspend fun createSubscription(

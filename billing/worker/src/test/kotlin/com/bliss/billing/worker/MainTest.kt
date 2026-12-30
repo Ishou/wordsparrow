@@ -5,7 +5,10 @@ import assertk.assertions.contains
 import assertk.assertions.containsExactly
 import assertk.assertions.hasSize
 import assertk.assertions.isEqualTo
+import com.bliss.billing.application.ports.CheckoutAddressStore
 import com.bliss.billing.application.ports.OutboundEmailRecord
+import com.bliss.billing.application.ports.PaymentHistory
+import com.bliss.billing.application.ports.PaymentStanding
 import com.bliss.billing.application.ports.ProviderSubscriptionRef
 import com.bliss.billing.application.ports.ProviderSubscriptionState
 import com.bliss.billing.application.testdoubles.FakeBillingProvider
@@ -51,6 +54,58 @@ class MainTest {
             assertThat(exit).isEqualTo(0)
             assertThat(provider.cancelCalls).containsExactly("sub_ended")
         }
+
+    @Test
+    fun `eraseAbandonedCheckoutsAndExit stops after five refusals in a row and fails when nobody got an answer`() {
+        val addresses = InMemoryAddresses(users = 8)
+        var asked = 0
+
+        val exit = eraseAbandonedCheckoutsAndExit(addresses, paymentHistory { error("refused ${++asked}") }, clock)
+
+        assertThat(exit).isEqualTo(1)
+        assertThat(asked).isEqualTo(5)
+        assertThat(addresses.erased).isEqualTo(0)
+    }
+
+    @Test
+    fun `eraseAbandonedCheckoutsAndExit fails when the only other users have nothing at the provider`() {
+        var asked = 0
+        val payments = paymentHistory { if (++asked == 1) PaymentStanding.UNKNOWN else error("refused") }
+
+        assertThat(eraseAbandonedCheckoutsAndExit(InMemoryAddresses(users = 2), payments, clock)).isEqualTo(1)
+    }
+
+    @Test
+    fun `eraseAbandonedCheckoutsAndExit succeeds with nobody to check, and with scattered refusals`() {
+        val addresses = InMemoryAddresses(users = 9)
+        var asked = 0
+        val oneInThree = paymentHistory { if (++asked % 3 == 0) PaymentStanding.NEVER_TAKEN else error("refused") }
+
+        assertThat(eraseAbandonedCheckoutsAndExit(InMemoryAddresses(users = 0), oneInThree, clock)).isEqualTo(0)
+        assertThat(eraseAbandonedCheckoutsAndExit(addresses, oneInThree, clock)).isEqualTo(0)
+        assertThat(addresses.erased).isEqualTo(3)
+    }
+
+    private fun paymentHistory(answer: () -> PaymentStanding) =
+        object : PaymentHistory {
+            override suspend fun standingOf(userId: UUID) = answer()
+        }
+
+    private class InMemoryAddresses(
+        private val users: Int,
+    ) : CheckoutAddressStore {
+        var erased = 0
+
+        override suspend fun findUnpaid(
+            startedBy: Instant,
+            limit: Int,
+        ) = List(users) { UUID.randomUUID() }
+
+        override suspend fun eraseIfStillUnpaid(
+            userId: UUID,
+            startedBy: Instant,
+        ) = 1.also { erased++ }
+    }
 
     @Test
     fun `reconcileAndExit returns success on an empty provider`() {
