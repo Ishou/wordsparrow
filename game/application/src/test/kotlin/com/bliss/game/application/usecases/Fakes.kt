@@ -143,42 +143,6 @@ class InMemoryLobbyRepository :
             }
         }
 
-    override suspend fun findIdleWaiting(cutoff: Instant): List<Lobby> =
-        storeLock.withLock {
-            store.values
-                .filter { it.state == LobbyLifecycleState.WAITING && !it.lastActivityAt.isAfter(cutoff) }
-                .toList()
-        }
-
-    // ADR-0055 amendment 2026-07-09: IN_PROGRESS ghosts idle past 30d -- INACTIVITY, not age.
-    override suspend fun findIdleInProgress(cutoff: Instant): List<Lobby> =
-        storeLock.withLock {
-            store.values
-                .filter { it.state == LobbyLifecycleState.IN_PROGRESS && !it.lastActivityAt.isAfter(cutoff) }
-                .toList()
-        }
-
-    // ADR-0098 §4: ownerless non-terminal lobbies idle past the cutoff -- the relinquished/RGPD-vacated sweep.
-    override suspend fun findIdleOwnerless(cutoff: Instant): List<Lobby> =
-        storeLock.withLock {
-            store.values
-                .filter { lobby ->
-                    lobby.ownerUserId == null &&
-                        lobby.state != LobbyLifecycleState.COMPLETED &&
-                        !lobby.lastActivityAt.isAfter(cutoff)
-                }.toList()
-        }
-
-    override suspend fun findIdleCompleted(cutoff: Instant): List<Lobby> =
-        storeLock.withLock {
-            store.values
-                .filter { lobby ->
-                    lobby.state == LobbyLifecycleState.COMPLETED &&
-                        !lobby.lastActivityAt.isAfter(cutoff) &&
-                        lobby.players.values.none { it.userId != null }
-                }.toList()
-        }
-
     override suspend fun findIdle(
         kind: IdleLobbies,
         cutoff: Instant,

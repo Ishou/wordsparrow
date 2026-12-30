@@ -10,6 +10,7 @@ import assertk.assertions.isNotNull
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import com.bliss.game.application.ports.ClaimOutcome
+import com.bliss.game.application.ports.IdleLobbies
 import com.bliss.game.application.ports.RelinquishOutcome
 import com.bliss.game.domain.GamePuzzle
 import com.bliss.game.domain.GameSession
@@ -275,7 +276,7 @@ class InMemoryLobbyRepositoryTest {
         }
 
     @Test
-    fun `findIdleWaiting returns lobbies whose lastActivityAt is at or before cutoff`() =
+    fun `findIdle WAITING returns lobbies whose lastActivityAt is at or before cutoff`() =
         runTest {
             val repo = InMemoryLobbyRepository()
             val stale = lobbyAt(LobbyId.generate(), lastActivityAt = baseInstant)
@@ -284,25 +285,25 @@ class InMemoryLobbyRepositoryTest {
             repo.save(fresh)
 
             val cutoff = baseInstant.plusSeconds(60)
-            val idle = repo.findIdleWaiting(cutoff)
+            val idle = repo.findIdle(IdleLobbies.WAITING, cutoff)
 
             assertThat(idle).hasSize(1)
-            assertThat(idle.map { it.id }).containsExactlyInAnyOrder(stale.id)
+            assertThat(idle).containsExactlyInAnyOrder(stale.id)
         }
 
     @Test
-    fun `findIdleWaiting returns empty when no lobbies match the cutoff`() =
+    fun `findIdle WAITING returns empty when no lobbies match the cutoff`() =
         runTest {
             val repo = InMemoryLobbyRepository()
             repo.save(lobbyAt(LobbyId.generate(), lastActivityAt = baseInstant.plusSeconds(7200)))
 
-            val idle = repo.findIdleWaiting(baseInstant)
+            val idle = repo.findIdle(IdleLobbies.WAITING, baseInstant)
 
             assertThat(idle).isEmpty()
         }
 
     @Test
-    fun `findIdleCompleted returns completed lobbies at or before cutoff and excludes WAITING`() =
+    fun `findIdle COMPLETED returns completed lobbies at or before cutoff and excludes WAITING`() =
         runTest {
             val repo = InMemoryLobbyRepository()
             val staleCompleted = completedLobbyAt(LobbyId.generate(), lastActivityAt = baseInstant)
@@ -313,23 +314,23 @@ class InMemoryLobbyRepositoryTest {
             repo.save(freshCompleted)
             repo.save(staleWaiting)
 
-            val idle = repo.findIdleCompleted(baseInstant.plusSeconds(60))
+            val idle = repo.findIdle(IdleLobbies.COMPLETED, baseInstant.plusSeconds(60))
 
             assertThat(idle).hasSize(1)
-            assertThat(idle.map { it.id }).containsExactlyInAnyOrder(staleCompleted.id)
+            assertThat(idle).containsExactlyInAnyOrder(staleCompleted.id)
         }
 
     @Test
-    fun `findIdleCompleted returns empty when no completed lobbies are at or before cutoff`() =
+    fun `findIdle COMPLETED returns empty when no completed lobbies are at or before cutoff`() =
         runTest {
             val repo = InMemoryLobbyRepository()
             repo.save(completedLobbyAt(LobbyId.generate(), lastActivityAt = baseInstant.plusSeconds(7200)))
 
-            assertThat(repo.findIdleCompleted(baseInstant)).isEmpty()
+            assertThat(repo.findIdle(IdleLobbies.COMPLETED, baseInstant)).isEmpty()
         }
 
     @Test
-    fun `findIdleInProgress returns in-progress lobbies at or before cutoff and excludes WAITING and COMPLETED`() =
+    fun `findIdle IN_PROGRESS returns in-progress lobbies at or before cutoff and excludes WAITING and COMPLETED`() =
         runTest {
             val repo = InMemoryLobbyRepository()
             val staleInProgress = inProgressLobbyAt(LobbyId.generate(), lastActivityAt = baseInstant)
@@ -342,9 +343,9 @@ class InMemoryLobbyRepositoryTest {
             repo.save(staleWaiting)
             repo.save(staleCompleted)
 
-            val idle = repo.findIdleInProgress(baseInstant.plusSeconds(60))
+            val idle = repo.findIdle(IdleLobbies.IN_PROGRESS, baseInstant.plusSeconds(60))
 
-            assertThat(idle.map { it.id }).containsExactlyInAnyOrder(staleInProgress.id)
+            assertThat(idle).containsExactlyInAnyOrder(staleInProgress.id)
         }
 
     private fun completedLobbyAt(
@@ -590,7 +591,7 @@ class InMemoryLobbyRepositoryTest {
 
     // ADR-0055/0066 regression: once the leave-grace drops the owner seat, only ownerUserId marks the lobby as authed — the GC must not collect it despite there being no authed seat.
     @Test
-    fun `findIdleCompleted excludes an owner-owned lobby after the owner seat is gone`() =
+    fun `findIdle COMPLETED excludes an owner-owned lobby after the owner seat is gone`() =
         runTest {
             val repo = InMemoryLobbyRepository()
             val ownerOwned = completedLobbyAt(LobbyId.generate(), ownerUserId = userA, lastActivityAt = baseInstant)
@@ -602,9 +603,9 @@ class InMemoryLobbyRepositoryTest {
             val anonIdle = completedLobbyAt(LobbyId.generate(), lastActivityAt = baseInstant)
             repo.save(anonIdle)
 
-            val idle = repo.findIdleCompleted(baseInstant.plusSeconds(60))
+            val idle = repo.findIdle(IdleLobbies.COMPLETED, baseInstant.plusSeconds(60))
 
-            assertThat(idle.map { it.id }).containsExactlyInAnyOrder(anonIdle.id)
+            assertThat(idle).containsExactlyInAnyOrder(anonIdle.id)
         }
 
     // ADR-0098 §3 erasure parity with Postgres: rule 2 vacates to ownerless rather than transferring.
@@ -667,7 +668,7 @@ class InMemoryLobbyRepositoryTest {
         }
 
     @Test
-    fun `findIdleOwnerless returns ownerless non-terminal lobbies at or before the cutoff`() =
+    fun `findIdle OWNERLESS returns ownerless non-terminal lobbies at or before the cutoff`() =
         runTest {
             val repo = InMemoryLobbyRepository()
             val idle = lobbyAt(LobbyId.generate(), ownerUserId = null, lastActivityAt = baseInstant)
@@ -680,9 +681,9 @@ class InMemoryLobbyRepositoryTest {
             repo.save(fresh)
             repo.save(completedOwnerless)
 
-            val result = repo.findIdleOwnerless(baseInstant.plusSeconds(60))
+            val result = repo.findIdle(IdleLobbies.OWNERLESS, baseInstant.plusSeconds(60))
 
-            assertThat(result.map { it.id }).containsExactlyInAnyOrder(idle.id)
+            assertThat(result).containsExactlyInAnyOrder(idle.id)
         }
 
     // Default relinquish/claim (mutate composition) is correct for the in-memory adapter.

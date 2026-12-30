@@ -6,6 +6,7 @@ import assertk.assertions.doesNotContain
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNotNull
 import assertk.assertions.isNull
+import com.bliss.game.application.ports.IdleLobbies
 import com.bliss.game.application.ports.LobbyRepository
 import com.bliss.game.application.ports.SessionSecretRepository
 import com.bliss.game.application.usecases.Samples.alice
@@ -273,12 +274,14 @@ class LobbyGarbageCollectorTest {
                         ),
                     lastActivityAt = now.minus(completedTtl.plus(Duration.ofDays(1))),
                 )
-            val staleAnonSnapshot = withSeat(Player(sessionA, alice, now))
             h.repo.save(withSeat(Player(sessionA, alice, now, userId = UserId("22222222-2222-2222-2222-222222222222"))))
-            // Stale scan result simulates rebindAnonSeats landing between findIdleCompleted and mutate().
+            // Stale scan result simulates rebindAnonSeats landing between findIdle and deleteIdle.
             val racingRepo =
                 object : LobbyRepository by h.repo {
-                    override suspend fun findIdleCompleted(cutoff: Instant): List<Lobby> = listOf(staleAnonSnapshot)
+                    override suspend fun findIdle(
+                        kind: IdleLobbies,
+                        cutoff: Instant,
+                    ): List<LobbyId> = listOf(id)
                 }
             val gc =
                 LobbyGarbageCollector(
@@ -370,8 +373,8 @@ class LobbyGarbageCollectorTest {
         }
 
     // The repo can return a snapshot but the lobby may have been touched between the scan
-    // and the eviction. The mutate() lambda re-validates and refuses to delete a now-fresh
-    // lobby. We simulate this by mutating the lobby between findIdleWaiting and the next sweep
+    // and the eviction. deleteIdle re-validates and refuses to delete a now-fresh
+    // lobby. We simulate this by mutating the lobby between findIdle and the next sweep
     // — easier: stamp the lobby fresh and verify a second sweep is a no-op.
     @Test
     fun `sweepOnce is safe to call repeatedly with no candidates`() =
@@ -380,6 +383,33 @@ class LobbyGarbageCollectorTest {
             h.create(sessionA, alice)
             assertThat(h.gc.sweepOnce()).isEqualTo(0)
             assertThat(h.gc.sweepOnce()).isEqualTo(0)
+        }
+
+    @Test
+    fun `a step or a lobby that fails stops no other`() =
+        runTest {
+            val h = harness()
+            val lobbies = List(3) { inProgressLobby(LobbyId.generate(), userA, h.clock.now()) }
+            lobbies.forEach { h.repo.save(it) }
+            val failing =
+                object : LobbyRepository by h.repo {
+                    override suspend fun findIdle(
+                        kind: IdleLobbies,
+                        cutoff: Instant,
+                    ): List<LobbyId> = if (kind == IdleLobbies.COMPLETED) error("no") else h.repo.findIdle(kind, cutoff)
+
+                    override suspend fun deleteIdle(
+                        id: LobbyId,
+                        kind: IdleLobbies,
+                        cutoff: Instant,
+                    ): Boolean = if (id == lobbies[1].id) error("no") else h.repo.deleteIdle(id, kind, cutoff)
+                }
+            h.clock.advance(inProgressTtl)
+
+            assertThat(LobbyGarbageCollector(failing, h.secrets, h.clock).sweepOnce()).isEqualTo(2)
+
+            assertThat(lobbies.map { h.repo.findById(it.id) != null }).isEqualTo(listOf(false, true, false))
+            assertThat(h.secrets.cutoff).isNotNull()
         }
 
     @Test

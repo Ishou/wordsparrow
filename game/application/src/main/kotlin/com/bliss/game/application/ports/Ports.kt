@@ -218,40 +218,6 @@ interface LobbyRepository {
                 it.state == LobbyLifecycleState.IN_PROGRESS && it.ownerUserId == userId
             }
 
-    /**
-     * Returns ownerless (`owner_user_id IS NULL`) non-terminal lobbies whose [Lobby.lastActivityAt]
-     * is at or before [cutoff] — the ADR-0098 §4 GC sweep for relinquished/RGPD-vacated games.
-     * Snapshot — callers must re-validate inside [mutate] (or [delete]) to avoid TOCTOU between the
-     * scan and the eviction. Default is empty (the sweep is not yet wired); the adapter overrides it.
-     */
-    suspend fun findIdleOwnerless(cutoff: Instant): List<Lobby> = emptyList()
-
-    /**
-     * Returns WAITING lobbies whose [Lobby.lastActivityAt] is at or before [cutoff].
-     * Consumed by the lobby garbage collector to evict abandoned lobbies. Snapshot —
-     * callers must re-validate inside [mutate] (or [delete]) to avoid TOCTOU between
-     * the scan and the eviction.
-     */
-    suspend fun findIdleWaiting(cutoff: Instant): List<Lobby>
-
-    /**
-     * Returns COMPLETED lobbies whose [Lobby.lastActivityAt] is at or before [cutoff]
-     * AND no seat carries a userId — an authed member exempts the whole lobby from
-     * eviction (ADR-0055 amendment 2026-07-03; anon-only games keep the 7-day TTL).
-     * Snapshot — callers must re-validate inside [mutate] (or [delete]) to avoid
-     * TOCTOU between the scan and the eviction.
-     */
-    suspend fun findIdleCompleted(cutoff: Instant): List<Lobby>
-
-    /**
-     * Returns IN_PROGRESS lobbies whose [Lobby.lastActivityAt] is at or before [cutoff] —
-     * INACTIVITY, not age. Consumed by the lobby garbage collector to evict abandoned owned
-     * in-progress games so a disconnected host does not leave an immortal ghost under sticky
-     * ownership (ADR-0055 amendment 2026-07-09, ADR-0066). Snapshot — callers must re-validate
-     * inside [mutate] (or [delete]) to avoid TOCTOU between the scan and the eviction.
-     */
-    suspend fun findIdleInProgress(cutoff: Instant): List<Lobby>
-
     /** The lobbies of [kind] without activity since [cutoff]. Their games are not read: one that no longer reads is cleaned up as well. */
     suspend fun findIdle(
         kind: IdleLobbies,
