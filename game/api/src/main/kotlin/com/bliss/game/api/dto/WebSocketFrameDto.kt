@@ -62,6 +62,7 @@ sealed class ClientToServerFrame {
         val row: Int,
         val column: Int,
         val letter: String?,
+        val puzzleId: String? = null,
     ) : ClientToServerFrame()
 
     /**
@@ -89,15 +90,32 @@ sealed class ClientToServerFrame {
     @SerialName("rotateCode")
     object RotateCode : ClientToServerFrame()
 
-    /** Owner-only rematch (ADR-0113). No body; COMPLETED-only, reuses the lobby's gridConfig. */
+    /** Owner-only rematch (ADR-0113), reuses the lobby's gridConfig. COMPLETED-only, but at any time in a race when [puzzleId] names it (ADR-0133). */
     @Serializable
     @SerialName("rematch")
-    object Rematch : ClientToServerFrame()
+    data class Rematch(
+        val puzzleId: String? = null,
+    ) : ClientToServerFrame()
 
-    /** Owner-only return-to-salon (ADR-0113). No body; COMPLETED-only, drops the game back to WAITING. */
+    /** Owner-only return-to-salon (ADR-0113), drops the game back to WAITING. Allowed when [Rematch] is. */
     @Serializable
     @SerialName("returnToSalon")
-    object ReturnToSalon : ClientToServerFrame()
+    data class ReturnToSalon(
+        val puzzleId: String? = null,
+    ) : ClientToServerFrame()
+
+    /** Owner-only, WAITING-only (ADR-0133). */
+    @Serializable
+    @SerialName("setMode")
+    data class SetMode(
+        val mode: String,
+    ) : ClientToServerFrame()
+
+    @Serializable
+    @SerialName("giveUp")
+    data class GiveUp(
+        val puzzleId: String,
+    ) : ClientToServerFrame()
 }
 
 @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)

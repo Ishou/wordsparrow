@@ -19,10 +19,12 @@ import com.bliss.game.api.RaceSamples.writes
 import com.bliss.game.application.ports.Clock
 import com.bliss.game.application.ports.PuzzleFetchException
 import com.bliss.game.application.ports.PuzzleProvider
+import com.bliss.game.application.ports.RaceRepository
 import com.bliss.game.application.usecases.ReturnToSalonUseCase
 import com.bliss.game.application.usecases.StartRaceUseCase
 import com.bliss.game.application.usecases.UseCaseOutcome
 import com.bliss.game.domain.GamePuzzle
+import com.bliss.game.domain.LobbyId
 import com.bliss.game.domain.LobbyMode
 import com.bliss.game.domain.Player
 import com.bliss.game.domain.Race
@@ -632,20 +634,36 @@ class LobbyRoomsTest {
     }
 
     @Test
+    fun `showing a shared lobby does not touch the races`() =
+        runTest {
+            val races =
+                object : RaceRepository {
+                    override suspend fun mutateRace(
+                        id: LobbyId,
+                        mutator: (Race) -> Race?,
+                    ) = error("this takes the lobby's lock")
+                }
+            Fixture(this).run {
+                val rooms = LobbyRooms(repo, races, sessions, startRace, clock, test.backgroundScope)
+                assertThat(rooms.race(RaceSamples.waiting().copy(mode = LobbyMode.TOGETHER))).isNull()
+            }
+        }
+
+    @Test
     fun `going back to the waiting room ends the countdown`() =
         racing {
             connect(alice)
             connect(bob)
             change { it.finishes(bob) }
             giveUp(alice)
-            assertThat(rooms.race(lobbyId)?.nextStartAt).isEqualTo(clock.now().plusSeconds(10).toString())
+            assertThat(rooms.race(repo.findById(lobbyId)!!)?.nextStartAt).isEqualTo(clock.now().plusSeconds(10).toString())
 
             assertThat(
                 ReturnToSalonUseCase(repo, clock)(lobbyId, alice.sessionId, alice.userId, puzzle()),
             ).isInstanceOf<UseCaseOutcome.Success<*>>()
             rooms.changed(lobbyId)
 
-            assertThat(rooms.race(lobbyId)).isNull()
+            assertThat(rooms.race(repo.findById(lobbyId)!!)).isNull()
             test.advanceTimeBy(20_000)
             assertThat(repo.findById(lobbyId)!!.game).isNull()
         }

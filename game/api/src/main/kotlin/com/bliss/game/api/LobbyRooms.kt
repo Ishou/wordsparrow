@@ -17,6 +17,7 @@ import com.bliss.game.application.usecases.LobbyTurn
 import com.bliss.game.application.usecases.RaceTurn
 import com.bliss.game.application.usecases.StartRaceUseCase
 import com.bliss.game.application.usecases.UseCaseOutcome
+import com.bliss.game.domain.Lobby
 import com.bliss.game.domain.LobbyId
 import com.bliss.game.domain.LobbyMode
 import com.bliss.game.domain.Player
@@ -170,9 +171,12 @@ class LobbyRooms(
     ): RaceTurn =
         turn(lobbyId) { room, written ->
             // Read again: the host may have started the next race during the check, and a letter of the last one must not land in it.
-            val current = races.findRace(lobbyId)?.puzzleId() ?: return@turn
-            if (written.result.value.puzzleId() != current) return@turn
-            sessions.publishTo(lobbyId, playerId, written.result.events)
+            val current = races.findRace(lobbyId) ?: return@turn
+            if (written.result.value.puzzleId() != current.puzzleId()) return@turn
+            val letters = current.grids[playerId]?.entries.orEmpty()
+            // A letter replaced meanwhile from another device is told by the one that replaced it.
+            val told = written.result.events.filterNot { it is LobbyEvent.CellUpdated && it.letter != letters[it.position]?.letter }
+            sessions.publishTo(lobbyId, playerId, told)
             when {
                 written.result.events.any { it is LobbyEvent.GameSolved } -> tell(lobbyId, room, RaceEvent.FINISH)
                 written.result.events.any { it is LobbyEvent.WordLocked } -> tell(lobbyId, room, RaceEvent.ARRIVAL)
@@ -194,9 +198,11 @@ class LobbyRooms(
 
     private fun Race.puzzleId(): UUID? = lobby.game?.puzzle?.id
 
-    /** What the race of [lobbyId] shows; null outside a race. */
-    suspend fun race(lobbyId: LobbyId): RaceDto? =
-        races.findRace(lobbyId)?.let { shown(it, rooms[lobbyId].present(lobbyId), rooms[lobbyId]) }
+    /** What the race of [lobby] shows, read again; null outside a race. */
+    suspend fun race(lobby: Lobby): RaceDto? {
+        if (lobby.mode != LobbyMode.RACE) return null
+        return races.findRace(lobby.id)?.let { shown(it, rooms[lobby.id].present(lobby.id), rooms[lobby.id]) }
+    }
 
     /** Keeps [playerId] present for the time of the grace. Gives what [absent] needs to end it. */
     fun lost(

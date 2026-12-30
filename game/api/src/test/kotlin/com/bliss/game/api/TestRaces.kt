@@ -18,6 +18,7 @@ internal fun testRaces(
     sessions: SessionManager = SessionManager(),
     scope: CoroutineScope = CoroutineScope(Dispatchers.Default),
     clock: Clock = SystemClock,
+    puzzle: () -> GamePuzzle = { RaceSamples.puzzle(UUID.randomUUID()) },
 ) = LiveRaces(
     repo,
     repo,
@@ -27,7 +28,7 @@ internal fun testRaces(
             width: Int,
             height: Int,
             ownerSessionId: SessionId,
-        ): GamePuzzle = RaceSamples.puzzle(UUID.randomUUID())
+        ): GamePuzzle = puzzle()
     },
     object : WordValidator {
         override suspend fun isWordCorrect(

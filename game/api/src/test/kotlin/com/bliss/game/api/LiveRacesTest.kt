@@ -195,6 +195,24 @@ class LiveRacesTest {
         }
 
     @Test
+    fun `a letter already replaced from another device is not told`() =
+        racing {
+            val socket = connect(bob)
+            write(bob, first)
+            socket.received()
+            check = {
+                check = { false }
+                live.write(bob.racer(), last, Letter('Z'), null)
+                false
+            }
+
+            write(bob, last)
+
+            val told = socket.received().filter { it.type == "cellUpdated" }
+            assertThat(told.map { it.getValue("letter").jsonPrimitive.content }).containsExactly("Z")
+        }
+
+    @Test
     fun `giving up is told to everybody and may start the countdown`() =
         racing {
             connect(alice)

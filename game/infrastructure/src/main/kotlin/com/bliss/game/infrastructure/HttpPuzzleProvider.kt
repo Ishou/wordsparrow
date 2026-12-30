@@ -18,6 +18,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.io.IOException
@@ -81,8 +82,13 @@ class HttpPuzzleProvider(
                 header("X-Session-Id", ownerSessionId.value)
                 serviceToken?.let { header(HttpWordValidator.SERVICE_TOKEN_HEADER, it) }
             }
+        } catch (cause: CancellationException) {
+            throw cause
         } catch (cause: IOException) {
             throw PuzzleProviderException.UpstreamUnavailable(cause)
+        } catch (cause: Exception) {
+            // An answer cut short, a name not resolved, no HTTP: the type only, since a parser's message quotes what it read.
+            throw PuzzleProviderException.UpstreamUnavailable(IOException(cause.javaClass.name))
         }
 
     companion object {

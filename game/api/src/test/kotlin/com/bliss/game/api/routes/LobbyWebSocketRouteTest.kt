@@ -1120,6 +1120,7 @@ class LobbyWebSocketRouteTest {
                 harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
                     receiveText() // snapshot
                     sendText("""{"type":"joinLobby","sessionId":"$sessionB","pseudonym":"$pseudoB","code":"$code"}""")
+                    drainUntil("playerJoined")
                     firstJoined.complete(Unit)
                 }
                 firstJoined.await()
@@ -1532,11 +1533,17 @@ class LobbyWebSocketRouteTest {
     // ---------- rematch auto-restart (ADR-0113) ----------
 
     @Test
-    fun `an auto-restart without a grid leaves the other lobbies alone`() {
+    fun `an auto-restart without a grid leaves the other lobbies alone`() =
+        othersOutlive(PuzzleProviderException.UpstreamUnavailable(IOException()))
+
+    @Test
+    fun `an auto-restart that fails in any other way leaves the other lobbies alone`() = othersOutlive(IllegalStateException())
+
+    private fun othersOutlive(failure: Exception) {
         var grid: GamePuzzle? = SamplePuzzles.solvable()
         runWith(
             rematchDelay = 200.milliseconds,
-            fetch = { grid ?: throw PuzzleProviderException.UpstreamUnavailable(IOException()) },
+            fetch = { grid ?: throw failure },
             ownScope = false,
         ) { harness ->
             val lobbyId = harness.seedLobby()
