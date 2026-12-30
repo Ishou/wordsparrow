@@ -123,6 +123,8 @@ export function multiAnnouncementFor(
       const name = ctx.pseudonymBySessionId.get(event.sessionId) ?? t('lobby.sr.unknownPlayer');
       return t('lobby.sr.playerLeft', { name });
     }
+    case 'ownershipChanged':
+      return event.newOwnerSessionId === null ? t('v2.multiplayer.coop.ownerless') : null;
     case 'gameStarted': {
       return ctx.inRace ? null : t('lobby.sr.gameStarted');
     }

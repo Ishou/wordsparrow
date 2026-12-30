@@ -215,6 +215,9 @@ function V2LobbyPage() {
     }
   }, [auth, lobbyClient, lobbyId, showToast]);
 
+  const claimAtResult = lobby.ownerless && !isHost ? handleClaim : undefined;
+  const signIn = <HostSignInSheet open={hostSignInOpen} authClient={ctx.authClient} onClose={() => setHostSignInOpen(false)} />;
+
   // The only involuntary exits from the game surface: server-confirmed 404 or a freed seat (honest states).
   if (lobbyGone) {
     return <V2LobbyIntrouvable />;
@@ -297,50 +300,58 @@ function V2LobbyPage() {
           vibration={ctx.vibration}
           surveyClient={ctx.surveyClient}
         />
-        <HostSignInSheet open={hostSignInOpen} authClient={ctx.authClient} onClose={() => setHostSignInOpen(false)} />
+        {signIn}
       </>
     );
   }
 
   if (inRace && game?.race) {
     return (
-      <RaceResults
-        state={lobby.state}
-        race={game.race}
-        startedAt={game.startedAt}
-        players={rosterPlayers}
-        currentPlayerId={currentPlayerId}
-        isHost={isHost}
-        puzzle={gridPuzzle}
-        entries={ownEntries}
-        lockedPositions={game.lockedPositions ?? []}
-        clockOffsetMs={view.clockOffsetMs}
-        onFinish={() => { if (left) setGridLeft({ ...left, atResults: false }); }}
-        onGiveUp={actions.giveUp}
-        onRematch={actions.rematch}
-        onReturnToSalon={actions.returnToSalon}
-        onHome={handleLeave}
-      />
+      <>
+        <RaceResults
+          state={lobby.state}
+          race={game.race}
+          startedAt={game.startedAt}
+          players={rosterPlayers}
+          currentPlayerId={currentPlayerId}
+          isHost={isHost}
+          puzzle={gridPuzzle}
+          entries={ownEntries}
+          lockedPositions={game.lockedPositions ?? []}
+          clockOffsetMs={view.clockOffsetMs}
+          onFinish={() => { if (left) setGridLeft({ ...left, atResults: false }); }}
+          onGiveUp={actions.giveUp}
+          onRematch={actions.rematch}
+          onReturnToSalon={actions.returnToSalon}
+          onClaim={claimAtResult}
+          onHome={handleLeave}
+        />
+        {signIn}
+      </>
     );
   }
 
   // COMPLETED co-op finish — the frozen grid is left behind; Résultats is the destination.
   if (lobby.state === 'COMPLETED' && !inRace) {
     return (
-      <ResultatsScreen
-        durationMs={view.durationMs}
-        puzzle={gridPuzzle}
-        entries={initialEntries}
-        players={rosterPlayers}
-        currentPlayerId={currentPlayerId}
-        ownerSessionId={lobby.ownerSessionId}
-        lockedPositions={lobby.game?.lockedPositions ?? []}
-        secondsUntilRematch={secondsUntilRematch}
-        isHost={isHost}
-        onRematchNow={actions.rematch}
-        onCancelRematch={actions.returnToSalon}
-        onHome={handleLeave}
-      />
+      <>
+        <ResultatsScreen
+          durationMs={view.durationMs}
+          puzzle={gridPuzzle}
+          entries={initialEntries}
+          players={rosterPlayers}
+          currentPlayerId={currentPlayerId}
+          ownerSessionId={lobby.ownerSessionId}
+          lockedPositions={lobby.game?.lockedPositions ?? []}
+          secondsUntilRematch={secondsUntilRematch}
+          isHost={isHost}
+          onRematchNow={actions.rematch}
+          onCancelRematch={actions.returnToSalon}
+          onClaim={claimAtResult}
+          onHome={handleLeave}
+        />
+        {signIn}
+      </>
     );
   }
   return <PlayWaiting text={t('route.lobby.placeholder.inProgress')} title={title} />;

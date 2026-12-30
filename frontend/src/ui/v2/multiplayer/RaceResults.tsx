@@ -11,8 +11,9 @@ import { button, onSky, primary } from '@/ui/page/pageStyles';
 import { PlayerFace } from '@/ui/page/PlayerFace';
 import { ResultLayout, ResultLine } from '@/ui/page/ResultLayout';
 import { SkyPage } from '@/ui/page/SkyPage';
+import { ClaimButton } from './ClaimButton';
 import { EndRaceSheet, GiveUpSheet, type RaceEnding } from './RaceQuestions';
-import { count, crowded, list, mainAction, name, others, row } from './resultStyles';
+import { count, crowded, list, mainAction, name, noHost, others, row } from './resultStyles';
 
 const place = css({ flex: 'none', width: '14px', fontFamily: 'wsDisplay', fontSize: '19px', fontWeight: 'semibold' });
 const muted = css({ flex: 'none', display: 'flex', alignItems: 'center', gap: '9px', color: 'ws.textMuted', fontSize: '15px', fontWeight: 'bold', fontVariantNumeric: 'tabular-nums' });
@@ -39,6 +40,8 @@ export interface RaceResultsProps {
   readonly onGiveUp: () => void;
   readonly onRematch: () => void;
   readonly onReturnToSalon: () => void;
+  /** Given while the game has no host and this player may become it. */
+  readonly onClaim?: () => Promise<void>;
   readonly onHome: () => void;
 }
 
@@ -59,7 +62,7 @@ const secondsTo = (end: number): number => Math.ceil((end - Date.now()) / 1000);
 const endOf = (nextStartAt: Instant, clockOffsetMs: number): number => Math.min(Date.parse(nextStartAt) + clockOffsetMs, Date.now() + NEXT_RACE_MS);
 
 /** The end of a race for this player, while others may still be playing (ADR-0133). */
-export function RaceResults({ state, race, startedAt, players, currentPlayerId, isHost, puzzle, entries, lockedPositions, clockOffsetMs = 0, onFinish, onGiveUp, onRematch, onReturnToSalon, onHome }: RaceResultsProps) {
+export function RaceResults({ state, race, startedAt, players, currentPlayerId, isHost, puzzle, entries, lockedPositions, clockOffsetMs = 0, onFinish, onGiveUp, onRematch, onReturnToSalon, onClaim, onHome }: RaceResultsProps) {
   const { standings, nextStartAt } = race;
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
@@ -86,8 +89,9 @@ export function RaceResults({ state, race, startedAt, players, currentPlayerId, 
       : state === 'COMPLETED' ? t('v2.multiplayer.race.wonByGone')
         : t(nobodyFinished ? 'v2.multiplayer.race.nobodyFinished' : 'v2.multiplayer.race.youGaveUp');
 
+  const claimable = onClaim !== undefined;
   // Some buttons leave with the race: whoever was on one is brought back to the title.
-  useEffect(() => { if (document.activeElement === document.body) title.current?.focus({ preventScroll: true }); }, [over, unfinished]);
+  useEffect(() => { if (document.activeElement === document.body) title.current?.focus({ preventScroll: true }); }, [over, unfinished, claimable]);
 
   const [asking, setAsking] = useState<RaceEnding | 'giveUp' | null>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -165,14 +169,17 @@ export function RaceResults({ state, race, startedAt, players, currentPlayerId, 
             </li>
           ))}
         </ul>
-        {unfinished || (isHost && over) ? (
+        {onClaim ? <p className={noHost}>{t('v2.multiplayer.coop.ownerless')}</p> : null}
+        {unfinished || onClaim || (isHost && over) ? (
           <div className={mainAction}>
             {unfinished
               ? <button type="button" className={cx(button, primary)} onClick={onFinish}>{t('v2.multiplayer.race.finish')}</button>
+              : onClaim ? <ClaimButton className={cx(button, primary)} onClaim={onClaim} />
               : <button type="button" className={cx(button, primary)} onClick={onRematch}>{t('v2.multiplayer.race.rematch')}</button>}
           </div>
         ) : null}
         <div className={others}>
+          {unfinished && onClaim ? <ClaimButton className={cx(button, onSky)} onClaim={onClaim} /> : null}
           {/* Pale for a host still racing: it would end their own race too. */}
           {unfinished && isHost ? <button type="button" className={cx(button, onSky)} onClick={onRematch}>{t('v2.multiplayer.race.rematch')}</button> : null}
           {isHost && !over ? <button type="button" className={cx(button, onSky)} onClick={ask('skip')}>{t('v2.multiplayer.race.skip')}</button> : null}

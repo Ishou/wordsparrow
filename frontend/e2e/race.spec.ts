@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import { runAxe } from './lib/axeRun';
 import { boxOf, gridView, inHand, key, letters, PHONE, settled, still } from './lib/play';
@@ -82,17 +82,31 @@ test('keeps every letter of a racer through a cut, those typed meanwhile include
   await expect(letters(page).nth(2)).toBeFocused();
 });
 
+const askToGiveUp = async (page: Page) => {
+  await page.getByRole('button', { name: 'Options de la course' }).click();
+  await page.getByRole('button', { name: /^Abandonner la course/ }).click();
+};
+
 test('asks before giving up, gives the cell back to who stays, and shows the result to who leaves', async ({ page }) => {
   await startRace(page, 2);
   await expect(inHand(page)).toBeVisible({ timeout: 5_000 });
-  const giveUp = async () => {
-    await page.getByRole('button', { name: 'Options de la course' }).click();
-    await page.getByRole('button', { name: /^Abandonner la course/ }).click();
-  };
-  await giveUp();
+  await askToGiveUp(page);
   await page.getByRole('button', { name: 'Continuer ma grille' }).click();
   await expect(letters(page).first()).toBeFocused();
-  await giveUp();
+  await askToGiveUp(page);
   await page.getByRole('button', { name: 'Abandonner', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Tu as abandonné' })).toBeVisible();
+});
+
+test('takes over, from its result, a race whose host has left for good', async ({ page }) => {
+  await startRace(page, 2);
+  await expect(inHand(page)).toBeVisible({ timeout: 5_000 });
+  await askToGiveUp(page);
+  await page.getByRole('button', { name: 'Abandonner', exact: true }).click();
+  await page.evaluate(() => __gameWsTest__.hostLeaves(location.pathname.split('/').pop()!));
+  await expect(page.getByText('Cette partie n’a plus d’hôte').first()).toBeVisible();
+  await runAxe(page, 'result without a host');
+  await page.getByRole('button', { name: 'Reprendre la partie' }).click();
+  await expect(page.getByRole('button', { name: 'Passer à la course suivante' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reprendre la partie' })).toHaveCount(0);
 });
