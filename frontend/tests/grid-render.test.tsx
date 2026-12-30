@@ -8,7 +8,7 @@ import type {
   DefinitionClue,
   Puzzle,
 } from '@/domain';
-import { Grid } from '@/ui/components/grid';
+import { Grid } from '@/ui/components/grid/Grid';
 import { DefinitionCellView } from '@/ui/components/grid/Cell';
 import { GRID_TRACK_WIDTH } from '@/ui/components/grid/layout';
 

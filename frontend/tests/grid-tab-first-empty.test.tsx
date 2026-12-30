@@ -1,7 +1,7 @@
 import { render, fireEvent } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import type { Cell, Puzzle } from '@/domain';
-import { Grid } from '@/ui/components/grid';
+import { Grid } from '@/ui/components/grid/Grid';
 
 // 5x4 grid: across-1 (0,1); across-2 (1,1)-(1,4); down-1 (1,2),(2,2),(3,2). Tab order (across before down, by start row,col): across-1 -> across-2 -> down-1.
 const L = (row: number, col: number): Cell => ({ kind: 'letter', position: { row, col }, entry: '' });

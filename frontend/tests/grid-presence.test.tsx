@@ -1,7 +1,7 @@
 import { fireEvent, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Cell, Puzzle } from '@/domain';
-import { Grid } from '@/ui/components/grid';
+import { Grid } from '@/ui/components/grid/Grid';
 
 // Outbound presence path: clicking a letter cell or auto-advancing
 // after a keystroke fires `onLocalFocusChange(position, direction)`

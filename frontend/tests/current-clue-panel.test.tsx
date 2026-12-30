@@ -1,7 +1,7 @@
 import { render, fireEvent, screen } from '@testing-library/react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import type { Cell, Puzzle } from '@/domain';
-import { Grid } from '@/ui/components/grid';
+import { Grid } from '@/ui/components/grid/Grid';
 import { CurrentCluePanel } from '@/ui/components/grid/CurrentCluePanel';
 import type { Clue } from '@/ui/components/grid/useGridNavigation';
 
