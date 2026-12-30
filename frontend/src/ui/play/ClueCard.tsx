@@ -2,6 +2,7 @@ import { ArrowDown, ArrowRight, CaretLeft, CaretRight } from '@phosphor-icons/re
 import { useLayoutEffect, useRef } from 'react';
 import { css, cx } from 'styled-system/css';
 import type { OrderedClue } from '@/ui/components/grid/orderClues';
+import { hyphenLook } from '@/ui/components/grid/SeparatorOverlay';
 import { focusable, veil } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
 import { useLargeText } from '@/ui/lib/display';
@@ -45,7 +46,7 @@ const tiles = css({ '--beside': '2px', '--under': '18px', '--apart': '2px', disp
 const manyTiles = css({ '&&': { '--apart': '1px', '--hyphen': '0.4em', '--beside': '1px', '--many-font': 'clamp(10px, var(--many, 3.3vw), var(--tile-font, 15px))' } });
 const tile = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '1 1 0', minWidth: 0, maxWidth: 'var(--tile, 26px)', height: 'var(--tile, 26px)', padding: 0, border: { base: 0, _strongContrast: '2px solid token(colors.ws.cellEdge)' }, borderRadius: '6px', fontFamily: 'wsDisplay', fontSize: 'var(--many-font, var(--tile-font, 15px))', fontWeight: 'semibold', cursor: 'pointer', '@media (min-width: 1024px) and (pointer: fine)': { maxWidth: 'var(--tile, 29px)', height: 'var(--tile, 33px)', borderRadius: '7px', fontSize: 'var(--tile-font, 17px)', fontWeight: 'medium' }, _disabled: { cursor: 'default' } });
 // The hyphen of the grid, astride two letters: taking no room, it never makes a long word overflow.
-const hyphen = css({ position: 'absolute', zIndex: 1, top: '50%', left: 'calc(var(--apart) / -2)', width: 'var(--hyphen, 0.55em)', height: 'max(3px, 0.2em)', borderRadius: '999px', bg: 'secondary.700', boxShadow: '0 0 0 1px token(colors.ws.surface)', transform: 'translate(-50%, -50%)', pointerEvents: 'none', _dark: { bg: 'secondary.300' }, _strongContrast: { marginLeft: '-2px' }, '@media (forced-colors: active)': { bg: 'CanvasText' } });
+const hyphen = cx(hyphenLook, css({ position: 'absolute', zIndex: 1, top: '50%', left: 'calc(var(--apart) / -2)', width: 'var(--hyphen, 0.55em)', height: 'max(3px, 0.2em)', transform: 'translate(-50%, -50%)', _strongContrast: { marginLeft: '-2px' } }));
 // The same colours as the cells they stand for; exclusive, since two classes for one property race.
 const written = css({ bg: 'ws.surfaceSoft', color: 'ws.text', '@media (forced-colors: active)': { outline: '1px solid CanvasText', outlineOffset: '-1px' } });
 const underCursor = css({ bg: 'ws.action', color: 'ws.onAction', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'Highlight', color: 'HighlightText' } });

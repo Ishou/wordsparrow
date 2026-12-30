@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { css } from 'styled-system/css';
+import { css, cx } from 'styled-system/css';
 import type { Clue } from './useGridNavigation';
 import { useBoardGeometry } from './useBoardGeometry';
 
@@ -14,21 +14,14 @@ const slot = css({
   zIndex: 6,
 });
 
-// Gold "trait d'union" chip — miel (secondary) gradient, distinct from the pink clue arrows.
-const chip = css({
-  // The slot is only as wide as the gap on one axis; without this the flex item shrinks to it.
-  flexShrink: 0,
-  borderRadius: '999px',
-  background:
-    'linear-gradient(135deg, token(colors.secondary.200) 0%, token(colors.secondary.500) 48%, token(colors.secondary.700) 100%)',
-  boxShadow:
-    '0 1px 2.5px color-mix(in srgb, token(colors.secondary.800) 45%, transparent), inset 0 1px 0 rgba(255,255,255,0.55)',
-  border: '0.5px solid token(colors.secondary.700)',
-});
+/** The hyphen of a compound word, in the grid and in the panel: its outline sets it off any colour of cell. */
+export const hyphenLook = css({ borderRadius: '999px', bg: 'secondary.700', boxShadow: '0 0 0 1px token(colors.ws.surface)', pointerEvents: 'none', _dark: { bg: 'secondary.300' }, '@media (forced-colors: active)': { bg: 'CanvasText' } });
+// The slot is only as wide as the gap on one axis; without this the flex item shrinks to it.
+const chip = cx(hyphenLook, css({ flexShrink: 0 }));
 
 // Always a horizontal hyphen bar, regardless of the word's axis.
 const CHIP_LONG = 16;
-const CHIP_THICK = 6;
+const CHIP_THICK = 5;
 
 // Visual-only: the "mot composé" a11y cue lives on the clue's DefCell accessible name, not here.
 export const SeparatorOverlay = memo(function SeparatorOverlay({ clues }: { clues: readonly Clue[] }) {
