@@ -12,6 +12,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonClassDiscriminator
 
 /** `Lobby` schema. `game` is required + nullable per ADR-0003 §6 (absence != null). */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class LobbyResponseDto(
     val id: String,
@@ -23,11 +24,7 @@ data class LobbyResponseDto(
     // True when owner_user_id is null: the lobby is claimable via POST .../ownership (ADR-0098 §2).
     val ownerless: Boolean,
     val mode: String,
-    // Human-friendly join code. Non-null for every lobby created after
-    // PR #262; nullable here because the OpenAPI schema hasn't promoted
-    // `code` to `required` yet (phase 3). `explicitNulls = false` omits
-    // the key when null.
-    val code: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val code: String? = null,
 )
 
 @Serializable

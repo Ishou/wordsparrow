@@ -3,6 +3,7 @@ package com.bliss.game.api.routes
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import assertk.assertions.isNotNull
 import assertk.assertions.isNull
 import com.bliss.game.api.REST_JSON
@@ -27,6 +28,7 @@ import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.SessionId
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.util.UUID
@@ -142,11 +144,16 @@ class WebSocketFrameMapperTest {
     }
 
     @Test
-    fun `lobbyState snapshot carries the lobby code as a first-class field`() {
-        // `code` is always present — the server mints one at create-time and never sends a snapshot without it.
+    fun `lobbyState carries the code for a seated player, and has no such field otherwise`() {
         val lobby = inProgressLobby(emptyMap())
-        val frame = lobby.toLobbyStateFrame()
-        assertThat(frame.code).isEqualTo(lobby.code.value)
+        val (seated, other) =
+            listOf(true, false).map { seated ->
+                Json.parseToJsonElement(
+                    ROUTE_JSON.encodeToString(ServerToClientFrame.serializer(), lobby.toLobbyStateFrame(seated = seated)),
+                ) as JsonObject
+            }
+        assertThat(seated.getValue("code").jsonPrimitive.content).isEqualTo(lobby.code.value)
+        assertThat("code" in other).isFalse()
     }
 
     @Test

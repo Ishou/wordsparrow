@@ -139,6 +139,24 @@ class LobbyRoomsTest {
         }
 
     @Test
+    fun `a snapshot carries the code for whoever holds a seat, in a race as in a shared game`() =
+        racing {
+            val seated = listOf(connect(alice), connect(bob, proved = false))
+            val others = listOf(connect(carol), connect(null))
+            for (mode in LobbyMode.entries) {
+                repo.mutate(lobbyId) { it.copy(mode = mode) }
+                rooms.snapshot(lobbyId)
+                rooms.snapshotTo(lobbyId, seated.last())
+                rooms.snapshotTo(lobbyId, others.last())
+
+                assertThat(
+                    seated.flatMap { it.received() }.map { it["code"]?.jsonPrimitive?.content }.toSet(),
+                ).isEqualTo(setOf<String?>("A2B3C4"))
+                assertThat(others.flatMap { it.received() }.filter { "code" in it }).isEmpty()
+            }
+        }
+
+    @Test
     fun `nobody learns which cell another looks at in a race`() =
         racing {
             sessions.recordPresence(lobbyId, bob.sessionId.value, PresencePosition(0, 1, "across"))

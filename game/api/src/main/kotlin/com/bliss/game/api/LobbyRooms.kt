@@ -274,12 +274,18 @@ class LobbyRooms(
         val lobby = race?.lobby ?: lobbies.findById(lobbyId) ?: return null
         sessions.markRace(lobbyId, lobby.mode == LobbyMode.RACE)
         val presence = sessions.getPresence(lobbyId)
-        if (race == null) return lobby.toLobbyStateFrame(presence).let { frame -> { frame } }
+        if (race == null) {
+            val told = lobby.toLobbyStateFrame(presence, seated = true)
+            val toOthers = told.copy(code = null)
+            return { to -> if (lobby.seats(to)) told else toOthers }
+        }
         resume(race, room)
         val shown = shown(race, room.present(lobbyId), room)
         // Letters go to their own player only, once this connection has proved to be that player (ADR-0133 §7).
-        return { to -> race.seenBy(to?.takeIf { it.proved }?.playerId).toLobbyStateFrame(presence, shown) }
+        return { to -> race.seenBy(to?.takeIf { it.proved }?.playerId).toLobbyStateFrame(presence, shown, lobby.seats(to)) }
     }
+
+    private fun Lobby.seats(recipient: Recipient?) = recipient != null && isSeated(recipient.playerId, recipient.sessionId)
 
     private fun handoverEnd(): Instant = (openedAt ?: clock.now().also { openedAt = it }) + HANDOVER
 

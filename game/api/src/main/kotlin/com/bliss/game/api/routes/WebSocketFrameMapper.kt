@@ -44,13 +44,14 @@ import java.time.Instant
 internal fun Lobby.toLobbyStateFrame(
     presence: Map<String, PresencePosition> = emptyMap(),
     race: RaceDto? = null,
+    seated: Boolean = false,
 ): ServerToClientFrame.LobbyState =
     ServerToClientFrame.LobbyState(
         players = players.values.sortedBy { it.joinedAt }.map { it.toDto() },
         ownerSessionId = ownerSessionId.value,
         state = state.name,
         gridConfig = gridConfig.toDto(),
-        code = code.value,
+        code = code.value.takeIf { seated },
         mode = mode.name,
         // Presence is ephemeral and only meaningful while IN_PROGRESS — outside
         // that we drop it on the floor (matches asyncapi `GameSession.presence`

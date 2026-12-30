@@ -1,5 +1,6 @@
 package com.bliss.game.api.dto
 
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonClassDiscriminator
@@ -129,12 +130,9 @@ sealed class ServerToClientFrame {
         val ownerSessionId: String,
         val state: String,
         val gridConfig: GridConfigDto,
-        // Always present — the server mints a code at create-time. Future
-        // server-side mutations (rotation, future renames) propagate via
-        // the same snapshot path as every other lobby field.
-        val code: String,
         val mode: String,
         val game: GameSessionDto? = null,
+        @EncodeDefault(EncodeDefault.Mode.NEVER) val code: String? = null,
     ) : ServerToClientFrame()
 
     @Serializable

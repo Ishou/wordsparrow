@@ -77,7 +77,7 @@ fun Route.lobbies(
     coordinator: LobbyWriteCoordinator,
     rooms: LobbyRooms,
 ) {
-    suspend fun Lobby.shown() = toResponseDto(sessionManager.getPresence(id), rooms.race(this))
+    suspend fun Lobby.shown(withCode: Boolean) = toResponseDto(sessionManager.getPresence(id), rooms.race(this), withCode)
 
     route("/v1/lobbies") {
         post {
@@ -125,7 +125,7 @@ fun Route.lobbies(
 
             call.response.header(HttpHeaders.Location, "/v1/lobbies/${lobby.id.value}")
             // Newly-created lobby has no live WS sessions yet; presence is empty.
-            call.respond(HttpStatusCode.Created, lobby.toResponseDto())
+            call.respond(HttpStatusCode.Created, lobby.toResponseDto(withCode = true))
         }
 
         // Claim an ownerless lobby, cookie-authed, no body (ADR-0098 §2/§5).
@@ -218,7 +218,7 @@ fun Route.lobbies(
                         ),
                     )
                     rooms.changed(lobbyId)
-                    call.respond(HttpStatusCode.OK, lobby.shown())
+                    call.respond(HttpStatusCode.OK, lobby.shown(withCode = true))
                 }
             }
         }
@@ -287,7 +287,7 @@ fun Route.lobbies(
                     // Tell peers the game is now ownerless so their claim affordance appears (ADR-0098 §2/§6); mirrors the WS Quitter path.
                     rooms.announce(lobbyId, ServerToClientFrame.OwnershipChanged(lobbyId.value, null, null))
                     rooms.changed(lobbyId)
-                    call.respond(HttpStatusCode.OK, lobby.shown())
+                    call.respond(HttpStatusCode.OK, lobby.shown(withCode = false))
                 }
             }
         }
@@ -389,7 +389,7 @@ fun Route.lobbies(
             // Mirror the WebSocket snapshot: REST `GET` rehydrating a refreshing
             // client carries the same ephemeral cursor map so the UI can render
             // peer cursors before the WS handshake completes.
-            call.respond(HttpStatusCode.OK, lobby.shown())
+            call.respond(HttpStatusCode.OK, lobby.shown(withCode = false))
         }
 
         // Lookup-by-code path. Routed under the same `/v1/lobbies` prefix so
@@ -420,7 +420,7 @@ fun Route.lobbies(
                     "Aucun salon pour le code '${code.value}'.",
                 )
             }
-            call.respond(HttpStatusCode.OK, lobby.shown())
+            call.respond(HttpStatusCode.OK, lobby.shown(withCode = true))
         }
     }
 }
