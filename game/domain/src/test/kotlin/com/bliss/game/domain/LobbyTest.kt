@@ -253,4 +253,15 @@ class LobbyTest {
         assertThat(after.game).isEqualTo(ownerless.game)
         assertThat(after.players).isEqualTo(ownerless.players)
     }
+
+    @Test
+    fun `the reserved session owns and reaches no lobby`() {
+        val vacated = lobby(ownerSessionId = SessionId.ANON)
+        val seated = lobby(players = mapOf(SessionId.ANON to player(SessionId.ANON)))
+
+        assertThat(vacated.isOwner(SessionId.ANON)).isFalse()
+        assertThat(vacated.isReachedBySession(SessionId.ANON)).isFalse()
+        assertThat(seated.isReachedBySession(SessionId.ANON)).isFalse()
+        assertThat(vacated.isReachedBySession(sessionA)).isTrue()
+    }
 }

@@ -8,6 +8,7 @@ import java.security.MessageDigest
 /**
  * Checks the secret of an anonymous session. A session that never sent one is
  * accepted without it, so tabs opened before the secret existed keep working.
+ * The reserved session id is always refused.
  */
 class SessionSecrets(
     private val repo: SessionSecretRepository,
@@ -16,13 +17,17 @@ class SessionSecrets(
     suspend fun accepts(
         sessionId: SessionId,
         secret: SessionSecret?,
-    ): Boolean = matches(repo.find(sessionId), secret)
+    ): Boolean = !sessionId.isReserved() && matches(repo.find(sessionId), secret)
 
     /** Like [accepts], and remembers [secret] when the session has none. */
     suspend fun acceptsAndRemembers(
         sessionId: SessionId,
         secret: SessionSecret?,
-    ): Boolean = if (secret == null) accepts(sessionId, null) else matches(repo.remember(sessionId, secret.hash()), secret)
+    ): Boolean =
+        when {
+            secret == null || sessionId.isReserved() -> accepts(sessionId, secret)
+            else -> matches(repo.remember(sessionId, secret.hash()), secret)
+        }
 
     suspend fun forget(sessionId: SessionId) = repo.forget(sessionId)
 

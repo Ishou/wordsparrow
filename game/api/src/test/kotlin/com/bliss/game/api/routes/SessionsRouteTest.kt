@@ -119,6 +119,27 @@ class SessionsRouteTest {
         }
 
     @Test
+    fun `listing and erasing refuse the reserved session id`() =
+        testApplication {
+            val repo = InMemoryLobbyRepository()
+            val seeded = lobby(LobbyId.generate(), SessionId(sessionId))
+            repo.save(seeded)
+            setupApp(repo)
+            val reserved = SessionId.ANON.value
+
+            for (secret in listOf(null, "a".repeat(64))) {
+                val list = client.get("/v1/sessions/$reserved/lobbies") { secret?.let { header("X-Session-Secret", it) } }
+                val erasure = client.delete("/v1/sessions/$reserved") { secret?.let { header("X-Session-Secret", it) } }
+
+                for (response in listOf(list, erasure)) {
+                    assertThat(response.status).isEqualTo(HttpStatusCode.Forbidden)
+                    assertThat(response.bodyAsText()).contains("session-secret-mismatch")
+                }
+            }
+            assertThat(repo.findById(seeded.id)).isEqualTo(seeded)
+        }
+
+    @Test
     fun `GET with an invalid sessionId returns 400 with RFC 7807 problem json`() =
         testApplication {
             val repo = InMemoryLobbyRepository()

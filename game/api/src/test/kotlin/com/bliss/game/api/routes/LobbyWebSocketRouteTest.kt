@@ -1043,6 +1043,20 @@ class LobbyWebSocketRouteTest {
             }
         }
 
+    @Test
+    fun `joinLobby refuses the reserved session id`() =
+        runWith { harness ->
+            val lobbyId = harness.seedLobby()
+            val code = harness.codeFor(lobbyId)
+            for (proof in listOf("", ""","sessionSecret":"${"a".repeat(64)}"""")) {
+                harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
+                    receiveText() // snapshot
+                    sendText("""{"type":"joinLobby","sessionId":"${SessionId.ANON.value}","pseudonym":"$pseudoB","code":"$code"$proof}""")
+                    assertThat(receiveUntil("error")).contains("errors/session-secret-mismatch")
+                }
+            }
+        }
+
     // ADR-0055 amendment 2026-12-28: once the game has started, only an explicit leave frees a seat.
     @Test
     fun `disconnect from a started game keeps the seat and the game in the player's list`() =

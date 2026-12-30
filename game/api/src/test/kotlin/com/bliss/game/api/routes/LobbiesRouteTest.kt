@@ -168,6 +168,20 @@ class LobbiesRouteTest {
         }
 
     @Test
+    fun `POST refuses the reserved session id`() =
+        testApplicationWithVerifier(
+            verifier = stubVerifier(WhoAmI(UserId("11111111-1111-1111-1111-111111111111"), Pseudonym(ownerPseudonym))),
+        ) { client, _ ->
+            val response =
+                client.post("/v1/lobbies") {
+                    cookie(name = "__Secure-ws_session", value = "stub-cookie")
+                    jsonBody(CreateLobbyRequestDto(SessionId.ANON.value, ownerPseudonym))
+                }
+
+            assertProblem(response, HttpStatusCode.BadRequest, "https://bliss.example/errors/invalid-lobby-create-request")
+        }
+
+    @Test
     fun `GET with an invalid lobbyId shape returns 400 with RFC 7807 problem json`() =
         testApplication {
             application { module() }

@@ -99,6 +99,7 @@ class PostgresLobbyRepository(
     // WAITING lobbies remain reachable via direct URL / invite code.
     override suspend fun findBySessionId(sessionId: SessionId): List<Lobby> =
         withContext(Dispatchers.IO) {
+            if (sessionId.isReserved()) return@withContext emptyList()
             ds.connection.use { conn ->
                 val ids = mutableListOf<LobbyId>()
                 // owner arm keeps lobby visible after leave-grace drops owner from lobby_players (ADR-0039).
