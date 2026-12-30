@@ -15,18 +15,19 @@ const cell = css({
   containerType: 'inline-size',
 });
 const part = css({ position: 'relative', flex: '1 1 0', minHeight: 0, display: 'grid', placeItems: 'center' });
-const divided = css({ borderTop: '1px solid rgba(255,255,255,0.3)' });
-const waiting = css({ bg: 'ws.clueSurface', color: 'ws.clueText' });
-const found = css({ bg: 'ws.clueSurfaceDone', color: 'ws.jadeInk' });
-const authorWaiting = css({ bg: 'ws.authorClue', color: 'ws.clueText' });
-const authorFound = css({ bg: 'ws.authorClueDone', color: 'ws.authorInk' });
-const current = css({ bg: 'ws.action', color: 'ws.onAction' });
+const divided = css({ borderTop: '1px solid rgba(255,255,255,0.3)', '@media (forced-colors: active)': { borderTopColor: 'Canvas' } });
+const waiting = css({ bg: 'ws.clueSurface', color: 'ws.clueText', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'CanvasText', color: 'Canvas' } });
+const found = css({ bg: 'ws.clueSurfaceDone', color: 'ws.jadeInk', '@media (forced-colors: active)': { outline: '1px solid CanvasText', outlineOffset: '-1px' } });
+const authorWaiting = css({ bg: 'ws.authorClue', color: 'ws.clueText', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'CanvasText', color: 'Canvas' } });
+const authorFound = css({ bg: 'ws.authorClueDone', color: 'ws.authorInk', '@media (forced-colors: active)': { outline: '1px solid CanvasText', outlineOffset: '-1px' } });
+const current = css({ bg: 'ws.action', color: 'ws.onAction', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'Highlight', color: 'HighlightText' } });
 // The cursor, when the arrow keys stop here: as solid as on a letter, but mostly in the gap around the cell, for the clue fills it to the edge.
 const cursor = css({
   zIndex: 1,
   outline: '3px solid token(colors.ws.action)',
   outlineOffset: '-0.5px',
   _after: { content: '""', position: 'absolute', inset: 0, borderRadius: 'inherit', border: '1.5px solid token(colors.ws.action)', pointerEvents: 'none' },
+  '@media (forced-colors: active)': { outlineColor: 'Highlight' },
 });
 
 // The whole clue for screen readers and touch exploration, as large as the part it names.

@@ -25,8 +25,8 @@ const tiles = css({ '--beside': '2px', '--under': '18px', display: 'flex', justi
 const manyTiles = css({ '&&': { gap: '1px', '--beside': '1px', '--tile-font': 'clamp(10px, 3.3vw, 15px)' } });
 const tile = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '1 1 0', minWidth: 0, maxWidth: '26px', height: '26px', padding: 0, border: 0, borderRadius: '6px', fontFamily: 'wsDisplay', fontSize: 'var(--tile-font, 15px)', fontWeight: 'semibold', cursor: 'pointer', '@media (min-width: 1024px) and (pointer: fine)': { maxWidth: '29px', height: '33px', borderRadius: '7px', fontSize: '17px', fontWeight: 'medium' }, _disabled: { cursor: 'default' } });
 // The same colours as the cells they stand for; exclusive, since two classes for one property race.
-const written = css({ bg: 'ws.surfaceSoft', color: 'ws.text' });
-const underCursor = css({ bg: 'ws.action', color: 'ws.onAction' });
+const written = css({ bg: 'ws.surfaceSoft', color: 'ws.text', '@media (forced-colors: active)': { outline: '1px solid CanvasText', outlineOffset: '-1px' } });
+const underCursor = css({ bg: 'ws.action', color: 'ws.onAction', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'Highlight', color: 'HighlightText' } });
 const confirmed = css({ bg: 'ws.cellSolved', color: 'ws.khaki', _dark: { color: 'ws.text' }, '&[data-current]': { outline: '2px solid token(colors.ws.action)', outlineOffset: '-2px' } });
 const found = css({ bg: 'var(--player-color)', color: 'ws.onSeat', '&[data-current]': { outline: '2px solid token(colors.ws.seatRing)', outlineOffset: '-2px' } });
 

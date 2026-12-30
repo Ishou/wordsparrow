@@ -16,11 +16,11 @@ const brand = css({ display: 'inline-flex', alignItems: 'center', minHeight: '44
 const game = css({ position: 'relative', flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '3px' });
 const heading = css({ margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'wsDisplay', fontSize: '18px', fontWeight: 'semibold', lineHeight: '22px' });
 const advance = css({ display: 'flex', alignItems: 'center', gap: '8px', minHeight: '16px', fontSize: '14px', lineHeight: '16px' });
-const track = css({ width: '52px', minWidth: 0, height: '6px', borderRadius: '3px', overflow: 'hidden', bg: 'rgba(255,255,255,0.7)', _dark: { bg: 'rgba(255,255,255,0.2)' } });
+const track = css({ width: '52px', minWidth: 0, height: '6px', borderRadius: '3px', overflow: 'hidden', bg: 'rgba(255,255,255,0.7)', _dark: { bg: 'rgba(255,255,255,0.2)' }, '@media (forced-colors: active)': { outline: '1px solid CanvasText' } });
 const crowd = css({ position: 'relative', flex: 1, minWidth: 0 });
 const clock = css({ flex: 'none', display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '15px', lineHeight: '18px', '& > [role=progressbar]': { width: '100%' }, '@media (max-width: 359px)': { fontSize: '13px' } });
 const unseen = css({ srOnly: true });
-const done = css({ display: 'block', height: '100%', borderRadius: '3px', bg: 'ws.action' });
+const done = css({ display: 'block', height: '100%', borderRadius: '3px', bg: 'ws.action', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'Highlight' } });
 // In place of the title: over the grid a message could hide the cell in hand, and in the flow it would resize the grid.
 const instead = css({ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', pointerEvents: 'none', '&:not(:empty) ~ *': { opacity: 0 } });
 

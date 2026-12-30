@@ -174,3 +174,13 @@ wording of §6 steps 2, 4 and 7. `useGridSpeech.ts` holds all of it.
 
 Checked in Chromium by reading what the live region receives, with no screen
 reader yet: §6's manual run is still to do.
+
+## Amendment (2026-12-30): the colours of the player's device
+
+With `forced-colors: active` (the contrast themes of Windows), backgrounds and
+shadows are gone, and the states of the grid with them. Under that query alone,
+in the system colours: a letter cell has a thin line, the current word a thick
+one in `Highlight`, the cell in hand and its clue are filled with `Highlight`,
+and the other clue cells are filled the other way round, `CanvasText`. A state
+added to a cell or a clue takes its line or its fill there too;
+`frontend/e2e/forced-colors.spec.ts` compares them.
