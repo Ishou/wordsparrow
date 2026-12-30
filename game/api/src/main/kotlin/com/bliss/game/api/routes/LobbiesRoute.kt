@@ -17,6 +17,7 @@ import com.bliss.game.api.dto.ServerToClientFrame
 import com.bliss.game.api.mapper.toResponseDto
 import com.bliss.game.application.auth.CookieVerifier
 import com.bliss.game.application.lobby.LobbyWriteCoordinator
+import com.bliss.game.application.ports.AccountDeletedException
 import com.bliss.game.application.ports.LobbyRepository
 import com.bliss.game.application.usecases.ClaimLobbyOwnershipUseCase
 import com.bliss.game.application.usecases.CreateLobbyUseCase
@@ -108,7 +109,11 @@ fun Route.lobbies(
                         null
                     } else {
                         val hostUnlimited = HOST_UNLIMITED_CAPABILITY in fresh.capabilities
-                        createLobby(ownerSessionId, fresh.displayName, fresh.userId, hostUnlimited).value
+                        try {
+                            createLobby(ownerSessionId, fresh.displayName, fresh.userId, hostUnlimited).value
+                        } catch (_: AccountDeletedException) {
+                            null
+                        }
                     }
                 }
                     ?: return@post call.respondProblem(

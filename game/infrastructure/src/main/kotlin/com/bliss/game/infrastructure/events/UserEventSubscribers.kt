@@ -5,6 +5,7 @@ import com.bliss.game.application.ports.Clock
 import com.bliss.game.application.ports.LobbyRepository
 import com.bliss.game.application.ports.LobbyRosterBroadcaster
 import com.bliss.game.application.ports.WebSocketRevocationBroadcaster
+import com.bliss.game.domain.LobbyId
 import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.UserId
 import io.nats.client.JetStream
@@ -24,6 +25,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.slf4j.LoggerFactory
 import java.time.Duration
+import java.time.Instant
 
 /** ADR-0049 durable JetStream push consumers for wordsparrow.user.{deleted,renamed}. Explicit-ack, maxDeliver=5; handler throws naks for redelivery. */
 class UserEventSubscribers(
@@ -57,10 +59,7 @@ class UserEventSubscribers(
             subscribe(SUBJECT_DELETED, DURABLE_DELETED) { msg ->
                 val event = json.decodeFromString(UserDeletedPayload.serializer(), String(msg.data, Charsets.UTF_8))
                 val userId = UserId(event.userId)
-                val touched =
-                    coordinator.withUserLock(userId) { conn ->
-                        lobbies.anonymizeUserSeats(conn, userId, REPLACEMENT_PSEUDONYM, clock.now())
-                    }
+                val touched = lobbies.deleteAccount(userId, coordinator, clock.now())
                 touched.forEach { rosterBroadcaster.notifyRosterChanged(it) }
                 // DB commits first under the advisory lock; WS close runs after for idempotent cleanup.
                 wsRevocation?.disconnectAllForUser(userId)
@@ -137,4 +136,14 @@ class UserEventSubscribers(
         /** Fixed replacement pseudonym for seats whose owner deleted their account (ADR-0049). */
         internal val REPLACEMENT_PSEUDONYM: Pseudonym = Pseudonym.of("Joueur supprimé")
     }
+}
+
+/** Refused first, so that no seat is given to the account while the ones it has are given up; returns the lobbies changed. */
+internal suspend fun LobbyRepository.deleteAccount(
+    userId: UserId,
+    coordinator: LobbyWriteCoordinator,
+    now: Instant,
+): Set<LobbyId> {
+    refuseAccount(userId, now)
+    return coordinator.withUserLock(userId) { anonymizeUserSeats(it, userId, UserEventSubscribers.REPLACEMENT_PSEUDONYM, now) }
 }

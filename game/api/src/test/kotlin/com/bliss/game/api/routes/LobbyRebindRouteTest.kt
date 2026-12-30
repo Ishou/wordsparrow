@@ -9,6 +9,8 @@ import com.bliss.game.api.dto.ProblemDetails
 import com.bliss.game.api.testRaces
 import com.bliss.game.application.auth.CookieVerifier
 import com.bliss.game.application.auth.WhoAmI
+import com.bliss.game.application.ports.Clock
+import com.bliss.game.application.usecases.CreateLobbyUseCase
 import com.bliss.game.application.usecases.SessionSecrets
 import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.SessionId
@@ -34,6 +36,7 @@ import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Test
+import java.time.Instant
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation as ServerContentNegotiation
 
 class LobbyRebindRouteTest {
@@ -132,6 +135,29 @@ class LobbyRebindRouteTest {
                 }
 
             assertThat(response.status).isEqualTo(HttpStatusCode.NoContent)
+        }
+
+    @Test
+    fun `rebind for a deleted account returns 401 and leaves the guest seat`() =
+        testApplication {
+            val repo = InMemoryLobbyRepository()
+            val clock =
+                object : Clock {
+                    override fun now(): Instant = Instant.parse("2026-05-18T12:00:00Z")
+                }
+            val lobby = CreateLobbyUseCase(repo, clock)(SessionId(anonSessionId), Pseudonym("Marmotte")).value
+            repo.refuseAccount(whoAmI.userId, clock.now())
+            setupApp(AlwaysValidVerifier(whoAmI), repo)
+
+            val response =
+                client.post("/v1/lobbies/players/rebind") {
+                    header(HttpHeaders.Cookie, "${CookieNames.SESSION}=valid-token")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"anonSessionId":"$anonSessionId"}""")
+                }
+
+            assertThat(response.status).isEqualTo(HttpStatusCode.Unauthorized)
+            assertThat(repo.findById(lobby.id)).isEqualTo(lobby)
         }
 
     @Test

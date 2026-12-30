@@ -4,6 +4,7 @@ import com.bliss.game.api.LobbyRooms
 import com.bliss.game.api.auth.CookieNames
 import com.bliss.game.application.auth.CookieVerifier
 import com.bliss.game.application.lobby.LobbyWriteCoordinator
+import com.bliss.game.application.ports.AccountDeletedException
 import com.bliss.game.application.ports.LobbyRepository
 import com.bliss.game.application.usecases.SessionSecrets
 import com.bliss.game.domain.Pseudonym
@@ -43,18 +44,22 @@ fun Route.lobbyRebind(
         val anonSessionId = SessionId(req.anonSessionId)
         if (!secrets.accepts(anonSessionId, call.sessionSecret())) return@post call.respondSessionSecretMismatch()
         val touched =
-            coordinator.withUserLock(cached.userId) { conn ->
-                val fresh = verifier.verifyFresh(rawCookie)
-                if (fresh == null || fresh.userId != cached.userId) {
-                    null
-                } else {
-                    lobbies.rebindAnonSeats(
-                        conn = conn,
-                        anonSessionId = anonSessionId,
-                        userId = fresh.userId,
-                        newPseudonym = fresh.displayName,
-                    )
+            try {
+                coordinator.withUserLock(cached.userId) { conn ->
+                    val fresh = verifier.verifyFresh(rawCookie)
+                    if (fresh == null || fresh.userId != cached.userId) {
+                        null
+                    } else {
+                        lobbies.rebindAnonSeats(
+                            conn = conn,
+                            anonSessionId = anonSessionId,
+                            userId = fresh.userId,
+                            newPseudonym = fresh.displayName,
+                        )
+                    }
                 }
+            } catch (_: AccountDeletedException) {
+                null
             }
         if (touched == null) {
             return@post call.respond(HttpStatusCode.Unauthorized)
