@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import type { LobbyClient } from '@/application/game';
 import { onDismissEntry } from '@/ui/lib/useBackDismiss';
@@ -41,6 +41,8 @@ export function useCreateOrResume({
   const [startingNew, setStartingNew] = useState(false);
 
   const attempt = useRef(0);
+  // An answer that comes once the player has gone elsewhere must not bring them back.
+  useEffect(() => () => { attempt.current += 1; }, []);
 
   const goToLobby = useCallback(
     (lobbyId: LobbyId) => navigate({ to: '/lobby/$lobbyId', params: { lobbyId }, replace: onDismissEntry() }),
@@ -50,6 +52,7 @@ export function useCreateOrResume({
   const abandon = useCallback(() => {
     attempt.current += 1;
     setPending(false);
+    setStartingNew(false);
   }, []);
 
   const createOrResume = useCallback(() => {
@@ -87,12 +90,14 @@ export function useCreateOrResume({
     const old = ownedGame;
     if (!old || startingNew) return;
     setStartingNew(true);
+    const mine = (attempt.current += 1);
     const { sessionId, pseudonym } = getSession();
     // ADR-0098 §6 amendment: synchronous REST relinquish frees quota BEFORE create, so create can't race the WS frame and hand back the same IN_PROGRESS game.
     lobbyClient
       .relinquishOwnership(old.id)
-      .then(() => lobbyClient.createLobby({ ownerSessionId: sessionId, ownerPseudonym: pseudonym }))
+      .then(() => (attempt.current === mine ? lobbyClient.createLobby({ ownerSessionId: sessionId, ownerPseudonym: pseudonym }) : null))
       .then(async (created) => {
+        if (!created || attempt.current !== mine) return;
         // Re-check: if create still resolved to an owned IN_PROGRESS game, keep the modal open rather than navigate into a grid.
         if (created.state === 'IN_PROGRESS') setOwnedGame(created);
         else {
@@ -102,6 +107,7 @@ export function useCreateOrResume({
         setStartingNew(false);
       })
       .catch((cause: unknown) => {
+        if (attempt.current !== mine) return;
         setStartingNew(false);
         onError?.(cause);
       });

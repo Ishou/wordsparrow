@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import {
   RouterProvider,
@@ -98,11 +99,12 @@ function renderHarness(opts: {
     loader: opts.loadLobbyPage,
     component: () => <div>salon stub</div>,
   });
+  const elsewhere = createRoute({ getParentRoute: () => rootRoute, path: '/aide', component: () => <div>ailleurs</div> });
   const router = createRouter({
-    routeTree: rootRoute.addChildren([homeRoute, lobbyRoute]),
+    routeTree: rootRoute.addChildren([homeRoute, lobbyRoute, elsewhere]),
     history: createMemoryHistory({ initialEntries: ['/'] }),
   });
-  return { lobbyClient, router, ...render(<RouterProvider router={router} />) };
+  return { lobbyClient, router, ...render(<StrictMode><RouterProvider router={router} /></StrictMode>) };
 }
 
 const create = async () => {
@@ -166,6 +168,44 @@ describe('OwnedGameModal / useCreateOrResume (ADR-0098 §6)', () => {
     expect(relinquishOwnership.mock.invocationCallOrder[0]).toBeLessThan(
       createLobby.mock.invocationCallOrder[1],
     );
+  });
+
+  const later = <T,>() => { let answer: (value: T) => void = () => {}; return { asked: new Promise<T>((resolve) => { answer = resolve; }), answer: (value: T) => act(async () => answer(value)) }; };
+  const leave = async (router: ReturnType<typeof renderHarness>['router']) => {
+    await act(() => router.navigate({ to: '/aide' }));
+    expect(await screen.findByText('ailleurs')).toBeInTheDocument();
+  };
+
+  it('leaves a player where they went while the game was being created', async () => {
+    const slow = later<Lobby & { readonly id: LobbyId }>();
+    const { router } = renderHarness({ createLobby: vi.fn(() => slow.asked) });
+    await create();
+    await leave(router);
+    await slow.answer(freshLobby);
+    expect(router.state.location.pathname).toBe('/aide');
+  });
+
+  it('leaves them there while another game was being started, before or after the old one is given up', async () => {
+    const slow = later<Lobby & { readonly id: LobbyId }>();
+    const createLobby = vi.fn().mockResolvedValueOnce(ownedGame([self])).mockReturnValueOnce(slow.asked);
+    const first = renderHarness({ createLobby });
+    await create();
+    fireEvent.click(await screen.findByRole('button', { name: /Quitter celle-ci et en créer une autre/ }));
+    await waitFor(() => expect(createLobby).toHaveBeenCalledTimes(2));
+    await leave(first.router);
+    await slow.answer(freshLobby);
+    expect(first.router.state.location.pathname).toBe('/aide');
+    first.unmount();
+
+    const givenUp = later<Lobby & { readonly id: LobbyId }>();
+    const createAgain = vi.fn().mockResolvedValue(ownedGame([self]));
+    const second = renderHarness({ createLobby: createAgain, relinquishOwnership: vi.fn(() => givenUp.asked) });
+    await create();
+    fireEvent.click(await screen.findByRole('button', { name: /Quitter celle-ci et en créer une autre/ }));
+    await leave(second.router);
+    await givenUp.answer(ownedGame([self]));
+    expect(createAgain).toHaveBeenCalledTimes(1);
+    expect(second.router.state.location.pathname).toBe('/aide');
   });
 
   it('stays busy until the page of the new game is there: a second press or Escape does nothing', async () => {
