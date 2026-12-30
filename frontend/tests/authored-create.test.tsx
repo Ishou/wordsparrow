@@ -27,6 +27,20 @@ const checkSession = async () => {
 beforeEach(() => drafts.save(ME, { entries: words, open: OPEN }));
 afterEach(() => vi.restoreAllMocks());
 
+describe('until the session is known', () => {
+  it('already has its title, and the place of its two cards', async () => {
+    await open('/creer', {}, () => new Promise(() => {}), 'Camille');
+    expect(await page('Compose ta grille')).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Chargement…' })).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('shows the offer at once to a guest this browser remembers', async () => {
+    await writer({}, () => new Promise(() => {}));
+    expect(await screen.findByRole('link', { name: /Voir l’abonnement/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'J’ai déjà un compte' })).toBeInTheDocument();
+  });
+});
+
 describe('making a grid from one’s own words', () => {
   it('goes to the grid at once, and empties the draft', async () => {
     const load = vi.fn();

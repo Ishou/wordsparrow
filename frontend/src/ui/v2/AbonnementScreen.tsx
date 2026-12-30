@@ -4,7 +4,7 @@ import { Check } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import { NOOP_ANALYTICS, trackCheckoutStarted, trackOfferViewed } from '@/application/analytics';
 import { BillingError, type BillingCadence, type BillingClient } from '@/application/billing';
-import { useOptionalAuth, type AuthState } from '@/ui/components/auth';
+import { isGuestAsFarAsKnown, useOptionalAuth } from '@/ui/components/auth';
 import { useSubscriber } from '@/ui/components/billing';
 import { t, type MessageKey } from '@/ui/i18n';
 import { Bird } from '@/ui/page/Bird';
@@ -56,9 +56,6 @@ const stack = css({ display: 'flex', flexDirection: 'column', gap: '22px' });
 function Features({ keys }: { readonly keys: ReadonlyArray<MessageKey> }) {
   return <ul className={features}>{keys.map((key) => <li key={key}><span className={tick}><Check size={15} weight="bold" aria-hidden="true" /></span>{t(key)}</li>)}</ul>;
 }
-
-// A browser that last saw a guest shows them the offer at once, without waiting for the server.
-const isGuestAsFarAsKnown = (state?: AuthState) => state?.status === 'loading' && state.lastName === null;
 
 export function AbonnementOffer({ client }: { readonly client: BillingClient }) {
   const [cadence, setCadence] = useState<Cadence>('mensuel');

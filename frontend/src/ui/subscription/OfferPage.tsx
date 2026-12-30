@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { LockSimple } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import type { AuthClient } from '@/application/auth';
-import { useOptionalAuth } from '@/ui/components/auth';
+import { isGuestAsFarAsKnown, useOptionalAuth } from '@/ui/components/auth';
 import { focusable } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
 import { button, errorText, onSky, primary } from '@/ui/page/pageStyles';
@@ -29,7 +29,7 @@ export interface OfferPageProps {
 /** What a page shows to those it is not open to yet: what it brings, and the way in. */
 export function OfferPage({ title, text, picture, signIn, authClient, actions, children }: OfferPageProps) {
   const auth = useOptionalAuth();
-  const guest = auth?.state.status === 'anon';
+  const guest = auth?.state.status === 'anon' || isGuestAsFarAsKnown(auth?.state);
   // Someone known here whose session could not be checked may well have the subscription: they are not sold it again.
   const unsure = auth?.state.status === 'anon' && Boolean(auth.state.lastName);
   const [signingIn, setSigningIn] = useState(false);
