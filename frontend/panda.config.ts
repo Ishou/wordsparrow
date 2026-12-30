@@ -60,6 +60,8 @@ export default defineConfig({
       lying: '@media (pointer: coarse) and (orientation: landscape) and (min-width: 560px) and (max-height: 449.98px)',
       // Less motion: what the player chose (data-motion, set pre-paint from wordsparrow.reducedMotion), otherwise what the device asks for.
       motionReduce: { '@media (prefers-reduced-motion: reduce)': { ':root:not([data-motion=full]) &': '@slot' }, '[data-motion=reduced] &': '@slot' },
+      // Stronger contrast: what the player chose (data-contrast, set pre-paint from wordsparrow.strongContrast), otherwise what the device asks for.
+      strongContrast: { '@media (prefers-contrast: more)': { ':root:not([data-contrast=normal]) &': '@slot' }, '[data-contrast=strong] &': '@slot' },
     },
   },
   theme: {
@@ -228,43 +230,43 @@ export default defineConfig({
           // Text on jadeInk-filled pills — the fill flips near-white in dark, so its ink flips too.
           onJadeInk: { value: { base: '#FFFFFF', _dark: '#1F3550' } },
           sable: { value: { base: '#E8E2C6', _dark: '#35426A' } },
-          khaki: { value: { base: '#4C4824', _dark: '#C9D2E6' } },
+          khaki: { value: { base: '#4C4824', _dark: '#C9D2E6', _strongContrast: { base: '#214B40', _dark: '#FBF6E9' } } },
           // Solved letter-cell fill — muted success-green, softer than chrome jade so a solved grid stays discreet; AA with ws.khaki both themes.
           cellSolved: { value: { base: '#D9E6CC', _dark: '#33584F' } },
-          leaf: { value: { base: '#35705A', _dark: '#A9E0C4' } },
+          leaf: { value: { base: '#35705A', _dark: '#A9E0C4', _strongContrast: { base: '#214B40', _dark: '#A9E0C4' } } },
           // Letter tiles of the grid: face, then the thin edge under each kind.
-          cell: { value: { base: '#FFFDF8', _dark: '#3E4F7A' } },
-          cellEdge: { value: { base: '#DDD5BF', _dark: '#26345A' } },
+          cell: { value: { base: '#FFFDF8', _dark: '#3E4F7A', _strongContrast: { base: '#FFFDF8', _dark: '#1B2542' } } },
+          cellEdge: { value: { base: '#DDD5BF', _dark: '#26345A', _strongContrast: { base: '#214B40', _dark: '#E6EBF7' } } },
           // A letter « Vérifier » found wrong, until it is written again: face, edge, letter and cross.
           cellWrong: { value: { base: '#FBE4DB', _dark: '#5A2B2B' } },
-          cellWrongEdge: { value: { base: '#E9BFAF', _dark: '#3F1D1F' } },
-          cellWrongInk: { value: { base: '#A8391F', _dark: '#FFB09B' } },
-          cellSolvedEdge: { value: { base: '#BCD0AA', _dark: '#21403A' } },
+          cellWrongEdge: { value: { base: '#E9BFAF', _dark: '#3F1D1F', _strongContrast: { base: '#8A2A14', _dark: '#FFC9BA' } } },
+          cellWrongInk: { value: { base: '#A8391F', _dark: '#FFB09B', _strongContrast: { base: '#8A2A14', _dark: '#FFC9BA' } } },
+          cellSolvedEdge: { value: { base: '#BCD0AA', _dark: '#21403A', _strongContrast: { base: '#214B40', _dark: '#E6EBF7' } } },
           // Arrow into the first cell of an answer: over 3:1 on every tile, and on the eight seats.
-          arrow: { value: { base: '#7A5400', _dark: '#F2CF6E' } },
+          arrow: { value: { base: '#7A5400', _dark: '#F2CF6E', _strongContrast: { base: '#5A3C00', _dark: '#F2CF6E' } } },
           arrowOnSeat: { value: '#7A5400' },
           or: { value: { base: '#D8C77A', _dark: '#F2CF6E' } },
           sakura: { value: { base: '#D45D83', _dark: '#EFA3BA' } },
-          sakuraDark: { value: { base: '#BE4970', _dark: '#EFA3BA' } },
+          sakuraDark: { value: { base: '#BE4970', _dark: '#EFA3BA', _strongContrast: { base: '#7A2444', _dark: '#FFD0DE' } } },
           sakuraRose: { value: { base: '#E586A4', _dark: '#EFA3BA' } },
           // Active-nav text — the light pink clears AA on the night bar frost.
           navAccent: { value: { base: '#D45D83', _dark: '#EFA3BA' } },
           sakuraBlush: { value: { base: '#F7DEE7', _dark: '#55395A' } },
           // Deep sage clue-cell surface; cream clueText clears AA in both themes (~5.3:1).
-          clueSurface: { value: { base: '#4F6E5C', _dark: '#4F6E5C' } },
+          clueSurface: { value: { base: '#4F6E5C', _dark: '#4F6E5C', _strongContrast: { base: '#24402F', _dark: '#16261E' } } },
           // Solved-clue surface; pairs with jadeInk text — dark deepens so the flipped ink stays AA.
-          clueSurfaceDone: { value: { base: '#9FBCA8', _dark: '#3C5A4B' } },
+          clueSurfaceDone: { value: { base: '#9FBCA8', _dark: '#3C5A4B', _strongContrast: { base: '#D5E8DB', _dark: '#3C5A4B' } } },
           // The clue of a word its author chose, waiting then found: the same pairs in violet, AA as well.
-          authorClue: { value: { base: '#5E4B86', _dark: '#73589F' } },
-          authorClueDone: { value: { base: '#C9BCE3', _dark: '#453663' } },
+          authorClue: { value: { base: '#5E4B86', _dark: '#73589F', _strongContrast: { base: '#3A2470', _dark: '#3A2470' } } },
+          authorClueDone: { value: { base: '#C9BCE3', _dark: '#453663', _strongContrast: { base: '#DDD3F0', _dark: '#453663' } } },
           authorInk: { value: { base: '#3D2E63', _dark: '#FBF6E9' } },
-          clueText: { value: { base: '#FBF6E9', _dark: '#FBF6E9' } },
+          clueText: { value: { base: '#FBF6E9', _dark: '#FBF6E9', _strongContrast: { base: '#FFFFFF', _dark: '#FFFFFF' } } },
           // Uppercase group-label (eyebrow) — a text color, so it lightens on dark.
           eyebrow: { value: { base: '#543C00', _dark: '#C9D2E6' } },
           // Body copy on content/legal cards — ~7.4:1 on white (light) / ~8:1 on the night card (dark).
-          contentInk: { value: { base: '#42594F', _dark: '#C9D2E6' } },
+          contentInk: { value: { base: '#42594F', _dark: '#C9D2E6', _strongContrast: { base: '#214B40', _dark: '#FBF6E9' } } },
           // 1px separators on cards.
-          hairline: { value: { base: '#EEF3EC', _dark: '#3D4A70' } },
+          hairline: { value: { base: '#EEF3EC', _dark: '#3D4A70', _strongContrast: { base: '#5F8A78', _dark: '#A9B4D0' } } },
           // Hover shade for sable buttons.
           sableHover: { value: { base: '#DED7BC', _dark: '#3F4D78' } },
           // Blush bg for the inline hint-error pill (pairs with sakuraDark/sakuraRose text).
@@ -296,18 +298,18 @@ export default defineConfig({
           surface: { value: { base: '#FFFFFF', _dark: '#2A3556' } },
           surfaceSoft: { value: { base: '#F8F3E6', _dark: '#35426A' } },
           text: { value: { base: '#214B40', _dark: '#FBF6E9' } },
-          textMuted: { value: { base: '#4C4824', _dark: '#C9D2E6' } },
-          line: { value: { base: '#DDF0E5', _dark: '#3D4A70' } },
-          action: { value: { base: '#BE4970', _dark: '#EFA3BA' } },
-          onAction: { value: { base: '#FFFFFF', _dark: '#3A1226' } },
-          actionSoft: { value: { base: '#F9DCE5', _dark: '#6A4568' } },
-          check: { value: { base: '#35705A', _dark: '#7FC2A3' } },
+          textMuted: { value: { base: '#4C4824', _dark: '#C9D2E6', _strongContrast: { base: '#214B40', _dark: '#FBF6E9' } } },
+          line: { value: { base: '#DDF0E5', _dark: '#3D4A70', _strongContrast: { base: '#5F8A78', _dark: '#A9B4D0' } } },
+          action: { value: { base: '#BE4970', _dark: '#EFA3BA', _strongContrast: { base: '#7A2444', _dark: '#FFD0DE' } } },
+          onAction: { value: { base: '#FFFFFF', _dark: '#3A1226', _strongContrast: { base: '#FFFFFF', _dark: '#2A0C1B' } } },
+          actionSoft: { value: { base: '#F9DCE5', _dark: '#6A4568', _strongContrast: { base: '#F9DCE5', _dark: '#4A2C49' } } },
+          check: { value: { base: '#35705A', _dark: '#7FC2A3', _strongContrast: { base: '#214B40', _dark: '#7FC2A3' } } },
           onCheck: { value: { base: '#FFFFFF', _dark: '#10291F' } },
           marker: { value: { base: '#F2CF6E', _dark: '#F2CF6E' } },
           onMarker: { value: { base: '#3A2F08', _dark: '#3A2F08' } },
           markerSoft: { value: { base: '#FAEBBE', _dark: '#FAEBBE' } },
           onMarkerSoft: { value: { base: '#4A3D0C', _dark: '#4A3D0C' } },
-          danger: { value: { base: '#A8391F', _dark: '#FFB09B' } },
+          danger: { value: { base: '#A8391F', _dark: '#FFB09B', _strongContrast: { base: '#8A2A14', _dark: '#FFC9BA' } } },
           dangerSoft: { value: { base: '#FBE4DB', _dark: '#5A2B2B' } },
           focus: { value: { base: '#1F3550', _dark: '#F2CF6E' } },
           // One colour per mode, white icon on top, the same day and night.
@@ -324,7 +326,7 @@ export default defineConfig({
           seat7: { value: '#CDBB93' },
           onSeat: { value: '#214B40' },
           // Deeper than the action rose, which stays under 3:1 on six of the eight seats.
-          seatRing: { value: '#A83A60' },
+          seatRing: { value: { base: '#A83A60', _strongContrast: '#7A2444' } },
           // Sky and page background, by ambience; the afternoon is the base.
           skyTop: { value: { base: '#8CC1E8', _matin: '#FBE3C4', _soir: '#E79C6E', _dark: '#1F3550' } },
           skyMid: { value: { base: '#B4D9EF', _matin: '#FCEFD8', _soir: '#D98A8E', _dark: '#252E49' } },

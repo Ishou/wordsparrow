@@ -40,7 +40,7 @@ describe('Cell', () => {
     const rest = new Set(cell.classList);
     rerender(<Cell state="solved" letter="A" selected inHand tinted={tinted} />);
     expect(cell).toHaveAttribute('data-in-hand', 'true');
-    const changed = [...cell.classList].filter((c) => !rest.has(c) && !c.includes('forced-colors'));
+    const changed = [...cell.classList].filter((c) => !rest.has(c) && !/forced-colors|strongContrast/.test(c));
     expect(changed).toHaveLength(1);
     expect(changed[0]).toContain('4px');
   });

@@ -527,6 +527,28 @@ help, and the legal texts. On a 390 px phone the settings start at 264 px, not 4
 
 What it costs: a guest finds the subscription lower on a phone, at 882 px, not 288.
 
+### 17. How the site is drawn, by choice (30 December 2026)
+
+Two settings, « Contraste renforcé » and « Grands caractères », can be combined.
+Neither is a theme: they add to the ambience of §4 and to the roles of §3, day and
+night. They stand in the settings and in the menu of a grid, are kept on the device
+(`wordsparrow.strongContrast`, `wordsparrow.largeText`) and set on `<html>` before the
+first paint, so that nothing changes size or colour under the eyes of the player.
+A setting is shown only once it works on every kind of grid.
+
+**« Contraste renforcé »** follows `prefers-contrast: more` until the player chooses:
+
+- each cell, clue and key has a line all around, over 7:1 on a cell, in place of the
+  shade at its foot; the word in hand has a ring of 4 px, a found letter in hand 7 px;
+- the clues to find are darker, the ones found paler, the clues of an author
+  included; text in the grid is over 7:1;
+- the rose, the secondary text and the separators are darker by day and paler at
+  night, in the tokens, so that every page follows;
+- the colours of the seats stay: they say who a player is.
+
+Styles use `_strongContrast`, code `useDisplay`; neither asks for the media query itself.
+The colours of the device (`forced-colors`) still win over it.
+
 ## Alternatives
 
 - **A dark or light choice only.** Rejected: it keeps the look flat and asks

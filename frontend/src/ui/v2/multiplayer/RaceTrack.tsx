@@ -11,7 +11,7 @@ const slides = { position: 'absolute', transition: 'transform token(durations.ec
 const track = css({ position: 'relative', height: '50px', marginBlock: '-3px', color: 'ws.skyText', fontFamily: 'wsUi' });
 const beforeFlag = css({ marginRight: '22px' });
 const flag = css({ position: 'absolute', top: '16px', right: '-22px' });
-const way = css({ position: 'absolute', top: '23px', insetInline: 0, height: '4px', borderRadius: '2px', overflow: 'hidden', bg: 'rgba(255,255,255,0.75)', _dark: { bg: 'rgba(255,255,255,0.28)' } });
+const way = css({ position: 'absolute', top: '23px', insetInline: 0, height: '4px', borderRadius: '2px', overflow: 'hidden', _strongContrast: { outline: '1.5px solid token(colors.ws.cellEdge)' }, bg: 'rgba(255,255,255,0.75)', _dark: { bg: 'rgba(255,255,255,0.28)' } });
 const done = css({ ...slides, insetBlock: 0, left: 0, right: '22px', _before: { content: '""', position: 'absolute', insetBlock: 0, right: 'calc(100% - 11px)', width: '100%', bg: 'ws.skyAccent' } });
 const runner = css({ ...slides, top: '-1px', left: 0, right: '22px', pointerEvents: 'none' });
 // Fades out where it stands.
