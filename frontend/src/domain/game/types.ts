@@ -220,4 +220,6 @@ export interface Lobby {
   readonly code?: string | null;
   // ADR-0098: true when the lobby has no owner (relinquished or RGPD-vacated) — any present player may claim it. Absent ⇒ owned.
   readonly ownerless?: boolean;
+  /** The account that has just taken the game over; without it, the seat of the owner's session tells. */
+  readonly ownerUserId?: PlayerId;
 }

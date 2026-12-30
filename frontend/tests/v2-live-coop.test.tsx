@@ -527,37 +527,28 @@ describe('v2 CoopPresenceLayer', () => {
   });
 });
 
-const ownershipChanged = (newOwnerUserId: string | null): GameEvent =>
-  ({
-    type: 'ownershipChanged',
-    lobbyId: '7gQ2xK9p',
-    newOwnerSessionId: newOwnerUserId === null ? null : selfId,
-    newOwnerUserId,
-  }) as GameEvent;
-
 describe('v2 LiveCoopScreen — claim ownership (ADR-0098 §6)', () => {
-  it('hides the claim button until an ownershipChanged frame reports the game is ownerless', () => {
-    const { cellStream } = renderScreen({ onClaim: vi.fn().mockResolvedValue(undefined) });
+  it('hides the claim button until the game is ownerless', () => {
+    const { rerenderScreen } = renderScreen({ onClaim: vi.fn().mockResolvedValue(undefined) });
     expect(screen.queryByRole('button', { name: 'Reprendre la partie' })).toBeNull();
-    cellStream.dispatch(ownershipChanged(null));
+    rerenderScreen({ ownerless: true });
     expect(screen.getByRole('button', { name: 'Reprendre la partie' })).toBeTruthy();
   });
 
   it('calls onClaim when the claim button is pressed, then hides it once ownership is re-established', async () => {
     const onClaim = vi.fn().mockResolvedValue(undefined);
-    const { cellStream } = renderScreen({ onClaim });
-    cellStream.dispatch(ownershipChanged(null));
+    const { rerenderScreen } = renderScreen({ onClaim });
+    rerenderScreen({ ownerless: true });
     fireEvent.click(screen.getByRole('button', { name: 'Reprendre la partie' }));
     expect(onClaim).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(screen.queryByRole('button', { name: /Reprise/ })).toBeNull());
     // The server broadcasts the new owner; the affordance disappears.
-    cellStream.dispatch(ownershipChanged('0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b'));
+    rerenderScreen({ ownerless: false });
     expect(screen.queryByRole('button', { name: 'Reprendre la partie' })).toBeNull();
   });
 
   it('never offers the claim affordance when no onClaim seam is wired', () => {
-    const { cellStream } = renderScreen();
-    cellStream.dispatch(ownershipChanged(null));
+    renderScreen({ ownerless: true });
     expect(screen.queryByRole('button', { name: 'Reprendre la partie' })).toBeNull();
   });
 
@@ -571,20 +562,8 @@ describe('v2 LiveCoopScreen — claim ownership (ADR-0098 §6)', () => {
     expect(screen.queryByRole('button', { name: 'Reprendre la partie' })).toBeNull();
   });
 
-  it('lets a live ownershipChanged frame override the snapshot flag', () => {
-    // Snapshot says owned, then a relinquish broadcast flips it ownerless.
-    const { cellStream } = renderScreen({ ownerless: false, onClaim: vi.fn().mockResolvedValue(undefined) });
-    expect(screen.queryByRole('button', { name: 'Reprendre la partie' })).toBeNull();
-    cellStream.dispatch(ownershipChanged(null));
-    expect(screen.getByRole('button', { name: 'Reprendre la partie' })).toBeTruthy();
-    // A subsequent claim broadcast (new owner) hides it again.
-    cellStream.dispatch(ownershipChanged('0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b'));
-    expect(screen.queryByRole('button', { name: 'Reprendre la partie' })).toBeNull();
-  });
-
   it('the ownerless claim banner is axe-clean (ADR-0050)', async () => {
-    const { cellStream, container } = renderScreen({ onClaim: vi.fn().mockResolvedValue(undefined) });
-    cellStream.dispatch(ownershipChanged(null));
+    const { container } = renderScreen({ ownerless: true, onClaim: vi.fn().mockResolvedValue(undefined) });
     await expectAxeClean(container);
   });
 });

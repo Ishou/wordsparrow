@@ -67,7 +67,7 @@ for (const [screen, use] of [['computer', {}], ['phone', PHONE]] as const) {
     test('a shared game without a host can be taken over with the keyboard', async ({ page }) => {
       await hearSocket(page);
       await startMultiplayerGame(page);
-      await page.evaluate(() => (window as unknown as { __socket__: WebSocket }).__socket__.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ type: 'ownershipChanged', newOwnerUserId: null, at: '2026-06-27T15:31:00Z' }) })));
+      await page.evaluate(() => (window as unknown as { __socket__: WebSocket }).__socket__.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ type: 'ownershipChanged', newOwnerSessionId: null, newOwnerUserId: null }) })));
       const takeOver = page.getByRole('button', { name: 'Reprendre la partie' });
       await expect(takeOver).toBeVisible();
       await settled(page);

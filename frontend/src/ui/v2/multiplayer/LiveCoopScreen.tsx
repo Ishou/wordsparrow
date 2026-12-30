@@ -82,7 +82,7 @@ export interface LiveCoopScreenProps {
   readonly onLeave: () => void;
   /** Absent once the game is full. */
   readonly onInvite?: () => void;
-  // ADR-0098 §6: snapshot-authoritative ownerless flag (drives the claim banner on reload/re-entry); live `ownershipChanged` is applied on top.
+  // ADR-0098 §6: nobody owns the game any more, so whoever plays may claim it.
   readonly ownerless?: boolean;
   // ADR-0098 §6: claim ownership of a now-ownerless game.
   readonly onClaim?: () => Promise<void>;
@@ -287,20 +287,11 @@ export function LiveCoopScreen({
     return unsubscribe;
   }, [subscribeToRemoteCellUpdates, applyRemoteCellUpdate, noteServerReject, puzzle.id, sessionId, say, wordWrong]);
 
-  // ADR-0098 §6: ownerless is snapshot-authoritative (works on reload/re-entry); a live `ownershipChanged` frame then overrides it (`undefined` = no live signal yet ⇒ fall back to the snapshot).
-  const [liveOwnerUserId, setLiveOwnerUserId] = useState<string | null | undefined>(undefined);
   const [claiming, setClaiming] = useState(false);
-  useEffect(() => {
-    const unsubscribe = subscribeToRemoteCellUpdates((event) => {
-      if (event.type === 'ownershipChanged') setLiveOwnerUserId(event.newOwnerUserId);
-    });
-    return unsubscribe;
-  }, [subscribeToRemoteCellUpdates]);
-  const isOwnerless = liveOwnerUserId !== undefined ? liveOwnerUserId === null : ownerless;
   const handleClaim = useCallback(() => {
     if (!onClaim || claiming) return;
     setClaiming(true);
-    // ADR-0098 §6: success broadcasts `ownershipChanged`, flipping `isOwnerless` false and hiding this button.
+    // ADR-0098 §6: success broadcasts `ownershipChanged`, flipping `ownerless` false and hiding this button.
     onClaim().finally(() => setClaiming(false));
   }, [onClaim, claiming]);
 
@@ -334,8 +325,8 @@ export function LiveCoopScreen({
 
   // ADR-0098 §6 / ADR-0050: the claim banner is a visual overlay, so announce the ownerless transition for screen readers.
   useEffect(() => {
-    if (isOwnerless) announcer.say(t('v2.multiplayer.coop.ownerless'));
-  }, [isOwnerless, announcer]);
+    if (ownerless) announcer.say(t('v2.multiplayer.coop.ownerless'));
+  }, [ownerless, announcer]);
 
   const orderedClues = useMemo(() => orderClues(puzzle), [puzzle]);
   const { clue: displayClue, stepClue } = useClueOnShow(nav, orderedClues, { entryAt, validatedPositions, resumeAt, lettersFollow: inRace });
@@ -382,7 +373,7 @@ export function LiveCoopScreen({
       keys={isCompleted ? undefined : { onLetter: nav.enterLetter, onBackspace: () => nav.eraseLetter() }}
       over={<>
         {questions}
-        {onClaim && isOwnerless ? (
+        {onClaim && ownerless ? (
           <div className={claimBanner}>
             <span className={claimPill}>
               {t('v2.multiplayer.coop.ownerless')}
@@ -405,7 +396,7 @@ export function LiveCoopScreen({
           entryAt={entryAt}
           className={viewportFill}
           // Room to bring the first row out from under the claim banner.
-          padTop={!isDesktop && onClaim && isOwnerless ? 50 : 6}
+          padTop={!isDesktop && onClaim && ownerless ? 50 : 6}
           padBottom={isDesktop ? 6 : 8}
           padX={isDesktop ? 8 : 4}
           onViewChange={setView}
