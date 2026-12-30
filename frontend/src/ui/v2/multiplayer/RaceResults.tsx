@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { css, cx } from 'styled-system/css';
 import type { Puzzle } from '@/domain';
-import { isAway, isRaceOver, seatOf, type Instant, type Lobby, type LockedCell, type Player, type PlayerId, type Race, type RaceStanding } from '@/domain/game';
+import { isAway, isRaceOver, seatOf, type Instant, type Lobby, type LockedCell, type Player, type PlayerId, type Race, type RaceStanding, type SessionId } from '@/domain/game';
 import { useAnnouncer } from '@/ui/components/a11y/Announcer';
 import { posKey } from '@/ui/components/grid/playLayout';
 import { playTime } from '@/ui/home/homeText';
@@ -12,6 +12,7 @@ import { PlayerFace } from '@/ui/page/PlayerFace';
 import { ResultLayout, ResultLine } from '@/ui/page/ResultLayout';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { ClaimButton } from './ClaimButton';
+import { hostStarts } from './hostStarts';
 import { EndRaceSheet, GiveUpSheet, type RaceEnding } from './RaceQuestions';
 import { count, crowded, list, mainAction, name, noHost, others, row } from './resultStyles';
 
@@ -29,6 +30,7 @@ export interface RaceResultsProps {
   readonly startedAt: Instant;
   readonly players: ReadonlyArray<Player>;
   readonly currentPlayerId: PlayerId;
+  readonly ownerSessionId: SessionId;
   readonly isHost: boolean;
   /** Two players there, without whom no race starts. */
   readonly canStart: boolean;
@@ -64,7 +66,7 @@ const secondsTo = (end: number): number => Math.ceil((end - Date.now()) / 1000);
 const endOf = (nextStartAt: Instant, clockOffsetMs: number): number => Math.min(Date.parse(nextStartAt) + clockOffsetMs, Date.now() + NEXT_RACE_MS);
 
 /** The end of a race for this player, while others may still be playing (ADR-0133). */
-export function RaceResults({ state, race, startedAt, players, currentPlayerId, isHost, canStart, puzzle, entries, lockedPositions, clockOffsetMs = 0, onFinish, onGiveUp, onRematch, onReturnToSalon, onClaim, onHome }: RaceResultsProps) {
+export function RaceResults({ state, race, startedAt, players, currentPlayerId, ownerSessionId, isHost, canStart, puzzle, entries, lockedPositions, clockOffsetMs = 0, onFinish, onGiveUp, onRematch, onReturnToSalon, onClaim, onHome }: RaceResultsProps) {
   const { standings, nextStartAt } = race;
   const title = useRef<HTMLHeadingElement>(null);
   // Back finds the page where it was left.
@@ -95,6 +97,8 @@ export function RaceResults({ state, race, startedAt, players, currentPlayerId, 
   const claimable = onClaim !== undefined;
   // Without a host, nobody could start it either.
   const alone = over && playing === null && !canStart && !claimable;
+  // Two are there and nothing counts down: the host alone can start it.
+  const waits = alone ? t('v2.multiplayer.race.waitsForOne') : playing === null && nextStartAt === null && !isHost && !claimable ? hostStarts(players, ownerSessionId, true) : null;
   // Some buttons leave with the race: whoever was on one is brought back to the title.
   useEffect(() => { if (document.activeElement === document.body) title.current?.focus({ preventScroll: true }); }, [over, unfinished, claimable, canStart]);
 
@@ -114,10 +118,10 @@ export function RaceResults({ state, race, startedAt, players, currentPlayerId, 
 
   // One message at a time: a second one said at once would erase the first.
   const { say } = useAnnouncer();
-  const told = useRef<{ readonly place: number | null; readonly next: Instant | null; readonly heading: string; readonly gaveUp: boolean; readonly alone: boolean }>({ place: null, next: null, heading, gaveUp, alone: false });
+  const told = useRef<{ readonly place: number | null; readonly next: Instant | null; readonly heading: string; readonly gaveUp: boolean; readonly waits: string | null }>({ place: null, next: null, heading, gaveUp, waits: null });
   useEffect(() => {
-    const { place: toldPlace, next, heading: toldHeading, gaveUp: toldGaveUp, alone: toldAlone } = told.current;
-    told.current = { place: myPlace, next: nextStartAt, heading, gaveUp, alone };
+    const { place: toldPlace, next, heading: toldHeading, gaveUp: toldGaveUp, waits: toldWaits } = told.current;
+    told.current = { place: myPlace, next: nextStartAt, heading, gaveUp, waits };
     const left = nextStartAt === null || nextStartAt === next ? 0 : secondsTo(endOf(nextStartAt, clockOffsetMs));
     const news = [
       gaveUp && !toldGaveUp ? `${t('v2.multiplayer.race.youGaveUp')}.` : null,
@@ -126,10 +130,10 @@ export function RaceResults({ state, race, startedAt, players, currentPlayerId, 
       myPlace !== null && myPlace > 1 && myPlace !== toldPlace ? t('v2.multiplayer.race.youFinished', { place: myPlace }) : null,
       left > 0 ? t('v2.multiplayer.race.sr.nextIn', { count: left }) : null,
       nextStartAt === null && next !== null ? playing : null,
-      alone && !toldAlone ? t('v2.multiplayer.race.waitsForOne') : null,
+      waits !== toldWaits ? waits : null,
     ].filter((text) => text !== null);
     if (news.length > 0) say(news.join(' '));
-  }, [alone, clockOffsetMs, gaveUp, heading, myPlace, nextStartAt, over, playing, say]);
+  }, [clockOffsetMs, gaveUp, heading, myPlace, nextStartAt, over, playing, say, waits]);
 
   const ranked = [...standings].sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || (nobodyFinished ? 0 : Number(a.gaveUp ?? false) - Number(b.gaveUp ?? false)) || b.percent - a.percent || a.seat - b.seat);
   const late = players.filter((p) => !standings.some((s) => s.playerId === p.playerId));
@@ -145,7 +149,7 @@ export function RaceResults({ state, race, startedAt, players, currentPlayerId, 
             {mine ? null : <ResultLine>{t('v2.multiplayer.race.youStartNext')}</ResultLine>}
             {/* The line keeps its place when it has nothing to say, so the buttons do not move under a finger. */}
             {seconds === null
-              ? <ResultLine>{playing ?? (alone ? t('v2.multiplayer.race.waitsForOne') : '\u00a0')}</ResultLine>
+              ? <ResultLine>{playing ?? waits ?? '\u00a0'}</ResultLine>
               : <div role="timer"><ResultLine>{seconds > 0 ? t('v2.multiplayer.race.nextIn', { seconds }) : '\u00a0'}</ResultLine></div>}
           </>
         }

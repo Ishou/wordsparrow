@@ -37,7 +37,7 @@ const lower = [{ row: 1, column: 1, lockedBy: me }, { row: 1, column: 2, lockedB
 async function open(standings: readonly RaceStanding[], overrides: Partial<RaceResultsProps> = {}) {
   const props: RaceResultsProps = {
     state: standings.length === 0 || standings.some((s) => s.rank !== null) ? 'COMPLETED' : 'IN_PROGRESS',
-    race: { standings, nextStartAt: null }, startedAt, players: NAMES.slice(0, 3).map(playerNamed), currentPlayerId: me, isHost: false, canStart: true,
+    race: { standings, nextStartAt: null }, startedAt, players: NAMES.slice(0, 3).map(playerNamed), currentPlayerId: me, ownerSessionId: 'Mésange' as SessionId, isHost: false, canStart: true,
     puzzle, entries: [{ row: 0, column: 1, letter: 'O' }], lockedPositions: lower,
     onFinish: vi.fn(), onGiveUp: vi.fn(), onRematch: vi.fn(), onReturnToSalon: vi.fn(), onHome: vi.fn(), ...overrides,
   };
@@ -275,6 +275,25 @@ describe('RaceResults', () => {
     expect(screen.getByRole('heading', { level: 1 }).parentElement).not.toHaveTextContent('En attente');
   });
 
+  it('tells a guest that the host starts the next race once nothing counts down', async () => {
+    const over = [won, finisher(1, 2, 401)];
+    const soon = new Date(Date.now() + 10_000).toISOString();
+    const { set } = await open(over);
+    const line = () => heading().parentElement!.textContent.replace(heading().textContent, '');
+    expect(line()).toBe('Mésange va lancer la course');
+    expect(said()).toBe('Tu finis 2e. Mésange va lancer la course');
+    await set({ race: { standings: over, nextStartAt: soon } });
+    expect(line()).toBe('Prochaine course dans 10 s');
+    await set({ race: { standings: [...over, racer(2, 50)], nextStartAt: null } });
+    expect(line()).toBe('Cam finit sa grille');
+    await set({ canStart: false });
+    expect(line()).toBe('En attente d’un autre joueur');
+    await set({ isHost: true });
+    expect(line()).toBe('\u00a0');
+    await set({ onClaim: vi.fn() });
+    expect(line()).toBe('\u00a0');
+  });
+
   it('asks before giving up after the win, then says it', async () => {
     const { props, update } = await open([won, racer(1, 49)]);
     press('Abandonner la course');
@@ -283,7 +302,7 @@ describe('RaceResults', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Abandonner' }));
     expect(props.onGiveUp).toHaveBeenCalledOnce();
     await update({ standings: [won, quit(1, 49)], nextStartAt: null });
-    expect(said()).toBe('Tu as abandonné.');
+    expect(said()).toBe('Tu as abandonné. Mésange va lancer la course');
     await waitFor(() => expect(heading()).toHaveFocus());
     expect(buttons()).toEqual(['Retour à l’accueil']);
   });

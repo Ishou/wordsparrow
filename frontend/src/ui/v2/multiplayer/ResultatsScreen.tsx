@@ -12,6 +12,7 @@ import { PlayerFace } from '@/ui/page/PlayerFace';
 import { ResultLayout, ResultLine } from '@/ui/page/ResultLayout';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { ClaimButton } from './ClaimButton';
+import { hostStarts } from './hostStarts';
 import { count, crowded, list, mainAction, name, noHost, others, row } from './resultStyles';
 
 const hostBadge = css({ flex: 'none', padding: '4px 10px', borderRadius: '9px', bg: 'ws.markerSoft', color: 'ws.onMarkerSoft', fontSize: '13.5px', fontWeight: 'black' });
@@ -56,6 +57,10 @@ export function ResultatsScreen({ durationMs, puzzle, entries, players, currentP
     if (wasClaimable.current && !claimable && document.activeElement === document.body) title.current?.focus({ preventScroll: true });
     wasClaimable.current = claimable;
   }, [claimable]);
+  // The server starts the next game only if somebody is there at zero; whoever comes back later waits for the host.
+  const next = claimable ? null
+    : secondsUntilRematch ? t('v2.multiplayer.resultats.autoRestart', { seconds: secondsUntilRematch })
+      : isHost ? null : hostStarts(players, ownerSessionId, false);
   return (
     <SkyPage backTo="/" wide>
       <ResultLayout
@@ -65,7 +70,7 @@ export function ResultatsScreen({ durationMs, puzzle, entries, players, currentP
           <>
             {durationMs === null ? null : <ResultLine>{t('v2.multiplayer.resultats.time', { time: playTime(durationMs / 1000) })}</ResultLine>}
             {/* The line keeps its place at zero, so the buttons do not move under a finger. */}
-            {secondsUntilRematch === null ? null : <div role="timer"><ResultLine>{secondsUntilRematch > 0 && !claimable ? t('v2.multiplayer.resultats.autoRestart', { seconds: secondsUntilRematch }) : '\u00a0'}</ResultLine></div>}
+            {secondsUntilRematch === null ? null : <div role="timer"><ResultLine>{next ?? '\u00a0'}</ResultLine></div>}
           </>
         }
         picture={puzzle ? <GridPicture puzzle={puzzle} letters={entries} seatAt={seatAt} /> : null}
