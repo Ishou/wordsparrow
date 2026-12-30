@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { css } from 'styled-system/css';
 import { play } from '@/ui/lib/motion';
 
-// A flower gains its petals while the active solo assist affordance (hint's token-bucket regen or verify's 30-min cooldown) rests.
+// A flower gains its petals while « Vérifier » rests.
 
 const containerStyles = css({
   display: 'inline-flex',
@@ -38,7 +38,6 @@ const srOnlyStyles = css({
 });
 
 export interface AssistCooldownProps {
-  // Caller decides whether the flower should be shown at all — hint keys this on remaining budget, verify on "a cooldown has been seeded".
   readonly visible: boolean;
   /** Live seconds until the next allowed action. */
   readonly secondsRemaining: number | null;
@@ -50,8 +49,6 @@ export interface AssistCooldownProps {
   readonly what?: string;
   /** SR announcement once `secondsRemaining` reaches 0. */
   readonly availableAnnouncement: string;
-  /** SR announcement while still cooling; omit to stay silent until the transition to available (ADR-0050: no per-tick spam). */
-  readonly progressAnnouncement?: string;
 }
 
 /** Minutes still to wait: a clock that runs would call for the eye for half an hour. */
@@ -64,7 +61,6 @@ export function AssistCooldown({
   label,
   what,
   availableAnnouncement,
-  progressAnnouncement,
 }: AssistCooldownProps) {
   const available = (secondsRemaining ?? 0) <= 0;
 
@@ -75,8 +71,8 @@ export function AssistCooldown({
       setAnnouncement('');
       return;
     }
-    setAnnouncement(available ? availableAnnouncement : (progressAnnouncement ?? ''));
-  }, [visible, available, availableAnnouncement, progressAnnouncement]);
+    setAnnouncement(available ? availableAnnouncement : '');
+  }, [visible, available, availableAnnouncement]);
 
   const waited = Math.min(1, Math.max(0, 1 - (secondsRemaining ?? 0) / intervalSeconds));
   // The last petal opens before the wait ends, or nobody would see the whole flower.
