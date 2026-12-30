@@ -180,6 +180,7 @@ describe('GameActions', () => {
     await expectAxeClean(view.baseElement);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Annuler' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Avec Léa : inviter ou quitter' })).toHaveFocus());
     expect(onLeave).not.toHaveBeenCalled();
   });
 
@@ -222,6 +223,23 @@ describe('GameActions', () => {
     await waitFor(() => expect(screen.getByRole('main')).toHaveFocus());
   });
 
+  it('leaves the focus on the page when the row of the game goes under an open question', async () => {
+    let read = () => {};
+    function Games() {
+      const [gone, setGone] = useState(false);
+      read = () => setGone(true);
+      return gone ? null : <GameActions game={game()} name="Avec Léa" onLeave={async () => {}} />;
+    }
+    show(<Games />);
+    await choose('Quitter');
+    const dialog = await question();
+    act(() => within(dialog).getByRole('button', { name: 'Annuler' }).focus());
+    act(() => read());
+    await waitFor(() => expect(screen.getByRole('main')).toHaveFocus());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.getByRole('main')).toHaveFocus();
+  });
+
   it('gives the focus back to the button when a game still there is kept after all', async () => {
     actions();
     await choose('Quitter');
@@ -239,17 +257,19 @@ describe('GameActions', () => {
     actions({}, onLeave);
     await choose('Quitter');
     const dialog = await screen.findByRole('alertdialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Quitter' }));
-    const busy = await waitFor(() => {
-      const button = dialog.querySelector('button[aria-busy="true"]');
-      expect(button).toBeDisabled();
-      return button as HTMLButtonElement;
-    });
-    fireEvent.click(busy);
+    const leave = within(dialog).getByRole('button', { name: 'Quitter' });
+    act(() => { leave.focus(); leave.click(); });
+    expect(leave).toHaveAttribute('aria-disabled', 'true');
+    expect(leave).toBeEnabled();
+    fireEvent.click(leave);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Annuler' }));
     expect(onLeave).toHaveBeenCalledTimes(1);
+    expect(dialog).toHaveAttribute('data-state', 'open');
+    expect(leave).toHaveFocus();
     await act(async () => fail(new Error('boom')));
     expect(await screen.findByText('Impossible de quitter la partie. Réessaie.')).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Quitter' })).toBeEnabled();
+    expect(leave).not.toHaveAttribute('aria-disabled');
+    expect(leave).toHaveFocus();
   });
 
   it('does not invite to a finished game', async () => {

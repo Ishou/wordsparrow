@@ -490,18 +490,38 @@ describe('/grilles — à plusieurs', () => {
     await waitFor(() => expect(leaveLobby).toHaveBeenCalledExactlyOnceWith(LOBBY.id, undefined));
   });
 
-  it('surfaces a toast when leaving a game fails, and keeps the game in the list', async () => {
+  it.each([
+    ['still lists it', () => Promise.resolve([LOBBY])],
+    ['cannot be read', () => Promise.reject(new Error('down'))],
+  ])('surfaces a toast when leaving a game fails and the list %s, and keeps the game', async (_what, again) => {
     const leaveLobby = vi.fn().mockRejectedValue(new Error('boom'));
     const lobbyClient = {
-      listMyLobbies: () => Promise.resolve([LOBBY]),
+      listMyLobbiesForUser: vi.fn().mockImplementation(again).mockResolvedValueOnce([LOBBY]),
       leaveLobby,
     } as unknown as LobbyClient;
-    renderGrilles({ lobbyClient, initialEntry: '/grilles/multijoueur' });
+    renderGrilles({ lobbyClient, capabilities: [], initialEntry: '/grilles/multijoueur' });
     await chooseLeave();
     fireEvent.click(await screen.findByRole('button', { name: 'Quitter' }));
     expect(await screen.findByText('Impossible de quitter la partie. Réessaie.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
     expect(await screen.findByRole('link', { name: GAME })).toBeTruthy();
+  });
+
+  it('says within 3 s that leaving failed when the list does not answer', async () => {
+    const listMyLobbiesForUser = vi.fn().mockResolvedValueOnce([LOBBY]).mockReturnValue(new Promise(() => {}));
+    const leaveLobby = vi.fn().mockRejectedValue(new Error('cut'));
+    renderGrilles({ lobbyClient: { listMyLobbiesForUser, leaveLobby } as unknown as LobbyClient, capabilities: [], initialEntry: '/grilles/multijoueur' });
+    await chooseLeave();
+    const leave = await screen.findByRole('button', { name: 'Quitter' });
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(leave);
+      await act(async () => { await vi.advanceTimersByTimeAsync(2_900); });
+      expect(leave).toHaveAttribute('aria-disabled', 'true');
+      await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+      expect(screen.getByText('Impossible de quitter la partie. Réessaie.')).toBeTruthy();
+      expect(leave).not.toHaveAttribute('aria-disabled');
+    } finally { vi.useRealTimers(); }
   });
 
   it('no longer lists a game that was left although the answer was lost', async () => {
@@ -512,7 +532,9 @@ describe('/grilles — à plusieurs', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Quitter' }));
     await waitFor(() => expect(leaveLobby).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByRole('link', { name: GAME, hidden: true })).toBeNull());
-    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(screen.queryByText('Impossible de quitter la partie. Réessaie.')).toBeNull();
+    await waitFor(() => expect(document.getElementById('main-content')).toHaveFocus());
   });
 
   it('a guest (anon) tapping an ownerless row is prompted to sign in and never claims (ADR-0083)', async () => {

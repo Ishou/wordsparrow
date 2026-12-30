@@ -2,7 +2,7 @@
 import { expect, test } from '@playwright/test';
 import type { components } from '../src/infrastructure/api/game/types';
 
-import { answerWith, GUEST, signedIn } from './lib/api';
+import { answerNow, answerWith, GUEST, signedIn } from './lib/api';
 import { writeLetter } from './lib/play';
 
 type Game = components['schemas']['LobbySummary'];
@@ -55,3 +55,39 @@ test('without a game, « Tes parties » offers to start or join one', async ({ p
   await page.getByRole('link', { name: 'Rejoindre' }).click();
   await expect(page).toHaveURL(/\/join$/);
 });
+
+for (const path of ['/', '/grilles/multijoueur']) {
+  test(`« Quitter » never drops the focus on ${path}`, async ({ page }) => {
+    const refused = { method: 'delete', path: '/v1/lobbies/7Hk2pQrS', status: 500 } as const;
+    await answerWith(page, [...signedIn(), { path: '/v1/users/me/lobbies', body: GAMES }, refused]);
+    await page.goto(path);
+    const dots = page.getByRole('button', { name: 'Avec Léa et Tom : inviter ou quitter' });
+    const sheet = page.getByRole('alertdialog');
+    const ask = async () => {
+      await dots.press('Enter');
+      await page.getByRole('menuitem', { name: 'Quitter' }).click();
+      // Escape is heard once the sheet has taken the focus.
+      await expect.poll(() => sheet.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+    };
+    await ask();
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    await expect(dots).toBeFocused();
+    await ask();
+    await sheet.getByRole('button', { name: 'Annuler' }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(dots).toBeFocused();
+
+    await ask();
+    const leave = sheet.getByRole('button', { name: 'Quitter' });
+    await leave.click();
+    await expect(page.getByText('Impossible de quitter la partie. Réessaie.')).toBeVisible();
+    await expect(leave).toBeFocused();
+    // Left all the same: only the answer was lost.
+    await answerNow(page, [{ path: '/v1/users/me/lobbies', body: GAMES.slice(0, 1) }]);
+    await leave.click();
+    await expect(sheet).toHaveCount(0);
+    await expect(dots).toHaveCount(0);
+    await expect(page.locator('#main-content')).toBeFocused();
+  });
+}
