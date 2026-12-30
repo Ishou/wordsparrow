@@ -6,6 +6,7 @@ import { clearSession, openPageSession, pageIsForgotten, pageSession } from './l
 import { clearAllSoloEntriesForEverySession } from './localStorageSolo';
 import { surveyAnonRatedStore } from './localStorageSurveyAnon';
 import { clearTourSeen } from './localStorageTour';
+import { GRID_PLACE_KEY } from './sessionStorageGridPlace';
 
 const JOIN_CODES = 'bliss.lobbyJoinCode.';
 const REPORTS = 'signalement:';
@@ -32,7 +33,7 @@ export function forgetPlayer(): void {
   localStorageAuthored.clear();
   clearKeys(() => localStorage, 'wordsparrow.signedInAs', REPORTS);
   surveyAnonRatedStore.clear();
-  clearKeys(() => sessionStorage, JOIN_CODES);
+  clearKeys(() => sessionStorage, JOIN_CODES, GRID_PLACE_KEY);
   clearTourSeen();
   eraseDaysPlayed();
 }
@@ -43,7 +44,7 @@ export function openPage(reload: () => void): string {
   const check = () => {
     if (leaving || !pageIsForgotten()) return;
     leaving = true;
-    clearKeys(() => sessionStorage, JOIN_CODES);
+    clearKeys(() => sessionStorage, JOIN_CODES, GRID_PLACE_KEY);
     // Browsers share the storage between tabs with a delay: a letter typed or a clue reported meanwhile may have landed there.
     clearKeys(() => localStorage, `bliss.solo.grid.${pageSession}.`, `bliss.solo.sync.${pageSession}`, playedKey(), REPORTS);
     reload();

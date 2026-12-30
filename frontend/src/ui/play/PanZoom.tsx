@@ -1,7 +1,8 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { css, cx } from 'styled-system/css';
+import type { GridView } from '@/application/session/GridPlaceStore';
 import { reducedMotion } from '@/ui/lib/motion';
-import { approach, boardSize, bound, CLOSE_SCALE, crisp, follow, frameOn, isFar, isSingleView, READABLE_CELL_PX, showsCell, wholeScale, wholeView, type Board, type Camera, type Frame, type Move, type Word } from './camera';
+import { approach, boardSize, bound, CLOSE_SCALE, crisp, follow, frameOn, isFar, isSingleView, READABLE_CELL_PX, reopen, showsCell, wholeScale, wholeView, type Board, type Camera, type Frame, type Move, type Word } from './camera';
 
 export interface BoardView {
   /** All the grid is in view. */
@@ -21,12 +22,16 @@ export interface PanZoomHandle {
   scrollPage: () => void;
   /** Comes close to that point of the screen; false when it is close enough already. */
   approach: (clientX: number, clientY: number) => boolean;
+  /** What the grid shows, for `openAt`. */
+  view: () => GridView | null;
 }
 
 export interface PanZoomProps {
   readonly board: Board;
   /** What the close view opens on. */
   readonly openOn?: Word;
+  /** The view to come back to, with `openOn` in hand; read once. */
+  readonly openAt?: GridView;
   readonly maxScale?: number;
   // Gap (px) left around the grid once at its edge.
   readonly padTop?: number;
@@ -81,7 +86,7 @@ function cameraOnScreen(stage: HTMLElement): Camera | null {
 }
 
 export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
-  { board, openOn, maxScale = 3, padTop = 0, padBottom = 0, padX = 0, edgeFade = false, onViewChange, className, children },
+  { board, openOn, openAt, maxScale = 3, padTop = 0, padBottom = 0, padX = 0, edgeFade = false, onViewChange, className, children },
   ref,
 ) {
   const { width: contentWidth, height: contentHeight } = boardSize(board);
@@ -106,6 +111,8 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
   const lastFrame = useRef<Frame | null>(null);
   const lastBoard = useRef(board);
   const fadeShown = useRef('');
+  // Until the player does something, the page may still be finding its size: each one is given the view they left.
+  const reopening = useRef(openAt);
   const onViewChangeRef = useRef(onViewChange);
   onViewChangeRef.current = onViewChange;
 
@@ -179,6 +186,10 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
     const vp = vpRef.current;
     const page = scrollingPage(vp);
     if (!vp || !page || !word.current) return;
+    if (reopening.current?.pageHeight === page.clientHeight) {
+      page.scrollTop = reopening.current.pageTop;
+      return;
+    }
     const { across, line, at } = word.current;
     const { top, bottom } = page.getBoundingClientRect();
     const { scale, y } = camera.current;
@@ -257,6 +268,7 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
       touched.current = false;
       scaleChosen.current = false;
       word.current = openOnRef.current;
+      reopening.current = undefined;
     }
     // Said before the cells change size, for one at the edge of the grid goes far then.
     let sawWord = lastFrame.current && word.current ? showsCell(camera.current, word.current, lastFrame.current, lastBoard.current) : null;
@@ -274,6 +286,13 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
       const held = word.current;
       lastFrame.current = now;
       fadeShown.current = '';
+      if (reopening.current) {
+        const { camera: left, chosen } = reopen(reopening.current, held, now, board);
+        touched.current = true;
+        scaleChosen.current = chosen;
+        sawWord = null;
+        return show(left);
+      }
       const single = isSingleView(now, board);
       if (view.current && single !== view.current.single) scaleChosen.current = false;
       const scale = scaleChosen.current ? Math.max(camera.current.scale, wholeScale(now, board)) : single ? wholeScale(now, board) : CLOSE_SCALE;
@@ -285,6 +304,7 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
       show(held && inView ? follow(kept, held, 'write', now, board) : kept);
     };
     fit();
+    if (reopening.current) scrollPage();
     if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(() => {
       const { width, height } = frame();
@@ -297,6 +317,14 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
     if (page) ro.observe(page);
     return () => ro.disconnect();
   }, [board, frame, scrollPage, show]);
+
+  useEffect(() => {
+    if (!reopening.current) return;
+    const stay = () => { reopening.current = undefined; };
+    const acts = ['pointerdown', 'wheel', 'keydown'] as const;
+    for (const act of acts) window.addEventListener(act, stay, { capture: true, passive: true });
+    return () => { for (const act of acts) window.removeEventListener(act, stay, { capture: true }); };
+  }, []);
 
   // The faded edges are drawn in line with the sky, which does not scroll.
   useEffect(() => {
@@ -341,6 +369,8 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
       toggle: (held) => {
         const now = frame();
         const whole = view.current?.whole;
+        // A screen reader or a voice presses it without a pointer nor a key.
+        reopening.current = undefined;
         word.current = held;
         touched.current = true;
         scaleChosen.current = true;
@@ -348,6 +378,11 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
         scrollPage();
       },
       follow: (held, move) => {
+        if (reopening.current && held.across === word.current?.across && held.line === word.current.line && held.at === word.current.at) {
+          scrollPage();
+          return;
+        }
+        reopening.current = undefined;
         const next = follow(camera.current, held, move, frame(), board);
         word.current = held;
         const opening = !touched.current;
@@ -360,10 +395,21 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
         const vp = vpRef.current;
         if (!vp || !view.current || !(view.current.far || (view.current.whole && !view.current.single && board.readable > READABLE_CELL_PX))) return false;
         const { left, top } = vp.getBoundingClientRect();
+        reopening.current = undefined;
         touched.current = true;
         scaleChosen.current = true;
         show(approach(camera.current, CLOSE_SCALE, { x: clientX - left, y: clientY - top }, frame(), board), true);
         return true;
+      },
+      view: () => {
+        // A pinch or a wheel under way comes to rest first.
+        if (zoom.current) rest.current();
+        const [vp, seen] = [vpRef.current, view.current];
+        if (!vp || !seen) return null;
+        const { scrollTop = 0, clientHeight = 0 } = scrollingPage(vp) ?? {};
+        const { cell, stride, dpr } = board;
+        const { width, height } = frame();
+        return { ...camera.current, whole: seen.whole, single: seen.single, chosen: scaleChosen.current, width, height, cell, stride, dpr, pageTop: scrollTop, pageHeight: clientHeight };
       },
     }),
     [board, frame, scrollPage, show],

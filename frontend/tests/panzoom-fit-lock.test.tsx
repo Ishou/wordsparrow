@@ -29,8 +29,8 @@ function open(props: Partial<PanZoomProps> = {}) {
       <span>grille</span>
     </PanZoom>
   );
-  const { container, rerender } = render(element());
-  return { ref, container, update: (more: Partial<PanZoomProps>) => rerender(element(more)) };
+  const { container, rerender, unmount } = render(element());
+  return { ref, container, unmount, update: (more: Partial<PanZoomProps>) => rerender(element(more)) };
 }
 
 const drag = (container: HTMLElement, by: number) => {
@@ -271,5 +271,72 @@ describe('PanZoom, clue text', () => {
     act(() => expect(ref.current!.approach(200, 250)).toBe(true));
     expect(far()).toBe(false);
     expect(camera(container).scale).toBe(1);
+  });
+});
+
+describe('PanZoom, opened again where it was left', () => {
+  /** What a player saw after moving the grid, or after going to the whole of it. */
+  function left(act: (opened: ReturnType<typeof open>) => void) {
+    const opened = open();
+    act(opened);
+    const [view, seen] = [opened.ref.current!.view()!, camera(opened.container)];
+    opened.unmount();
+    return { view, seen };
+  }
+  const zoomedIn = (opened: ReturnType<typeof open>) => {
+    fireEvent.wheel(stageOf(opened.container), { deltaY: -90, clientX: 120, clientY: 300 });
+    drag(opened.container, 90);
+  };
+  const farAway = (opened: ReturnType<typeof open>) => drag(opened.container, -300);
+
+  it.each([['zoomed in', zoomedIn], ['far from the word', farAway], ['whole', ({ ref }: ReturnType<typeof open>) => act(() => ref.current!.toggle(WORD))]])('shows the same picture at once: %s', (_, how) => {
+    const { view, seen } = left(how);
+    const onViewChange = vi.fn();
+    const { container, ref } = open({ openAt: view, onViewChange });
+    expect(camera(container)).toEqual(seen);
+    expect(onViewChange.mock.calls).toEqual([[{ whole: view.whole, single: false, far: view.whole }]]);
+    act(() => ref.current!.follow(WORD, 'choose'));
+    expect(camera(container)).toEqual(seen);
+    expect(stageOf(container).style.transition).toBe('none');
+  });
+
+  it('follows the cursor again from the first move of the player', () => {
+    const { view, seen } = left(farAway);
+    const { container, ref } = open({ openAt: view });
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    act(() => ref.current!.follow({ ...WORD, at: 6 }, 'write'));
+    expect(camera(container)).not.toEqual(seen);
+  });
+
+  it.each([[{ width: 844, height: 250 }], [{ width: 300, height: 300 }], [{ width: 1400, height: 1000 }]])('keeps the grid sound in another frame, %o', (other) => {
+    const { view } = left(zoomedIn);
+    size = other;
+    const { container } = open({ openAt: view });
+    const { scale, x, y } = camera(container);
+    for (const [at, length, frame] of [[x, 896 * scale, other.width], [y, 716 * scale, other.height]] as const) {
+      if (length <= frame) expect(at + length / 2).toBeCloseTo(frame / 2, 0);
+      else expect([at <= 0.5, at + length >= frame - 0.5]).toEqual([true, true]);
+    }
+  });
+
+  it.each([
+    ['the button', ({ ref }: ReturnType<typeof open>) => ref.current!.toggle(WORD)],
+    ['a press that comes without a pointer', ({ ref }: ReturnType<typeof open>) => void ref.current!.approach(100, 100)],
+  ])('keeps a zoom made by %s when the window changes size', (name, zoom) => {
+    const { view } = left(name === 'the button' ? zoomedIn : ({ ref }) => act(() => ref.current!.toggle(WORD)));
+    const onViewChange = vi.fn();
+    const opened = open({ openAt: view, onViewChange });
+    act(() => zoom(opened));
+    size = { width: 380, height: 500 };
+    opened.update({ padBottom: 1 });
+    expect(onViewChange).toHaveBeenLastCalledWith(expect.objectContaining({ whole: !view.whole }));
+  });
+
+  it('is back on the whole grid after a rotation', () => {
+    const { view } = left(({ ref }) => act(() => ref.current!.toggle(WORD)));
+    size = { width: 500, height: 400 };
+    const onViewChange = vi.fn();
+    open({ openAt: view, onViewChange });
+    expect(onViewChange).toHaveBeenLastCalledWith(expect.objectContaining({ whole: true }));
   });
 });
