@@ -60,9 +60,7 @@ jobs:
             release: wordsparrow-api
             hasProdValues: true
             localValuesFile: values-local.yaml
-          # game-api chart (Wave F PR #11). No CNPG resources — game/
-          # is in-memory v1 per ADR-0018 §3, so the prod values file's
-          # requireDigest gate is the only -set flag still needed.
+          # game-api chart. Its CNPG cluster lives in the sibling db-chart below.
           - path: game/api/deploy/chart
             release: bliss-game-api
             hasProdValues: true

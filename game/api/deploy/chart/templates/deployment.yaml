@@ -4,23 +4,14 @@ metadata:
   name: {{ include "bliss-game-api.fullname" . }}
   labels: {{- include "bliss-game-api.labels" . | nindent 4 }}
 spec:
-  # ADR-0018 §3: lobbies + GameSessions live in-memory in
-  # :game:infrastructure (InMemoryLobbyRepository, per-lobby locks).
-  # Scaling out shards state across pods — a player's WebSocket would
-  # land on a replica that has no record of their lobby. Hard-coded to
-  # 1 here (deliberately not exposed as a value) so a typo in an env
-  # values file cannot accidentally double-schedule. Bumping this is
-  # blocked until ADR-0018's "v2 — externalize state" follow-up lands.
+  # Messages between players do not cross servers, so this is not a value (ADR-0134).
   replicas: 1
   strategy:
-    # Recreate (not RollingUpdate): with in-memory state and replicas=1,
-    # the rolling overlap window would briefly run two pods, but the new
-    # pod has none of the old pod's lobbies. Recreate guarantees the old
-    # pod is fully gone before the new one starts — every active session
-    # gets a clean disconnect (vs a half-broken one mid-handshake).
-    # Trade-off: ~30 s of downtime per deploy. Acceptable for v1
-    # (dev-grade service, no SLO yet); revisit when ADR-0018 v2 lands.
-    type: Recreate
+    # The new server is ready before the old one stops; both serve for a few seconds (ADR-0134).
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   selector:
     matchLabels: {{- include "bliss-game-api.selectorLabels" . | nindent 6 }}
   template:
@@ -100,9 +91,6 @@ spec:
             # stale operator-managed DATABASE_URL is still present in this Secret.
             - secretRef: {name: {{ . }}}
           {{- end }}
-          # Game has no DB cold-start, but parity with grid/api keeps the
-          # 30 × 5 s = 150 s startup budget; trims later if pod boots
-          # consistently faster.
           {{- with .Values.probes.startup }}
           startupProbe:
             httpGet: {path: {{ .path }}, port: http}
