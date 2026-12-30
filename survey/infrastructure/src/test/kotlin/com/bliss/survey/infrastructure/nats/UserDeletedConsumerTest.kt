@@ -2,6 +2,7 @@ package com.bliss.survey.infrastructure.nats
 
 import assertk.assertThat
 import assertk.assertions.containsExactlyInAnyOrder
+import assertk.assertions.isEqualTo
 import com.bliss.survey.application.ports.ActionLogRepository
 import com.bliss.survey.application.ports.MaintainerRole
 import com.bliss.survey.application.ports.MaintainerRoleRepository
@@ -28,6 +29,7 @@ import com.bliss.survey.domain.routing.KCoveragePolicy
 import io.nats.client.Connection
 import io.nats.client.Nats
 import io.nats.client.Options
+import io.nats.client.api.ConsumerConfiguration
 import io.nats.client.api.RetentionPolicy
 import io.nats.client.api.StorageType
 import io.nats.client.api.StreamConfiguration
@@ -74,7 +76,11 @@ class UserDeletedConsumerTest {
                     .connectionTimeout(Duration.ofSeconds(5))
                     .build(),
             )
-        // Create the stream that publishers (identity-api) own in production.
+        createStream()
+    }
+
+    // The publisher, identity-api, owns this stream in production.
+    private fun createStream() {
         nats.jetStreamManagement().addStream(
             StreamConfiguration
                 .builder()
@@ -95,7 +101,7 @@ class UserDeletedConsumerTest {
     @Test
     fun `consumer triggers anonymise exactly once per delivered event`() =
         runBlocking {
-            UserDeletedConsumerConfig.bootstrap(nats)
+            nats.jetStreamManagement().purgeStream(UserDeletedConsumer.STREAM_NAME)
 
             val anonymisedUsers = ConcurrentLinkedQueue<UserId>()
             val invocations = AtomicInteger()
@@ -138,15 +144,15 @@ class UserDeletedConsumerTest {
         }
 
     @Test
-    fun `bootstrap is idempotent across repeated invocations`() {
+    fun `ensure is idempotent across repeated invocations`() {
         // addOrUpdateConsumer with a matching config must be a no-op.
-        UserDeletedConsumerConfig.bootstrap(nats)
-        UserDeletedConsumerConfig.bootstrap(nats)
-        UserDeletedConsumerConfig.bootstrap(nats)
+        UserDeletedConsumerConfig.ensure(nats)
+        UserDeletedConsumerConfig.ensure(nats)
+        UserDeletedConsumerConfig.ensure(nats)
     }
 
     @Test
-    fun `bootstrap throws when an active subscriber pins a different deliverSubject`() {
+    fun `ensure throws when an active subscriber pins a different deliverSubject`() {
         // NATS 2.10 only treats deliverSubject as immutable while a push subscriber is bound.
         val legacySubject = "_INBOX.legacy.random.${UUID.randomUUID()}"
         val incompatible =
@@ -173,7 +179,7 @@ class UserDeletedConsumerTest {
         try {
             var thrown: io.nats.client.JetStreamApiException? = null
             try {
-                UserDeletedConsumerConfig.bootstrap(nats)
+                UserDeletedConsumerConfig.ensure(nats)
             } catch (e: io.nats.client.JetStreamApiException) {
                 thrown = e
             }
@@ -185,9 +191,9 @@ class UserDeletedConsumerTest {
             activeSub.unsubscribe()
         }
 
-        // After explicit deletion, the next bootstrap call must succeed.
+        // After explicit deletion, the next call must succeed.
         UserDeletedConsumerConfig.deleteConsumer(nats)
-        UserDeletedConsumerConfig.bootstrap(nats)
+        UserDeletedConsumerConfig.ensure(nats)
         val info =
             nats.jetStreamManagement().getConsumerInfo(
                 UserDeletedConsumerConfig.STREAM_NAME,
@@ -199,11 +205,120 @@ class UserDeletedConsumerTest {
     }
 
     @Test
-    fun `start returns null when the consumer has not been bootstrapped`() {
-        // Non-default durable keeps this test independent of the bootstrap-then-bind tests above.
-        val anonymise =
+    fun `when the listening pod stops the other one takes over`() =
+        runBlocking {
+            val durable = uniqueDurable()
+            val handled = List(2) { ConcurrentLinkedQueue<UserId>() }
+            val (leaving, arriving) = handled.map { consumerFor(CapturingRatings(AtomicInteger(), it), durable) }
+            leaving.start()
+            awaitUntil { isBound(durable) }
+            arriving.start()
+            delay(1000)
+            val during = publishDeleted()
+            awaitUntil { during in handled[0] }
+
+            leaving.stop()
+            val after = publishDeleted()
+            awaitUntil { after in handled[1] }
+            arriving.stop()
+
+            assertThat(handled.map { users -> listOf(during, after).filter { it in users } })
+                .isEqualTo(listOf(listOf(during), listOf(after)))
+        }
+
+    @Test
+    fun `an event sent before the pod listens is handled once it does`() =
+        runBlocking {
+            val handled = ConcurrentLinkedQueue<UserId>()
+            val user = publishDeleted()
+
+            val consumer = consumerFor(CapturingRatings(AtomicInteger(), handled), uniqueDurable())
+            consumer.start()
+            awaitUntil { user in handled }
+            consumer.stop()
+
+            assertThat(user in handled).isEqualTo(true)
+        }
+
+    @Test
+    fun `a stream that comes after the pod is picked up`() =
+        runBlocking {
+            nats.jetStreamManagement().deleteStream(UserDeletedConsumer.STREAM_NAME)
+            val handled = ConcurrentLinkedQueue<UserId>()
+            val consumer = consumerFor(CapturingRatings(AtomicInteger(), handled), uniqueDurable())
+            consumer.start()
+            delay(1000)
+
+            createStream()
+            val user = publishDeleted()
+            awaitUntil { user in handled }
+            consumer.stop()
+
+            assertThat(handled.toList()).isEqualTo(listOf(user))
+        }
+
+    @Test
+    fun `the durable a Job created is taken over with the events it holds`() =
+        runBlocking {
+            val durable = uniqueDurable()
+            val fromJob = ConsumerConfiguration.builder(configuration(durable)).maxDeliver(5).build()
+            nats.jetStreamManagement().purgeStream(UserDeletedConsumer.STREAM_NAME)
+            nats.jetStreamManagement().addOrUpdateConsumer(UserDeletedConsumer.STREAM_NAME, fromJob)
+            val created = consumerInfo(durable).creationTime
+            val user = publishDeleted()
+
+            val handled = ConcurrentLinkedQueue<UserId>()
+            val consumer = consumerFor(CapturingRatings(AtomicInteger(), handled), durable)
+            consumer.start()
+            awaitUntil { user in handled }
+            consumer.stop()
+
+            assertThat(handled.toList()).isEqualTo(listOf(user))
+            assertThat(consumerInfo(durable).creationTime).isEqualTo(created)
+            assertThat(consumerInfo(durable).consumerConfiguration.maxDeliver).isEqualTo(UserDeletedConsumerConfig.MAX_DELIVER)
+        }
+
+    @Test
+    fun `an event that fails is delivered again`() =
+        runBlocking {
+            val handled = ConcurrentLinkedQueue<UserId>()
+            val consumer = consumerFor(CapturingRatings(AtomicInteger(), handled, failures = AtomicInteger(2)), uniqueDurable())
+            nats.jetStreamManagement().purgeStream(UserDeletedConsumer.STREAM_NAME)
+            consumer.start()
+
+            val user = publishDeleted()
+            awaitUntil { handled.size >= 3 }
+            delay(1000)
+            consumer.stop()
+
+            assertThat(handled.toList()).isEqualTo(List(3) { user })
+        }
+
+    @Test
+    fun `a durable deleted under the listener is re-created`() =
+        runBlocking {
+            val durable = uniqueDurable()
+            val handled = ConcurrentLinkedQueue<UserId>()
+            val consumer = consumerFor(CapturingRatings(AtomicInteger(), handled), durable)
+            consumer.start()
+            awaitUntil { isBound(durable) }
+            nats.jetStreamManagement().deleteConsumer(UserDeletedConsumer.STREAM_NAME, durable)
+
+            val user = publishDeleted()
+            awaitUntil { user in handled }
+            consumer.stop()
+
+            assertThat(user in handled).isEqualTo(true)
+        }
+
+    private fun consumerFor(
+        ratings: RatingRepository,
+        durable: String,
+    ) = UserDeletedConsumer(
+        nats = nats,
+        anonymise =
             AnonymizeUserRatingsUseCase(
-                ratings = CapturingRatings(AtomicInteger(), ConcurrentLinkedQueue()),
+                ratings = ratings,
                 pairRatings = NoopPairRatings,
                 proposedBy = NoopProposedBy,
                 items = NoopItems,
@@ -211,21 +326,43 @@ class UserDeletedConsumerTest {
                 maintainerRoles = NoopMaintainerRoles,
                 actions = NoopActionLog,
                 signalements = NoopSignalements,
-            )
-        val consumer =
-            UserDeletedConsumer(
-                nats = nats,
-                anonymise = anonymise,
-                scope = scope,
-                durableName = "survey-api-test-no-bootstrap",
-                pollWait = Duration.ofMillis(200),
-            )
-        check(consumer.start() == null) { "expected null (consumer not bootstrapped)" }
+            ),
+        scope = scope,
+        configuration = configuration(durable),
+        retryDelay = { Duration.ofMillis(50) },
+        bindInterval = Duration.ofMillis(300),
+        pollWait = Duration.ofMillis(200),
+    )
+
+    private fun configuration(durable: String): ConsumerConfiguration =
+        ConsumerConfiguration
+            .builder(UserDeletedConsumerConfig.consumerConfiguration())
+            .durable(durable)
+            .deliverSubject("_DELIVER.$durable")
+            .build()
+
+    private fun uniqueDurable() = "survey-api-test-${UUID.randomUUID().toString().take(8)}"
+
+    private fun consumerInfo(durable: String) = nats.jetStreamManagement().getConsumerInfo(UserDeletedConsumer.STREAM_NAME, durable)
+
+    private fun isBound(durable: String) = runCatching { consumerInfo(durable).isPushBound }.getOrDefault(false)
+
+    private fun publishDeleted(): UserId {
+        val user = UUID.randomUUID()
+        val payload = """{"userId":"$user","deletedAt":"2026-05-25T12:00:00Z"}"""
+        nats.jetStream().publish(UserDeletedConsumer.SUBJECT, payload.toByteArray())
+        return UserId(user)
+    }
+
+    private suspend fun awaitUntil(predicate: () -> Boolean) {
+        val deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos()
+        while (!predicate() && System.nanoTime() < deadline) delay(50)
     }
 
     private class CapturingRatings(
         private val invocations: AtomicInteger,
         private val captured: ConcurrentLinkedQueue<UserId>,
+        private val failures: AtomicInteger = AtomicInteger(),
     ) : RatingRepository {
         override suspend fun findAuthRating(
             itemId: ItemId,
@@ -241,6 +378,7 @@ class UserDeletedConsumerTest {
         override suspend fun anonymiseForUser(userId: UserId) {
             invocations.incrementAndGet()
             captured += userId
+            check(failures.getAndDecrement() <= 0) { "database down" }
         }
 
         override suspend fun aggregateForExport(

@@ -3,12 +3,15 @@ package com.bliss.survey.infrastructure.nats
 import com.bliss.survey.application.usecases.AnonymizeUserRatingsUseCase
 import com.bliss.survey.domain.model.UserId
 import io.nats.client.Connection
-import io.nats.client.JetStreamApiException
 import io.nats.client.JetStreamSubscription
+import io.nats.client.Message
 import io.nats.client.PushSubscribeOptions
+import io.nats.client.api.ConsumerConfiguration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -16,14 +19,16 @@ import kotlinx.serialization.json.Json
 import org.slf4j.LoggerFactory
 import java.time.Duration
 import java.util.UUID
+import kotlin.coroutines.cancellation.CancellationException
 
-/** Binds to the pre-created durable (ADR-0049); lifecycle owned by chart's pre-install Job. */
+/** Acks once the account is unlinked (ADR-0056). One replica listens, the others stand by (ADR-0049). */
 class UserDeletedConsumer(
     private val nats: Connection,
     private val anonymise: AnonymizeUserRatingsUseCase,
     private val scope: CoroutineScope,
-    private val streamName: String = UserDeletedConsumerConfig.STREAM_NAME,
-    private val durableName: String = UserDeletedConsumerConfig.DURABLE_NAME,
+    private val configuration: ConsumerConfiguration = UserDeletedConsumerConfig.consumerConfiguration(),
+    private val retryDelay: (Long) -> Duration = UserDeletedConsumerConfig::retryDelay,
+    private val bindInterval: Duration = Duration.ofSeconds(30),
     private val pollWait: Duration = Duration.ofSeconds(1),
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -39,73 +44,83 @@ class UserDeletedConsumer(
     @Volatile
     private var subscription: JetStreamSubscription? = null
 
-    fun start(): Job? =
+    fun start(): Job =
         synchronized(this) {
-            val existing = job
-            if (existing != null && existing.isActive) return existing
-            // bind(true) lets the server supply the deliverSubject; api stays up if consumer is absent.
-            val sub =
-                try {
-                    nats.jetStream().subscribe(
-                        UserDeletedConsumerConfig.SUBJECT,
-                        PushSubscribeOptions
-                            .builder()
-                            .bind(true)
-                            .stream(streamName)
-                            .durable(durableName)
-                            .build(),
-                    )
-                } catch (e: JetStreamApiException) {
-                    log.warn(
-                        "survey_user_deleted_consumer_bind_failed stream={} durable={} error={}",
-                        streamName,
-                        durableName,
-                        e.toString(),
-                    )
-                    return null
-                } catch (e: IllegalArgumentException) {
-                    // jnats raises IllegalArgumentException for a missing consumer; same graceful-degrade path.
-                    log.warn(
-                        "survey_user_deleted_consumer_bind_failed stream={} durable={} error={}",
-                        streamName,
-                        durableName,
-                        e.toString(),
-                    )
-                    return null
-                }
-            subscription = sub
-            val newJob =
-                scope.launch(Dispatchers.IO) {
-                    while (isActive) {
-                        val msg =
-                            try {
-                                sub.nextMessage(pollWait)
-                            } catch (e: IllegalStateException) {
-                                // Subscription became inactive (e.g. shutdown); exit the loop quietly.
-                                return@launch
-                            } catch (e: InterruptedException) {
-                                Thread.currentThread().interrupt()
-                                return@launch
-                            } ?: continue
-                        try {
-                            val event = json.decodeFromString(UserDeletedPayload.serializer(), msg.data.decodeToString())
-                            anonymise.execute(UserId(UUID.fromString(event.userId)))
-                            msg.ack()
-                        } catch (e: Exception) {
-                            log.error("survey_user_deleted_consume_failed subject={} error={}", msg.subject, e.toString(), e)
-                            msg.nak()
-                        }
-                    }
-                }
-            job = newJob
-            newJob
+            job?.takeIf { it.isActive } ?: scope.launch(Dispatchers.IO) { listen() }.also { job = it }
         }
 
     fun stop() {
-        subscription?.let { runCatching { it.unsubscribe() } }
-        subscription = null
         job?.cancel()
         job = null
+        unsubscribe()
+    }
+
+    private suspend fun listen() {
+        var nextBind = System.nanoTime()
+        try {
+            while (currentCoroutineContext().isActive) {
+                if (System.nanoTime() - nextBind >= 0) {
+                    ensureListening()
+                    nextBind = System.nanoTime() + bindInterval.toNanos()
+                }
+                val sub = subscription
+                if (sub == null) delay(pollWait.toMillis()) else nextMessage(sub)?.let { handle(it) }
+            }
+        } finally {
+            unsubscribe()
+        }
+    }
+
+    // Also re-creates a durable that disappeared while this replica was listening.
+    private fun ensureListening() {
+        try {
+            val consumer = UserDeletedConsumerConfig.ensure(nats, configuration)
+            if (subscription != null || consumer.isPushBound) return
+            subscription =
+                nats.jetStream().subscribe(
+                    SUBJECT,
+                    PushSubscribeOptions
+                        .builder()
+                        .bind(true)
+                        .stream(STREAM_NAME)
+                        .durable(configuration.durable)
+                        .build(),
+                )
+            log.info("event=survey_user_deleted_consumer_listening durable={}", configuration.durable)
+        } catch (e: Exception) {
+            log.error("event=survey_user_deleted_consumer_unavailable durable={}", configuration.durable, e)
+        }
+    }
+
+    private fun nextMessage(sub: JetStreamSubscription): Message? =
+        try {
+            sub.nextMessage(pollWait)
+        } catch (e: IllegalStateException) {
+            // The subscription is closed; the next bind opens another one.
+            subscription = null
+            null
+        } catch (e: InterruptedException) {
+            // Only cancellation stops the loop; keeping the flag set would make every later wait fail at once.
+            null
+        }
+
+    private suspend fun handle(msg: Message) {
+        try {
+            val event = json.decodeFromString(UserDeletedPayload.serializer(), msg.data.decodeToString())
+            anonymise.execute(UserId(UUID.fromString(event.userId)))
+            msg.ack()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log.error("survey_user_deleted_consume_failed subject={} error={}", msg.subject, e.toString(), e)
+            // A nak that cannot be sent must not end the listener; the ack wait then redelivers.
+            runCatching { msg.nakWithDelay(retryDelay(msg.metaData().deliveredCount())) }
+        }
+    }
+
+    private fun unsubscribe() {
+        subscription?.let { runCatching { it.unsubscribe() } }
+        subscription = null
     }
 
     companion object {
@@ -118,5 +133,5 @@ class UserDeletedConsumer(
 @Serializable
 internal data class UserDeletedPayload(
     val userId: String,
-    val deletedAt: String,
+    val deletedAt: String? = null,
 )

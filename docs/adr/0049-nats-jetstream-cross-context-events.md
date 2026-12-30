@@ -137,12 +137,12 @@ Consumers that already use a deliver group (`game`, `grid`) keep it.
 | --- | --- | --- |
 | `billing-api-user-deleted` | `wordsparrow.user.deleted` | billing-api |
 | `identity-api-subscription-changed` | `wordsparrow.user.subscription-changed` | identity-api |
+| `survey-api-user-deleted` | `wordsparrow.user.deleted` | survey-api (since 2026-12-30) |
 
 ### Consequences
 - A rolling update pauses consumption for at most 30 seconds; events wait in the
   stream.
-- A consumer provisioned by a Job (`survey`) moves to this shape without renaming
-  its durable.
+- A consumer provisioned by a Job moves to this shape without renaming its durable.
 
 ## Amendment 2026-12-30: game refuses a deleted account
 

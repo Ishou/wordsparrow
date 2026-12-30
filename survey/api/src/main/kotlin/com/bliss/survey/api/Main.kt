@@ -49,6 +49,7 @@ import com.fasterxml.uuid.Generators
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.embeddedServer
 import io.nats.client.Nats
+import io.nats.client.Options
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import java.security.SecureRandom
@@ -168,7 +169,15 @@ fun main() {
     // ADR-0049 — must start before Ktor serves so redelivery-on-boot events are captured.
     val anonymise =
         AnonymizeUserRatingsUseCase(ratings, pairRatings, proposedBy, items, progress, maintainerRoles, actionLog, signalements)
-    val natsConn = Nats.connect(config.natsUrl)
+    // Unlimited reconnects: the default closes the connection for good after a two-minute NATS outage.
+    val natsConn =
+        Nats.connect(
+            Options
+                .Builder()
+                .server(config.natsUrl)
+                .maxReconnects(-1)
+                .build(),
+        )
     val consumerScope = CoroutineScope(SupervisorJob())
     val userDeletedConsumer = UserDeletedConsumer(natsConn, anonymise, consumerScope)
     userDeletedConsumer.start()
