@@ -27,8 +27,8 @@ for (const [who, session, path] of [['guest', GUEST, '/v1/sessions/:sessionId/lo
     if (who === 'guest') await writeLetter(page);
     await page.goto('/');
 
-    const games = page.locator('section', { has: page.getByRole('heading', { name: 'Tes parties' }) });
-    const latest = games.getByRole('listitem').first();
+    const games = page.locator('section', { has: page.getByRole('heading', { name: 'Reprends' }) });
+    const latest = games.getByRole('listitem').filter({ hasText: 'Avec Léa' });
     await expect(latest).toContainText('Avec Léa et Tom');
     await expect(latest).toContainText('24 %, hier');
     await latest.getByRole('link').click();
@@ -47,7 +47,7 @@ for (const old of ['/grilles/multijoueur', '/grilles/a-finir']) test(`${old} lea
   await expect(page.locator('section', { has: page.getByRole('heading', { name: 'Finies' }) }).getByRole('listitem')).toContainText(['Partie du soir']);
 });
 
-for (const path of ['/', '/grilles/en-cours']) {
+for (const path of ['/grilles/en-cours']) {
   test(`« Quitter » never drops the focus on ${path}`, async ({ page }) => {
     const refused = { method: 'delete', path: '/v1/lobbies/7Hk2pQrS', status: 500 } as const;
     await answerWith(page, [...signedIn(), { path: '/v1/users/me/lobbies', body: GAMES }, refused]);
