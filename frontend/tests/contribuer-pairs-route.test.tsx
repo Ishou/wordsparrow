@@ -156,11 +156,6 @@ function renderContribuerPairs(opts: {
         saveElapsed: () => {},
         clearForPuzzle: () => {},
       },
-      tourSeenStore: {
-        get: () => true,
-        set: () => {},
-        clear: () => {},
-      },
     },
   });
   return {

@@ -119,7 +119,6 @@ function renderJoin(initialEntry: string, lobbyClientOverrides: Partial<LobbyCli
         clearLocalSession: () => {},
       },
       soloEntriesStore: emptyStore,
-      tourSeenStore: { get: () => true, set: () => {}, clear: () => {} },
       lobbyClient,
       gameClient: stubGameClient,
       getSession: () => ({ sessionId, pseudonym }),

@@ -3,7 +3,7 @@
 > Source de vérité pour la page `/confidentialite` (FR) et `/privacy` (EN).
 > Toute modification du traitement de données doit mettre à jour ce document
 > avant ou pendant le PR qui introduit le changement. Garder ce document en
-> phase avec `frontend/src/ui/components/PrivacyNotice.tsx`, qui rend la page.
+> phase avec `frontend/src/ui/texts/ConfidentialiteScreen.tsx`, qui rend la page.
 
 **Dernière mise à jour :** _à compléter à la mise en ligne_
 

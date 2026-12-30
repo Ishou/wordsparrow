@@ -107,7 +107,6 @@ function renderContribuer() {
         saveElapsed: () => {},
         clearForPuzzle: () => {},
       },
-      tourSeenStore: { get: () => true, set: () => {}, clear: () => {} },
     },
   });
   return render(

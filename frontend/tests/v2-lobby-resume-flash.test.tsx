@@ -157,7 +157,6 @@ function makeRouter(getLobby: LobbyClient['getLobby'], authClient: AuthClient = 
         clearLocalSession: () => {},
       },
       soloEntriesStore: emptyStore,
-      tourSeenStore: { get: () => true, set: () => {}, clear: () => {} },
       homeMemory,
       lobbyClient,
       gameClient: makeStubGameClient(),

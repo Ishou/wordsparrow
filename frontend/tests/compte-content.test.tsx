@@ -78,7 +78,6 @@ function renderCompte(capabilities: readonly string[], billingClient: BillingCli
         saveElapsed: () => {},
         clearForPuzzle: () => {},
       },
-      tourSeenStore: { get: () => true, set: () => {}, clear: () => {} },
     },
   });
   return render(

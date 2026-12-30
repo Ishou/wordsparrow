@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { ReactNode } from 'react';
 import type { AuthClient, WhoAmIResult } from '@/application/auth';
 import { AuthProvider } from '@/ui/components/auth';
-import { useCapability, useRole } from '@/ui/components/billing';
+import { useCapability } from '@/ui/components/billing';
 
 const USER_ID = '0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b';
 
@@ -70,37 +70,5 @@ describe('useCapability', () => {
     });
 
     await waitFor(() => expect(result.current).toBe(false));
-  });
-});
-
-describe('useRole', () => {
-  it('is guest with no session', async () => {
-    const { result } = renderHook(() => useRole(), { wrapper: wrapperFor(null) });
-
-    await waitFor(() => expect(result.current).toBe('guest'));
-  });
-
-  it('is player for an authed player session', async () => {
-    const wrapper = wrapperFor({
-      userId: USER_ID,
-      displayName: 'Lapin 472',
-      role: 'player',
-      capabilities: [],
-    });
-    const { result } = renderHook(() => useRole(), { wrapper });
-
-    await waitFor(() => expect(result.current).toBe('player'));
-  });
-
-  it('is maintainer for an authed maintainer session', async () => {
-    const wrapper = wrapperFor({
-      userId: USER_ID,
-      displayName: 'Lapin 472',
-      role: 'maintainer',
-      capabilities: ['billing:subscribe'],
-    });
-    const { result } = renderHook(() => useRole(), { wrapper });
-
-    await waitFor(() => expect(result.current).toBe('maintainer'));
   });
 });

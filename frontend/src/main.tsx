@@ -79,11 +79,7 @@ import {
   saveSoloLockedCell,
 } from '@/infrastructure/session/localStorageSolo';
 import { createHttpProgressSyncClient } from '@/infrastructure/api/identity/HttpProgressSyncClient';
-import {
-  clearTourSeen,
-  getTourSeen,
-  setTourSeen,
-} from '@/infrastructure/session/localStorageTour';
+import { clearTourSeen } from '@/infrastructure/session/localStorageTour';
 import { surveyAnonRatedStore } from '@/infrastructure/session/localStorageSurveyAnon';
 import {
   createSoloEntriesStore,
@@ -95,7 +91,6 @@ import {
   createSyncingSoloEntriesStore,
   type SoloProgressBlobStore,
 } from '@/application/progress';
-import type { TourSeenStore } from '@/application/tour/TourSeenStore';
 import type { SessionClient } from '@/application/session/SessionClient';
 import { registerServiceWorker } from '@/infrastructure/pwa';
 import { takeEarlyPress } from '@/infrastructure/earlyPress';
@@ -273,14 +268,6 @@ enableMocks()
       storage: soloEntriesStorage,
     });
 
-    // Onboarding-tour completion flag. Same indirection rationale as
-    // SoloEntriesStore — keep the localStorage seam outside ui/.
-    const tourSeenStore: TourSeenStore = {
-      get: getTourSeen,
-      set: setTourSeen,
-      clear: clearTourSeen,
-    };
-
     // Theme preference (ADR-0088). Same indirection rationale — Réglages consumes the port.
     const themeStore: ThemeStore = {
       load: loadThemePreference,
@@ -384,7 +371,6 @@ enableMocks()
             wordsRepository,
             sessionClient,
             soloEntriesStore,
-            tourSeenStore,
             lobbyClient,
             gameClient,
             getSession,
@@ -392,7 +378,7 @@ enableMocks()
             lobbyJoinCodeStash: sessionStorageLobbyJoinCodeStash,
           };
         })()
-      : { ...baseContext, puzzleRepository, puzzleSolver, customPuzzles, wordsRepository, sessionClient, soloEntriesStore, tourSeenStore };
+      : { ...baseContext, puzzleRepository, puzzleSolver, customPuzzles, wordsRepository, sessionClient, soloEntriesStore };
     const emailAuth = import.meta.env.VITE_FEATURE_EMAIL_AUTH === 'true';
     const router = createAppRouter({ context, multiplayer, emailAuth });
     namePagesWith((pathname) => pageTemplate(router, pathname));

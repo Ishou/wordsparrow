@@ -1,15 +1,5 @@
 import { css } from 'styled-system/css';
 
-export const eyebrow = css({
-  fontFamily: 'wsUi',
-  fontSize: '11px',
-  fontWeight: 'black',
-  letterSpacing: '0.08em',
-  textTransform: 'uppercase',
-  color: 'ws.eyebrow',
-  marginBottom: '6px',
-});
-
 export const lede = css({
   fontFamily: 'wsUi',
   fontSize: '14px',

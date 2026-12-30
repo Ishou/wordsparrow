@@ -13,6 +13,6 @@ export type {
   Puzzle,
   VerticalArrow,
 } from './puzzle';
-export { SAMPLE_PUZZLE, normalizeAnswerLetter } from './puzzle';
+export { normalizeAnswerLetter } from './puzzle';
 export { AUTHORED, entryProblem, gridFill, typeClue, typeWord, wordInCells } from './puzzle';
 export type { AuthoredEntry, ClueRefusal, EntryProblem, GridFill, WordInCells, WordRefusal } from './puzzle';

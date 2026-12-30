@@ -3,8 +3,7 @@
 // Sparse botanical SVG line drawings placed in the margins of ContentPage
 // routes. The ADR's strict rule is "never on the grid itself, never on
 // /grille": ContentPage is the wrapper for content routes (Accueil, Aide,
-// legal, Grilles); ViewportPage wraps the grille / lobby playing surfaces.
-// So integration at ContentPage gets us the right routes by structure
+// legal, Grilles). So integration at ContentPage gets us the right routes by structure
 // alone — no route-aware guard needed.
 //
 // All variants use currentColor so Panda's `accent` semantic token (mousse,

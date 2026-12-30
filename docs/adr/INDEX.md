@@ -44,6 +44,7 @@ ADR-0009  .github/workflows/deploy-api-k8s.yml     Deploy pattern: configure-in-
 ADR-0010  terraform/**                             OpenTofu remote state on Hetzner
 ADR-0011  terraform/k8s/**                         k8s subtree provisioned by OpenTofu
 ADR-0013  */worker/src/**                          Batch worker pattern (words/clues)
+ADR-0016  frontend/src/ui/play/PanZoom.tsx        The zoom stays inside the grid; the page itself never blocks the browser's own (WCAG 1.4.4). Written here: react-zoom-pan-pinch is gone
 ADR-0018  game/**                                  Game bounded context: HTTP + WebSocket
 ADR-0019  */api/asyncapi.yaml                      AsyncAPI 2.6, not 3.x
 ADR-0025  frontend/src/**/analytics/**             Matomo + RGPD posture

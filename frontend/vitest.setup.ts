@@ -33,11 +33,7 @@ if (typeof Element !== 'undefined' && typeof Element.prototype.scrollTo !== 'fun
   Element.prototype.scrollTo = (() => {}) as Element['scrollTo'];
 }
 
-// jsdom doesn't ship `ResizeObserver`; `react-zoom-pan-pinch` (used by
-// `Grid` to host pinch/zoom) instantiates one to track wrapper sizing.
-// A no-op stub is enough for our tests — we don't assert on transform
-// state, only on the cell-level focus / clue-panel interactions wired
-// through the wrapped grid.
+// jsdom doesn't ship `ResizeObserver`.
 if (typeof globalThis.ResizeObserver === 'undefined') {
   globalThis.ResizeObserver = class {
     observe() {}
@@ -46,10 +42,7 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
   } as unknown as typeof ResizeObserver;
 }
 
-// jsdom doesn't ship `visualViewport`; `@zag-js/tour` reads it on
-// machine start to track boundary size for the spotlight cutout. Stub
-// the minimum surface (size + listener no-ops) so tour-driven specs
-// can mount the machine without ReferenceError.
+// jsdom doesn't ship `visualViewport`.
 if (typeof window !== 'undefined' && typeof window.visualViewport === 'undefined') {
   // Use Object.defineProperty since jsdom marks the prop non-writable.
   Object.defineProperty(window, 'visualViewport', {

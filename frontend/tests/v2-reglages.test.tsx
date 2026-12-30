@@ -69,7 +69,6 @@ function renderReglages(
         saveElapsed: () => {},
         clearForPuzzle: () => {},
       },
-      tourSeenStore: { get: () => true, set: () => {}, clear: () => {} },
       themeStore,
       soundStore,
       skipFilledStore,
