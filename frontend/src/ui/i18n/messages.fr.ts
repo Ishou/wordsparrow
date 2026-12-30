@@ -67,6 +67,7 @@ export const fr = {
   'home.started.aria': '{{title}}, {{kind}}, {{progress}}',
   'home.started.daily': 'Grille du jour',
   'home.started.custom': 'Sur mesure',
+  'home.started.solution': 'Solution disponible',
   'home.started.todo': 'À jouer',
   'home.modes.title': 'Jouer autrement',
   'home.modes.multi': 'Joue à plusieurs',

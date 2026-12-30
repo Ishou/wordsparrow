@@ -8,6 +8,7 @@ const card = css({ display: 'flex', alignItems: 'center', gap: '14px', minWidth:
 const body = css({ flex: 1, minWidth: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', columnGap: '14px', rowGap: '7px', alignItems: 'center', lg: { gridTemplateColumns: 'minmax(0, 1fr)', rowGap: '3px' } });
 const name = css({ gridColumn: '1', fontSize: '15px', fontWeight: 'black', lineHeight: '20px' });
 const kindLine = css({ display: 'none', lg: { display: 'block', fontSize: '13px', fontWeight: 'bold', lineHeight: '18px', color: 'ws.textMuted' } });
+const solutionLine = css({ '&&': { display: 'block', gridColumn: '1', fontSize: '13px', fontWeight: 'bold', lineHeight: '16px', color: 'ws.textMuted', lg: { lineHeight: '18px' } } });
 const phoneKind = css({ lg: { display: 'none' } });
 const track = css({ gridColumn: '1', height: '6px', borderRadius: '3px', bg: 'ws.actionSoft', overflow: 'hidden', lg: { display: 'none' } });
 const fill = css({ display: 'block', height: '100%', borderRadius: '3px', bg: 'ws.action' });
@@ -31,7 +32,9 @@ export function Thumb({ pct }: { readonly pct: number }) {
   );
 }
 
-export const startedKind = (grid: StartedGrid): string => t(grid.kind === 'daily' ? 'home.started.daily' : 'home.started.custom');
+const hasSolution = (grid: StartedGrid): boolean => grid.kind === 'daily' && !grid.today && grid.pct > 0;
+
+export const startedKind = (grid: StartedGrid): string => t(hasSolution(grid) ? 'home.started.solution' : grid.kind === 'daily' ? 'home.started.daily' : 'home.started.custom');
 
 export function playSearch(grid: StartedGrid): { readonly date?: string; readonly grille?: string } {
   if (grid.kind === 'custom') return { grille: grid.puzzleId };
@@ -55,7 +58,7 @@ export function StartedGridCard({ grid, kind = startedKind(grid) }: { readonly g
           {grid.title}
           {grid.kind === 'custom' ? <span className={phoneKind}>, {kind.toLowerCase()}</span> : null}
         </span>
-        <span className={kindLine}>{kind}</span>
+        <span className={cx(kindLine, hasSolution(grid) && solutionLine)}>{kind}</span>
         <span className={track}><span className={fill} style={{ width: `${grid.pct}%` }} /></span>
         <span className={progress}>{state}</span>
       </span>
