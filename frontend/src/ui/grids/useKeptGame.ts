@@ -28,7 +28,7 @@ export function useKeptGame({ lobbyClient, lobbyId, lobby, players, currentPlaye
     }
     const mine = standingOf(game.race, currentPlayerId);
     keepGame(lobbyClient, currentPlayerId, {
-      id: lobbyId, code: lobby.code ?? '', state, gridConfig: lobby.gridConfig, playerCount: players.length, connectedCount: players.length,
+      id: lobbyId, code: lobby.code, state, gridConfig: lobby.gridConfig, playerCount: players.length, connectedCount: players.length,
       progress: { solvedCells: game.lockedPositions?.length ?? 0, totalCells: game.puzzle.cells.filter(({ kind }) => kind === 'letter').length },
       players: players.map(({ playerId, pseudonym, seat }) => ({ pseudonym, self: playerId === currentPlayerId, ...(seat !== undefined && { seat }) })),
       ownerless: lobby.ownerless ?? false, owned: isHost,

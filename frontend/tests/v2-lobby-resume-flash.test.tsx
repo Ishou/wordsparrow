@@ -372,14 +372,14 @@ describe('v2 /lobby/$lobbyId — its line in the games the home shows first', ()
   const summary = (id: string, lastActivityAt: string) => ({ id, code: 'A2B3C4', state: 'IN_PROGRESS', gridConfig: { width: 7, height: 7 }, playerCount: 1, connectedCount: 1, lastActivityAt, progress: { solvedCells: 0, totalCells: 1 } }) as LobbySummary;
   const other = summary('other', '2026-06-28T15:30:00Z');
   const before = summary(lobbyId, '2026-06-26T15:30:00Z');
-  const enter = async (known: LobbySummary[], player: string = sessionId) => {
-    const { router, lobbyClient } = makeRouter(async () => inProgressLobby);
+  const enter = async (known: LobbySummary[], player: string = sessionId, lobby: Lobby = inProgressLobby) => {
+    const { router, lobbyClient } = makeRouter(async () => lobby);
     keepGames(lobbyClient, { player, list: known });
     renderRouter(router);
     await act(async () => { await goLobby(router); });
     await screen.findByRole('button', { name: 'Options de la grille' });
     const list = () => [...lastGames(lobbyClient)!.list].sort((a, b) => Date.parse(b.lastActivityAt) - Date.parse(a.lastActivityAt)).map(({ id }) => id);
-    return { router, list };
+    return { router, list, kept: () => lastGames(lobbyClient)!.list.find(({ id }) => id === lobbyId) };
   };
 
   it('puts a game just joined first', async () => {
@@ -392,6 +392,18 @@ describe('v2 /lobby/$lobbyId — its line in the games the home shows first', ()
     expect(list()).toEqual(['other', lobbyId]);
     act(() => { for (const tell of [...subscribers]) tell({ type: 'cellUpdated', sessionId, row: 0, column: 0, letter: 'A', writtenAt: '2026-06-28T16:00:00Z' } as GameEvent); });
     expect(list()).toEqual([lobbyId, 'other']);
+  });
+
+  it.each([
+    ['keeps the code it had until the new one comes', [other, { ...before, code: 'Z9Y8X7' }], 'Z9Y8X7'],
+    ['waits for the code of a game that is new to the list', [other], undefined],
+  ])('%s', async (_what, known, code) => {
+    const uncoded = { ...inProgressLobby, code: undefined };
+    const { kept } = await enter(known, sessionId, uncoded);
+    act(() => { for (const tell of [...subscribers]) tell({ type: 'lobbyState', ...uncoded } as GameEvent); });
+    expect(kept()?.code).toBe(code);
+    act(() => { for (const tell of [...subscribers]) tell({ type: 'lobbyState', ...inProgressLobby } as GameEvent); });
+    expect(kept()?.code).toBe('A2B3C4');
   });
 
   it('writes nothing in the list of somebody else', async () => {
