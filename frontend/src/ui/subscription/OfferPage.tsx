@@ -21,11 +21,13 @@ export interface OfferPageProps {
   /** What signing in leads to: the name of the page this one stands for, and what it is. */
   readonly signIn: { readonly title: string; readonly description: string };
   readonly authClient?: AuthClient;
+  /** In place of the way to the subscription, for what is free with an account. */
+  readonly actions?: (askSignIn: () => void) => ReactNode;
   readonly children?: ReactNode;
 }
 
-/** What a page kept for subscribers shows to everyone else: what it brings, the way to the offer, and the way in for a subscriber who is signed out. */
-export function OfferPage({ title, text, picture, signIn, authClient, children }: OfferPageProps) {
+/** What a page shows to those it is not open to yet: what it brings, and the way in. */
+export function OfferPage({ title, text, picture, signIn, authClient, actions, children }: OfferPageProps) {
   const auth = useOptionalAuth();
   const guest = auth?.state.status === 'anon';
   // Someone known here whose session could not be checked may well have the subscription: they are not sold it again.
@@ -34,7 +36,7 @@ export function OfferPage({ title, text, picture, signIn, authClient, children }
   return (
     <SkyPage backTo="/" wide>
       <ResultLayout title={title} facts={<ResultLine>{text}</ResultLine>} picture={picture}>
-        {unsure ? <CheckAgain check={auth.refresh} /> : (
+        {actions ? actions(() => setSigningIn(true)) : unsure ? <CheckAgain check={auth.refresh} /> : (
           <>
             <Link to="/abonnement" className={cx(button, primary)}>
               <span className={lock} role="img" aria-label={t('home.modes.locked')}><LockSimple size={15} weight="bold" aria-hidden="true" /></span>

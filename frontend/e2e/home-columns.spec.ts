@@ -89,7 +89,7 @@ for (const width of [1024, 1280]) test(`the cards hold their words when the text
 test('a phone keeps three ways to play; a computer also leads straight to a friend’s game', async ({ page }) => {
   const join = page.getByRole('main').getByRole('link', { name: 'Rejoins un ami' });
   await page.setViewportSize({ width: 390, height: 844 });
-  await returnAs(page, PERSONAS.visitor);
+  await returnAs(page, PERSONAS.beginner);
   await expect(page.getByRole('button', { name: 'Joue à plusieurs' })).toBeVisible();
   await expect(join).toHaveCount(0);
   await page.setViewportSize({ width: 1280, height: 900 });

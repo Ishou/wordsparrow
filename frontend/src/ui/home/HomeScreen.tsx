@@ -118,6 +118,7 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
           ) : <VisitorSections onSignIn={() => setSheet('account')} />}
           <ModeCards
             onTogether={multiplayerOn ? () => { setCreateFailed(false); setSheet('together'); } : undefined}
+            guest={!playerName}
             locked={customLocked}
           />
           {gamesExpected ? null : games}

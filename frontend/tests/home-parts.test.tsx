@@ -69,7 +69,7 @@ describe('StartedGridCard', () => {
 describe('ModeCards', () => {
   it('leads to the ways to play together, alone, and to write a grid', async () => {
     const onTogether = vi.fn();
-    const { container } = await show(<ModeCards onTogether={onTogether} locked={false} />);
+    const { container } = await show(<ModeCards onTogether={onTogether} guest={false} locked={false} />);
     fireEvent.click(screen.getByRole('button', { name: /Joue à plusieurs/ }));
     expect(onTogether).toHaveBeenCalledOnce();
     expect(screen.getByRole('link', { name: 'Rejoins un ami' })).toHaveAttribute('href', '/join');
@@ -81,7 +81,7 @@ describe('ModeCards', () => {
   });
 
   it('puts the same lock on both pages kept for subscribers, which show what they bring', async () => {
-    await show(<ModeCards locked />);
+    await show(<ModeCards guest locked />);
     expect(screen.getByRole('link', { name: /Joue à l’infini.*réservé aux abonnés/ })).toHaveAttribute('href', '/sur-mesure');
     expect(screen.getByRole('link', { name: /Compose ta grille.*réservé aux abonnés/ })).toHaveAttribute('href', '/creer');
     expect(screen.queryByRole('button', { name: /Joue à plusieurs/ })).toBeNull();
