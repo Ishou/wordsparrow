@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { answerWith, type Answer } from './api';
 import { runAxe } from './axeRun';
@@ -13,8 +13,9 @@ export async function openAs(page: Page, who: ReadonlyArray<Answer>, path: strin
   await page.goto(path);
 }
 
-/** WCAG AA, and room for a finger. */
-export async function checked(page: Page, label: string): Promise<void> {
+/** WCAG AA, and room for a finger, once `shown` is there: the page before it, or the one that waits, looks finished too. */
+export async function checked(page: Page, label: string, shown: Locator): Promise<void> {
+  await expect(shown).toBeVisible();
   await settled(page);
   await runAxe(page, label);
   const zones = await touchZones(page, '[data-cell-kind]');

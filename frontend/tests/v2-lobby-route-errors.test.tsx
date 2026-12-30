@@ -263,7 +263,8 @@ describe('v2 /lobby/$lobbyId — a game whose seats are all taken', () => {
     stub.dispatch({ type: 'error', errorType: 'https://bliss.example/errors/lobby-full', title: 'Salon complet', status: 409 });
     expect(await screen.findByRole('heading', { name: 'La partie est complète' })).toBeTruthy();
     expect(screen.queryByText('Salon complet')).toBeNull();
-    expect(stub.calls.disconnect).toBe(1);
+    // The page shows a moment before the link is let go.
+    await waitFor(() => expect(stub.calls.disconnect).toBe(1));
     fireEvent.click(screen.getByRole('button', { name: 'Accueil' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
   });
@@ -277,8 +278,8 @@ describe('v2 /lobby/$lobbyId — in-game back does not relinquish (ADR-0098 §2)
     fireEvent.click(back);
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     // Navigating away must not relinquish ownership — only disconnect on unmount.
+    await waitFor(() => expect(stub.calls.disconnect).toBeGreaterThanOrEqual(1));
     expect(stub.calls.leaveLobby).toBe(0);
-    expect(stub.calls.disconnect).toBeGreaterThanOrEqual(1);
   });
 
   it('drives the ownerless claim banner from the REST snapshot flag on entry', async () => {
