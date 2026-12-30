@@ -399,7 +399,7 @@ class PostgresLobbyRepositoryTest : SeatMovesContract() {
 
     // ADR-0098 §4: ownerless (owner_user_id IS NULL) non-terminal lobbies idle past the cutoff.
     @Test
-    fun `findIdleOwnerless returns ownerless non-terminal lobbies at or before the cutoff`() =
+    fun `findIdle OWNERLESS returns ownerless non-terminal lobbies at or before the cutoff`() =
         runTest {
             val idleWaiting =
                 waitingLobby(id = LobbyId.generate(), owner = sessionA, ownerUserId = null)
@@ -421,13 +421,13 @@ class PostgresLobbyRepositoryTest : SeatMovesContract() {
             repo.save(ownedInProgress)
             repo.save(freshOwnerless)
 
-            val result = repo.findIdleOwnerless(baseInstant)
+            val result = repo.findIdle(IdleLobbies.OWNERLESS, baseInstant)
 
-            assertThat(result.map { it.id }).containsExactlyInAnyOrder(idleWaiting.id, idleInProgress.id)
+            assertThat(result).containsExactlyInAnyOrder(idleWaiting.id, idleInProgress.id)
         }
 
     @Test
-    fun `findIdleOwnerless excludes COMPLETED ownerless lobbies`() =
+    fun `findIdle OWNERLESS excludes COMPLETED ownerless lobbies`() =
         runTest {
             // completedLobby defaults ownerUserId to null (inProgressLobby default), so it is ownerless.
             val completedOwnerless =
@@ -435,11 +435,11 @@ class PostgresLobbyRepositoryTest : SeatMovesContract() {
                     .copy(lastActivityAt = baseInstant.minusSeconds(3600))
             repo.save(completedOwnerless)
 
-            assertThat(repo.findIdleOwnerless(baseInstant)).isEmpty()
+            assertThat(repo.findIdle(IdleLobbies.OWNERLESS, baseInstant)).isEmpty()
         }
 
     @Test
-    fun `findIdleWaiting returns waiting lobbies at or before the cutoff and excludes IN_PROGRESS`() =
+    fun `findIdle WAITING returns waiting lobbies at or before the cutoff and excludes IN_PROGRESS`() =
         runTest {
             val idleWaiting =
                 waitingLobby(
@@ -461,13 +461,13 @@ class PostgresLobbyRepositoryTest : SeatMovesContract() {
             repo.save(freshWaiting)
             repo.save(idleInProgress)
 
-            val result = repo.findIdleWaiting(baseInstant)
+            val result = repo.findIdle(IdleLobbies.WAITING, baseInstant)
 
-            assertThat(result.map { it.id }).containsExactly(idleWaiting.id)
+            assertThat(result).containsExactly(idleWaiting.id)
         }
 
     @Test
-    fun `findIdleInProgress returns in-progress lobbies at or before the cutoff and excludes WAITING and COMPLETED`() =
+    fun `findIdle IN_PROGRESS returns in-progress lobbies at or before the cutoff and excludes WAITING and COMPLETED`() =
         runTest {
             val idleInProgress =
                 inProgressLobby(
@@ -491,13 +491,13 @@ class PostgresLobbyRepositoryTest : SeatMovesContract() {
             repo.save(idleWaiting)
             repo.save(idleCompleted)
 
-            val result = repo.findIdleInProgress(baseInstant)
+            val result = repo.findIdle(IdleLobbies.IN_PROGRESS, baseInstant)
 
-            assertThat(result.map { it.id }).containsExactly(idleInProgress.id)
+            assertThat(result).containsExactly(idleInProgress.id)
         }
 
     @Test
-    fun `findIdleCompleted returns completed lobbies at or before the cutoff and excludes WAITING and IN_PROGRESS`() =
+    fun `findIdle COMPLETED returns completed lobbies at or before the cutoff and excludes WAITING and IN_PROGRESS`() =
         runTest {
             val idleCompleted =
                 completedLobby(
@@ -519,9 +519,9 @@ class PostgresLobbyRepositoryTest : SeatMovesContract() {
             repo.save(freshCompleted)
             repo.save(idleWaiting)
 
-            val result = repo.findIdleCompleted(baseInstant)
+            val result = repo.findIdle(IdleLobbies.COMPLETED, baseInstant)
 
-            assertThat(result.map { it.id }).containsExactly(idleCompleted.id)
+            assertThat(result).containsExactly(idleCompleted.id)
         }
 
     @Test
@@ -624,7 +624,7 @@ class PostgresLobbyRepositoryTest : SeatMovesContract() {
 
     // ADR-0055 amendment 2026-07-03: an authed seat exempts a COMPLETED lobby from GC.
     @Test
-    fun `findIdleCompleted excludes an idle COMPLETED lobby whose seat carries a userId`() =
+    fun `findIdle COMPLETED excludes an idle COMPLETED lobby whose seat carries a userId`() =
         runTest {
             val authed =
                 completedLobby(id = LobbyId.generate(), owner = sessionA)
@@ -643,14 +643,14 @@ class PostgresLobbyRepositoryTest : SeatMovesContract() {
             repo.save(authed)
             repo.save(anonIdle)
 
-            val result = repo.findIdleCompleted(baseInstant)
+            val result = repo.findIdle(IdleLobbies.COMPLETED, baseInstant)
 
-            assertThat(result.map { it.id }).containsExactly(anonIdle.id)
+            assertThat(result).containsExactly(anonIdle.id)
         }
 
     // ADR-0055/0066 regression: after the leave-grace drops the owner seat, only owner_user_id marks the lobby as authed — the GC must not delete it despite there being no authed seat.
     @Test
-    fun `findIdleCompleted excludes an owner-owned lobby after the owner seat is gone`() =
+    fun `findIdle COMPLETED excludes an owner-owned lobby after the owner seat is gone`() =
         runTest {
             val ownerUserId = UserId("66666666-6666-6666-6666-666666666666")
             val ownerOwned =
@@ -666,9 +666,9 @@ class PostgresLobbyRepositoryTest : SeatMovesContract() {
                     .copy(lastActivityAt = baseInstant.minusSeconds(3600))
             repo.save(anonIdle)
 
-            val result = repo.findIdleCompleted(baseInstant)
+            val result = repo.findIdle(IdleLobbies.COMPLETED, baseInstant)
 
-            assertThat(result.map { it.id }).containsExactly(anonIdle.id)
+            assertThat(result).containsExactly(anonIdle.id)
         }
 
     // ADR-0066: cross-device union keyed by the seat userId stamped at rebind.

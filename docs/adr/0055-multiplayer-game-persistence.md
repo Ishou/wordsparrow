@@ -511,6 +511,10 @@ to the seat its finder holds then, to nobody if their session was erased meanwhi
 One case is accepted: an account that leaves the game and is deleted, both during the
 same check, is still named as the finder of that word.
 
+**The cleanup** of §c compares the state, the owner, the seats and the date, and reads no
+game: one that no longer reads is deleted when its time comes, like the others. Its steps
+do not depend on each other, and a lobby whose deletion fails does not stop the next.
+
 **A seat held by an account** still needs the cookie of that account (ADR-0066 (g)).
 The seat is read under the lock of the lobby; if another account holds it, the
 lobby is left as it is.

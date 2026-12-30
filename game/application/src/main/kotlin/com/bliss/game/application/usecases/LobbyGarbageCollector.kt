@@ -1,9 +1,9 @@
 package com.bliss.game.application.usecases
 
 import com.bliss.game.application.ports.Clock
+import com.bliss.game.application.ports.IdleLobbies
 import com.bliss.game.application.ports.LobbyRepository
 import com.bliss.game.application.ports.SessionSecretRepository
-import com.bliss.game.domain.LobbyLifecycleState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.time.Duration
+import java.time.Instant
 
 /**
  * Sweeps lobbies whose `lastActivityAt` is older than the state-specific TTL
@@ -61,41 +62,11 @@ class LobbyGarbageCollector(
      */
     suspend fun sweepOnce(): Int {
         val now = clock.now()
-        val waitingCutoff = now.minus(waitingTtl)
-        val completedCutoff = now.minus(completedTtl)
-        val ownerlessCutoff = now.minus(ownerlessTtl)
-        val inProgressCutoff = now.minus(inProgressTtl)
-        var evicted = 0
-        evicted +=
-            evictAll(
-                candidates = repo.findIdleWaiting(waitingCutoff),
-                cutoff = waitingCutoff,
-                requiredState = LobbyLifecycleState.WAITING,
-            )
-        evicted +=
-            evictAll(
-                candidates = repo.findIdleCompleted(completedCutoff),
-                cutoff = completedCutoff,
-                requiredState = LobbyLifecycleState.COMPLETED,
-                // ADR-0055 amendment: an authed seat exempts; re-checked under the lock so a sign-in racing the scan cannot lose the lobby.
-                stillEligible = { lobby -> lobby.players.values.none { it.userId != null } },
-            )
-        evicted +=
-            evictAll(
-                candidates = repo.findIdleOwnerless(ownerlessCutoff),
-                cutoff = ownerlessCutoff,
-                // Guarded by ownership, not a single state (ADR-0098 §4): non-terminal + still ownerless, re-checked so a claim racing the scan cannot lose the lobby.
-                requiredState = null,
-                stillEligible = { lobby -> lobby.isOwnerless() && lobby.state != LobbyLifecycleState.COMPLETED },
-            )
-        evicted +=
-            evictAll(
-                candidates = repo.findIdleInProgress(inProgressCutoff),
-                cutoff = inProgressCutoff,
-                // INACTIVITY, not age: an actively-played game touches lastActivityAt (ADR-0055 amendment 2026-07-09). Re-checked so a resumed game racing the scan cannot lose the lobby.
-                requiredState = LobbyLifecycleState.IN_PROGRESS,
-                stillEligible = { lobby -> lobby.state == LobbyLifecycleState.IN_PROGRESS },
-            )
+        val evicted =
+            evictAll(IdleLobbies.WAITING, now.minus(waitingTtl)) +
+                evictAll(IdleLobbies.COMPLETED, now.minus(completedTtl)) +
+                evictAll(IdleLobbies.OWNERLESS, now.minus(ownerlessTtl)) +
+                evictAll(IdleLobbies.IN_PROGRESS, now.minus(inProgressTtl))
         if (evicted > 0) {
             log.info(
                 "lobby.gc.evicted count={} waitingTtlHours={} completedTtlDays={} ownerlessTtlDays={} inProgressTtlDays={}",
@@ -106,38 +77,32 @@ class LobbyGarbageCollector(
                 inProgressTtl.toDays(),
             )
         }
-        val forgotten = secrets.forgetUnseated(now.minus(secretTtl))
+        val forgotten = alone("secrets") { secrets.forgetUnseated(now.minus(secretTtl)) } ?: 0
         if (forgotten > 0) log.info("session_secret.gc.forgotten count={} secretTtlDays={}", forgotten, secretTtl.toDays())
         return evicted
     }
 
     private suspend fun evictAll(
-        candidates: List<com.bliss.game.domain.Lobby>,
-        cutoff: java.time.Instant,
-        requiredState: LobbyLifecycleState?,
-        stillEligible: (com.bliss.game.domain.Lobby) -> Boolean = { true },
-    ): Int {
-        var evicted = 0
-        for (candidate in candidates) {
-            // Re-validate inside mutate(): a player could have joined / written / re-opened
-            // between the snapshot scan and the eviction. Only delete (return null) when the
-            // lobby still matches [requiredState] (any state when null), still beyond the cutoff and still eligible.
-            var deleted = false
-            repo.mutate(candidate.id) { current ->
-                if ((requiredState == null || current.state == requiredState) &&
-                    !current.lastActivityAt.isAfter(cutoff) &&
-                    stillEligible(current)
-                ) {
-                    deleted = true
-                    null // delete signal
-                } else {
-                    current
-                }
-            }
-            if (deleted) evicted++
+        kind: IdleLobbies,
+        cutoff: Instant,
+    ): Int =
+        alone(kind.name) { repo.findIdle(kind, cutoff) }
+            .orEmpty()
+            .count { id -> alone(kind.name) { repo.deleteIdle(id, kind, cutoff) } == true }
+
+    /** Runs one part of a sweep, whose failure stops no other. Errors may quote a stored game: only their type is logged. */
+    private suspend fun <T> alone(
+        step: String,
+        run: suspend () -> T,
+    ): T? =
+        try {
+            run()
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (cause: Exception) {
+            log.warn("lobby.gc.step_failed step={} error={}", step, cause.javaClass.simpleName)
+            null
         }
-        return evicted
-    }
 
     /**
      * Launches the GC loop on [scope] and returns the controlling [Job]. The
@@ -163,7 +128,7 @@ class LobbyGarbageCollector(
                     throw cancellation
                 } catch (cause: Throwable) {
                     // Never let a sweep failure kill the loop — log and continue.
-                    log.warn("lobby.gc.sweep_failed cause={}", cause.message, cause)
+                    log.warn("lobby.gc.sweep_failed error={}", cause.javaClass.simpleName)
                 }
                 delay(sweepInterval.toMillis())
             }

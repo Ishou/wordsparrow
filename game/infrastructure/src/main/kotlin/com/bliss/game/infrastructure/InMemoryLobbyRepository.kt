@@ -122,30 +122,6 @@ class InMemoryLobbyRepository(
             it.ownerUserId == userId && it.state != LobbyLifecycleState.COMPLETED
         }
 
-    // ADR-0098 §4: ownerless non-terminal lobbies idle past the cutoff -- the relinquished/RGPD-vacated sweep.
-    override suspend fun findIdleOwnerless(cutoff: Instant): List<Lobby> =
-        store.values.filter {
-            it.ownerUserId == null &&
-                it.state != LobbyLifecycleState.COMPLETED &&
-                !it.lastActivityAt.isAfter(cutoff)
-        }
-
-    override suspend fun findIdleWaiting(cutoff: Instant): List<Lobby> =
-        store.values.filter { it.state == LobbyLifecycleState.WAITING && !it.lastActivityAt.isAfter(cutoff) }
-
-    // ADR-0055 amendment 2026-07-09: IN_PROGRESS ghosts idle past 30d -- INACTIVITY, not age.
-    override suspend fun findIdleInProgress(cutoff: Instant): List<Lobby> =
-        store.values.filter { it.state == LobbyLifecycleState.IN_PROGRESS && !it.lastActivityAt.isAfter(cutoff) }
-
-    // owner arm mirrors findByUserId so an authed-owned COMPLETED lobby is not GC'd after the leave-grace drops the owner seat (ADR-0055/0066).
-    override suspend fun findIdleCompleted(cutoff: Instant): List<Lobby> =
-        store.values.filter { lobby ->
-            lobby.state == LobbyLifecycleState.COMPLETED &&
-                !lobby.lastActivityAt.isAfter(cutoff) &&
-                lobby.ownerUserId == null &&
-                lobby.players.values.none { it.userId != null }
-        }
-
     override suspend fun findIdle(
         kind: IdleLobbies,
         cutoff: Instant,
