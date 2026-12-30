@@ -80,7 +80,7 @@ export function ConnexionScreen({ onSignedIn }: ConnexionScreenProps) {
     try {
       const result = await authClient.verifyEmailOtp(email.trim(), fullCode);
       if (result === 'ok') {
-        await refresh();
+        await refresh({ sessionChanged: true });
         say(t('v2.connexion.sr.success'));
         onSignedIn();
       } else {

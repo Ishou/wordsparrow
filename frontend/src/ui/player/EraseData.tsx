@@ -42,7 +42,7 @@ export function EraseData() {
     audienceChoice?.eraseKept();
     authoredDrafts?.clear(state.whoami.userId);
     try {
-      await refresh();
+      await refresh({ sessionChanged: true });
     } catch {
       // Erase succeeded but the session refresh didn't: hard-navigate so no stale auth chrome survives.
       window.location.href = '/';

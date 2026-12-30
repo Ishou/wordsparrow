@@ -114,7 +114,7 @@ export function MenuSheet({ open, onClose, streak }: MenuSheetProps) {
     onClose();
     try {
       await authClient.logout();
-      await refresh();
+      await refresh({ sessionChanged: true });
       void navigate({ to: '/' });
     } catch (cause) {
       console.warn('logout failed', cause);

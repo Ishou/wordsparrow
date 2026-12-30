@@ -47,7 +47,7 @@ export function PlayerScreen() {
   const { authClient, themeStore, soundStore, skipFilledStore, reducedMotionStore, vibration, puzzleRepository, soloEntriesStore, customPuzzles, progressSyncService } = useRouteContext({ from: '__root__' });
   const rename = authClient && (async (pseudonym: string) => {
     await authClient.updateMe(pseudonym);
-    await refresh();
+    await refresh({ sessionChanged: true });
   });
   const loading = state.status === 'loading';
   const subscriber = loading ? undefined : subscribed;
