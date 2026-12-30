@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted
+Accepted. The library of §1 went with the old grid (2026-12-30): `frontend/src/ui/play/PanZoom.tsx`
+now does the zoom, still inside the grid only (§2, §3).
 
 ## Context
 

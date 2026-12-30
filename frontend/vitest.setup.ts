@@ -33,11 +33,7 @@ if (typeof Element !== 'undefined' && typeof Element.prototype.scrollTo !== 'fun
   Element.prototype.scrollTo = (() => {}) as Element['scrollTo'];
 }
 
-// jsdom doesn't ship `ResizeObserver`; `react-zoom-pan-pinch` (used by
-// `Grid` to host pinch/zoom) instantiates one to track wrapper sizing.
-// A no-op stub is enough for our tests — we don't assert on transform
-// state, only on the cell-level focus / clue-panel interactions wired
-// through the wrapped grid.
+// jsdom doesn't ship `ResizeObserver`.
 if (typeof globalThis.ResizeObserver === 'undefined') {
   globalThis.ResizeObserver = class {
     observe() {}
