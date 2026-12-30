@@ -71,7 +71,11 @@ export function useGames({ lobbyClient, getSession, authClient, homeMemory }: Ga
     // Safety net for a session that expired between load and tap (ADR-0083).
     onError: (cause) => {
       if (cause instanceof LobbyClientError && cause.kind === 'unauthorized') setSignIn({ open: true });
-      else showToast({ text: t('grids.games.createFailed'), tone: 'error' });
+      else {
+        showToast({ text: t('grids.games.createFailed'), tone: 'error' });
+        // Perhaps created all the same, its answer lost.
+        setAsked((n) => n + 1);
+      }
     },
   });
 

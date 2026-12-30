@@ -267,10 +267,10 @@ describe('v2 home co-op entry', () => {
 describe('the card to play together, where « Rejoins un ami » is a card too', () => {
   let shown = true;
   const card = () => screen.findByRole('button', { name: /Crée une partie/ });
-  const open = (createLobby: LobbyClient['createLobby'], whoami: WhoAmIResult | Error = AUTHED_USER) => {
+  const open = (createLobby: LobbyClient['createLobby'], whoami: WhoAmIResult | Error = AUTHED_USER, more: Partial<LobbyClient> = {}) => {
     shown = true;
     vi.stubGlobal('matchMedia', (media: string) => ({ media, matches: media.includes('64rem') && shown, addEventListener: () => {}, removeEventListener: () => {} }));
-    return renderHome({ multiplayer: true, whoami, lastName: 'Renard 423', lobbyClient: { createLobby } });
+    return renderHome({ multiplayer: true, whoami, lastName: 'Renard 423', lobbyClient: { createLobby, ...more } });
   };
 
   it('creates one game, says so on the card, which stays focusable', async () => {
@@ -316,6 +316,14 @@ describe('the card to play together, where « Rejoins un ami » is a card too', 
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(await card());
     await waitFor(() => expect(router.state.location.pathname).toBe(`/lobby/${lobbyId}`));
+  });
+
+  it('lists a game created all the same, its answer lost', async () => {
+    const listMyLobbiesForUser = vi.fn().mockResolvedValueOnce([summary('aaaaaaaa', 'Ana', 10)]).mockResolvedValue([summary('aaaaaaaa', 'Ana', 10), summary('bbbbbbbb', 'Tom', 12)]);
+    open(vi.fn().mockRejectedValue(new Error('too long')), AUTHED_USER, { listMyLobbiesForUser });
+    await screen.findByRole('link', { name: /^Avec Ana/ });
+    fireEvent.click(await card());
+    expect(await screen.findByRole('link', { name: /^Avec Tom/ })).toBeInTheDocument();
   });
 
   it('shows the game already under way, and gives the focus back to the card', async () => {

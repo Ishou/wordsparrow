@@ -125,7 +125,7 @@ export function createHttpLobbyClient(
   return {
     async createLobby({ ownerSessionId, ownerPseudonym }) {
       const wire = await safeRequest(() =>
-        client.POST('/v1/lobbies', { body: { ownerSessionId, ownerPseudonym } }),
+        client.POST('/v1/lobbies', { body: { ownerSessionId, ownerPseudonym }, signal: AbortSignal.timeout(LIMIT_MS) }),
       );
       // Carry the server-issued `LobbyId` through to callers — the home
       // route reads it to navigate to `/lobby/:lobbyId`. `getLobby`
