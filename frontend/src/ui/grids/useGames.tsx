@@ -48,6 +48,8 @@ const lastGames = new WeakMap<LobbyClient, GamesAnswer>();
 const PASSING: ReadonlyArray<number | null> = [null, 502, 503, 504];
 const passes = (cause: unknown) => cause instanceof LobbyClientError && PASSING.includes(cause.status);
 const NONE: ReadonlyArray<LobbySummary> = [];
+// The player already waited for the first answer.
+const SECOND_LOOK_MS = 3_000;
 
 /** The player's multiplayer games, and what they can do with them. */
 export function useGames({ lobbyClient, getSession, authClient, homeMemory }: GamesDeps): Games {
@@ -73,12 +75,17 @@ export function useGames({ lobbyClient, getSession, authClient, homeMemory }: Ga
     },
   });
 
+  // ADR-0066: a signed-in player gets the games of all their devices; a guest those of this session.
+  const readGames = useCallback(
+    () => (authStatus === 'authed' ? lobbyClient.listMyLobbiesForUser() : lobbyClient.listMyLobbies(getSession().sessionId)),
+    [lobbyClient, getSession, authStatus],
+  );
+
   useEffect(() => {
     if (player === null) return;
     let left = false;
-    // ADR-0066: a signed-in player gets the games of all their devices; a guest those of this session.
     const stop = keepAsking({
-      ask: () => (authStatus === 'authed' ? lobbyClient.listMyLobbiesForUser() : lobbyClient.listMyLobbies(getSession().sessionId)),
+      ask: readGames,
       onAnswer: (found) => {
         const next = { player, list: found.map((game) => withOwnerSeated(game, pseudonym)) };
         lastGames.set(lobbyClient, next);
@@ -90,7 +97,7 @@ export function useGames({ lobbyClient, getSession, authClient, homeMemory }: Ga
       onBack: () => setAsked((n) => n + 1),
     });
     return () => { left = true; stop(); };
-  }, [lobbyClient, getSession, homeMemory, authStatus, player, pseudonym, asked]);
+  }, [lobbyClient, readGames, homeMemory, authStatus, player, pseudonym, asked]);
 
   const claim = useCallback((id: LobbyId) => {
     // Taking a game over needs an account (ADR-0083, ADR-0098).
@@ -103,10 +110,15 @@ export function useGames({ lobbyClient, getSession, authClient, homeMemory }: Ga
 
   const leave = useCallback(
     (id: LobbyId) => lobbyClient.leaveLobby(id, authStatus === 'authed' ? undefined : getSession().sessionId)
+      // The seat may be gone and only the answer lost: the list tells.
+      .catch(async (failure: unknown) => {
+        const tooLong = new Promise<null>((resolve) => { setTimeout(resolve, SECOND_LOOK_MS, null); });
+        const games = await Promise.race([readGames(), tooLong]).catch(() => null);
+        if (!games || games.some((game) => game.id === id)) throw failure;
+      })
       .then(() => { if (homeMemory) forgetExpectedGame(homeMemory); })
-      // After a failure too: the seat may be gone and only the answer lost.
       .finally(() => setAsked((n) => n + 1)),
-    [lobbyClient, getSession, homeMemory, authStatus],
+    [lobbyClient, getSession, readGames, homeMemory, authStatus],
   );
   const retry = useCallback(() => {
     setAnswer(undefined);
