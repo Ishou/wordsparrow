@@ -930,6 +930,7 @@ export const fr = {
   'v2.custom.confirm.live': 'Validés en direct',
   'v2.custom.confirm.end': 'Vérifiés à la fin',
   'v2.custom.start': 'Commencer',
+  'v2.custom.waiting': 'Ton dernier choix arrive. Tu peux déjà choisir ou commencer.',
   'v2.custom.starting': 'Préparation de la grille…',
   'v2.custom.error.failed': 'La grille n’a pas pu être préparée. Réessaie.',
   'v2.custom.error.alreadyGenerating': 'Une autre de tes grilles est en préparation. Réessaie dans un instant.',

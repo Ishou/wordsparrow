@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { CustomPuzzles, CustomPuzzleSummary } from '@/application';
+import type { CustomPuzzles, CustomPuzzleSettings, CustomPuzzleSummary } from '@/application';
 import { useOptionalAuth } from '@/ui/components/auth';
 
 // Survives unmounts, so that coming back to the home shows the list at once; kept with the player it belongs to.
@@ -11,10 +11,7 @@ interface CustomGrids {
   readonly failed?: boolean;
 }
 
-/** To call when a grid was created: the known list is no longer complete. */
-export function forgetCustomGrids(customPuzzles: CustomPuzzles): void {
-  lastGrids.delete(customPuzzles);
-}
+const lastMade = new WeakMap<CustomPuzzles, { readonly player: string; readonly settings: CustomPuzzleSettings }>();
 
 const NONE: ReadonlyArray<CustomPuzzleSummary> = [];
 
@@ -28,10 +25,12 @@ export function useCustomGrids(customPuzzles: CustomPuzzles | undefined) {
   useEffect(() => {
     if (!available) return;
     let cancelled = false;
+    const madeBefore = lastMade.get(customPuzzles);
     customPuzzles.list().then(
       (items) => {
         const next = { player, items };
-        lastGrids.set(customPuzzles, next);
+        // An answer asked for before a grid was made does not hold it.
+        if (lastMade.get(customPuzzles) === madeBefore) lastGrids.set(customPuzzles, next);
         if (!cancelled) setAnswer(next);
       },
       () => {
@@ -44,5 +43,12 @@ export function useCustomGrids(customPuzzles: CustomPuzzles | undefined) {
   }, [available, customPuzzles, player]);
 
   const known = available && answer?.player === player ? answer : null;
-  return { grids: known?.items ?? NONE, loading: auth?.status === 'loading' || (available && known === null), failed: known?.failed === true };
+  // The known list is no longer complete, but its newest grid is.
+  const made = (settings: CustomPuzzleSettings) => {
+    if (!customPuzzles) return;
+    lastGrids.delete(customPuzzles);
+    if (player !== null) lastMade.set(customPuzzles, { player, settings });
+  };
+  const newest = customPuzzles && lastMade.get(customPuzzles);
+  return { made, lastMade: newest?.player === player ? newest?.settings : undefined, grids: known?.items ?? NONE, loading: auth?.status === 'loading' || (available && known === null), failed: known?.failed === true };
 }

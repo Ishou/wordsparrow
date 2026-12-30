@@ -1,17 +1,23 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CustomPuzzleError, type CustomPuzzles, type CustomPuzzleSummary } from '@/application';
 import type { Puzzle } from '@/domain';
 import { expectAxeClean } from '@/test/a11y';
 import { AuthProvider } from '@/ui/components/auth';
 import { CustomGridScreen } from '@/ui/v2/CustomGridScreen';
+import { useCustomGrids } from '@/ui/v2/useCustomGrids';
 
 const SUBSCRIBER = { userId: 'u1', displayName: 'Colibri', capabilities: ['grilles:generate', 'grilles:all'] };
 const FREE = { ...SUBSCRIBER, capabilities: [] };
 const LAST: CustomPuzzleSummary = { id: 'old', width: 15, height: 12, confirmWords: false, totalLetterCells: 90, createdAt: '2026-12-20T10:00:00Z' };
 
-async function open(whoami: object | null | (() => Promise<unknown>), custom: Partial<CustomPuzzles> = {}, shown: () => Promise<unknown> = () => waitFor(() => expect(startButton()).toBeEnabled()), lastName?: string) {
+// Loads the player's grids the way the home does.
+function Home({ customPuzzles }: { readonly customPuzzles: CustomPuzzles }) {
+  return <p>{useCustomGrids(customPuzzles).loading ? 'attente' : 'accueil'}</p>;
+}
+
+async function open(whoami: object | null | (() => Promise<unknown>), custom: Partial<CustomPuzzles> = {}, shown: () => Promise<unknown> = () => waitFor(() => expect(startButton()).toBeEnabled()), lastName?: string, from = '/sur-mesure') {
   const customPuzzles: CustomPuzzles = {
     create: vi.fn(async () => ({ id: 'new-grid' }) as Puzzle),
     list: vi.fn(async () => []),
@@ -29,14 +35,24 @@ async function open(whoami: object | null | (() => Promise<unknown>), custom: Pa
       at('/play', () => null),
       at('/abonnement', () => null),
       at('/grilles', () => null),
+      at('/', withAuth(<Home customPuzzles={customPuzzles} />)),
     ]),
-    history: createMemoryHistory({ initialEntries: ['/sur-mesure'] }),
+    history: createMemoryHistory({ initialEntries: [from] }),
   });
   const view = render(<RouterProvider router={router} />);
   await shown();
   return { customPuzzles, router, view };
 }
 const startButton = () => screen.getByRole('button', { name: 'Commencer' });
+const selected = () => screen.queryAllByRole('button', { pressed: true }).map((tile) => tile.textContent);
+const LAST_ONES = ['15 × 12', 'NIDVérifiés à la fin'];
+const USUAL = ['11 × 11', 'NIDValidés en direct'];
+function held<T>() {
+  let give!: (value: T) => void;
+  let fail!: (error: Error) => void;
+  const promise = new Promise<T>((resolve, reject) => { give = resolve; fail = reject; });
+  return { promise, give, fail };
+}
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
 describe('CustomGridScreen', () => {
@@ -123,5 +139,98 @@ describe('CustomGridScreen', () => {
     await open(SUBSCRIBER, { create: async () => Promise.reject(new CustomPuzzleError('subscription-required', 'x')) });
     fireEvent.click(startButton());
     expect(await screen.findByRole('dialog', { name: 'Joue à l’infini' })).toBeInTheDocument();
+  });
+
+  describe('the last choice', () => {
+    afterEach(() => vi.useRealTimers());
+
+    async function openWaiting(custom: Partial<CustomPuzzles> = {}) {
+      const list = held<CustomPuzzleSummary[]>();
+      const opened = await open(SUBSCRIBER, { list: () => list.promise, ...custom });
+      return { ...opened, list };
+    }
+
+    it('selects nothing until the answer, then what the player chose last time', async () => {
+      const { list } = await openWaiting();
+      expect(selected()).toEqual([]);
+      expect(startButton()).toHaveAccessibleDescription('Ton dernier choix arrive. Tu peux déjà choisir ou commencer.');
+      await act(async () => list.give([LAST]));
+      expect(selected()).toEqual(LAST_ONES);
+      expect(startButton()).not.toHaveAccessibleDescription();
+    });
+
+    it('is accessible while it is waited for', async () => {
+      const { view } = await openWaiting();
+      await expectAxeClean(view.container);
+    });
+
+    it.each([['has none', (list: ReturnType<typeof held<CustomPuzzleSummary[]>>) => list.give([])], ['fails', (list: ReturnType<typeof held<CustomPuzzleSummary[]>>) => list.fail(new Error('offline'))]])('takes the usual choices when the server %s', async (_, answer) => {
+      const { list } = await openWaiting();
+      await act(async () => answer(list));
+      expect(selected()).toEqual(USUAL);
+    });
+
+    it('takes the usual choices for good when the answer is slow', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const { list } = await openWaiting();
+      await act(async () => {});
+      await act(async () => vi.advanceTimersByTime(1000));
+      expect(selected()).toEqual(USUAL);
+      await act(async () => list.give([LAST]));
+      expect(selected()).toEqual(USUAL);
+    });
+
+    it('never takes back what the player chose meanwhile', async () => {
+      const { list, customPuzzles, router } = await openWaiting();
+      press('7 × 7');
+      expect(selected()).toEqual(['7 × 7']);
+      await act(async () => list.give([LAST]));
+      expect(selected()).toEqual(['7 × 7', LAST_ONES[1]]);
+      fireEvent.click(startButton());
+      await waitFor(() => expect(router.state.location.pathname).toBe('/play'));
+      expect(customPuzzles.create).toHaveBeenCalledWith({ width: 7, height: 7, confirmWords: false });
+    });
+
+    it('starts once the last choice is known when the player was quicker', async () => {
+      const { list, customPuzzles } = await openWaiting();
+      fireEvent.click(startButton());
+      expect(screen.getByRole('button', { name: 'Préparation de la grille…' })).toBeDisabled();
+      expect(customPuzzles.create).not.toHaveBeenCalled();
+      await act(async () => list.give([LAST]));
+      expect(customPuzzles.create).toHaveBeenCalledExactlyOnceWith({ width: 15, height: 12, confirmWords: false });
+    });
+
+    it('is there at once from the home, and stays when the list changes', async () => {
+      const again = held<CustomPuzzleSummary[]>();
+      const list = vi.fn().mockResolvedValueOnce([LAST]).mockReturnValue(again.promise);
+      const { router } = await open(SUBSCRIBER, { list }, () => screen.findByText('accueil'), undefined, '/');
+      await act(async () => router.navigate({ to: '/sur-mesure' }));
+      expect(selected()).toEqual(LAST_ONES);
+      await act(async () => again.give([{ ...LAST, id: 'newer', width: 5, height: 5 }]));
+      expect(selected()).toEqual(LAST_ONES);
+    });
+
+    it('is there at once after the grid it made', async () => {
+      const list = vi.fn().mockResolvedValueOnce([]).mockReturnValue(new Promise(() => {}));
+      const { router } = await open(SUBSCRIBER, { list });
+      press('7 × 7');
+      fireEvent.click(startButton());
+      await waitFor(() => expect(router.state.location.pathname).toBe('/play'));
+      await act(async () => router.navigate({ to: '/sur-mesure' }));
+      expect(selected()).toEqual(['7 × 7', USUAL[1]]);
+    });
+
+    it('is the grid just made, even when an older list lands after it', async () => {
+      const older = held<CustomPuzzleSummary[]>();
+      const list = vi.fn().mockReturnValueOnce(older.promise).mockReturnValue(new Promise(() => {}));
+      const { router } = await open(SUBSCRIBER, { list });
+      press('7 × 7');
+      press('Validés en direct');
+      fireEvent.click(startButton());
+      await waitFor(() => expect(router.state.location.pathname).toBe('/play'));
+      await act(async () => older.give([LAST]));
+      await act(async () => router.navigate({ to: '/sur-mesure' }));
+      expect(selected()).toEqual(['7 × 7', USUAL[1]]);
+    });
   });
 });
