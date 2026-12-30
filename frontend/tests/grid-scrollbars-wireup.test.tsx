@@ -2,7 +2,7 @@ import { useRef, useImperativeHandle, type ComponentProps } from 'react';
 import { render, screen, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { SAMPLE_PUZZLE } from '@/domain';
-import { Grid } from '@/ui/components/grid';
+import { Grid } from '@/ui/components/grid/Grid';
 
 // Simulated scale shared between the mock ref and fireZoom.
 let _simScale = 1;

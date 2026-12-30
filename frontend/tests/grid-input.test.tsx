@@ -2,7 +2,7 @@ import { render, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { ComponentProps } from 'react';
 import type { Cell, Puzzle } from '@/domain';
-import { Grid } from '@/ui/components/grid';
+import { Grid } from '@/ui/components/grid/Grid';
 import { useGridNavigation } from '@/ui/components/grid/useGridNavigation';
 
 type GestureCallbacks = {

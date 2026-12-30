@@ -1,7 +1,7 @@
 import { fireEvent, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { Puzzle } from '@/domain';
-import { Grid } from '@/ui/components/grid';
+import { Grid } from '@/ui/components/grid/Grid';
 
 // `>` a clue, `#` a letter already found, `.` a letter to write.
 const ROWS = [

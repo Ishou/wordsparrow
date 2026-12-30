@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import type { CellUpdatedEvent, GameEvent, Unsubscribe } from '@/application/game';
 import type { Instant, Letter, SessionId } from '@/domain/game';
 import type { Cell, Puzzle } from '@/domain';
-import { Grid } from '@/ui/components/grid';
+import { Grid } from '@/ui/components/grid/Grid';
 
 // Wave H · PR #19. Inbound path: a `cellUpdated` frame from the
 // WebSocket lands in the uncontrolled <input> at (row, column) without

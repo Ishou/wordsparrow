@@ -1,7 +1,7 @@
 import { render, fireEvent } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import type { Cell, Puzzle } from '@/domain';
-import { Grid } from '@/ui/components/grid';
+import { Grid } from '@/ui/components/grid/Grid';
 
 // 5×4 grid matching the harness in grid-input.test.tsx. Cell (1,1)-(1,4)
 // are the letter cells of across-2; cells (1,2),(2,2),(3,2) are the letters

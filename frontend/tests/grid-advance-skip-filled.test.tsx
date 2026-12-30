@@ -1,7 +1,7 @@
 import { render, fireEvent } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import type { Cell, Puzzle } from '@/domain';
-import { Grid } from '@/ui/components/grid';
+import { Grid } from '@/ui/components/grid/Grid';
 
 // 5×2 grid: across word "across-2" at (1,1)-(1,4); (1,2) doubles as the first cell of a down word.
 const L = (row: number, col: number): Cell => ({ kind: 'letter', position: { row, col }, entry: '' });

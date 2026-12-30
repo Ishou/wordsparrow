@@ -7,7 +7,7 @@ import type {
 } from '@/application/game';
 import type { Player, PlayerId, Pseudonym, SessionId } from '@/domain/game';
 import type { Cell, Puzzle } from '@/domain';
-import { Grid } from '@/ui/components/grid';
+import { Grid } from '@/ui/components/grid/Grid';
 
 // Multiplayer presence visuals — post-redesign: the per-cell active ring,
 // word-tint, and badge live INSIDE each `LetterCellView` (no overlay

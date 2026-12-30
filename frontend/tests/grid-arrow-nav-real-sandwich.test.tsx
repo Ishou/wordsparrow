@@ -1,6 +1,6 @@
 import { render, fireEvent } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
-import { Grid } from '@/ui/components/grid';
+import { Grid } from '@/ui/components/grid/Grid';
 import { apiPuzzleToDomain } from '@/infrastructure/api/grid/mapper';
 import realDaily from './fixtures/daily-real-sandwich.json';
 
