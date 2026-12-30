@@ -4,7 +4,7 @@ import { css } from 'styled-system/css';
 export const cellFace = {
   plain: css({ bg: 'ws.cell', color: 'ws.text', '--edge': 'token(colors.ws.cellEdge)' }),
   word: css({ bg: 'ws.actionSoft', color: 'ws.text', '--edge': 'token(colors.ws.cellWordEdge)' }),
-  active: css({ bg: 'ws.action', color: 'ws.onAction' }),
+  active: css({ bg: 'ws.action', color: 'ws.onAction', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'Highlight', color: 'HighlightText' } }),
   solved: css({ bg: 'ws.cellSolved', color: 'ws.text', '--edge': 'token(colors.ws.cellSolvedEdge)' }),
   wrong: css({ bg: 'ws.cellWrong', color: 'ws.cellWrongInk', '--edge': 'token(colors.ws.cellWrongEdge)' }),
   // ADR-0129 §7: a letter found in a shared game wears its finder's seat colour, the same in every ambience.

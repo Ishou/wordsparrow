@@ -30,9 +30,9 @@ const place = {
 const besideOther = css({ top: 0, left: '37.5%' });
 
 const ink = {
-  plain: css({ stroke: 'ws.arrow' }),
-  seat: css({ stroke: 'ws.arrowOnSeat' }),
-  active: css({ stroke: 'ws.onAction' }),
+  plain: css({ stroke: 'ws.arrow', '@media (forced-colors: active)': { stroke: 'CanvasText' } }),
+  seat: css({ stroke: 'ws.arrowOnSeat', '@media (forced-colors: active)': { stroke: 'CanvasText' } }),
+  active: css({ stroke: 'ws.onAction', '@media (forced-colors: active)': { stroke: 'HighlightText' } }),
 };
 
 export interface AnswerArrowsProps {

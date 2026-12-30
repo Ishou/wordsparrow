@@ -67,11 +67,13 @@ const letterInput = css({
   cursor: 'pointer',
   '&::-webkit-search-cancel-button, &::-webkit-search-decoration': { WebkitAppearance: 'none', display: 'none' },
   '&::selection': { background: 'transparent' },
+  // `outline: none` is a transparent line, which the colours of the device would draw around every cell.
+  '@media (forced-colors: active)': { outline: '0' },
   '&:read-only': { cursor: 'default' },
 });
 // Exclusive classes: two `color` utilities on one element would race on stylesheet order.
 const letterInputIdle = css({ color: 'ws.text' });
-const letterInputOnActive = css({ color: 'ws.onAction' });
+const letterInputOnActive = css({ color: 'ws.onAction', '@media (forced-colors: active)': { forcedColorAdjust: 'none', color: 'HighlightText' } });
 const letterInputOnSeat = css({ color: 'ws.onSeat' });
 const letterInputWrong = css({ color: 'ws.cellWrongInk' });
 // The end of its animation, in useBoardMotion.

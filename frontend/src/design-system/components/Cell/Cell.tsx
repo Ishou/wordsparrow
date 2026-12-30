@@ -16,15 +16,17 @@ const base = css({
   userSelect: 'none',
 });
 
+// With the colours of the player's device, no shade and no shadow is left: each state takes a line, and the cursor a fill.
 const line = {
-  edge: cellEdge,
+  edge: cx(cellEdge, css({ '@media (forced-colors: active)': { outline: '1px solid CanvasText', outlineOffset: '-1px' } })),
+  word: cx(cellEdge, css({ '@media (forced-colors: active)': { outline: '4px solid Highlight', outlineOffset: '-4px' } })),
   // A found letter of the current word keeps its colour.
-  ring: css({ boxShadow: 'inset 0 0 0 2px token(colors.ws.action)' }),
+  ring: css({ boxShadow: 'inset 0 0 0 2px token(colors.ws.action)', '@media (forced-colors: active)': { outline: '4px solid Highlight', outlineOffset: '-4px' } }),
   // A seat colour is as light at night as by day, so its ring does not follow the ambience.
-  seatRing: css({ boxShadow: 'inset 0 0 0 2px token(colors.ws.seatRing)' }),
+  seatRing: css({ boxShadow: 'inset 0 0 0 2px token(colors.ws.seatRing)', '@media (forced-colors: active)': { outline: '4px solid Highlight', outlineOffset: '-4px' } }),
   // The cursor on a found letter, as solid as on a definition.
-  cursor: css({ boxShadow: 'inset 0 0 0 4px token(colors.ws.action)' }),
-  seatCursor: css({ boxShadow: 'inset 0 0 0 4px token(colors.ws.seatRing)' }),
+  cursor: css({ boxShadow: 'inset 0 0 0 4px token(colors.ws.action)', '@media (forced-colors: active)': { outline: '8px double Highlight', outlineOffset: '-8px' } }),
+  seatCursor: css({ boxShadow: 'inset 0 0 0 4px token(colors.ws.seatRing)', '@media (forced-colors: active)': { outline: '8px double Highlight', outlineOffset: '-8px' } }),
 };
 
 const FACES = { empty: 'plain', filled: 'plain', solved: 'solved', activeWord: 'word', active: 'active', wrong: 'wrong' } as const;
@@ -32,11 +34,11 @@ const FACES = { empty: 'plain', filled: 'plain', solved: 'solved', activeWord: '
 // A found letter shows by its shape too, not by its colour alone.
 const mark = css({ position: 'absolute', top: '7%', right: '7%', width: '21%', height: '21%', pointerEvents: 'none' });
 const leaf = css({ transformOrigin: '10% 95%' });
-const leafOnPlain = css({ fill: 'ws.leaf' });
-const leafOnSeat = css({ fill: 'ws.onSeat' });
+const leafOnPlain = css({ fill: 'ws.leaf', '@media (forced-colors: active)': { fill: 'CanvasText' } });
+const leafOnSeat = css({ fill: 'ws.onSeat', '@media (forced-colors: active)': { fill: 'CanvasText' } });
 const cross = css({ fill: 'none', strokeWidth: '2.6', strokeLinecap: 'round' });
-const crossOnPlain = css({ stroke: 'ws.cellWrongInk' });
-const crossOnActive = css({ stroke: 'ws.onAction' });
+const crossOnPlain = css({ stroke: 'ws.cellWrongInk', '@media (forced-colors: active)': { stroke: 'CanvasText' } });
+const crossOnActive = css({ stroke: 'ws.onAction', '@media (forced-colors: active)': { stroke: 'HighlightText' } });
 
 export type CellState = keyof typeof FACES;
 
@@ -69,7 +71,7 @@ export function Cell({ state, letter, tinted, selected, inHand = false, wrong = 
         base,
         onCellFace,
         cellFace[onSeat ? 'seat' : FACES[state]],
-        state !== 'active' && line[showInHand ? (onSeat ? 'seatCursor' : 'cursor') : showSelected ? (onSeat ? 'seatRing' : 'ring') : 'edge'],
+        state !== 'active' && line[showInHand ? (onSeat ? 'seatCursor' : 'cursor') : showSelected ? (onSeat ? 'seatRing' : 'ring') : state === 'activeWord' ? 'word' : 'edge'],
       )}
     >
       <AnswerArrows directions={arrows} on={onSeat ? 'seat' : state === 'active' ? 'active' : 'plain'} />
