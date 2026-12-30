@@ -59,7 +59,7 @@ describe('DayCell', () => {
 
 describe('StartedGridCard', () => {
   it.each([
-    [{ kind: 'daily', date: '2026-12-26', title: 'Samedi 26', pct: 62 }, 'Samedi 26, grille du jour, 62 %', '/play?date=2026-12-26'],
+    [{ kind: 'daily', date: '2026-12-26', title: 'Samedi 26', pct: 62 }, 'Samedi 26, solution disponible, 62 %', '/play?date=2026-12-26'],
     [{ kind: 'daily', date: '2026-12-27', today: true, title: 'Dimanche 27', pct: 5 }, 'Dimanche 27, grille du jour, 5 %', '/play'],
     [{ kind: 'custom', puzzleId: 'abc', title: '11 × 11', pct: 35 }, '11 × 11, sur mesure, 35 %', '/play?grille=abc'],
     [{ kind: 'daily', date: '2026-12-25', title: 'Vendredi 25', pct: 0 }, 'Vendredi 25, grille du jour, À jouer', '/play?date=2026-12-25'],

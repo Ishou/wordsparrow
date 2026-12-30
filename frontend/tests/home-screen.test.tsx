@@ -71,7 +71,7 @@ afterEach(() => vi.useRealTimers());
 describe('HomeScreen', () => {
   it('links to the other unfinished grids only when some are not on screen', async () => {
     const { unmount } = show({ progress: { [TODAY]: [4, 4], '2026-12-26': [2, 0], '2026-12-25': [1, 0] } });
-    expect(await link('Vendredi 25, grille du jour, 25 %')).toBeInTheDocument();
+    expect(await link('Vendredi 25, solution disponible, 25 %')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^Voir les/ })).toBeNull();
     unmount();
     show({ progress: { [TODAY]: [4, 4], '2026-12-26': [2, 0], '2026-12-25': [1, 0], '2026-12-24': [1, 0] } });
@@ -103,7 +103,7 @@ describe('HomeScreen', () => {
   it('offers the daily grid and the unfinished ones', async () => {
     const { container } = show({ progress: { '2026-12-26': [2, 0], '2026-12-25': [4, 4] }, name: 'Lapin 1' });
     expect(await link('Jouer la grille du jour')).toHaveAttribute('href', '/play');
-    expect(await link('Samedi 26, grille du jour, 50 %')).toHaveAttribute('href', '/play?date=2026-12-26');
+    expect(await link('Samedi 26, solution disponible, 50 %')).toHaveAttribute('href', '/play?date=2026-12-26');
     expect(await link('Ton espace, Lapin 1')).toBeInTheDocument();
     expect(await link(/^Vendredi 25 décembre — terminée/)).toBeInTheDocument();
     await expectAxeClean(container);
@@ -121,8 +121,8 @@ describe('HomeScreen', () => {
     expect(screen.getByText('Ton temps : 14 min 32')).toBeInTheDocument();
     expect(screen.getByText('Prochaine dans 10 h')).toBeInTheDocument();
     // The grid of the main button is not listed twice.
-    expect(screen.queryByRole('link', { name: /^Samedi 26, grille/ })).toBeNull();
-    expect(await link('Vendredi 25, grille du jour, 25 %')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Samedi 26,/ })).toBeNull();
+    expect(await link('Vendredi 25, solution disponible, 25 %')).toBeInTheDocument();
   });
 
   it('proposes a missed day when nothing is left to finish', async () => {
@@ -130,7 +130,7 @@ describe('HomeScreen', () => {
     expect(await link('Jouer samedi 26')).toHaveAttribute('href', '/play?date=2026-12-26');
     expect(screen.getByRole('heading', { name: 'À rattraper' })).toBeInTheDocument();
     expect(await link('Vendredi 25, grille du jour, À jouer')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /^Samedi 26, grille/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Samedi 26,/ })).toBeNull();
   });
 
   it('leads to the calendar when every grid is done', async () => {
