@@ -39,11 +39,11 @@ function Drawing({ rows }: { readonly rows: readonly string[] }) {
   );
 }
 
-export function GridSizePicker({ value, onChange }: { readonly value: GridSize; readonly onChange: (size: GridSize) => void }) {
+export function GridSizePicker({ value, onChange }: { readonly value?: GridSize; readonly onChange: (size: GridSize) => void }) {
   return (
     <div className={tiles} role="group" aria-label={t('lobby.waitingRoom.gridSizeLabel')}>
       {GRID_SIZES.map(({ width, height, rows }) => (
-        <ChoiceTile key={`${width}x${height}`} on={width === value.width && height === value.height} onChoose={() => onChange({ width, height })} label={<span className={name}>{width} × {height}</span>}>
+        <ChoiceTile key={`${width}x${height}`} on={width === value?.width && height === value.height} onChoose={() => onChange({ width, height })} label={<span className={name}>{width} × {height}</span>}>
           <Drawing rows={rows} />
         </ChoiceTile>
       ))}
