@@ -182,6 +182,23 @@ class LobbiesRouteTest {
         }
 
     @Test
+    fun `POST for a deleted account returns 401 and creates nothing`() {
+        val account = UserId("11111111-1111-1111-1111-111111111111")
+        testApplicationWithVerifier(verifier = stubVerifier(WhoAmI(account, Pseudonym(ownerPseudonym)))) { client, repo ->
+            repo.refuseAccount(account, Instant.now())
+
+            val response =
+                client.post("/v1/lobbies") {
+                    cookie(name = "__Secure-ws_session", value = "stub-cookie")
+                    jsonBody(CreateLobbyRequestDto(ownerSessionId, ownerPseudonym))
+                }
+
+            assertProblem(response, HttpStatusCode.Unauthorized, "https://bliss.example/errors/auth-required")
+            assertThat(repo.findActiveByOwnerUser(account)).isNull()
+        }
+    }
+
+    @Test
     fun `GET with an invalid lobbyId shape returns 400 with RFC 7807 problem json`() =
         testApplication {
             application { module() }

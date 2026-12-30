@@ -504,6 +504,19 @@ class LobbyUseCasesTest {
             assertThat((out as UseCaseOutcome.Failure).error).isEqualTo(UseCaseError.WrongCode)
         }
 
+    @Test
+    fun `JoinLobby answers a deleted account as somebody without a seat or the code`() =
+        runTest {
+            val h = harness()
+            val lobby = h.create(sessionA, alice, userId = userA).value
+            h.repo.refuseAccount(userB, h.clock.now())
+
+            val out = h.joinWithUserId(lobby.id, sessionB, bob, code = lobby.code.value, userId = userB)
+
+            assertThat((out as UseCaseOutcome.Failure).error).isEqualTo(UseCaseError.WrongCode)
+            assertThat(h.repo.findById(lobby.id)).isEqualTo(lobby)
+        }
+
     // ADR-0066 (d): authed seat takes the verified account pseudonym, not the client frame.
     @Test
     fun `JoinLobby seats an authed joiner under the verified account pseudonym, not the client-sent one`() =
