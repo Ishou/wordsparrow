@@ -200,6 +200,7 @@ describe('ReconnectingGameClient', () => {
       inner: fake.inner,
       baseDelayMs: 500,
       maxDelayMs: 4000,
+      firstMinuteMaxDelayMs: 4000,
       maxAttempts: 10,
       jitterRatio: 0,
     });
@@ -231,6 +232,27 @@ describe('ReconnectingGameClient', () => {
       // schedules the next attempt with the next exponential delay.
       fake.rejectAndClose(new Error('still down'));
     }
+  });
+
+  it('tries at least every 2 s during the first minute, the time a server takes to be replaced, then every 10 s', async () => {
+    const fake = makeFakeInnerClient();
+    const client = createReconnectingGameClient({ inner: fake.inner, jitterRatio: 0 });
+    void client.connect(connectArgs);
+    fake.resolveOpen();
+    fake.drop();
+    const pauses: number[] = [];
+    for (let last = Date.now(); Date.now() - last <= 10_000 && pauses.length < 40;) {
+      const before = fake.connectCalls.length;
+      await vi.advanceTimersByTimeAsync(100);
+      if (fake.connectCalls.length === before) continue;
+      pauses.push(Date.now() - last);
+      last = Date.now();
+      fake.rejectAndClose(new Error('still down'));
+    }
+    expect(pauses.slice(1, 5)).toEqual([500, 1000, 2000, 2000]);
+    const slow = pauses.indexOf(10_000);
+    expect(pauses.slice(0, slow).reduce((a, b) => a + b)).toBeGreaterThanOrEqual(60_000);
+    expect(new Set(pauses.slice(3, slow))).toEqual(new Set([2000]));
   });
 
   it('retries indefinitely by default (no terminal give-up)', async () => {

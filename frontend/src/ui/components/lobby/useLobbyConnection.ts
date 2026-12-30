@@ -116,6 +116,8 @@ const isRejoinDenialFrame = (event: GameEvent): boolean =>
     event.errorType === 'https://bliss.example/errors/lobby-full');
 
 const RESTORED_MS = 3_000;
+// A server being replaced is back before most players have stopped typing, and nothing they type is lost.
+const QUIET_MS = 5_000;
 
 export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
   const {
@@ -219,10 +221,32 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
   const connectionLostRef = useRef(false);
   const inGridRef = useRef(false);
   inGridRef.current = view.lobby.state === 'IN_PROGRESS';
-  // The good news comes where the bad one was.
-  const lostInGridRef = useRef(false);
   // Terminal server verdict received — the teardown disconnect must not re-trigger the lost-toast.
   const terminalRef = useRef(false);
+  // The good news comes where the bad one was.
+  const lostInGridRef = useRef(false);
+  const sayLost = useCallback(() => {
+    if (terminalRef.current || connectionLostRef.current) return;
+    connectionLostRef.current = true;
+    lostInGridRef.current = inGridRef.current;
+    if (inGridRef.current) {
+      setConnectionNotice('lost');
+      announce(t('lobby.toast.connectionLost'));
+    } else {
+      showToast({ text: t('lobby.toast.connectionLost'), tone: 'info', duration: null });
+    }
+  }, [announce, showToast]);
+  const sayRestored = useCallback(() => {
+    if (terminalRef.current || !connectionLostRef.current) return;
+    connectionLostRef.current = false;
+    if (lostInGridRef.current) {
+      setConnectionNotice('restored');
+      announce(t('lobby.toast.reconnected'));
+    } else {
+      // show() replaces the sticky lost-toast (single-slot) and auto-dismisses; Toast owns its own aria-live region.
+      showToast({ text: t('lobby.toast.reconnected'), tone: 'info' });
+    }
+  }, [announce, showToast]);
 
   // Single side effect: connect on mount, disconnect on unmount.
   // `joinLobby` is auto-sent by the adapter inside `connect` (the
@@ -234,6 +258,8 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
     const unsubscribeEvents = gameClient.subscribe((event) => {
       const receivedAt = Date.now();
       setView((current) => reduceLobby(current, event, receivedAt));
+      // A return quick enough to stay unseen changes no state; its first snapshot tells of it.
+      if (event.type === 'lobbyState') sayRestored();
       // Surface `invalid-pseudonym` errors inline next to the editor;
       // clear the inline error once the server confirms the rename via
       // `playerRenamed` for the local session.
@@ -344,33 +370,24 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
         preRotationCodeRef.current = null;
       }
     });
+    let quiet: ReturnType<typeof setTimeout> | null = null;
     const unsubscribeConnection = gameClient.subscribeConnectionState((state) => {
       setConnectionState(state);
       if (terminalRef.current) return;
       // Toast is dispatched here, not in an effect, to fire in the same tick as the connection-state flip.
       if (state === 'connected') {
-        if (connectionLostRef.current) {
-          connectionLostRef.current = false;
-          if (lostInGridRef.current) {
-            setConnectionNotice('restored');
-            announce(t('lobby.toast.reconnected'));
-          } else {
-            // show() replaces the sticky lost-toast (single-slot) and auto-dismisses; Toast owns its own aria-live region.
-            showToast({ text: t('lobby.toast.reconnected'), tone: 'info' });
-          }
-        }
+        if (quiet != null) clearTimeout(quiet);
+        quiet = null;
+        sayRestored();
         hasConnectedRef.current = true;
         return;
       }
-      if (!hasConnectedRef.current || connectionLostRef.current) return;
-      connectionLostRef.current = true;
-      lostInGridRef.current = inGridRef.current;
-      if (inGridRef.current) {
-        setConnectionNotice('lost');
-        announce(t('lobby.toast.connectionLost'));
-      } else {
-        showToast({ text: t('lobby.toast.connectionLost'), tone: 'info', duration: null });
-      }
+      if (!hasConnectedRef.current) return;
+      // Whatever was asked for went with the connection.
+      setIsStarting(false);
+      setIsRotating(false);
+      if (connectionLostRef.current) return;
+      quiet ??= setTimeout(sayLost, QUIET_MS);
     });
     // ADR-0027: read the code stash the navigation populated. Read is
     // non-destructive so React StrictMode's mount-unmount-remount
@@ -383,9 +400,10 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
     return () => {
       unsubscribeEvents();
       unsubscribeConnection();
+      if (quiet != null) clearTimeout(quiet);
       gameClient.disconnect();
     };
-  }, [gameClient, lobbyId, getSession, lobbyJoinCodeStash, showToast, announce]);
+  }, [gameClient, lobbyId, getSession, lobbyJoinCodeStash, showToast, sayLost, sayRestored]);
 
   // Terminal server verdict (lobby gone / seat lost): stop retrying and drop the now-wrong reconnection toast.
   useEffect(() => {
@@ -422,32 +440,41 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
     return unsubscribe;
   }, [gameClient, sessionId, lobby.players, announce]);
 
+  // Unlike a letter, a button's request is not kept for later: without a connection it fails, and that is said at once.
+  const ask = useCallback((send: () => void): boolean => {
+    try {
+      send();
+      return true;
+    } catch {
+      sayLost();
+      return false;
+    }
+  }, [sayLost]);
+
   const rename = useCallback((newPseudonym: Pseudonym) => {
     // Server is authoritative; let playerRenamed persist to localStorage.
-    gameClient.renameSelf(newPseudonym);
-  }, [gameClient]);
+    ask(() => gameClient.renameSelf(newPseudonym));
+  }, [ask, gameClient]);
 
   const setGridConfig = useCallback((width: number, height: number) => {
-    gameClient.setGridConfig({ width, height });
-  }, [gameClient]);
+    ask(() => gameClient.setGridConfig({ width, height }));
+  }, [ask, gameClient]);
 
-  const setMode = useCallback((mode: LobbyMode) => gameClient.setMode(mode), [gameClient]);
+  const setMode = useCallback((mode: LobbyMode) => void ask(() => gameClient.setMode(mode)), [ask, gameClient]);
 
   const start = useCallback(() => {
     // Optimistic flip to the loading state — cleared either when the
     // server's `gameStarted` event arrives (via the subscribe handler)
     // or when an `error` frame surfaces a server-side rejection.
-    setIsStarting(true);
-    gameClient.startGame();
-  }, [gameClient]);
+    setIsStarting(ask(() => gameClient.startGame()));
+  }, [ask, gameClient]);
 
   // ADR-0029: dispatch rotation; stash the pre-click code so the
   // subscribe handler can detect the refreshed snapshot.
   const rotateCode = useCallback(() => {
     preRotationCodeRef.current = view.lobby.code ?? null;
-    setIsRotating(true);
-    gameClient.rotateCode();
-  }, [gameClient, view.lobby.code]);
+    setIsRotating(ask(() => gameClient.rotateCode()));
+  }, [ask, gameClient, view.lobby.code]);
 
   // ADR-0027: the address-bar URL is `/lobby/$lobbyId` and is NEVER a
   // share token (a viewer copying it cannot join — the WS rejects on
@@ -462,17 +489,21 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
   }, [lobbyCode]);
 
   const leave = useCallback(() => {
-    gameClient.leaveLobby();
+    try {
+      gameClient.leaveLobby();
+    } catch {
+      // The player goes home all the same, where a message about the connection would stay for good.
+    }
   }, [gameClient]);
 
   const racePuzzleId = inRace ? lobby.game?.puzzle.id : undefined;
   const rematch = useCallback(() => {
-    gameClient.rematch(racePuzzleId);
-  }, [gameClient, racePuzzleId]);
+    ask(() => gameClient.rematch(racePuzzleId));
+  }, [ask, gameClient, racePuzzleId]);
 
   const returnToSalon = useCallback(() => {
-    gameClient.returnToSalon(racePuzzleId);
-  }, [gameClient, racePuzzleId]);
+    ask(() => gameClient.returnToSalon(racePuzzleId));
+  }, [ask, gameClient, racePuzzleId]);
 
   const giveUp = useCallback(() => {
     if (racePuzzleId !== undefined) gameClient.giveUp(racePuzzleId);
