@@ -251,18 +251,23 @@ export interface paths {
         post?: never;
         /**
          * Erase server-side lobby data for a session (RGPD Article 17).
-         * @description Cascades the three-rule erasure documented in ADR-0039 across every
+         * @description Cascades the three-rule erasure documented in ADR-0055 across every
          *     lobby the session is a member of:
          *
          *     1. Erased user owns the lobby and is the sole player → the lobby is
          *        deleted outright.
          *     2. Erased user owns the lobby with at least one remaining player →
-         *        ownership transfers to the earliest-joined remaining player, the
-         *        erased user is removed, and their cell entries are anonymised
-         *        (attribution dropped; letters retained so the puzzle stays
-         *        coherent for the others).
+         *        the lobby is left without an owner, to be claimed (ADR-0098), the
+         *        erased user is removed, and their letters and the words they found
+         *        are anonymised (attribution dropped; letters retained so the
+         *        puzzle stays coherent for the others).
          *     3. Erased user is a non-owner player → they are removed and their
-         *        entries are anonymised; the lobby and its owner are unchanged.
+         *        letters and words are anonymised; the lobby and its owner are
+         *        unchanged.
+         *
+         *     In a lobby the session has left, its letters and words are
+         *     anonymised as well, and a lobby without an owner no longer names
+         *     it as last host.
          *
          *     Covers guest seats. A seat held by an account is erased only when
          *     the request carries that account's valid session cookie (ADR-0066
@@ -928,7 +933,7 @@ export interface components {
         /**
          * @description Response body for `DELETE /v1/sessions/{sessionId}` on a 200.
          *     Reports the per-rule counts of the three-rule cascade documented
-         *     in ADR-0039. All-zero is a valid success — the session had no
+         *     in ADR-0055. All-zero is a valid success — the session had no
          *     server-side data.
          */
         DeleteSessionResponse: {
@@ -939,9 +944,8 @@ export interface components {
              */
             deletedLobbies: number;
             /**
-             * @description Number of lobbies whose ownership was transferred to the
-             *     earliest-joined remaining player because the erased session
-             *     was the owner with at least one other player (Rule 2).
+             * @description Number of lobbies left without an owner because the erased
+             *     session was the owner with at least one other player (Rule 2).
              * @example 1
              */
             transferredLobbies: number;

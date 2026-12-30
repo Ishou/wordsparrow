@@ -489,6 +489,27 @@ The retention matrix is unchanged.
 
 Supersedes the 30-second rule of ADR-0018 §5 for started games.
 
+## Amendment 2026-12-30 — erasure covers the words found and the games left
+
+**Words found.** Rules 2 and 3 of §f also take the player off the words they found:
+`lockedBy` is dropped from those cells of `game_payload`. A cell without it already
+reads as found by the reserved player (ADR-0086), so neither the schema nor the
+contract changes. The cells stay found.
+
+**Games left.** Leaving a game is not an erasure: the letters and the words found
+keep their author, for the others. So erasure also covers the lobbies that the
+session has left and that still name it: its letters and words are anonymised, and
+a lobby that no account owns stops naming it as last host (ADR-0098 §3). Nothing
+else changes there. In every lobby concerned, the words are those of the session
+and of the proven account, unless that account still holds another seat there.
+
+**A seat held by an account** still needs the cookie of that account (ADR-0066 (g)).
+The seat is read under the lock of the lobby; if another account holds it, the
+lobby is left as it is.
+
+Threat model: the caller proves the session, and the account if any, as for any
+erasure (ADR-0130, ADR-0066), and only loses the authorship of what they did.
+
 ## References
 
 - [ADR-0001 — Parallel-agent development workflow](./0001-parallel-agent-development-workflow.md)

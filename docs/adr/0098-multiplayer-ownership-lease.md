@@ -277,6 +277,7 @@ for accounts: one kind of identity per route.
 - If the session was also the last known host of an ownerless lobby, the lobby no
   longer names it as host, so that the game leaves the list.
 - Leaving is not erasing: for the others the game stays as it was, so the letters and
-  the found words keep their author.
+  the found words keep their author. An erasure afterwards covers the lobbies left
+  (ADR-0055 amendment 2026-12-30).
 - For well-formed ids the answer is otherwise `204`, whether or not there was a seat
   or a lobby: repeating the call is harmless, and it tells nothing about either.

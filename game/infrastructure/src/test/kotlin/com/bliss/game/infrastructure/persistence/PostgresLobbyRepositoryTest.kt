@@ -41,6 +41,7 @@ import com.bliss.game.domain.Position
 import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
+import com.bliss.game.domain.signedIn
 import com.bliss.game.infrastructure.RaceRepositoryContract
 import com.bliss.game.infrastructure.SeatMovesContract
 import com.zaxxer.hikari.HikariConfig
@@ -1563,6 +1564,37 @@ class PostgresLobbyRepositoryTest : SeatMovesContract() {
         assertThat(errors.drop(1).map { it.exceptionOrNull()?.message })
             .isEqualTo(listOf(race, lobby, broken).map { "the stored game of lobby ${it.id.value} is unreadable" })
     }
+
+    @Test
+    fun `an erasure reads the seat again once it holds the lobby`() =
+        runBlocking {
+            val account = UserId("33333333-3333-3333-3333-333333333333")
+            val name = Pseudonym("Alice")
+            val guest = Player(sessionC, name, baseInstant, seat = 1)
+            val seated = inProgressLobby(id = LobbyId.generate()).let { it.copy(players = it.players + (guest.playerId to guest)) }
+            val leftBehind = inProgressLobby(id = LobbyId.generate(), owner = sessionC, ownerUserId = null)
+            val taken =
+                listOf<Pair<Lobby, (Lobby) -> Lobby>>(
+                    seated to { it.signedIn(sessionC, account, name)!! },
+                    leftBehind.copy(players = emptyMap()) to { lobby ->
+                        lobby.copy(players = guest.copy(userId = account).let { mapOf(it.playerId to it) })
+                    },
+                )
+            for ((lobby, take) in taken) {
+                repo.save(lobby)
+                coroutineScope {
+                    lateinit var erased: Deferred<EraseSessionResult>
+                    val after =
+                        repo.mutate(lobby.id) { current ->
+                            erased = async(Dispatchers.IO) { repo.eraseSession(sessionC, userId = null) }
+                            awaitBlockedTransaction()
+                            take(current)
+                        }
+                    assertThat(erased.await()).isEqualTo(EraseSessionResult.Empty)
+                    assertThat(repo.findById(lobby.id)).isEqualTo(after)
+                }
+            }
+        }
 
     // ---- fixtures ------------------------------------------------------
 
