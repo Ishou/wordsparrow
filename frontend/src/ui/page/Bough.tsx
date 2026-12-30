@@ -1,4 +1,3 @@
-import { useId } from 'react';
 import { css, cx } from 'styled-system/css';
 import { Defs } from '@/ui/home/HomeGreetingArt';
 
@@ -15,29 +14,19 @@ const BUDS = [[237, 54, 26], [273, 126, 28], [235, 212, 22], [114, 56, 24]] as c
 const LEAVES = [[79.4, 193.3, 1, -135], [92.8, 135.6, 0.87, -15], [190.1, 117.8, 0.93, -89], [224.4, 81.6, 0.8, -10], [143.6, 226.3, 0.87, 47], [179.7, 216.7, 0.8, -69], [56, 124, 0.73, -177], [249.9, 135.5, 0.73, -58]] as const;
 const PETALS = [[250, 268, 20], [176, 292, -30]] as const;
 
-const whole = css({ position: 'absolute', left: 0, bottom: 0, maxWidth: '300px', aspectRatio: '300 / 330' });
-// Nothing under a page still empty or waiting for its content: the room there would not last.
-const foot = css({ position: 'relative', flex: '1 1 20px', marginTop: '-20px', containerType: 'size', visibility: 'hidden', pointerEvents: 'none', '@media (min-width: 1100px)': { display: 'none' }, '*:is(:empty, :has([aria-busy="true"]:not(button, a))) + &': { display: 'none' } });
-const atFoot = css({ display: 'none', '@container (min-height: 170px)': { display: 'block', visibility: 'visible', width: 'min(230px, 60cqw, (100cqh - 12px) * 0.9)' } });
-const besideColumn = css({ width: 'calc(50% - 340px)', '@media (max-width: 1099px)': { display: 'none' } });
-const besideWideColumn = css({ width: 'calc(50% - 540px)', '@media (max-width: 1399px)': { display: 'none' } });
-const wood = css({ fill: '#5A3C2C' });
-const leaf = css({ fill: 'ws.leaf' });
+const whole = css({ position: 'absolute', left: 0, bottom: 0, width: '215px', maxWidth: '300px', aspectRatio: '300 / 330', '@media (min-width: 1400px)': { width: 'calc(50% - 540px)' } });
+// Up to 1,400 px words may lie on it: every colour keeps AA under any text of the sky, so all are light by day and dark by night.
+const underWords = css({ '@media not all and (min-width: 1400px)': {
+  '--petal': { base: '#FBD5E2', _dark: '#8F3E69' }, '--flush': { base: '#F5B3CB', _dark: '#7E3A5E' }, '--heart': { base: '#F2A3BE', _dark: '#6A2A4C' }, '--bud': { base: '#F2A3BE', _dark: '#8F3E69' },
+  '--pollen': { base: '#F2DC8C', _dark: '#6E5528' }, '--wood': { base: '#CFB3A3', _dark: '#5F4A4E' }, '--leaf': { base: '#94C9AC', _dark: '#315C4C' },
+} });
+const wood = css({ fill: 'var(--wood, #5A3C2C)' });
+const leaf = css({ fill: 'var(--leaf, token(colors.ws.leaf))' });
 
-/** The tree outside the window, in the margin of a page on a computer. */
-export function BoughBeside({ prefixId, wideContent }: { readonly prefixId: string; readonly wideContent: boolean }) {
-  return <Bough prefixId={prefixId} className={wideContent ? besideWideColumn : besideColumn} />;
-}
-
-/** The same tree under a page that ends early, where there is no margin; takes what is left of the height. */
-export function BoughAtFoot() {
-  const prefixId = `${useId().replace(/:/g, '')}-`;
-  return <div className={foot} aria-hidden="true"><Bough prefixId={prefixId} className={atFoot} /></div>;
-}
-
-function Bough({ prefixId, className }: { readonly prefixId: string; readonly className: string }) {
+/** The tree outside the window, in the bottom left corner of every page. */
+export function Bough({ prefixId }: { readonly prefixId: string }) {
   return (
-    <svg className={cx(whole, className)} viewBox="0 0 300 330">
+    <svg className={cx(whole, underWords)} viewBox="0 0 300 330">
       <Defs p={prefixId} />
       <g className={leaf}>{LEAVES.map(([x, y, size, angle]) => <path key={x} transform={`translate(${x} ${y}) rotate(${angle}) scale(${size})`} d="M0 0C6 -9 18 -11 28 -3C20 6 8 7 0 0Z" />)}</g>
       <g className={wood}>{LIMBS.map((d) => <path key={d} d={d} />)}</g>

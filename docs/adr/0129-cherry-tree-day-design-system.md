@@ -503,6 +503,18 @@ distances.
   never faded to fit: its flowers would turn grey. It is there with the first words
   and does not move: scenery never arrives after the page. A page still waiting for
   what it will hold shows none.
+- Amended (30 December 2026): the two rules above are replaced. The bough at the
+  foot depended on what the page held, and four corrections did not stop it from
+  coming in after the words. There is now one bough, part of the sky, in the bottom
+  left corner of the window. Its size follows the window alone, so it is in the
+  first image and nothing on the page moves or hides it. The content passes over it.
+  Below 1,400 px, where words may lie on it, it is 215 px wide and has colours of
+  its own, all light by day and all dark by night: any text laid on the sky keeps
+  its AA contrast on petals, wood and leaves. It is not faded: that turned the
+  flowers grey. From 1,400 px it stands in the margin in its full colours. What it
+  costs: at night, under light text, the petals are a deep pink, not a pale one.
+  Only the three text colours are written on the sky itself; anything else, an error
+  first of all (`errorOnSky`), brings its own ground.
 - The colours of the sky stay as high on the page as before: small text sits on
   the pale part.
 - With reduced motion, or in a browser without scroll timelines, all of it stays

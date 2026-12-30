@@ -27,6 +27,8 @@ export const field = css({
   _focusVisible: { borderColor: 'ws.action', boxShadow: '0 0 0 2px token(colors.ws.action)' }, _invalid: { borderColor: 'ws.danger' },
 });
 export const errorText = css({ margin: '8px 0 0', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'bold', lineHeight: '20px', color: 'ws.danger' });
+/** An error outside any card: red does not read on every part of the sky, so it brings its own ground. */
+export const errorOnSky = css({ margin: 0, padding: '10px 16px', borderRadius: '14px', bg: 'ws.dangerSoft', color: 'ws.danger', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'bold', lineHeight: '20px', textAlign: 'center' });
 export const textButton = cx(veil, css({
   '--veil': 'token(colors.ws.action)', alignSelf: 'center', minHeight: '44px', padding: '0 10px', border: 0, borderRadius: '12px', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'black', textDecoration: 'underline', textUnderlineOffset: '4px', cursor: 'pointer',
   _disabled: { opacity: 0.55, cursor: 'not-allowed' },

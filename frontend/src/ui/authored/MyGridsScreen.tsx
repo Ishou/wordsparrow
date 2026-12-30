@@ -47,7 +47,7 @@ export function MyGridsScreen({ authoredPuzzles, authoredMakings, authClient }: 
   const [signingIn, setSigningIn] = useState(false);
   const signIn = { title: t('authored.mine.signIn.title'), text: t('authored.mine.signIn.text') };
   return (
-    <SkyPage title={t('authored.mine.title')} backTo="/creer" waiting={status === 'loading'}>
+    <SkyPage title={t('authored.mine.title')} backTo="/creer">
       {status === 'loading' ? (
         <div className={list} role="status" aria-label={t('common.loading')}>{[0, 1, 2].map((i) => <Skeleton key={i} tone="onCard" height={77} radius={18} />)}</div>
       ) : status === 'failed' ? (

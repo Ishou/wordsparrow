@@ -8,7 +8,7 @@ import { useOptionalAuth } from '@/ui/components/auth';
 import { useCreateOrResume, type UseCreateOrResumeArgs } from '@/ui/components/lobby/useCreateOrResume';
 import { t } from '@/ui/i18n';
 import { GridPicture } from '@/ui/page/GridPicture';
-import { button, errorText, onSky, primary } from '@/ui/page/pageStyles';
+import { button, errorOnSky, onSky, primary } from '@/ui/page/pageStyles';
 import { OfferPage } from '@/ui/subscription/OfferPage';
 import { OwnedGameModal } from '@/ui/v2/multiplayer/OwnedGameModal';
 import { AccountTag } from './AccountTag';
@@ -18,7 +18,6 @@ import { focusable } from './homeStyles';
 const place = css({ display: 'grid', alignItems: 'center', color: 'ws.skyText', '& > *': { gridArea: '1 / 1' } });
 const unseen = css({ visibility: 'hidden' });
 const waiting = css({ margin: 0, fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'bold', textAlign: 'center' });
-const failure = css({ margin: 0, textAlign: 'center' });
 
 // Four players, one word or two each: where two words cross, the one across keeps its colour.
 const exampleSeat = (row: number, column: number) => (row === 2 || (row === 8 && column < 7) ? 0 : row === 9 && column > 4 ? 1 : column === 6 ? 2 : 3);
@@ -79,7 +78,7 @@ function CreateGame({ lobbyClient, getSession, onSignedOut }: Pick<UseCreateOrRe
       <button type="button" className={cx(button, primary)} aria-busy={coop.pending || undefined} aria-disabled={coop.pending || undefined} onClick={() => { setFailed(false); coop.createOrResume(); }}>
         {t(coop.pending ? 'home.coop.cta.creating' : 'home.together.page.create')}
       </button>
-      {failed ? <p className={cx(errorText, failure)} role="alert">{t('grids.games.createFailed')}</p> : null}
+      {failed ? <p className={errorOnSky} role="alert">{t('grids.games.createFailed')}</p> : null}
       <OwnedGameModal lobby={coop.ownedGame} onRejoindre={coop.rejoindre} onStartNew={coop.startNewGame} onClose={coop.dismiss} startingNew={coop.startingNew} failed={coop.startFailed} />
     </>
   );

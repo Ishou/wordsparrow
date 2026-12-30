@@ -18,7 +18,7 @@ export function WaitingScreen({ title, words = [] }: { readonly title: string; r
   const [columns, rows] = SIDES[gridFill(words).size];
   const text = t(long ? 'authored.making.long' : words.length > 0 ? 'authored.making.first' : 'common.loading');
   return (
-    <SkyPage backTo="/" wide waiting>
+    <SkyPage backTo="/" wide>
       <ResultLayout title={title} facts={<div role="status"><ResultLine>{text}</ResultLine></div>} picture={<WaitingPicture columns={columns} rows={rows} />} prominent>{null}</ResultLayout>
     </SkyPage>
   );
