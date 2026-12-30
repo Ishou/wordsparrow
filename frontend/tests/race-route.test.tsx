@@ -24,6 +24,7 @@ const puzzle = {
   id: 'p1', title: 'Test', language: 'fr', width: 4, height: 1, hintsAllowed: 0, createdAt: inMs(0),
   cells: [{ kind: 'definition', position: { row: 0, column: 0 }, clues: [{ text: 'Affirmation', arrow: 'right' }] }, letter(1), letter(2), letter(3)],
 };
+const without = (lobby: ReturnType<typeof race>) => ({ ...lobby, standings: [{ ...lobby.standings[0]!, playing: false, gaveUp: true }, lobby.standings[1]!] });
 const waiting = { id: '7gQ2xK9p', ownerSessionId: 'me', players: [player('me', 'Clea', 0), player('lea', 'Lea', 1)], state: 'WAITING', mode: 'RACE', gridConfig: { width: 4, height: 1 }, game: null, code: 'A2B3C4' };
 const started = { type: 'gameStarted', puzzle, startedAt: inMs(3000) } as unknown as GameEvent;
 const raceState = (now: ReturnType<typeof race>) => ({ type: 'raceState', race: now }) as unknown as GameEvent;
@@ -290,4 +291,46 @@ it.each([['RACE', 0], ['TOGETHER', 1]])('shows the cursors of the others in a sh
   const { container, send } = await openLobby({ ...racing(under), mode, game: { ...racing(under).game, ...(mode === 'RACE' ? {} : { race: undefined }) } });
   send({ type: 'presenceUpdated', sessionId: 'lea', row: 0, column: 2, direction: 'across', updatedAt: inMs(0) } as unknown as GameEvent);
   expect(container.querySelectorAll('[data-cursor]')).toHaveLength(count);
+});
+
+describe('a player who gives up', () => {
+  it('leaves their grid for the result before anybody has won, without the sound of a win', async () => {
+    const { send } = await openLobby(racing(under));
+    send(raceState(without(under)));
+    expect(cells()).toHaveLength(0);
+    expect(screen.getByRole('heading', { level: 1, name: 'Tu as abandonné' })).toHaveFocus();
+    send(raceState(without(theyWon)));
+    expect(screen.getByRole('heading', { level: 1, name: 'Lea a gagné' })).toBeInTheDocument();
+    expect(wins).toBe(0);
+  });
+
+  it('finds the result again after a reload', async () => {
+    await openLobby(racing(without(under)));
+    expect(screen.getByRole('heading', { level: 1, name: 'Tu as abandonné' })).toBeInTheDocument();
+  });
+});
+
+describe('a race the host cuts short', () => {
+  const byLea = (now: ReturnType<typeof race>, state?: string) => ({ ...racing(now, state), ownerSessionId: 'lea' });
+  const next = { ...started, startedAt: inMs(3050) } as GameEvent;
+
+  it('says who did it, then when the next one starts', async () => {
+    const { send } = await openLobby(byLea(under));
+    send(next);
+    expect(screen.getByText('Lea passe à la course suivante')).toBeInTheDocument();
+    expect(screen.queryByText('La même grille pour chacun')).toBeNull();
+    expect(screen.getAllByText('Nouvelle course').length).toBeGreaterThan(0);
+    expect(spoken()).toBe('Lea passe à la course suivante. La course part dans 3 secondes');
+  });
+
+  it.each([
+    ['to the host, who knows', racing(under)],
+    ['once the race is won', byLea(theyWon, 'COMPLETED')],
+    ['when nobody played any more', byLea(race({ ...under.standings[0]!, playing: false, gaveUp: true }, { ...under.standings[1]!, playing: false }))],
+  ])('does not say it %s', async (_when, lobby) => {
+    const { send } = await openLobby(lobby);
+    send(next);
+    expect(screen.getByText('La même grille pour chacun')).toBeInTheDocument();
+    expect(spoken()).toBe('La course part dans 3 secondes');
+  });
 });

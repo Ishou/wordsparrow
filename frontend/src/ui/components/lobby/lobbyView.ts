@@ -1,16 +1,17 @@
 import type { GameEvent } from '@/application/game';
-import type {
-  GameSession,
-  Instant,
-  Lobby,
-  LobbyLifecycleState,
-  LockedCell,
-  Player,
-  PlayerId,
-  Pseudonym,
-  Race,
-  RaceStanding,
-  SessionId,
+import {
+  isRaceOver,
+  type GameSession,
+  type Instant,
+  type Lobby,
+  type LobbyLifecycleState,
+  type LockedCell,
+  type Player,
+  type PlayerId,
+  type Pseudonym,
+  type Race,
+  type RaceStanding,
+  type SessionId,
 } from '@/domain/game';
 
 // Rejoin snapshot may momentarily omit the local seat (ADR-0018 §5); synthesize it so the pseudonym never blanks. ADR-0066 (e): dedupe on the account-scoped `playerId`.
@@ -37,6 +38,8 @@ export interface LobbyView {
   readonly modalDismissed: boolean;
   /** In a race, how far this device's clock is ahead of the server's: measured at a start, else bounded so that no wait exceeds the countdown. */
   readonly clockOffsetMs?: number;
+  /** The race before this one was cut short, which only its host can do. */
+  readonly raceSkipped?: boolean;
 }
 
 /** A race starts this long after `gameStarted` is sent; its `startedAt` is that instant. */
@@ -63,9 +66,11 @@ export function standingOf(race: Race | undefined, playerId: PlayerId): RaceStan
   return race?.standings.find((standing) => standing.playerId === playerId);
 }
 
-/** Where the game is for this player: a race goes on, once won, for one who has not finished. */
+/** Where the game is for this player: a race goes on, once won, for one who has not finished, and stops at once for one who gives up. */
 export function ownState({ state, game }: Lobby, playerId: PlayerId): LobbyLifecycleState {
-  return state === 'COMPLETED' && standingOf(game?.race, playerId)?.rank === null ? 'IN_PROGRESS' : state;
+  const mine = standingOf(game?.race, playerId);
+  if (mine?.gaveUp) return 'COMPLETED';
+  return state === 'COMPLETED' && mine?.rank === null ? 'IN_PROGRESS' : state;
 }
 
 /** In a race, the time is this player's own, found again after a reload; null while they have not finished. */
@@ -146,10 +151,12 @@ export function reduceLobby(current: LobbyView, event: GameEvent, receivedAt: nu
           ),
         },
       };
-    case 'gameStarted':
+    case 'gameStarted': {
+      const { state, game } = current.lobby;
       return {
         ...current,
         durationMs: null,
+        raceSkipped: game?.race !== undefined && !isRaceOver(state, game.race),
         ...(current.lobby.mode === 'RACE' ? { clockOffsetMs: latestOffset(event, receivedAt) } : {}),
         lobby: {
           ...current.lobby,
@@ -167,6 +174,7 @@ export function reduceLobby(current: LobbyView, event: GameEvent, receivedAt: nu
           },
         },
       };
+    }
     case 'wordLocked': {
       // Append the just-locked positions to the cumulative set on the
       // active session. Dedupe so a stray duplicate from a server

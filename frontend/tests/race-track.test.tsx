@@ -32,6 +32,30 @@ describe('the places of a race', () => {
   });
 });
 
+describe('a racer who gave up', () => {
+  const gone = racer('Lea', 0, 71, { playing: false, gaveUp: true });
+
+  it('has no place, and counts in nobody else’s', () => {
+    expect(placesOf(gone, clea(49), racer('Tom', 2, 12))).toEqual([null, 1, 2]);
+  });
+
+  it('leaves the track, which says so', () => {
+    const { container } = track(false, gone, clea(49));
+    expect(screen.getByRole('img', { name: 'Lea : a abandonné ; Toi : place 1, 49\u00a0%' })).toBeInTheDocument();
+    const [left, still] = container.querySelectorAll<HTMLElement>('[style*="z-index"]');
+    expect(left!.className).toContain('op_0');
+    expect(still!.className).not.toContain('op_0');
+  });
+
+  it('keeps a lane without a number nor a face, among lanes that do not move', async () => {
+    const { container } = lanes(gone, clea(49));
+    const [left, mine] = screen.getAllByRole('listitem');
+    expect(left!.textContent).toBe('Lea : a abandonnéLeaa abandonné');
+    expect(mine).toHaveTextContent('Toi : place 1');
+    await expectAxeClean(container);
+  });
+});
+
 describe('the track, on a phone', () => {
   it('is one picture whose name says where everybody is, and who is offline', async () => {
     const { container } = track(false, racer('Mesange', 0, 58, { playing: false }), clea(49));
