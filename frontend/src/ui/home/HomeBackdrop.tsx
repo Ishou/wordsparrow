@@ -1,5 +1,5 @@
 import { css, cx } from 'styled-system/css';
-import { backdrop, farAway } from './homeStyles';
+import { backdrop, farAway, skyFrame } from './homeStyles';
 import { nightOnly, SkyBody } from './SkyBody';
 
 const far = css({ position: 'absolute', insetInline: 0, top: 'calc(env(safe-area-inset-top) + 66px)', height: '330px', pointerEvents: 'none' });
@@ -15,7 +15,7 @@ const WIDE_STARS = [['55%', 40, 2], ['60%', 118, 1.4], ['53%', 196, 1.4], ['66%'
 /** What stays behind the page while it scrolls: the sky down to the ground, then the sun or the moon and the stars. */
 export function HomeBackdrop({ now, scrolled }: { readonly now: Date; readonly scrolled: boolean }) {
   return (
-    <div aria-hidden="true">
+    <div className={skyFrame} aria-hidden="true">
       <div className={backdrop} />
       <div className={cx(far, farAway)} data-scrolled={scrolled}>
         <svg className={cx(starfield, nightOnly)}>

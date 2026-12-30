@@ -40,6 +40,8 @@ export const homeTimelineScope = css({ [MOVES]: { timelineScope: '--home' } });
 export const followsSky = css({ [MOVES]: { animationName: 'wsBackdrop', ...fromAfar } });
 /** For what stands beside the content: nothing passes over it, so it never has to leave. */
 export const drifts = css({ [MOVES]: { animationName: 'wsDrifts', ...fromAfar } });
+/** Cuts the sky at the edge of the page: as overflow of the page itself, focus could scroll it and take the way back out of sight. */
+export const skyFrame = css({ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' });
 /** From the top of the sky down to the ground, behind the whole page. */
 export const backdrop = css({
   position: 'absolute', insetInline: 0, top: 0, height: 'calc(100% + 360px)', pointerEvents: 'none',
