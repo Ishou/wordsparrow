@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { OrderedClue } from '@/ui/components/grid/orderClues';
+import type { Puzzle } from '@/domain';
+import { orderClues, type OrderedClue } from '@/ui/components/grid/orderClues';
 import { AssistButton } from '@/ui/play/AssistButton';
 import { ClueCard } from '@/ui/play/ClueCard';
 import { Keyboard } from '@/ui/play/Keyboard';
@@ -58,6 +59,24 @@ describe('ClueCard', () => {
     const [confirmed, free] = letterTiles();
     expect(confirmed.style.getPropertyValue('--player-color')).toBe('var(--colors-ws-seat2)');
     expect(free.style.getPropertyValue('--player-color')).toBe('');
+  });
+});
+
+describe('the hyphens of a compound word', () => {
+  const across = (separators?: number[]) => orderClues({
+    width: 5, height: 1,
+    cells: [
+      { kind: 'definition', position: { row: 0, col: 0 }, clues: [{ text: 'Petit coup', arrow: 'right', separators }] },
+      ...[1, 2, 3, 4].map((col) => ({ kind: 'letter', position: { row: 0, col } })),
+    ],
+  } as unknown as Puzzle)[0]!;
+
+  it.each(DEVICES)('stand before the letters they come before in the grid, on a %s', (_, setUp) => {
+    setUp();
+    const { rerender } = render(<ClueCard {...clueCard(across([2]), nav(null), vi.fn(), vi.fn())} />);
+    expect(letterTiles().map((tile) => within(tile).queryAllByTestId('panel-hyphen').length)).toEqual([0, 0, 1, 0]);
+    rerender(<ClueCard {...clueCard(across(), nav(null), vi.fn(), vi.fn())} />);
+    expect(screen.queryByTestId('panel-hyphen')).toBeNull();
   });
 });
 

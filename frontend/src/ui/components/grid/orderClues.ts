@@ -9,6 +9,8 @@ export interface OrderedClue {
   readonly across: boolean;
   readonly text: string;
   readonly byAuthor?: boolean;
+  /** Places in the word a hyphen comes before. */
+  readonly separators?: readonly number[];
   readonly cells: Position[];
 }
 
@@ -48,6 +50,7 @@ export function orderClues(puzzle: Puzzle): OrderedClue[] {
         across,
         text: clue.text,
         byAuthor: clue.byAuthor,
+        separators: clue.separators,
         cells,
       });
     }

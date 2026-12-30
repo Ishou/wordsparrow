@@ -41,9 +41,11 @@ const detail = css({ margin: 0, display: 'flex', alignItems: 'center', gap: '4px
 const step = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none', width: '44px', height: '44px', padding: 0, border: { base: 0, _strongContrast: '2px solid token(colors.ws.cellEdge)' }, borderRadius: '50%', cursor: 'pointer', _disabled: { opacity: 0.4, cursor: 'not-allowed' } });
 const wideStep = css({ '&&': { flex: 1, gap: '6px', height: '46px', borderRadius: '15px', fontSize: 'var(--words, 15px)', fontWeight: 'black' } });
 const steps = css({ display: 'flex', gap: '10px', marginTop: '18px' });
-const tiles = css({ '--beside': '2px', '--under': '18px', display: 'flex', justifyContent: 'center', gap: '2px', '@media (min-width: 1024px) and (pointer: fine)': { justifyContent: 'flex-start', gap: '4px' } });
-const manyTiles = css({ '&&': { gap: '1px', '--beside': '1px', '--many-font': 'clamp(10px, var(--many, 3.3vw), var(--tile-font, 15px))' } });
+const tiles = css({ '--beside': '2px', '--under': '18px', '--apart': '2px', display: 'flex', justifyContent: 'center', gap: 'var(--apart)', '@media (min-width: 1024px) and (pointer: fine)': { justifyContent: 'flex-start', '--apart': '4px' } });
+const manyTiles = css({ '&&': { '--apart': '1px', '--hyphen': '0.4em', '--beside': '1px', '--many-font': 'clamp(10px, var(--many, 3.3vw), var(--tile-font, 15px))' } });
 const tile = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '1 1 0', minWidth: 0, maxWidth: 'var(--tile, 26px)', height: 'var(--tile, 26px)', padding: 0, border: { base: 0, _strongContrast: '2px solid token(colors.ws.cellEdge)' }, borderRadius: '6px', fontFamily: 'wsDisplay', fontSize: 'var(--many-font, var(--tile-font, 15px))', fontWeight: 'semibold', cursor: 'pointer', '@media (min-width: 1024px) and (pointer: fine)': { maxWidth: 'var(--tile, 29px)', height: 'var(--tile, 33px)', borderRadius: '7px', fontSize: 'var(--tile-font, 17px)', fontWeight: 'medium' }, _disabled: { cursor: 'default' } });
+// The hyphen of the grid, astride two letters: taking no room, it never makes a long word overflow.
+const hyphen = css({ position: 'absolute', zIndex: 1, top: '50%', left: 'calc(var(--apart) / -2)', width: 'var(--hyphen, 0.55em)', height: 'max(3px, 0.2em)', borderRadius: '999px', bg: 'secondary.700', boxShadow: '0 0 0 1px token(colors.ws.surface)', transform: 'translate(-50%, -50%)', pointerEvents: 'none', _dark: { bg: 'secondary.300' }, _strongContrast: { marginLeft: '-2px' }, '@media (forced-colors: active)': { bg: 'CanvasText' } });
 // The same colours as the cells they stand for; exclusive, since two classes for one property race.
 const written = css({ bg: 'ws.surfaceSoft', color: 'ws.text', '@media (forced-colors: active)': { outline: '1px solid CanvasText', outlineOffset: '-1px' } });
 const underCursor = css({ bg: 'ws.action', color: 'ws.onAction', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'Highlight', color: 'HighlightText' } });
@@ -129,6 +131,7 @@ export function ClueCard({ clue, letters, locked, given = [], seats, foundBy, au
         const look = seat !== undefined ? found : given[i] ? ofSolution : locked[i] ? confirmed : i === current ? underCursor : written;
         return (
           <button key={`${row},${col}`} type="button" tabIndex={-1} className={cx(veil, tile, look)} style={seat !== undefined ? seatColorVars(seat) : undefined} data-current={i === current || undefined} disabled={locked[i]} onMouseDown={(event) => event.preventDefault()} onClick={() => onLetter(i)}>
+            {clue.separators?.includes(i) ? <span className={hyphen} data-testid="panel-hyphen" /> : null}
             {letters[i]}
           </button>
         );

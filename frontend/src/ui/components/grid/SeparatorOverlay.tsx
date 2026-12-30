@@ -18,7 +18,7 @@ const slot = css({
 const chip = css({
   // The slot is only as wide as the gap on one axis; without this the flex item shrinks to it.
   flexShrink: 0,
-  borderRadius: 'full',
+  borderRadius: '999px',
   background:
     'linear-gradient(135deg, token(colors.secondary.200) 0%, token(colors.secondary.500) 48%, token(colors.secondary.700) 100%)',
   boxShadow:
