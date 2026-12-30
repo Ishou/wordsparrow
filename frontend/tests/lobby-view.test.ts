@@ -5,12 +5,13 @@ import type {
   Instant,
   Letter,
   Lobby,
+  LobbyId,
   PlayerId,
   Pseudonym,
   RaceStanding,
   SessionId,
 } from '@/domain/game';
-import { type LobbyView, deriveDurationMs, reduceLobby, withOwnTime } from '@/ui/components/lobby/lobbyView';
+import { type LobbyView, deriveDurationMs, isHostOf, reduceLobby, withOwnTime } from '@/ui/components/lobby/lobbyView';
 
 const ownerSessionId = '0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b' as SessionId;
 const joinerSessionId = '0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6c' as SessionId;
@@ -98,6 +99,35 @@ describe('reduceLobby', () => {
     expect(result.lobby.ownerSessionId).toBe(joinerSessionId);
     expect(result.lobby.gridConfig).toEqual({ width: 9, height: 9 });
     expect(result.lobby.code).toBe('ZZ9YY8');
+  });
+
+  it('gives the game to whoever takes it over, seen live or on coming back', () => {
+    const owner = (newOwnerSessionId: SessionId | null) => ({ type: 'ownershipChanged', lobbyId: '7gQ2xK9p', newOwnerSessionId, newOwnerUserId: newOwnerSessionId && 'u-1' }) as unknown as GameEvent;
+    const snapshot = (ownerSessionId_: SessionId) => ({ type: 'lobbyState', ...baseLobby, ownerSessionId: ownerSessionId_ }) as unknown as GameEvent;
+    const host = ({ lobby }: LobbyView) => isHostOf(lobby, joinerSessionId, 'u-1' as PlayerId);
+    const left = reduceLobby(baseView, owner(null));
+    expect(left.lobby).toMatchObject({ ownerless: true, ownerSessionId });
+    expect(reduceLobby(left, snapshot(ownerSessionId)).lobby.ownerless).toBe(true);
+    for (const taken of [reduceLobby(left, owner(joinerSessionId)), reduceLobby(left, snapshot(joinerSessionId))]) {
+      expect(taken.lobby.ownerless ?? false).toBe(false);
+      expect([host(left), host(taken)]).toEqual([false, true]);
+      expect(host(reduceLobby(taken, owner(null)))).toBe(false);
+    }
+  });
+
+  it('knows the host by their account, whichever device holds their seat', () => {
+    const [phone, account] = ['s-phone' as SessionId, 'u-1' as PlayerId];
+    const seated = { ...baseLobby, players: [...baseLobby.players, { playerId: account, sessionId: joinerSessionId, pseudonym: 'Léa' as Pseudonym, joinedAt: '' as Instant }] };
+    const claimed = reduceLobby({ ...baseView, lobby: { ...seated, ownerless: true } }, { type: 'ownershipChanged', lobbyId: '7gQ2xK9p' as LobbyId, newOwnerSessionId: joinerSessionId, newOwnerUserId: account });
+    const again = reduceLobby(claimed, { type: 'lobbyState', ...seated, ownerSessionId: joinerSessionId } as unknown as GameEvent);
+    const fresh = reduceLobby(baseView, { type: 'lobbyState', ...seated, ownerSessionId: joinerSessionId } as unknown as GameEvent);
+    for (const { lobby } of [claimed, again, fresh, reduceLobby(claimed, { type: 'playerLeft', playerId: account, sessionId: joinerSessionId })]) {
+      expect(isHostOf(lobby, phone, account)).toBe(true);
+      expect(isHostOf(lobby, phone, 'u-2' as PlayerId)).toBe(false);
+      expect(isHostOf(lobby, joinerSessionId, joinerPlayerId)).toBe(false);
+    }
+    // The seat goes to whoever claims next, and so do the buttons.
+    expect(isHostOf(reduceLobby(claimed, { type: 'lobbyState', ...seated } as unknown as GameEvent).lobby, phone, account)).toBe(false);
   });
 
   it('dedupes a repeated playerJoined for an existing sessionId', () => {

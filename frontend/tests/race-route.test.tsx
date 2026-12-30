@@ -373,6 +373,15 @@ describe('the ways out of a race', () => {
     expect(skip()).toBeInTheDocument();
   });
 
+  it('are the host’s at once for whoever takes the race over', async () => {
+    const { send } = await openLobby({ ...asGuest(under), ownerless: true });
+    const skip = () => screen.queryByRole('button', { name: /^Passer à la course suivante/ });
+    await openMenu();
+    expect(skip()).toBeNull();
+    send({ type: 'ownershipChanged', lobbyId: '7gQ2xK9p', newOwnerSessionId: 'me', newOwnerUserId: 'me' } as unknown as GameEvent);
+    expect(skip()).toBeInTheDocument();
+  });
+
   it('wait for the connection', async () => {
     await openLobby(racing(under));
     connection('disconnected');

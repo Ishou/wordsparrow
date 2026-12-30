@@ -11,7 +11,7 @@ import { NoticePage } from '@/ui/page/NoticePage';
 import { LoaderRetry } from '@/ui/v2/LoaderRetry';
 import { useOptionalAuth } from '@/ui/components/auth';
 import { useLobbyConnection, type LobbyConnection } from '@/ui/components/lobby/useLobbyConnection';
-import { ownState, standingOf, withLocalPlayer } from '@/ui/components/lobby/lobbyView';
+import { isHostOf, ownState, standingOf, withLocalPlayer } from '@/ui/components/lobby/lobbyView';
 import { useCountdownTicker } from '@/ui/components/grid';
 import { HostSignInSheet } from '@/ui/home/HostSignInSheet';
 import { useToast } from '@/ui/components/primitives';
@@ -131,7 +131,7 @@ function V2LobbyPage() {
   const { game } = lobby;
   const inRace = lobby.mode === 'RACE';
   const state = ownState(lobby, currentPlayerId);
-  const isHost = sessionId === lobby.ownerSessionId;
+  const isHost = isHostOf(lobby, sessionId, currentPlayerId);
   const host = lobby.players.find((p) => p.sessionId === lobby.ownerSessionId);
   const skippedBy = view.raceSkipped && host && !isHost ? t('v2.multiplayer.race.hostSkips', { name: host.pseudonym }) : null;
   const secondsToStart = useRaceStart(inRace && state === 'IN_PROGRESS' && game ? Date.parse(game.startedAt) + (view.clockOffsetMs ?? 0) : null, skippedBy);

@@ -62,6 +62,14 @@ export function deriveDurationMs(
   return diff >= 0 ? diff : 0;
 }
 
+/** As the server decides (ADR-0098): the account that owns the game, or its guest; one who gave it up and came back is no host. */
+export function isHostOf({ players, ownerSessionId, ownerUserId, ownerless }: Lobby, sessionId: SessionId, playerId: PlayerId): boolean {
+  if (ownerless) return sessionId === ownerSessionId && (playerId as string) === sessionId;
+  // An account may hold its seat from another device than this one.
+  const owner = ownerUserId ?? players.find((p) => p.sessionId === ownerSessionId)?.playerId;
+  return owner === undefined ? sessionId === ownerSessionId : playerId === owner;
+}
+
 export function standingOf(race: Race | undefined, playerId: PlayerId): RaceStanding | undefined {
   return race?.standings.find((standing) => standing.playerId === playerId);
 }
@@ -113,8 +121,8 @@ export function reduceLobby(current: LobbyView, event: GameEvent, receivedAt: nu
           players: event.players, ownerSessionId: event.ownerSessionId,
           state: event.state, mode: event.mode, gridConfig: event.gridConfig, game,
           code: event.code,
-          // ADR-0098: the WS snapshot carries no ownerless flag — preserve the REST loader's value so a reload-into-ownerless keeps the claim banner.
-          ...(current.lobby.ownerless ? { ownerless: true } : {}),
+          // ADR-0098: the WS snapshot carries no ownerless flag; another owner in it tells of a claim made while this client was away.
+          ...(current.lobby.ownerless && event.ownerSessionId === current.lobby.ownerSessionId ? { ownerless: true } : {}),
         },
         durationMs: derivedDurationMs,
         ...(inRace && event.game ? { clockOffsetMs: Math.min(current.clockOffsetMs ?? 0, latestOffset(event.game, receivedAt)) } : {}),
@@ -149,6 +157,16 @@ export function reduceLobby(current: LobbyView, event: GameEvent, receivedAt: nu
           players: current.lobby.players.map((p) =>
             p.playerId === event.playerId ? { ...p, pseudonym: event.newPseudonym } : p,
           ),
+        },
+      };
+    case 'ownershipChanged':
+      return {
+        ...current,
+        lobby: {
+          ...current.lobby,
+          ownerSessionId: event.newOwnerSessionId ?? current.lobby.ownerSessionId,
+          ownerless: event.newOwnerSessionId === null,
+          ownerUserId: event.newOwnerUserId ?? undefined,
         },
       };
     case 'gameStarted': {

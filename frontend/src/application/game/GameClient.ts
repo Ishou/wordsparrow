@@ -168,7 +168,7 @@ export interface OwnershipChangedEvent {
   readonly type: 'ownershipChanged';
   readonly lobbyId: LobbyId;
   readonly newOwnerSessionId: SessionId | null;
-  readonly newOwnerUserId: string | null;
+  readonly newOwnerUserId: PlayerId | null;
 }
 
 export interface GameStartedEvent {
