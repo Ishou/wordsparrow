@@ -382,6 +382,33 @@ it('does not offer the next race to a host whose friends left during the grid, o
   expect(screen.getByRole('button', { name: 'Rejouer la course' })).toBeInTheDocument();
 });
 
+describe('going home from the result of a race', () => {
+  const finished = race(iWon.standings[0]!, standing('lea', 'Lea', 1, 100, 2));
+  const byGuest = { ownerSessionId: 'lea' };
+
+  it.each([
+    ['keeps the seat of the host', racing(finished, 'COMPLETED'), 0],
+    ['keeps the seat of a guest who may play the next one', { ...racing(finished, 'COMPLETED'), ...byGuest }, 0],
+    ['keeps the seat of who gave up, while there is a host', { ...racing(without(under)), ...byGuest }, 0],
+    ['gives back the seat of a finished race without a host', { ...racing(finished, 'COMPLETED'), ...byGuest, ownerless: true }, 1],
+    ['is the way home of a shared game, which gives the seat back', { ...racing(under, 'COMPLETED'), mode: 'TOGETHER', game: { ...racing(under).game, race: undefined, completedAt: inMs(0) } }, 1],
+  ])('%s', async (_what, lobby, left) => {
+    await openLobby(lobby);
+    fireEvent.click(screen.getByRole('button', { name: 'Retour à l’accueil' }));
+    await wait(50);
+    expect(sent.filter(([to]) => to === 'leaveLobby')).toHaveLength(left);
+    expect(sent.filter(([to]) => to === 'disconnect')).toHaveLength(1);
+  });
+
+  it('keeps a grid to finish, even without a host', async () => {
+    await openLobby({ ...racing(theyWon, 'COMPLETED'), ...byGuest, ownerless: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Voir le résultat' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Retour à l’accueil' }));
+    await wait(50);
+    expect(sent.filter(([to]) => to === 'leaveLobby')).toHaveLength(0);
+  });
+});
+
 describe('the ways out of a race', () => {
   const sentAs = (name: string) => sent.filter(([to]) => to === name);
   const asGuest = (now: ReturnType<typeof race>, state?: string) => ({ ...racing(now, state), ownerSessionId: 'lea' });

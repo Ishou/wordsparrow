@@ -189,6 +189,13 @@ function V2LobbyPage() {
     void navigate({ to: '/' });
   }, [actions, homeMemory, navigate]);
 
+  // Going home costs nothing: a race is left for good only when nothing is left in it for this player, neither a grid nor a host to start the next one.
+  const nothingLeft = state === 'COMPLETED' && lobby.ownerless === true && !isHost;
+  const handleHomeFromRace = () => {
+    if (nothingLeft) handleLeave();
+    else void navigate({ to: '/' });
+  };
+
   // ADR-0098 §2: navigating away from an in-progress game must NOT relinquish — just leave the view and let unmount `disconnect()` (grace, keeps ownership). Only an explicit Quitter relinquishes.
   const handleLeaveGame = useGoBack();
 
@@ -340,7 +347,7 @@ function V2LobbyPage() {
           onRematch={actions.rematch}
           onReturnToSalon={actions.returnToSalon}
           onClaim={claimAtResult}
-          onHome={handleLeave}
+          onHome={handleHomeFromRace}
         />
         {signIn}
       </>
