@@ -121,3 +121,29 @@ test('takes over, from its waiting room, a game whose host has left for good', a
   await expect(page.getByRole('button', { name: 'Lancer la partie' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Partie à plusieurs' })).toBeFocused();
 });
+
+test('gives each of the two games the room its words need when the text is twice as large', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await startMultiplayerGame(page, { stopBeforeStart: true });
+  const games = page.getByRole('group', { name: 'Le jeu' }).getByRole('button');
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect((await boxOf(games.first())).y).toBe((await boxOf(games.last())).y);
+    const overflows = await games.evaluateAll((tiles) => tiles.map((tile) => {
+      const words = [...tile.querySelectorAll<HTMLElement>('span span')];
+      const sizes = words.map((el) => parseFloat(getComputedStyle(el).fontSize));
+      words.forEach((el, i) => Object.assign(el.style, { fontSize: `${sizes[i]! * 2}px`, lineHeight: '1.3' }));
+      return words;
+    }).map((words) => {
+      const over = words.some((el) => {
+        const text = document.createRange();
+        text.selectNodeContents(el);
+        const [inner, outer] = [text.getBoundingClientRect(), el.closest('button')!.getBoundingClientRect()];
+        return inner.left < outer.left || inner.right > outer.right;
+      });
+      return over;
+    }));
+    expect(overflows, `${width}px`).toEqual([false, false]);
+    await games.evaluateAll((tiles) => tiles.forEach((tile) => tile.querySelectorAll('span span').forEach((el) => el.removeAttribute('style'))));
+  }
+});
