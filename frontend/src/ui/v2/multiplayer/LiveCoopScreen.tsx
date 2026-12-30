@@ -178,11 +178,12 @@ export function LiveCoopScreen({
     // Suppress the hook's keyboard-avoidance auto-scroll — the board keeps the cell in hand in view itself.
     getZoomScale: () => 2,
     isCellValidated: (row, col) => validatedRef.current.has(posKey(row, col)),
+    foundWordsSaidElsewhere: true,
     skipFilledOnAdvance: skipFilled,
   });
 
   // Inbound remote writes land directly on the uncontrolled inputs (ADR-0002 §4), never re-emitting onCellChange.
-  const { applyRemoteCellUpdate } = nav;
+  const { applyRemoteCellUpdate, wordWrong } = nav;
   // Its identity changes with every letter, which must not end the subscription below.
   const getEntryAtRef = useRef(nav.getEntryAt);
   getEntryAtRef.current = nav.getEntryAt;
@@ -237,12 +238,13 @@ export function LiveCoopScreen({
         const byMe = [...writes.current].filter(([key]) => word.has(key)).at(-1)?.[1];
         if (byMe) {
           boardRef.current?.leaned(event.positions);
+          wordWrong(event.positions.map(({ row, column: col }) => ({ row, col })));
           say(t('play.word.wrong'));
         }
       }
     });
     return unsubscribe;
-  }, [subscribeToRemoteCellUpdates, applyRemoteCellUpdate, noteServerReject, puzzle.id, sessionId, say]);
+  }, [subscribeToRemoteCellUpdates, applyRemoteCellUpdate, noteServerReject, puzzle.id, sessionId, say, wordWrong]);
 
   // ADR-0098 §6: ownerless is snapshot-authoritative (works on reload/re-entry); a live `ownershipChanged` frame then overrides it (`undefined` = no live signal yet ⇒ fall back to the snapshot).
   const [liveOwnerUserId, setLiveOwnerUserId] = useState<string | null | undefined>(undefined);

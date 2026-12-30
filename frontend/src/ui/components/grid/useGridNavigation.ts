@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ArrowDirection, Cell, DefinitionCell, DefinitionClue, LetterCell, Position, Puzzle } from '@/domain';
-import { useAnnouncer } from '@/ui/components/a11y/Announcer';
-import { t } from '@/ui/i18n';
 import { leaveGrid } from './leaveGrid';
+import { useGridSpeech } from './useGridSpeech';
 import { wordRange } from './wordRange';
 
 // 'across' === ArrowDirection 'right'; 'down' === 'down'.
@@ -68,6 +67,8 @@ export interface GridNavigation {
   readonly toggleDirection: () => void;
   readonly enterLetter: (char: string) => void;
   readonly eraseLetter: () => void;
+  /** The game has just said that the word of these cells is wrong. */
+  readonly wordWrong: (cells: ReadonlyArray<Position>) => void;
   readonly cycleClue: (step: 1 | -1) => void;
   readonly goTo: (position: Position, direction: Direction) => void;
   // Imperative cursor step; same semantics as the physical ArrowX handlers (flip-then-step).
@@ -318,36 +319,12 @@ export interface UseGridNavigationOptions {
   readonly isPanning?: () => boolean;
   // Validation-set predicate; absent means no cell is validated.
   readonly isCellValidated?: (row: number, col: number) => boolean;
+  // A shared game says itself which words are found, by anyone.
+  readonly foundWordsSaidElsewhere?: boolean;
   // True while further input must be ignored — a full-grid validation is in flight and its verdict could be the win; blocking mutation keeps the submitted grid intact so a late keystroke can't corrupt the final state or void the winning verdict.
   readonly isInputLocked?: () => boolean;
   // Typing-advance skip: when this returns true, the cursor lands on the next still-empty cell in the word after a typed letter instead of the immediate next one. Absent ⇒ immediate next (legacy). Backspace/arrows unaffected.
   readonly skipFilledOnAdvance?: () => boolean;
-}
-
-// Formats the polite announcement emitted once each time the user enters a
-// new word. Shape: « <clue text> », mot horizontal|vertical de N lettres :
-// <slot pattern>  where each slot is either the current letter (uppercase)
-// or the word 'point' for an empty cell (option-a format, comma-separated).
-function formatWordEntryAnnouncement(
-  clue: Clue,
-  getEntryAt: (row: number, col: number) => string,
-): string {
-  const cells = clue.cells;
-  const direction = cells.every((c) => c.position.row === cells[0]!.position.row)
-    ? t('grid.wordEntry.direction.horizontal')
-    : t('grid.wordEntry.direction.vertical');
-  const pattern = cells
-    .map((c) => {
-      const letter = getEntryAt(c.position.row, c.position.col);
-      return letter !== '' ? letter : t('grid.wordEntry.emptyCell');
-    })
-    .join(', ');
-  return t('grid.sr.wordEntry', {
-    clue: clue.clue.text,
-    direction,
-    length: cells.length,
-    pattern,
-  });
 }
 
 // With skip-filled on, land on the next still-empty cell in the word; fall back to the next open one when every cell ahead is filled. Locked cells are always passed over.
@@ -609,6 +586,9 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
     [firstLandingCell, focusCell, lookup],
   );
 
+  // Gone to a button, a link or a dialog: the word in hand is said again on the way back.
+  const leftRef = useRef(false);
+  const sayWordRef = useRef<() => void>(() => {});
   const handleFocus = useCallback((event: React.FocusEvent<HTMLInputElement>) => {
     const p = posOf(event.currentTarget);
     if (p) {
@@ -618,6 +598,8 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
       // this cell is treated as a first click (starting-clue preference), not a toggle.
       if (!same(lastClickedRef.current, p)) lastClickedRef.current = null;
     }
+    if (leftRef.current) sayWordRef.current();
+    leftRef.current = false;
     scheduleVisibleScroll(event.currentTarget);
   }, [scheduleVisibleScroll]);
 
@@ -638,6 +620,7 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
     if (!document.hasFocus()) return;
     const next = event.relatedTarget;
     if (next instanceof HTMLElement) {
+      leftRef.current = !next.closest('[data-cell-kind="letter"], [data-key]');
       // Whatever a dialog focuses, a radio included, the letters typed next must not reach the grid behind it.
       if (next.closest(DIALOG)) return;
       if (next.closest('[data-cell-kind="letter"]')) return;
@@ -690,25 +673,11 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
     [entriesVersion],
   );
 
-  // Word-transition announcement. Fires exactly once each time the user
-  // enters a new word (identified by the definition cell's position + arrow
-  // direction). Moving within the same word skips the announcement; leaving
-  // the grid clears the last-seen key so re-entering the same word announces
-  // again (the user may have left and come back after reading the clue panel).
-  const announcer = useAnnouncer();
-  const lastWordKeyRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (!currentClue || !focused) {
-      lastWordKeyRef.current = null;
-      return;
-    }
-    const def = currentClue.definition.position;
-    const wordKey = `${def.row}:${def.col}:${currentClue.clue.arrow}`;
-    if (wordKey === lastWordKeyRef.current) return;
-    lastWordKeyRef.current = wordKey;
-    announcer.say(formatWordEntryAnnouncement(currentClue, getEntryAt));
-  }, [currentClue, focused, announcer, getEntryAt]);
+  const speech = useGridSpeech(currentClue, getEntryAt, {
+    isFound: (word) => word.cells.every(({ position }) => isCellValidatedRef.current?.(position.row, position.col) ?? false),
+    saidElsewhere: options?.foundWordsSaidElsewhere ?? false,
+  });
+  sayWordRef.current = speech.word;
 
   // Fire the presence-focus callback on every (focused, direction)
   // transition. The transport-layer adapter (`WebSocketGameClient`) is
@@ -817,10 +786,11 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
         }
         onCellFilledRef.current?.(f, dir);
       }
+      speech.letter(letter, f, lookup.clueAt(f.row, f.col, dir));
       const next = cellAfter(f, dir) ?? f;
       if (!same(next, at)) focusCell(next);
     },
-    [bumpEntries, cellAfter, focusCell],
+    [bumpEntries, cellAfter, focusCell, lookup, speech],
   );
 
   const cycleClue = useCallback(
@@ -865,8 +835,9 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
     cellValuesRef.current.delete(key(at));
     bumpEntries();
     onCellChangeRef.current?.(at.row, at.col, null);
+    speech.letter('', at, lookup.clueAt(at.row, at.col, stateRef.current.direction));
     return true;
-  }, [bumpEntries]);
+  }, [bumpEntries, lookup, speech]);
 
   const eraseInPlace = useCallback(() => {
     const { focused: f } = stateRef.current;
@@ -1039,6 +1010,7 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
           cellValuesRef.current.delete(key(p));
           bumpEntries();
           onCellChangeRef.current?.(p.row, p.col, null);
+          speech.letter('', p, lookup.clueAt(p.row, p.col, stateRef.current.direction));
         }
         return;
       }
@@ -1088,10 +1060,11 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
       }
       // Fill seam for per-word callers; fired on every keystroke that lands a letter, even a same-letter re-type.
       onCellFilledRef.current?.(p, dir);
+      speech.letter(letter, p, lookup.clueAt(p.row, p.col, dir));
       const next = cellAfter(p, dir);
       if (next) focusCell(next);
     },
-    [bumpEntries, cellAfter, focusCell, lookup],
+    [bumpEntries, cellAfter, focusCell, lookup, speech],
   );
 
   const highlightFor = useCallback(
@@ -1161,6 +1134,7 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
     getEntryAt,
     localCursor,
     applyRemoteCellUpdate,
+    wordWrong: speech.wrong,
     allClues: lookup.orderedClues,
   };
 }

@@ -3,6 +3,7 @@ import { createMemoryHistory, createRootRoute, createRoute, createRouter, Router
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CustomPuzzles, FilledCellInput, PuzzleRepository, PuzzleSolver } from '@/application';
 import type { Puzzle } from '@/domain';
+import { AnnouncerProvider } from '@/ui/components/a11y/Announcer';
 import { AuthProvider } from '@/ui/components/auth';
 import { PlayScreen } from '@/ui/play/PlayScreen';
 import { createInMemorySoloEntriesStore } from './fixtures/inMemorySoloEntriesStore';
@@ -39,7 +40,7 @@ async function open(custom?: Puzzle['custom'], checkWord = vi.fn(async (_id: str
       </AuthProvider>
     ),
   });
-  render(<RouterProvider router={createRouter({ routeTree: rootRoute.addChildren([route]), history: createMemoryHistory() })} />);
+  render(<AnnouncerProvider><RouterProvider router={createRouter({ routeTree: rootRoute.addChildren([route]), history: createMemoryHistory() })} /></AnnouncerProvider>);
   await waitFor(() => expect(cell(0, 1)).not.toBeNull());
   return { checkWord, listDailySummaries, trackEvent };
 }
@@ -146,6 +147,18 @@ describe('PlayScreen — a word just completed', () => {
     expect(keys()).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Revoir la grille' }));
     expect(keys()).toEqual([]);
+  });
+
+  it('is not said to be full aloud once it is said to be wrong', async () => {
+    const { answer } = await openWaiting();
+    vi.useFakeTimers();
+    press([...'ABX']);
+    await answer(false);
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(screen.queryByText(/mot complet/)).toBeNull();
+    press(['D']);
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(screen.getByText('D, lettre 3 sur 3, mot complet')).toBeInTheDocument();
   });
 
   it('says so when it is wrong, for as long as it takes to read', async () => {

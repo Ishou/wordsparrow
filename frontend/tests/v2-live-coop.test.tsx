@@ -357,6 +357,22 @@ describe('v2 LiveCoopScreen', () => {
       expect(screen.getByText('Pas encore ce mot-là')).toBeTruthy();
     });
 
+    it('is not said to be full aloud once it is said to be wrong', () => {
+      vi.useFakeTimers();
+      try {
+        const { cellStream } = start();
+        press('AX');
+        cellStream.dispatch(reject(cellsOf(0)));
+        act(() => { vi.advanceTimersByTime(1000); });
+        expect(screen.queryByText(/mot complet/)).toBeNull();
+        press('B');
+        act(() => { vi.advanceTimersByTime(1000); });
+        expect(screen.getByText('B, lettre 2 sur 2, mot complet')).toBeInTheDocument();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('says nothing to the player whose letter was not the last one of the wrong word', () => {
       const { cellStream } = start();
       press('A');

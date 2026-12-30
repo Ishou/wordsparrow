@@ -148,3 +148,29 @@ with mocked APIs.
 - It is not a required check yet, so §3's policy fails the job but does not
   block a merge on its own.
 - The WebKit comparison (`engines` project) and the phone projects stay manual.
+
+## Amendment (2026-12-30): what the grid says
+
+The grid speaks in few words, the way one asks a clue aloud, and replaces the
+wording of §6 steps 2, 4 and 7. `useGridSpeech.ts` holds all of it.
+
+- **A word taken in hand**: the clue, its length, then its letters once one is
+  written, « Honneurs éclatants, 7 lettres : point, L, point, I, point, point,
+  point ». « horizontal » or « vertical » comes before the length only when it is
+  not the direction of the word heard before.
+- **A letter**: itself and its place, « E, lettre 4 sur 5 »; « effacé, lettre 4
+  sur 5 » when it is taken out.
+- **A full word**: « mot complet » after its last letter. That says nothing of
+  whether it is right: hearing a grid gives no more than looking at it. « mot
+  trouvé » only where the game shows it, and nothing in a shared game, which
+  says « mot validé » itself. An answer that comes later is said then; « Pas
+  encore ce mot-là » drops a letter of that word not yet said.
+- **Back in the grid**, from a button or a window: the word in hand, again.
+- **One message at a time**: polite, after half a second without a key, and only
+  the last one. A quick player hears the end of a run, not each letter.
+- The name of a cell stays « Ligne 1, colonne 2 ».
+- **The keys on the screen** answer a click alone, which is how a screen reader
+  presses them; the focus then stays on the key.
+
+Checked in Chromium by reading what the live region receives, with no screen
+reader yet: §6's manual run is still to do.
