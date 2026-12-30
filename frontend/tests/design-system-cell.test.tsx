@@ -45,6 +45,24 @@ describe('Cell', () => {
     expect(changed[0]).toContain('4px');
   });
 
+  it('draws the line of a found letter around every letter of the word, but not around the one in hand', () => {
+    const { container, rerender } = render(<Cell state="solved" letter="A" />);
+    const cell = container.firstElementChild!;
+    const lines = () => [...cell.classList].filter((c) => c.startsWith('bx-sh'));
+    const edge = lines();
+    rerender(<Cell state="solved" letter="A" selected />);
+    const ring = lines();
+    expect(ring).not.toEqual(edge);
+    for (const wrong of [false, true]) {
+      rerender(<Cell state="activeWord" letter="A" wrong={wrong} />);
+      expect(lines()).toEqual(ring);
+    }
+    rerender(<Cell state="filled" letter="A" />);
+    expect(lines()).toEqual(edge);
+    rerender(<Cell state="active" letter="A" />);
+    expect(lines()).toEqual([]);
+  });
+
   it('draws an arrow for each answer that starts in the cell', async () => {
     const { container } = render(<Cell state="empty" arrows={['right', 'down']} />);
     expect([...container.querySelectorAll('[data-arrow]')].map((arrow) => arrow.getAttribute('data-arrow'))).toEqual(['right', 'down']);

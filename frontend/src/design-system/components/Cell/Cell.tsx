@@ -1,6 +1,6 @@
 import { css, cx } from 'styled-system/css';
 import { AnswerArrows, type AnswerDirection } from './AnswerArrow';
-import { cellEdge, cellFace, onCellFace } from './cellLook';
+import { cellEdge, cellFace, cellRing, onCellFace } from './cellLook';
 
 const base = css({
   position: 'relative',
@@ -19,9 +19,8 @@ const base = css({
 // With the colours of the player's device, no shade and no shadow is left: each state takes a line, and the cursor a fill.
 const line = {
   edge: cx(cellEdge, css({ '@media (forced-colors: active)': { outline: '1px solid CanvasText', outlineOffset: '-1px' } })),
-  word: cx(cellEdge, css({ '@media (forced-colors: active)': { outline: '4px solid Highlight', outlineOffset: '-4px' } })),
-  // A found letter of the current word keeps its colour.
-  ring: css({ boxShadow: 'inset 0 0 0 2px token(colors.ws.action)', '@media (forced-colors: active)': { outline: '4px solid Highlight', outlineOffset: '-4px' } }),
+  // The current word; a found letter keeps its colour.
+  ring: cx(cellRing, css({ '@media (forced-colors: active)': { outline: '4px solid Highlight', outlineOffset: '-4px' } })),
   // A seat colour is as light at night as by day, so its ring does not follow the ambience.
   seatRing: css({ boxShadow: 'inset 0 0 0 2px token(colors.ws.seatRing)', '@media (forced-colors: active)': { outline: '4px solid Highlight', outlineOffset: '-4px' } }),
   // The cursor on a found letter, as solid as on a definition.
@@ -71,7 +70,7 @@ export function Cell({ state, letter, tinted, selected, inHand = false, wrong = 
         base,
         onCellFace,
         cellFace[onSeat ? 'seat' : FACES[state]],
-        state !== 'active' && line[showInHand ? (onSeat ? 'seatCursor' : 'cursor') : showSelected ? (onSeat ? 'seatRing' : 'ring') : state === 'activeWord' ? 'word' : 'edge'],
+        state !== 'active' && line[showInHand ? (onSeat ? 'seatCursor' : 'cursor') : showSelected ? (onSeat ? 'seatRing' : 'ring') : state === 'activeWord' ? 'ring' : 'edge'],
       )}
     >
       <AnswerArrows directions={arrows} on={onSeat ? 'seat' : state === 'active' ? 'active' : 'plain'} />

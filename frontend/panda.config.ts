@@ -242,7 +242,6 @@ export default defineConfig({
           // Letter tiles of the grid: face, then the thin edge under each kind.
           cell: { value: { base: '#FFFDF8', _dark: '#3E4F7A' } },
           cellEdge: { value: { base: '#DDD5BF', _dark: '#26345A' } },
-          cellWordEdge: { value: { base: '#E9BCCB', _dark: '#472C49' } },
           // A letter « Vérifier » found wrong, until it is written again: face, edge, letter and cross.
           cellWrong: { value: { base: '#FBE4DB', _dark: '#5A2B2B' } },
           cellWrongEdge: { value: { base: '#E9BFAF', _dark: '#3F1D1F' } },

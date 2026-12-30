@@ -3,7 +3,7 @@ import { css } from 'styled-system/css';
 /** The face of a letter cell: its colours, and the one of its edge. */
 export const cellFace = {
   plain: css({ bg: 'ws.cell', color: 'ws.text', '--edge': 'token(colors.ws.cellEdge)' }),
-  word: css({ bg: 'ws.actionSoft', color: 'ws.text', '--edge': 'token(colors.ws.cellWordEdge)' }),
+  word: css({ bg: 'ws.actionSoft', color: 'ws.text' }),
   active: css({ bg: 'ws.action', color: 'ws.onAction', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'Highlight', color: 'HighlightText' } }),
   solved: css({ bg: 'ws.cellSolved', color: 'ws.text', '--edge': 'token(colors.ws.cellSolvedEdge)' }),
   wrong: css({ bg: 'ws.cellWrong', color: 'ws.cellWrongInk', '--edge': 'token(colors.ws.cellWrongEdge)' }),
@@ -12,6 +12,9 @@ export const cellFace = {
 };
 
 export const cellEdge = css({ boxShadow: 'inset calc(-1 * token(spacing.cellEdge)) calc(-1 * token(spacing.cellEdge)) 0 var(--edge)' });
+
+/** Around each letter of the word in hand, in place of its edge. */
+export const cellRing = css({ boxShadow: 'inset 0 0 0 2px token(colors.ws.action)' });
 
 /** Centres a capital on the face, inside the edge: the font draws it a little low in its line. */
 export const onCellFace = css({ paddingBottom: 'calc(token(spacing.cellEdge) + 0.065em)', paddingRight: 'cellEdge' });
