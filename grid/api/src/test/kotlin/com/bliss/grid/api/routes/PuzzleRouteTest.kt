@@ -324,16 +324,18 @@ class PuzzleRouteTest {
         }
 
     @Test
-    fun `daily endpoint omits gridNumber for a pre-launch date`() =
+    fun `daily endpoint has no grid before the first day, without looking for one`() =
         testApplication {
             val preLaunch = LocalDate.parse("2025-12-31")
             application { dailyRouteWith { it.insertDaily(UUID.randomUUID(), preLaunch, storedDailyPuzzle()) } }
 
-            val response = client.get("/v1/puzzles/daily?date=2025-12-31")
+            for (date in listOf("2025-12-31", "-999999999-01-01")) {
+                val response = client.get("/v1/puzzles/daily?date=$date")
 
-            assertThat(response.status).isEqualTo(HttpStatusCode.OK)
-            val json = Json.parseToJsonElement(response.bodyAsText()).jsonObject
-            assertThat(json.containsKey("gridNumber")).isEqualTo(false)
+                assertThat(response.status).isEqualTo(HttpStatusCode.NotFound)
+                val json = Json.parseToJsonElement(response.bodyAsText()).jsonObject
+                assertThat(json["type"]!!.jsonPrimitive.content).isEqualTo("https://bliss.example/errors/no-daily-puzzle")
+            }
         }
 
     private fun gridWithClue(clue: String): Grid {

@@ -78,7 +78,7 @@ internal const val INVALID_DIMENSIONS_TYPE: String =
     "https://bliss.example/errors/invalid-puzzle-dimensions"
 internal const val INVALID_PUZZLE_ID_TYPE: String =
     "https://bliss.example/errors/invalid-puzzle-id"
-private const val INVALID_PUZZLE_DATE_TYPE: String =
+internal const val INVALID_PUZZLE_DATE_TYPE: String =
     "https://bliss.example/errors/invalid-puzzle-date"
 internal const val PUZZLE_NOT_FOUND_TYPE: String =
     "https://bliss.example/errors/puzzle-not-found"
@@ -155,7 +155,12 @@ fun Route.puzzles(
             }
 
         // Resolve the date to its most-recently-created row (ADR-0081); Dispatchers.IO keeps JDBC off the event loop.
-        val current = withContext(Dispatchers.IO) { puzzleRepository.getCurrentForDate(date) }
+        val current =
+            if (date.isBefore(ListDailyPuzzlesUseCase.DEFAULT_LAUNCH_ANCHOR)) {
+                null
+            } else {
+                withContext(Dispatchers.IO) { puzzleRepository.getCurrentForDate(date) }
+            }
         if (current == null) {
             call.respondProblem(
                 status = HttpStatusCode.NotFound,
@@ -181,8 +186,7 @@ fun Route.puzzles(
             call.response.header(HttpHeaders.CacheControl, "private, no-store")
         }
         val difficulty = DifficultyDto.fromWire(dailyPuzzleSelector.difficultyForDate(date))
-        val rawGridNumber = dailyPuzzleSelector.gridNumberForDate(date)
-        val gridNumber = if (rawGridNumber >= 1) rawGridNumber else null
+        val gridNumber = dailyPuzzleSelector.gridNumberForDate(date)
         val budget =
             hintBudgetFor(
                 cookieVerifier = cookieVerifier,
@@ -772,7 +776,7 @@ fun Route.puzzles(
 }
 
 // RFC 7232 §3.2 weak comparison: intermediaries (edge compression) rewrite our strong ETag to W/"<id>" in transit.
-private fun ifNoneMatchMatches(
+internal fun ifNoneMatchMatches(
     headerValue: String?,
     etag: String,
 ): Boolean = headerValue?.split(',')?.any { it.trim().removePrefix("W/") == etag } ?: false

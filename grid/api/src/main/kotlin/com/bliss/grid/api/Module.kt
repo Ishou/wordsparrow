@@ -8,6 +8,7 @@ import com.bliss.grid.api.routes.correctionPreview
 import com.bliss.grid.api.routes.correctionReverse
 import com.bliss.grid.api.routes.corrections
 import com.bliss.grid.api.routes.customPuzzles
+import com.bliss.grid.api.routes.dailySolution
 import com.bliss.grid.api.routes.deleteSession
 import com.bliss.grid.api.routes.health
 import com.bliss.grid.api.routes.puzzleModeration
@@ -41,6 +42,7 @@ import com.bliss.grid.application.puzzle.LoadOrGeneratePuzzleUseCase
 import com.bliss.grid.application.puzzle.PUZZLE_BEST_OF_N
 import com.bliss.grid.application.puzzle.PuzzleReportRepository
 import com.bliss.grid.application.puzzle.PuzzleRepository
+import com.bliss.grid.application.puzzle.ReadDailySolutionUseCase
 import com.bliss.grid.application.puzzle.ResolveWordUseCase
 import com.bliss.grid.application.puzzle.RevealCellHintUseCase
 import com.bliss.grid.application.puzzle.ValidatePuzzleUseCase
@@ -419,6 +421,7 @@ fun Application.module() {
             customPuzzles = customPuzzleRepository,
             findPuzzle = findPuzzle,
         )
+        dailySolution(ReadDailySolutionUseCase(puzzleRepository, clock))
         authoredPuzzles(createAuthoredPuzzle, authoredPuzzleRepository, cookieVerifier, clock)
         puzzleModeration(authoredPuzzleRepository, puzzleReportRepository, clock = clock)
         customPuzzles(

@@ -563,6 +563,7 @@ ADR-0134  game/api/**/LobbyRooms.kt                A game active until one minut
 ADR-0134  game/infrastructure/**/events/**         During an overlap each server closes the connections of a deleted account that it holds; the durable consumer still handles the event once
 ADR-0134  game/infrastructure/**/db/migration/**   The version in production must keep working on the new schema: add first, remove in a later deploy; a table lock needs a short `lock_timeout`
 ADR-0135  grid/api/openapi.yaml                    Solution of a past daily: refused for today and later from the server's UTC date alone, one 404 for every refusal, `no-store`
+ADR-0135  grid/api/src/main/kotlin/com/bliss/grid/api/routes/DailySolutionRoute.kt  The only route that sends the full solution of a daily: same answer for everyone, headers of §6
 ADR-0135  grid/api/src/main/kotlin/com/bliss/grid/api/routes/PuzzleRoute.kt  No route sends a daily's full solution before its UTC day is over; the date is checked before any grid is read
 ADR-0135  frontend/src/ui/play/**                  Solution: asked for twice, fetched after the second press, read-only on the same board; writes no letter, lock or time
 ADR-0135  frontend/src/ui/home/**                  A started past daily says « Solution disponible » on its card; no card for the solution itself
