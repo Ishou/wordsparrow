@@ -76,3 +76,57 @@ clue. A 15×12 grid carried 1.17 of them on average, and 31 % of grids had two o
 ### Consequences
 - 0.49 per 15×12 grid on average, and never two.
 - Playful clues go from 7.0 to 6.2 per 15×12 grid, further below the target of one in five.
+
+## Amendment (2026-12-30): the clues of a word take turns
+
+### Context
+A playful clue was taken whenever one was free. In 1,600 simulated dailies it won 93 % of
+the draws against a rested plain clue. Among the words seen six times or more in 200 days
+that have a playful clue, 61 % of the clues were never shown. Writing one more plain clue
+for such a word changed nothing: 17 of them came up 4 times in 200 days, all together.
+
+The maintainer also finds the grids harder than printed ones, and prefers fewer playful
+clues.
+
+### Decision
+- **A word shows the clue that was shown longest ago**, among its playful and non-themed
+  clues. A clue never shown comes first of all.
+- **A playful clue only breaks ties.** The cap of `width × height / 20` stays.
+- **The calendar is the memory.** The daily generation reads the stored grids of the 90 days
+  before and after the date, and counts the days to the nearest one that shows each clue.
+  No new table. The rest of 14 to 20 days (ADR-0031) stays a refusal on top of this.
+- **Without a calendar, playful and plain clues are drawn alike**, still keeping the shorter
+  of two draws. This covers grids made on demand and grids made from a player's own words.
+  A session or an account keeps only its short cooldown (ADR-0031), too short to rotate on.
+- The target of one playful clue in five is dropped. The share follows from the corpus.
+
+### Consequences
+Production corpus, 15×12, 8 chains of 200 consecutive dailies after 30 days of warm-up, same
+seeds:
+
+| | Playful first | In turn |
+|---|---|---|
+| Appearances of the 50 most repeated clues | 339 | 246 |
+| Clues seen in the 30 previous days | 8.6 % | 2.0 % |
+| Clues never shown, for frequent words with a playful clue | 61 % | 31 % |
+| Playful clues per grid | 7.1 | 4.3 |
+| Failed grids, or grids without any cooldown | 0 | 0 |
+| Median CPU time | 0.13 s | 0.12 s |
+
+Without a calendar:
+
+| Size | Grids | Playful per grid, before → after |
+|---|---|---|
+| 11×11 | 200 | 4.7 → 1.3 |
+| 15×12 | 200 | 8.1 → 2.8 |
+| 28×20 | 40 | 28.0 → 14.2 |
+
+- A new clue now lowers repetition: the 17 plain ones above come up 20 times in 200 days
+  instead of 4.
+- Each generated date reads up to 180 stored grids instead of 40, one query each, offline: a
+  forced run of seven days makes about 1,260. One query over the range can replace them if it
+  ever counts.
+- Past the 14 to 20 days of the refusal, a stored grid that cannot be read is skipped.
+- A date served without any cooldown, as a last resort, does not rotate either.
+- The rotation knows a clue by its text: one that is reworded counts as never shown.
+- A word absent for 90 days still opens with its playful clue.

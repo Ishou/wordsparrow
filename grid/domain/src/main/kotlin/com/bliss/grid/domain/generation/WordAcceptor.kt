@@ -48,9 +48,9 @@ internal class WordAcceptor(
     fun isRecentAnswer(word: Word): Boolean = cooldownPolicy.isRecentAnswer(word.text)
 
     /**
-     * Pick a usable clue for [word] (theme-fitting, not on cooldown, not in the grid),
-     * preferring playful clues, then non-themed ones. Returns null if no usable clue exists
-     * (caller skips the word).
+     * Pick a usable clue for [word] (theme-fitting, not on cooldown, not in the grid): the one shown
+     * longest ago among playful and non-themed clues, other themes only for want of these (ADR-0123).
+     * Returns null if no usable clue exists (caller skips the word).
      */
     fun pickClue(
         word: Word,
@@ -58,11 +58,19 @@ internal class WordAcceptor(
     ): WordClue? {
         val usable = word.clues.filter { isUsable(word, it) }
         if (usable.isEmpty()) return null
-        val playful = usable.filter { it.theme == Themes.PLAYFUL }
-        if (playful.isNotEmpty()) return playful.random(random)
-        val pool = usable.filter { it.theme == null }.ifEmpty { usable }
+        val open = usable.filter { it.theme == null || it.theme == Themes.PLAYFUL }.ifEmpty { usable }
+        val pool = cooldownPolicy.daysSinceShown?.let { longestUnseen(word, open, it) } ?: open
         // Shorter of two draws: paper clues are terse, and variety survives (ADR-0123).
         return minOf(pool.random(random), pool.random(random), compareBy { it.text.length })
+    }
+
+    private fun longestUnseen(
+        word: Word,
+        clues: List<WordClue>,
+        daysSinceShown: Map<ClueId, Long>,
+    ): List<WordClue> {
+        val rested = clues.groupBy { daysSinceShown[ClueId(word.text, it.text)] ?: Long.MAX_VALUE }.maxBy { it.key }.value
+        return rested.filter { it.theme == Themes.PLAYFUL }.ifEmpty { rested }
     }
 
     /**

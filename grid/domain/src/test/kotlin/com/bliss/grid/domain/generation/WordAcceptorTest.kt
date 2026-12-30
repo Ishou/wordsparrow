@@ -189,17 +189,49 @@ class WordAcceptorTest {
         assertThat(acceptor.themeUsedView["compass"]).isEqualTo(1)
     }
 
+    private val steakPlain = WordClue("Viande")
+    private val steakPlayful = WordClue("Bleu, il saigne", theme = Themes.PLAYFUL)
+    private val steak = Word(text = "STEAK", clues = listOf(steakPlain, steakPlayful))
+
+    private fun rotating(vararg daysSinceShown: Pair<WordClue, Long>) =
+        WordAcceptor(
+            themeLimits = mapOf(Themes.PLAYFUL to 1),
+            cooldownPolicy =
+                ClueCooldownPolicy.fromSet(
+                    emptySet(),
+                    daysSinceShown = daysSinceShown.associate { (clue, days) -> ClueId("STEAK", clue.text) to days },
+                ),
+        )
+
+    private fun WordAcceptor.picks(word: Word): Set<WordClue> = (0 until 40).mapTo(HashSet()) { pickClue(word, Random(it))!! }
+
     @Test
-    fun `pickClue prefers a playful clue until the cap is met`() {
-        val playful = WordClue("Bleu, il saigne", theme = Themes.PLAYFUL)
-        val steak = Word(text = "STEAK", clues = listOf(WordClue("Viande"), playful))
+    fun `a rested playful clue waits for the plain clue shown longer ago`() {
+        assertThat(rotating(steakPlayful to 30, steakPlain to 60).picks(steak)).isEqualTo(setOf(steakPlain))
+        assertThat(rotating(steakPlayful to 60, steakPlain to 30).picks(steak)).isEqualTo(setOf(steakPlayful))
+    }
+
+    @Test
+    fun `a clue never shown comes before any other`() {
+        assertThat(rotating(steakPlayful to 90).picks(steak)).isEqualTo(setOf(steakPlain))
+    }
+
+    @Test
+    fun `between clues shown equally long ago the playful one comes first, until the cap is met`() {
+        val acceptor = rotating()
         val vie = Word(text = "VIE", clues = listOf(WordClue("Existence"), WordClue("Nul n'en sort vivant", theme = Themes.PLAYFUL)))
-        val acceptor = WordAcceptor(themeLimits = mapOf(Themes.PLAYFUL to 1), cooldownPolicy = ClueCooldownPolicy.Inert)
-        repeat(20) { assertThat(acceptor.pickClue(steak, Random(it))).isEqualTo(playful) }
+        assertThat(acceptor.picks(steak)).isEqualTo(setOf(steakPlayful))
 
-        acceptor.recordPlacement(steak, playful)
+        acceptor.recordPlacement(steak, steakPlayful)
 
-        repeat(20) { assertThat(acceptor.pickClue(vie, Random(it))!!.text).isEqualTo("Existence") }
+        assertThat(acceptor.picks(vie)).isEqualTo(setOf(WordClue("Existence")))
+    }
+
+    @Test
+    fun `without a history playful and plain clues are drawn alike`() {
+        val acceptor =
+            WordAcceptor(themeLimits = emptyMap(), cooldownPolicy = ClueCooldownPolicy.fromSet(setOf(ClueId("VIE", "Existence"))))
+        assertThat(acceptor.picks(steak)).isEqualTo(setOf(steakPlain, steakPlayful))
     }
 
     @Test

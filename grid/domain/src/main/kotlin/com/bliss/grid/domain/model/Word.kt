@@ -5,9 +5,9 @@ data class Word private constructor(
     /**
      * One or more candidate clues. The list is non-empty by invariant;
      * exactly which clue is shown for a placed word is decided by the
-     * grid filler at placement time (`WordAcceptor.pickClue`): playful
-     * clues first, up to a per-grid cap, then non-themed ones, so other
-     * themed slots stay free for words whose only candidate is themed.
+     * grid filler at placement time (`WordAcceptor.pickClue`): the
+     * playful or non-themed clue shown longest ago, so other themed
+     * slots stay free for words whose only candidate is themed.
      *
      * Most words have a single clue (LoRA-generated); a few — like
      * `est` — carry both a verb-form clue from the main corpus and a

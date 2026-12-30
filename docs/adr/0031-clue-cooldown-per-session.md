@@ -473,3 +473,9 @@ Production corpus, 15×12, three chains of 80 consecutive dailies, same seeds. T
 - Regenerating a date sees up to 40 neighbour grids instead of 20: 30 regenerated dates in
   the middle of a full calendar all filled from the library.
 - Grids already stored keep their clues; the rule applies as new dates are generated.
+
+## Amendment (2026-12-30): the read radius is wider than the refusal
+
+The daily generation now reads the stored grids of 90 days on either side, to show the clues
+of a word in turn (ADR-0123, amendment of the same day). `maxGapDays` still bounds the refusal
+and is no longer the read radius. The target share of playful clues cited above is dropped.

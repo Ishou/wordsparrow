@@ -1,6 +1,6 @@
 package com.bliss.grid.domain.generation
 
-// About one clue in five, the share measured in Le Parisien grids (ADR-0123).
+// The most a grid may hold, about one clue in five (ADR-0123).
 private const val CELLS_PER_PLAYFUL_CLUE = 20
 
 data class GridConstraints(
