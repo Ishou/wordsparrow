@@ -61,7 +61,8 @@ test('checking a fully right grid wins it', async ({ page }) => {
 test('a guest signs in from Vérifier and finds the same grid again, letters kept', async ({ page }) => {
   await answerWith(page, GUEST);
   await page.setViewportSize({ width: 420, height: 880 });
-  const grid = '/play?date=2026-05-04';
+  // Only the grid of the day asks for an account (ADR-0135).
+  const grid = `/play?date=${new Date().toISOString().slice(0, 10)}`;
   await page.goto(grid);
   await settled(page);
   await tapCell(slot(page, WORD[0]!));
