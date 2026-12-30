@@ -44,9 +44,9 @@ on:
     branches: [main]
     # Mirror the union of every Dockerfile build context: any input the
     # COPY layers consume must trigger a rebuild, otherwise published
-    # images silently drift from main. The build-and-push-action's own
-    # change detection narrows the actual work — non-affected matrix
-    # rows still run but hit the cache and exit fast.
+    # images silently drift from main. The fingerprint step narrows
+    # the actual work — non-affected matrix rows still run but hand on
+    # the digest already published.
     paths:
       - 'grid/api/**'
       - 'grid/domain/**'
@@ -75,6 +75,9 @@ on:
       - 'gradlew'
       - 'settings.gradle.kts'
       - 'build.gradle.kts'
+      - '.dockerignore'
+      - 'scripts/image_digests/source_fingerprint.py'
+      - 'scripts/image_digests/published_digest.py'
       - '.github/workflows/build-and-push-image.yml'
   pull_request:
     paths:
@@ -105,6 +108,9 @@ on:
       - 'gradlew'
       - 'settings.gradle.kts'
       - 'build.gradle.kts'
+      - '.dockerignore'
+      - 'scripts/image_digests/source_fingerprint.py'
+      - 'scripts/image_digests/published_digest.py'
       - '.github/workflows/build-and-push-image.yml'
   workflow_dispatch:
 
@@ -183,6 +189,22 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      # The month is part of it, for one build a month at least with the patches of the base system.
+      - name: Fingerprint the sources of the image
+        id: source
+        env:
+          CONTEXT: ${{ matrix.context }}
+          DOCKERFILE: ${{ matrix.dockerfile }}
+        run: |
+          set -euo pipefail
+          month="$(date -u +%Y-%m)"
+          fingerprint="$(python3 scripts/image_digests/source_fingerprint.py "$DOCKERFILE" "$month")"
+          printf '%s' "$fingerprint" | grep -Eqx '[0-9a-f]{32}'
+          echo "month=$month" >> "$GITHUB_OUTPUT"
+          echo "artifact=image-src-$CONTEXT-$fingerprint" >> "$GITHUB_OUTPUT"
 
       - name: Set up QEMU
         # Multi-arch foundation; v1 only emits linux/amd64 but having
@@ -214,8 +236,27 @@ jobs:
             type=sha,prefix=sha-,format=short
             type=raw,value=latest,enable={{is_default_branch}}
 
+      # A new digest restarts the pods, and every build gives one, even from the cache.
+      - name: Look for the image main has already built from these sources
+        id: published
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ARTIFACT: ${{ steps.source.outputs.artifact }}
+          IMAGE: ghcr.io/${{ github.repository_owner }}/bliss/${{ matrix.image-name }}
+        run: |
+          set -euo pipefail
+          digest="$(timeout 120 python3 scripts/image_digests/published_digest.py "$ARTIFACT" || true)"
+          if [ -n "$digest" ] && timeout 60 docker buildx imagetools inspect "${IMAGE,,}@$digest" > /dev/null; then
+            echo "digest=$digest" >> "$GITHUB_OUTPUT"
+            echo "Same sources as $digest: nothing to build."
+          else
+            echo "No image of these sources to reuse: building."
+          fi
+
       - name: Build and push
         id: build
+        if: steps.published.outputs.digest == ''
         uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
         with:
           # Each Dockerfile is multi-stage and COPIes gradlew, gradle/,
@@ -235,8 +276,8 @@ jobs:
           # other's layer cache. Default scope is the workflow ref,
           # which would interleave the two sets of layers and degrade
           # hit rate.
-          cache-from: type=gha,scope=${{ matrix.context }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.context }}
+          cache-from: type=gha,scope=${{ matrix.context }}-${{ steps.source.outputs.month }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.context }}-${{ steps.source.outputs.month }}
           # Provenance/SBOM attestations turn the build output into a
           # manifest list. The `docker` exporter used by `load: true`
           # (PR builds) does NOT support manifest lists and fails with
@@ -250,7 +291,7 @@ jobs:
       - name: Record image digest in summary
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
-          echo "**${{ matrix.context }} image:** \`ghcr.io/${{ github.repository_owner }}/bliss/${{ matrix.image-name }}@${{ steps.build.outputs.digest }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "**${{ matrix.context }} image:** \`ghcr.io/${{ github.repository_owner }}/bliss/${{ matrix.image-name }}@${{ steps.published.outputs.digest || steps.build.outputs.digest }}\`${{ steps.published.outputs.digest && ' (reused; the latest, main and sha- tags have not moved)' || '' }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Stage digest for downstream CD workflow
         # The k8s CD workflow (deploy-api-k8s.yml) is chained via a
@@ -266,7 +307,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           mkdir -p artifact
-          printf '%s' "${{ steps.build.outputs.digest }}" > artifact/digest.txt
+          printf '%s' "${{ steps.published.outputs.digest || steps.build.outputs.digest }}" > artifact/digest.txt
 
       - name: Upload digest artifact
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -277,6 +318,15 @@ jobs:
           path: artifact/digest.txt
           if-no-files-found: error
           retention-days: 7
+
+      - name: Remember the digest of these sources
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.published.outputs.digest == ''
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ steps.source.outputs.artifact }}
+          path: artifact/digest.txt
+          if-no-files-found: error
+          retention-days: 35
 
   trivy-image-scan:
     name: trivy-image (${{ matrix.context }})
