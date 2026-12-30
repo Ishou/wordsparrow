@@ -3,6 +3,7 @@ import { RouterProvider, createMemoryHistory, createRootRoute, createRouter } fr
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { PlayerSections } from '@/ui/home/HomeSections';
+import { expectAxeClean } from '@/test/a11y';
 import { skyText } from '@/ui/home/homeSkyText';
 import type { StartedGrid } from '@/ui/home/homeModel';
 import type { HomeModel } from '@/ui/home/useHomeModel';
@@ -104,6 +105,13 @@ describe('PlayerSections', () => {
 
   it('does not repeat the grid the main button opens', async () => {
     expect((await list({ started, today: solved, action: { kind: 'finish-other', grid: started[0] } })).dates).toEqual(['25', '24', '23', '22', '21']);
+  });
+
+  it('keeps out of the way of the keyboard what only fills the drawing', async () => {
+    const main = await show(<PlayerSections model={model({ started })} />);
+    const hidden = [...main.querySelectorAll('[aria-hidden="true"] a')];
+    expect(hidden.map((link) => link.getAttribute('tabindex'))).toEqual(['-1']);
+    await expectAxeClean(main);
   });
 
   it('leads nowhere else when the only grid is shown', async () => {

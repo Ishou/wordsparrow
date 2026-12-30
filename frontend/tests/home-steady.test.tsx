@@ -158,6 +158,17 @@ describe('the home while its sources answer one after the other', () => {
     guest.unmount();
   });
 
+  it('holds a place for the games on a first visit too, and says that they are out of reach', async () => {
+    const home = open(memory());
+    await home.whoami.answer(player);
+    await home.newest.answer(null);
+    await home.oldest.answer(null);
+    await home.customs.answer([custom]);
+    await home.catchUp();
+    await home.games.fail();
+    expect(within(section('Reprends')!).getAllByRole('listitem')[1]).toHaveTextContent(MESSAGE);
+  });
+
   it('gives up on a source that never answers', async () => {
     const home = open(memory());
     await home.newest.answer(null);
@@ -179,6 +190,28 @@ describe('the home while its sources answer one after the other', () => {
     await home.games.answer([game('a'), game('b'), { ...game('c'), state: 'COMPLETED' } as LobbySummary]);
     expect(kept.kept?.games).toEqual({ count: 2 });
     expect(cards()).not.toContain('/lobby/c');
+  });
+
+  it('shows the grids at once when no game is expected, and puts those that come after them', async () => {
+    const home = open(memory({ ...KEPT, dailies: DAYS, customs: [custom], games: { count: 0 } }));
+    await waitFor(() => expect(cards().slice(0, 4)).toEqual(FINAL));
+    const before = shape();
+    await home.whoami.answer(player);
+    await home.games.answer([game('a')]);
+    expect(cards().slice(0, 4)).toEqual(FINAL);
+    expect(cards().at(-1)).toBe('/lobby/a');
+    expect(shape()).toEqual(before);
+  });
+
+  it('puts what nobody expected under the rest when there was nothing to go on with', async () => {
+    const home = open(memory({ ...KEPT, dailies: DAYS.slice(0, 1), games: { count: 0 } }), 'Mésange', []);
+    await screen.findByRole('heading', { name: 'Cette semaine' });
+    const titles = () => [...document.querySelectorAll('h2')].map((title) => title.textContent);
+    expect(titles()).not.toContain('Reprends');
+    await home.whoami.answer(player);
+    await home.games.answer([game('a')]);
+    expect(document.querySelector('[data-resume]')).toBeNull();
+    expect(titles()).toContain('Reprends');
   });
 
   it('shows the grids after three seconds and says, in the place held for them, that the games are out of reach', async () => {

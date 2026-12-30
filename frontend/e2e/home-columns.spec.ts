@@ -1,4 +1,4 @@
-// The home on a computer: four columns, read and tabbed through in the order they are drawn (ADR-0129).
+// The home on a computer: two halves, read and tabbed through in the order they are drawn (ADR-0129).
 import { expect, test, type Page } from '@playwright/test';
 
 import { PERSONAS, type Persona } from '../personas/personas';

@@ -90,7 +90,7 @@ function Options({ customPuzzles }: Pick<CustomGridScreenProps, 'customPuzzles'>
     try {
       const { id } = await customPuzzles.create(settings);
       made(settings);
-      // Replaces the choices that made it, so Back skips them; "À finir" still finds it if the player left.
+      // Replaces the choices that made it, so Back skips them; « Reprends » still finds it if the player left.
       if (!leftRef.current) await navigate({ to: '/play', search: { grille: id }, replace: true, state: { goesOn: true } });
     } catch (e) {
       const kind = e instanceof CustomPuzzleError ? e.kind : 'failed';
