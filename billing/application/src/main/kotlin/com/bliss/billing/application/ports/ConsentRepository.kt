@@ -4,9 +4,9 @@ import com.bliss.billing.domain.CheckoutConsent
 import java.time.Instant
 import java.util.UUID
 
-/** Append-only persistence port for pre-contractual checkout consent (ADR-0094). Keyed by userId at checkout time; a later workstream links it to the contract archive. */
+/** Persistence port for pre-contractual checkout consent (ADR-0094): a row never changes, and goes only with an order never paid (ADR-0082). Keyed by userId at checkout time; a later workstream links it to the contract archive. */
 interface ConsentRepository {
-    /** [acceptedAt] is server time (never a client clock); the row is never overwritten so the point-in-time legal record survives. [email] is the session-derived address captured at checkout (nullable), stored so the confirmation email survives a Mollie customer that predates email capture. */
+    /** [acceptedAt] is server time (never a client clock); the row is never overwritten, so the point-in-time legal record survives. [email] is the session-derived address captured at checkout (nullable), stored so the confirmation email survives a Mollie customer that predates email capture. */
     suspend fun record(
         userId: UUID,
         consent: CheckoutConsent,

@@ -106,3 +106,13 @@ not meet, and the authoritative specification is the **CGV v1.0**
   (5) résiliation confirmation email;
   (6) Chatel / price-change / CGV-change scheduler;
   (7) on-request facture via Qonto (low priority).
+
+## Amendment 2026-12-30: a consent goes with an order never paid
+
+The consent log was append-only without exception (`V3__billing_checkout_consent.sql`).
+Consent is evidence of a contract, and an order never paid forms none.
+
+- **A row is never changed.** Its terms, version and date stay as accepted.
+- **It is deleted only with an order never paid**, 30 days after the player's last
+  order, under the conditions of ADR-0082 (2026-12-30 amendments).
+- **A player who paid once keeps every row** for ten years, refunded or not.

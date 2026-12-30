@@ -287,10 +287,11 @@ internal fun eraseAbandonedCheckoutsAndExit(
     runBlocking {
         val summary = EraseAbandonedCheckoutAddresses(addresses, payments, clock).execute()
         log.info(
-            "event=billing_erase_abandoned_checkouts_done checked={} addresses_erased={} " +
+            "event=billing_erase_abandoned_checkouts_done checked={} orders_deleted={} without_customer={} " +
                 "kept_paid={} kept_payable={} kept_unknown={} kept_changed={} kept_unanswered={} kept_not_reached={}",
             summary.checked,
-            summary.addressesErased,
+            summary.ordersDeleted,
+            summary.withoutCustomer,
             summary.keptPaid,
             summary.keptPayable,
             summary.keptUnknown,

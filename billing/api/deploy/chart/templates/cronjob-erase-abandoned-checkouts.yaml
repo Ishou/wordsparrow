@@ -13,7 +13,7 @@ spec:
   jobTemplate:
     spec:
       activeDeadlineSeconds: {{ .Values.eraseAbandonedCheckouts.activeDeadlineSeconds }}
-      # No retries: the next day's run checks every address still on file again.
+      # No retries: the next day's run checks every order still on file again.
       backoffLimit: 0
       template:
         metadata:

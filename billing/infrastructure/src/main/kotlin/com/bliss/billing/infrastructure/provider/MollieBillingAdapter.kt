@@ -63,6 +63,8 @@ class MollieBillingAdapter(
         val payment = requireNotNull(client.getPayment(ref.paymentId)) { "first payment $firstPaymentRef not found" }
         val customerId = requireNotNull(payment.customerId) { "first payment ${payment.id} has no customer" }
         val mandateId = requireNotNull(payment.mandateId) { "first payment ${payment.id} established no mandate" }
+        // The reference goes with an order never paid (ADR-0082); receipts and legal emails need it again.
+        customerStore.findOrCreate(userId) { customerId }
         // The cadence chosen at checkout was stored in the first-payment metadata; it drives the recurring price/interval.
         val cadence = cadenceFrom(payment.metadata)
         val subscription =

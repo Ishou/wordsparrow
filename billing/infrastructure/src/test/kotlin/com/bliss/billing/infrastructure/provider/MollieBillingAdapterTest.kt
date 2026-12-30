@@ -147,6 +147,20 @@ class MollieBillingAdapterTest {
         }
 
     @Test
+    fun `createSubscription records the customer who paid when none is on file, and keeps the one on file`() =
+        runTest {
+            val client = FakeMollieClient()
+            client.payments["tr_1"] = MolliePayment("tr_1", "paid", null, "cust_x", null, metadata(), mandateId = "mdt_1")
+            val none = InMemoryMollieCustomerStore()
+            val newer = InMemoryMollieCustomerStore(mapOf(userId to "cust_newer"))
+
+            listOf(none, newer).forEach { adapter(client, it).createSubscription(userId, "tr_1", tier) }
+
+            assertThat(none.saved[userId]).isEqualTo("cust_x")
+            assertThat(newer.saved[userId]).isEqualTo("cust_newer")
+        }
+
+    @Test
     fun `createSubscription bills the monthly amount and interval for a monthly first payment`() =
         runTest {
             val client = FakeMollieClient()

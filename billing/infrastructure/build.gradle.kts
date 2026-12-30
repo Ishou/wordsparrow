@@ -36,6 +36,7 @@ dependencies {
     // Official Mollie Java SDK (BSD-2-Clause); the billing provider adapter named in ADR-0078.
     implementation("com.mollie:mollie:1.8.14")
 
+    testImplementation(testFixtures(project(":billing:application")))
     testImplementation(platform("org.junit:junit-bom:5.14.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
