@@ -19,12 +19,18 @@ function embeddedFontLicenses(): Plugin {
       if (!existsSync(LICENSE_OUTPUT_FILE)) return;
       const already = readFileSync(LICENSE_OUTPUT_FILE, 'utf8');
       const packageDirs = new Set<string>();
+      const ownNotices = new Set<string>();
       for (const asset of Object.values(bundle)) {
         if (asset.type !== 'asset') continue;
         const sources = asset.originalFileNames ?? [];
         for (const source of sources) {
           if (!/\.(woff2?|ttf|otf)$/.test(source)) continue;
           let dir = path.dirname(path.resolve(__dirname, source));
+          // A font cut in this repo has no package: its licence stands beside it.
+          if (!dir.includes('node_modules') && existsSync(path.join(dir, 'OFL.txt'))) {
+            ownNotices.add(path.join(dir, 'OFL.txt'));
+            continue;
+          }
           while (dir !== path.dirname(dir)) {
             if (existsSync(path.join(dir, 'package.json'))) {
               packageDirs.add(dir);
@@ -50,11 +56,12 @@ function embeddedFontLicenses(): Plugin {
         })
         .filter((p) => p.licenseFile != null && !already.includes(`Name: ${p.name}\n`))
         .sort((a, b) => a.name.localeCompare(b.name));
-      if (missing.length === 0) return;
+      if (missing.length === 0 && ownNotices.size === 0) return;
       const blocks = missing.map((p) => {
         const text = readFileSync(path.join(p.dir, p.licenseFile as string), 'utf8').trimEnd();
         return `\n---\n\nName: ${p.name}\nVersion: ${p.version}\nLicense: ${p.license}\n\n${text}\n`;
       });
+      for (const file of ownNotices) blocks.push(`\n---\n\nName: WordSparrow Clue\nLicense: OFL-1.1\n\n${readFileSync(file, 'utf8').trimEnd()}\n`);
       const header =
         '\n\n===\n\nEmbedded fonts (referenced from CSS, redistributed as .woff2 in this bundle):\n';
       appendFileSync(LICENSE_OUTPUT_FILE, header + blocks.join(''), 'utf8');

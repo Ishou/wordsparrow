@@ -13,9 +13,9 @@ const card = css({ position: 'relative', display: 'flex', alignItems: 'center', 
 const wideCard = css({ '&&': { display: 'block', height: 'auto', padding: '22px 20px 20px', borderRadius: '26px', boxShadow: '0 18px 40px -20px rgba(20,40,50,0.5)' } });
 // Room for a clue of two lines, so going from one to the next never moves what is around it.
 const words = css({ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '5px' });
-const text = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '38px', margin: 0, overflowWrap: 'anywhere', textAlign: 'center', textWrap: 'balance', fontFamily: 'wsDisplay', fontSize: '18px', fontWeight: 'semibold', lineHeight: '19px' });
+const text = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '38px', margin: 0, overflowWrap: 'anywhere', textAlign: 'center', textWrap: 'balance', fontFamily: 'wsClueAlone', fontSize: '18px', fontWeight: 'semibold', lineHeight: '19px' });
 const longText = css({ '&&': { fontSize: '14px', lineHeight: '14px' } });
-const wideText = css({ display: 'flex', alignItems: 'center', minHeight: '62px', margin: '4px 0 16px -0.04em', overflowWrap: 'anywhere', fontFamily: 'wsDisplay', fontSize: '28px', fontWeight: 'semibold', lineHeight: '1.1' });
+const wideText = css({ display: 'flex', alignItems: 'center', minHeight: '62px', margin: '4px 0 16px -0.04em', overflowWrap: 'anywhere', fontFamily: 'wsClueAlone', fontSize: '28px', fontWeight: 'semibold', lineHeight: '1.1' });
 const longWideText = css({ '&&': { fontSize: '20px' } });
 const detail = css({ margin: 0, display: 'flex', alignItems: 'center', gap: '4px', fontSize: '13px', fontWeight: 'bold', lineHeight: '17px', color: 'ws.textMuted', '@media (min-width: 1024px) and (pointer: fine)': { fontSize: '14px' } });
 const step = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none', width: '44px', height: '44px', padding: 0, border: 0, borderRadius: '50%', cursor: 'pointer', _disabled: { opacity: 0.4, cursor: 'not-allowed' } });

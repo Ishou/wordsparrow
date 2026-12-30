@@ -180,7 +180,8 @@ export default defineConfig({
         wsDisplay: { value: '"Fredoka Variable", "Nunito Variable", system-ui, sans-serif' },
         wsUi: { value: '"Nunito Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' },
         wsMono: { value: '"Spline Sans Mono", ui-monospace, "SFMono-Regular", Menlo, monospace' },
-        wsClue: { value: '"Fredoka Clue", "Fredoka Variable", "Nunito Variable", system-ui, sans-serif' },
+        wsClue: { value: '"WordSparrow Clue", "Fredoka Variable", "Nunito Variable", system-ui, sans-serif' },
+        wsClueAlone: { value: '"WordSparrow Clue A", "Fredoka Variable", "Nunito Variable", system-ui, sans-serif' },
       },
       // Type scale — ADR-0005 §5. Mobile-first sizes; the `md` breakpoint
       // bumps each by 1.125× via the `md` conditional in route styles.

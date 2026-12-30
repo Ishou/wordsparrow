@@ -65,6 +65,13 @@ export function AProposScreen() {
           </a>
           {t('v2.apropos.letters.p2.post')}
         </p>
+        <p>
+          {t('v2.apropos.letters.p3.pre')}
+          <a href="https://fonts.google.com/specimen/Google+Sans+Flex" target="_blank" rel="noopener noreferrer">
+            Google Sans Flex
+          </a>
+          {t('v2.apropos.letters.p3.post')}
+        </p>
       </TextSection>
 
       <TextSection heading={t('v2.apropos.langue.heading')}>

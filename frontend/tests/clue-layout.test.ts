@@ -30,7 +30,7 @@ describe('layoutClue', () => {
   it.each([
     ['a short clue', 'Charme', 'whole', 13, ['Charme']],
     ['even lines', 'Nom donné à Jacob', 'whole', 13, ['Nom', 'donné', 'à Jacob']],
-    ['two lines in half a cell', 'Pays de Casablanca', 'half', 11.5, ['Pays de', 'Casablanca']],
+    ['two lines in half a cell', 'Pays de Marrakech', 'half', 11.5, ['Pays de', 'Marrakech']],
     ['no cut word when 10 px is enough', 'Cabinet sans ministre', 'half', 10, ['Cabinet sans', 'ministre']],
     ['a word cut at 13 px when 11.5 px does not take it whole', 'Connaissance sommaire', 'whole', 13, ['Connais-', 'sance', 'sommaire']],
     ['a compound word broken at its hyphen', 'Vin d’Aloxe-Corton', 'half', 10, ['Vin d’Aloxe-', 'Corton']],

@@ -764,6 +764,8 @@ export const fr = {
   'v2.apropos.letters.p2.pre': "Merci aux polices ",
   'v2.apropos.letters.p2.et': " et ",
   'v2.apropos.letters.p2.post': ", et aux mains patientes qui les ont tracées.",
+  'v2.apropos.letters.p3.pre': "Dans les définitions, Fredoka est un peu plus étroite et emprunte son « a » à ",
+  'v2.apropos.letters.p3.post': ", pour qu’on ne le prenne pas pour un « o ».",
   'v2.apropos.langue.heading': "La langue et les mots",
   'v2.apropos.langue.p1': "Sans dictionnaire, pas de grille. Notre vocabulaire vient d’un long travail de recensement du français, mot après mot, année après année.",
   'v2.apropos.langue.p2.pre': "Merci à ",

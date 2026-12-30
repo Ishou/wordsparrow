@@ -377,9 +377,23 @@ touch them. The play screen stays clear of the notch on both sides.
 
 A clue is read in a cell of 26 to 56 px, so its font is chosen for the most
 letters per line that stay legible: Fredoka narrowed to 80 % of its width, weight
-500, the family already used for titles and letters. It is a fixed cut of 14.5 KB,
-`fredoka-clue.woff2`, built by `scripts/fonts/clue_font.py` along with a table of
-character widths.
+560, the family already used for titles and letters. It is a fixed cut of 14.7 KB,
+`wordsparrow-clue.woff2`, built by `scripts/fonts/clue_font.py` along with a table
+of character widths.
+
+Its « a » and « æ » come from Google Sans Flex (30 December 2026). From afar the
+round « a » of Fredoka reads as an « o », and Fredoka has no other one. Fonts made
+for low vision (Atkinson Hyperlegible, Luciole) are wider: in the same cell they
+are set smaller and, on blurred drawings compared by calculation, not with
+readers, do no better. Encode Sans Condensed did best there but lost the rounded
+look. The borrowed « a » stays about a tenth thinner than its neighbours, for at
+their weight its bowl fills in. A heavier font takes more room, so one clue in ten
+is set a size smaller; none goes under the smallest size there was.
+
+The clue beside the grid shows the same « a », from a file of 1.5 KB that holds
+that letter alone. Titles, buttons and typed letters keep Fredoka as it is. Both
+files carry another name than Fredoka and both copyright notices, under the OFL,
+and come with a grid only.
 
 The size and the lines of a clue are computed from that table, never measured on
 the page: a clue does not move when the font arrives, and every browser cuts words
