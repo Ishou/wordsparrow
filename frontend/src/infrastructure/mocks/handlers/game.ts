@@ -387,6 +387,11 @@ export const gameHandlers = [
     return new HttpResponse(null, { status: 204 });
   }),
 
+  http.delete('*/v1/sessions/:sessionId/lobbies/:lobbyId', ({ params }) => {
+    deleteLobby(String(params.lobbyId));
+    return new HttpResponse(null, { status: 204 });
+  }),
+
   // GET /v1/lobbies/:lobbyId — replay the persisted lobby.
   http.get('*/v1/lobbies/:lobbyId', ({ params }) => {
     // e2e seam: a dropped request (network error), NOT a 404 — the loader retry must recover from it silently.

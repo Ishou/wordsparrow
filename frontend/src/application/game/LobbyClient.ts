@@ -56,8 +56,11 @@ export interface LobbyClient {
    * request body. Resolves on `204`. Throws {@link LobbyClientError} with
    * `kind: 'unauthorized'` (401 — missing/invalid session), `kind:
    * 'validation'` (403 — no seat to leave), or `kind: 'not-found'` (404).
+   *
+   * A guest is known by their session instead: `DELETE
+   * /v1/sessions/{sessionId}/lobbies/{lobbyId}` (2026-12-30 amendment).
    */
-  leaveLobby(lobbyId: LobbyId): Promise<void>;
+  leaveLobby(lobbyId: LobbyId, guest?: SessionId): Promise<void>;
 
   /**
    * `GET /v1/lobbies/{lobbyId}`. Bootstraps the lobby route loader before

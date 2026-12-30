@@ -38,8 +38,8 @@ export interface HttpLobbyClientOptions {
   readonly fetch?: typeof globalThis.fetch;
 }
 
-// A connection cut by a deploy may never fail by itself, and nothing would ask again.
-const LIST_LIMIT_MS = 10_000;
+// A connection cut by a deploy may never fail by itself, and nobody would be told.
+const LIMIT_MS = 10_000;
 
 export function createHttpLobbyClient(
   options: HttpLobbyClientOptions | { readonly client: GameApiClient; readonly getSessionSecret: () => string },
@@ -151,9 +151,15 @@ export function createHttpLobbyClient(
       );
       return wireToDomain(wire);
     },
-    async leaveLobby(lobbyId: LobbyId) {
+    async leaveLobby(lobbyId: LobbyId, guest) {
+      const signal = AbortSignal.timeout(LIMIT_MS);
       await safeVoidRequest(() =>
-        client.DELETE('/v1/lobbies/{lobbyId}/membership', { params: { path: { lobbyId } } }),
+        guest === undefined
+          ? client.DELETE('/v1/lobbies/{lobbyId}/membership', { params: { path: { lobbyId } }, signal })
+          : client.DELETE('/v1/sessions/{sessionId}/lobbies/{lobbyId}', {
+              params: { path: { sessionId: guest, lobbyId }, header: { 'X-Session-Secret': options.getSessionSecret() } },
+              signal,
+            }),
       );
     },
     async findByCode(code: string) {
@@ -166,13 +172,13 @@ export function createHttpLobbyClient(
       const summaries = await safeRequestList(() =>
         client.GET('/v1/sessions/{sessionId}/lobbies', {
           params: { path: { sessionId }, header: { 'X-Session-Secret': options.getSessionSecret() } },
-          signal: AbortSignal.timeout(LIST_LIMIT_MS),
+          signal: AbortSignal.timeout(LIMIT_MS),
         }),
       );
       return summaries.map(wireToSummary);
     },
     async listMyLobbiesForUser() {
-      const summaries = await safeRequestList(() => client.GET('/v1/users/me/lobbies', { signal: AbortSignal.timeout(LIST_LIMIT_MS) }));
+      const summaries = await safeRequestList(() => client.GET('/v1/users/me/lobbies', { signal: AbortSignal.timeout(LIMIT_MS) }));
       return summaries.map(wireToSummary);
     },
     async rebindLobbySessions(anonSessionId) {
