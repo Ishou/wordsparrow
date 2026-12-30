@@ -112,4 +112,22 @@ describe('/compte — Se déconnecter partout', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('La déconnexion a échoué. Réessaie.');
   });
+
+  it('does not show the player again when the check after it fails and an older one ends last', async () => {
+    const client = authedClient();
+    const whoami = client.whoami as ReturnType<typeof vi.fn>;
+    renderCompte(client);
+    await waitFor(() => expect(logoutAllButton()).toBeInTheDocument());
+    let older!: (who: unknown) => void;
+    whoami.mockReturnValueOnce(new Promise((answer) => { older = answer; }));
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 6 * 60_000);
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    now.mockRestore();
+    whoami.mockRejectedValueOnce(new Error('offline'));
+
+    await act(async () => { fireEvent.click(logoutAllButton()); });
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Se déconnecter partout/i })).toBeNull());
+    await act(async () => older({ userId: USER_ID, displayName: 'Lapin 472' }));
+    expect(screen.queryByRole('button', { name: /Se déconnecter partout/i })).toBeNull();
+  });
 });

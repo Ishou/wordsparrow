@@ -27,6 +27,8 @@ export type AuthState =
 export interface RefreshOptions {
   // Skip the anon fallback on a transient whoami() failure — for unattended pollers.
   readonly preserveStateOnFailure?: boolean;
+  // The session was just opened, closed or renamed: whatever was asked before no longer counts, even if this question fails.
+  readonly sessionChanged?: boolean;
 }
 
 export interface AuthContextValue {
@@ -91,26 +93,44 @@ export function AuthProvider({
   const onAuthedLatch = useRef(false);
   // Set on every completed refresh (authed or anon) — records "we just asked", not "we are authed".
   const lastRefreshAt = useRef(0);
+  const questions = useRef(0);
+  // Whatever was asked before this question no longer counts.
+  const oldestValid = useRef(0);
 
   // Lets whoami() throwing propagate, distinct from a confirmed 401 (resolves null); only an answer is remembered.
-  const checkSession = useCallback(async (): Promise<WhoAmIResult | null> => {
+  const checkSession = useCallback(async (outdated: () => boolean): Promise<WhoAmIResult | null> => {
     const whoami = await authClient.whoami();
-    signInMemory?.remember(whoami?.displayName ?? null);
+    if (!outdated()) signInMemory?.remember(whoami?.displayName ?? null);
     return whoami;
   }, [authClient, signInMemory]);
 
+  // A slow answer must not undo a newer one, e.g. « guest » asked just before a sign-in.
+  const ask = useCallback(() => {
+    const question = ++questions.current;
+    const outdated = () => question < oldestValid.current;
+    const settle = (next: AuthState) => {
+      if (outdated()) return;
+      oldestValid.current = question;
+      setState(next);
+    };
+    return { question, outdated, settle };
+  }, []);
+
   const refresh = useCallback(async (opts?: RefreshOptions) => {
+    const { question, outdated, settle } = ask();
+    if (opts?.sessionChanged) oldestValid.current = question;
     try {
       let whoami: WhoAmIResult | null;
       try {
-        whoami = await checkSession();
+        whoami = await checkSession(outdated);
       } catch {
-        // Network failure (CORS, offline) — treat as anon unless the caller opted out.
-        if (!opts?.preserveStateOnFailure) setState({ status: 'anon', lastName: signInMemory?.load() });
+        // Network failure (CORS, offline): anon unless the caller opted out, until a question still on its way tells who is there.
+        if (!opts?.preserveStateOnFailure && !outdated()) setState({ status: 'anon', lastName: signInMemory?.load() });
         return;
       }
+      if (outdated()) return;
       if (!whoami) {
-        setState({ status: 'anon' });
+        settle({ status: 'anon' });
         return;
       }
       // First-sign-in carry-over. The server defaulted displayName to
@@ -126,19 +146,20 @@ export function AuthProvider({
           carryOverAttempted.current = true;
           try {
             await authClient.updateMe(local);
-            const after = await checkSession();
-            setState(after ? { status: 'authed', whoami: after } : { status: 'anon' });
+            const reread = ask();
+            const after = await checkSession(reread.outdated);
+            reread.settle(after ? { status: 'authed', whoami: after } : { status: 'anon' });
             return;
           } catch {
             // Non-fatal — display the server default; user can rename in /compte.
           }
         }
       }
-      setState({ status: 'authed', whoami });
+      settle({ status: 'authed', whoami });
     } finally {
       lastRefreshAt.current = Date.now();
     }
-  }, [authClient, checkSession, getPseudonym, signInMemory]);
+  }, [ask, authClient, checkSession, getPseudonym, signInMemory]);
 
   useEffect(() => {
     void refresh();

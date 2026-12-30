@@ -84,7 +84,7 @@ export function AvatarMenu({ authClient, whoami, onBeforeLogout }: AvatarMenuPro
     try {
       await authClient.logout();
       setOpen(false);
-      await refresh();
+      await refresh({ sessionChanged: true });
       void navigate({ to: '/' });
     } catch {
       setOpen(false);

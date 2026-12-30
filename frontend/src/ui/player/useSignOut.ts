@@ -14,7 +14,7 @@ export function useSignOut(): (everywhere: boolean) => Promise<void> {
     if (!authClient) return;
     try {
       await (everywhere ? authClient.logoutAll() : authClient.logout());
-      await refresh();
+      await refresh({ sessionChanged: true });
       say(everywhere ? t('v2.compte.logoutAllDone') : t('v2.compte.logoutDone'));
     } catch {
       showToast({ text: t('v2.compte.logoutFailed'), tone: 'error' });
