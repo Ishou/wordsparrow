@@ -488,6 +488,25 @@ distances.
 - With reduced motion, or in a browser without scroll timelines, all of it stays
   still.
 
+### 16. The page « Toi » (30 December 2026)
+
+A player opens it to change a setting more often than to read about their account,
+so the settings come right after who they are: the figures, or « Garde ta
+progression » for a guest, then the settings, the account and the subscription, the
+help, and the legal texts. On a 390 px phone the settings start at 264 px, not 488.
+
+- One order for every width. On a computer the first two stand in the left column,
+  the account and the help in the right one; nothing is reordered by CSS, so the Tab
+  key and a screen reader follow what is seen.
+- Three rows help a player: « Aide », « Nous écrire », « À propos ». The legal texts
+  are the small links of the home, at the foot: nobody looks for them by browsing,
+  and they stay one press away.
+- Nothing pushes the settings down once they are drawn: the card of an unknown
+  visitor has the height of the guest's, figures that only another device knows wait
+  for the next visit, and « Installer l'application » comes in under the help.
+
+What it costs: a guest finds the subscription lower on a phone, at 882 px, not 288.
+
 ## Alternatives
 
 - **A dark or light choice only.** Rejected: it keeps the look flat and asks

@@ -62,6 +62,15 @@ for (const [device, use] of [['a phone', PHONE], ['a computer', {}]] as const) {
       });
     }
 
+    test('/reglages: a guest never seen before finds the settings where they stay', async ({ page }) => {
+      await become(page, PERSONAS.visitor, 'apresMidi');
+      const shifts = await slowAndWatched(page);
+      await page.goto('/reglages');
+      await expect(page.getByRole('heading', { name: 'Garde ta progression' })).toBeVisible();
+      await settled(page);
+      expect(await shifts()).toEqual([]);
+    });
+
     test('/: games expected since the last visit take the place kept for them', async ({ page }) => {
       await page.addInitScript(() => {
         localStorage.setItem('wordsparrow.signedInAs', 'Mésange');

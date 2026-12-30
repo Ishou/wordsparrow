@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { css, cx } from 'styled-system/css';
 import { Skeleton } from '@/design-system';
 import { useGridLists, type GridListsDeps } from '@/ui/grids/useGridLists';
@@ -25,7 +26,9 @@ export function averageTime(times: ReadonlyArray<number>): string | null {
 export function PlayerStats(deps: GridListsDeps) {
   const { started, finished, startedLoading } = useGridLists(deps);
   const waited = useWaited(startedLoading);
-  if (started.length + finished.length === 0 && !(startedLoading && deps.soloEntriesStore.hasAnyProgress?.())) return null;
+  // Figures that only another device knows wait for the next visit: they would push the settings down.
+  const [expected] = useState(() => deps.soloEntriesStore.hasAnyProgress?.() ?? true);
+  if (!expected || (started.length + finished.length === 0 && !(startedLoading && deps.soloEntriesStore.hasAnyProgress?.()))) return null;
   const figures = [
     [t('player.stats.finished', { count: startedLoading ? 2 : finished.length }), finished.length],
     [t('player.stats.average'), averageTime(finished.map((id) => deps.soloEntriesStore.loadElapsed(id))) ?? '–'],

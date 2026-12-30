@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { DailySummary, PuzzleRepository } from '@/application';
 import { averageTime, PlayerStats } from '@/ui/player/PlayerStats';
@@ -46,5 +46,20 @@ describe('PlayerStats', () => {
     [[3900], '1 h 05'],
   ])('averages %j as %s', (times, text) => {
     expect(averageTime(times)).toBe(text);
+  });
+
+  it('keeps the figures only another device knew for the next visit', async () => {
+    const store = createInMemorySoloEntriesStore();
+    store.lockCell('2026-09-26', 0, 0);
+    store.saveElapsed('2026-09-26', 900);
+    let known = false;
+    const late = { ...store, hasAnyProgress: () => known };
+    const { container, unmount } = render(<PlayerStats puzzleRepository={puzzleRepository} soloEntriesStore={late} />);
+    known = true;
+    await act(async () => {});
+    expect(container.textContent).toBe('');
+    unmount();
+    render(<PlayerStats puzzleRepository={puzzleRepository} soloEntriesStore={late} />);
+    expect(await screen.findByText('15 min')).toBeTruthy();
   });
 });

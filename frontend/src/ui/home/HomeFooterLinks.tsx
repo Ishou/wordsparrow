@@ -9,14 +9,14 @@ const link = css({ display: 'flex', alignItems: 'center', justifyContent: 'cente
 const linkClass = cx(touchRoom, link, focusRing);
 
 // Google's sign-in review requires the privacy policy to be linked from the home page.
-export function HomeFooterLinks() {
+export function HomeFooterLinks({ help = true }: { readonly help?: boolean }) {
   return (
     <footer>
       <nav className={nav} aria-label={t('home.legalNav.aria.label')}>
         <Link className={linkClass} to="/confidentialite">{t('home.legalNav.privacy')}</Link>
         <Link className={linkClass} to="/mentions-legales">{t('home.legalNav.terms')}</Link>
         <Link className={linkClass} to="/conditions-abonnement">{t('home.legalNav.conditions')}</Link>
-        <Link className={linkClass} to="/aide">{t('home.legalNav.help')}</Link>
+        {help ? <Link className={linkClass} to="/aide">{t('home.legalNav.help')}</Link> : null}
       </nav>
     </footer>
   );
