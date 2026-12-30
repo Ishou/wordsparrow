@@ -794,6 +794,87 @@ describe('ReconnectingGameClient', () => {
       expect(heard).toEqual([{ type: 'cellUpdated', row: 0, column: 1, letter: 'X', sessionId: peer, writtenAt: '2026-12-29T20:00:00Z' }, replay]);
     });
 
+    // The letters of an account go to its last device, so the snapshot gives them this session.
+    it('leaves what another device of the same account wrote since, even a letter answered here before', async () => {
+      const { fake, back, heard, type } = playing();
+      fake.dispatchEvent(snapshot([]));
+      type(1, 'B');
+      fake.dispatchEvent(told(1, 'B'));
+      type(1, 'C');
+      fake.dispatchEvent(told(1, 'C'));
+      type(2, 'D');
+      fake.drop();
+      type(1, 'E');
+      type(3, 'F');
+      expect(await back(snapshot([[1, 'B', sessionId], [2, 'X', sessionId], [3, 'Y', sessionId]]))).toEqual([]);
+      expect(heard.filter((event) => event.type === 'cellUpdated')).toHaveLength(3);
+    });
+
+    it('leaves the letter of somebody else, even the same as one sent from here', async () => {
+      const { fake, back, type } = playing();
+      fake.dispatchEvent(snapshot([]));
+      type(1, 'E');
+      fake.drop();
+      type(1, 'F');
+      expect(await back(snapshot([[1, 'E', peer]]))).toEqual([]);
+    });
+
+    it('sends the corrected letter again when a second snapshot shows the first one', async () => {
+      const { fake, back, type } = playing();
+      fake.dispatchEvent(snapshot([]));
+      type(1, 'X');
+      fake.drop();
+      type(1, 'Y');
+      expect(await back(snapshot([]))).toEqual([[1, 'Y']]);
+      fake.drop();
+      expect(await back(snapshot([[1, 'X', sessionId]]))).toEqual([[1, 'Y']]);
+    });
+
+    it('takes an answer for the first letter sent that it names, not for those sent after', async () => {
+      const { fake, back, type } = playing();
+      fake.dispatchEvent(snapshot([]));
+      for (const letter of ['A', 'B', 'A']) type(1, letter);
+      fake.dispatchEvent(told(1, 'A'));
+      fake.drop();
+      type(1, 'E');
+      expect(await back(snapshot([[1, 'B', sessionId]]))).toEqual([[1, 'E']]);
+
+      const same = playing();
+      for (const letter of ['A', 'B', 'A']) same.type(1, letter);
+      same.fake.dispatchEvent(told(1, 'A'));
+      same.fake.drop();
+      expect(await same.back(snapshot([[1, 'B', sessionId]]))).toEqual([[1, 'A']]);
+    });
+
+    it('remembers a letter sent before the first snapshot of a connection', async () => {
+      const { fake, back, type } = playing();
+      type(1, 'B');
+      fake.dispatchEvent(snapshot([]));
+      type(1, 'A');
+      fake.drop();
+      expect(await back(snapshot([[1, 'B', sessionId]]))).toEqual([[1, 'A']]);
+    });
+
+    it('is done with a letter sent twice at its first answer', async () => {
+      const { fake, back, type } = playing();
+      type(1, 'A');
+      fake.drop();
+      expect(await back(snapshot([]))).toEqual([[1, 'A']]);
+      fake.dispatchEvent(told(1, 'A'));
+      fake.drop();
+      expect(await back(snapshot([]))).toEqual([]);
+    });
+
+    it('knows its own letter written over one of somebody else', async () => {
+      const { fake, back, type } = playing();
+      fake.dispatchEvent(snapshot([]));
+      type(1, 'E');
+      fake.dispatchEvent(told(1, 'X', peer));
+      fake.drop();
+      type(1, 'F');
+      expect(await back(snapshot([[1, 'E', sessionId]]))).toEqual([[1, 'F']]);
+    });
+
     it('asks nothing for a cell found meanwhile, nor for a game that is over', async () => {
       const { fake, back, type } = playing();
       fake.dispatchEvent(snapshot([]));
