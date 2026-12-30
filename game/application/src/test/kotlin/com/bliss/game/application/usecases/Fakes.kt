@@ -1,5 +1,6 @@
 package com.bliss.game.application.usecases
 
+import com.bliss.game.application.ports.AccountDeletedException
 import com.bliss.game.application.ports.Clock
 import com.bliss.game.application.ports.EraseSessionResult
 import com.bliss.game.application.ports.IdleLobbies
@@ -25,6 +26,7 @@ import com.bliss.game.domain.Race
 import com.bliss.game.domain.RaceGrid
 import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
+import com.bliss.game.domain.withoutDeleted
 import java.sql.Connection
 import java.time.Duration
 import java.time.Instant
@@ -53,6 +55,18 @@ class InMemoryLobbyRepository :
     private val store = LinkedHashMap<LobbyId, Lobby>()
     private val locks = HashMap<LobbyId, ReentrantLock>()
     private val storeLock = ReentrantLock()
+
+    val refused = HashMap<UserId, Instant>()
+
+    override suspend fun refuseAccount(
+        userId: UserId,
+        now: Instant,
+    ) {
+        refused[userId] = now
+    }
+
+    override suspend fun forgetRefusedAccounts(cutoff: Instant): Int =
+        refused.size.also { refused.values.removeIf { it.isBefore(cutoff) } } - refused.size
 
     private fun lockFor(id: LobbyId): ReentrantLock = storeLock.withLock { locks.getOrPut(id) { ReentrantLock() } }
 
@@ -93,7 +107,11 @@ class InMemoryLobbyRepository :
     ): Lobby? =
         lockFor(id).withLock {
             val current = storeLock.withLock { store[id] } ?: return null
-            val next = mutator(current)
+            val next =
+                mutator(current)?.let {
+                    it.withoutDeleted(current) { named -> named intersect refused.keys }
+                        ?: throw AccountDeletedException()
+                }
             storeLock.withLock {
                 if (next == null) {
                     store.remove(id)

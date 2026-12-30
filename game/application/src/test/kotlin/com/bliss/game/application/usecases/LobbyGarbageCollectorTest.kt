@@ -425,6 +425,21 @@ class LobbyGarbageCollectorTest {
         }
 
     @Test
+    fun `a deleted account is refused for an hour, then forgotten`() =
+        runTest {
+            val h = harness()
+            h.repo.refuseAccount(userA, h.clock.now())
+
+            h.clock.advance(Duration.ofHours(1))
+            h.gc.sweepOnce()
+            assertThat(h.repo.refused.keys).isEqualTo(setOf(userA))
+
+            h.clock.advance(Duration.ofSeconds(1))
+            h.gc.sweepOnce()
+            assertThat(h.repo.refused.keys).isEqualTo(emptySet<UserId>())
+        }
+
+    @Test
     fun `run launches a coroutine that is cancelable cleanly`() =
         runBlocking {
             val h = harness()

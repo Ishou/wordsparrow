@@ -1,5 +1,6 @@
 package com.bliss.game.infrastructure.persistence
 
+import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.containsAtLeast
 import assertk.assertions.containsExactly
@@ -14,6 +15,7 @@ import assertk.assertions.isInstanceOf
 import assertk.assertions.isNotNull
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
+import com.bliss.game.application.ports.AccountDeletedException
 import com.bliss.game.application.ports.ClaimOutcome
 import com.bliss.game.application.ports.EraseSessionResult
 import com.bliss.game.application.ports.IdleLobbies
@@ -136,7 +138,7 @@ class PostgresLobbyRepositoryTest : SeatMovesContract() {
     fun cleanTables() {
         if (!::repo.isInitialized) return
         dataSource.connection.use { conn ->
-            conn.createStatement().use { it.executeUpdate("TRUNCATE lobbies CASCADE") }
+            conn.createStatement().use { it.executeUpdate("TRUNCATE lobbies, refused_accounts CASCADE") }
         }
     }
 
@@ -1484,6 +1486,68 @@ class PostgresLobbyRepositoryTest : SeatMovesContract() {
                 ps.setString(1, id.value)
                 ps.executeQuery().use { rs -> if (rs.next()) rs.getString(1) else null }
             }
+        }
+
+    @Test
+    fun `an account being deleted waits for a seat being taken, and then finds it`() =
+        runBlocking<Unit> {
+            val account = UserId("44444444-4444-4444-4444-444444444444")
+            val lobby = inProgressLobby(LobbyId.generate())
+            repo.save(lobby)
+            val seat = Player(sessionC, Pseudonym("Isho"), baseInstant, userId = account, seat = 5)
+            val asked = "SELECT pg_advisory_xact_lock_shared(hashtext('refused:${account.value}'))"
+
+            coroutineScope {
+                lateinit var refused: Deferred<Unit>
+                dataSource.connection.use { joining ->
+                    joining.autoCommit = false
+                    joining.createStatement().use { it.execute(asked) }
+                    refused = async(Dispatchers.IO) { repo.refuseAccount(account, baseInstant) }
+                    awaitBlockedTransaction()
+                    joining
+                        .createStatement()
+                        .use {
+                            it.execute(
+                                "INSERT INTO lobby_players VALUES ('${lobby.id.value}', '${sessionC.value}', 'Isho', now(), '${account.value}')",
+                            )
+                        }
+                    joining.commit()
+                }
+                refused.await()
+            }
+
+            assertThat(withConn { repo.anonymizeUserSeats(it, account, Pseudonym("Parti"), baseInstant) }).isEqualTo(setOf(lobby.id))
+            assertFailure {
+                repo.mutate(
+                    lobby.id,
+                ) { it.copy(players = mapOf(seat.playerId to seat)) }
+            }.isInstanceOf<AccountDeletedException>()
+        }
+
+    @Test
+    fun `a seat is taken under the lock that the deletion of its account waits for`() =
+        runBlocking {
+            val account = UserId("44444444-4444-4444-4444-444444444444")
+            val lobby = inProgressLobby(LobbyId.generate())
+            repo.save(lobby)
+            val seat = Player(sessionC, Pseudonym("Isho"), baseInstant, userId = account, seat = 5)
+
+            coroutineScope {
+                lateinit var joined: Deferred<Result<Lobby?>>
+                dataSource.connection.use { deleting ->
+                    deleting.autoCommit = false
+                    deleting.createStatement().use { it.execute("SELECT pg_advisory_xact_lock(hashtext('refused:${account.value}'))") }
+                    joined =
+                        async(
+                            Dispatchers.IO,
+                        ) { runCatching { repo.mutate(lobby.id) { it.copy(players = it.players + (seat.playerId to seat)) } } }
+                    awaitBlockedTransaction()
+                    deleting.createStatement().use { it.execute("INSERT INTO refused_accounts VALUES ('${account.value}', now())") }
+                    deleting.commit()
+                }
+                assertThat(joined.await().exceptionOrNull()).isNotNull().isInstanceOf<AccountDeletedException>()
+            }
+            assertThat(repo.findById(lobby.id)).isEqualTo(lobby)
         }
 
     @Test
