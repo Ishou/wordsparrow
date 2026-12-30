@@ -271,12 +271,17 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
   const ownershipEventsRef = useRef(0);
   const readLobbyRef = useRef(readLobby);
   readLobbyRef.current = readLobby;
+  const viewRef = useRef(view);
+  viewRef.current = view;
   const readOwnership = useCallback(() => {
     const before = ownershipEventsRef.current;
     readLobbyRef.current?.().then((read) => {
-      if (before === ownershipEventsRef.current) setView((current) => withOwnershipOf(current, read));
+      if (before !== ownershipEventsRef.current || withOwnershipOf(viewRef.current, read) === viewRef.current) return;
+      setView((current) => withOwnershipOf(current, read));
+      // The grid says it itself.
+      if (read.ownerless && !inGridRef.current) announce(t('v2.multiplayer.coop.ownerless'));
     }, () => {});
-  }, []);
+  }, [announce]);
 
   // Single side effect: connect on mount, disconnect on unmount.
   // `joinLobby` is auto-sent by the adapter inside `connect` (the

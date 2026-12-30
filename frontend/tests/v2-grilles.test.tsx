@@ -478,6 +478,7 @@ describe('/grilles — à plusieurs', () => {
     await waitFor(() =>
       expect(screen.queryByRole('link', { name: GAME })).toBeNull(),
     );
+    expect(localStorageHome.load()?.games?.rows).toEqual([]);
     expect(listMyLobbies).toHaveBeenCalledTimes(2);
   });
 
@@ -501,6 +502,17 @@ describe('/grilles — à plusieurs', () => {
     expect(await screen.findByText('Impossible de quitter la partie. Réessaie.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
     expect(await screen.findByRole('link', { name: GAME })).toBeTruthy();
+  });
+
+  it('no longer lists a game that was left although the answer was lost', async () => {
+    const listMyLobbiesForUser = vi.fn().mockResolvedValueOnce([LOBBY]).mockResolvedValue([]);
+    const leaveLobby = vi.fn().mockRejectedValue(new Error('cut'));
+    renderGrilles({ lobbyClient: { listMyLobbiesForUser, leaveLobby } as unknown as LobbyClient, capabilities: [], initialEntry: '/grilles/multijoueur' });
+    await chooseLeave();
+    fireEvent.click(await screen.findByRole('button', { name: 'Quitter' }));
+    await waitFor(() => expect(leaveLobby).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole('link', { name: GAME, hidden: true })).toBeNull());
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('a guest (anon) tapping an ownerless row is prompted to sign in and never claims (ADR-0083)', async () => {

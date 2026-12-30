@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import type { AuthClient } from '@/application/auth';
 import { LobbyClientError, type LobbyClient, type LobbySummary } from '@/application/game';
-import { rememberSharedGame, type HomeMemory } from '@/application/session/HomeMemory';
+import { forgetExpectedGame, rememberSharedGame, type HomeMemory } from '@/application/session/HomeMemory';
 import type { LobbyId, Pseudonym, SessionId } from '@/domain/game';
 import { useAuth } from '@/ui/components/auth';
 import { useCanSubscribe } from '@/ui/components/billing';
@@ -102,8 +102,11 @@ export function useGames({ lobbyClient, getSession, authClient, homeMemory }: Ga
   }, [lobbyClient, authStatus, navigate, showToast]);
 
   const leave = useCallback(
-    (id: LobbyId) => lobbyClient.leaveLobby(id, authStatus === 'authed' ? undefined : getSession().sessionId).then(() => setAsked((n) => n + 1)),
-    [lobbyClient, getSession, authStatus],
+    (id: LobbyId) => lobbyClient.leaveLobby(id, authStatus === 'authed' ? undefined : getSession().sessionId)
+      .then(() => { if (homeMemory) forgetExpectedGame(homeMemory); })
+      // After a failure too: the seat may be gone and only the answer lost.
+      .finally(() => setAsked((n) => n + 1)),
+    [lobbyClient, getSession, homeMemory, authStatus],
   );
   const retry = useCallback(() => {
     setAnswer(undefined);

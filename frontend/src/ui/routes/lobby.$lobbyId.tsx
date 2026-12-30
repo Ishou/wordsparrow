@@ -219,7 +219,8 @@ function V2LobbyPage() {
       setRematchSeed(null);
       return;
     }
-    setRematchSeed(Math.max(0, REMATCH_AUTO_START_SECONDS - Math.floor((Date.now() - completedMs) / 1000)));
+    const elapsed = Math.max(0, Math.floor((Date.now() - completedMs) / 1000));
+    setRematchSeed(Math.max(0, REMATCH_AUTO_START_SECONDS - elapsed));
   }, [completedAt]);
   const secondsUntilRematch = useCountdownTicker(rematchSeed);
 
