@@ -22,10 +22,10 @@ const line = {
   // The current word; a found letter keeps its colour.
   ring: cx(cellRing, css({ '@media (forced-colors: active)': { outline: '4px solid Highlight', outlineOffset: '-4px' } })),
   // A seat colour is as light at night as by day, so its ring does not follow the ambience.
-  seatRing: css({ boxShadow: 'inset 0 0 0 2px token(colors.ws.seatRing)', '@media (forced-colors: active)': { outline: '4px solid Highlight', outlineOffset: '-4px' } }),
+  seatRing: css({ boxShadow: 'inset 0 0 0 2px token(colors.ws.seatRing)', _strongContrast: { boxShadow: 'inset 0 0 0 4px token(colors.ws.seatRing)' }, '@media (forced-colors: active)': { outline: '4px solid Highlight', outlineOffset: '-4px' } }),
   // The cursor on a found letter, as solid as on a definition.
-  cursor: css({ boxShadow: 'inset 0 0 0 4px token(colors.ws.action)', '@media (forced-colors: active)': { outline: '8px double Highlight', outlineOffset: '-8px' } }),
-  seatCursor: css({ boxShadow: 'inset 0 0 0 4px token(colors.ws.seatRing)', '@media (forced-colors: active)': { outline: '8px double Highlight', outlineOffset: '-8px' } }),
+  cursor: css({ boxShadow: 'inset 0 0 0 4px token(colors.ws.action)', _strongContrast: { boxShadow: 'inset 0 0 0 7px token(colors.ws.action)' }, '@media (forced-colors: active)': { outline: '8px double Highlight', outlineOffset: '-8px' } }),
+  seatCursor: css({ boxShadow: 'inset 0 0 0 4px token(colors.ws.seatRing)', _strongContrast: { boxShadow: 'inset 0 0 0 7px token(colors.ws.seatRing)' }, '@media (forced-colors: active)': { outline: '8px double Highlight', outlineOffset: '-8px' } }),
 };
 
 const FACES = { empty: 'plain', filled: 'plain', solved: 'solved', activeWord: 'word', active: 'active', wrong: 'wrong' } as const;

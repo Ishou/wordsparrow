@@ -10,6 +10,7 @@ const base = css({
   minWidth: '2.1em',
   height: '44px',
   padding: 0,
+  _strongContrast: { border: '2px solid token(colors.ws.cellEdge)' },
   borderRadius: '10px',
   fontFamily: 'wsDisplay',
   fontWeight: 'medium',

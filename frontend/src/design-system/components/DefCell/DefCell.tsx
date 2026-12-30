@@ -14,8 +14,8 @@ const cell = css({
   // Clue sizes are a share of the cell width.
   containerType: 'inline-size',
 });
-const part = css({ position: 'relative', flex: '1 1 0', minHeight: 0, display: 'grid', placeItems: 'center' });
-const divided = css({ borderTop: '1px solid rgba(255,255,255,0.3)', '@media (forced-colors: active)': { borderTopColor: 'Canvas' } });
+const part = css({ position: 'relative', flex: '1 1 0', minHeight: 0, display: 'grid', placeItems: 'center', _strongContrast: { boxShadow: 'inset 0 0 0 1.5px token(colors.ws.cellEdge)', _first: { borderTopRadius: 'inherit' }, _last: { borderBottomRadius: 'inherit' } } });
+const divided = css({ borderTop: '1px solid rgba(255,255,255,0.3)', _strongContrast: { borderTopColor: 'ws.clueText' }, '@media (forced-colors: active)': { borderTopColor: 'Canvas' } });
 const waiting = css({ bg: 'ws.clueSurface', color: 'ws.clueText', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'CanvasText', color: 'Canvas' } });
 const found = css({ bg: 'ws.clueSurfaceDone', color: 'ws.jadeInk', '@media (forced-colors: active)': { outline: '1px solid CanvasText', outlineOffset: '-1px' } });
 const authorWaiting = css({ bg: 'ws.authorClue', color: 'ws.clueText', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'CanvasText', color: 'Canvas' } });

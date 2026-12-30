@@ -1,0 +1,20 @@
+import type { Page } from '@playwright/test';
+
+export const atNight = (page: Page): Promise<unknown> => page.addInitScript(() => localStorage.setItem('wordsparrow.theme', 'nuit'));
+
+/** The width of the line of an element and its contrast with the ground it is on, with that of its text. */
+export const looks = (page: Page, selector: string): Promise<{ line: number; lineOnGround: number; textOnGround: number; ground: string }> => page.locator(selector).first().evaluate((el) => {
+  const luminance = (colour: string) => {
+    const [r, g, b] = colour.match(/[\d.]+/g)!.slice(0, 3).map((part) => Number(part) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)) as [number, number, number];
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a: string, b: string) => {
+    const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+    return (high + 0.05) / (low + 0.05);
+  };
+  const { backgroundColor, boxShadow, borderTopWidth, borderTopColor, color } = getComputedStyle(el);
+  const border = parseFloat(borderTopWidth) > 0;
+  const colour = border ? borderTopColor : (/rgba?\([^)]+\)/.exec(boxShadow)?.[0] ?? backgroundColor);
+  const line = border ? parseFloat(borderTopWidth) : parseFloat(boxShadow.replace(/rgba?\([^)]+\)/, '').split('px')[3] ?? '0');
+  return { line, lineOnGround: contrast(colour, backgroundColor), textOnGround: contrast(color, backgroundColor), ground: backgroundColor };
+});
