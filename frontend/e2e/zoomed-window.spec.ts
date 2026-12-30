@@ -91,10 +91,26 @@ test('the wheel scrolls a page too low for its grid, and zooms with Ctrl', async
 test('from 1024 px the column beside the grid scrolls, never the page', async ({ page }) => {
   await page.setViewportSize({ width: 1097, height: 420 });
   await openSample(page);
-  await expect(page.getByRole('main')).toHaveCSS('overflow-y', 'hidden');
+  await expect(page.getByRole('main')).toHaveCSS('overflow-y', 'clip');
   await page.getByRole('button', { name: 'Signaler' }).scrollIntoViewIfNeeded();
   await expect(page.getByRole('button', { name: 'Signaler' })).toBeInViewport({ ratio: 1 });
   expect(await page.getByRole('main').evaluate((el) => el.scrollTop)).toBe(0);
+});
+
+test('Tab to « Vérifier » leaves the page in its place in a low window', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 450 });
+  await openGrid(page);
+  const verify = page.getByRole('button', { name: 'Vérifier la grille' });
+  await page.keyboard.press('Escape');
+  for (let i = 0; i < 20 && !(await verify.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
+  await expect(verify).toBeFocused();
+  const slid = await verify.evaluate((el) => { let top = 0; for (let up: Element | null = el.closest('main'); up; up = up.parentElement) top += up.scrollTop; return top; });
+  expect(slid).toBe(0);
+  // The foot of the column goes past the window, and what it holds must not.
+  const last = page.getByRole('button', { name: 'Signaler', exact: true });
+  await last.evaluate((el) => el.scrollIntoView({ block: 'nearest' }));
+  const { y, height } = await boxOf(last);
+  expect(y + height).toBeLessThanOrEqual(450);
 });
 
 test.describe('under a finger', () => {

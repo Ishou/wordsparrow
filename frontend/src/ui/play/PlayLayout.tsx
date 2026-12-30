@@ -31,7 +31,7 @@ const side = css({
 const underGrid = css({ order: 1, position: 'relative', zIndex: 3, flex: 'none', width: '100%', maxWidth: '520px', marginInline: 'auto', padding: '0 10px calc(env(safe-area-inset-bottom) + 8px)', _lying: { gridColumn: 2, gridRow: 2, alignSelf: 'end', maxWidth: 'none', paddingBottom: 'calc(env(safe-area-inset-bottom) + 6px)' } });
 const beforeKeys = css({ paddingBottom: '8px', _lying: { paddingBottom: 0 } });
 // Beside the grid it scrolls in a low window, with room around it for the shadows and the focus rings.
-const column = css({ display: 'contents', '@media (min-width: 1024px) and (pointer: fine)': { display: 'flex', flexDirection: 'column', gap: '12px', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', scrollbarWidth: 'thin', margin: '-14px -22px -40px', padding: '14px 22px 40px', '& > *': { flex: 'none' } } });
+const column = css({ display: 'contents', '@media (min-width: 1024px) and (pointer: fine)': { display: 'flex', flexDirection: 'column', gap: '12px', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', scrollbarWidth: 'thin', margin: '-14px -22px -40px', padding: '14px 22px 40px', scrollPaddingBlock: '14px 40px', '& > *': { flex: 'none' } } });
 // In a race on a low screen, the lanes come first.
 const inviteLater = css({ '@media (max-height: 760px)': { display: 'none' } });
 // The keys are gone with the last letter, but not the way to look at the grid from near or far.
