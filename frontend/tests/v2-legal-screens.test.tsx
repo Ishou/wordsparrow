@@ -50,20 +50,34 @@ describe('v2 legal screens', () => {
     await expectAxeClean(container);
   });
 
-  it('confidentialité: concise lede + three sections + CTA, a11y clean', async () => {
+  it('confidentialité: lede, sections in order, links and recipients, a11y clean', async () => {
     const { container } = renderInRouter(<ConfidentialiteScreen />, '/v2/confidentialite');
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Confidentialité' }),
     ).toBeTruthy();
     expect(screen.getByText(/On garde les choses simples/)).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 2, name: /Ce que l’on collecte/ })).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 2, name: 'Ton adresse e-mail' })).toBeTruthy();
-    expect(screen.getByText(/Elle sert à retrouver ton compte et à t’envoyer un code/)).toBeTruthy();
-    expect(screen.getByText(/par notre prestataire, Brevo/)).toBeTruthy();
-    expect(screen.getByText(/transmise à notre prestataire de paiement, Mollie/)).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 2, name: 'Cookies' })).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 2, name: 'Tes droits' })).toBeTruthy();
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
+      'Qui s’en occupe',
+      'Ce que l’on garde',
+      'Les parties à plusieurs',
+      'Ton adresse e-mail',
+      'Abonnement et paiement',
+      'Les grilles que tu crées',
+      'Signaler une définition',
+      'Mesure d’audience',
+      'Pannes et abus',
+      'Cookies',
+      'Qui d’autre reçoit des données',
+      'Supprimer ton compte',
+      'Tes droits',
+    ]);
+    expect(container.querySelector('article a[href="/mentions-legales"]')).toHaveTextContent('mentions légales');
+    expect(screen.getAllByRole('link', { name: 'contact@wordsparrow.io' })).toHaveLength(2);
+    expect(screen.getByRole('link', { name: 'CNIL' })).toHaveAttribute('href', 'https://www.cnil.fr/fr/plaintes');
+    for (const recipient of ['Hetzner', 'Cloudflare', 'Google', 'Brevo', 'Mollie']) {
+      expect(screen.getByText(recipient, { selector: 'li > strong' })).toBeTruthy();
+    }
     // Server-side erasure needs an account, so a signed-out visitor sees no erase button.
     expect(screen.queryByRole('button', { name: 'Effacer mes données' })).toBeNull();
     for (const back of screen.getAllByRole('link', { name: /Retour/ })) {
