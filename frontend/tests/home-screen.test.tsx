@@ -140,11 +140,12 @@ describe('HomeScreen', () => {
     expect(screen.queryByText('À rattraper')).toBeNull();
   });
 
-  it('lists the custom grids of the account', async () => {
+  it('lists the custom grids of the account, one opened and left without a letter included', async () => {
     const custom = { id: 'c-1', width: 11, height: 11, totalLetterCells: 10, createdAt: '2026-12-20T10:00:00Z' };
-    show({ name: 'Lapin 1', progress: { 'c-1': [3, 0] }, customPuzzles: { list: async () => [custom] } as unknown as CustomPuzzles });
+    show({ name: 'Lapin 1', progress: { 'c-1': [3, 0] }, customPuzzles: { list: async () => [custom, { ...custom, id: 'c-2', width: 7 }] } as unknown as CustomPuzzles });
     const card = await link('Sur mesure, 11 × 11 30 %');
     expect(card).toHaveAttribute('href', '/play?grille=c-1');
+    expect(await link('Sur mesure, 7 × 11 À jouer')).toHaveAttribute('href', '/play?grille=c-2');
   });
 
   it('keeps the rest of the page when the daily grid is not there yet', async () => {

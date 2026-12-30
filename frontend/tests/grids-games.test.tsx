@@ -10,7 +10,7 @@ import type { LobbyId } from '@/domain/game';
 import { expectAxeClean } from '@/test/a11y';
 import { Toast, ToastProvider } from '@/ui/components/primitives';
 import { GameActions } from '@/ui/grids/GameActions';
-import { GameRow } from '@/ui/grids/GameRow';
+import { GameCard } from '@/ui/grids/GameCard';
 import { gameDay, gameDetail, gameName, playingWith, sortGames, withOwnerSeated } from '@/ui/grids/gamesModel';
 import { shareOrCopyInviteUrl } from '@/ui/lib/shareInvite';
 
@@ -120,7 +120,7 @@ describe('a race in the lists', () => {
   });
 
   it('opens when won though its host has left: nobody needs one to finish', async () => {
-    show(<ul><GameRow game={{ ...won, ownerless: true }} now={NOW} onClaim={vi.fn()} /></ul>);
+    show(<GameCard game={{ ...won, ownerless: true }} now={NOW} onClaim={vi.fn()} onLeave={vi.fn()} />);
     expect(await screen.findByRole('link', { name: 'Avec Léa et Tom course gagnée, tu peux finir' })).toBeInTheDocument();
   });
 });
@@ -133,9 +133,9 @@ describe('withOwnerSeated', () => {
   });
 });
 
-describe('GameRow', () => {
+describe('GameCard', () => {
   it('opens the game, the player first and each one in the colour of their seat', async () => {
-    show(<ul><GameRow game={game({ players: [{ pseudonym: 'Léa', self: false }, { pseudonym: 'Mésange', self: true }] })} now={NOW} onClaim={vi.fn()} /></ul>);
+    show(<GameCard game={game({ players: [{ pseudonym: 'Léa', self: false }, { pseudonym: 'Mésange', self: true }] })} now={NOW} onClaim={vi.fn()} onLeave={vi.fn()} />);
     const row = await screen.findByRole('link', { name: 'Avec Léa 24 %, hier' });
     expect(row).toHaveAttribute('href', '/lobby/AAAA1111BBBB2222CCCC3333');
     expect(within(row).getByText('M').style.background).toContain('seat1');
@@ -144,11 +144,11 @@ describe('GameRow', () => {
 
   it('claims an unfinished game without a host, and only opens a finished one', async () => {
     const onClaim = vi.fn();
-    const { view } = show(<ul><GameRow game={game({ ownerless: true })} now={NOW} onClaim={onClaim} /></ul>);
+    const { view } = show(<GameCard game={game({ ownerless: true })} now={NOW} onClaim={onClaim} onLeave={vi.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: /sans hôte/ }));
     expect(onClaim).toHaveBeenCalledWith('AAAA1111BBBB2222CCCC3333');
     view.unmount();
-    show(<ul><GameRow game={game({ ownerless: true, state: 'COMPLETED' })} now={NOW} onClaim={onClaim} /></ul>);
+    show(<GameCard game={game({ ownerless: true, state: 'COMPLETED' })} now={NOW} onClaim={onClaim} onLeave={vi.fn()} />);
     expect(await screen.findByRole('link', { name: /Avec Léa et Tom/ })).toBeInTheDocument();
   });
 });

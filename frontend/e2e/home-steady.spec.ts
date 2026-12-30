@@ -49,7 +49,7 @@ async function movedWhileLoading(page: Page, arrived: () => Promise<void>): Prom
   return page.evaluate(() => [...(window as unknown as { __moved: Set<string> }).__moved]);
 }
 
-const VISITS = { 'games nobody expected': 0, 'more games than last time': 1 };
+const VISITS = { 'games nobody expected': 0, 'more games than last time': 1, 'fewer games than last time': 9 };
 
 for (const [device, viewport] of Object.entries({ phone: { width: 390, height: 844 }, computer: { width: 1280, height: 900 } })) {
   test.describe(`the home on a ${device}`, () => {
@@ -93,6 +93,35 @@ for (const width of [390, 1280]) test(`the games come back by themselves after t
     await expect(page.getByRole('heading', { name: 'Reprends' })).toBeFocused();
     expect(await height()).toBe(before);
   }))).toEqual([]);
+});
+
+test('« Voir les N » waits where it will stand on a computer, and nowhere on a first visit', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await become(page, { ...PERSONAS.subscriber, past: Array.from({ length: 20 }, () => 40) }, 'apresMidi');
+  await page.addInitScript(() => {
+    const send = window.fetch;
+    const answer = new Promise<void>((give) => Object.assign(window, { __answerGames: give }));
+    window.fetch = async (input, init) => {
+      if ((input instanceof Request ? input.url : String(input)).endsWith('/lobbies')) await answer;
+      return send(input, init);
+    };
+  });
+  const links = page.locator('[data-resume] a[href="/grilles/en-cours"]:visible');
+  const places = () => links.evaluateAll((all) => all.map((link) => { const { right, bottom } = link.getBoundingClientRect(); return [Math.round(right), Math.round(bottom)]; }));
+  const answered = async () => {
+    await page.evaluate(() => (window as unknown as { __answerGames: () => void }).__answerGames());
+    await expect(links).toHaveText(/\d+/);
+    return places();
+  };
+  await page.goto('/');
+  await expect(page.locator('[data-resume] [aria-busy="true"]')).toBeVisible();
+  expect(await places()).toEqual([]);
+  const last = await answered();
+  await page.reload();
+  await expect(page.locator('[data-resume] [aria-busy="true"]')).toBeVisible();
+  const waiting = await places();
+  expect(waiting).toEqual(last);
+  expect(await answered()).toEqual(waiting);
 });
 
 test('the page of all games says that they could not be loaded, and shows them once they can be', async ({ page }) => {
