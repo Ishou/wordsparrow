@@ -196,3 +196,14 @@ Each step is well under the ADR-0001 400-line cap.
 - **ADR-0133** — amends the automatic start for races: the 10 seconds
   begin once nobody present is still playing, with two players present. Shared
   games keep the rule above.
+
+## Amendment 2026-12-30: no game starts for an empty room
+
+When the 10 seconds end, the next game starts only if at least one player is
+connected at that moment and has proved who they are (ADR-0133 §7). Only live
+connections count: unlike in a race, whoever dropped less than 30 seconds ago does
+not. Otherwise the lobby stays `COMPLETED` and counts for no active game (ADR-0083).
+
+A host who comes back finds the results, with "Rejouer ensemble" and "Revenir au
+salon". A friend who comes back without the host finds the results too, and waits
+for the host: only the host starts a game.
