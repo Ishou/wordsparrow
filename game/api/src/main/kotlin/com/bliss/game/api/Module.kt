@@ -41,6 +41,7 @@ import com.bliss.game.infrastructure.analytics.NoopAnalyticsAdapter
 import com.bliss.game.infrastructure.auth.HttpCookieVerifier
 import com.bliss.game.infrastructure.events.MaxDeliveriesDlqRepublisher
 import com.bliss.game.infrastructure.events.NatsConnectionFactory
+import com.bliss.game.infrastructure.events.UserDeletedListener
 import com.bliss.game.infrastructure.events.UserEventSubscribers
 import com.bliss.game.infrastructure.persistence.BlissDatabase
 import com.bliss.game.infrastructure.persistence.PostgresLobbyRepository
@@ -289,6 +290,8 @@ fun Application.module() {
                 wsRevocationBroadcaster,
             )
         userEventSubscribers.start()
+        val userDeletedListener = UserDeletedListener(natsConnection, wsRevocationBroadcaster)
+        userDeletedListener.start()
         val dlqRepublisher =
             MaxDeliveriesDlqRepublisher(
                 connection = natsConnection,
@@ -299,6 +302,7 @@ fun Application.module() {
         dlqRepublisher.start()
         monitor.subscribe(ApplicationStopped) {
             dlqRepublisher.close()
+            userDeletedListener.close()
             userEventSubscribers.close()
             natsConnection.close()
         }
