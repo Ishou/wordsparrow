@@ -565,7 +565,8 @@ ADR-0134  game/infrastructure/**/db/migration/**   The version in production mus
 ADR-0135  grid/api/openapi.yaml                    Solution of a past daily: refused for today and later from the server's UTC date alone, one 404 for every refusal, `no-store`
 ADR-0135  grid/api/src/main/kotlin/com/bliss/grid/api/routes/DailySolutionRoute.kt  The only route that sends the full solution of a daily: same answer for everyone, headers of §6
 ADR-0135  grid/api/src/main/kotlin/com/bliss/grid/api/routes/PuzzleRoute.kt  No route sends a daily's full solution before its UTC day is over; the date is checked before any grid is read
-ADR-0135  frontend/src/ui/play/**                  Solution: asked for twice, fetched after the second press, read-only on the same board; writes no letter, lock or time
+ADR-0135  frontend/src/ui/play/**                  Solution: where letters can be revealed, « Vérifier » compares in the browser, without account or wait; a letter or a word is written, locked and marked, never refused; more than half revealed ends the grid without flower, average time or sharing; the whole grid takes a second press, read-only, and writes nothing
+ADR-0135  frontend/src/application/progress/**     `revealed` marks the letters taken from the solution; a merge keeps the marks of both sides
 ADR-0135  frontend/src/ui/home/**                  A started past daily says « Solution disponible » on its card; no card for the solution itself
 ```
 
