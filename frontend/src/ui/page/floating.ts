@@ -1,4 +1,4 @@
-import { useState, type UIEvent } from 'react';
+import { useLayoutEffect, useState, type UIEvent } from 'react';
 import { css, cx } from 'styled-system/css';
 import { answers } from '@/ui/home/homeStyles';
 import { useKeptScroll } from '@/ui/lib/pageMoves';
@@ -21,7 +21,8 @@ export const leavesOnScroll = css({ transition: 'opacity 120ms, visibility 120ms
 
 export function useScrolled() {
   const { scroller, height, keep } = useKeptScroll<HTMLElement>();
-  const [scrolled, setScrolled] = useState(height > 6);
+  const [scrolled, setScrolled] = useState(false);
+  useLayoutEffect(() => setScrolled(height > 6), [height]);
   const onScroll = ({ currentTarget: { scrollTop } }: UIEvent<HTMLElement>) => {
     keep(scrollTop);
     setScrolled(scrollTop > 6);

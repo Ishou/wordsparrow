@@ -62,7 +62,8 @@ const endOf = (nextStartAt: Instant, clockOffsetMs: number): number => Math.min(
 export function RaceResults({ state, race, startedAt, players, currentPlayerId, isHost, puzzle, entries, lockedPositions, clockOffsetMs = 0, onFinish, onGiveUp, onRematch, onReturnToSalon, onHome }: RaceResultsProps) {
   const { standings, nextStartAt } = race;
   const title = useRef<HTMLHeadingElement>(null);
-  useEffect(() => title.current?.focus(), []);
+  // Back finds the page where it was left.
+  useEffect(() => title.current?.focus({ preventScroll: true }), []);
 
   const [seconds, setSeconds] = useState<number | null>(null);
   useEffect(() => {
