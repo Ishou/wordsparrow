@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { css, cx } from 'styled-system/css';
-import { drifts, farAway, followsSky } from '@/ui/home/homeStyles';
+import { drifts, farAway, followsSky, skyFrame } from '@/ui/home/homeStyles';
 import { nightOnly, SkyBody } from '@/ui/home/SkyBody';
 import { BoughBeside } from './Bough';
 
@@ -25,7 +25,7 @@ export function PageSky({ wideContent }: { readonly wideContent: boolean }) {
   const prefixId = `${useId().replace(/:/g, '')}-`;
   const now = new Date();
   return (
-    <div aria-hidden="true">
+    <div className={skyFrame} aria-hidden="true">
       <div className={cx(ground, followsSky)} />
       <div className={cx(phone, farAway)}>
         <svg className={cx(field, nightOnly)}>{stars(PHONE_STARS)}</svg>
