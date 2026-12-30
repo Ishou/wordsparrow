@@ -170,11 +170,12 @@ is sent for the player's own finish. No new identifier.
 - Harder: `game-api` must know which player each connection belongs to before it
   sends. A new frame must say whether it is private in a race.
 - Different: `COMPLETED` means "won", no longer "nobody plays", in a race.
-- `game-api` has one replica, replaced with `Recreate`: a deployment cuts every
-  connection for about 30 seconds. Grids and ranks are stored and the clock goes on
-  for everybody. A countdown under way is lost: the host starts the next race. A
-  player who has not come back 30 seconds after the first one is absent, and that
-  absence counts like any other, so the others are not left waiting for them.
+- `game-api` has one replica, and a deployment starts the new server before the old
+  one stops (ADR-0134): it cuts every connection for a few seconds. Grids and ranks
+  are stored and the clock goes on for everybody. A countdown under way is lost: the
+  host starts the next race. A player who has not come back 30 seconds after the first
+  one is absent, and that absence counts like any other, so the others are not left
+  waiting for them.
 - A tab older than races still works with the fields it knows. If it reconnects to a
   race that is won, it shows the results, even to a player who has not finished;
   never another player's letters.

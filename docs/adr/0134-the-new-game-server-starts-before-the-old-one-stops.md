@@ -2,8 +2,8 @@
 
 ## Status
 
-Proposed (amends ADR-0018 §3 on state and replacement, and the replacement described
-in the consequences of ADR-0133; both files change with the chart)
+Accepted (amends ADR-0018 §3 on state and replacement, and the replacement described
+in the consequences of ADR-0133)
 
 ## Context
 
@@ -91,8 +91,9 @@ The database must also accept a second pool of 10 connections.
 
 ## Evidence
 
-**No Kubernetes or Helm rollout was exercised.** The trials ran two real game server
-processes on one loaded machine, over one Postgres 16 and NATS, behind a TCP proxy that
+**No rollout ran with real containers or traffic.** The rollout and the rollback were
+rehearsed with simulated nodes and pods (second table). The trials with players ran two
+real game server processes on one loaded machine, over one Postgres 16 and NATS, behind a TCP proxy that
 sends new connections to both for 1 s, then to the old one for another 0.5 s after it is
 told to stop. Times run from that order to stop.
 
@@ -113,10 +114,25 @@ The race where the host never comes back shows why the 30 s rule is needed. With
 start-up time as the limit, the countdown began 2.0 s after the stop: a player slow to
 come back lost their race. With the rule above it began after 30.4 to 30.9 s (3 runs).
 
-What Kubernetes, ingress-nginx and Helm do is deduced from the chart, the workflow and
-their documented behaviour: the order of the two pods, the delay before new connections
-leave the old one (simulated by the proxy) and the rollback. The race was not tried in
-browsers: its clients send unanswered letters again when they return, as the site does.
+The rehearsal ran the API server and controllers of k3s v1.35.3+k3s1, nodes and pods
+simulated by kwok, and Helm v4.2.1 with the production values and the workflow's
+`--wait=legacy`, with shorter timeouts. It ran twice: on a release first installed with
+client-side apply, then with server-side apply. Both gave the same results.
+
+| Rehearsal | Result |
+|---|---|
+| `Recreate` to `RollingUpdate` | accepted; the old pod is told to stop only once the new one is ready |
+| New pod never ready, or no node with room for it | Helm fails at its timeout, the old pod is untouched, the rollback succeeds |
+| Back to `Recreate` with the former chart | accepted; `rollingUpdate` goes away by itself |
+
+Still deduced from the chart and documented behaviour: what ingress-nginx does, the
+delay before new connections leave the old pod (simulated by the proxy), the start-up
+probe, and the memory of the real nodes. The race in the first table was played by
+WebSocket clients, which send unanswered letters again when they return, as the site does.
+
+On 2026-12-30, with two servers and the site built from main at 61b4535b, two browsers
+typing in a shared game, then in a race, came back 0.3 to 1.3 s after the order to stop
+over 8 handovers, with 220 of 220 letters stored, both seats kept and the clock right.
 
 ## Consequences
 

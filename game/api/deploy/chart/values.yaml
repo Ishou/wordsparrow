@@ -11,13 +11,7 @@ image:
   # mutable tag; prod must not. Overridden to true in values-prod.yaml so
   # `helm install/upgrade` aborts when CD forgot to inject the digest.
   requireDigest: false
-# ADR-0018 §3: lobbies + GameSessions live in-memory in :game:infrastructure
-# (InMemoryLobbyRepository). Scaling out would shard state across pods and
-# break players whose WebSocket lands on a replica that has no record of
-# their lobby. The deployment template hard-codes `replicas: 1` directly
-# (NOT read from a value here) so a typo in an env values file cannot
-# accidentally double-schedule. Where do I bump replicas? You don't,
-# until ADR-0018's "v2 — externalize state" follow-up lands.
+# No replica count here: the template fixes it to 1 (ADR-0134).
 # Pod resources. Mirrors grid/api small-API sizing (game has no CSV
 # cold-start, so the request floor could be lower, but parity wins).
 resources:
@@ -99,13 +93,12 @@ probes:
     periodSeconds: 10
     timeoutSeconds: 3
     failureThreshold: 2
-  # Game has no DB to wait for, so 30 × 5 s = 150 s startup budget is
-  # generous; kept at parity with grid for operational consistency.
+  # Asked every second: after a crash nobody serves until this answers. 150 s at most.
   startup:
     path: "/v1/health"
-    periodSeconds: 5
+    periodSeconds: 1
     timeoutSeconds: 3
-    failureThreshold: 30
+    failureThreshold: 150
 # Inline env vars. Prefer envFromSecret for anything sensitive.
 # OpenJDK default MaxRAMPercentage=25 → ~128 MB on 512Mi; 75% → ~384 MB heap.
 env:

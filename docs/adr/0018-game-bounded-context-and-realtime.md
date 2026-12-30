@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted — Implemented 2026-05-02. §6 and §7 amended by [ADR-0130](./0130-guest-session-secret.md).
+Accepted — Implemented 2026-05-02. §3 amended by
+[ADR-0134](./0134-the-new-game-server-starts-before-the-old-one-stops.md) (state in
+Postgres, replacement by overlap), §6 and §7 by [ADR-0130](./0130-guest-session-secret.md).
 
 ## Context
 
