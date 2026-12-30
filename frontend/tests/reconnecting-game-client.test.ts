@@ -118,6 +118,8 @@ const lobbyId = '7gQ2xK9p' as LobbyId;
 const sessionId = '0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b' as SessionId;
 const pseudonym = 'Joueur 1234' as Pseudonym;
 
+const replay = { type: 'lobbyState', players: [], ownerSessionId: sessionId, state: 'WAITING', gridConfig: { width: 5, height: 5 }, code: 'A2B3C4', game: null } as unknown as GameEvent;
+
 const connectArgs = { lobbyId, sessionId, pseudonym };
 
 beforeEach(() => { vi.useFakeTimers(); });
@@ -239,6 +241,7 @@ describe('ReconnectingGameClient', () => {
     const client = createReconnectingGameClient({ inner: fake.inner, jitterRatio: 0 });
     void client.connect(connectArgs);
     fake.resolveOpen();
+    fake.dispatchEvent(replay);
     fake.drop();
     const pauses: number[] = [];
     for (let last = Date.now(); Date.now() - last <= 10_000 && pauses.length < 40;) {
@@ -281,6 +284,7 @@ describe('ReconnectingGameClient', () => {
     // And a late recovery still lands.
     await vi.advanceTimersByTimeAsync(10_000);
     fake.resolveOpen();
+    fake.dispatchEvent(replay);
     expect(states.at(-1)).toBe('connected');
   });
 
@@ -302,10 +306,70 @@ describe('ReconnectingGameClient', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(fake.connectCalls.length).toBe(2);
     fake.resolveOpen();
+    fake.dispatchEvent(replay);
+    await vi.advanceTimersByTimeAsync(3_000);
 
     fake.drop();
     await vi.advanceTimersByTimeAsync(0);
     expect(fake.connectCalls.length).toBe(3);
+  });
+
+  it.each([
+    ['before its first snapshot', false],
+    ['after it', true],
+  ])('keeps its pauses growing against a server that accepts then closes: %s', async (_, answers) => {
+    const fake = makeFakeInnerClient();
+    const client = createReconnectingGameClient({ inner: fake.inner, jitterRatio: 0 });
+    const { states } = collectStates(client);
+    void client.connect(connectArgs);
+    fake.resolveOpen();
+    fake.dispatchEvent(replay);
+    fake.drop();
+    const from = Date.now();
+    const at: number[] = [];
+    while (Date.now() - from < 8_000) {
+      const before = fake.connectCalls.length;
+      await vi.advanceTimersByTimeAsync(100);
+      if (fake.connectCalls.length === before) continue;
+      at.push(Date.now() - from);
+      fake.resolveOpen();
+      if (answers) fake.dispatchEvent(replay);
+      fake.drop();
+    }
+    expect(at).toEqual([100, 600, 1600, 3600, 5600, 7600]);
+    expect(states.slice(3).includes('connected')).toBe(answers);
+    await vi.advanceTimersByTimeAsync(2_000);
+    fake.resolveOpen();
+    fake.dispatchEvent(replay);
+    expect(states.at(-1)).toBe('connected');
+  });
+
+  it('tries at once when the network is back or the tab is looked at again, and only while it waits', async () => {
+    const fake = makeFakeInnerClient();
+    const client = createReconnectingGameClient({ inner: fake.inner, jitterRatio: 0 });
+    void client.connect(connectArgs);
+    fake.resolveOpen();
+    fake.dispatchEvent(replay);
+    window.dispatchEvent(new Event('online'));
+    expect(fake.connectCalls).toHaveLength(1);
+    fake.drop();
+    await vi.advanceTimersByTimeAsync(0);
+    fake.rejectAndClose(new Error('still down'));
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(fake.connectCalls).toHaveLength(2);
+    visibility.mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(fake.connectCalls).toHaveLength(3);
+    window.dispatchEvent(new Event('online'));
+    expect(fake.connectCalls).toHaveLength(3);
+    fake.rejectAndClose(new Error('still down'));
+    window.dispatchEvent(new Event('online'));
+    expect(fake.connectCalls).toHaveLength(4);
+    fake.rejectAndClose(new Error('still down'));
+    client.disconnect();
+    window.dispatchEvent(new Event('online'));
+    expect(fake.connectCalls).toHaveLength(4);
   });
 
   it('gives up after an explicit finite maxAttempts and emits a terminal "disconnected"', async () => {
