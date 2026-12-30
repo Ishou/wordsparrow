@@ -1,5 +1,7 @@
 // localStorage adapter for the SurveyAnonStore port — FIFO, capped at 500 entries.
 
+import { keepForPlayer } from './localStorageSession';
+
 const KEY = 'survey.anon.rated_ids';
 const MAX_ITEMS = 500;
 
@@ -24,7 +26,7 @@ function readSafe(): string[] {
 
 function writeSafe(list: readonly string[]): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(list));
+    keepForPlayer(KEY, JSON.stringify(list));
   } catch {
     // localStorage unavailable (Safari private mode, quota exhausted) — best-effort.
   }

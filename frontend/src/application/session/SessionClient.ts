@@ -16,6 +16,6 @@ export interface SessionClient {
   eraseSession(sessionId: string): Promise<{ deleted: number }>;
   /** Return the current session id from localStorage, creating one if absent. */
   getSessionId(): string;
-  /** Wipe the session id and pseudonym from localStorage. */
+  /** Erase from this device everything about its player; their settings stay. The page must be loaded again afterwards. */
   clearLocalSession(): void;
 }

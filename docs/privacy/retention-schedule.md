@@ -46,8 +46,9 @@ The "Effacer mes données" button is shown to signed-in players and deletes the
 account: `identity` deletes its rows and announces the deletion, and each
 context then erases or unlinks what it holds (ADR-0049). A guest clears the
 site's data in the browser; the guest's games together end with the periods above.
-The days kept in the browser for the audience measurement go with the account; the
-objection to it stays, so that erasing does not turn it back on.
+Everything kept in the browser about the player goes with the account, solo grids
+included; the settings and the objection to the audience measurement stay, so that
+erasing does not turn it back on.
 
 The API also erases a guest session on request:
 

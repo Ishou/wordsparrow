@@ -686,7 +686,7 @@ export const fr = {
   'v2.erase.heading': 'Effacer tes données',
   'v2.erase.label': 'Ton pseudo',
   'v2.erase.desc.pre': 'Cette action est définitive et irréversible. Tape ton pseudo (',
-  'v2.erase.desc.post': ') pour confirmer. Ton abonnement est résilié en même temps.',
+  'v2.erase.desc.post': ') pour confirmer. Ton abonnement est résilié en même temps. Les grilles commencées dans ce navigateur sont effacées aussi, même celles d’un autre joueur.',
   'v2.erase.failed': 'La suppression a échoué. Réessaie.',
   'v2.erase.deleting': 'Suppression…',
   'v2.erase.confirm': 'Effacer définitivement',

@@ -165,17 +165,17 @@ describe('localStorageSession', () => {
   });
 
   describe('clearSession', () => {
-    it('removes both session id and pseudonym from storage', async () => {
+    it('starts another session, without the pseudonym', async () => {
       const { getOrCreateSessionId, getPseudonym, clearSession } =
         await loadFresh();
-      getOrCreateSessionId();
+      const id = getOrCreateSessionId();
       getPseudonym();
       expect(window.localStorage.getItem(SESSION_ID_KEY)).not.toBeNull();
       expect(window.localStorage.getItem(PSEUDONYM_KEY)).not.toBeNull();
 
       clearSession();
 
-      expect(window.localStorage.getItem(SESSION_ID_KEY)).toBeNull();
+      expect(getOrCreateSessionId()).not.toBe(id);
       expect(window.localStorage.getItem(PSEUDONYM_KEY)).toBeNull();
     });
   });

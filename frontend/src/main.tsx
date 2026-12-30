@@ -5,7 +5,7 @@ import { createVibration } from '@/infrastructure/session/localStorageVibration'
 import { loadSkipFilled, saveSkipFilled } from '@/infrastructure/session/localStorageSkipFilled';
 import { localStorageDisplay } from '@/infrastructure/session/localStorageDisplay';
 import { localStorageReducedMotion } from '@/infrastructure/session/localStorageReducedMotion';
-import { clearKeptHome, localStorageHome } from '@/infrastructure/session/localStorageHome';
+import { localStorageHome } from '@/infrastructure/session/localStorageHome';
 import { localStorageAuthored } from '@/infrastructure/session/localStorageAuthored';
 import { localStorageSignIn } from '@/infrastructure/session/localStorageSignIn';
 import { createWebAudioSoundPlayer } from '@/infrastructure/session/webAudioSoundPlayer';
@@ -47,7 +47,7 @@ import {
   readMatomoConfigFromEnv,
 } from '@/infrastructure/analytics/matomoTracker';
 import { SHARED_WIN, createPlaceSender, readPlacesConfigFromEnv, takeArrivalPlace } from '@/infrastructure/analytics/arrivalPlace';
-import { audienceAllowed, createAudienceChoice, eraseDaysPlayed, localDay, localStorageDaysPlayed } from '@/infrastructure/analytics/localStorageAudience';
+import { audienceAllowed, createAudienceChoice, localDay, localStorageDaysPlayed } from '@/infrastructure/analytics/localStorageAudience';
 import {
   initOtelTracer,
   namePagesWith,
@@ -55,14 +55,12 @@ import {
   reportCaughtError,
 } from '@/infrastructure/observability/otelTracer';
 import {
-  clearSession,
   getOrCreateSessionId,
   getOrCreateSessionSecret,
   getPseudonym,
   setPseudonym,
 } from '@/infrastructure/session/localStorageSession';
 import {
-  clearAllSoloEntriesForEverySession,
   clearSoloEntriesForPuzzle,
   listSoloPuzzleIds,
   loadSoloSyncState,
@@ -85,7 +83,7 @@ import {
   saveSoloLockedCell,
 } from '@/infrastructure/session/localStorageSolo';
 import { createHttpProgressSyncClient } from '@/infrastructure/api/identity/HttpProgressSyncClient';
-import { clearTourSeen } from '@/infrastructure/session/localStorageTour';
+import { forgetPlayer, openPage } from '@/infrastructure/session/forgetPlayer';
 import { surveyAnonRatedStore } from '@/infrastructure/session/localStorageSurveyAnon';
 import {
   createSoloEntriesStore,
@@ -217,7 +215,7 @@ enableMocks()
     // ADR-0089: prime the daily fetch pre-mount; loaders join the in-flight promise. Post-MSW-start so previews stay mocked.
     void puzzleRepository.fetchDaily().catch(() => {});
     // Session id is retained for multiplayer presence; grid-api hints authenticate via cookie.
-    const sessionId = getOrCreateSessionId();
+    const sessionId = openPage(() => window.location.reload());
     const puzzleSolver = createHttpPuzzleSolver({
       baseUrl: gridApiBaseUrl,
     });
@@ -245,15 +243,7 @@ enableMocks()
         getSessionSecret: getOrCreateSessionSecret,
       }),
       getSessionId: getOrCreateSessionId,
-      clearLocalSession: () => {
-        // Sweep all solo-entries keys first; RGPD Art. 17 would orphan per-grid data under the old session id otherwise.
-        clearAllSoloEntriesForEverySession();
-        clearSession();
-        clearKeptHome();
-        localStorageAuthored.clear();
-        clearTourSeen();
-        eraseDaysPlayed();
-      },
+      clearLocalSession: forgetPlayer,
     };
 
     // Lazy session-id binding makes session rotation (RGPD erase → reseed) transparent to ui/.

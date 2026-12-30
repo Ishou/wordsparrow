@@ -53,11 +53,12 @@ function readKey(key: string): string | null {
 }
 
 function writeKey(key: string, value: string): void {
-  memoryFallback.set(key, value);
   try {
-    globalThis.localStorage?.setItem(key, value);
+    keepForPlayer(key, value);
+    memoryFallback.delete(key);
   } catch {
     // Persisted only in memory for this page lifetime.
+    memoryFallback.set(key, value);
   }
 }
 
@@ -68,6 +69,30 @@ function removeKey(key: string): void {
   } catch {
     // No-op: in-memory state is already cleared.
   }
+}
+
+// The session this page opened with; the player's data was erased since when the browser holds another one.
+export let pageSession: string | null = null;
+
+export function openPageSession(): string {
+  pageSession = getOrCreateSessionId();
+  return pageSession;
+}
+
+export function pageIsForgotten(): boolean {
+  if (pageSession === null) return false;
+  try {
+    const stored = globalThis.localStorage?.getItem(SESSION_ID_KEY) ?? '';
+    return UUID_REGEX.test(stored) && stored !== pageSession;
+  } catch {
+    return false;
+  }
+}
+
+/** Stores something of the player, or throws, as a full storage does, once their data was erased from this device. */
+export function keepForPlayer(key: string, value: string): void {
+  if (pageIsForgotten()) throw new Error('The data of this player was erased from this device.');
+  globalThis.localStorage?.setItem(key, value);
 }
 
 // French animal names — all selected so that adjective-free agreement
@@ -105,9 +130,17 @@ function generateDefaultPseudonym(): string {
  * Idempotent: subsequent calls return the same value.
  */
 export function getOrCreateSessionId(): string {
-  const existing = readKey(SESSION_ID_KEY);
+  let existing = memoryFallback.get(SESSION_ID_KEY) ?? null;
+  try {
+    existing = globalThis.localStorage?.getItem(SESSION_ID_KEY) ?? existing;
+  } catch {
+    // Refused, perhaps for a moment only: this page keeps its session.
+    existing ??= pageSession;
+  }
   if (existing && UUID_REGEX.test(existing)) return existing;
   const fresh = uuidv7();
+  // The browser's data was cleared under an open page: it goes on with this session.
+  if (pageSession !== null) pageSession = fresh;
   writeKey(SESSION_ID_KEY, fresh);
   return fresh;
 }
@@ -155,11 +188,14 @@ export function setPseudonym(name: string): string {
 }
 
 /**
- * Removes the session keys from `localStorage` (and the in-memory fallback).
- * Used by the future "leave & forget" flow.
+ * Forgets the session and starts another, which every page already open can tell from its own.
  */
 export function clearSession(): void {
-  removeKey(SESSION_ID_KEY);
+  const erased = pageSession;
+  pageSession = null;
+  // Written over the former id: were it missing even briefly, another page would start its own.
+  writeKey(SESSION_ID_KEY, uuidv7());
+  pageSession = erased;
   removeKey(PSEUDONYM_KEY);
   removeKey(SESSION_SECRET_KEY);
 }
