@@ -5,7 +5,8 @@ import { t } from '@/ui/i18n';
 import { PlayerFace } from '@/ui/page/PlayerFace';
 import { plainCard } from '@/ui/player/SettingsRow';
 
-export const playersList = cx(plainCard, css({ listStyle: 'none', margin: 0, padding: '4px 18px', '& > :not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' } }));
+export const playerLines = css({ listStyle: 'none', margin: 0, '& > :not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' } });
+export const playersList = cx(plainCard, playerLines, css({ padding: '4px 18px' }));
 export const playerRow = css({ display: 'flex', alignItems: 'center', gap: '13px', minHeight: '64px', padding: '8px 0' });
 export const playerName = css({ display: 'block', fontSize: '16px', fontWeight: 'black', lineHeight: '22px', overflowWrap: 'anywhere' });
 export const playerDetail = css({ display: 'block', margin: 0, fontSize: '14px', fontWeight: 'bold', lineHeight: '19px', color: 'ws.textMuted' });

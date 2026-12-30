@@ -5,6 +5,7 @@ import { runAxe } from './lib/axeRun';
 import { atNight } from './lib/display';
 import { startMultiplayerGame } from './lib/multiHelpers';
 import { settled } from './lib/play';
+import { touchZones } from './lib/touch';
 
 interface Seam {
   addRacers(id: string, count: number): void;
@@ -64,6 +65,34 @@ for (const { night, ...viewport } of [{ width: 390, height: 844, night: true }, 
       await expect(code).not.toHaveText(old!);
       await expect(page.getByRole('heading', { name: /^Joueurs, 2 sur 8/ })).toBeFocused();
       expect(await page.evaluate(() => (window as unknown as { __places__: Set<string> }).__places__.size)).toBe(1);
+    });
+
+    for (const game of ['shared game', 'race']) test(`during a ${game}, from the menu of the grid, which does not move`, async ({ page }) => {
+      await withLucie(page);
+      if (game === 'race') {
+        await page.evaluate(() => { __gameWsTest__.getLobby(location.pathname.split('/').pop()!).mode = 'RACE'; });
+        await page.getByRole('button', { name: 'Nouveau code' }).click();
+      }
+      await page.getByRole('button', { name: /^Lancer la/ }).click();
+      const cell = page.locator('input[data-cell-kind="letter"]').first();
+      await cell.waitFor();
+      await settled(page);
+      const before = await cell.boundingBox();
+      await page.getByRole('button', { name: 'Options de la grille' }).click();
+      await page.getByRole('button', { name: 'Retirer un joueur' }).click();
+      const list = page.getByRole('dialog', { name: 'Joueurs, 3 sur 8' });
+      await expect(list).toBeVisible();
+      await settled(page);
+      await runAxe(page, 'the players');
+      expect((await touchZones(page, '[data-cell-kind]')).filter(({ answers }) => Math.min(...answers) < 44)).toEqual([]);
+      await list.getByRole('button', { name: 'Retirer Lucie' }).click();
+      await page.getByRole('button', { name: 'Je retire Lucie' }).click();
+      await expect(page.getByRole('alertdialog')).toHaveCount(0);
+      await expect(page.locator('input[data-cell-kind="letter"]:focus')).toHaveCount(1);
+      expect(await cell.boundingBox()).toEqual(before);
+      await page.getByRole('button', { name: 'Options de la grille' }).click();
+      await page.getByRole('button', { name: 'Retirer un joueur' }).click();
+      await expect(page.getByRole('dialog', { name: 'Joueurs, 2 sur 8' })).toBeVisible();
     });
 
     for (const when of ['at once', 'on their return']) test(`whoever has no seat any more is told so ${when}, may type a code, and finds no trace of the game at home`, async ({ page }) => {

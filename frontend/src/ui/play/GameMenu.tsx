@@ -22,7 +22,12 @@ const rows = css({ listStyle: 'none', margin: 0, padding: 0, '& > :not(:last-chi
 const besideTitle = css({ alignSelf: 'center', margin: '-11px -12px -11px -8px', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '44px', height: '44px', flex: 'none', padding: 0, border: 0, borderRadius: '12px', bg: 'transparent', color: 'inherit', cursor: 'pointer' });
 
 /** One more thing to do in this game, which may ask a question first. */
-export type GameAction = Pick<SettingsRowProps, 'icon' | 'sub' | 'disabled'> & { readonly label: string; readonly onClick: () => void };
+export type GameAction = Pick<SettingsRowProps, 'icon' | 'sub' | 'disabled'> & {
+  readonly label: string;
+  readonly onClick: () => void;
+  /** Among the first lines, right under the invitation it answers. */
+  readonly withInvite?: boolean;
+};
 
 export interface GameMenuProps {
   readonly soundStore?: SoundStore;
@@ -58,6 +63,7 @@ export function GameMenu({ soundStore, displayStore, onInvite, onReport, reports
     next.current = null;
     chosen?.();
   };
+  const line = ({ onClick, withInvite, ...action }: GameAction) => <SettingsRow key={action.label} {...action} tone={withInvite ? 'vert' : 'sable'} onClick={closeThen(onClick)} chevron={false} />;
   return (
     <Popover.Root open={open} onOpenChange={(d) => setOpen(d.open)} onExitComplete={afterClosing} modal lazyMount unmountOnExit positioning={{ placement: 'bottom-end', gutter: 6 }} finalFocusEl={() => lastCell() ?? triggerRef.current}>
       <Popover.Trigger ref={triggerRef} type="button" className={cx(onCard ? besideTitle : roundButton, focusable)} aria-label={name}>
@@ -68,12 +74,13 @@ export function GameMenu({ soundStore, displayStore, onInvite, onReport, reports
           <Popover.Content className={panel} aria-label={name}>
             <ul className={rows}>
               {onInvite ? <SettingsRow icon={UserPlus} tone="vert" label={t('grids.games.invite')} onClick={invite} chevron={false} /> : null}
+              {actions.filter((a) => a.withInvite).map(line)}
               {soundStore ? <li><SwitchRow icon={SpeakerHigh} tone="ciel" store={soundStore} label={t('v2.reglages.sound.label')} /></li> : null}
               {displayStore ? DISPLAY_SETTINGS.map((setting) => <li key={setting}><DisplayRow store={displayStore} setting={setting} /></li>) : null}
               {displayStore && tablet ? <li><KeysTiles store={displayStore} /></li> : null}
               {onReport ? <SettingsRow icon={Flag} tone="rose" label={t('signalement.trigger')} sub={t(reportsGrid ? 'play.menu.report.grid' : 'play.menu.report.sub')} onClick={closeThen(onReport)} chevron={false} /> : null}
               {onCard ? null : <SettingsRow icon={Question} tone="sable" label={t('play.menu.help')} to="/aide" chevron={false} />}
-              {actions.map(({ onClick, ...action }) => <SettingsRow key={action.label} {...action} tone="sable" onClick={closeThen(onClick)} chevron={false} />)}
+              {actions.filter((a) => !a.withInvite).map(line)}
             </ul>
           </Popover.Content>
         </Popover.Positioner>

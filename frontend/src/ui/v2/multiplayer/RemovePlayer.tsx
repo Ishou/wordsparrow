@@ -19,10 +19,11 @@ export function RemoveButton({ player, onClick }: { readonly player: Player; rea
 }
 
 /** Asks the host before a player loses their seat (ADR-0029). */
-export function RemovePlayerSheet({ player, players, onClose, onConfirm, finalFocusEl }: Pick<SheetProps, 'onClose' | 'finalFocusEl'> & {
+export function RemovePlayerSheet({ player, players, hasFoundWords = false, onClose, onConfirm, finalFocusEl }: Pick<SheetProps, 'onClose' | 'finalFocusEl'> & {
   /** Closed without one. */
   readonly player: Player | null;
   readonly players: readonly Player[];
+  readonly hasFoundWords?: boolean;
   readonly onConfirm: (playerId: PlayerId) => void;
 }) {
   const alreadyGone = player !== null && !players.some((p) => p.playerId === player.playerId);
@@ -33,7 +34,8 @@ export function RemovePlayerSheet({ player, players, onClose, onConfirm, finalFo
     onClose();
   };
   return (
-    <Sheet open={player !== null} onClose={onClose} finalFocusEl={finalFocusEl} role="alertdialog" title={t('v2.multiplayer.remove.title', { name })} description={t('v2.multiplayer.remove.text')}>
+    <Sheet open={player !== null} onClose={onClose} finalFocusEl={finalFocusEl} role="alertdialog" title={t('v2.multiplayer.remove.title', { name })}
+      description={[t('v2.multiplayer.remove.text'), hasFoundWords ? t('v2.multiplayer.remove.wordsStay') : null].filter(Boolean).join(' ')}>
       <button type="button" className={cx(button, danger, longName)} onClick={confirm}>{t('v2.multiplayer.remove.confirm', { name })}</button>
       <button type="button" className={cx(button, quiet)} onClick={onClose}>{t('common.cancel')}</button>
     </Sheet>
