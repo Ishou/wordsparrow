@@ -19,7 +19,7 @@ async function returnAs(page: Page, player: Persona): Promise<void> {
   await become(page, player, 'apresMidi');
   await page.goto('/');
   await settled(page);
-  if (player.games) await expect(page.getByRole('heading', { name: 'Tes parties' })).toBeVisible();
+  if (player.games) await expect(page.getByRole('heading', { name: 'Reprends' })).toBeVisible();
   await page.reload();
   await settled(page);
   await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
@@ -61,9 +61,13 @@ for (const [who, player] of Object.entries(PLAYERS)) {
     await returnAs(page, player);
     const cards = await page.locator('main').evaluate((main) => [...main.querySelectorAll('*')]
       .filter((el) => getComputedStyle(el).borderTopLeftRadius === '22px' && !el.closest('header'))
-      .map((el) => { const { top, height, width } = el.getBoundingClientRect(); return { top: Math.round(top), height: Math.round(height), width: Math.round(width) }; }));
+      .map((el) => { const { top, bottom, width } = el.getBoundingClientRect(); return { top: Math.round(top), bottom: Math.round(bottom), width: Math.round(width), notebook: el.closest('[data-resume]') !== null }; })
+      .filter(({ width }) => width > 0));
     expect(cards.length).toBeGreaterThan(3);
-    for (const { top, height } of cards) for (const other of cards) if (other.top === top) expect(other.height).toBe(height);
+    const others = cards.filter(({ notebook }) => !notebook);
+    for (const { top, bottom } of others) for (const other of others) if (other.top === top) expect(other.bottom).toBe(bottom);
+    // It ends where something beside it does.
+    for (const { bottom } of cards.filter(({ notebook }) => notebook)) expect(others.map((card) => card.bottom)).toContain(bottom);
     // One, two or four columns wide, and never drawn out to fill a row.
     expect(cards.map(({ width }) => width).filter((width) => ![250, 515, 1046].includes(width))).toEqual([]);
   });

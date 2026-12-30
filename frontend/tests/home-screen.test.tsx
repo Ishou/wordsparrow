@@ -69,9 +69,9 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('HomeScreen', () => {
-  it('links to the other unfinished grids only when some are not on screen', async () => {
-    const { unmount } = show({ progress: { [TODAY]: [4, 4], '2026-12-26': [2, 0], '2026-12-25': [1, 0] } });
-    expect(await link('Vendredi 25, solution disponible, 25 %')).toBeInTheDocument();
+  it('links to the page of all that was begun as soon as there are two', async () => {
+    const { unmount } = show({ progress: { [TODAY]: [4, 4], '2026-12-26': [2, 0] } });
+    expect(await link('Vendredi 25 À jouer')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^Voir les/ })).toBeNull();
     unmount();
     show({ progress: { [TODAY]: [4, 4], '2026-12-26': [2, 0], '2026-12-25': [1, 0], '2026-12-24': [1, 0] } });
@@ -103,7 +103,7 @@ describe('HomeScreen', () => {
   it('offers the daily grid and the unfinished ones', async () => {
     const { container } = show({ progress: { '2026-12-26': [2, 0], '2026-12-25': [4, 4] }, name: 'Lapin 1' });
     expect(await link('Jouer la grille du jour')).toHaveAttribute('href', '/play');
-    expect(await link('Samedi 26, solution disponible, 50 %')).toHaveAttribute('href', '/play?date=2026-12-26');
+    expect(await link('Samedi 26 50 %, solution disponible')).toHaveAttribute('href', '/play?date=2026-12-26');
     expect(await link('Ton espace, Lapin 1')).toBeInTheDocument();
     expect(await link(/^Vendredi 25 décembre — terminée/)).toBeInTheDocument();
     await expectAxeClean(container);
@@ -121,16 +121,16 @@ describe('HomeScreen', () => {
     expect(screen.getByText('Ton temps : 14 min 32')).toBeInTheDocument();
     expect(screen.getByText('Prochaine dans 10 h')).toBeInTheDocument();
     // The grid of the main button is not listed twice.
-    expect(screen.queryByRole('link', { name: /^Samedi 26,/ })).toBeNull();
-    expect(await link('Vendredi 25, solution disponible, 25 %')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Samedi 26 (\d|À)/ })).toBeNull();
+    expect(await link('Vendredi 25 25 %, solution disponible')).toBeInTheDocument();
   });
 
   it('proposes a missed day when nothing is left to finish', async () => {
     show({ progress: { [TODAY]: [4, 4] } });
     expect(await link('Jouer samedi 26')).toHaveAttribute('href', '/play?date=2026-12-26');
     expect(screen.getByRole('heading', { name: 'À rattraper' })).toBeInTheDocument();
-    expect(await link('Vendredi 25, grille du jour, À jouer')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /^Samedi 26,/ })).toBeNull();
+    expect(await link('Vendredi 25 À jouer')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Samedi 26 (\d|À)/ })).toBeNull();
   });
 
   it('leads to the calendar when every grid is done', async () => {
@@ -142,8 +142,8 @@ describe('HomeScreen', () => {
 
   it('lists the custom grids of the account', async () => {
     const custom = { id: 'c-1', width: 11, height: 11, totalLetterCells: 10, createdAt: '2026-12-20T10:00:00Z' };
-    show({ name: 'Lapin 1', customPuzzles: { list: async () => [custom] } as unknown as CustomPuzzles });
-    const card = await link('11 × 11, sur mesure, À jouer');
+    show({ name: 'Lapin 1', progress: { 'c-1': [3, 0] }, customPuzzles: { list: async () => [custom] } as unknown as CustomPuzzles });
+    const card = await link('Sur mesure, 11 × 11 30 %');
     expect(card).toHaveAttribute('href', '/play?grille=c-1');
   });
 

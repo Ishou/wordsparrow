@@ -10,7 +10,7 @@ const GAMES = PERSONAS.subscriber.games!;
 const LATE = 1500;
 
 async function gamesCome(page: Page, meanwhile?: () => Promise<void>): Promise<void> {
-  await expect(page.getByRole('heading', { name: 'Tes parties' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Reprends' })).toBeVisible();
   await meanwhile?.();
   await expect(page.locator('main a[href^="/lobby/"], main button:has-text("Partie")').first()).toBeAttached();
 }
@@ -28,7 +28,7 @@ async function movedWhileLoading(page: Page, arrived: () => Promise<void>): Prom
       if (styled && document.querySelector('main h2') && document.fonts.check('16px "Nunito Variable"')) {
         for (const el of document.querySelectorAll('main a[href], main button')) {
           const { top, left, right, width } = el.getBoundingClientRect();
-          if (width === 0 || top >= innerHeight) continue;
+          if (width === 0 || top >= innerHeight || left >= innerWidth) continue;
           const was = first.get(el) ?? { top, left, right };
           first.set(el, was);
           // The way to the account grows to the left with the player's name.
@@ -66,36 +66,32 @@ for (const [device, viewport] of Object.entries({ phone: { width: 390, height: 8
   });
 }
 
-for (const { width, count } of [{ width: 390, count: 2 }, { width: 1280, count: 2 }, { width: 1280, count: 1 }]) test(`the games come back by themselves after the server was away, and move nothing, ${count} at ${width} px`, async ({ page }) => {
+for (const width of [390, 1280]) test(`the games come back by themselves after the server was away, and move nothing, ${width} px`, async ({ page }) => {
   const path = '/v1/users/me/lobbies';
   await page.setViewportSize({ width, height: 1400 });
   await page.clock.install();
-  await page.addInitScript(([name, kept]) => {
+  await page.addInitScript((name) => {
     localStorage.setItem('wordsparrow.signedInAs', name);
-    localStorage.setItem('wordsparrow.home', JSON.stringify({ games: kept }));
-  }, [PLAYER.displayName, { count }] as const);
+    localStorage.setItem('wordsparrow.home', JSON.stringify({ games: { count: 2 } }));
+  }, PLAYER.displayName);
   await answerWith(page, [...signedIn(), { path, status: 503 }]);
   const message = page.getByText('Impossible de charger tes parties.');
-  const cardOf = (name: string) => page.locator('section', { has: page.getByRole('heading', { name }) }).locator('> div').nth(1).boundingBox();
-  // On a computer the two cards share a row, whatever is in the second.
-  const level = async () => {
-    const [week, games] = [await cardOf('Cette semaine'), await cardOf('Tes parties')];
-    if (width >= 1024) expect([games!.y, games!.height]).toEqual([week!.y, week!.height]);
-    return games!.height;
-  };
+  const list = page.locator('section', { has: page.getByRole('heading', { name: 'Reprends' }) });
+  const height = async () => Math.round((await list.boundingBox())!.height);
   expect(await movedWhileLoading(page, () => gamesCome(page, async () => {
-    await expect(page.getByText('Chargement des parties')).toBeVisible();
-    await expect(message).toBeHidden();
-    const height = await level();
+    const before = await height();
+    await page.clock.fastForward(3_500);
+    await expect(list.getByText('Chargement des parties')).toBeAttached();
+    expect(await height()).toBe(before);
     await page.clock.fastForward(46_000);
     await expect(message).toBeVisible();
-    expect(await level()).toBe(height);
+    expect(await height()).toBe(before);
     await page.getByRole('button', { name: 'Réessayer' }).focus();
     await answerNow(page, [{ path, body: GAMES }]);
     await page.clock.fastForward(46_000);
     await expect(message).toBeHidden();
-    await expect(page.getByRole('heading', { name: 'Tes parties' })).toBeFocused();
-    expect(await level()).toBe(height);
+    await expect(page.getByRole('heading', { name: 'Reprends' })).toBeFocused();
+    expect(await height()).toBe(before);
   }))).toEqual([]);
 });
 
@@ -129,19 +125,21 @@ for (const outcome of ['fail', 'come after the home stopped waiting']) {
       };
     });
     const answerGrids = (well: boolean) => page.evaluate((given) => (window as unknown as { __answerGrids: (well: boolean) => void }).__answerGrids(given), well);
-    const grids = page.getByRole('heading', { name: /^À (jouer|finir)$/ });
+    const grids = page.locator('[data-resume] li a');
     const account = page.getByRole('button', { name: /^Garde tes grilles/ });
     const week = page.locator('section', { has: page.getByRole('heading', { name: 'Cette semaine' }) });
     expect(await movedWhileLoading(page, async () => {
+      const boxes = async () => [await account.boundingBox(), await week.boundingBox()];
+      const waiting = await boxes();
+      expect(waiting.map((box) => [Math.round(box!.x), Math.round(box!.width)])).toEqual([[648, 515], [648, 515]]);
       if (outcome === 'fail') await answerGrids(false);
       // The home waits 8 s.
-      await expect(grids).toHaveCount(0, { timeout: 12_000 });
-      const alone = [await account.boundingBox(), await week.boundingBox()];
-      expect(alone.map((box) => [Math.round(box!.x), Math.round(box!.width)])).toEqual([[914, 250], [117, 1046]]);
+      await expect(page.getByText('Aucune grille en cours')).toBeVisible({ timeout: 12_000 });
+      expect(await boxes()).toEqual(waiting);
       if (outcome === 'fail') return;
       await answerGrids(true);
-      await expect(grids).toHaveCount(1);
-      expect([await account.boundingBox(), await week.boundingBox()]).toEqual(alone);
+      await expect(grids.first()).toBeVisible();
+      expect(await boxes()).toEqual(waiting);
     })).toEqual([]);
   });
 }

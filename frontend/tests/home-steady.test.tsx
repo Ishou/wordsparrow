@@ -48,6 +48,7 @@ function open(homeMemory: HomeMemory, signedInAs: string | null | undefined = 'M
   const fetchDaily = gate<Puzzle>();
   const store = createInMemorySoloEntriesStore();
   for (const day of solo) store.save(`d-${day}`, 0, 0, 'A');
+  if (solo.length > 0) store.save('c-1', 0, 0, 'A');
   const sync = fakeProgressSync();
   sync.hasCaughtUp.mockReturnValue(false);
   const repo: PuzzleRepository = {
@@ -74,9 +75,13 @@ function open(homeMemory: HomeMemory, signedInAs: string | null | undefined = 'M
 }
 
 const section = (name: string | RegExp) => screen.queryByRole('heading', { name })?.closest('section') ?? null;
-const cards = () => [...(section(/^À (finir|jouer)$/)?.querySelectorAll('li a') ?? [])].map((a) => a.getAttribute('href'));
-const seeAll = () => section(/^À (finir|jouer)$/)?.querySelector('a[href="/grilles/en-cours"]')?.textContent;
+const cards = () => [...(section('Reprends')?.querySelectorAll('li:not([aria-hidden]) a') ?? [])].map((a) => a.getAttribute('href'));
+const seeAll = () => section('Reprends')?.querySelector('a[href="/grilles/en-cours"]')?.textContent;
 const FINAL = ['/play?grille=c-1', '/play?date=2026-12-26', '/play?date=2026-12-05', '/play?date=2026-12-04'];
+const GAMES = ['/lobby/a', '/lobby/b', '/lobby/c'];
+const KEPT = { player: 'u-1', subscriber: true, dailies: DAYS.slice(0, 7), customs: [] } as const;
+const shape = () => ({ titles: [...document.querySelectorAll('h1, h2')].map((title) => title.textContent), resume: document.querySelector('[data-resume]')?.getAttribute('data-resume') });
+const MESSAGE = 'Impossible de charger tes parties.';
 
 async function settle(home: ReturnType<typeof open>) {
   await home.whoami.answer(player);
@@ -104,13 +109,16 @@ describe('the home while its sources answer one after the other', () => {
     const home = open(memory());
     for (const next of [() => home.newest.answer(null), () => home.oldest.answer(null), () => home.whoami.answer(player), () => home.customs.answer([custom])]) {
       await next();
-      await screen.findByRole('heading', { name: 'À finir' });
+      await screen.findByRole('heading', { name: 'Reprends' });
       expect(cards()).toEqual([]);
       expect(seeAll() ?? 'Voir les').toBe('Voir les');
     }
     await home.catchUp();
+    expect(cards()).toEqual([]);
+    expect(seeAll()).toBe('Voir les');
+    await home.games.answer([]);
+    expect(cards().slice(0, 4)).toEqual(FINAL);
     expect(seeAll()).toBe('Voir les 4');
-    expect(cards()).toEqual(FINAL);
   });
 
   it('has its final shape from the first frame of the next visit', async () => {
@@ -122,21 +130,23 @@ describe('the home while its sources answer one after the other', () => {
 
     const home = open(kept);
     await screen.findByRole('heading', { name: 'Cette semaine' });
-    const shape = () => ({ cards: cards(), games: section('Tes parties') !== null });
-    expect(shape()).toEqual({ cards: FINAL, games: true });
-    expect(within(section('Tes parties')!).queryAllByRole('listitem')).toHaveLength(0);
-    expect(seeAll()).toBe('Voir les');
+    const before = shape();
+    expect([before.resume, document.querySelectorAll('[data-resume] ul ~ a').length]).toEqual(['tall', 1]);
+    // Both sources share the order: nothing shows before the games have answered.
     for (const next of [() => home.newest.answer(null), () => home.whoami.answer(player), () => home.oldest.answer(null), () => home.customs.answer([custom]), () => home.fetchDaily.answer(today), () => home.catchUp()]) {
       await next();
-      expect(shape()).toEqual({ cards: FINAL, games: true });
+      expect(shape()).toEqual(before);
+      expect(cards()).toEqual([]);
+      expect(seeAll()).toBe('Voir les');
     }
-    expect(seeAll()).toBe('Voir les 4');
     await home.games.answer([game('a'), game('b'), game('c')]);
-    expect(within(section('Tes parties')!).getAllByRole('listitem')).toHaveLength(2);
+    expect(shape()).toEqual(before);
+    expect(new Set(cards())).toEqual(new Set([...FINAL, ...GAMES]));
+    expect(seeAll()).toBe('Voir les 7');
   });
 
   it('drops a kept custom grid the account no longer has, and never shows it to somebody else', async () => {
-    const kept = memory({ player: 'u-1', subscriber: true, dailies: DAYS.slice(0, 7), customs: [custom] });
+    const kept = memory({ player: 'u-1', subscriber: true, dailies: DAYS.slice(0, 7), customs: [custom], games: { count: 0 } });
     const home = open(kept);
     await waitFor(() => expect(cards()[0]).toBe('/play?grille=c-1'));
     await home.whoami.answer({ ...player, userId: 'u-2' });
@@ -156,44 +166,42 @@ describe('the home while its sources answer one after the other', () => {
     act(() => void vi.advanceTimersByTime(8_000));
     expect(seeAll()).toBe('Voir tout');
     await home.whoami.answer(player);
+    await home.games.answer([]);
     await home.customs.fail();
     await home.catchUp();
     expect(seeAll()).toBe('Voir les 3');
   });
 
-  it('gives games no more room than was kept, and remembers how many to expect', async () => {
-    const kept = memory({ player: 'u-1', subscriber: true, dailies: DAYS.slice(0, 7), customs: [], games: { count: 1 } });
+  it('remembers how many games to wait for next time, those that are finished apart', async () => {
+    const kept = memory({ ...KEPT, games: { count: 1 } });
     const home = open(kept);
     await home.whoami.answer(player);
-    const over = { ...game('b'), state: 'COMPLETED' } as LobbySummary;
-    await home.games.answer([game('a'), over]);
-    expect(within(section('Tes parties')!).getAllByRole('listitem')).toHaveLength(1);
-    expect(within(section('Tes parties')!).getByRole('link', { name: 'Voir les 2' })).toBeInTheDocument();
-    expect(kept.kept?.games).toEqual({ count: 1 });
+    await home.games.answer([game('a'), game('b'), { ...game('c'), state: 'COMPLETED' } as LobbySummary]);
+    expect(kept.kept?.games).toEqual({ count: 2 });
+    expect(cards()).not.toContain('/lobby/c');
   });
 
-  it('puts games nobody expected under the rest', async () => {
-    const home = open(memory());
-    await settle(home);
-    const titles = [...document.querySelectorAll('h2')].map((title) => title.textContent);
-    expect(titles.at(-1)).toBe('Tes parties');
-  });
-
-  it('says that the games are out of reach where they were expected', async () => {
-    const home = open(memory({ player: 'u-1', subscriber: true, dailies: DAYS.slice(0, 7), customs: [], games: { count: 2 } }));
+  it('shows the grids after three seconds and says, in the place held for them, that the games are out of reach', async () => {
+    const home = open(memory({ ...KEPT, dailies: DAYS, games: { count: 2 } }));
     await home.whoami.answer(player);
+    await act(() => vi.advanceTimersByTimeAsync(2_500));
+    expect(cards()).toEqual([]);
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(cards().slice(0, 3)).toEqual(FINAL.slice(1));
+    expect(within(section('Reprends')!).getByRole('status')).toHaveTextContent('Chargement des parties');
     await home.games.fail();
-    expect(screen.getByText('Impossible de charger tes parties.')).toBeInTheDocument();
+    const places = within(section('Reprends')!).getAllByRole('listitem');
+    expect(places[1]).toHaveTextContent(MESSAGE);
     act(() => screen.getByRole('button', { name: 'Réessayer' }).click());
     expect(home.listMyLobbiesForUser).toHaveBeenCalledTimes(2);
   });
 
   it.each([[null, true, true], [502, true, false], [503, true, false], [504, true, false], [500, false, false], [401, false, false]])('after a failure with status %s, asks again quietly: %s (« Réessayer » focused: %s)', async (status, again, focused) => {
-    const home = open(memory({ player: 'u-1', subscriber: true, dailies: DAYS.slice(0, 7), customs: [], games: { count: 2 } }));
+    const home = open(memory({ ...KEPT, games: { count: 1 } }));
     const away = () => Promise.reject(new LobbyClientError({ kind: 'upstream-unavailable', status, problem: null, message: 'away' }));
     home.listMyLobbiesForUser.mockImplementation(away);
     await home.whoami.answer(player);
-    const message = () => screen.queryByText('Impossible de charger tes parties.');
+    const message = () => screen.queryByText(MESSAGE);
     expect(message() !== null).toBe(!again);
     await act(() => vi.advanceTimersByTimeAsync(40_000));
     expect(message() !== null).toBe(!again);
@@ -210,35 +218,35 @@ describe('the home while its sources answer one after the other', () => {
     home.listMyLobbiesForUser.mockResolvedValue([game('a')]);
     await act(() => vi.advanceTimersByTimeAsync(46_000));
     expect(message()).toBeNull();
-    expect(within(section('Tes parties')!).getAllByRole('listitem')).toHaveLength(1);
-    expect(document.activeElement).toBe(focused ? screen.getByRole('heading', { name: 'Tes parties' }) : document.body);
+    expect(cards()).toContain('/lobby/a');
+    expect(document.activeElement).toBe(focused ? screen.getByRole('heading', { name: 'Reprends' }) : document.body);
   });
 
-  it('sends the focus to the title of the page when there is no game after all', async () => {
-    const home = open(memory({ player: 'u-1', subscriber: true, dailies: DAYS.slice(0, 7), customs: [], games: { count: 1 } }));
+  it('sends the focus to the title of the list when there is no game after all', async () => {
+    const home = open(memory({ ...KEPT, games: { count: 1 } }));
     await home.whoami.answer(player);
     await act(() => vi.advanceTimersByTimeAsync(46_000));
     screen.getByRole('button', { name: 'Réessayer' }).focus();
     await home.games.answer([]);
-    expect(section('Tes parties')).toBeNull();
-    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+    expect(screen.queryByText(MESSAGE)).toBeNull();
+    expect(section('Reprends') ?? section('À rattraper')).toContainElement(document.activeElement as HTMLElement);
   });
 
   it('gives the placeholder another chance when the player asks again', async () => {
-    const home = open(memory({ player: 'u-1', subscriber: true, dailies: DAYS.slice(0, 7), customs: [], games: { count: 1 } }));
+    const home = open(memory({ ...KEPT, games: { count: 1 } }));
     await home.whoami.answer(player);
     await act(() => vi.advanceTimersByTimeAsync(46_000));
     act(() => screen.getByRole('button', { name: 'Réessayer' }).click());
-    expect(screen.queryByText('Impossible de charger tes parties.')).toBeNull();
-    expect(within(section('Tes parties')!).getByRole('status')).toHaveTextContent('Chargement des parties');
+    expect(screen.queryByText(MESSAGE)).toBeNull();
+    expect(within(section('Reprends')!).getByRole('status')).toHaveTextContent('Chargement des parties');
   });
 
   it('keeps the player’s home when the server cannot be reached', async () => {
-    const home = open(memory({ player: 'u-1', subscriber: true, dailies: DAYS, customs: [custom], today: { iso: '2026-12-27', id: 'd-27', total: 4 } }));
+    const home = open(memory({ player: 'u-1', subscriber: true, dailies: DAYS, customs: [custom], games: { count: 0 }, today: { iso: '2026-12-27', id: 'd-27', total: 4 } }));
     await home.newest.fail();
     await home.whoami.fail();
     await home.fetchDaily.fail();
-    expect(cards()).toEqual(FINAL);
+    expect(cards().slice(0, 4)).toEqual(FINAL);
     expect(screen.getByRole('link', { name: 'Jouer la grille du jour' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ton espace, Mésange' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Garde tes grilles/ })).toBeNull();
@@ -248,28 +256,34 @@ describe('the home while its sources answer one after the other', () => {
     const kept = memory();
     rememberSharedGame(kept);
     const home = open(kept, null, []);
-    const shape = () => [...document.querySelectorAll('h1, h2')].map((title) => title.textContent);
-    await screen.findByRole('heading', { name: 'Tes parties' });
+    await screen.findByRole('heading', { name: 'Reprends' });
     expect(screen.queryByRole('link', { name: 'Comment on joue' })).toBeNull();
     const first = shape();
     await home.whoami.answer(null);
     expect(shape()).toEqual(first);
     await home.games.answer([game('a')]);
+    await home.newest.answer(null);
+    await home.oldest.answer(null);
+    await home.catchUp();
     expect(shape()).toEqual(first);
-    expect(within(section('Tes parties')!).getAllByRole('listitem')).toHaveLength(1);
+    expect(cards()[0]).toBe('/lobby/a');
     expect(screen.getByRole('button', { name: /Garde tes grilles/ })).toBeInTheDocument();
   });
 
   it('keeps the player’s home for a guest whose games are all gone', async () => {
     const kept = memory();
     rememberSharedGame(kept);
-    for (const visit of ['first', 'next']) {
+    for (let visit = 0; visit < 2; visit += 1) {
       const home = open(kept, null, []);
       await screen.findByRole('heading', { name: 'Cette semaine' });
-      expect(section('Tes parties') !== null).toBe(visit === 'first');
+      const before = shape().resume;
       await home.whoami.answer(null);
       await home.games.answer([]);
-      expect(section('Tes parties')).toBeNull();
+      await home.newest.answer(null);
+      await home.oldest.answer(null);
+      await home.catchUp();
+      expect(shape().resume).toBe(before);
+      expect(section('À rattraper')).not.toBeNull();
       expect(section('Cette semaine')).not.toBeNull();
       home.unmount();
     }

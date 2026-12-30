@@ -144,28 +144,20 @@ const summary = (id: string, name: string, hour: number): LobbySummary => ({
 
 // The first render of the file pays for loading every screen, well over a second on a busy machine.
 describe('games on the home', () => {
-  it('shows the two latest games and leads to the others', async () => {
-    const { container } = renderHome({ multiplayer: true, whoami: AUTHED_USER, lobbyClient: { listMyLobbiesForUser: vi.fn().mockResolvedValue([summary('aaaaaaaa', 'Ana', 10), summary('bbbbbbbb', 'Tom', 12), summary('cccccccc', 'Léa', 11)]) } });
-    expect(await screen.findByRole('link', { name: /^Avec Tom/ }, { timeout: 4000 })).toHaveAttribute('href', '/lobby/bbbbbbbb');
-    expect(screen.getByRole('link', { name: /^Avec Léa/ })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /^Avec Ana/ })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Voir les 3' })).toHaveAttribute('href', '/grilles/en-cours');
+  it('shows the latest games first, without those that are finished, and leads to all of them', async () => {
+    const finished = { ...summary('dddddddd', 'Zoé', 13), state: 'COMPLETED' as const };
+    const { container } = renderHome({ multiplayer: true, whoami: AUTHED_USER, lobbyClient: { listMyLobbiesForUser: vi.fn().mockResolvedValue([summary('aaaaaaaa', 'Ana', 10), finished, summary('bbbbbbbb', 'Tom', 12), summary('cccccccc', 'Léa', 11)]) } });
+    await screen.findByRole('link', { name: /^Avec Tom/ }, { timeout: 4000 });
+    expect([...container.querySelectorAll('a[href^="/lobby/"]')].map((link) => link.getAttribute('href'))).toEqual(['/lobby/bbbbbbbb', '/lobby/cccccccc', '/lobby/aaaaaaaa']);
+    expect(await screen.findByRole('link', { name: 'Voir les 3' })).toHaveAttribute('href', '/grilles/en-cours');
     await expectAxeClean(container);
   });
 
-  it('puts a finished game after those under way, and lets the player leave either', async () => {
-    vi.setSystemTime(new Date('2026-06-28T12:00:00Z'));
-    const finished = { ...summary('bbbbbbbb', 'Tom', 12), state: 'COMPLETED' as const, lastActivityAt: '2026-06-27T12:00:00Z' };
-    renderHome({ multiplayer: true, whoami: AUTHED_USER, lobbyClient: { listMyLobbiesForUser: vi.fn().mockResolvedValue([finished, summary('aaaaaaaa', 'Ana', 10)]) } });
-    const under = await screen.findByRole('link', { name: /^Avec Ana/ }, { timeout: 4000 });
-    expect(under.compareDocumentPosition(screen.getByRole('link', { name: /^Avec Tom finie/ }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(screen.getAllByRole('button', { name: /inviter ou quitter$/ })).toHaveLength(2);
-  });
-
-  it('shows no games section to a player who has none', async () => {
+  it('keeps an empty list off the home of a player who has none', async () => {
     renderHome({ multiplayer: true, whoami: AUTHED_USER });
     await screen.findByRole('link', { name: 'Calendrier' });
-    expect(screen.queryByRole('heading', { name: 'Tes parties' })).toBeNull();
+    await waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeNull());
+    expect(document.querySelector('a[href^="/lobby/"]')).toBeNull();
   });
 });
 

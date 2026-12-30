@@ -1,16 +1,16 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { CaretRight, UserCircle } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
-import { breathes } from '@/design-system';
+import { gamesExpected } from '@/application/session/HomeMemory';
+import { sortGames } from '@/ui/grids/gamesModel';
+import { useGames, type Games, type GamesDeps } from '@/ui/grids/useGames';
 import { t } from '@/ui/i18n';
-import { useWaited } from '@/ui/lib/useWaited';
-import { appears } from '@/ui/page/pageStyles';
+import { LINES, ResumeSection } from '@/ui/resume/ResumeSection';
+import { useResume } from '@/ui/resume/useResume';
 import { WeekStrip } from './WeekStrip';
 import type { StartedGrid } from './homeModel';
 import { focusable, fourColumns, raised, sectionHead, sectionLink, sectionTitle, sectionWords, veil } from './homeStyles';
-import { SeeAllLink } from './SeeAllLink';
-import { StartedGridCard } from './StartedGridCard';
 import type { HomeModel } from './useHomeModel';
 
 const visitorMain = css({ display: 'flex', flexDirection: 'column', gap: '20px', minWidth: 0, '& > *': { lg: { gridColumn: 'span 2' } } });
@@ -25,29 +25,18 @@ export const homeRows = css({ lg: { '&:has(> [data-week])': {
   '& > [data-resume] ~ [data-week], & > [data-resume] ~ [data-account], & > [data-resume=tall] ~ [data-modes]': { gridColumn: '2', gridRow: 'auto' },
   '& > [data-resume=beside] ~ [data-modes]': { gridColumn: '1 / -1', gridRow: 'auto' },
 } } });
-const rows = css({ display: 'flex', flexDirection: 'column', gap: '20px', minWidth: 0 });
-// Half of the row when the games, or the account of a guest without any list, come right after it.
-const week = css({ minWidth: 0, display: 'flex', flexDirection: 'column', lg: { gridColumn: '1 / -1', '&:has(+ [data-beside])': { gridColumn: 'span 2' } } });
+const resumeRow = css({ minWidth: 0, display: 'grid' });
+// Nothing was expected there: under all the rest but the small links of the foot.
+const below = css({ minWidth: 0, order: 1 });
+const week = css({ minWidth: 0, display: 'flex', flexDirection: 'column' });
 const weekCard = css({ marginInline: '-1px', lg: { flex: 1, display: 'grid', alignItems: 'center', marginInline: 0, bg: 'ws.surface', borderRadius: '22px', padding: '18px 20px 20px', boxShadow: 'wsCard' } });
-// As wide as its cards, so that a guest's account comes right after the last one.
-const list = css({ minWidth: 0, display: 'flex', flexDirection: 'column', lg: { gridColumn: 'span var(--columns)' } });
-const account = css({ display: 'flex', lg: { paddingTop: '44px' } });
-const half = css({ lg: { gridColumn: 'span 2' } });
-const lastColumn = css({ lg: { gridColumn: '4' } });
-// As tall as the cards, even without them; the window it opens says the rest.
-const afterCards = css({ lg: { '& [data-detail]': { display: 'none' }, '& > button': { minHeight: '99px', gap: '12px', paddingInline: '16px' } } });
-const cards = css({ listStyle: 'none', margin: 0, padding: 0, lg: { flex: 1, display: 'grid', gridTemplateColumns: 'repeat(var(--columns), minmax(0, 1fr))', gap: '16px' } });
-// A phone shows the latest grid only; the link above leads to the others.
-const cardItem = css({ '&:not(:first-child)': { display: 'none' }, lg: { display: 'grid', '&:not(:first-child)': { display: 'grid' } } });
-const placeholder = css({ height: '77px', borderRadius: '18px', bg: 'ws.surface', opacity: 0.5, '--breath': '0.3', lg: { height: '99px' } });
+const accountRow = css({ display: 'flex' });
 const accountCard = css({ display: 'flex', alignItems: 'center', gap: '14px', width: '100%', padding: '18px 20px', border: 0, borderRadius: '22px', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', textAlign: 'left', cursor: 'pointer', boxShadow: 'wsCard' });
 const accountTile = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '46px', height: '46px', flex: 'none', borderRadius: '15px', bg: 'ws.actionSoft', color: 'ws.onAvatar', _dark: { bg: 'ws.avatar' } });
 const accountTitle = css({ display: 'block', fontSize: '16px', fontWeight: 'black', lineHeight: '22px' });
 const accountText = css({ display: 'block', fontSize: '13px', fontWeight: 'bold', lineHeight: '22px', color: 'ws.textMuted' });
 const howTo = css({ display: 'flex', justifyContent: 'center' });
 const howToLink = css({ lg: { _hover: { textDecoration: 'none' }, flex: 1, justifyContent: 'space-between', padding: '18px 20px', borderRadius: '22px', bg: 'ws.surface', fontSize: '16px', boxShadow: 'wsCard' } });
-const phoneOnly = css({ lg: { display: 'none' } });
-const COLUMNS = 4;
 
 function Caret() {
   return <CaretRight size={16} weight="bold" aria-hidden="true" />;
@@ -55,65 +44,64 @@ function Caret() {
 
 const toPlay = ({ date, title }: HomeModel['catchUp'][number]): StartedGrid => ({ kind: 'daily', date, title, pct: 0 });
 
-/** Unfinished grids, completed with missed ones; the one the main button opens is not repeated, but counts in the full list. */
-function gridList({ started, catchUp, action, today }: HomeModel, places: number) {
-  const unfinished = action.kind === 'finish-other' ? started.slice(1) : started;
-  if (unfinished.length === 0) {
-    const offered = today.status === 'solved' && started.length === 0 ? 1 : 0;
-    return { title: t('home.list.catchUp'), grids: catchUp.slice(offered, offered + places).map(toPlay), total: 0, more: 0 };
-  }
-  const grids = [...unfinished, ...catchUp.map(toPlay)].slice(0, places);
-  const title = grids.length > unfinished.length ? t('home.list.toPlay') : t('home.list.started');
-  return { title, grids, total: started.length + (today.status === 'started' ? 1 : 0), more: unfinished.length };
-}
-
 export interface PlayerSectionsProps {
   readonly model: HomeModel;
-  /** The player's multiplayer games; draws nothing when they have none. */
-  readonly games?: ReactNode;
+  /** Absent when multiplayer is off. */
+  readonly multiplayer?: GamesDeps;
   /** Set for a guest, whose grids live on this device only. */
   readonly onSignIn?: () => void;
 }
 
-export function PlayerSections({ model, games, onSignIn }: PlayerSectionsProps) {
-  // A guest's account takes the last place, after the grids it would keep.
-  const places = onSignIn ? COLUMNS - 1 : COLUMNS;
-  const { title, grids, total, more } = gridList(model, places);
-  const waiting = model.listsLoading;
-  const waited = useWaited(waiting);
-  const listed = waiting || grids.length > 0;
-  // Once a placeholder was seen, what surrounds it keeps its place even if fewer grids came, or none.
-  const held = waiting || waited;
-  const columns = onSignIn && !held ? grids.length : places;
+/** What `homeRows` places, on a computer, around the ways to play. */
+export function PlayerSections({ multiplayer, ...rest }: PlayerSectionsProps) {
+  return multiplayer ? <WithGames {...rest} multiplayer={multiplayer} /> : <Sections {...rest} expectedGames={0} />;
+}
+
+function WithGames({ multiplayer, ...rest }: PlayerSectionsProps & { readonly multiplayer: GamesDeps }) {
+  const { homeMemory } = multiplayer;
+  const games = useGames(multiplayer);
+  const [expectedGames] = useState(() => (games.loading ? gamesExpected(homeMemory) : games.list.length));
+  const answered = !games.loading && !games.failed;
+  useEffect(() => {
+    if (answered) homeMemory?.remember({ games: { count: sortGames(games.list, new Date()).current.length } });
+  }, [answered, games.list, homeMemory]);
+  return <Sections {...rest} games={games} expectedGames={expectedGames} />;
+}
+
+type Shape = 'none' | 'beside' | 'tall';
+const BESIDE = 3;
+const shapeOf = (lines: number): Shape => (lines === 0 ? 'none' : lines > BESIDE ? 'tall' : 'beside');
+
+function Sections({ model, games, expectedGames: known, onSignIn }: Omit<PlayerSectionsProps, 'multiplayer'> & { readonly games?: Games; readonly expectedGames: number | undefined }) {
+  const expectedGames = known ?? 1;
+  const { started, catchUp, action, today, listsLoading } = model;
+  // The grid the main button opens is not repeated, but counts on the page of all of them.
+  const listed = action.kind === 'finish-other' ? started.slice(1) : started;
+  const offered = today.status === 'solved' && started.length === 0 ? 1 : 0;
+  const missed = catchUp.slice(offered, offered + LINES).map(toPlay);
+  const resume = useResume({ started: listed, startedLoading: listsLoading, missed, fillTo: LINES, games, awaitGames: expectedGames > 0 });
+  const begun = listed.length + expectedGames;
+  const lines = resume.waiting ? (listsLoading ? LINES : Math.min(begun > LINES ? LINES + 1 : LINES, begun + missed.length)) : resume.entries.length + (resume.place === null ? 0 : 1);
+  // Taken from the first frame and held: nothing the player is about to press may move.
+  const [shape] = useState(() => shapeOf(lines));
+  const gamesMissing = games !== undefined && (games.loading || games.failed);
+  const count = started.length + (today.status === 'started' ? 1 : 0) + (gamesMissing ? expectedGames : games ? sortGames(games.list, new Date()).current.length : 0);
+  const countState = model.count === 'late' || games?.failed ? 'late' : model.count === 'waiting' || games?.loading ? 'waiting' : 'known';
+  const list = <ResumeSection resume={resume} count={count} countState={countState} expected={lines} guessed={resume.waiting && (listsLoading || known === undefined)} lines={shape === 'beside' ? BESIDE : LINES} games={games} />;
   return (
-    <div className={cx(rows, fourColumns)}>
-      <section className={week} aria-busy={model.listsLoading || undefined}>
+    <>
+      {shape === 'none' ? null : <div className={resumeRow} data-resume={shape}>{list}</div>}
+      <section className={week} aria-busy={listsLoading || undefined} data-week="">
         <div className={sectionHead}>
           <h2 className={sectionTitle}>{t('home.week.title')}</h2>
           <Link to="/grilles" className={sectionLink}>{t('home.week.calendar')}<Caret /></Link>
         </div>
         <div className={weekCard}><WeekStrip days={model.week} /></div>
       </section>
-      {games}
-      {listed ? (
-        <section className={list} style={{ '--columns': columns } as CSSProperties} aria-busy={waiting || undefined}>
-          <div className={sectionHead}>
-            <h2 className={sectionTitle}>{waiting ? t('home.list.started') : title}</h2>
-            {more > 1 ? <SeeAllLink to="/grilles/en-cours" count={total} state={model.count} className={cx(more <= places && phoneOnly)} /> : null}
-          </div>
-          {waiting ? (
-            <div className={cx(placeholder, breathes)} />
-          ) : (
-            <ul className={cx(cards, waited && appears)}>
-              {grids.map((grid) => (
-                <li key={grid.kind === 'daily' ? grid.date : grid.puzzleId} className={cardItem}><StartedGridCard grid={grid} /></li>
-              ))}
-            </ul>
-          )}
-        </section>
-      ) : null}
-      {onSignIn ? <div className={cx(account, listed || held ? afterCards : half, held && lastColumn)} data-beside={listed || held ? undefined : ''}><AccountCard onSignIn={onSignIn} /></div> : null}
-    </div>
+      {onSignIn ? <div className={accountRow} data-account=""><AccountCard onSignIn={onSignIn} /></div> : null}
+      {shape === 'none' && lines > 0 && !resume.waiting ? <div className={below}>{list}</div> : null}
+      {games?.dialogs}
+    </>
   );
 }
 

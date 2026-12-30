@@ -83,48 +83,51 @@ describe('skyText', () => {
 describe('PlayerSections', () => {
   const list = async (over: Partial<HomeModel>) => {
     const main = await show(<PlayerSections model={model(over)} />);
-    const heading = within(main).queryAllByRole('heading', { level: 2 })[1]?.textContent ?? null;
-    const links = within(main).getAllByRole('link').map((link) => link.getAttribute('href'));
-    return { heading, dates: links.flatMap((href) => /date=2026-12-(\d+)/.exec(href ?? '')?.[1] ?? []) };
+    const title = within(main).queryAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
+    return { title, dates: [...main.querySelectorAll('li a')].flatMap((link) => /date=2026-12-(\d+)/.exec(link.getAttribute('href') ?? '')?.[1] ?? []) };
   };
-  const started = [26, 25, 24, 23, 22].map(daily);
+  const started = [26, 25, 24, 23, 22, 21].map(daily);
   const catchUp = [26, 25, 24, 23, 22].map(missed);
   const solved = { status: 'solved', seconds: null } as const;
+  const shape = () => document.querySelector('[data-resume]')?.getAttribute('data-resume') ?? 'none';
 
-  it('lists the four latest grids to finish and leads to the others', async () => {
-    expect(await list({ started })).toEqual({ heading: 'À finir', dates: ['26', '25', '24', '23'] });
-    expect(screen.getByRole('link', { name: 'Voir les 5' })).toHaveAttribute('href', '/grilles/en-cours');
+  it('lists the grids to finish and leads to all of them', async () => {
+    expect(await list({ started })).toEqual({ title: ['Reprends', 'Cette semaine'], dates: ['26', '25', '24', '23', '22', '21'] });
+    // Beside the title of the row on a phone, under the notebook on a computer.
+    for (const link of screen.getAllByRole('link', { name: 'Voir les 6' })) expect(link).toHaveAttribute('href', '/grilles/en-cours');
   });
 
   it('counts the grid of the day among those of the full list once started', async () => {
     await list({ started, today: { status: 'started', pct: 40, seconds: null } });
-    expect(screen.getByRole('link', { name: 'Voir les 6' })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Voir les 7' })).not.toHaveLength(0);
   });
 
   it('does not repeat the grid the main button opens', async () => {
-    expect((await list({ started, today: solved, action: { kind: 'finish-other', grid: started[0] } })).dates).toEqual(['25', '24', '23', '22']);
+    expect((await list({ started, today: solved, action: { kind: 'finish-other', grid: started[0] } })).dates).toEqual(['25', '24', '23', '22', '21']);
   });
 
   it('leads nowhere else when the only grid is shown', async () => {
     await list({ started: started.slice(0, 1) });
-    expect(screen.queryByRole('link', { name: /Voir les/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Voir/ })).toBeNull();
+    expect(shape()).toBe('beside');
   });
 
   it('offers missed days when nothing is started', async () => {
-    expect(await list({ catchUp })).toEqual({ heading: 'À rattraper', dates: ['26', '25', '24', '23'] });
+    expect(await list({ catchUp })).toEqual({ title: ['À rattraper', 'Cette semaine'], dates: ['26', '25', '24', '23', '22'] });
+    expect(shape()).toBe('tall');
   });
 
-  it('completes a few started grids with missed days', async () => {
-    expect(await list({ started: started.slice(0, 2), catchUp: catchUp.slice(2) })).toEqual({ heading: 'À jouer', dates: ['26', '25', '24', '23'] });
+  it('fills the places left with missed days, after what was started', async () => {
+    expect(await list({ started: started.slice(0, 2), catchUp: catchUp.slice(2) })).toEqual({ title: ['Reprends', 'Cette semaine'], dates: ['26', '25', '24', '23', '22'] });
     expect(screen.getByRole('link', { name: 'Voir les 2' })).toHaveAttribute('href', '/grilles/en-cours');
   });
 
-  it('offers a guest an account right after three of their grids', async () => {
+  it('offers a guest an account right after the week', async () => {
     const onSignIn = vi.fn();
-    const main = await show(<PlayerSections model={model({ started })} onSignIn={onSignIn} />);
-    expect(within(main).getAllByRole('listitem')).toHaveLength(3);
-    expect(within(main).getAllByRole('listitem').at(-1)!.compareDocumentPosition(screen.getByRole('button', { name: /^Garde tes grilles/ }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    fireEvent.click(screen.getByRole('button', { name: /^Garde tes grilles/ }));
+    await show(<PlayerSections model={model({ started })} onSignIn={onSignIn} />);
+    const account = screen.getByRole('button', { name: /^Garde tes grilles/ });
+    expect(screen.getByRole('heading', { name: 'Cette semaine' }).compareDocumentPosition(account)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    fireEvent.click(account);
     expect(onSignIn).toHaveBeenCalledOnce();
   });
 
@@ -132,7 +135,8 @@ describe('PlayerSections', () => {
     expect((await list({ catchUp, today: solved, action: { kind: 'none' } })).dates).toEqual(['25', '24', '23', '22']);
   });
 
-  it('shows no list when there is nothing to finish or catch up on', async () => {
-    expect((await list({})).heading).toBeNull();
+  it('draws no empty list when there is nothing to finish or catch up on', async () => {
+    expect((await list({})).title).toEqual(['Cette semaine']);
+    expect(shape()).toBe('none');
   });
 });

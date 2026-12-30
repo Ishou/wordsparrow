@@ -4,7 +4,7 @@ import { css, cx } from 'styled-system/css';
 import type { CustomPuzzles, PuzzleRepository } from '@/application';
 import { LobbyClientError, type LobbyClient } from '@/application/game';
 import type { ProgressSyncService } from '@/application/progress';
-import { gamesExpected as expectedGames, type HomeMemory } from '@/application/session/HomeMemory';
+import type { HomeMemory } from '@/application/session/HomeMemory';
 import type { SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
 import type { Pseudonym, SessionId } from '@/domain/game';
 import { useOptionalAuth } from '@/ui/components/auth';
@@ -19,8 +19,7 @@ import { useScrolled } from '@/ui/page/floating';
 import { HomeBackdrop } from './HomeBackdrop';
 import { HomeBar } from './HomeBar';
 import { HomeFooterLinks } from './HomeFooterLinks';
-import { HomeGames } from './HomeGames';
-import { PlayerSections, VisitorSections } from './HomeSections';
+import { homeRows, PlayerSections, VisitorSections } from './HomeSections';
 import { useArrivalEnd, useBloom } from './homeMoments';
 import { HomeSky } from './HomeSky';
 import { skyText } from './homeSkyText';
@@ -34,7 +33,7 @@ type HomeSession = { readonly sessionId: SessionId; readonly pseudonym: Pseudony
 
 const shell = css({ position: 'relative', height: '100%', minHeight: 0, overflow: 'hidden', bg: 'ws.pageBottom', fontFamily: 'wsUi' });
 // The page's only scroller: the document itself never scrolls.
-const scroller = css({ position: 'relative', height: '100%', overflowY: 'auto', scrollPaddingTop: '72px', scrollPaddingBottom: '12px', display: 'flex', flexDirection: 'column', paddingBottom: 'env(safe-area-inset-bottom)', outline: 'none' });
+const scroller = css({ position: 'relative', height: '100%', overflowY: 'auto', scrollPaddingTop: '72px', scrollPaddingBottom: '12px', display: 'flex', flexDirection: 'column', containerType: 'inline-size', paddingBottom: 'env(safe-area-inset-bottom)', outline: 'none' });
 // A returning player's prerendered page is a newcomer's: index.html hides its words, never the sky, until the real ones are drawn.
 const heldBack = css({ '& > div, & > header > div, & > section > div:not([aria-hidden])': { '[data-returning] &': { visibility: 'hidden' } } });
 // Cards run 3 px past the titles on both sides: with the same edge, their rounded corners make them look set back.
@@ -100,9 +99,6 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
   };
 
   const isPlayer = model.isNewPlayer === false;
-  // Games nobody expected come in under the rest: higher up, they would push away what the player is about to press.
-  const [gamesExpected] = useState(() => (expectedGames(homeMemory) ?? 0) > 0);
-  const games = multiplayerOn && isPlayer ? <HomeGames key={failures} lobbyClient={lobbyClient} getSession={getSession} authClient={authClient} homeMemory={homeMemory} unexpected={!gamesExpected} /> : undefined;
   useLayoutEffect(() => {
     if (model.isNewPlayer !== null) delete document.documentElement.dataset.returning;
   }, [model.isNewPlayer]);
@@ -122,11 +118,12 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
         <HomeBar playerName={playerName} scrolled={scrolled} />
         <HomeSky week={isPlayer ? model.week.map((d) => d.status) : []} {...skyText(model, now)} />
         {model.today.status === 'loading' ? <p role="status" className={srOnly}>{t('home.daily.aria.loading')}</p> : null}
-        <div className={cx(column, below)}>
+        <div className={cx(column, below, homeRows)}>
           {isPlayer ? (
             <PlayerSections
               model={model}
-              games={gamesExpected ? games : undefined}
+              key={failures}
+              multiplayer={multiplayerOn ? { lobbyClient, getSession, authClient, homeMemory } : undefined}
               onSignIn={isGuest ? () => setSheet('account') : undefined}
             />
           ) : <VisitorSections onSignIn={() => setSheet('account')} />}
@@ -139,7 +136,6 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
               locked={customLocked}
             />
           </div>
-          {gamesExpected ? null : games}
           <div className={footer}><HomeFooterLinks /></div>
         </div>
       </main>
