@@ -129,10 +129,10 @@ function V2LobbyPage() {
   const forget = useForgottenGame();
   const readLobby = useCallback(() => lobbyClient.getLobby(lobbyId as LobbyId), [lobbyClient, lobbyId]);
   const onJoinDenied = useCallback(
-    (message: string) => {
+    (message: string, needsCode: boolean) => {
       showToast({ text: message, tone: 'error' });
       forget();
-      void navigate({ to: '/', replace: true });
+      void navigate({ to: needsCode ? '/join' : '/', replace: true });
     },
     [showToast, forget, navigate],
   );
