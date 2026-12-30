@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted (amended 2026-12-30: the lobby snapshot carries the code for a seated player)
+Accepted (amended 2026-12-30: the lobby snapshot carries the code for a seated player; the host
+removes a player, which amends ADR-0133 §5 for them)
 
 ## Context
 
@@ -209,3 +210,89 @@ leaves it out otherwise. Over REST, the answers to `createLobby`, `claimLobbyOwn
 
 A site already open accepts a lobby without a code. The links that the site makes are
 `/join/<code>`, and a seated player comes back without a code (ADR-0027): neither changes.
+
+## Amendment 2026-12-30 — the host removes a player
+
+### Problem
+
+Somebody may hold a seat that is not theirs: a stranger who came in through a link that
+got around, or a friend who came in twice, from a phone and a computer. Changing the code
+removes nobody, and starting another game loses the grid under way (issue #2284).
+
+### Decision
+
+**One removal frees one seat and changes the code, always.** No case is told apart:
+neither a stranger from a double entry, nor the waiting room from a game or a race.
+
+1. **Who.** The host, proved as for `rotateCode`, with the `removePlayer` frame, which
+   names a `playerId`. Their own seat is refused with `invalid-state`, so the host always
+   keeps one. When that player has no seat any more, the code changes all the same.
+2. **One write.** The seat goes and the new code comes under the same lock. Whoever held
+   the seat comes back only as anybody else does, with the new code. If a player passes it
+   on to them, they come in: nothing remembers a removal.
+3. **The removed player does not receive the new code**, since `lobbyState` carries it for
+   seated players (amendment above), and the game leaves their list.
+4. **A joined connection without a seat is closed.** Each server compares the
+   connections it holds with the stored seats each time it sends the lobby. It sends `seatGone`
+   to those left without one, then `wrong-code`, then closes, and drops what they still send.
+   The site comes back once, with the identity it has then and without a code, as a reload
+   does. If that is refused, it says that the player is no longer in this game, without a
+   reason, and offers the home or a code to type. A site that does not know `seatGone` ignores
+   it and stops at `wrong-code`, as it does for a seat lost. The stored seat alone decides, so
+   three other connections get the same answer:
+   - a tab left open by somebody who has left of their own accord;
+   - a tab opened as a guest, whose seat has become an account's from another tab, once a
+     second device of that account joins: the seat follows it. Coming back finds the account's
+     seat again;
+   - the other device of an account that signs out where it joined last: the seat stays with
+     the device signed out, as a guest's. The other one needs the code.
+5. **The others lose nothing.** Seat, colour and place in the grid stay. They receive
+   `playerLeft`, then `lobbyState` with the new code.
+6. **In a shared game**, letters and words stay, and the words keep the player who found
+   them, as when somebody leaves.
+7. **In a race**, the removed player leaves the standings with their grid, finished or
+   not. Ranks given do not move, and a race won stays won, as after an erasure
+   (ADR-0133 §4). For the countdown a removal is a departure (ADR-0133 §5).
+
+### Two servers during a deploy
+
+The seats and the code are in Postgres, so a removal holds on both servers at once
+(ADR-0134): a letter from somebody without a seat is refused, a return asks for the new
+code, and no frame shows it to them. The connection itself closes at the next `lobbyState` of
+the server that holds it. During its first minute the new server sends one at each arrival, and
+at the end of that minute it compares all its connections once. No message crosses between
+servers.
+
+### Nothing new is stored
+
+No list of removed players, no reason, no date: the retention schedule does not change.
+The count that issue #2284 asks for leaves from the host's browser, like every audience event
+(ADR-0131), and says nothing about who was removed.
+
+### Threat model
+
+| Threat | Answer |
+|---|---|
+| Somebody else than the host removes a player | the host is checked under the lobby's lock, with the proof of the other host-only frames |
+| The removed player learns the new code | the stored seat decides, for each connection and each frame |
+| They come back by reconnecting, from another tab, or after a restart | the seat is gone from the store, and a new one needs the new code |
+| A join with the old code crosses the removal | both take the lobby's lock: it comes first and is removed with the seat, or second and is refused |
+| The host removes players at will | accepted: the host already decides when the game starts and ends |
+
+### Accepted limits
+
+- Without a host present, nobody can remove a player.
+- Links already sent stop working for everybody. The site tells the host.
+- A friend who came in twice and loses one seat sees the new code from the other.
+- Two removals of the same player, from two tabs of the host, change the code twice: a link
+  copied in between no longer works.
+
+### Alternatives considered
+
+- **Remember who was removed and refuse them.** It would store something about a person, and
+  keep out a friend invited again.
+- **Remove without changing the code, for a double entry.** The host would have to choose
+  between two buttons and get it right.
+- **Tell the other server by NATS**, as for a deleted account (ADR-0134). The connection
+  would close at once instead of within the minute, for a player who can already neither write nor
+  read the code. Not worth a message between servers.
