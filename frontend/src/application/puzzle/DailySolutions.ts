@@ -1,9 +1,7 @@
-import type { RevealedWordCell } from './PuzzleSolver';
-
 export interface GridSolution {
   /** The grid these letters belong to: a daily can have been replaced since it was opened. */
   readonly puzzleId: string;
-  readonly cells: ReadonlyArray<RevealedWordCell>;
+  readonly cells: ReadonlyArray<{ readonly row: number; readonly column: number; readonly letter: string }>;
 }
 
 export interface DailySolutions {

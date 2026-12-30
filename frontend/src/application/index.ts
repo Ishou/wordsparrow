@@ -5,10 +5,6 @@ export type {
   DailySummariesPage,
   DailySummary,
   FilledCellInput,
-  HintDirection,
-  HintErrorKind,
-  HintResult,
-  RevealedWordCell,
   ListDailySummariesOptions,
   PuzzleRepository,
   PuzzleSolver,
@@ -17,7 +13,7 @@ export type {
   VerifyErrorKind,
   VerifyResult,
 } from './puzzle';
-export { HintRequestError, VerifyRequestError } from './puzzle';
+export { VerifyRequestError } from './puzzle';
 export { CustomPuzzleError } from './puzzle';
 export type { CustomPuzzleErrorKind, CustomPuzzles, CustomPuzzleSettings, CustomPuzzleSummary } from './puzzle';
 export type { GridSolution, DailySolutions } from './puzzle';

@@ -34,7 +34,6 @@ function mountInput(row: number, col: number, value: string) {
 function makeSolver(): PuzzleSolver {
   return {
     validate: vi.fn().mockRejectedValue(new Error('not used here')),
-    requestHint: vi.fn().mockRejectedValue(new Error('not used here')),
     verify: vi.fn(),
   };
 }
