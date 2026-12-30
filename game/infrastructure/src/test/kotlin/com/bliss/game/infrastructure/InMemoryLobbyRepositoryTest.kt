@@ -512,7 +512,7 @@ class InMemoryLobbyRepositoryTest {
             repo.save(lobby)
             repo.rebindAnonSeats(STUB_CONN, sessionA, userIdAlice, newDisplayName)
 
-            val touched = repo.anonymizeUserSeats(STUB_CONN, userIdAlice, replacementPseudonym)
+            val touched = repo.anonymizeUserSeats(STUB_CONN, userIdAlice, replacementPseudonym, baseInstant)
 
             assertThat(touched).containsExactlyInAnyOrder(lobby.id)
             val seat = repo.findById(lobby.id)!!.seatBySession(sessionA)!!
@@ -527,9 +527,9 @@ class InMemoryLobbyRepositoryTest {
             val lobby = lobbyAt(LobbyId.generate())
             repo.save(lobby)
             repo.rebindAnonSeats(STUB_CONN, sessionA, userIdAlice, newDisplayName)
-            repo.anonymizeUserSeats(STUB_CONN, userIdAlice, replacementPseudonym)
+            repo.anonymizeUserSeats(STUB_CONN, userIdAlice, replacementPseudonym, baseInstant)
 
-            val touchedAgain = repo.anonymizeUserSeats(STUB_CONN, userIdAlice, replacementPseudonym)
+            val touchedAgain = repo.anonymizeUserSeats(STUB_CONN, userIdAlice, replacementPseudonym, baseInstant)
 
             assertThat(touchedAgain).isEmpty()
         }

@@ -3,10 +3,12 @@ package com.bliss.game.domain
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
+import assertk.assertions.isTrue
 import com.bliss.game.domain.Fixtures.now
 import org.junit.jupiter.api.Test
 
 class RaceMovesTest {
+    private val later = now.plusSeconds(3600)
     private val phone = Fixtures.sessionB
     private val laptop = SessionId("0190e3b3-2d56-7e3f-8a4b-c1d2e3f4a5b6")
     private val account = Fixtures.userB
@@ -104,9 +106,22 @@ class RaceMovesTest {
         val second = guestSeat.grid(rank = 2)
 
         assertThat(
-            race(listOf(accountSeat), accountSeat.grid(1), second).accountDeleted(account, guestSeat.pseudonym),
+            race(listOf(accountSeat), accountSeat.grid(1), second).accountDeleted(account, guestSeat.pseudonym, later),
         ).isEqualTo(race(listOf(out), second))
-        assertThat(race(emptyList(), accountSeat.grid(1)).accountDeleted(account, guestSeat.pseudonym)).isEqualTo(race(emptyList()))
-        assertThat(race(listOf(guestSeat), second).accountDeleted(account, guestSeat.pseudonym)).isNull()
+        assertThat(race(emptyList(), accountSeat.grid(1)).accountDeleted(account, guestSeat.pseudonym, later)).isEqualTo(race(emptyList()))
+        assertThat(race(listOf(guestSeat), second).accountDeleted(account, guestSeat.pseudonym, later)).isNull()
+    }
+
+    @Test
+    fun `deleting the account leaves the races it owns to the others, and empties those without any`() {
+        fun Race.owned() = copy(lobby = lobby.copy(ownerUserId = account, ownerSessionId = laptop))
+        val released = race(listOf(out)).let { it.copy(lobby = it.lobby.copy(ownerSessionId = SessionId.ANON, lastActivityAt = later)) }
+
+        assertThat(race(listOf(accountSeat), accountSeat.grid(1)).owned().accountDeleted(account, guestSeat.pseudonym, later))
+            .isEqualTo(released)
+
+        val alone = race(listOf(accountSeat), accountSeat.grid(1)).owned()
+        val left = alone.copy(lobby = alone.lobby.copy(players = alone.lobby.players - friend.playerId))
+        assertThat(left.accountDeleted(account, guestSeat.pseudonym, later)!!.lobby.isDefunct()).isTrue()
     }
 }

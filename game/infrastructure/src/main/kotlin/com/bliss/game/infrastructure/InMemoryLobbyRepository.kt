@@ -215,12 +215,16 @@ class InMemoryLobbyRepository(
         anonPseudonym: Pseudonym,
     ): Set<LobbyId> = moveSeats({ it.signedOut(userId, anonPseudonym, secrets::knows) }) { it.signedOut(userId, anonPseudonym) }
 
-    // ADR-0049 user.deleted: the seat stays, under a replacement name and without the account.
+    // ADR-0049 user.deleted: the seat stays, under a replacement name and without the account, which owns nothing any more.
     override suspend fun anonymizeUserSeats(
         conn: Connection,
         userId: UserId,
         replacementPseudonym: Pseudonym,
-    ): Set<LobbyId> = moveSeats({ it.accountDeleted(userId, replacementPseudonym) }) { it.accountDeleted(userId, replacementPseudonym) }
+        now: Instant,
+    ): Set<LobbyId> =
+        moveSeats(
+            { it.accountDeleted(userId, replacementPseudonym, now) },
+        ) { it.accountDeleted(userId, replacementPseudonym, now) }
 
     // ADR-0049 user.renamed: refresh pseudonym only; no-op rows do not count as touched.
     override suspend fun refreshUserPseudonym(
@@ -279,6 +283,11 @@ class InMemoryLobbyRepository(
                     val next = if (current.mode == LobbyMode.RACE) race?.lobby else move(current)
                     if (next != null) store[id] = next
                     if (race != null) raceGrids[id] = race.grids
+                    if (next?.isDefunct() == true) {
+                        store.remove(id)
+                        locks.remove(id)
+                        raceGrids.remove(id)
+                    }
                     next != null
                 }
             }.toSet()

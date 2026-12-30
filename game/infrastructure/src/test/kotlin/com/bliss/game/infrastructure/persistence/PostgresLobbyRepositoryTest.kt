@@ -1378,7 +1378,7 @@ class PostgresLobbyRepositoryTest : SeatMovesContract() {
             repo.save(lobby)
 
             val replacement = Pseudonym("Joueur supprime")
-            val touched = withConn { conn -> repo.anonymizeUserSeats(conn, userId, replacement) }
+            val touched = withConn { conn -> repo.anonymizeUserSeats(conn, userId, replacement, baseInstant) }
 
             assertThat(touched).isEqualTo(setOf(lobby.id))
             val seat = repo.findById(lobby.id)!!.seatBySession(sessionA)!!
@@ -1398,8 +1398,8 @@ class PostgresLobbyRepositoryTest : SeatMovesContract() {
             repo.save(lobby)
 
             val replacement = Pseudonym("Joueur supprime")
-            val first = withConn { conn -> repo.anonymizeUserSeats(conn, userId, replacement) }
-            val second = withConn { conn -> repo.anonymizeUserSeats(conn, userId, replacement) }
+            val first = withConn { conn -> repo.anonymizeUserSeats(conn, userId, replacement, baseInstant) }
+            val second = withConn { conn -> repo.anonymizeUserSeats(conn, userId, replacement, baseInstant) }
 
             assertThat(first).isEqualTo(setOf(lobby.id))
             assertThat(second).isEmpty()
@@ -1417,11 +1417,54 @@ class PostgresLobbyRepositoryTest : SeatMovesContract() {
             repo.save(left.copy(game = found, code = LobbyCode.generate()))
             makeUnreadable(left.id)
 
-            val touched = withConn { conn -> repo.anonymizeUserSeats(conn, userId, Pseudonym("Parti")) }
+            val touched = withConn { conn -> repo.anonymizeUserSeats(conn, userId, Pseudonym("Parti"), baseInstant) }
 
             assertThat(touched).isEqualTo(setOf(seated.id, left.id))
             assertThat(repo.findById(seated.id)!!.seatBySession(sessionA)!!.userId).isNull()
             assertThat(column(left.id, "game_payload::text")!!.contains(userId.value)).isEqualTo(false)
+        }
+
+    @Test
+    fun `an owned game that no longer reads is released, or deleted if nobody else is there`() =
+        runTest {
+            val userId = UserId("33333333-3333-3333-3333-333333333333")
+            val shared = inProgressLobby(id = LobbyId.generate()).copy(ownerUserId = userId, ownerSessionId = sessionB)
+            val alone = inProgressLobby(id = LobbyId.generate(), ownerUserId = userId)
+            for (lobby in listOf(shared, alone)) {
+                repo.save(lobby)
+                makeUnreadable(lobby.id)
+            }
+
+            val touched = withConn { conn -> repo.anonymizeUserSeats(conn, userId, Pseudonym("Parti"), baseInstant) }
+
+            assertThat(touched).isEqualTo(setOf(shared.id, alone.id))
+            assertThat(column(shared.id, "coalesce(owner_user_id, owner_session_id)::text")).isEqualTo(SessionId.ANON.value)
+            assertThat(column(alone.id, "id")).isNull()
+        }
+
+    @Test
+    fun `a game that no longer reads does not keep the seat of a deleted account, race or not`() =
+        runTest {
+            val userId = UserId("33333333-3333-3333-3333-333333333333")
+            val bob = Player(sessionB, Pseudonym("Bob"), baseInstant.plusSeconds(1), seat = 1)
+            val alone = inProgressLobby(id = LobbyId.generate(), ownerUserId = userId)
+            val shared = alone.copy(players = alone.players + (bob.playerId to bob))
+            val race = shared.copy(id = LobbyId.generate(), code = LobbyCode.generate(), mode = LobbyMode.RACE)
+            for (lobby in listOf(shared, race)) {
+                repo.save(lobby)
+                makeUnreadable(lobby.id)
+            }
+
+            val touched = withConn { conn -> repo.anonymizeUserSeats(conn, userId, Pseudonym("Parti"), baseInstant) }
+
+            assertThat(touched).isEqualTo(setOf(shared.id, race.id))
+            val names =
+                "(SELECT string_agg(pseudonym || coalesce(user_id::text, ''), ',' ORDER BY seat) " +
+                    "FROM lobby_players WHERE lobby_id = lobbies.id)"
+            for (lobby in listOf(shared, race)) {
+                assertThat(column(lobby.id, names)).isEqualTo("Parti,Bob")
+                assertThat(column(lobby.id, "game_payload::text")!!.contains(userId.value)).isEqualTo(false)
+            }
         }
 
     private fun makeUnreadable(id: LobbyId) =

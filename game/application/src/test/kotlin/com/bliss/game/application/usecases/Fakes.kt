@@ -191,6 +191,7 @@ class InMemoryLobbyRepository :
         conn: Connection,
         userId: UserId,
         replacementPseudonym: Pseudonym,
+        now: Instant,
     ): Set<LobbyId> {
         val touched = mutableSetOf<LobbyId>()
         storeLock.withLock {

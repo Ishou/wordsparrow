@@ -1,5 +1,7 @@
 package com.bliss.game.domain
 
+import java.time.Instant
+
 /** As [Lobby.signedIn], with the grid of the guest, even one who has left; null when that session has neither seat nor grid here. */
 fun Race.signedIn(
     sessionId: SessionId,
@@ -23,13 +25,14 @@ fun Race.signedOut(
     return if (isProved(sessionId)) moved else moved.copy(grids = moved.grids - PlayerId.of(null, sessionId))
 }
 
-/** The seat stays under another name, as in a shared game; the grid goes, finished or not. */
+/** The seat and the ownership as in a shared game; the grid goes, finished or not. */
 fun Race.accountDeleted(
     userId: UserId,
     replacement: Pseudonym,
+    now: Instant,
 ): Race? {
     val account = PlayerId(userId.value)
-    val next = lobby.signedOut(userId, replacement) ?: lobby.takeIf { account in grids } ?: return null
+    val next = lobby.accountDeleted(userId, replacement, now) ?: lobby.takeIf { account in grids } ?: return null
     return Race(next, grids - account)
 }
 

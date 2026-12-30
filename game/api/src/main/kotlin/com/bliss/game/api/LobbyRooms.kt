@@ -157,6 +157,14 @@ class LobbyRooms(
         frame: ServerToClientFrame.OwnershipChanged,
     ) = inTurn(lobbyId) { sessions.broadcast(lobbyId, frame) }
 
+    /** The snapshot does not say it. Read in the turn, so that somebody taking over is told after. */
+    suspend fun tellIfWithoutHost(lobbyId: LobbyId) =
+        inTurn(lobbyId) {
+            if (lobbies.findById(lobbyId)?.hasHost() == false) {
+                sessions.broadcast(lobbyId, ServerToClientFrame.OwnershipChanged(lobbyId.value, null, null))
+            }
+        }
+
     /** The turn of a start: `gameStarted` to everybody, then the standings. */
     fun startTurn(lobbyId: LobbyId): RaceTurn =
         turn(lobbyId) { room, started ->

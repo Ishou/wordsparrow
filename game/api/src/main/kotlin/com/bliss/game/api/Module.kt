@@ -288,6 +288,7 @@ fun Application.module() {
                 lobbyRepository,
                 rosterBroadcaster,
                 lobbyWriteCoordinator,
+                SystemClock,
                 wsRevocationBroadcaster,
             )
         userEventSubscribers.start()

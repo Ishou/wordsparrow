@@ -504,7 +504,9 @@ else changes there. In every lobby concerned, the words are those of the session
 and of the proven account, unless that account still holds another seat there.
 
 **An account deleted** (ADR-0049) likewise loses the words it found in the games it
-has left. Where it still holds a seat, the seat stays under another name.
+has left. Where it still holds a seat, the seat stays under another name. It owns no
+lobby afterwards: those it owned are released, and those where nobody else has a seat
+are deleted (ADR-0098 amendment 2026-12-30).
 
 **A word being checked** is credited when it is stored, under the lock of the lobby:
 to the seat its finder holds then, to nobody if their session was erased meanwhile.
