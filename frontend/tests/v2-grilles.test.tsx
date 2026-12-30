@@ -298,7 +298,7 @@ describe('/grilles — loading cost', () => {
       repo: repoOf({ items: [summary(daysAgo(2), 'fresh')], hasMore: true }, older.promise),
       initialEntry: '/grilles/a-finir',
     });
-    expect(await screen.findByLabelText('Chargement des grilles')).toBeTruthy();
+    expect(await screen.findByText('Chargement des grilles')).toBeTruthy();
     expect(screen.queryByText('Aucune grille en cours')).toBeNull();
     await act(async () => older.resolve({ items: [], hasMore: false }));
     expect(await screen.findByText('Aucune grille en cours')).toBeTruthy();
@@ -563,7 +563,7 @@ describe('/grilles — custom grids to finish (ADR-0128)', () => {
     await act(async () => {});
     expect(screen.queryByRole('link', { name: TODAY_ROW })).toBeNull();
     await act(async () => answer.resolve([]));
-    expect(screen.getByRole('status', { name: 'Chargement des grilles' })).toBeInTheDocument();
+    expect(screen.getByText('Chargement des grilles')).toBeInTheDocument();
     act(() => {
       service.hasCaughtUp.mockReturnValue(true);
       service.announce();

@@ -37,12 +37,14 @@ const wideColumn = css({ lg: { maxWidth: '1088px', paddingInline: '24px' } });
 const wideTitle = css({ srOnly: true, lg: { srOnly: false, '& > h1': { margin: '-10px 0 24px calc(3px - 0.04em)', fontSize: '36px' } } });
 const phoneOnly = css({ lg: { display: 'none' } });
 const brand = css({ display: 'none', lg: { display: 'inline-flex', alignItems: 'center', minHeight: '44px', marginLeft: '-8px', paddingInline: '8px 13px', borderRadius: '22px', textDecoration: 'none' } });
-const heading = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '29px', fontWeight: 'semibold', lineHeight: '1.12', color: 'ws.skyText' });
+const heading = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '29px', fontWeight: 'semibold', lineHeight: '1.12', color: 'ws.skyText', outline: 'none' });
 
 /** A page away from the home: a strip of sky, a way back and a title. */
-export function SkyPage({ title, backTo, wide = false, inDialog = false, waiting = false, children }: {
+export function SkyPage({ title, titleRef, backTo, wide = false, inDialog = false, waiting = false, children }: {
   /** Absent where the page's own content holds the title. */
   readonly title?: string;
+  /** For a title that takes the focus; not on a wide page. */
+  readonly titleRef?: Ref<HTMLHeadingElement>;
   /** Two columns on a computer, with the logo beside the way back. */
   readonly wide?: boolean;
   /** The screen under it already holds the page's landmark. */
@@ -67,7 +69,7 @@ export function SkyPage({ title, backTo, wide = false, inDialog = false, waiting
               <BackLink to={backTo} className={cx(roundButton, wide ? wideBack : back, floatingItem, focusable)}>
                 <ArrowLeft size={21} weight="bold" role="img" aria-label={t('common.back')} />
               </BackLink>
-              {title === undefined ? null : wide ? <span className={cx(heading, besideBack, phoneOnly, leavesOnScroll)} aria-hidden="true">{title}</span> : <h1 className={cx(heading, besideBack, leavesOnScroll)}>{title}</h1>}
+              {title === undefined ? null : wide ? <span className={cx(heading, besideBack, phoneOnly, leavesOnScroll)} aria-hidden="true">{title}</span> : <h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined} className={cx(heading, besideBack, leavesOnScroll)}>{title}</h1>}
               {wide ? <Link to="/" className={cx(brand, leavesOnScroll, focusable)} aria-label={t('home.sky.brandAria')}><Lockup tone="sky" iconSize={33} textSize={20} gap={7} /></Link> : null}
             </div>
           </header>
