@@ -227,7 +227,12 @@ class InMemoryLobbyRepository(
         anonSessionId: SessionId,
         userId: UserId,
         newPseudonym: Pseudonym,
-    ): Set<LobbyId> = moveSeats({ it.signedIn(anonSessionId, userId, newPseudonym) }) { it.signedIn(anonSessionId, userId, newPseudonym) }
+        only: LobbyId?,
+    ): Set<LobbyId> =
+        moveSeats(
+            { it.signedIn(anonSessionId, userId, newPseudonym) },
+            only,
+        ) { it.signedIn(anonSessionId, userId, newPseudonym) }
 
     override suspend fun unbindUserSeats(
         conn: Connection,
@@ -293,9 +298,11 @@ class InMemoryLobbyRepository(
 
     private fun moveSeats(
         moveRace: (Race) -> Race?,
+        only: LobbyId? = null,
         move: (Lobby) -> Lobby?,
     ): Set<LobbyId> =
         store.keys
+            .filter { only == null || it == only }
             .filter { id ->
                 lockFor(id).withLock {
                     val current = store[id] ?: return@withLock false

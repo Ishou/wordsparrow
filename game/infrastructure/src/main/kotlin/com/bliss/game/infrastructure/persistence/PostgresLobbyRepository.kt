@@ -709,12 +709,14 @@ class PostgresLobbyRepository(
         anonSessionId: SessionId,
         userId: UserId,
         newPseudonym: Pseudonym,
+        only: LobbyId?,
     ): Set<LobbyId> =
         moveSeats(
             conn,
             "session_id = ? AND user_id IS NULL",
             anonSessionId.value,
             { it.signedIn(anonSessionId, userId, newPseudonym) },
+            only,
         ) { it.signedIn(anonSessionId, userId, newPseudonym) }
 
     override suspend fun unbindUserSeats(
@@ -855,20 +857,26 @@ class PostgresLobbyRepository(
         conn: Connection,
         ids: String,
         key: UUID,
+        only: LobbyId? = null,
     ): List<LobbyId> =
-        conn.prepareStatement("SELECT l.id FROM lobbies l WHERE l.id IN ($ids) ORDER BY l.id FOR UPDATE OF l").use { ps ->
-            repeat(ids.count { it == '?' }) { ps.setObject(it + 1, key) }
-            ps.executeQuery().use { rs -> buildList { while (rs.next()) add(LobbyId(rs.getString("id"))) } }
-        }
+        conn
+            .prepareStatement(
+                "SELECT l.id FROM lobbies l WHERE l.id = COALESCE(?, l.id) AND l.id IN ($ids) ORDER BY l.id FOR UPDATE OF l",
+            ).use { ps ->
+                ps.setString(1, only?.value)
+                repeat(ids.count { it == '?' }) { ps.setObject(it + 2, key) }
+                ps.executeQuery().use { rs -> buildList { while (rs.next()) add(LobbyId(rs.getString("id"))) } }
+            }
 
     private fun moveSeats(
         conn: Connection,
         seatFilter: String,
         seatKey: String,
         moveRace: (Race) -> Race?,
+        only: LobbyId? = null,
         move: (Lobby) -> Lobby?,
     ): Set<LobbyId> {
-        val ids = lockLobbies(conn, heldBy(seatFilter), UUID.fromString(seatKey))
+        val ids = lockLobbies(conn, heldBy(seatFilter), UUID.fromString(seatKey), only)
         val touched = mutableSetOf<LobbyId>()
         for (id in ids) {
             val current = loadLobby(conn, id) ?: continue

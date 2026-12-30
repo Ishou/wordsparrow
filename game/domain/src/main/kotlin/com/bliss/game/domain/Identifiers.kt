@@ -1,6 +1,7 @@
 package com.bliss.game.domain
 
 import java.security.SecureRandom
+import java.util.UUID
 
 private val LOBBY_ID_REGEX = Regex("^[1-9A-HJ-NP-Za-km-z]{8}$")
 private const val BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
@@ -108,6 +109,9 @@ value class SessionId(
          * check while never colliding with a real generated session.
          */
         val ANON: SessionId = SessionId("00000000-0000-7000-8000-000000000000")
+
+        /** A session that no browser has. */
+        fun unheld(): SessionId = SessionId(UUID.randomUUID().toString().replaceRange(14, 15, "7"))
     }
 }
 

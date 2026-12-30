@@ -57,6 +57,9 @@ sealed interface LobbyEvent {
     /** Owner returned a COMPLETED lobby to WAITING (ADR-0113). No dedicated wire frame: the route re-broadcasts the [LobbyState] snapshot, mirroring [CodeRotated]. */
     data object ReturnedToSalon : LobbyEvent
 
+    /** Somebody joined from the session of another account's seat, which is held from no device now (ADR-0066 (h)). No dedicated wire frame, as for [ReturnedToSalon]. */
+    data object SeatSetAside : LobbyEvent
+
     data class GameStarted(
         val session: GameSession,
     ) : LobbyEvent

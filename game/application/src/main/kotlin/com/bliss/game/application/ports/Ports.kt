@@ -238,12 +238,13 @@ interface LobbyRepository {
         return deleted
     }
 
-    /** Anon→authed: sets userId + pseudonym on seats where sessionId == anonSessionId AND userId == null; a seat the account already has takes over the letters and words of the guest one. Must be called on a [LobbyWriteCoordinator]-locked [conn]. Idempotent. Returns touched lobby ids. */
+    /** Anon→authed: sets userId + pseudonym on seats where sessionId == anonSessionId AND userId == null, in [only] or in every lobby; a seat the account already has takes over the letters and words of the guest one. Must be called on a [LobbyWriteCoordinator]-locked [conn]. Idempotent. Returns touched lobby ids. */
     suspend fun rebindAnonSeats(
         conn: Connection,
         anonSessionId: SessionId,
         userId: UserId,
         newPseudonym: Pseudonym,
+        only: LobbyId? = null,
     ): Set<LobbyId>
 
     /** Sign-out reversal of rebindAnonSeats: clears userId and reverts pseudonym on all seats for this user. Must be called on a [LobbyWriteCoordinator]-locked [conn]. Idempotent. Returns touched lobby ids. */

@@ -6,12 +6,17 @@ import assertk.assertions.containsExactlyInAnyOrder
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
+import assertk.assertions.isNotEqualTo
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import com.bliss.game.application.ports.AccountDeletedException
+import com.bliss.game.application.ports.Clock
 import com.bliss.game.application.ports.EraseSessionResult
 import com.bliss.game.application.ports.IdleLobbies
 import com.bliss.game.application.ports.LobbyRepository
+import com.bliss.game.application.usecases.JoinLobbyUseCase
+import com.bliss.game.application.usecases.UseCaseError
+import com.bliss.game.application.usecases.UseCaseOutcome
 import com.bliss.game.domain.CellEntry
 import com.bliss.game.domain.GamePuzzle
 import com.bliss.game.domain.GameSession
@@ -298,6 +303,68 @@ abstract class SeatMovesContract {
         }
 
     @Test
+    fun `whoever joins from the device of an account, guest or other account, leaves it its seat and its letters`() =
+        runTest {
+            val other = UserId("22222222-2222-2222-2222-222222222222")
+            for ((joining, seated) in listOf(null to false, other to false, other to true)) {
+                val otherSeat = Player(phone, Pseudonym("Zoé"), start, userId = other, seat = 2)
+                val lobby =
+                    game(*listOfNotNull(accountSeat, friendSeat, otherSeat.takeIf { seated }).toTypedArray())
+                        .copy(ownerUserId = account, ownerSessionId = laptop)
+                repo.save(lobby)
+
+                assertThat(join(lobby, laptop, joining)).isInstanceOf<UseCaseOutcome.Success<Lobby>>()
+
+                val after = reload(lobby)
+                val account = after.players.getValue(accountSeat.playerId)
+                assertThat(after.players.getValue(PlayerId.of(joining, laptop)).sessionId).isEqualTo(laptop)
+                assertThat(account).isEqualTo(accountSeat.copy(sessionId = account.sessionId))
+                assertThat(account.sessionId).isNotEqualTo(laptop)
+                assertThat(after.ownerSessionId).isEqualTo(account.sessionId)
+                val authors = listOfNotNull(account.sessionId, friend, laptop.takeIf { seated })
+                assertThat(
+                    after.game!!
+                        .entries
+                        .toSortedMap(compareBy { it.column })
+                        .values
+                        .map { it.sessionId },
+                ).isEqualTo(authors)
+                assertThat(after.game!!.lockedPositions).isEqualTo(lobby.game!!.lockedPositions)
+
+                withConn { repo.rebindAnonSeats(it, laptop, this@SeatMovesContract.account, name) }
+                assertThat(join(lobby, laptop, this@SeatMovesContract.account)).isInstanceOf<UseCaseOutcome.Success<Lobby>>()
+                assertThat(reload(lobby).ownerSessionId).isEqualTo(laptop)
+            }
+        }
+
+    @Test
+    fun `an account that hosted last is the last host no more once somebody joins from its device`() =
+        runTest {
+            val given = game(accountSeat, friendSeat).copy(ownerSessionId = laptop)
+            val others = game(accountSeat, friendSeat).copy(ownerSessionId = friend)
+            listOf(given, others).forEach { repo.save(it) }
+
+            assertThat(join(given, laptop, null, code = null)).isEqualTo(UseCaseOutcome.Failure(UseCaseError.WrongCode))
+            assertThat(reload(given)).isEqualTo(given)
+
+            listOf(given, others).forEach { assertThat(join(it, laptop, null)).isInstanceOf<UseCaseOutcome.Success<Lobby>>() }
+            assertThat(reload(given).ownerSessionId).isEqualTo(SessionId.ANON)
+            assertThat(reload(given).hasHost()).isEqualTo(false)
+            assertThat(reload(others).ownerSessionId).isEqualTo(friend)
+        }
+
+    @Test
+    fun `signing in to one game leaves the others as they are`() =
+        runTest {
+            val (one, other) = listOf(game(friendSeat, guestSeat), game(friendSeat, guestSeat)).onEach { repo.save(it) }
+
+            assertThat(withConn { repo.rebindAnonSeats(it, phone, account, name, only = one.id) }).containsExactlyInAnyOrder(one.id)
+
+            assertThat(reload(one).hasJoined(accountSeat.playerId)).isTrue()
+            assertThat(reload(other)).isEqualTo(other)
+        }
+
+    @Test
     fun `the reserved session finds no game`() =
         runTest {
             val lobby = game(friendSeat, guestSeat)
@@ -395,6 +462,18 @@ abstract class SeatMovesContract {
     private suspend fun deleteAccount(): Set<LobbyId> = withConn { repo.anonymizeUserSeats(it, account, Pseudonym("Parti"), later) }
 
     private suspend fun signIn(): Set<LobbyId> = withConn { repo.rebindAnonSeats(it, phone, account, name) }
+
+    private suspend fun join(
+        lobby: Lobby,
+        session: SessionId,
+        joining: UserId?,
+        code: String? = lobby.code.value,
+    ) = JoinLobbyUseCase(repo, at(later))(lobby.id, session, Pseudonym("Zoé"), code, joining)
+
+    private fun at(now: Instant) =
+        object : Clock {
+            override fun now() = now
+        }
 
     private suspend fun reload(lobby: Lobby): Lobby = repo.findById(lobby.id)!!
 

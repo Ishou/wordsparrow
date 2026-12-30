@@ -90,6 +90,25 @@ private fun Lobby.finders(): Set<UserId> =
         .map { UserId(it.value) }
         .toSet()
 
+/** A session holds one seat: another account seated from [sessionId] keeps its seat and its letters, but no device until it comes back; as in [accountDeleted], it is the last host no more. */
+fun Lobby.heldOnlyBy(
+    playerId: PlayerId,
+    sessionId: SessionId,
+): Lobby =
+    players.values
+        .filter { it.sessionId == sessionId && it.userId != null && it.playerId != playerId }
+        .fold(this) { lobby, other ->
+            val nowhere = SessionId.unheld()
+            val host =
+                when {
+                    ownerSessionId != sessionId -> ownerSessionId
+                    isOwnerless() -> SessionId.ANON
+                    ownerUserId == other.userId -> nowhere
+                    else -> ownerSessionId
+                }
+            lobby.copy(ownerSessionId = host).heldFrom(nowhere, other.playerId)
+        }
+
 private fun Lobby.rekeyed(
     old: Player,
     new: Player,

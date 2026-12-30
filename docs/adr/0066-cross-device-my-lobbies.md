@@ -538,3 +538,32 @@ and the re-entry by `ownerSessionId` of ADR-0039 for account-owned lobbies.
 
 Supersedes §4 for signed-in players: the session-scoped endpoint stays, for
 guests.
+
+## Amendment 2026-12-30 (h) — a session holds one seat of a lobby
+
+### Decision
+
+A browser keeps its `sessionId` when the player signs in, signs out or changes account.
+When it joins a lobby where a seat is already held from that session:
+
+1. **The seat of a guest becomes the account's**, with its letters, its words and its
+   grid in a race. It is the move of `POST /v1/lobbies/players/rebind`, in this lobby
+   alone: the join neither reads nor changes the others.
+2. **The seat of another account stays that account's**, with all it has done. It gets a
+   session that no browser holds, until the account comes back and takes it to its device.
+   In a lobby that no account owns, that account is the last host no more, as when it is
+   deleted: whoever joins needs a seat or the code.
+
+In both cases every player gets the snapshot of the lobby. A last host who has signed in
+since and has no seat comes back without the code, and their seat is the account's.
+
+Neither the schema nor the contract changes: `sessionId` still says which device a seat
+was last joined with, and `playerId` whose seat it is.
+
+### Threat model (auth-boundary change — required, CLAUDE.md)
+
+- **Spoofing:** the session passes the check of ADR-0130 before either move. The account is
+  the one identity named when the connection was opened, and the write is refused if its
+  deletion has been handled since (ADR-0049, amendment 2026-12-30).
+- **Elevation of privilege:** none. The first move concerns the seat of the caller's own
+  session; the second gives the caller nothing of the other account.
