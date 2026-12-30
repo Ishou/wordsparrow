@@ -9,7 +9,7 @@ import { SkyBody } from '@/ui/home/SkyBody';
 import { t } from '@/ui/i18n';
 import { useIsDesktop } from '@/ui/lib/useIsDesktop';
 import { roundButton } from '@/ui/page/pageStyles';
-import { GameMenu } from './GameMenu';
+import { GameMenu, type GameAction } from './GameMenu';
 
 const bar = css({ position: 'relative', zIndex: 3, flex: 'none', display: 'flex', alignItems: 'center', gap: '10px', width: '100%', padding: '8px 10px', color: 'ws.skyText', '@media (max-width: 359px)': { '--beside': '6px', gap: '6px', paddingInline: '8px' }, lg: { padding: '14px 48px' } });
 const brand = css({ display: 'inline-flex', alignItems: 'center', minHeight: '44px', marginLeft: '-8px', marginRight: 'auto', paddingInline: '8px 13px', borderRadius: '22px', textDecoration: 'none' });
@@ -69,10 +69,11 @@ export interface PlayHeaderProps {
   readonly soundStore?: SoundStore;
   readonly onReport?: () => void;
   readonly reportsGrid?: boolean;
+  readonly actions?: readonly GameAction[];
 }
 
 /** The way back, what is being played and how far it is; a computer shows all but the first beside the grid. */
-export function PlayHeader({ title, progress, time, messages, assist, players, onResults, onBack, onInvite, soundStore, onReport, reportsGrid }: PlayHeaderProps) {
+export function PlayHeader({ title, progress, time, messages, assist, players, onResults, onBack, onInvite, soundStore, onReport, reportsGrid, actions }: PlayHeaderProps) {
   const isDesktop = useIsDesktop();
   if (isDesktop) return <PlayBar onBack={onBack} />;
   const advancement = progress === undefined ? null : (
@@ -96,7 +97,7 @@ export function PlayHeader({ title, progress, time, messages, assist, players, o
           {assist}
         </>
       )}
-      <GameMenu soundStore={soundStore} onInvite={onInvite} onReport={onReport} reportsGrid={reportsGrid} />
+      <GameMenu soundStore={soundStore} onInvite={onInvite} onReport={onReport} reportsGrid={reportsGrid} actions={actions} />
     </PlayBar>
   );
 }

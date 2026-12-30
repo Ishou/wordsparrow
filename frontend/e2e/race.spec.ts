@@ -81,3 +81,18 @@ test('keeps every letter of a racer through a cut, those typed meanwhile include
   await expect(letters(page).nth(1)).toHaveValue('Y');
   await expect(letters(page).nth(2)).toBeFocused();
 });
+
+test('asks before giving up, gives the cell back to who stays, and shows the result to who leaves', async ({ page }) => {
+  await startRace(page, 2);
+  await expect(inHand(page)).toBeVisible({ timeout: 5_000 });
+  const giveUp = async () => {
+    await page.getByRole('button', { name: 'Options de la course' }).click();
+    await page.getByRole('button', { name: /^Abandonner la course/ }).click();
+  };
+  await giveUp();
+  await page.getByRole('button', { name: 'Continuer ma grille' }).click();
+  await expect(letters(page).first()).toBeFocused();
+  await giveUp();
+  await page.getByRole('button', { name: 'Abandonner', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Tu as abandonné' })).toBeVisible();
+});

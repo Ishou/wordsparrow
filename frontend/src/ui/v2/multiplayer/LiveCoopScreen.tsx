@@ -34,6 +34,7 @@ import { LiveTimer } from './LiveTimer';
 import { PlayerStrip } from './PlayerStrip';
 import { racersOf } from './raceModel';
 import { RaceLanes, RaceTrack } from './RaceTrack';
+import { useRaceActions, type RaceActions } from './useRaceActions';
 import { useIsDesktop } from '@/ui/lib/useIsDesktop';
 
 // ADR-0072 v2 co-op IN_PROGRESS screen: shared grid + presence + timer + roster, wired like prod InGameView.
@@ -62,6 +63,8 @@ export interface LiveCoopScreenProps {
   readonly clockAheadMs?: number;
   readonly onResults?: (grid: GridLeft) => void;
   readonly resumeAt?: GridLeft['at'];
+  /** Absent until everybody's place is known. */
+  readonly raceActions?: Omit<RaceActions, 'currentPlayerId' | 'canSkip' | 'onGiveUp'> & { readonly onGiveUp: (grid: GridLeft) => void };
   // Authoritative duration once COMPLETED; freezes the timer and lights the grid.
   readonly frozenAtMs?: number;
   readonly isCompleted: boolean;
@@ -99,6 +102,7 @@ export function LiveCoopScreen({
   clockAheadMs,
   onResults,
   resumeAt,
+  raceActions,
   frozenAtMs,
   isCompleted,
   sessionId,
@@ -135,6 +139,14 @@ export function LiveCoopScreen({
     if (winner && !knownWinner.current) say(t('v2.multiplayer.race.wonGoOn', { name: winner.pseudonym }), WIN_READ_MS);
     knownWinner.current = winner?.playerId;
   }, [winner, say]);
+  const gone = standings?.filter((s) => s.gaveUp && s.playerId !== currentPlayerId);
+  const knownGone = useRef(new Set(gone?.map((s) => s.playerId)));
+  useEffect(() => {
+    for (const { playerId, pseudonym } of gone ?? []) {
+      if (!knownGone.current.has(playerId)) say(t('v2.multiplayer.race.nowGaveUp', { name: pseudonym }));
+      knownGone.current.add(playerId);
+    }
+  }, [gone, say]);
   const [view, setView] = useState<BoardView>({ whole: false, single: false, far: false });
 
   const entryAt = useMemo(() => {
@@ -331,22 +343,25 @@ export function LiveCoopScreen({
 
   const racers = standings && racersOf(standings, currentPlayerId);
   const won = racers?.some(({ rank }) => rank !== null) ?? false;
-  const leaveForResults = () => onResults?.({
+  const gridNow = (): GridLeft => ({
     entries: puzzle.cells.flatMap(({ kind, position: { row, col } }) => {
       const letter = kind === 'letter' ? nav.getEntryAt(row, col) : '';
       return letter ? [{ row, column: col, letter }] : [];
     }),
     at: nav.localCursor,
   });
+  const absent = racers?.filter((r) => r.offline).length ?? 0;
+  const { actions, questions } = useRaceActions(raceActions && { ...raceActions, currentPlayerId, canSkip: players.length - absent >= 2, onGiveUp: () => raceActions.onGiveUp(gridNow()) });
 
   return (
     <PlayLayout
       title={racers ? t('v2.multiplayer.race.title') : playingWith(players.filter((p) => p.playerId !== currentPlayerId).map((p) => p.pseudonym))}
       progress={racers ? undefined : percent(validatedPositions.size, letterCount)}
-      onResults={won && onResults ? leaveForResults : undefined}
+      onResults={won && onResults ? () => onResults(gridNow()) : undefined}
       time={<LiveTimer startedAt={startedAt} aheadMs={clockAheadMs} frozenAtMs={frozenAtMs} />}
       onBack={onLeave}
       onInvite={onInvite}
+      actions={actions}
       soundStore={soundStore}
       report={{ client: surveyClient, surface: 'multiplayer', puzzleId: puzzle.id }}
       clue={card && { ...card, foundBy: foundBy(card, players, currentPlayerId) }}
@@ -364,8 +379,9 @@ export function LiveCoopScreen({
       messages={connectionNotice && !isCompleted ? <p className={messageInfo} data-testid="connection-notice">{t(connectionNotice === 'lost' ? 'play.connection.lost' : 'lobby.toast.reconnected')}</p> : null}
       notice={notice}
       keys={isCompleted ? undefined : { onLetter: nav.enterLetter, onBackspace: () => nav.eraseLetter() }}
-      over={
-        onClaim && isOwnerless ? (
+      over={<>
+        {questions}
+        {onClaim && isOwnerless ? (
           <div className={claimBanner}>
             <span className={claimPill}>
               {t('v2.multiplayer.coop.ownerless')}
@@ -374,8 +390,8 @@ export function LiveCoopScreen({
               </button>
             </span>
           </div>
-        ) : null
-      }
+        ) : null}
+      </>}
       board={
         <PuzzleBoard
           ref={boardRef}

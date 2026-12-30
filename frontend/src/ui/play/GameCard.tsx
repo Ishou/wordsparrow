@@ -5,11 +5,12 @@ import { css, cx } from 'styled-system/css';
 import type { SoundStore } from '@/application/session/SoundStore';
 import { focusable } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
+import { GameMenu, type GameAction } from './GameMenu';
 
 const card = css({ display: 'flex', flexDirection: 'column', gap: '14px', padding: '18px 20px 12px', borderRadius: '26px', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', boxShadow: '0 18px 40px -20px rgba(20,40,50,0.5)' });
 const head = css({ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '12px' });
 const heading = css({ margin: 0, minWidth: 0, overflowWrap: 'anywhere', fontFamily: 'wsDisplay', fontSize: '19px', fontWeight: 'semibold', lineHeight: '23px' });
-const clock = css({ fontSize: '17px' });
+const clock = css({ marginLeft: 'auto', fontSize: '17px' });
 const advance = css({ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '15px', fontWeight: 'black', fontVariantNumeric: 'tabular-nums' });
 const track = css({ flex: 1, height: '8px', borderRadius: '4px', overflow: 'hidden', bg: 'ws.surfaceSoft', boxShadow: 'inset 0 0 0 1px token(colors.ws.line)', '@media (forced-colors: active)': { outline: '1px solid CanvasText' } });
 const done = css({ display: 'block', height: '100%', borderRadius: '4px', bg: 'ws.action', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'Highlight' } });
@@ -34,16 +35,18 @@ export interface GameCardProps {
   readonly soundStore?: SoundStore;
   readonly onReport?: () => void;
   readonly zoom: ReactNode;
+  readonly actions?: readonly GameAction[];
   readonly children?: ReactNode;
 }
 
 /** On a computer, everything about the game that is not the grid nor the clue. */
-export function GameCard({ title, progress, time, soundStore, onReport, zoom, children }: GameCardProps) {
+export function GameCard({ title, progress, time, soundStore, onReport, zoom, actions, children }: GameCardProps) {
   return (
     <div className={card}>
       <div className={head}>
         <h1 className={heading}>{title}</h1>
         <span className={clock}>{time}</span>
+        {actions?.length ? <GameMenu actions={actions} actionsOnly /> : null}
       </div>
       {progress === undefined ? null : <div className={advance}>
         <span className={track} role="progressbar" aria-label={t('play.aria.progress')} aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>

@@ -256,13 +256,22 @@ function V2LobbyPage() {
   }
 
   if (state === 'IN_PROGRESS' && game && gridPuzzle && !left?.atResults) {
+    const leaveGrid = (grid: GridLeft, atResults: boolean) => setGridLeft({ ...grid, startedAt: game.startedAt, snapshot: initialEntries, atResults });
     return (
       <>
         <LiveCoopScreen
           key={gridPuzzle.id}
           standings={inRace ? (game.race?.standings ?? NOBODY_YET) : undefined}
           clockAheadMs={inRace ? view.clockOffsetMs : undefined}
-          onResults={(grid) => setGridLeft({ ...grid, startedAt: game.startedAt, snapshot: initialEntries, atResults: true })}
+          onResults={(grid) => leaveGrid(grid, true)}
+          raceActions={game.race && {
+            state: lobby.state, race: game.race, isHost, offline: connectionState !== 'connected',
+            onSkip: actions.rematch, onReturnToSalon: actions.returnToSalon,
+            onGiveUp: (grid) => {
+              leaveGrid(grid, false);
+              actions.giveUp();
+            },
+          }}
           resumeAt={left?.at}
           puzzle={gridPuzzle}
           startedAt={game.startedAt}
