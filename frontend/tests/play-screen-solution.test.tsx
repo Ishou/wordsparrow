@@ -112,11 +112,8 @@ describe('PlayScreen, the solution of a past daily (ADR-0135)', () => {
     expect(screen.getAllByRole('button', { name: /Révéler/ })).toHaveLength(1);
   });
 
-  it.each([
-    ['a custom grid', { puzzle: { ...puzzle, custom: { confirmWords: false } } as Puzzle }],
-    ['a grid made by a player', { puzzle: { ...puzzle, authored: { authorName: 'Camille' } } as Puzzle }],
-  ])('offers nothing on %s', async (_, props) => {
-    await openPast(props);
+  it('offers nothing on a grid made by a player', async () => {
+    await openPast({ puzzle: { ...puzzle, authored: { authorName: 'Camille' } } as Puzzle });
     expect(await screen.findByRole('button', { name: 'Vérifier' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Révéler' })).toBeNull();
   });

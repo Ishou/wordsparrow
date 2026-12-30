@@ -44,5 +44,12 @@ export function createHttpCustomPuzzles(
       if (error || !data) throw new Error(`word check failed: HTTP ${response.status}`);
       return data.correct;
     },
+
+    async fetchSolution(puzzleId) {
+      const { data, error, response } = await client.GET('/v1/puzzles/custom/{puzzleId}/solution', { params: { path: { puzzleId } }, credentials: 'include' });
+      if (error && 'type' in error && error.type?.endsWith('/puzzle-not-found')) return null;
+      if (error || !data) throw new CustomPuzzleError(KIND_BY_STATUS[response.status] ?? 'failed', `custom puzzle solution fetch failed: HTTP ${response.status}`);
+      return { puzzleId: data.puzzleId, cells: data.cells };
+    },
   };
 }

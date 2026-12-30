@@ -40,6 +40,25 @@ describe('HttpCustomPuzzles', () => {
     await expect(custom.checkWord(silent.id, WRONG_WORD)).rejects.toThrow('404');
   });
 
+  it('gives the whole solution of a grid of the player, and none of another', async () => {
+    const mine = await custom.create(SETTINGS);
+    const solution = await custom.fetchSolution(mine.id);
+
+    expect(solution?.puzzleId).toBe(mine.id);
+    expect(solution?.cells).toHaveLength(mine.cells.filter((cell) => cell.kind === 'letter').length);
+    expect(await custom.fetchSolution('0190e3a4-7a2c-7c9e-8f13-00000000dead')).toBeNull();
+  });
+
+  it('does not take any other 404 for the grid of someone else', async () => {
+    server.use(http.get(`${baseUrl}/v1/puzzles/custom/:puzzleId/solution`, () => HttpResponse.json({}, { status: 404 })));
+    await expect(custom.fetchSolution('0190e3a4-7a2c-7c9e-8f13-000000000001')).rejects.toMatchObject({ kind: 'failed' });
+  });
+
+  it('says that nobody is signed in when the solution is refused', async () => {
+    server.use(http.get(`${baseUrl}/v1/puzzles/custom/:puzzleId/solution`, () => HttpResponse.json({}, { status: 401 })));
+    await expect(custom.fetchSolution('0190e3a4-7a2c-7c9e-8f13-000000000001')).rejects.toMatchObject({ kind: 'signed-out' });
+  });
+
   it.each([
     [401, 'signed-out'],
     [403, 'subscription-required'],
