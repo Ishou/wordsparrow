@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted (amended by ADR-0135: the API serves the solution of past dailies; these pages still never show it)
 
 ## Context
 

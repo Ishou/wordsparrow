@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted (amended by ADR-0135: the solution of a daily is readable once its day is over)
 
 ## Context
 
