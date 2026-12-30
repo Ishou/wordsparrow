@@ -12,5 +12,7 @@ it('says how to fill a grid, arrows included, then gives the tips', async () => 
   expect(headings.slice(0, 4)).toEqual(['Remplir', 'Vérifier', 'Astuces', 'Au clavier']);
   expect(within(screen.getByRole('heading', { name: 'Remplir' }).closest('section')!).getByText('tout droit')).toBeInTheDocument();
   expect(within(screen.getByRole('heading', { name: 'Astuces' }).closest('section')!).getAllByRole('term')).toHaveLength(TIPS.length);
+  const keyboard = within(screen.getByRole('heading', { name: 'Au clavier' }).closest('section')!);
+  expect(keyboard.getByText('Échap').closest('dt')!.nextElementSibling).toHaveTextContent('sortir de la grille, encore Échap : y revenir');
   await expectAxeClean(container);
 });

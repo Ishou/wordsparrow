@@ -15,11 +15,14 @@ import { PlayHeader } from './PlayHeader';
 import { ZoomToggle, type ZoomProps } from './ZoomToggle';
 
 const area = css({ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', '@media (min-width: 1024px) and (pointer: fine)': { flexDirection: 'row', gap: '24px', padding: '0 24px 20px', xl: { gap: '48px', paddingInline: '48px' } } });
-// Phones: under the grid, one column on tablets. Computers: beside it.
+// Under the grid on phones, beside it on computers, but before it for Tab, which stays in there once it gets in.
 const side = css({
-  position: 'relative', zIndex: 3, flex: 'none', display: 'flex', flexDirection: 'column', gap: '8px', width: '100%', maxWidth: '520px', marginInline: 'auto', padding: '8px 10px calc(env(safe-area-inset-bottom) + 8px)',
+  order: 1, position: 'relative', zIndex: 3, flex: 'none', display: 'flex', flexDirection: 'column', gap: '8px', width: '100%', maxWidth: '520px', marginInline: 'auto', padding: '8px 10px calc(env(safe-area-inset-bottom) + 8px)',
   '@media (min-width: 1024px) and (pointer: fine)': { gap: '12px', width: '310px', maxWidth: 'none', marginInline: 0, marginBlock: 'auto', padding: 0, xl: { width: '342px' } },
 });
+// On a touch screen the keys follow the grid, or a screen reader would cross the whole alphabet to reach it.
+const underGrid = css({ order: 1, position: 'relative', zIndex: 3, flex: 'none', width: '100%', maxWidth: '520px', marginInline: 'auto', padding: '0 10px calc(env(safe-area-inset-bottom) + 8px)' });
+const beforeKeys = css({ paddingBottom: '8px' });
 // The keys are gone with the last letter, but not the way to look at the grid from near or far.
 const ended = css({ display: 'flex', alignItems: 'center', gap: '10px' });
 // Out of flow so a message never resizes the grid.
@@ -48,7 +51,7 @@ export interface PlayLayoutProps {
   readonly keys?: Omit<KeyboardProps, 'zoom'>;
   /** What stands in place of the keys once the grid is done. */
   readonly results?: ReactNode;
-  /** What covers the whole screen, or floats over it. */
+  /** What covers the whole screen, or floats over it; before the grid, where Tab stops. */
   readonly over?: ReactNode;
   readonly board: ReactNode;
 }
@@ -59,6 +62,7 @@ export function PlayLayout({ title, progress, time, onBack, onInvite, soundStore
   const [reporting, setReporting] = useState(false);
   const onReport = onReportGrid ?? (report.client && clue ? () => setReporting(true) : undefined);
   const zoomToggle = zoom ? <ZoomToggle {...zoom} /> : null;
+  const touchKeys = !isDesktop && keys ? <Keyboard {...keys} zoom={zoom} /> : null;
   return (
     <AppShell
       variant="overlay"
@@ -66,9 +70,9 @@ export function PlayLayout({ title, progress, time, onBack, onInvite, soundStore
         <PlayHeader title={title} progress={progress} time={time} messages={messages} assist={assist} players={players} onBack={onBack} onInvite={onInvite} soundStore={soundStore} onReport={onReport} reportsGrid={onReportGrid !== undefined} />
       }
     >
+      {over}
       <div className={area}>
-        {board}
-        <div className={side}>
+        <div className={cx(side, touchKeys && beforeKeys)}>
           {isDesktop ? <div className={above}>{messages}{notice}</div> : notice}
           {clue ? <ClueCard {...clue} /> : null}
           {isDesktop ? (
@@ -78,11 +82,12 @@ export function PlayLayout({ title, progress, time, onBack, onInvite, soundStore
               {onInvite ? <button type="button" className={cx(button, quiet)} onClick={onInvite}><UserPlus size={20} weight="bold" aria-hidden="true" />{t('grids.games.invite')}</button> : null}
             </GameCard>
           ) : null}
-          {keys ? <Keyboard {...keys} zoom={zoom} /> : isDesktop ? results : <div className={ended}>{zoomToggle}{results}</div>}
+          {isDesktop ? keys ? null : results : touchKeys ? null : <div className={ended}>{zoomToggle}{results}</div>}
         </div>
+        {board}
+        {touchKeys ? <div className={underGrid}>{touchKeys}</div> : null}
       </div>
       {report.client && clue ? <ReportClueSheet open={reporting} onOpenChange={setReporting} surveyClient={report.client} surface={report.surface} clueText={clue.clue.text} puzzleId={report.puzzleId} /> : null}
-      {over}
     </AppShell>
   );
 }

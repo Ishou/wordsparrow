@@ -926,7 +926,7 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
         cycleClue(event.shiftKey ? -1 : 1);
         return;
       }
-      // Tab never leaves the grid, so Escape is the way out (WCAG 2.1.2).
+      // Tab never leaves the grid, so Escape is the way out (WCAG 2.1.2); PuzzleBoard brings back in.
       if (k === 'Escape') {
         event.preventDefault();
         leaveGrid();

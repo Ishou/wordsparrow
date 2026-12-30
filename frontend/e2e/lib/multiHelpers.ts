@@ -26,3 +26,14 @@ export async function startMultiplayerGame(
   await page.waitForSelector('input[data-cell-kind="letter"]', { state: 'visible', timeout: 10_000 });
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(null))));
 }
+
+/** Keeps the socket of the game within reach, to speak in the name of the server. */
+export async function hearSocket(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const listen = EventTarget.prototype.addEventListener;
+    EventTarget.prototype.addEventListener = function (this: EventTarget, type: string, ...rest: [never]) {
+      if (type === 'message' && 'url' in this && String(this.url).includes('/lobbies/')) (window as unknown as { __socket__: WebSocket }).__socket__ = this as unknown as WebSocket;
+      return listen.call(this, type, ...rest);
+    };
+  });
+}

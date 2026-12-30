@@ -97,6 +97,7 @@ const LetterSlot = memo(function LetterSlot({
   touchPrimary,
   written,
   focused,
+  tabStop,
   currentWord,
   registerCellRef,
   on,
@@ -117,6 +118,8 @@ const LetterSlot = memo(function LetterSlot({
   // The live letter, not the `entry` it was opened with: a resumed cell must be seeded before it shows as written.
   readonly written: boolean;
   readonly focused: boolean;
+  // The one letter Tab reaches from outside the grid.
+  readonly tabStop: boolean;
   readonly currentWord: boolean;
   readonly registerCellRef: GridNavigation['registerCellRef'];
   readonly on: CellEvents;
@@ -156,7 +159,7 @@ const LetterSlot = memo(function LetterSlot({
         readOnly={validated || touchPrimary}
         aria-readonly={validated || undefined}
         aria-invalid={wrong || undefined}
-        tabIndex={validated ? -1 : undefined}
+        tabIndex={tabStop ? 0 : -1}
         className={cx(letterInput, onCellFace, state === 'active' ? letterInputOnActive : tinted ? letterInputOnSeat : wrong ? letterInputWrong : letterInputIdle, wrong && leaning)}
         data-row={row}
         data-col={col}
@@ -340,6 +343,10 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
   const inHandRef = useRef(inHand);
   inHandRef.current = inHand;
 
+  // Apart from the highlight, which leaves the letter when the arrows stop on a definition.
+  const letter = cursor ?? (inHand && (inHand.across ? { row: inHand.line, col: inHand.at } : { row: inHand.at, col: inHand.line })) ?? puzzle.cells.find(({ kind }) => kind === 'letter')?.position;
+  const tabStop = letter && posKey(letter.row, letter.col);
+
   const [far, setFar] = useState(false);
   const wrote = useRef(false);
   // The cell last pressed, until the cursor gets there.
@@ -362,6 +369,14 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
       window.removeEventListener('click', note, true);
       window.removeEventListener('keydown', note, true);
     };
+  }, []);
+  useEffect(() => {
+    // Escape again, from anywhere on the page; whatever is open over it has taken the key first.
+    const comeBack = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) boardRef.current?.querySelector<HTMLElement>('input[tabindex="0"]')?.focus({ preventScroll: true });
+    };
+    window.addEventListener('keydown', comeBack);
+    return () => window.removeEventListener('keydown', comeBack);
   }, []);
   const choseRef = useRef(chose);
   choseRef.current = chose;
@@ -476,6 +491,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
                   touchPrimary={touchPrimary}
                   written={getEntryAt(row, col) !== ''}
                   focused={focused}
+                  tabStop={k === tabStop}
                   currentWord={currentWord}
                   registerCellRef={nav.registerCellRef}
                   on={on}

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { answerWith, signedIn, type Answer } from './lib/api';
-import { startMultiplayerGame } from './lib/multiHelpers';
+import { hearSocket, startMultiplayerGame } from './lib/multiHelpers';
 import { ANSWERS, clueCard, gridView, key, letterAt, letters, PHONE, settled, still, tapCell } from './lib/play';
 
 type Cell = readonly [row: number, column: number];
@@ -29,17 +29,6 @@ async function openGridThatConfirmsWords(page: Page, lateMs = 0): Promise<void> 
   // Two words start there; a second press turns to the other one.
   if (!(await clueCard(page).textContent())?.includes('Note de musique')) await tapCell(letterAt(page, ...NOTE[0]!));
   await expect(clueCard(page)).toContainText('Note de musique');
-}
-
-/** Keeps the socket of the game within reach, to speak in the name of the server. */
-async function hearSocket(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const listen = EventTarget.prototype.addEventListener;
-    EventTarget.prototype.addEventListener = function (this: EventTarget, type: string, ...rest: [never]) {
-      if (type === 'message' && 'url' in this && String(this.url).includes('/lobbies/')) (window as unknown as { __socket__: WebSocket }).__socket__ = this as unknown as WebSocket;
-      return listen.call(this, type, ...rest);
-    };
-  });
 }
 
 const PEER = '0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6c';

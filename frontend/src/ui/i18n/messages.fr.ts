@@ -299,7 +299,7 @@ export const fr = {
   'tour.validation.body':
     "L’aperçu de la grille suit ton avancée et met en évidence les cases déjà remplies.",
   'grid.aria.label': 'Grille',
-  'grid.aria.keys': 'Tab ou Entrée : mot suivant. Échap : aller aux boutons.',
+  'grid.aria.keys': 'Tab ou Entrée : mot suivant. Échap : sortir de la grille, encore Échap : y revenir.',
   'grid.clue.empty': 'Sélectionne une case pour afficher la définition',
   'grid.clue.aria.switch': 'Basculer sur la définition {{direction}} (raccourci : Espace)',
   'grid.clue.aria.twoDefinitions': 'deux définitions',
@@ -763,6 +763,8 @@ export const fr = {
   'v2.aide.keyboard.eraseInPlace': "effacer sans bouger",
   'v2.aide.keyboard.next': "mot suivant",
   'v2.aide.keyboard.previous': "mot précédent",
+  'v2.aide.keyboard.leave': "sortir de la grille, encore Échap : y revenir",
+  'v2.aide.kbd.echap': "Échap",
   'v2.aide.kbd.entree': "Entrée",
   'v2.aide.kbd.espace': "Espace",
   'v2.aide.kbd.maj': "Maj",
