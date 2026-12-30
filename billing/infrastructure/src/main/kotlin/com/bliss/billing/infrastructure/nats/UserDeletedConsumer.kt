@@ -32,11 +32,6 @@ class UserDeletedConsumer(
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    private val json =
-        Json {
-            ignoreUnknownKeys = true
-        }
-
     @Volatile
     private var job: Job? = null
 
@@ -105,8 +100,7 @@ class UserDeletedConsumer(
 
     private suspend fun handle(msg: Message) {
         try {
-            val event = json.decodeFromString(UserDeletedPayload.serializer(), msg.data.decodeToString())
-            handleUserDeleted.execute(UUID.fromString(event.userId))
+            handleUserDeleted.execute(deletedAccount(msg.data))
             msg.ack()
         } catch (e: CancellationException) {
             throw e
@@ -134,3 +128,13 @@ internal data class UserDeletedPayload(
     val userId: String,
     val deletedAt: String? = null,
 )
+
+private val json = Json { ignoreUnknownKeys = true }
+
+/** A parser's error quotes the payload, which names an account; only its kind goes on to the logs. */
+internal fun deletedAccount(data: ByteArray): UUID =
+    try {
+        UUID.fromString(json.decodeFromString(UserDeletedPayload.serializer(), data.decodeToString()).userId)
+    } catch (e: RuntimeException) {
+        throw IllegalArgumentException("unreadable payload: ${e::class.simpleName}")
+    }
