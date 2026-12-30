@@ -103,8 +103,8 @@ const baseLobby: Lobby = {
 function renderSalon(overrides: Partial<SalonScreenProps> = {}) {
   const props: SalonScreenProps = {
     lobby: baseLobby,
-    sessionId: ownerId,
     currentPlayerId: ownerPlayerId,
+    isHost: true,
     connectionState: 'connected',
     pseudonymError: null,
     isStarting: false,
@@ -180,7 +180,7 @@ describe('v2 SalonScreen', () => {
   });
 
   it('shows owner controls (grid-size + Jouer) for the owner', async () => {
-    await renderSalonReady({ sessionId: ownerId });
+    await renderSalonReady();
     expect(screen.getByRole('button', { name: 'Lancer la partie' })).toBeTruthy();
     expect(screen.getByRole('group', { name: 'Taille de la grille' })).toBeTruthy();
     expect(screen.getByRole('button', { name: '9 × 9' }).getAttribute('aria-pressed')).toBe('true');
@@ -188,20 +188,20 @@ describe('v2 SalonScreen', () => {
   });
 
   it('exposes the 28×20 landscape preset and emits (28, 20) on selection', async () => {
-    const { props } = await renderSalonReady({ sessionId: ownerId });
+    const { props } = await renderSalonReady();
     fireEvent.click(screen.getByRole('button', { name: '28 × 20' }));
     expect(props.onSetGridConfig).toHaveBeenCalledWith(28, 20);
   });
 
   it('reflects a 28×20 lobby config as the pressed preset', async () => {
     const landscape: Lobby = { ...baseLobby, gridConfig: { width: 28, height: 20 } };
-    await renderSalonReady({ sessionId: ownerId, lobby: landscape });
+    await renderSalonReady({ lobby: landscape });
     expect(screen.getByRole('button', { name: '28 × 20' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: '15 × 12' }).getAttribute('aria-pressed')).toBe('false');
   });
 
   it('hides owner controls for a non-owner', async () => {
-    await renderSalonReady({ sessionId: guestId });
+    await renderSalonReady({ isHost: false });
     expect(screen.queryByRole('button', { name: 'Lancer la partie' })).toBeNull();
     expect(screen.queryByRole('group', { name: 'Taille de la grille' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Nouveau code/ })).toBeNull();
@@ -212,7 +212,7 @@ describe('v2 SalonScreen', () => {
   });
 
   it('tells an invited player who starts the game, and on which size', async () => {
-    await renderSalonReady({ sessionId: guestId, currentPlayerId: guestPlayerId });
+    await renderSalonReady({ isHost: false, currentPlayerId: guestPlayerId });
     expect(screen.getByRole('heading', { name: 'Mésange va lancer la partie' })).toBeTruthy();
     expect(screen.getByText('Grille 9 × 9, choisie par l’hôte')).toBeTruthy();
   });
@@ -281,7 +281,7 @@ describe('v2 SalonScreen', () => {
     });
 
     it('tells an invited player what is coming, without the choice', async () => {
-      const guest = { sessionId: guestId, currentPlayerId: guestPlayerId, onSetMode: vi.fn() };
+      const guest = { isHost: false, currentPlayerId: guestPlayerId, onSetMode: vi.fn() };
       const { unmount } = await renderSalonReady({ ...guest, lobby: race });
       expect(screen.getByRole('heading', { name: 'Mésange va lancer la course' })).toBeTruthy();
       expect(screen.getByText('Chacun sa grille, la même pour tous')).toBeTruthy();
@@ -296,18 +296,18 @@ describe('v2 SalonScreen', () => {
       const { unmount } = await renderSalonReady({ onSetMode: vi.fn() });
       expect(screen.queryByText('Le jeu')).toBeNull();
       unmount();
-      const guest = await renderSalonReady({ sessionId: guestId, currentPlayerId: guestPlayerId });
+      const guest = await renderSalonReady({ isHost: false, currentPlayerId: guestPlayerId });
       expect(guest.container.querySelector('svg[viewBox="0 0 70 70"]')).toBeNull();
     });
   });
 
   it('is axe-clean for the owner (ADR-0050)', async () => {
-    const { container } = await renderSalonReady({ sessionId: ownerId });
+    const { container } = await renderSalonReady();
     await expectAxeClean(container);
   });
 
   it('is axe-clean for a non-owner (ADR-0050)', async () => {
-    const { container } = await renderSalonReady({ sessionId: guestId });
+    const { container } = await renderSalonReady({ isHost: false });
     await expectAxeClean(container);
   });
 });

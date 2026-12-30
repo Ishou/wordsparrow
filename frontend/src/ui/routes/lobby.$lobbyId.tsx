@@ -233,7 +233,7 @@ function V2LobbyPage() {
     }
   }, [auth, lobbyClient, lobbyId, showToast]);
 
-  const claimAtResult = lobby.ownerless && !isHost ? handleClaim : undefined;
+  const onClaim = lobby.ownerless && !isHost ? handleClaim : undefined;
   const signIn = <HostSignInSheet open={hostSignInOpen} authClient={ctx.authClient} onClose={() => setHostSignInOpen(false)} />;
 
   // The only involuntary exits from the game surface: server-confirmed 404 or a freed seat (honest states).
@@ -257,22 +257,26 @@ function V2LobbyPage() {
 
   if (lobby.state === 'WAITING') {
     return (
-      <SalonScreen
-        lobby={{ ...lobby, players: rosterPlayers }}
-        sessionId={sessionId}
-        currentPlayerId={currentPlayerId}
-        connectionState={connectionState}
-        pseudonymError={pseudonymError}
-        isStarting={isStarting}
-        isRotating={isRotating}
-        onRename={actions.rename}
-        onSetGridConfig={actions.setGridConfig}
-        onStart={actions.start}
-        onRotateCode={actions.rotateCode}
-        onCopyShareUrl={actions.copyShareUrl}
-        onLeave={handleLeave}
-        onClearPseudonymError={actions.clearPseudonymError}
-      />
+      <>
+        <SalonScreen
+          lobby={{ ...lobby, players: rosterPlayers }}
+          currentPlayerId={currentPlayerId}
+          isHost={isHost}
+          connectionState={connectionState}
+          pseudonymError={pseudonymError}
+          isStarting={isStarting}
+          isRotating={isRotating}
+          onRename={actions.rename}
+          onSetGridConfig={actions.setGridConfig}
+          onStart={actions.start}
+          onRotateCode={actions.rotateCode}
+          onCopyShareUrl={actions.copyShareUrl}
+          onClaim={onClaim}
+          onLeave={handleLeave}
+          onClearPseudonymError={actions.clearPseudonymError}
+        />
+        {signIn}
+      </>
     );
   }
 
@@ -347,7 +351,7 @@ function V2LobbyPage() {
           onGiveUp={actions.giveUp}
           onRematch={actions.rematch}
           onReturnToSalon={actions.returnToSalon}
-          onClaim={claimAtResult}
+          onClaim={onClaim}
           onHome={handleHomeFromRace}
         />
         {signIn}
@@ -371,7 +375,7 @@ function V2LobbyPage() {
           isHost={isHost}
           onRematchNow={actions.rematch}
           onCancelRematch={actions.returnToSalon}
-          onClaim={claimAtResult}
+          onClaim={onClaim}
           onHome={handleLeave}
         />
         {signIn}
