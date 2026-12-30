@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { startMultiplayerGame } from './lib/multiHelpers';
 import { ANSWERS, boxOf, clueCard, GRID_ID, gridView, inHand, key, openGrid, PHONE, settled, still, tapCell, wordStart, writeLetter, zoomIn, zoomOut } from './lib/play';
+import { startRace } from './lib/race';
 
 test.use(PHONE);
 
@@ -75,6 +76,15 @@ test('nothing goes under the notch, on either side', async ({ page }) => {
 test('a shared game stands the same way', async ({ page }) => {
   await page.setViewportSize({ width: 664, height: 330 });
   await startMultiplayerGame(page);
+  await settled(page);
+  await expectBeside(page);
+});
+
+test('a race names everyone on one row, then stands the same way', async ({ page }) => {
+  await page.setViewportSize({ width: 664, height: 330 });
+  await startRace(page, 6);
+  for (const racer of await page.getByRole('list', { name: 'Joueurs' }).getByRole('listitem').all()) await expect(racer).toBeInViewport({ ratio: 1 });
+  await expect(inHand(page)).toBeVisible({ timeout: 5_000 });
   await settled(page);
   await expectBeside(page);
 });
