@@ -4,6 +4,7 @@ import com.bliss.game.application.ports.Clock
 import com.bliss.game.application.ports.IdleLobbies
 import com.bliss.game.application.ports.LobbyRepository
 import com.bliss.game.application.ports.SessionSecretRepository
+import com.bliss.game.domain.LobbyId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -88,11 +89,12 @@ class LobbyGarbageCollector(
     ): Int =
         alone(kind.name) { repo.findIdle(kind, cutoff) }
             .orEmpty()
-            .count { id -> alone(kind.name) { repo.deleteIdle(id, kind, cutoff) } == true }
+            .count { id -> alone(kind.name, id) { repo.deleteIdle(id, kind, cutoff) } == true }
 
     /** Runs one part of a sweep, whose failure stops no other. Errors may quote a stored game: only their type is logged. */
     private suspend fun <T> alone(
         step: String,
+        lobbyId: LobbyId? = null,
         run: suspend () -> T,
     ): T? =
         try {
@@ -100,7 +102,7 @@ class LobbyGarbageCollector(
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (cause: Exception) {
-            log.warn("lobby.gc.step_failed step={} error={}", step, cause.javaClass.simpleName)
+            log.warn("lobby.gc.step_failed step={} lobbyId={} error={}", step, lobbyId?.value, cause.javaClass.simpleName)
             null
         }
 

@@ -33,6 +33,8 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
+import org.slf4j.Logger
+import java.lang.reflect.Proxy
 import java.time.Duration
 import java.time.Instant
 
@@ -406,7 +408,17 @@ class LobbyGarbageCollectorTest {
                 }
             h.clock.advance(inProgressTtl)
 
-            assertThat(LobbyGarbageCollector(failing, h.secrets, h.clock).sweepOnce()).isEqualTo(2)
+            val warnings = mutableListOf<List<Any?>>()
+            val log =
+                Proxy.newProxyInstance(javaClass.classLoader, arrayOf(Logger::class.java)) { _, method, args ->
+                    if (method.name == "warn") warnings += args.drop(1).flatMap { (it as? Array<*>)?.toList() ?: listOf(it) }
+                    null
+                } as Logger
+
+            assertThat(LobbyGarbageCollector(failing, h.secrets, h.clock, log = log).sweepOnce()).isEqualTo(2)
+
+            val error = "IllegalStateException"
+            assertThat(warnings).isEqualTo(listOf(listOf("COMPLETED", null, error), listOf("IN_PROGRESS", lobbies[1].id.value, error)))
 
             assertThat(lobbies.map { h.repo.findById(it.id) != null }).isEqualTo(listOf(false, true, false))
             assertThat(h.secrets.cutoff).isNotNull()
