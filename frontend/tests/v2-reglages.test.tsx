@@ -93,9 +93,35 @@ describe('v2 réglages screen', () => {
     expect(screen.getByRole('link', { name: /^Abonnement/ }).getAttribute('href')).toBe('/abonnement');
     const texts = within(screen.getByRole('navigation', { name: 'Aide et informations' }));
     expect(texts.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
-      '/aide', 'mailto:contact@wordsparrow.io', '/a-propos', '/confidentialite', '/mentions-legales', '/conditions-abonnement',
+      '/aide', 'mailto:contact@wordsparrow.io', '/a-propos',
     ]);
+    const legal = within(screen.getByRole('navigation', { name: 'Liens légaux' }));
+    expect(legal.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/confidentialite', '/mentions-legales', '/conditions-abonnement']);
     expect(screen.getByRole('link', { name: 'Retour' }).getAttribute('href')).toBe('/');
+  });
+
+  it('offers nothing to press or read in the place kept for an unknown visitor', async () => {
+    renderReglages(stubAuth({ whoami: () => new Promise(() => {}) }));
+    const place = await screen.findByRole('status', { name: 'Chargement du compte' });
+    expect(within(place).queryByRole('heading')).toBeNull();
+    expect(within(place).queryByRole('button')).toBeNull();
+    expect(within(place).getByText('Garde ta progression').closest('[inert]')).not.toBeNull();
+  });
+
+  it.each([['a guest', null], ['a player', { userId: USER_ID, displayName: 'Mésange' }]])('gives %s the settings, then the account, the help and the legal texts', async (_, who) => {
+    const { container } = renderReglages(stubAuth({ whoami: vi.fn().mockResolvedValue(who) }));
+    await screen.findByRole('heading', { level: 1, name: who ? 'Mésange' : 'Garde ta progression' });
+    const stops = [
+      screen.getByRole('heading', { level: 1 }),
+      screen.getByRole('heading', { level: 2, name: 'Réglages' }),
+      ...(who ? [screen.getByRole('link', { name: /^Compte/ })] : []),
+      screen.getByRole('link', { name: /^Abonnement/ }),
+      screen.getByRole('heading', { level: 2, name: 'Aide et informations' }),
+      screen.getByRole('navigation', { name: 'Liens légaux' }),
+    ];
+    const inPage = [...container.querySelectorAll('*')];
+    const places = stops.map((stop) => inPage.indexOf(stop));
+    expect(places).toEqual([...places].sort((a, b) => a - b));
   });
 
   it('shows a returning player their page before the server answers, and forgets them once signed out', async () => {

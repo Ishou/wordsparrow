@@ -54,7 +54,7 @@ for (const [screen, use] of [['computer', {}], ['phone', PHONE]] as const) {
       await page.goto('/reglages');
       await settled(page);
       const main = page.getByRole('main');
-      for (const line of [main.getByRole('link', { name: /^Abonnement/ }), main.locator('label', { hasText: 'Sons' }), main.locator('label', { hasText: 'Réduire les animations' }), main.getByRole('link', { name: 'Conditions de vente' })]) await expectRing(page, line);
+      for (const line of [main.locator('label', { hasText: 'Sons' }), main.locator('label', { hasText: 'Réduire les animations' }), main.getByRole('link', { name: /^Abonnement/ }), main.getByRole('link', { name: /^À propos/ })]) await expectRing(page, line);
     });
 
     test('is the outline of a card that holds a single line', async ({ page }) => {

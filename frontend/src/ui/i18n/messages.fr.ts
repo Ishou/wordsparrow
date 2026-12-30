@@ -711,8 +711,6 @@ export const fr = {
   'v2.reglages.install.label': "Installer l’application",
   'v2.reglages.install.sub': "Sur ton écran d’accueil",
   'v2.reglages.about': 'À propos',
-  'v2.reglages.about.privacy': 'Confidentialité',
-  'v2.reglages.about.legal': 'Mentions légales',
   'v2.reglages.about.terms': 'Conditions de vente',
   'v2.reglages.help': 'Aide',
   'v2.reglages.help.contact': 'Nous écrire',

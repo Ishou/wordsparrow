@@ -94,4 +94,10 @@ describe('HomeFooterLinks', () => {
     await show(<HomeFooterLinks />);
     expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/confidentialite', '/mentions-legales', '/conditions-abonnement', '/aide']);
   });
+
+  it('leaves the help out where the page already leads to it', async () => {
+    await show(<HomeFooterLinks help={false} />);
+    expect(screen.queryByRole('link', { name: 'Aide' })).toBeNull();
+    expect(screen.getAllByRole('link')).toHaveLength(3);
+  });
 });

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useRouteContext } from '@tanstack/react-router';
-import { DownloadSimple, EnvelopeSimple, FileText, Info, LockSimple, Question, SignOut, SkipForward, SpeakerHigh, Star, User } from '@phosphor-icons/react';
+import { DownloadSimple, EnvelopeSimple, Info, Question, SignOut, SkipForward, SpeakerHigh, Star, User } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import { Skeleton } from '@/design-system';
 import type { ThemePreference, ThemeStore } from '@/application/session/ThemeStore';
@@ -10,6 +10,7 @@ import { useInstallPrompt } from '@/ui/lib/useInstallPrompt';
 import { useWaited } from '@/ui/lib/useWaited';
 import { appears } from '@/ui/page/pageStyles';
 import { SkyPage } from '@/ui/page/SkyPage';
+import { HomeFooterLinks } from '@/ui/home/HomeFooterLinks';
 import { useAuth } from '@/ui/components/auth';
 import { useSubscriber } from '@/ui/components/billing';
 import { AmbienceTiles } from './AmbienceTiles';
@@ -25,7 +26,9 @@ import { useSignOut } from './useSignOut';
 const page = css({ display: 'flex', flexDirection: 'column', gap: '18px', lg: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', columnGap: '28px', rowGap: '20px', alignItems: 'start' } });
 const wide = css({ gridColumn: '1 / -1' });
 const side = css({ display: 'flex', flexDirection: 'column', gap: '18px', minWidth: 0, lg: { gap: '20px' } });
-const install = css({ lg: { order: 1 } });
+// As tall as the guest's card, which most often takes its place.
+const unknown = css({ position: 'relative', '& > [aria-hidden=true]:first-child': { visibility: 'hidden' } });
+const overIt = css({ position: 'absolute', inset: 0 });
 const srOnly = css({ srOnly: true });
 const waiting = css({ marginBlock: '3.5px' });
 
@@ -38,7 +41,7 @@ function Ambience({ themeStore }: { readonly themeStore: ThemeStore }) {
   return <AmbienceTiles value={pref} onChange={change} />;
 }
 
-/** The player's page: who they are, their settings, and every text of the site. */
+/** The player's page: who they are, their settings, their account, and the way to every text of the site. */
 export function PlayerScreen() {
   const { state, refresh } = useAuth();
   const subscribed = useSubscriber();
@@ -64,14 +67,9 @@ export function PlayerScreen() {
           ) : name === undefined ? (
             <>
               <h1 className={srOnly}>{t('v2.reglages.title')}</h1>
-              <div role="status" aria-busy="true" aria-label={t('v2.reglages.account.loading')}><Skeleton tone="onCard" height={162} radius={22} /></div>
+              <div role="status" aria-busy="true" aria-label={t('v2.reglages.account.loading')} className={unknown}><div aria-hidden="true" inert><GuestCard level={2} /></div><Skeleton tone="onCard" height="100%" radius={22} className={overIt} /></div>
             </>
           ) : <GuestCard level={1} />}
-          <ul className={settingsCard}>
-            {name ? <SettingsRow icon={User} tone="rose" to="/compte" label={t('player.account')} sub={t('player.account.sub')} /> : null}
-            <SettingsRow icon={Star} tone="or" to="/abonnement" label={t('player.subscription')} sub={subscriber === undefined && name !== null ? <Skeleton tone="onCard" width={130} height={11} radius={6} className={waiting} /> : <span className={cx(waited && appears)}>{subscriber ? t('player.subscription.manage') : t('player.subscription.offer')}</span>} />
-            {name ? <SettingsRow icon={SignOut} tone="sable" onClick={() => void signOut(false)} label={t('common.logout')} chevron={false} /> : null}
-          </ul>
           <section>
             <h2 className={cardTitle}>{t('v2.reglages.title')}</h2>
             <div className={settingsCard}>
@@ -84,25 +82,26 @@ export function PlayerScreen() {
           </section>
         </div>
         <div className={side}>
-          {canInstall ? (
-            <div className={install}>
-              <ul className={settingsCard}>
-                <SettingsRow icon={DownloadSimple} tone="rose" onClick={promptInstall} label={t('v2.reglages.install.label')} sub={t('v2.reglages.install.sub')} />
-              </ul>
-            </div>
-          ) : null}
+          <ul className={settingsCard}>
+            {name ? <SettingsRow icon={User} tone="rose" to="/compte" label={t('player.account')} sub={t('player.account.sub')} /> : null}
+            <SettingsRow icon={Star} tone="or" to="/abonnement" label={t('player.subscription')} sub={subscriber === undefined && name !== null ? <Skeleton tone="onCard" width={130} height={11} radius={6} className={waiting} /> : <span className={cx(waited && appears)}>{subscriber ? t('player.subscription.manage') : t('player.subscription.offer')}</span>} />
+            {name ? <SettingsRow icon={SignOut} tone="sable" onClick={() => void signOut(false)} label={t('common.logout')} chevron={false} /> : null}
+          </ul>
           <nav aria-labelledby="player-texts">
             <h2 id="player-texts" className={cardTitle}>{t('player.texts')}</h2>
             <ul className={settingsCard}>
               <SettingsRow icon={Question} tone="sable" to="/aide" label={t('v2.reglages.help')} sub={t('player.help.sub')} />
               <SettingsRow icon={EnvelopeSimple} tone="sable" href="mailto:contact@wordsparrow.io" label={t('v2.reglages.help.contact')} sub="contact@wordsparrow.io" />
               <SettingsRow icon={Info} tone="sable" to="/a-propos" label={t('v2.reglages.about')} sub={t('player.about.sub')} />
-              <SettingsRow icon={LockSimple} tone="sable" to="/confidentialite" label={t('v2.reglages.about.privacy')} />
-              <SettingsRow icon={FileText} tone="sable" to="/mentions-legales" label={t('v2.reglages.about.legal')} />
-              <SettingsRow icon={FileText} tone="sable" to="/conditions-abonnement" label={t('v2.reglages.about.terms')} />
             </ul>
           </nav>
+          {canInstall ? (
+            <ul className={settingsCard}>
+              <SettingsRow icon={DownloadSimple} tone="rose" onClick={promptInstall} label={t('v2.reglages.install.label')} sub={t('v2.reglages.install.sub')} />
+            </ul>
+          ) : null}
         </div>
+        <div className={wide}><HomeFooterLinks help={false} /></div>
       </div>
     </SkyPage>
   );
