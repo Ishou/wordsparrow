@@ -49,6 +49,8 @@ Add a player-facing report capture to `survey/`:
   cross-context mailer — each context owns its sender and its own Brevo secret,
   consistent with the no-cross-context-imports rule. The API-5xx SigNoz alert
   posture (ADR-0032) is an alert rule, not application code, and is unchanged.
+  The email holds the word, the clue, the reason, the surface and a link to
+  `/signalements`. The player's note is read on that page only (2026-12-30).
 - **Maintainer triage at `/signalements`, gated on `contribuer`.** The
   maintainer queue (`GET /v1/signalements`) and the decision endpoint
   (`POST /v1/signalements/{reportId}/decision`) require the `contribuer`

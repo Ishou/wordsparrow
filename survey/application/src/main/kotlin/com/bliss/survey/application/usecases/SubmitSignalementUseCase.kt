@@ -37,6 +37,8 @@ data class SubmitSignalementCommand(
     val reporterId: UserId?,
 )
 
+private const val REPORTS_PAGE_URL = "https://wordsparrow.io/signalements"
+
 class SubmitSignalementUseCase(
     private val reports: SignalementRepository,
     private val ids: IdGenerator,
@@ -123,6 +125,7 @@ class SubmitSignalementUseCase(
             appendLine("Définition : ${cmd.clueText}")
             appendLine("Raison : ${cmd.reason.name.lowercase()}")
             appendLine("Surface : ${cmd.surface.name.lowercase()}")
-            cmd.note?.let { appendLine("Note : $it") }
+            appendLine()
+            appendLine("À traiter ici : $REPORTS_PAGE_URL")
         }
 }
