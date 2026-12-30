@@ -1,6 +1,7 @@
 package com.bliss.game.infrastructure.auth
 
 import com.bliss.game.application.auth.CookieVerifier
+import com.bliss.game.application.auth.IdentityUnavailableException
 import com.bliss.game.application.auth.WhoAmI
 import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.UserId
@@ -40,21 +41,30 @@ class HttpCookieVerifier(
     private val cache = ConcurrentHashMap<String, Entry>()
     private val log = LoggerFactory.getLogger(HttpCookieVerifier::class.java)
 
-    override suspend fun verify(rawCookieValue: String?): WhoAmI? {
-        val cookie = rawCookieValue?.takeIf { it.isNotBlank() } ?: return null
-        val current = now()
-        val cached = cache[cookie]
-        if (cached != null && cached.expiresAt.isAfter(current)) return cached.value
+    override suspend fun verify(rawCookieValue: String?): WhoAmI? =
+        cookieIn(rawCookieValue)
+            ?.let {
+                cached(it) ?: ask(it, fresh = false)
+            }?.value
 
-        val response = whoamiCall(cookie, fresh = false) ?: return null
-        return interpret(cookie, current, response, fresh = false)
+    override suspend fun verifyOrThrow(rawCookieValue: String?): WhoAmI? {
+        val cookie = cookieIn(rawCookieValue) ?: return null
+        return (cached(cookie) ?: ask(cookie, fresh = false) ?: throw IdentityUnavailableException()).value
     }
 
-    override suspend fun verifyFresh(rawCookieValue: String?): WhoAmI? {
-        val cookie = rawCookieValue?.takeIf { it.isNotBlank() } ?: return null
+    override suspend fun verifyFresh(rawCookieValue: String?): WhoAmI? = cookieIn(rawCookieValue)?.let { ask(it, fresh = true) }?.value
+
+    private fun cookieIn(raw: String?) = raw?.takeIf { it.isNotBlank() }
+
+    private fun cached(cookie: String): Entry? = cache[cookie]?.takeIf { it.expiresAt.isAfter(now()) }
+
+    /** Null when identity-api gave no answer that can be read. */
+    private suspend fun ask(
+        cookie: String,
+        fresh: Boolean,
+    ): Entry? {
         val current = now()
-        val response = whoamiCall(cookie, fresh = true) ?: return null
-        return interpret(cookie, current, response, fresh = true)
+        return whoamiCall(cookie, fresh)?.let { interpret(cookie, current, it, fresh) }
     }
 
     private suspend fun whoamiCall(
@@ -67,9 +77,9 @@ class HttpCookieVerifier(
             }
         } catch (cause: Throwable) {
             if (fresh) {
-                log.warn("identity-api whoami unreachable (verifyFresh); failing closed", cause)
+                log.warn("identity-api whoami unreachable (verifyFresh); failing closed cause={}", cause.javaClass.name)
             } else {
-                log.warn("identity-api whoami unreachable; failing closed", cause)
+                log.warn("identity-api whoami unreachable; failing closed cause={}", cause.javaClass.name)
             }
             null
         }
@@ -79,7 +89,7 @@ class HttpCookieVerifier(
         current: Instant,
         response: HttpResponse,
         fresh: Boolean,
-    ): WhoAmI? =
+    ): Entry? =
         try {
             when (response.status) {
                 HttpStatusCode.OK -> {
@@ -87,13 +97,9 @@ class HttpCookieVerifier(
                     val parsed = json.decodeFromString(WhoAmIResponse.serializer(), body)
                     // Absent capabilities => empty set; the host gate only denies, so a parse gap never escalates (ADR-0083, ADR-0079 §6).
                     val result = WhoAmI(UserId(parsed.userId), Pseudonym.of(parsed.displayName), parsed.capabilities.toSet())
-                    cache[cookie] = Entry(result, current.plus(cacheTtl))
-                    result
+                    Entry(result, current.plus(cacheTtl)).also { cache[cookie] = it }
                 }
-                HttpStatusCode.Unauthorized -> {
-                    cache[cookie] = Entry(null, current.plus(cacheTtl))
-                    null
-                }
+                HttpStatusCode.Unauthorized -> Entry(null, current.plus(cacheTtl)).also { cache[cookie] = it }
                 else -> {
                     if (fresh) {
                         log.warn(
@@ -108,9 +114,9 @@ class HttpCookieVerifier(
             }
         } catch (cause: Throwable) {
             if (fresh) {
-                log.warn("identity-api whoami response unparseable (verifyFresh); failing closed", cause)
+                log.warn("identity-api whoami response unparseable (verifyFresh); failing closed cause={}", cause.javaClass.name)
             } else {
-                log.warn("identity-api whoami response unreadable/unparseable; failing closed", cause)
+                log.warn("identity-api whoami response unreadable/unparseable; failing closed cause={}", cause.javaClass.name)
             }
             null
         }

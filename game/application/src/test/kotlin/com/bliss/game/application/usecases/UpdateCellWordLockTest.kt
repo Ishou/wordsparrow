@@ -22,6 +22,8 @@ import com.bliss.game.domain.LetterCell
 import com.bliss.game.domain.LobbyLifecycleState
 import com.bliss.game.domain.PlayerId
 import com.bliss.game.domain.Position
+import com.bliss.game.domain.SessionId
+import com.bliss.game.domain.UserId
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import java.time.Duration
@@ -443,6 +445,36 @@ class UpdateCellWordLockTest {
             assertThat(out.events.last()).isInstanceOf(LobbyEvent.GameSolved::class)
             assertThat(out.value.game?.completedAt).isEqualTo(last)
             assertThat(h.recheck(lobby.id).requireSuccess().events).isEmpty()
+        }
+
+    @Test
+    fun `a word found late goes to its player, whichever of their devices wrote it`() =
+        runTest {
+            val h = Harness(puzzle, failingPositions = setOf(across01, down23))
+            val account = UserId("33333333-3333-3333-3333-333333333333")
+            val (first, second) = SessionId("0190e3a4-7a2c-7c9e-8f1a-000000000003") to SessionId("0190e3a4-7a2c-7c9e-8f1a-000000000004")
+            val lobby = h.create(sessionA, alice).value
+            h.joinWithUserId(lobby.id, first, bob, lobby.code.value, account).requireSuccess()
+            h.start(lobby.id, sessionA).requireSuccess()
+
+            suspend fun write(
+                device: SessionId,
+                vararg letters: Pair<Position, Char>,
+            ) = letters.forEach { (cell, letter) ->
+                h.update(lobby.id, device, PlayerId.of(account, device), cell, Letter(letter)).requireSuccess()
+            }
+            write(first, cross03 to 'S', down13 to 'E', down23 to 'L')
+            h.joinWithUserId(lobby.id, second, bob, code = null, account).requireSuccess()
+            write(first, across01 to 'P', across02 to 'A')
+
+            h.wordValidator.failingPositions = emptySet()
+            val found =
+                h
+                    .recheck(lobby.id)
+                    .requireSuccess()
+                    .events
+                    .filterIsInstance<LobbyEvent.WordLocked>()
+            assertThat(found.map { it.lockedBy }).containsExactly(PlayerId.of(account, second))
         }
 
     @Test
