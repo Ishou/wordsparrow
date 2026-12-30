@@ -10,7 +10,7 @@ export interface Answer {
   readonly lateMs?: number;
   /** Never answers, to hold the page in its loading state. */
   readonly pending?: true;
-  /** Answers in force once this one was given, e.g. a session that ends with a sign-out. */
+  /** Answers in force once this one was given, the page loaded again included, e.g. a session that ends with a sign-out. */
   readonly then?: ReadonlyArray<Answer>;
 }
 
@@ -32,6 +32,7 @@ export async function answerWith(page: Page, answers: ReadonlyArray<Answer>): Pr
           worker.use(...some.map((answer) => http[answer.method ?? 'get'](`*${answer.path}`, async () => {
             if (answer.pending) return new Promise(() => {});
             if (answer.lateMs) await new Promise((next) => setTimeout(next, answer.lateMs));
+            if (answer.then) sessionStorage.setItem('e2e.then', JSON.stringify(answer.then));
             if (answer.then) use(answer.then);
             // Neither given: the real handler answers as usual, just delayed by lateMs above.
             if (answer.status === undefined && answer.body === undefined) return;
@@ -39,7 +40,7 @@ export async function answerWith(page: Page, answers: ReadonlyArray<Answer>): Pr
             return new HttpResponse(status === 204 ? null : JSON.stringify(answer.body ?? {}), { status, headers: { 'content-type': status < 400 ? 'application/json' : 'application/problem+json' } });
           })));
         w.__answer__ = use;
-        use(list);
+        use([...JSON.parse(sessionStorage.getItem('e2e.then') ?? '[]') as Answer[], ...list]);
         ready();
       };
       install();

@@ -10,6 +10,7 @@ import {
   hasProgress,
   type SoloStorePayload,
 } from '@/application/progress/SoloStorePayload';
+import { keepForPlayer } from './localStorageSession';
 
 // One value per grid, so a letter never rewrites the whole history (ADR-0126).
 const GRID_PREFIX = 'bliss.solo.grid.';
@@ -99,7 +100,7 @@ function writeGrid(sessionId: string, puzzleId: string, grid: SoloStorePayload):
     }
     const raw = encodeGrid(grid);
     if (globalThis.localStorage?.getItem(key) === raw) return true;
-    globalThis.localStorage?.setItem(key, raw);
+    keepForPlayer(key, raw);
     parsed.set(key, { raw, grid });
     return true;
   } catch {
@@ -307,7 +308,7 @@ export function loadSoloSyncState(sessionId: string): SyncState | null {
 
 export function saveSoloSyncState(sessionId: string, state: SyncState): void {
   try {
-    globalThis.localStorage?.setItem(`${SYNC_PREFIX}${sessionId}`, JSON.stringify(state));
+    keepForPlayer(`${SYNC_PREFIX}${sessionId}`, JSON.stringify(state));
   } catch {
     // Without room the next sync starts from an older position, which only repeats work.
   }

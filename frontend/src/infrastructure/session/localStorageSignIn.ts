@@ -1,4 +1,5 @@
 import type { SignInMemory } from '@/application/session/SignInMemory';
+import { keepForPlayer } from './localStorageSession';
 
 const KEY = 'wordsparrow.signedInAs';
 
@@ -13,7 +14,7 @@ export const localStorageSignIn: SignInMemory = {
   },
   remember(displayName) {
     try {
-      globalThis.localStorage?.setItem(KEY, displayName ?? '');
+      keepForPlayer(KEY, displayName ?? '');
     } catch {
       // Without storage, the page waits for the server as it did before.
     }

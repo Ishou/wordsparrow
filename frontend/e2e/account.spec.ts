@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { answerWith, GUEST, signedIn, type Answer } from './lib/api';
+import { letters, openGrid } from './lib/play';
 
 const signedOut = (method: Answer['method'], path: string): Answer => ({ method, path, status: 204, then: GUEST });
 const space = (page: Page, name: string) => page.getByRole('link', { name: `Ton espace, ${name}` });
@@ -66,8 +67,7 @@ test('signing out gives the guest page back', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Se connecter' })).toBeVisible();
 });
 
-test('erasing the account takes the pseudonym as proof, then goes back to a guest’s home', async ({ page }) => {
-  await answerWith(page, [...signedIn(), signedOut('delete', '/v1/users/me')]);
+async function erase(page: Page): Promise<void> {
   await page.goto('/compte');
   await page.getByRole('button', { name: 'Effacer mes données' }).click();
   const sheet = page.getByRole('dialog', { name: 'Effacer tes données' });
@@ -78,7 +78,32 @@ test('erasing the account takes the pseudonym as proof, then goes back to a gues
   await expect(confirm).toBeDisabled();
   await proof.fill('Mésange 12');
   await confirm.click();
+}
+
+test('erasing the account takes the pseudonym as proof, then goes back to a guest’s home', async ({ page }) => {
+  await answerWith(page, [...signedIn(), signedOut('delete', '/v1/users/me')]);
+  await erase(page);
 
   await expect(page).toHaveURL(/\/$/);
   await expect(guestSpace(page)).toBeVisible();
+});
+
+test('erasing the account empties the device, and the grid open in another tab', async ({ context, page }) => {
+  const grid = await context.newPage();
+  await answerWith(grid, signedIn());
+  await openGrid(grid);
+  await letters(grid).first().fill('A');
+  const session = await grid.evaluate(() => localStorage.getItem('bliss.session.id')!);
+  const stored = () => page.evaluate((id) => Object.keys(localStorage).filter((key) => key.includes(id)), session);
+
+  await answerWith(page, [...signedIn(), signedOut('delete', '/v1/users/me')]);
+  await page.goto('/compte');
+  expect(await stored()).not.toEqual([]);
+  const reloaded = grid.waitForEvent('load');
+  await erase(page);
+  await expect(guestSpace(page)).toBeVisible();
+
+  await reloaded;
+  await expect(letters(grid).first()).toHaveValue('');
+  expect(await stored()).toEqual([]);
 });

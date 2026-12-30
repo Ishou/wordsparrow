@@ -8,14 +8,12 @@ const DISPLAY_NAME = 'Lapin 472';
 
 let routeContext: Record<string, unknown> = {};
 let authState: AuthState = { status: 'authed', whoami: { userId: USER_ID, displayName: DISPLAY_NAME } };
-let refresh = vi.fn().mockResolvedValue(undefined);
 
 // Stub authClient + useAuth directly rather than driving a real AuthProvider round-trip.
 vi.mock('@tanstack/react-router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@tanstack/react-router')>();
   return {
     ...actual,
-    useNavigate: () => vi.fn(),
     useRouteContext: () => routeContext,
   };
 });
@@ -24,7 +22,7 @@ vi.mock('@/ui/components/auth', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/ui/components/auth')>();
   return {
     ...actual,
-    useAuth: () => ({ state: authState, status: authState.status, refresh }),
+    useAuth: () => ({ state: authState, status: authState.status }),
   };
 });
 
@@ -49,7 +47,6 @@ const originalLocation = window.location;
 
 beforeEach(() => {
   authState = { status: 'authed', whoami: { userId: USER_ID, displayName: DISPLAY_NAME } };
-  refresh = vi.fn().mockResolvedValue(undefined);
   routeContext = {};
 });
 
@@ -65,53 +62,28 @@ async function openAndTypeConfirmation() {
 }
 
 describe('EraseData', () => {
-  it('hard-navigates home when the erase succeeds but the session refresh fails', async () => {
+  it('erases the device once the account is erased, then loads the home afresh', async () => {
     Object.defineProperty(window, 'location', {
       configurable: true,
       value: { ...originalLocation, href: 'http://localhost/compte' },
     });
-    routeContext = { authClient: fakeAuthClient({ deleteMe: vi.fn().mockResolvedValue(undefined) }) };
-    refresh.mockRejectedValue(new Error('offline'));
+    const clearLocalSession = vi.fn(() => expect(window.location.href).not.toBe('/'));
+    routeContext = { authClient: fakeAuthClient({ deleteMe: vi.fn().mockResolvedValue(undefined) }), sessionClient: { clearLocalSession } };
 
     render(<EraseData />);
     await openAndTypeConfirmation();
+    expect(screen.getByRole('dialog')).toHaveTextContent('Les grilles commencées dans ce navigateur sont effacées aussi, même celles d’un autre joueur.');
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Effacer définitivement' }));
     });
 
     await waitFor(() => expect(window.location.href).toBe('/'));
-  });
-
-  it('also erases the days kept to count returns, once the account is erased', async () => {
-    const eraseKept = vi.fn();
-    routeContext = { authClient: fakeAuthClient({ deleteMe: vi.fn().mockResolvedValue(undefined) }), audienceChoice: { eraseKept } };
-
-    render(<EraseData />);
-    await openAndTypeConfirmation();
-    expect(eraseKept).not.toHaveBeenCalled();
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Effacer définitivement' }));
-    });
-
-    expect(eraseKept).toHaveBeenCalledOnce();
-  });
-
-  it('also forgets the grid being written, once the account is erased', async () => {
-    const clear = vi.fn();
-    routeContext = { authClient: fakeAuthClient({ deleteMe: vi.fn().mockResolvedValue(undefined) }), authoredDrafts: { clear } };
-
-    render(<EraseData />);
-    await openAndTypeConfirmation();
-    expect(clear).not.toHaveBeenCalled();
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Effacer définitivement' }));
-    });
-
-    expect(clear).toHaveBeenCalledWith(USER_ID);
+    expect(clearLocalSession).toHaveBeenCalledOnce();
   });
 
   it('shows an inline error and stays open when deleteMe itself fails', async () => {
-    routeContext = { authClient: fakeAuthClient({ deleteMe: vi.fn().mockRejectedValue(new Error('boom')) }) };
+    const clearLocalSession = vi.fn();
+    routeContext = { authClient: fakeAuthClient({ deleteMe: vi.fn().mockRejectedValue(new Error('boom')) }), sessionClient: { clearLocalSession } };
 
     render(<EraseData />);
     await openAndTypeConfirmation();
@@ -120,6 +92,6 @@ describe('EraseData', () => {
     });
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/La suppression a échoué/i);
-    expect(refresh).not.toHaveBeenCalled();
+    expect(clearLocalSession).not.toHaveBeenCalled();
   });
 });

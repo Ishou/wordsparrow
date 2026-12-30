@@ -1,5 +1,6 @@
 import type { AuthoredDrafts, Draft } from '@/application';
 import type { AuthoredEntry } from '@/domain';
+import { keepForPlayer } from './localStorageSession';
 
 const DRAFT = 'wordsparrow.authored.draft';
 const NOTHING: AuthoredEntry = { word: '', clue: '' };
@@ -16,7 +17,7 @@ function read(key: string): unknown {
 }
 function write(key: string, value: unknown): void {
   try {
-    globalThis.localStorage?.setItem(key, JSON.stringify(value));
+    keepForPlayer(key, JSON.stringify(value));
   } catch {
     // Without storage the draft lives as long as the page.
   }

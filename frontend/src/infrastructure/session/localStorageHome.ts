@@ -1,5 +1,6 @@
 import type { CustomPuzzleSummary, DailySummary } from '@/application';
 import type { HomeMemory, KeptGames, KeptHome, KeptToday } from '@/application/session/HomeMemory';
+import { keepForPlayer } from './localStorageSession';
 
 const KEY = 'wordsparrow.home';
 const EMPTY: KeptHome = { player: null, subscriber: false, dailies: [], customs: [] };
@@ -38,7 +39,7 @@ export const localStorageHome: HomeMemory = {
   load: read,
   remember(part) {
     try {
-      globalThis.localStorage?.setItem(KEY, JSON.stringify({ ...(read() ?? EMPTY), ...part }));
+      keepForPlayer(KEY, JSON.stringify({ ...(read() ?? EMPTY), ...part }));
     } catch {
       // Without storage, the home fills up as the lists arrive.
     }

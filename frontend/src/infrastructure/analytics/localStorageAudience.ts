@@ -1,4 +1,5 @@
 import type { AudienceChoice, DaysPlayedStore } from '@/application/analytics';
+import { keepForPlayer } from '@/infrastructure/session/localStorageSession';
 
 const KEY = 'wordsparrow.audience';
 const DAYS_KEY = 'wordsparrow.audience.days';
@@ -49,7 +50,7 @@ export const localStorageDaysPlayed: DaysPlayedStore = {
     daysHere = null;
     try {
       if (days.length === 0) globalThis.localStorage?.removeItem(DAYS_KEY);
-      else globalThis.localStorage?.setItem(DAYS_KEY, JSON.stringify(days));
+      else keepForPlayer(DAYS_KEY, JSON.stringify(days));
     } catch {
       daysHere = days;
     }
@@ -74,6 +75,5 @@ export function createAudienceChoice(onRefused: () => void): AudienceChoice {
       eraseDaysPlayed();
       onRefused();
     },
-    eraseKept: eraseDaysPlayed,
   };
 }

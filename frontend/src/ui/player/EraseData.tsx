@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useRouteContext } from '@tanstack/react-router';
+import { useRouteContext } from '@tanstack/react-router';
 import { cx } from 'styled-system/css';
 import { t } from '@/ui/i18n';
 import { button, danger, errorText, field, fieldLabel, quiet } from '@/ui/page/pageStyles';
@@ -9,9 +9,8 @@ import { useAuth } from '@/ui/components/auth';
 
 // Auth-only RGPD erasure; guests have no server account.
 export function EraseData() {
-  const { state, refresh } = useAuth();
-  const { authClient, audienceChoice, authoredDrafts } = useRouteContext({ from: '__root__' });
-  const navigate = useNavigate();
+  const { state } = useAuth();
+  const { authClient, sessionClient } = useRouteContext({ from: '__root__' });
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
   const [deleting, setDeleting] = useState(false);
@@ -39,16 +38,9 @@ export function EraseData() {
       setDeleting(false);
       return;
     }
-    audienceChoice?.eraseKept();
-    authoredDrafts?.clear(state.whoami.userId);
-    try {
-      await refresh({ sessionChanged: true });
-    } catch {
-      // Erase succeeded but the session refresh didn't: hard-navigate so no stale auth chrome survives.
-      window.location.href = '/';
-      return;
-    }
-    void navigate({ to: '/' });
+    sessionClient.clearLocalSession();
+    // A full load, since the page still holds the erased player in memory.
+    window.location.href = '/';
   };
 
   return (
