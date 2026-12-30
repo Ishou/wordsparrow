@@ -6,12 +6,11 @@ import type { AuthClient } from '@/application/auth';
 import { isGuestAsFarAsKnown, useOptionalAuth } from '@/ui/components/auth';
 import { focusable } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
-import { button, errorText, onSky, primary } from '@/ui/page/pageStyles';
+import { button, errorOnSky, onSky, primary } from '@/ui/page/pageStyles';
 import { ResultLayout, ResultLine } from '@/ui/page/ResultLayout';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { SignInSheet } from '@/ui/v2/SignInSheet';
 
-const failure = css({ margin: 0, textAlign: 'center' });
 const lock = css({ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none', width: '28px', height: '28px', borderRadius: '50%', bg: 'ws.marker', color: 'ws.onMarker' });
 
 export interface OfferPageProps {
@@ -62,7 +61,7 @@ function CheckAgain({ check }: { readonly check: () => Promise<void> }) {
   };
   return (
     <>
-      <p className={cx(errorText, failure)} role="alert">{t('error.api.network')}</p>
+      <p className={errorOnSky} role="alert">{t('error.api.network')}</p>
       <button type="button" className={cx(button, primary)} aria-busy={checking || undefined} aria-disabled={checking || undefined} onClick={() => void again()}>{t(checking ? 'common.loading' : 'common.retry')}</button>
     </>
   );

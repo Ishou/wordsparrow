@@ -6,7 +6,7 @@ import { cellEdge, onCellFace } from '@/design-system';
 import type { AuthClient } from '@/application/auth';
 import { t, type MessageKey } from '@/ui/i18n';
 import { ChoiceTile, tiles } from '@/ui/page/ChoiceTile';
-import { button, errorText, primary } from '@/ui/page/pageStyles';
+import { button, errorOnSky, primary } from '@/ui/page/pageStyles';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { useLate } from '@/ui/lib/useLate';
 import { cardTitle, plainCard } from '@/ui/player/SettingsRow';
@@ -25,7 +25,7 @@ const letters = css({ display: 'flex', gap: '3px' });
 const letter = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '34px', height: '34px', borderRadius: '7px', color: '#214B40', fontFamily: 'wsDisplay', fontSize: '20px', fontWeight: 'semibold' });
 const plain = css({ bg: '#FFFEFA', '--edge': '#E2D9C3' });
 const right = css({ bg: '#8FCBA6', '--edge': '#5FA37B' });
-const alert = css({ textAlign: 'center' });
+const alert = css({ marginTop: '12px' });
 const srOnly = css({ srOnly: true });
 
 const ERRORS: Record<Exclude<CustomPuzzleErrorKind, 'subscription-required'>, MessageKey> = {
@@ -131,7 +131,7 @@ function Options({ customPuzzles }: Pick<CustomGridScreenProps, 'customPuzzles'>
         {t(pending ? 'v2.custom.starting' : error === ERRORS.busy ? 'common.retry' : 'v2.custom.start')}
       </button>
       {ready ? null : <p id={waitingId} className={srOnly}>{t('v2.custom.waiting')}</p>}
-      {error ? <p className={cx(errorText, alert)} role="alert">{t(error)}</p> : null}
+      {error ? <p className={cx(errorOnSky, alert)} role="alert">{t(error)}</p> : null}
       <AbonnementSheet open={sheetOpen} context="generate" onClose={() => setSheetOpen(false)} />
     </SkyPage>
   );

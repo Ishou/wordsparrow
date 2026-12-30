@@ -9,7 +9,6 @@ import { useArrives } from '@/ui/lib/pageMoves';
 import { BackLink } from '@/ui/v2/BackLink';
 import { SkipLink } from '@/ui/v2/SkipLink';
 import { floatingBar, floatingItem, leavesOnScroll, useScrolled } from './floating';
-import { BoughAtFoot } from './Bough';
 import { PageSky } from './PageSky';
 import { roundButton } from './pageStyles';
 
@@ -40,7 +39,7 @@ const brand = css({ display: 'none', lg: { display: 'inline-flex', alignItems: '
 const heading = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '29px', fontWeight: 'semibold', lineHeight: '1.12', color: 'ws.skyText', outline: 'none' });
 
 /** A page away from the home: a strip of sky, a way back and a title. */
-export function SkyPage({ title, titleRef, backTo, wide = false, inDialog = false, waiting = false, children }: {
+export function SkyPage({ title, titleRef, backTo, wide = false, inDialog = false, children }: {
   /** Absent where the page's own content holds the title. */
   readonly title?: string;
   /** For a title that takes the focus; not on a wide page. */
@@ -49,8 +48,6 @@ export function SkyPage({ title, titleRef, backTo, wide = false, inDialog = fals
   readonly wide?: boolean;
   /** The screen under it already holds the page's landmark. */
   readonly inDialog?: boolean;
-  /** What it will hold is not known yet, nor the room left under it. */
-  readonly waiting?: boolean;
   readonly backTo: LinkProps['to'];
   readonly children: ReactNode;
 }) {
@@ -77,7 +74,6 @@ export function SkyPage({ title, titleRef, backTo, wide = false, inDialog = fals
             {wide && title !== undefined ? <div className={wideTitle}><h1 className={heading}>{title}</h1></div> : null}
             {children}
           </div>
-          {waiting ? null : <BoughAtFoot />}
         </div>
       </Scroller>
     </div>

@@ -99,11 +99,4 @@ test.describe('the player who gets the link', () => {
       });
     }
   }
-
-  test('waits without a branch that would not stay', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await openAs(page, [...GUEST, { path: `/v1/puzzles/${EXAMPLE}`, pending: true }], `/pour-toi/${EXAMPLE}`);
-    await expect(page.getByRole('heading', { name: 'Quelqu’un t’a fait une grille' })).toBeVisible();
-    await expect(page.getByRole('main').locator('svg[viewBox="0 0 300 330"]')).toBeHidden();
-  });
 });
