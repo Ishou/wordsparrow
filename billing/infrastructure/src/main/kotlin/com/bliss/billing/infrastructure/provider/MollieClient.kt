@@ -28,8 +28,8 @@ data class MolliePaymentRecord(
 data class MolliePaymentPage(
     val payments: List<MolliePaymentRecord>,
     val nextCursor: String?,
-    // Mollie announced another page, but its link gives no cursor to reach it.
-    val nextUnreadable: Boolean = false,
+    // No body, a next page without a cursor to reach it, or an empty list that is not shown to be this customer's.
+    val incomplete: Boolean = false,
 )
 
 /** Provider mandate snapshot, reduced to primitives at the SDK boundary; [status] is the Mollie spelling (`valid`/`pending`/`invalid`), reactivation reuses the most recent "valid" mandate by [createdAt] so a refreshed card wins (ADR-0078). */

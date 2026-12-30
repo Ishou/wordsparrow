@@ -308,8 +308,13 @@ ten years.
   before the first payment and removed only here, once every payment it had is known
   as unpaid: without one, nothing was paid. The statement that deletes checks again
   that none has appeared.
-- **A customer the provider does not know is kept**, and so is any error or an empty
-  list of payments. The log counts them.
+- **A customer the provider does not know is kept**, and so is any error. The log
+  counts them.
+- **An empty list of payments proves that nothing was paid** when the provider answers
+  it for this customer: the list names the customer and counts zero. Condition: the
+  live profile at the provider has never changed since the first order. A payment taken
+  under another profile could be missing from the list. If the profile ever changes,
+  this point no longer holds, and an empty list must keep the order again.
 - **What counts as paid**: a payment date, or the status `paid` or `authorized`. In the
   provider's SDK (1.8.14, `ListPaymentResponseStatus`) no status means refunded or
   disputed; `amountRefunded` and `amountChargedBack` stand beside the status. That such
