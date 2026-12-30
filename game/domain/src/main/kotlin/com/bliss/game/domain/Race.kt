@@ -161,7 +161,11 @@ data class Race(
         }
     }
 
-    /** When the next race starts by itself after [event], won or not, given the [current] countdown: an arrival never begins one. [racers] as for a start. */
+    /** Whether the host is among [racers], and may thus start the next race. */
+    fun hostIsIn(racers: Set<PlayerId>): Boolean =
+        lobby.players.values.any { it.playerId in racers && lobby.isCurrentOwner(it.sessionId, it.userId) }
+
+    /** When the next race starts by itself after [event], won or not, given the [current] countdown: an arrival never begins one if the host is there to start. [racers] as for a start. */
     fun nextStartAt(
         current: Instant?,
         event: RaceEvent,
@@ -171,7 +175,7 @@ data class Race(
         val ready = lobby.hasHost() && lobby.players.keys.count { it in racers } >= MIN_RACERS
         return when {
             lobby.game == null || !ready || standings(racers).any { it.playing } -> null
-            event == RaceEvent.ARRIVAL -> current
+            event == RaceEvent.ARRIVAL && hostIsIn(racers) -> current
             else -> current ?: now.plus(COUNTDOWN)
         }
     }

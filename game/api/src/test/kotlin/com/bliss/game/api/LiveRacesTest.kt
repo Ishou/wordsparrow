@@ -102,6 +102,8 @@ class LiveRacesTest {
             Fixture(this).run {
                 repo.save(RaceSamples.waiting())
                 change { it.start(RaceSamples.puzzle(), it.lobby.players.keys, at.minusSeconds(3))!! }
+                // The server has been there since before the race.
+                change { it.copy(lobby = it.lobby.copy(lastActivityAt = at)) }
                 block()
             }
         }
