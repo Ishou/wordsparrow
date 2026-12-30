@@ -18,6 +18,7 @@ function makeFakeInnerClient() {
   const disconnectCalls = { count: 0 };
   const giveUpCalls: string[] = [];
   const cellUpdateCalls: Array<{ row: number; column: number; letter: string | null }> = [];
+  const cellFocusCalls: Array<Parameters<GameClient['cellFocus']>> = [];
   const connectionSubscribers = new Set<(s: ConnectionState) => void>();
   const eventSubscribers = new Set<(e: GameEvent) => void>();
   let connectionState: ConnectionState = 'disconnected';
@@ -48,10 +49,11 @@ function makeFakeInnerClient() {
       }
       cellUpdateCalls.push({ row, column, letter: letter as unknown as string | null });
     },
-    cellFocus: () => {
+    cellFocus: (...focus) => {
       if (connectionState !== 'connected') {
         throw new Error('WebSocketGameClient: socket is not open');
       }
+      cellFocusCalls.push(focus);
     },
     leaveLobby: () => {},
     rotateCode: () => {},
@@ -81,6 +83,7 @@ function makeFakeInnerClient() {
     connectCalls,
     disconnectCalls,
     cellUpdateCalls,
+    cellFocusCalls,
     giveUpCalls,
     dispatchEvent: (event: GameEvent) => {
       for (const h of [...eventSubscribers]) h(event);
@@ -554,6 +557,186 @@ describe('ReconnectingGameClient', () => {
     fake.dispatchEvent(snapshot(current));
     fake.dispatchEvent(snapshot('p2'));
     expect(fake.giveUpCalls).toEqual(sent);
+  });
+
+  describe('letters around a cut', () => {
+    const peer = '0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6c' as SessionId;
+    const snapshot = (entries: Array<[number, string, SessionId]>, id = 'p1', more: object = {}) => ({
+      type: 'lobbyState', players: [], ownerSessionId: sessionId, state: 'IN_PROGRESS', gridConfig: { width: 5, height: 5 }, code: 'A2B3C4',
+      game: { puzzle: { id }, entries: entries.map(([column, letter, by]) => ({ row: 0, column, letter, sessionId: by, writtenAt: '2026-12-29T20:00:00Z' })) }, ...more,
+    }) as unknown as GameEvent;
+    const told = (column: number, letter: string | null, by = sessionId) =>
+      ({ type: 'cellUpdated', row: 0, column, letter, sessionId: by, writtenAt: '2026-12-29T20:00:01Z' }) as unknown as GameEvent;
+    const playing = () => {
+      const fake = makeFakeInnerClient();
+      const client = createReconnectingGameClient({ inner: fake.inner, jitterRatio: 0 });
+      const heard: GameEvent[] = [];
+      client.subscribe((event) => heard.push(event));
+      void client.connect(connectArgs);
+      fake.resolveOpen();
+      const back = async (event: GameEvent) => {
+        await vi.advanceTimersByTimeAsync(0);
+        fake.resolveOpen();
+        fake.cellUpdateCalls.length = 0;
+        fake.cellFocusCalls.length = 0;
+        heard.length = 0;
+        fake.dispatchEvent(event);
+        return fake.cellUpdateCalls.map(({ column, letter }) => [column, letter]);
+      };
+      const type = (column: number, letter: string | null, puzzleId?: string) => client.cellUpdate(0, column, letter as never, puzzleId);
+      return { fake, client, heard, back, type };
+    };
+
+    it('sends again a letter the server never answered, before those typed since, and not one it answered', async () => {
+      const { fake, back, type } = playing();
+      fake.dispatchEvent(snapshot([]));
+      type(0, 'A');
+      fake.dispatchEvent(told(0, 'A'));
+      type(1, 'B');
+      type(2, 'C');
+      fake.drop();
+      type(3, 'D');
+      type(1, 'E');
+      expect(await back(snapshot([[0, 'A', sessionId]]))).toEqual([[2, 'C'], [3, 'D'], [1, 'E']]);
+      fake.dispatchEvent(snapshot([[0, 'A', sessionId]]));
+      expect(fake.cellUpdateCalls).toHaveLength(3);
+    });
+
+    it('keeps a letter until the answer that names it, not one about the letter it replaced', async () => {
+      const { fake, back, type } = playing();
+      type(1, 'B');
+      type(1, 'C');
+      fake.dispatchEvent(told(1, 'B'));
+      fake.drop();
+      expect(await back(snapshot([[1, 'B', sessionId]]))).toEqual([[1, 'C']]);
+    });
+
+    it('sends the last letter typed when the server kept the one before, without a word', async () => {
+      const { fake, back, type } = playing();
+      fake.dispatchEvent(snapshot([]));
+      type(1, 'B');
+      type(1, 'C');
+      fake.drop();
+      expect(await back(snapshot([[1, 'B', sessionId]]))).toEqual([[1, 'C']]);
+    });
+
+    it('never comes back over what somebody else has written since, told before the cut or before the snapshot', async () => {
+      const { fake, back, type } = playing();
+      fake.dispatchEvent(snapshot([]));
+      type(1, 'B');
+      fake.dispatchEvent(told(1, 'X', peer));
+      type(2, 'C');
+      fake.drop();
+      type(3, 'D');
+      await vi.advanceTimersByTimeAsync(0);
+      fake.resolveOpen();
+      fake.cellUpdateCalls.length = 0;
+      fake.dispatchEvent(told(2, 'Y', peer));
+      fake.dispatchEvent(told(3, 'Z', peer));
+      fake.dispatchEvent(snapshot([[1, 'X', peer], [2, 'Y', peer], [3, 'Z', peer]]));
+      expect(fake.cellUpdateCalls).toEqual([]);
+      fake.drop();
+      expect(await back(snapshot([[1, 'X', peer]]))).toEqual([]);
+    });
+
+    it('writes over a letter it knew of, whether told live or by a later snapshot', async () => {
+      const { fake, back, type } = playing();
+      fake.dispatchEvent(snapshot([]));
+      fake.dispatchEvent(snapshot([[1, 'K', peer]]));
+      fake.dispatchEvent(told(2, 'L', peer));
+      fake.drop();
+      type(1, 'B');
+      type(2, 'C');
+      expect(await back(snapshot([[1, 'K', peer], [2, 'L', peer]]))).toEqual([[1, 'B'], [2, 'C']]);
+    });
+
+    it('sends a letter again as long as cuts take it away', async () => {
+      const { fake, back, type } = playing();
+      fake.dispatchEvent(snapshot([]));
+      type(1, 'B');
+      for (let cut = 0; cut < 2; cut++) {
+        fake.drop();
+        expect(await back(snapshot([]))).toEqual([[1, 'B']]);
+      }
+    });
+
+    it('forgets the letters and the cursor of a grid once the next one starts', async () => {
+      const { fake, client, back, type } = playing();
+      type(1, 'B');
+      client.cellFocus(0, 1, 'across');
+      fake.dispatchEvent({ type: 'gameStarted', puzzle: { id: 'p2' } } as unknown as GameEvent);
+      fake.drop();
+      expect(await back(snapshot([], 'p2'))).toEqual([]);
+      expect(fake.cellFocusCalls).toEqual([]);
+    });
+
+    it('keeps the first letters of another game, typed before its first snapshot', async () => {
+      const { fake, client, back, type } = playing();
+      fake.dispatchEvent(snapshot([]));
+      client.disconnect();
+      void client.connect(connectArgs);
+      type(1, 'B');
+      expect(await back(snapshot([], 'p2'))).toEqual([[1, 'B']]);
+    });
+
+    it('sends nothing the server already has', async () => {
+      const { fake, back, type } = playing();
+      fake.dispatchEvent(snapshot([[2, 'K', peer]]));
+      type(1, 'B');
+      type(2, null);
+      fake.drop();
+      expect(await back(snapshot([[1, 'B', sessionId]]))).toEqual([]);
+    });
+
+    it('leaves what somebody else wrote since, and says so to the screen', async () => {
+      const { fake, back, heard, type } = playing();
+      fake.dispatchEvent(snapshot([[2, 'K', peer]]));
+      type(1, 'B');
+      fake.drop();
+      type(2, 'C');
+      const replay = snapshot([[1, 'X', peer], [2, 'K', peer]]);
+      expect(await back(replay)).toEqual([[2, 'C']]);
+      expect(heard).toEqual([{ type: 'cellUpdated', row: 0, column: 1, letter: 'X', sessionId: peer, writtenAt: '2026-12-29T20:00:00Z' }, replay]);
+    });
+
+    it('asks nothing for a cell found meanwhile, nor for a game that is over', async () => {
+      const { fake, back, type } = playing();
+      fake.dispatchEvent(snapshot([]));
+      type(1, 'B');
+      type(2, 'C');
+      fake.dispatchEvent({ type: 'wordLocked', positions: [{ row: 0, column: 1 }], lockedBy: peer } as unknown as GameEvent);
+      fake.drop();
+      expect(await back(snapshot([]))).toEqual([[2, 'C']]);
+      fake.drop();
+      type(3, 'D');
+      expect(await back(snapshot([], 'p2'))).toEqual([]);
+    });
+
+    it('sends every letter again in a race: its first snapshot shows none', async () => {
+      const { fake, back, type } = playing();
+      fake.dispatchEvent(snapshot([], 'p1', { mode: 'RACE' }));
+      type(1, 'B', 'p1');
+      type(2, null, 'p1');
+      fake.drop();
+      expect(await back(snapshot([], 'p1', { mode: 'RACE' }))).toEqual([[1, 'B'], [2, null]]);
+    });
+
+    it('announces the cursor again, where it is now, in the same grid only', async () => {
+      const { fake, client, back } = playing();
+      fake.dispatchEvent(snapshot([]));
+      client.cellFocus(0, 1, 'across');
+      fake.drop();
+      client.cellFocus(0, 2, 'down');
+      await back(snapshot([]));
+      fake.dispatchEvent(snapshot([]));
+      expect(fake.cellFocusCalls).toEqual([[0, 2, 'down']]);
+      fake.drop();
+      await back(snapshot([], 'p1', { state: 'COMPLETED' }));
+      expect(fake.cellFocusCalls).toEqual([]);
+      fake.drop();
+      await back(snapshot([], 'p2'));
+      expect(fake.cellFocusCalls).toEqual([]);
+    });
   });
 
   it('silently drops cellFocus during an outage (ephemeral presence, never queued)', async () => {

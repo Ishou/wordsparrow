@@ -43,12 +43,14 @@
 //      `connect` after the inner has emitted `'disconnected'`, which
 //      the adapter only emits AFTER it clears its `socket` ref.
 //   4. A drop from an ESTABLISHED connection gets one instant, silent retry (no state emission) before the outage surfaces and backoff begins.
-//   5. `cellUpdate` while the socket is down is queued (last write per cell wins) and flushed after the rejoin's `lobbyState` replay; `cellFocus` is ephemeral and dropped, never queued.
+//   5. A letter counts as written once its `cellUpdated` echo is back. One without an echo when the socket drops is queued with those typed meanwhile (last write per cell), and sent after the rejoin's `lobbyState` replay, unless somebody else has written in the cell since.
+//   6. `cellFocus` is never queued; the last one is announced again after the replay.
 
 import type {
   ConnectionState,
   GameClient,
   GameEvent,
+  LobbyStateEvent,
   Unsubscribe,
 } from '@/application/game';
 import type { LobbyId, Pseudonym, SessionId } from '@/domain/game';
@@ -82,6 +84,17 @@ interface ConnectArgs {
   readonly code?: string;
 }
 
+interface CellWrite {
+  readonly row: number;
+  readonly column: number;
+  readonly letter: Parameters<GameClient['cellUpdate']>[2];
+  readonly puzzleId?: string;
+  // The grid on screen when it was typed; not sent.
+  readonly shownPuzzleId?: string;
+}
+
+const cellKey = (row: number, column: number): string => `${row},${column}`;
+
 const DEFAULT_MAX_ATTEMPTS = Number.POSITIVE_INFINITY;
 const DEFAULT_BASE_DELAY_MS = 500;
 const DEFAULT_MAX_DELAY_MS = 10_000;
@@ -109,16 +122,25 @@ export function createReconnectingGameClient(
   let lastInnerState: ConnectionState = 'disconnected';
   // True from the moment the socket reopens until the post-rejoin lobbyState replay lands, so writes made in that window queue instead of racing the flush.
   let awaitingReplay = false;
+  // True until the first snapshot of each connection.
+  let replayDue = false;
   // Outage write queue (note 5) — insertion-ordered, last write per cell.
-  const pendingCellWrites = new Map<
-    string,
-    { row: number; column: number; letter: Parameters<GameClient['cellUpdate']>[2]; puzzleId?: string }
-  >();
+  const pendingCellWrites = new Map<string, CellWrite>();
+  // Written on the live socket, no echo yet (note 5).
+  const unansweredCellWrites = new Map<string, CellWrite>();
+  // The last letter of each cell the server told us; null once erased.
+  const serverLetters = new Map<string, string | null>();
+  let currentPuzzleId: string | undefined;
+  let lastFocus: Parameters<GameClient['cellFocus']> | null = null;
 
   // The race given up during an outage, sent after the rejoin if it is still the current one.
   let pendingGiveUp: string | null = null;
 
   let state: ConnectionState = 'disconnected';
+  const eventHandlers = new Set<(event: GameEvent) => void>();
+  const emit = (event: GameEvent) => {
+    for (const h of [...eventHandlers]) h(event);
+  };
   const subscribers = new Set<(s: ConnectionState) => void>();
   const setState = (next: ConnectionState) => {
     if (state === next) return;
@@ -183,6 +205,7 @@ export function createReconnectingGameClient(
       try {
         inner.cellUpdate(write.row, write.column, write.letter, write.puzzleId);
         pendingCellWrites.delete(key);
+        unansweredCellWrites.set(key, write);
       } catch {
         // Socket dropped mid-flush — keep the remainder for the next rejoin.
         return;
@@ -190,20 +213,101 @@ export function createReconnectingGameClient(
     }
   };
 
-  // Flush AFTER the rejoin `lobbyState` replay so the stale snapshot is applied before our echoes arrive (note 5).
+  // What the socket took with it goes before what was typed since, and a cell typed again keeps only the latter.
+  const queueUnanswered = () => {
+    const typedSince = [...pendingCellWrites];
+    pendingCellWrites.clear();
+    for (const [key, write] of [...unansweredCellWrites, ...typedSince]) {
+      pendingCellWrites.delete(key);
+      pendingCellWrites.set(key, write);
+    }
+    unansweredCellWrites.clear();
+  };
+
+  const settleWithReplay = (event: LobbyStateEvent) => {
+    const { game } = event;
+    // Another game may have started during the outage: its grid takes no letter of the former.
+    for (const [key, write] of pendingCellWrites) {
+      const grid = write.puzzleId ?? write.shownPuzzleId;
+      if (grid != null && grid !== game?.puzzle.id) pendingCellWrites.delete(key);
+    }
+    // A race's first replay carries no letter (ADR-0133 §2), and nobody else writes in that grid.
+    if (event.mode === 'RACE' || !game) return;
+    const entries = new Map((game.entries ?? []).map((e) => [cellKey(e.row, e.column), e] as const));
+    for (const [key, write] of pendingCellWrites) {
+      const kept = entries.get(key);
+      if ((kept?.letter ?? null) === write.letter) {
+        pendingCellWrites.delete(key);
+      } else if (kept && kept.sessionId !== lastConnectArgs?.sessionId && kept.letter !== serverLetters.get(key)) {
+        pendingCellWrites.delete(key);
+        const { row, column, letter, sessionId, writtenAt } = kept;
+        emit({ type: 'cellUpdated', row, column, letter, sessionId, writtenAt });
+      }
+    }
+  };
+
+  const rememberReplay = ({ game }: LobbyStateEvent) => {
+    currentPuzzleId = game?.puzzle.id;
+    serverLetters.clear();
+    for (const e of game?.entries ?? []) serverLetters.set(cellKey(e.row, e.column), e.letter);
+  };
+
+  const forgetGrid = () => {
+    unansweredCellWrites.clear();
+    serverLetters.clear();
+    lastFocus = null;
+    currentPuzzleId = undefined;
+  };
+
+  // Subscribed first, so every handler below hears of a frame after the queue has.
   inner.subscribe((event) => {
+    if (event.type === 'cellUpdated') {
+      const key = cellKey(event.row, event.column);
+      serverLetters.set(key, event.letter);
+      const mine = event.sessionId === lastConnectArgs?.sessionId;
+      // A letter of somebody else's is the later one: ours must not come back over it.
+      if (!mine || unansweredCellWrites.get(key)?.letter === event.letter) unansweredCellWrites.delete(key);
+      if (!mine) pendingCellWrites.delete(key);
+      return;
+    }
+    if (event.type === 'gameStarted') {
+      forgetGrid();
+      currentPuzzleId = event.puzzle.id;
+      return;
+    }
+    // A found cell takes no more letters, so a write there gets no echo.
+    if (event.type === 'wordLocked') {
+      for (const p of event.positions) unansweredCellWrites.delete(cellKey(p.row, p.column));
+      return;
+    }
     if (event.type !== 'lobbyState') return;
     if (lastInnerState !== 'connected') return;
-    awaitingReplay = false;
-    // Another race may have started during the outage: its grid takes no letter of the former.
-    for (const [key, { puzzleId }] of pendingCellWrites) {
-      if (puzzleId != null && puzzleId !== event.game?.puzzle.id) pendingCellWrites.delete(key);
+    if (!replayDue) {
+      rememberReplay(event);
+      return;
     }
+    replayDue = false;
+    awaitingReplay = false;
+    settleWithReplay(event);
+    // Flush AFTER the replay, so that the stale snapshot is applied before our echoes arrive (note 5).
     flushPendingCellWrites();
+    if (event.game?.puzzle.id !== currentPuzzleId) lastFocus = null;
+    if (lastFocus && event.state === 'IN_PROGRESS') cellFocus(...lastFocus);
+    rememberReplay(event);
     const givenUp = pendingGiveUp;
     pendingGiveUp = null;
     if (givenUp !== null && givenUp === event.game?.puzzle.id) giveUp(givenUp);
   });
+
+  const cellFocus: GameClient['cellFocus'] = (row, column, direction) => {
+    lastFocus = [row, column, direction];
+    if (lastInnerState !== 'connected') return;
+    try {
+      inner.cellFocus(row, column, direction);
+    } catch {
+      // Ephemeral presence — a send racing the close is droppable.
+    }
+  };
 
   // Mirror the inner client's connection state into the wrapper's, with
   // the reconnect/exhaustion logic layered on top of `disconnected`.
@@ -220,6 +324,7 @@ export function createReconnectingGameClient(
       silentAttempt = false;
       clearPendingTimer();
       awaitingReplay = pendingCellWrites.size > 0;
+      replayDue = true;
       setState('connected');
       return;
     }
@@ -228,6 +333,7 @@ export function createReconnectingGameClient(
       if (!silentAttempt) setState('connecting');
       return;
     }
+    queueUnanswered();
     // innerState === 'disconnected' (the bare adapter does not emit
     // 'reconnecting'; that variant is reserved for this wrapper).
     if (voluntaryClose) {
@@ -261,6 +367,7 @@ export function createReconnectingGameClient(
       voluntaryClose = true;
       clearPendingTimer();
       pendingCellWrites.clear();
+      forgetGrid();
       pendingGiveUp = null;
       awaitingReplay = false;
       inner.disconnect();
@@ -276,11 +383,12 @@ export function createReconnectingGameClient(
     setMode(mode) { inner.setMode(mode); },
     startGame() { inner.startGame(); },
     cellUpdate(row, column, letter, puzzleId) {
-      const key = `${row},${column}`;
+      const key = cellKey(row, column);
+      const write = { row, column, letter, puzzleId, shownPuzzleId: currentPuzzleId };
       const enqueue = () => {
         // Re-insert so map order == order of LAST writes (LWW per cell).
         pendingCellWrites.delete(key);
-        pendingCellWrites.set(key, { row, column, letter, puzzleId });
+        pendingCellWrites.set(key, write);
       };
       if (lastInnerState !== 'connected' || awaitingReplay) {
         enqueue();
@@ -288,18 +396,13 @@ export function createReconnectingGameClient(
       }
       try {
         inner.cellUpdate(row, column, letter, puzzleId);
+        unansweredCellWrites.delete(key);
+        unansweredCellWrites.set(key, write);
       } catch {
         enqueue();
       }
     },
-    cellFocus(row, column, direction) {
-      if (lastInnerState !== 'connected') return;
-      try {
-        inner.cellFocus(row, column, direction);
-      } catch {
-        // Ephemeral presence — a send racing the close is droppable.
-      }
-    },
+    cellFocus,
     leaveLobby() { inner.leaveLobby(); },
     rotateCode() { inner.rotateCode(); },
     rematch(puzzleId) { inner.rematch(puzzleId); },
@@ -307,7 +410,12 @@ export function createReconnectingGameClient(
     giveUp,
 
     subscribe(handler: (event: GameEvent) => void): Unsubscribe {
-      return inner.subscribe(handler);
+      const unsubscribe = inner.subscribe(handler);
+      eventHandlers.add(handler);
+      return () => {
+        unsubscribe();
+        eventHandlers.delete(handler);
+      };
     },
 
     subscribeConnectionState(handler: (s: ConnectionState) => void): Unsubscribe {
