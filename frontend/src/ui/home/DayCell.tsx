@@ -12,6 +12,7 @@ const todayRing = css({ boxShadow: 'inset 0 0 0 2.5px token(colors.ws.action)' }
 const ring = css({ position: 'absolute', inset: '2px', borderRadius: '50%' });
 const ringHole = css({ position: 'absolute', inset: '6px', borderRadius: '50%', bg: 'ws.surface' });
 const petals = css({ position: 'absolute', inset: 0, width: '100%', height: '100%', fill: 'ws.action' });
+const bud = css({ position: 'absolute', inset: 0, width: '100%', height: '100%', fill: 'ws.actionSoft', stroke: 'ws.action', strokeWidth: '2', strokeLinejoin: 'round', '& [data-sepals]': { fill: 'ws.action' } });
 // Today's flower opens on a home that has just learnt of it; its number is written on the sky until then.
 const opens = css({ '[data-blooms] &': { animation: 'wsFlowerIn token(durations.eclosion) token(easings.rebond) 160ms backwards' }, _motionReduce: { animation: 'none!' } });
 const inkTurns = css({ '[data-blooms] &': { animation: 'wsInk token(durations.passage) linear 60ms backwards' }, _motionReduce: { animation: 'none!' } });
@@ -30,8 +31,19 @@ export function Petals({ className }: { readonly className?: string }) {
   );
 }
 
+/** A closed bud, drawn otherwise than the flower so that colour is not all that tells them apart. */
+function Bud() {
+  return (
+    <svg className={bud} viewBox="-21 -21 42 42" aria-hidden="true">
+      <path d="M0 -20C8 -13.5 13.5 -6.5 13.5 2C13.5 11 8 16 0 16C-8 16 -13.5 11 -13.5 2C-13.5 -6.5 -8 -13.5 0 -20Z" />
+      <path data-sepals="" d="M-15 5C-15 14 -9 20 0 20C9 20 15 14 15 5L7.5 13L0 9L-7.5 13Z" />
+    </svg>
+  );
+}
+
 function Shape({ day }: { readonly day: WeekDay }) {
   if (day.status === 'solved') return <Petals className={cx(petals, day.today && opens)} />;
+  if (day.status === 'helped') return <Bud />;
   if (day.status === 'started') {
     return (
       <>
@@ -45,10 +57,11 @@ function Shape({ day }: { readonly day: WeekDay }) {
 
 function stateOf(day: WeekDay): string {
   if (day.status === 'solved') return t('home.cell.aria.solved');
+  if (day.status === 'helped') return t('home.cell.aria.helped');
   return day.status === 'started' ? t('home.cell.aria.started', { pct: day.pct }) : t('home.cell.aria.todo');
 }
 
-/** One day's grid: a flower once finished, a ring while started, a plain disc before. */
+/** One day's grid: a flower once finished, a bud if that took help, a ring while started, a plain disc before. */
 export function DayCell({ day, roomy, onLocked }: {
   readonly day: WeekDay;
   /** Larger on a wide screen. */

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { PuzzleRepository } from '@/application';
-import { countFilledCells, type SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
+import { progressOf, type SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
 import { deriveWeek, type WeekDay } from '@/ui/home/homeModel';
 import { deriveDayInfos, pickNextDaily, type DayInfo } from '@/ui/v2/dailyCalendarModel';
 import { useDailyArchive } from '@/ui/v2/useDailyArchive';
@@ -31,7 +31,7 @@ export function useNextDaily({ puzzleId, isSubscriber, puzzleRepository, soloEnt
   return useMemo(() => {
     const days = deriveDayInfos(
       summaries,
-      (id) => ({ locked: soloEntriesStore.loadLockedCells(id).length, filled: countFilledCells(soloEntriesStore, id) }),
+      (id) => progressOf(soloEntriesStore, id),
       todayIso,
       !isSubscriber,
     );

@@ -24,6 +24,18 @@ describe('PlayerStats', () => {
     expect([...container.querySelectorAll('dl > div')].map((figure) => figure.textContent)).toEqual(['grilles finies2', 'en moyenne15 min', 'à finir1']);
   });
 
+  it('counts a grid finished with help, but not its time', async () => {
+    const store = createInMemorySoloEntriesStore();
+    for (const [id, seconds] of [['2026-09-26', 600], ['2026-09-25', 60]] as const) {
+      store.lockCell(id, 0, 0);
+      store.saveElapsed(id, seconds);
+    }
+    store.markHelped?.('2026-09-25');
+    const { container } = render(<PlayerStats puzzleRepository={puzzleRepository} soloEntriesStore={store} />);
+    await waitFor(() => expect(container.querySelector('[aria-busy]')).toBeNull());
+    expect([...container.querySelectorAll('dl > div')].map((figure) => figure.textContent)).toEqual(['grilles finies2', 'en moyenne10 min', 'à finir0']);
+  });
+
   it('names the figures while they are still being counted', async () => {
     const store = createInMemorySoloEntriesStore();
     store.save('2026-09-24', 0, 0, 'A');

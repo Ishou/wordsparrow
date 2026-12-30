@@ -52,6 +52,11 @@ export function HomeSkyArt({ week }: { readonly week: ReadonlyArray<DayStatus> }
                 <use href={`#${p}leaf`} x="35" y="13.7" width="15" height="15" />
                 <use href={`#${p}bl`} width="50" height="50" />
               </>
+            ) : status === 'helped' ? (
+              <>
+                <use href={`#${p}leaf`} x="33" y="14.7" width="14" height="14" />
+                <use href={`#${p}bud`} x="7" y="1" width="36" height="36" />
+              </>
             ) : status === 'started' ? (
               <use href={`#${p}bud`} x="9" y="3.6" width="32" height="32" />
             ) : (

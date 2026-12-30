@@ -31,7 +31,7 @@ export function PlayerStats(deps: GridListsDeps) {
   if (!expected || (started.length + finished.length === 0 && !(startedLoading && deps.soloEntriesStore.hasAnyProgress?.()))) return null;
   const figures = [
     [t('player.stats.finished', { count: startedLoading ? 2 : finished.length }), finished.length],
-    [t('player.stats.average'), averageTime(finished.map((id) => deps.soloEntriesStore.loadElapsed(id))) ?? '–'],
+    [t('player.stats.average'), averageTime(finished.filter((id) => !deps.soloEntriesStore.isHelped?.(id)).map((id) => deps.soloEntriesStore.loadElapsed(id))) ?? '–'],
     [t('player.stats.started'), started.length],
   ] as const;
   return (

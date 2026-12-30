@@ -36,6 +36,8 @@ export interface GridPictureProps {
   readonly fresh?: boolean;
   /** The letters found on a grid left unfinished: a definition is in flower once all its words are. */
   readonly found?: ReadonlySet<string>;
+  /** Finished with letters revealed: closed buds stand for the flowers (ADR-0135). */
+  readonly inBud?: boolean;
 }
 
 // From a definition: where its word starts, then which way it goes.
@@ -52,7 +54,7 @@ function allFound({ position, clues }: DefinitionCell, letters: ReadonlySet<stri
 }
 
 /** A finished grid seen from afar. Decoration: the words around it carry the facts. */
-export function GridPicture({ puzzle, letters, seatAt, own, fresh = false, found }: GridPictureProps) {
+export function GridPicture({ puzzle, letters, seatAt, own, fresh = false, found, inBud = false }: GridPictureProps) {
   const id = `${useId().replace(/:/g, '')}-`;
   const letterAt = new Map(letters.map((l) => [posKey(l.row, l.column), l.letter]));
   const letterCells = new Set(puzzle.cells.filter((c) => c.kind === 'letter').map((c) => posKey(c.position.row, c.position.col)));
@@ -81,7 +83,7 @@ export function GridPicture({ puzzle, letters, seatAt, own, fresh = false, found
           <g key={key}>
             <rect data-clue={first} className={first === 'author' ? authorClue : clue} x={x} y={y} width={CELL} height={CELL} rx="3.5" />
             {second && second !== first ? <path data-clue={second} className={second === 'author' ? authorClue : clue} d={`M${x} ${y + CELL / 2}h${CELL}v${CELL / 2 - 3.5}a3.5 3.5 0 0 1 -3.5 3.5h${7 - CELL}a3.5 3.5 0 0 1 -3.5 -3.5z`} /> : null}
-            {cell.kind === 'definition' && !seatAt && !own && (!found || allFound(cell, letterCells, found)) ? (
+            {cell.kind === 'definition' && inBud ? <use data-bud="" href={`#${id}bud`} x={x + 1} y={y + 2} width={CELL - 2} height={CELL - 2} /> : cell.kind === 'definition' && !seatAt && !own && (!found || allFound(cell, letterCells, found)) ? (
               <g transform={`translate(${x + CELL / 2} ${y + CELL / 2}) scale(0.58)`}>
                 <g className={flower} data-flower="" data-row={row} data-col={col}>
                   {[0, 72, 144, 216, 288].map((a) => <circle key={a} cy="-9.4" r="9.6" fill={PETALS[(row * 2 + col) % 3 === 0 ? 1 : 0]} transform={`rotate(${a})`} />)}

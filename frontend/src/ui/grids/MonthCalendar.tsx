@@ -41,7 +41,7 @@ export interface MonthCalendarProps {
   readonly onLocked: () => void;
 }
 
-/** One month of daily grids: a flower per finished day, a ring per started one, a lock on those kept for subscribers. */
+/** One month of daily grids: a flower per finished day, or a bud after some help, a ring per started one, a lock on those kept for subscribers. */
 export function MonthCalendar({ month, todayIso, infos, waited, onPrev, onNext, onLocked }: MonthCalendarProps) {
   const ofMonth = [...infos.values()].filter(({ summary }) => monthOf(summary.date) === month);
   const anyLocked = [...infos.values()].some(({ status }) => status === 'paywalled');
@@ -50,7 +50,7 @@ export function MonthCalendar({ month, todayIso, infos, waited, onPrev, onNext, 
       <div className={head}>
         <div className={names} aria-live="polite">
           <h2 className={sectionTitle}>{monthName(month, todayIso)}</h2>
-          <p className={count}>{finishedCount(ofMonth.filter(({ status }) => status === 'done').length)}</p>
+          <p className={count}>{finishedCount(ofMonth.filter(({ status, helped }) => status === 'done' && !helped).length)}</p>
         </div>
         <button type="button" className={cx(roundButton, monthButton, focusable)} aria-label={t('v2.calendar.prevMonth')} disabled={!onPrev} onClick={onPrev}><CaretLeft size={20} weight="bold" aria-hidden="true" /></button>
         <button type="button" className={cx(roundButton, monthButton, focusable)} aria-label={t('v2.calendar.nextMonth')} disabled={!onNext} onClick={onNext}><CaretRight size={20} weight="bold" aria-hidden="true" /></button>

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { CustomPuzzles, PuzzleRepository } from '@/application';
 import type { ProgressSyncService } from '@/application/progress';
-import { countFilledCells, type SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
+import { progressOf, type SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
 import { useCanSubscribe } from '@/ui/components/billing';
 import { useOptionalAuth } from '@/ui/components/auth';
 import { deriveStarted, type StartedGrid } from '@/ui/home/homeModel';
@@ -45,9 +45,8 @@ export function useGridLists({ puzzleRepository, soloEntriesStore, customPuzzles
   const { grids: customGrids, loading: customLoading } = useCustomGrids(customPuzzles);
 
   const lists = useMemo(() => {
-    const progressOf = (id: string) => ({ locked: soloEntriesStore.loadLockedCells(id).length, filled: countFilledCells(soloEntriesStore, id) });
-    const infos = deriveDayInfos(summaries, progressOf, todayIso, canSubscribe);
-    const customs = customGrids.map((grid) => ({ grid, ...progressOf(grid.id) }));
+    const infos = deriveDayInfos(summaries, (id) => progressOf(soloEntriesStore, id), todayIso, canSubscribe);
+    const customs = customGrids.map((grid) => ({ grid, ...progressOf(soloEntriesStore, grid.id) }));
     const finished = [
       ...[...infos.values()].filter(({ status }) => status === 'done').map(({ summary }) => summary.id),
       ...customs.filter(({ grid, locked }) => locked >= grid.totalLetterCells).map(({ grid }) => grid.id),

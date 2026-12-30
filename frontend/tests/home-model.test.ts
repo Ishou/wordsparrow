@@ -47,6 +47,13 @@ describe('deriveWeek', () => {
   });
 });
 
+describe('a grid with help', () => {
+  it('is a bud once finished, and only started before', () => {
+    const infos = deriveDayInfos(['2026-10-01', '2026-09-30'].map(daily), (id) => ({ filled: 10, locked: id === '2026-09-30' ? 10 : 4, helped: true }), '2026-10-02', true);
+    expect(deriveWeek(infos, '2026-10-02').slice(4, 6).map(({ status }) => status)).toEqual(['helped', 'started']);
+  });
+});
+
 describe('deriveToday', () => {
   it('tells untouched, started and solved apart', () => {
     expect(deriveToday(10, { locked: 0, filled: 0 }, 5)).toEqual({ status: 'none' });

@@ -172,6 +172,18 @@ describe('WinScreen', () => {
     expect([...container.querySelectorAll('text')].map((e) => e.textContent)).toEqual(['Z', '']);
   });
 
+  it('shows buds, without time, sharing or fete, for a grid finished with help', async () => {
+    const played = recordAnimations();
+    await renderWin({ helped: true, finish: { from: { row: 0, col: 1 }, place: new DOMRect(0, 0, 10, 10) } });
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Ta grille est en bourgeon');
+    expect(document.querySelectorAll('[data-flower]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-bud]').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/14 min 32/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /Partage/ })).toBeNull();
+    expect(played).toEqual([]);
+    forgetAnimations();
+  });
+
   it('keeps the grid and the restart within reach', async () => {
     const { props } = await renderWin();
     fireEvent.click(screen.getByRole('button', { name: 'Revoir la grille' }));

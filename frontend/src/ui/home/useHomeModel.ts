@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CustomPuzzles, PuzzleRepository } from '@/application';
 import type { ProgressSyncService } from '@/application/progress';
 import type { HomeMemory } from '@/application/session/HomeMemory';
-import { countFilledCells, type SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
+import { progressOf, type SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
 import type { Puzzle } from '@/domain';
 import { useOptionalAuth } from '@/ui/components/auth';
 import { useCanSubscribe } from '@/ui/components/billing';
@@ -184,6 +184,3 @@ export function useHomeModel({ puzzleRepository, soloEntriesStore, customPuzzles
   };
 }
 
-function progressOf(store: SoloEntriesStore, puzzleId: string) {
-  return { locked: store.loadLockedCells(puzzleId).length, filled: countFilledCells(store, puzzleId) };
-}
