@@ -27,7 +27,7 @@ import { useHintRequest } from '@/ui/components/grid/useHintRequest';
 import { useGridVerification } from '@/ui/components/grid/useGridVerification';
 import { ACTIVE_ASSIST_MODE } from '@/ui/components/grid/assistMode';
 import { minutesLeft } from '@/ui/components/grid/AssistCooldown';
-import { useAssistGate } from '@/ui/components/auth';
+import { useAssistGate, useOptionalAuth } from '@/ui/components/auth';
 import { isoUtcDate } from '@/ui/v2/dailyCalendarModel';
 import { useTodayIso } from '@/ui/v2/useTodayIso';
 import { SignInSheet } from '@/ui/v2/SignInSheet';
@@ -132,8 +132,11 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   const isDaily = !puzzle.custom && !puzzle.authored;
   const isPast = day < useTodayIso();
   const revealRef = useRef<SolutionOptions['onReveal']>(() => {});
-  const source = isDaily && isPast && dailySolutions ? () => dailySolutions.fetchSolution(day) : undefined;
-  const solution = useSolution({ puzzle, source, analytics, onReveal: (...asked) => revealRef.current(...asked) });
+  const [signingIn, setSigningIn] = useState(false);
+  const source = puzzle.custom
+    ? customPuzzles && (() => customPuzzles.fetchSolution(puzzle.id))
+    : isDaily && isPast && dailySolutions ? () => dailySolutions.fetchSolution(day) : undefined;
+  const solution = useSolution({ puzzle, source, analytics, onReveal: (...asked) => revealRef.current(...asked), onSignedOut: () => setSigningIn(true) });
   const { shown } = solution;
   const [helped, setHelped] = useState(() => soloEntriesStore.isHelped?.(puzzle.id) ?? false);
   useEffect(() => {
@@ -265,11 +268,10 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   const lettersRef = useRef(solution.lettersToCheck);
   lettersRef.current = solution.lettersToCheck;
   const accountGate = useAssistGate();
-  const [signingIn, setSigningIn] = useState(false);
   const mustSignIn = accountGate?.signIn === true;
   const canBeFree = source !== undefined;
   const isFree = canBeFree && !solution.tooEarly;
-  // Where letters can be revealed, the check is made here, with neither account nor wait (ADR-0135).
+  // Where letters can be revealed, the check is made here, without the wait of the server (ADR-0135).
   const checkedPuzzle = useMemo<Puzzle>(() => (canBeFree ? { ...puzzle, secondsUntilNextVerify: null } : puzzle), [canBeFree, puzzle]);
   const checker = useMemo<Pick<PuzzleSolver, 'verify'>>(() => (isFree ? {
     verify: async (id, cells) => {
@@ -297,7 +299,11 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
     },
   );
   rewrittenRef.current = verification.noteRewritten;
-  const assistGate = isFree ? null : accountGate;
+  const session = useOptionalAuth()?.state;
+  // The last player still counts as signed in while the server cannot be reached.
+  const isUnsure = session?.status === 'anon' && Boolean(session.lastName);
+  // A custom grid is its owner's, so its help needs the account and nothing more.
+  const assistGate = isFree && !(puzzle.custom && mustSignIn && !isUnsure && !solution.isKnown) ? null : accountGate;
   const askToSignIn = assistGate?.signIn ? () => setSigningIn(true) : undefined;
 
   // Stable ref so callbacks always read the latest validated set.
@@ -526,7 +532,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   const assist = offersSolution ? (
     <>
       {verify}
-      <RevealButton gives={givesLetters ? 'letter' : 'choice'} onClick={givesLetters ? () => solution.ask('letter') : openSolution} />
+      <RevealButton gives={givesLetters ? 'letter' : 'choice'} onClick={askToSignIn ?? (givesLetters ? () => solution.ask('letter') : openSolution)} />
     </>
   ) : verify;
   const assistError = ACTIVE_ASSIST_MODE === 'hint' ? hint.errorMessage : verification.errorMessage;
@@ -629,7 +635,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
               }}
             />
           ) : null}
-          <SignInSheet open={signingIn} authClient={authClient} onClose={() => setSigningIn(false)} title={t('play.verify.signIn.title')} description={`${t('play.verify.signIn.text')}${isDaily && dailySolutions ? ` ${t('play.solution.promise')}` : ''}`} />
+          <SignInSheet open={signingIn} authClient={authClient} onClose={() => setSigningIn(false)} title={t(puzzle.custom ? 'play.solution.signIn.title' : 'play.verify.signIn.title')} description={puzzle.custom ? t('play.solution.signIn.text') : `${t('play.verify.signIn.text')}${isDaily && dailySolutions ? ` ${t('play.solution.promise')}` : ''}`} />
           <SolutionSheet
             step={solution.step}
             state={solution.state}

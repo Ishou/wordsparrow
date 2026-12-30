@@ -22,6 +22,7 @@ async function open(whoami: object | null | (() => Promise<unknown>), custom: Pa
     create: vi.fn(async () => ({ id: 'new-grid' }) as Puzzle),
     list: vi.fn(async () => []),
     checkWord: vi.fn(),
+    fetchSolution: vi.fn(),
     ...custom,
   };
   const root = createRootRoute();

@@ -31,6 +31,7 @@ const WORDS = {
   choose: { title: 'play.reveal.title', text: 'play.reveal.text' },
   confirm: { title: 'play.solution.ask.title', text: 'play.solution.ask.text' },
   tomorrow: { title: 'play.solution.tomorrow.title', text: 'play.solution.tomorrow.text' },
+  notYours: { title: 'play.solution.notYours.title', text: 'play.solution.notYours.text' },
   replaced: { title: 'play.solution.replaced.title', text: 'play.solution.replaced.text' },
 } as const;
 
@@ -69,7 +70,7 @@ export function SolutionSheet({ step, state, helped, onChoose, onShowGrid, onOpe
         // The second tap of a double tap lands where the choice was: it must not be the second press.
         <button key={step} ref={takeFocus} type="button" className={cx(button, deep)} onClick={(event) => { if (!waiting && event.detail < 2) main.onClick(); }} aria-disabled={waiting || undefined} aria-busy={waiting || undefined}>{main.label}</button>
       )}
-      {step === 'tomorrow' ? null : <button type="button" className={cx(button, quiet)} onClick={onClose}>{t('play.solution.continue')}</button>}
+      {step === 'tomorrow' || step === 'notYours' ? null : <button type="button" className={cx(button, quiet)} onClick={onClose}>{t('play.solution.continue')}</button>}
     </Sheet>
   );
 }

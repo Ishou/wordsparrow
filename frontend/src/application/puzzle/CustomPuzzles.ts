@@ -1,4 +1,5 @@
 import type { Puzzle } from '@/domain';
+import type { GridSolution } from './DailySolutions';
 import type { FilledCellInput } from './PuzzleSolver';
 
 export interface CustomPuzzleSettings {
@@ -32,4 +33,6 @@ export interface CustomPuzzles {
   list(): Promise<ReadonlyArray<CustomPuzzleSummary>>;
   /** Whether a complete word is right; served only on the caller's grids that confirm words. */
   checkWord(puzzleId: string, cells: ReadonlyArray<FilledCellInput>): Promise<boolean>;
+  /** Null when the grid is not the caller's; rejects with a `CustomPuzzleError` when nobody is signed in. */
+  fetchSolution(puzzleId: string): Promise<GridSolution | null>;
 }

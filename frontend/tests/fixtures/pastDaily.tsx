@@ -31,7 +31,7 @@ export interface PastDaily {
 }
 
 // The player wrote O, right, then X, wrong, and left the last cell empty.
-export async function openPast({ player = null, answer = async () => solution, store = createInMemorySoloEntriesStore(), ...props }: Partial<PlayScreenProps> & { readonly player?: object | null; readonly answer?: () => Promise<GridSolution | null>; readonly store?: SoloEntriesStore } = {}): Promise<PastDaily> {
+export async function openPast({ player = null, whoami = async () => player, lastName, answer = async () => solution, store = createInMemorySoloEntriesStore(), ...props }: Partial<PlayScreenProps> & { readonly player?: object | null; readonly whoami?: () => Promise<object | null>; readonly lastName?: string; readonly answer?: () => Promise<GridSolution | null>; readonly store?: SoloEntriesStore } = {}): Promise<PastDaily> {
   store.save('grid-1', 0, 1, 'O');
   store.save('grid-1', 0, 2, 'X');
   const save = vi.spyOn(store, 'save');
@@ -41,7 +41,7 @@ export async function openPast({ player = null, answer = async () => solution, s
   const validate = vi.fn(async () => ({ solved: true }));
   const rootRoute = createRootRoute({
     component: () => (
-      <AuthProvider authClient={{ whoami: async () => player } as never} getPseudonym={() => 'Lapin 1'}>
+      <AuthProvider authClient={{ whoami } as never} signInMemory={{ load: () => lastName, remember: () => {} }} getPseudonym={() => 'Lapin 1'}>
         <AnnouncerProvider><main>
           <PlayScreen
             puzzle={puzzle}

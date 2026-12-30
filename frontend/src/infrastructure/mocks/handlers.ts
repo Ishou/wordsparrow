@@ -54,6 +54,7 @@ type ListCustomPuzzlesResponse = components['schemas']['ListCustomPuzzlesRespons
 type ValidateWordRequest = components['schemas']['ValidateWordRequest'];
 type PuzzleSummary = components['schemas']['PuzzleSummary'];
 type DailySolution = components['schemas']['DailySolution'];
+type CustomPuzzleSolution = components['schemas']['CustomPuzzleSolution'];
 type SampleWord = components['schemas']['SampleWord'];
 type SampleVerifyResult = components['schemas']['SampleVerifyResult'];
 
@@ -105,6 +106,10 @@ for (const cell of puzzleFixtureJson.cells as readonly FixtureLetterCell[]) {
     cell.letter.toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, ''),
   );
 }
+const fixtureSolutionCells = [...fixtureLetterByPosition].map(([at, letter]) => {
+  const [row, column] = at.split(',').map(Number) as [number, number];
+  return { row, column, letter };
+});
 const fixtureLetterCellCount = fixtureLetterByPosition.size;
 
 // Resolve the whole word covering (row, column) along the axis — mirrors the server's placement lookup for preview parity.
@@ -235,11 +240,7 @@ const gridHandlers = [
     if (date >= new Date().toISOString().slice(0, 10)) {
       return HttpResponse.json({ type: 'https://bliss.example/errors/solution-not-available', title: 'Solution indisponible', status: 404 }, { status: 404 });
     }
-    const cells = [...fixtureLetterByPosition].map(([at, letter]) => {
-      const [row, column] = at.split(',').map(Number) as [number, number];
-      return { row, column, letter };
-    });
-    return HttpResponse.json({ puzzleId: puzzleFixture.id, date, cells } satisfies DailySolution);
+    return HttpResponse.json({ puzzleId: puzzleFixture.id, date, cells: fixtureSolutionCells } satisfies DailySolution);
   }),
 
   // GET /v1/puzzles/daily — must match before the `:puzzleId` catch-all
@@ -281,6 +282,13 @@ const gridHandlers = [
       })),
     } satisfies ListCustomPuzzlesResponse),
   ),
+  http.get('*/v1/puzzles/custom/:puzzleId/solution', ({ params }) => {
+    const puzzleId = String(params.puzzleId);
+    if (!customPuzzleById.has(puzzleId)) {
+      return HttpResponse.json({ type: 'https://bliss.example/errors/puzzle-not-found', title: 'Grille introuvable', status: 404 }, { status: 404 });
+    }
+    return HttpResponse.json({ puzzleId, cells: fixtureSolutionCells } satisfies CustomPuzzleSolution);
+  }),
   http.post('*/v1/puzzles/:puzzleId/check-word', async ({ params, request }) => {
     if (!customPuzzleById.get(String(params.puzzleId))?.custom.confirmWords) {
       return HttpResponse.json({ type: 'https://bliss.example/errors/puzzle-not-found', title: 'Grille introuvable', status: 404 }, { status: 404 });

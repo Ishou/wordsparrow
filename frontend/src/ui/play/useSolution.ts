@@ -1,22 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
-import type { GridSolution } from '@/application';
+import { CustomPuzzleError, type GridSolution } from '@/application';
 import { NOOP_ANALYTICS, trackSolutionViewed, type AnalyticsPort, type SolutionPart } from '@/application/analytics';
 import type { Puzzle } from '@/domain';
 
 /** What the sheet says; null while it is closed. */
-export type SolutionStep = 'choose' | 'confirm' | 'tomorrow' | 'replaced' | null;
+export type SolutionStep = 'choose' | 'confirm' | 'tomorrow' | 'replaced' | 'notYours' | null;
 
 export interface SolutionOptions {
   readonly puzzle: Puzzle;
-  /** Where the letters come from; null when it is too early for them. */
+  /** Where the letters come from; null when it is too early for them, or when the grid is another player's. */
   readonly source?: () => Promise<GridSolution | null>;
   /** The whole solution is there from the first choice on: only the part that was asked for may be shown. */
   readonly onReveal: (part: 'letter' | 'word', solution: GridSolution) => void;
+  /** The letters are for an account, and the session has ended. */
+  readonly onSignedOut?: () => void;
   readonly analytics?: AnalyticsPort;
 }
 
+const isSignedOut = (error: unknown) => error instanceof CustomPuzzleError && error.kind === 'signed-out';
+
 /** Gives a letter, a word or the whole grid, on request only (ADR-0135). */
-export function useSolution({ puzzle, source, onReveal, analytics = NOOP_ANALYTICS }: SolutionOptions) {
+export function useSolution({ puzzle, source, onReveal, onSignedOut, analytics = NOOP_ANALYTICS }: SolutionOptions) {
   const [step, setStep] = useState<SolutionStep>(null);
   const [state, setState] = useState<'idle' | 'waiting' | 'failed'>('idle');
   const [known, setKnown] = useState<GridSolution | null>(null);
@@ -43,19 +47,34 @@ export function useSolution({ puzzle, source, onReveal, analytics = NOOP_ANALYTI
     if (part === 'grid') setIsShown(true);
     else reveal.current(part, solution);
   };
+  const explain = (answer: GridSolution | null) => {
+    if (!answer && !puzzle.custom) setTooEarly(true);
+    go(answer ? 'replaced' : puzzle.custom ? 'notYours' : 'tomorrow');
+  };
+  const askToSignIn = () => {
+    go(null);
+    onSignedOut?.();
+  };
   /** The letters to compare with; null when the sheet explains why there are none. */
   const lettersToCheck = async (): Promise<GridSolution | 'tooEarly' | null> => {
     if (known || !source) return known;
-    const solution = await source();
+    const solution = await source().catch((error: unknown) => {
+      if (!isSignedOut(error)) throw error;
+      return undefined;
+    });
+    if (solution === undefined) {
+      askToSignIn();
+      return null;
+    }
     if (solution?.puzzleId === puzzle.id) {
       setKnown(solution);
       return solution;
     }
-    if (!solution) {
+    if (!solution && !puzzle.custom) {
       setTooEarly(true);
       return 'tooEarly';
     }
-    go('replaced');
+    explain(solution);
     return null;
   };
   const ask = (part: SolutionPart) => {
@@ -65,19 +84,21 @@ export function useSolution({ puzzle, source, onReveal, analytics = NOOP_ANALYTI
     setState('waiting');
     source().then((solution) => {
       if (mine !== turn.current) return;
-      if (!solution) {
-        setTooEarly(true);
-        return go('tomorrow');
-      }
-      if (solution.puzzleId !== puzzle.id) return go('replaced');
+      if (solution?.puzzleId !== puzzle.id) return explain(solution);
       setKnown(solution);
       give(part, solution);
-    }, () => { if (mine === turn.current) setState('failed'); });
+    }, (error: unknown) => {
+      if (mine !== turn.current) return;
+      if (isSignedOut(error)) askToSignIn();
+      else setState('failed');
+    });
   };
 
   return {
     step,
     state,
+    /** The letters are here: nothing more is asked of the server. */
+    isKnown: known !== null,
     /** The day is not over for the server, whatever the clock of the device says. */
     tooEarly,
     /** The whole solution, while it shows in place of the player's grid. */
