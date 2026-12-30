@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { css, cx } from 'styled-system/css';
 import type { Puzzle } from '@/domain';
-import { isRaceOver, seatOf, type Instant, type Lobby, type LockedCell, type Player, type PlayerId, type Race, type RaceStanding } from '@/domain/game';
+import { isAway, isRaceOver, seatOf, type Instant, type Lobby, type LockedCell, type Player, type PlayerId, type Race, type RaceStanding } from '@/domain/game';
 import { useAnnouncer } from '@/ui/components/a11y/Announcer';
 import { posKey } from '@/ui/components/grid/playLayout';
 import { playTime } from '@/ui/home/homeText';
@@ -30,6 +30,8 @@ export interface RaceResultsProps {
   readonly players: ReadonlyArray<Player>;
   readonly currentPlayerId: PlayerId;
   readonly isHost: boolean;
+  /** Two players there, without whom no race starts. */
+  readonly canStart: boolean;
   /** This player's own grid, as they left it. */
   readonly puzzle: Puzzle | null;
   readonly entries: ReadonlyArray<{ readonly row: number; readonly column: number; readonly letter: string }>;
@@ -62,7 +64,7 @@ const secondsTo = (end: number): number => Math.ceil((end - Date.now()) / 1000);
 const endOf = (nextStartAt: Instant, clockOffsetMs: number): number => Math.min(Date.parse(nextStartAt) + clockOffsetMs, Date.now() + NEXT_RACE_MS);
 
 /** The end of a race for this player, while others may still be playing (ADR-0133). */
-export function RaceResults({ state, race, startedAt, players, currentPlayerId, isHost, puzzle, entries, lockedPositions, clockOffsetMs = 0, onFinish, onGiveUp, onRematch, onReturnToSalon, onClaim, onHome }: RaceResultsProps) {
+export function RaceResults({ state, race, startedAt, players, currentPlayerId, isHost, canStart, puzzle, entries, lockedPositions, clockOffsetMs = 0, onFinish, onGiveUp, onRematch, onReturnToSalon, onClaim, onHome }: RaceResultsProps) {
   const { standings, nextStartAt } = race;
   const title = useRef<HTMLHeadingElement>(null);
   // Back finds the page where it was left.
@@ -91,8 +93,10 @@ export function RaceResults({ state, race, startedAt, players, currentPlayerId, 
         : t(nobodyFinished ? 'v2.multiplayer.race.nobodyFinished' : 'v2.multiplayer.race.youGaveUp');
 
   const claimable = onClaim !== undefined;
+  // Without a host, nobody could start it either.
+  const alone = over && playing === null && !canStart && !claimable;
   // Some buttons leave with the race: whoever was on one is brought back to the title.
-  useEffect(() => { if (document.activeElement === document.body) title.current?.focus({ preventScroll: true }); }, [over, unfinished, claimable]);
+  useEffect(() => { if (document.activeElement === document.body) title.current?.focus({ preventScroll: true }); }, [over, unfinished, claimable, canStart]);
 
   const [asking, setAsking] = useState<RaceEnding | 'giveUp' | null>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -110,10 +114,10 @@ export function RaceResults({ state, race, startedAt, players, currentPlayerId, 
 
   // One message at a time: a second one said at once would erase the first.
   const { say } = useAnnouncer();
-  const told = useRef<{ readonly place: number | null; readonly next: Instant | null; readonly heading: string; readonly gaveUp: boolean }>({ place: null, next: null, heading, gaveUp });
+  const told = useRef<{ readonly place: number | null; readonly next: Instant | null; readonly heading: string; readonly gaveUp: boolean; readonly alone: boolean }>({ place: null, next: null, heading, gaveUp, alone: false });
   useEffect(() => {
-    const { place: toldPlace, next, heading: toldHeading, gaveUp: toldGaveUp } = told.current;
-    told.current = { place: myPlace, next: nextStartAt, heading, gaveUp };
+    const { place: toldPlace, next, heading: toldHeading, gaveUp: toldGaveUp, alone: toldAlone } = told.current;
+    told.current = { place: myPlace, next: nextStartAt, heading, gaveUp, alone };
     const left = nextStartAt === null || nextStartAt === next ? 0 : secondsTo(endOf(nextStartAt, clockOffsetMs));
     const news = [
       gaveUp && !toldGaveUp ? `${t('v2.multiplayer.race.youGaveUp')}.` : null,
@@ -122,9 +126,10 @@ export function RaceResults({ state, race, startedAt, players, currentPlayerId, 
       myPlace !== null && myPlace > 1 && myPlace !== toldPlace ? t('v2.multiplayer.race.youFinished', { place: myPlace }) : null,
       left > 0 ? t('v2.multiplayer.race.sr.nextIn', { count: left }) : null,
       nextStartAt === null && next !== null ? playing : null,
+      alone && !toldAlone ? t('v2.multiplayer.race.waitsForOne') : null,
     ].filter((text) => text !== null);
     if (news.length > 0) say(news.join(' '));
-  }, [clockOffsetMs, gaveUp, heading, myPlace, nextStartAt, over, playing, say]);
+  }, [alone, clockOffsetMs, gaveUp, heading, myPlace, nextStartAt, over, playing, say]);
 
   const ranked = [...standings].sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || (nobodyFinished ? 0 : Number(a.gaveUp ?? false) - Number(b.gaveUp ?? false)) || b.percent - a.percent || a.seat - b.seat);
   const late = players.filter((p) => !standings.some((s) => s.playerId === p.playerId));
@@ -140,7 +145,7 @@ export function RaceResults({ state, race, startedAt, players, currentPlayerId, 
             {mine ? null : <ResultLine>{t('v2.multiplayer.race.youStartNext')}</ResultLine>}
             {/* The line keeps its place when it has nothing to say, so the buttons do not move under a finger. */}
             {seconds === null
-              ? <ResultLine>{playing ?? '\u00a0'}</ResultLine>
+              ? <ResultLine>{playing ?? (alone ? t('v2.multiplayer.race.waitsForOne') : '\u00a0')}</ResultLine>
               : <div role="timer"><ResultLine>{seconds > 0 ? t('v2.multiplayer.race.nextIn', { seconds }) : '\u00a0'}</ResultLine></div>}
           </>
         }
@@ -148,7 +153,7 @@ export function RaceResults({ state, race, startedAt, players, currentPlayerId, 
       >
         <ul className={cx(list, ranked.length + late.length > 4 && crowded)} aria-label={t('v2.multiplayer.presence.aria.players')}>
           {ranked.map((s) => {
-            const offline = s.rank === null && !s.playing && !s.gaveUp;
+            const offline = isAway(s);
             const stopped = s.gaveUp === true && !nobodyFinished;
             const status = offline ? t('lobby.playerList.aria.disconnected') : stopped ? t(s.playerId === currentPlayerId ? 'v2.multiplayer.race.gaveUpYou' : 'v2.multiplayer.race.gaveUp') : null;
             return (
@@ -171,7 +176,7 @@ export function RaceResults({ state, race, startedAt, players, currentPlayerId, 
           ))}
         </ul>
         {onClaim ? <p className={noHost}>{t('v2.multiplayer.coop.ownerless')}</p> : null}
-        {unfinished || onClaim || (isHost && over) ? (
+        {unfinished || onClaim || (isHost && over && canStart) ? (
           <div className={mainAction}>
             {unfinished
               ? <button type="button" className={cx(button, primary)} onClick={onFinish}>{t('v2.multiplayer.race.finish')}</button>
@@ -182,8 +187,8 @@ export function RaceResults({ state, race, startedAt, players, currentPlayerId, 
         <div className={others}>
           {unfinished && onClaim ? <ClaimButton className={cx(button, onSky)} onClaim={onClaim} /> : null}
           {/* Pale for a host still racing: it would end their own race too. */}
-          {unfinished && isHost ? <button type="button" className={cx(button, onSky)} onClick={onRematch}>{t('v2.multiplayer.race.rematch')}</button> : null}
-          {isHost && !over ? <button type="button" className={cx(button, onSky)} onClick={ask('skip')}>{t('v2.multiplayer.race.skip')}</button> : null}
+          {unfinished && isHost && canStart ? <button type="button" className={cx(button, onSky)} onClick={onRematch}>{t('v2.multiplayer.race.rematch')}</button> : null}
+          {isHost && !over && canStart ? <button type="button" className={cx(button, onSky)} onClick={ask('skip')}>{t('v2.multiplayer.race.skip')}</button> : null}
           {isHost ? <button type="button" className={cx(button, onSky)} onClick={over ? onReturnToSalon : ask('salon')}>{t('v2.multiplayer.resultats.cancelRematch')}</button> : null}
           {unfinished ? <button type="button" className={cx(button, onSky)} onClick={ask('giveUp')}>{t('v2.multiplayer.race.giveUp')}</button> : null}
           <button type="button" className={cx(button, onSky)} onClick={onHome}>{t('v2.multiplayer.resultats.home')}</button>

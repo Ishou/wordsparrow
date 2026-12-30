@@ -11,8 +11,9 @@ import { NoticePage } from '@/ui/page/NoticePage';
 import { LoaderRetry } from '@/ui/v2/LoaderRetry';
 import { useOptionalAuth } from '@/ui/components/auth';
 import { useLobbyConnection, type LobbyConnection } from '@/ui/components/lobby/useLobbyConnection';
-import { isHostOf, ownState, standingOf, withLocalPlayer } from '@/ui/components/lobby/lobbyView';
+import { isHostOf, mayStartRace, ownState, standingOf, withLocalPlayer } from '@/ui/components/lobby/lobbyView';
 import { useCountdownTicker } from '@/ui/components/grid';
+import { usePresenceState } from '@/ui/components/grid/usePresenceState';
 import { HostSignInSheet } from '@/ui/home/HostSignInSheet';
 import { useToast } from '@/ui/components/primitives';
 import { useAnnouncer } from '@/ui/components/a11y/Announcer';
@@ -153,6 +154,10 @@ function V2LobbyPage() {
     [lobby.players, currentPlayerId, sessionId, localPseudonym],
   );
 
+  // Followed here, from one screen to the next: the result opens knowing who left during the grid.
+  const peers = usePresenceState(inRace ? actions.subscribeToRemotePresence : undefined, sessionId);
+  const canStart = mayStartRace(rosterPlayers, game?.race, peers);
+
   // The home lists a game once it has started.
   const guestPlays = auth?.state.status === 'anon' && joinConfirmed && lobby.state !== 'WAITING';
   useEffect(() => {
@@ -268,7 +273,7 @@ function V2LobbyPage() {
           clockAheadMs={inRace ? view.clockOffsetMs : undefined}
           onResults={(grid) => leaveGrid(grid, true)}
           raceActions={game.race && {
-            state: lobby.state, race: game.race, isHost, offline: connectionState !== 'connected',
+            state: lobby.state, race: game.race, isHost, canStart, offline: connectionState !== 'connected',
             onSkip: actions.rematch, onReturnToSalon: actions.returnToSalon,
             onGiveUp: (grid) => {
               leaveGrid(grid, false);
@@ -315,6 +320,7 @@ function V2LobbyPage() {
           players={rosterPlayers}
           currentPlayerId={currentPlayerId}
           isHost={isHost}
+          canStart={canStart}
           puzzle={gridPuzzle}
           entries={ownEntries}
           lockedPositions={game.lockedPositions ?? []}

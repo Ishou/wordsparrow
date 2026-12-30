@@ -202,6 +202,9 @@ export interface Race {
 }
 
 /** Won, or nobody present still plays: an absent racer who comes back may open it again. */
+/** Gone, or without connection, before the end of their race. */
+export const isAway = ({ rank, playing, gaveUp }: RaceStanding): boolean => rank === null && !playing && !gaveUp;
+
 export const isRaceOver = (state: Lobby['state'], { standings }: Race): boolean => state === 'COMPLETED' || !standings.some(({ playing }) => playing);
 
 export const MAX_PLAYERS = 8;

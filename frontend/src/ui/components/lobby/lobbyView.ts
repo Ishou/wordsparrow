@@ -1,5 +1,6 @@
 import type { GameEvent } from '@/application/game';
 import {
+  isAway,
   isRaceOver,
   type GameSession,
   type Instant,
@@ -79,6 +80,15 @@ export function ownState({ state, game }: Lobby, playerId: PlayerId): LobbyLifec
   const mine = standingOf(game?.race, playerId);
   if (mine?.gaveUp) return 'COMPLETED';
   return state === 'COMPLETED' && mine?.rank === null ? 'IN_PROGRESS' : state;
+}
+
+/** A race starts with two players there (ADR-0133). The standings tell only the absence of those who still race: a cut connection tells it of the others. */
+export function mayStartRace(players: readonly Player[], race: Race | undefined, peers: ReadonlyMap<SessionId, { readonly connectionLost: boolean }>): boolean {
+  const there = players.filter(({ playerId, sessionId }) => {
+    const mine = standingOf(race, playerId);
+    return !(mine && isAway(mine)) && !peers.get(sessionId)?.connectionLost;
+  });
+  return race?.nextStartAt != null || there.length >= 2;
 }
 
 /** In a race, the time is this player's own, found again after a reload; null while they have not finished. */

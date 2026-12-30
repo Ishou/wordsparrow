@@ -1,4 +1,4 @@
-import type { PlayerId, RaceStanding } from '@/domain/game';
+import { isAway, type PlayerId, type RaceStanding } from '@/domain/game';
 import { t } from '@/ui/i18n';
 
 export interface Racer extends RaceStanding {
@@ -15,7 +15,7 @@ export function racersOf(standings: readonly RaceStanding[], me: PlayerId): Race
   const isAhead = (other: RaceStanding, than: RaceStanding) => other.rank !== null || other.percent > than.percent;
   return [...standings]
     .sort((a, b) => a.seat - b.seat)
-    .map((s) => ({ ...s, me: s.playerId === me, place: s.gaveUp ? null : s.rank ?? 1 + placed.filter((other) => isAhead(other, s)).length, offline: s.rank === null && !s.playing && !s.gaveUp }));
+    .map((s) => ({ ...s, me: s.playerId === me, place: s.gaveUp ? null : s.rank ?? 1 + placed.filter((other) => isAhead(other, s)).length, offline: isAway(s) }));
 }
 
 export const nameOf = (racer: Racer): string => (racer.me ? t('v2.multiplayer.salon.you') : racer.pseudonym);
