@@ -7,14 +7,21 @@ export interface StartMultiplayerOptions {
   readonly stopBeforeStart?: boolean;
 }
 
-// Drive the grilles → create-lobby → salon → game flow against the MSW WebSocket mock (v2 surface).
+/** Presses the card of the home to play together, then what it asks on a phone. */
+export async function createGame(page: Page): Promise<void> {
+  await page.locator('[data-early="new-game"]').click();
+  // From the keyboard: the sheet ignores a second tap that comes too soon.
+  if (page.viewportSize()!.width < 1024) await page.getByRole('dialog').getByRole('button', { name: 'Crée une partie' }).press('Enter');
+}
+
+// Drive the home → create-lobby → salon → game flow against the MSW WebSocket mock (v2 surface).
 export async function startMultiplayerGame(
   page: Page,
   options: StartMultiplayerOptions = {},
 ): Promise<void> {
-  await page.goto('/grilles/multijoueur');
+  await page.goto('/');
   await settled(page);
-  await page.getByRole('button', { name: 'Nouvelle partie' }).click();
+  await createGame(page);
   await page.waitForURL(/\/lobby\/[^/]+$/);
 
   const startBtn = page.getByRole('button', { name: /^(Jouer|Lancer la partie)$/ });

@@ -9,7 +9,7 @@ import type { LobbyId, SessionId, Pseudonym } from '@/domain/game';
 import { AuthProvider } from '@/ui/components/auth';
 import { Route as RootRoute } from '@/ui/routes/__root';
 import { Route as AppLayoutRoute } from '@/ui/routes/app-layout';
-import { TabsRoute as GrillesTabsRoute, Route as GrillesRoute, AFinirRoute as GrillesAFinirRoute, MultijoueurRoute as GrillesMultijoueurRoute } from '@/ui/routes/grilles';
+import { TabsRoute as GrillesTabsRoute, Route as GrillesRoute, AFinirRoute as GrillesAFinirRoute, EnCoursRoute as GrillesEnCoursRoute, MultijoueurRoute as GrillesMultijoueurRoute } from '@/ui/routes/grilles';
 import { longDateFr, monthOf } from '@/ui/v2/dailyCalendarModel';
 import { fullDay, monthName } from '@/ui/grids/gridsText';
 import { expectAxeClean } from '@/test/a11y';
@@ -120,7 +120,7 @@ function renderGrilles(opts: HarnessOptions = {}) {
   });
   const routeTree = RootRoute.addChildren([
     AppLayoutRoute.addChildren([
-      GrillesTabsRoute.addChildren([GrillesRoute, GrillesAFinirRoute, GrillesMultijoueurRoute]),
+      GrillesTabsRoute.addChildren([GrillesRoute, GrillesEnCoursRoute, GrillesAFinirRoute, GrillesMultijoueurRoute]),
       play,
       lobby,
     ]),
@@ -388,6 +388,31 @@ describe('/grilles — à finir', () => {
     renderGrilles({ withMultiplayer: false, initialEntry: '/grilles/multijoueur' });
     await findTodayCell();
     expect(screen.queryByText('Tes parties')).toBeNull();
+  });
+});
+
+describe('/grilles — the games among the grids', () => {
+  it('shows grids and games in one list, last played first, and finished games under it', async () => {
+    const at = (days: number, over: object) => ({ ...LOBBY, lastActivityAt: `${daysAgo(days)}T12:00:00Z`, ...over });
+    const games = [at(30, { id: 'old', title: 'Vieille partie' }), at(0, { id: 'new', title: 'Partie de midi' }), at(1, { id: 'done', title: 'Partie finie', state: 'COMPLETED' })];
+    const { container } = renderGrilles({ lobbyClient: { listMyLobbies: () => Promise.resolve(games) } as unknown as LobbyClient, initialEntry: '/grilles/en-cours' });
+    const under = (await screen.findByRole('heading', { level: 2, name: 'Finies' })).closest('section')!;
+    const hrefs = (root: ParentNode) => [...root.querySelectorAll('li > a, li > div > a')].map((a) => a.getAttribute('href'));
+    expect(hrefs(container)).toEqual(['/lobby/new', '/play', '/lobby/old', '/lobby/done']);
+    expect(hrefs(under)).toEqual(['/lobby/done']);
+    await expectAxeClean(container);
+  });
+
+  it('shows the grids and says it when the games cannot be loaded', async () => {
+    const listMyLobbies = vi.fn().mockRejectedValue(new Error('down'));
+    renderGrilles({ lobbyClient: { listMyLobbies } as unknown as LobbyClient, initialEntry: '/grilles/en-cours' });
+    expect(await screen.findByText('Impossible de charger tes parties.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: `${fullDay(TODAY, TODAY)} 57 %` })).toBeTruthy();
+    screen.getByRole('button', { name: 'Réessayer' }).focus();
+    listMyLobbies.mockResolvedValue([LOBBY]);
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
+    expect(await screen.findByRole('link', { name: GAME })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   });
 });
 

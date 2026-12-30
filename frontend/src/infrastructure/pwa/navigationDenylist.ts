@@ -2,6 +2,7 @@
 export const PRERENDERED_ROUTE_PATHS = [
   '/play',
   '/grilles',
+  '/grilles/en-cours',
   '/grilles/a-finir',
   '/grilles/multijoueur',
   '/a-plusieurs',

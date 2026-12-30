@@ -42,7 +42,7 @@ const heading = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '29px', font
 export function SkyPage({ title, titleRef, backTo, wide = false, inDialog = false, children }: {
   /** Absent where the page's own content holds the title. */
   readonly title?: string;
-  /** For a title that takes the focus; not on a wide page. */
+  /** For a title that takes the focus. */
   readonly titleRef?: Ref<HTMLHeadingElement>;
   /** Two columns on a computer, with the logo beside the way back. */
   readonly wide?: boolean;
@@ -71,7 +71,7 @@ export function SkyPage({ title, titleRef, backTo, wide = false, inDialog = fals
             </div>
           </header>
           <div className={cx(column, wide && wideColumn, content, arrival)} {...arriving}>
-            {wide && title !== undefined ? <div className={wideTitle}><h1 className={heading}>{title}</h1></div> : null}
+            {wide && title !== undefined ? <div className={wideTitle}><h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined} className={heading}>{title}</h1></div> : null}
             {children}
           </div>
         </div>

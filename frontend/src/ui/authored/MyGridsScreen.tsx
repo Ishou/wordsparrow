@@ -7,7 +7,7 @@ import type { AuthClient } from '@/application/auth';
 import type { AuthoredEntry } from '@/domain';
 import { Skeleton } from '@/design-system';
 import { focusable, raised } from '@/ui/home/homeStyles';
-import { Thumb } from '@/ui/home/StartedGridCard';
+import { Thumb } from '@/ui/resume/Thumb';
 import { t } from '@/ui/i18n';
 import { relativeTimeFr } from '@/ui/lib/relativeTimeFr';
 import { useWaited } from '@/ui/lib/useWaited';

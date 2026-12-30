@@ -19,11 +19,12 @@ import { overCard, sectionTitle } from './gridsStyles';
 import { fullDay } from './gridsText';
 import { MonthCalendar, MonthCalendarLoading } from './MonthCalendar';
 import { NewGameButtons } from './NewGameButtons';
+import { ResumeView } from './ResumeView';
 import { RetryButton } from './RetryButton';
 import { useGames, type GamesDeps } from './useGames';
 import { useGridLists, type GridLists, type GridListsDeps } from './useGridLists';
 
-export type GridsView = 'calendrier' | 'a-finir' | 'multijoueur';
+export type GridsView = 'calendrier' | 'en-cours' | 'a-finir' | 'multijoueur';
 
 const message = css({ margin: '12px 0 0 -0.07em', fontSize: '15px', fontWeight: 'bold', lineHeight: '21px' });
 const srOnly = css({ srOnly: true });
@@ -156,7 +157,7 @@ export interface GridsScreenProps {
   readonly multiplayer?: GamesDeps;
 }
 
-/** The three pages of the player's grids; one screen, so that their lists are read once. */
+/** The pages of the player's grids; one screen, so that their lists are read once. */
 export function GridsScreen({ view, lists: deps, multiplayer }: GridsScreenProps) {
   const lists = useGridLists(deps);
   const { infos, todayIso } = lists;
@@ -165,6 +166,7 @@ export function GridsScreen({ view, lists: deps, multiplayer }: GridsScreenProps
   const month = browsed ?? monthOf(todayIso);
   const prefetchDates = useMemo(() => derivePrefetchDates(infos, month), [infos, month]);
   usePrefetchDailies(deps.puzzleRepository, prefetchDates);
+  if (view === 'en-cours') return <ResumeView lists={lists} multiplayer={multiplayer} />;
   if (view === 'a-finir') return <UnfinishedView lists={lists} />;
   if (view === 'multijoueur' && multiplayer) return <GamesView {...multiplayer} />;
   return <CalendarView lists={lists} month={month} onBrowse={setBrowsed} />;

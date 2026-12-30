@@ -41,7 +41,7 @@ for (const [device, use, place] of [
 ] as const) {
   test.describe(`on ${device}`, () => {
     test.use(use);
-    for (const [persona, path] of [['visitor', '/creer'], ['beginner', '/creer'], ['subscriber', '/creer'], ['subscriber', '/mes-grilles'], ['subscriber', '/grilles/a-finir'], ['beginner', '/abonnement'], ['visitor', '/join'], ['visitor', '/a-propos']] as const) {
+    for (const [persona, path] of [['visitor', '/creer'], ['beginner', '/creer'], ['subscriber', '/creer'], ['subscriber', '/mes-grilles'], ['subscriber', '/grilles/en-cours'], ['beginner', '/abonnement'], ['visitor', '/join'], ['visitor', '/a-propos']] as const) {
       test(`${path}, ${persona}: one branch, the same from the first image to the last`, async ({ page }) => {
         await become(page, PERSONAS[persona], 'apresMidi');
         const seen = await watched(page);
@@ -121,7 +121,7 @@ test.describe('nothing else is written on the sky', () => {
     for (const persona of ['visitor', 'subscriber'] as const) {
       test(`${persona}, ${ambience}`, async ({ page }) => {
         await become(page, PERSONAS[persona], ambience);
-        for (const path of ['/creer', '/sur-mesure', '/a-plusieurs', '/abonnement', '/reglages', '/compte', '/grilles', '/grilles/a-finir', '/grilles/multijoueur', '/mes-grilles', '/join', '/aide', '/a-propos', ...(persona === 'visitor' ? ['/connexion'] : [])]) {
+        for (const path of ['/creer', '/sur-mesure', '/a-plusieurs', '/abonnement', '/reglages', '/compte', '/grilles', '/grilles/en-cours', '/mes-grilles', '/join', '/aide', '/a-propos', ...(persona === 'visitor' ? ['/connexion'] : [])]) {
           await page.goto(path);
           await settled(page);
           await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);

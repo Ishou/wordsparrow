@@ -70,7 +70,7 @@ for (const [screen, use] of [['computer', {}], ['phone', PHONE]] as const) {
 
     test('goes around a shared game, clear of the button beside it', async ({ page }) => {
       await answerWith(page, [...signedIn(), { path: '/v1/users/me/lobbies', body: [GAME] }]);
-      await page.goto('/grilles/multijoueur');
+      await page.goto('/grilles/en-cours');
       const game = page.getByRole('link', { name: /Léa/ });
       await expect(game).toBeVisible();
       await settled(page);

@@ -262,6 +262,12 @@ describe.skipIf(!existsSync(resolve(DIST, 'index.html')))(
       expect(main.querySelectorAll('[role="status"], [aria-busy], [data-live]')).toHaveLength(0);
     });
 
+    it('bakes the loading state of « Reprends » into dist/grilles/en-cours.html', () => {
+      const html = readFileSync(resolve(DIST, 'grilles/en-cours.html'), 'utf8');
+      expect(html).toContain('>Chargement des grilles</p>');
+      expect(html).not.toContain('Aucune grille en cours');
+    });
+
     it('bakes the À finir skeleton into dist/grilles/a-finir.html', () => {
       const html = readFileSync(resolve(DIST, 'grilles/a-finir.html'), 'utf8');
       expect(html).toContain('>Chargement des grilles</p>');

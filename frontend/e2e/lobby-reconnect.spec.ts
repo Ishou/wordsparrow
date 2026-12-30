@@ -1,7 +1,7 @@
 // Multiplayer resilience: transient outages must never masquerade as permanent failures (loader retry, WS backoff, offline write queue, honest 404 — see PR body). Drives MSW's e2e seams on `window.__gameWsTest__`.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { startMultiplayerGame } from './lib/multiHelpers';
+import { createGame, startMultiplayerGame } from './lib/multiHelpers';
 import { boxOf, gridView, key, settled } from './lib/play';
 
 interface GameWsTestApi {
@@ -84,13 +84,13 @@ test('a one-shot getLobby network failure recovers silently — zero visible cha
       characterData: true,
     });
   });
-  await page.goto('/grilles/multijoueur');
+  await page.goto('/');
 
   // Arm the seam BEFORE the create-flow navigation runs the loader (the global appears once MSW finishes loading).
   await page.waitForFunction(() => window.__gameWsTest__ !== undefined);
   await page.evaluate(() => window.__gameWsTest__.failNextLobbyFetches(1));
   await settled(page);
-  await page.getByRole('button', { name: 'Nouvelle partie' }).click();
+  await createGame(page);
   await page.waitForURL(/\/lobby\/[^/]+$/);
 
   // The salon renders with no manual action despite the dropped request.
