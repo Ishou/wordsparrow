@@ -218,6 +218,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
     },
     onWrong: (cells) => {
       boardRef.current?.leaned(cells);
+      nav.wordWrong(cells.map(({ row, column: col }) => ({ row, col })));
       say(t('play.word.wrong'));
     },
   });

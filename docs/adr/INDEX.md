@@ -83,6 +83,7 @@ ADR-0049  */api/src/**/nats/**                     JetStream cross-context event
 ADR-0049  */infrastructure/src/**/nats/**          JetStream consumer pattern
 ADR-0049  */infrastructure/src/**/nats/*Consumer.kt  2026-12-29 amendment: the api creates its durable and retries the bind; one replica listens; never add a deliver group to a live durable
 ADR-0050  frontend/**                              A11y baseline: WCAG AA, axe-core via Playwright
+ADR-0050  frontend/src/ui/components/grid/useGridSpeech.ts  What the grid says: clue, length, letters; each letter and its place; « mot complet », never whether it is right; one polite message, the last one
 ADR-0050  .github/workflows/frontend-e2e.yml       Browser tests (axe scans included) in Chromium on the built site; no retry; not a required check yet
 ADR-0053  frontend/src/**/prerender/**             Build-time SEO prerender
 ADR-0053  frontend/src/sw.ts                       SW navigateFallbackDenylist for post-Workbox flat prerendered routes (moved from vite.config.ts by ADR-0026 2026-07-11 injectManifest amendment)
