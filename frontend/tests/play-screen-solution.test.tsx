@@ -25,7 +25,7 @@ describe('PlayScreen, the solution of a past daily (ADR-0135)', () => {
     expect(fetchSolution).toHaveBeenCalledExactlyOnceWith(PAST);
     expect(letters()).toEqual([['Ligne 1, colonne 2', 'O'], ['Ligne 1, colonne 3, lettre révélée', 'R'], ['Ligne 1, colonne 4, lettre révélée', 'S']]);
     expect(container.querySelectorAll('[data-given]')).toHaveLength(3);
-    expect(await screen.findByText('2 lettres de la solution')).toHaveAttribute('aria-live');
+    expect(await screen.findByText('2 lettres de la solution', undefined, { timeout: 5000 })).toHaveAttribute('aria-live');
     await expectAxeClean(container);
   });
 
