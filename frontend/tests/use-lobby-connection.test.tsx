@@ -57,6 +57,7 @@ interface FakeGameClient extends GameClient {
   readonly setGridConfigCalls: GridConfig[];
   readonly startGameCalls: { count: number };
   readonly rotateCalls: { count: number };
+  readonly removed: PlayerId[];
   readonly rematchCalls: { count: number };
   readonly returnToSalonCalls: { count: number };
   readonly leaveCalls: { count: number };
@@ -83,6 +84,7 @@ const makeFakeGameClient = (): FakeGameClient => {
   const setGridConfigCalls: GridConfig[] = [];
   const startGameCalls = { count: 0 };
   const rotateCalls = { count: 0 };
+  const removed: PlayerId[] = [];
   const rematchCalls = { count: 0 };
   const returnToSalonCalls = { count: 0 };
   const leaveCalls = { count: 0 };
@@ -99,6 +101,7 @@ const makeFakeGameClient = (): FakeGameClient => {
     setGridConfigCalls,
     startGameCalls,
     rotateCalls,
+    removed,
     rematchCalls,
     returnToSalonCalls,
     leaveCalls,
@@ -122,6 +125,7 @@ const makeFakeGameClient = (): FakeGameClient => {
     cellFocus: (row, column, direction) => { cellFocusCalls.push({ row, column, direction }); },
     leaveLobby: () => { leaveCalls.count += 1; },
     rotateCode: () => { rotateCalls.count += 1; },
+    removePlayer: (playerId) => { removed.push(playerId); },
     rematch: () => { rematchCalls.count += 1; },
     returnToSalon: () => { returnToSalonCalls.count += 1; },
     giveUp: () => {},
@@ -525,6 +529,13 @@ describe('useLobbyConnection error + connection seams', () => {
       expect(result.current).toMatchObject({ removed: true, evicted: false });
       expect(gameClient.disconnectCalls.count).toBe(1);
     });
+  });
+
+  it('removes a player', () => {
+    const gameClient = makeFakeGameClient();
+    const { result } = renderHook(() => useLobbyConnection(makeArgs(gameClient)));
+    act(() => result.current.actions.removePlayer(otherPlayerId));
+    expect(gameClient.removed).toEqual([otherPlayerId]);
   });
 
   it('flags evicted on a post-join lobby-full rejoin denial', () => {

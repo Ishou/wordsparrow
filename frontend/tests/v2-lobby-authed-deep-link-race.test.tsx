@@ -76,6 +76,7 @@ function makeGameClient(): Dispatchable {
     cellFocus: () => {},
     leaveLobby: () => {},
     rotateCode: () => {},
+    removePlayer: () => {},
     rematch: () => {},
     returnToSalon: () => {},
     giveUp: () => {},

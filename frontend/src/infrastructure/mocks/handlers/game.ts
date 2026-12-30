@@ -972,6 +972,14 @@ const lobbyWsHandler = lobbyWs.addEventListener('connection', ({ client, params 
         return;
       }
 
+      case 'removePlayer': {
+        const { playerId } = parsed as unknown as { playerId: string };
+        updateLobby(lobbyId, (current) => ({ ...current, code: generateLobbyCode(), players: current.players.filter((p) => p.playerId !== playerId) }));
+        client.send(JSON.stringify({ type: 'playerLeft', playerId }));
+        sendSnapshot();
+        return;
+      }
+
       case 'leaveLobby':
       default:
         return;

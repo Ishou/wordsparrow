@@ -90,6 +90,7 @@ export interface LobbyActions {
   readonly setMode: (mode: LobbyMode) => void;
   readonly start: () => void;
   readonly rotateCode: () => void;
+  readonly removePlayer: (playerId: PlayerId) => void;
   // Owner-only (ADR-0113), valid only from COMPLETED — server drives the actual restart / return.
   readonly rematch: () => void;
   readonly returnToSalon: () => void;
@@ -545,6 +546,8 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
     setIsRotating(ask(() => gameClient.rotateCode()));
   }, [ask, gameClient, view.lobby.code]);
 
+  const removePlayer = useCallback((playerId: PlayerId) => { ask(() => gameClient.removePlayer(playerId)); }, [ask, gameClient]);
+
   // ADR-0027: the address-bar URL is `/lobby/$lobbyId` and is NEVER a
   // share token (a viewer copying it cannot join — the WS rejects on
   // missing code). The share button copies a `/join/$code` link
@@ -671,6 +674,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
       setMode,
       start,
       rotateCode,
+      removePlayer,
       rematch,
       returnToSalon,
       giveUp,
@@ -689,6 +693,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
       setMode,
       start,
       rotateCode,
+      removePlayer,
       rematch,
       returnToSalon,
       giveUp,

@@ -105,6 +105,7 @@ function makeStubGameClient(): GameClient {
     cellFocus: () => {},
     leaveLobby: () => {},
     rotateCode: () => {},
+    removePlayer: () => {},
     rematch: () => {},
     returnToSalon: () => {},
     giveUp: () => {},

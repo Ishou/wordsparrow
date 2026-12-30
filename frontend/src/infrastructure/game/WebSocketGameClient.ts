@@ -17,7 +17,7 @@ import type {
   GameEvent,
   Unsubscribe,
 } from '@/application/game';
-import type { GridConfig, Letter, LobbyMode, Pseudonym, SessionId } from '@/domain/game';
+import type { GridConfig, Letter, LobbyMode, PlayerId, Pseudonym, SessionId } from '@/domain/game';
 
 // Structural subset of the global `WebSocket`. The `this`-less event-handler
 // signatures keep both the DOM `WebSocket` and any test mock assignable.
@@ -252,6 +252,8 @@ export function createWebSocketGameClient(
 
     rotateCode() { sendFrame({ type: 'rotateCode' }); },
 
+    removePlayer(playerId) { sendFrame({ type: 'removePlayer', playerId }); },
+
     rematch(puzzleId) { sendFrame({ type: 'rematch', puzzleId }); },
 
     returnToSalon(puzzleId) { sendFrame({ type: 'returnToSalon', puzzleId }); },
@@ -336,6 +338,7 @@ interface CellFocusFrame {
 }
 interface LeaveLobbyFrame { readonly type: 'leaveLobby'; }
 interface RotateCodeFrame { readonly type: 'rotateCode'; }
+interface RemovePlayerFrame { readonly type: 'removePlayer'; readonly playerId: PlayerId; }
 interface RematchFrame { readonly type: 'rematch'; readonly puzzleId?: string; }
 interface ReturnToSalonFrame { readonly type: 'returnToSalon'; readonly puzzleId?: string; }
 interface GiveUpFrame { readonly type: 'giveUp'; readonly puzzleId: string; }
@@ -343,4 +346,4 @@ interface GiveUpFrame { readonly type: 'giveUp'; readonly puzzleId: string; }
 type ClientToServerFrame =
   | JoinLobbyFrame | RenameSelfFrame | SetGridConfigFrame | SetModeFrame
   | StartGameFrame | CellUpdateFrame | CellFocusFrame | LeaveLobbyFrame
-  | RotateCodeFrame | RematchFrame | ReturnToSalonFrame | GiveUpFrame;
+  | RotateCodeFrame | RemovePlayerFrame | RematchFrame | ReturnToSalonFrame | GiveUpFrame;

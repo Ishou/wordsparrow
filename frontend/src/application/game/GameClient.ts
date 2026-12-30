@@ -96,6 +96,9 @@ export interface GameClient {
   // surfaces a `not-owner` error frame.
   rotateCode(): void;
 
+  // Owner-only (ADR-0029). Frees another player's seat; the others get `playerLeft`, then a `lobbyState` with a new code.
+  removePlayer(playerId: PlayerId): void;
+
   // Owner-only (ADR-0113). From COMPLETED, or at any time in a race: `puzzleId` names the one it ends (ADR-0133). Server re-broadcasts `gameStarted`.
   rematch(puzzleId?: string): void;
 

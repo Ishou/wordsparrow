@@ -57,6 +57,7 @@ function makeFakeInnerClient() {
     },
     leaveLobby: () => {},
     rotateCode: () => {},
+    removePlayer: () => {},
     rematch: () => {},
     returnToSalon: () => {},
     giveUp: (puzzleId) => {

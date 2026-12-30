@@ -464,6 +464,7 @@ export function createReconnectingGameClient(
     cellFocus,
     leaveLobby() { inner.leaveLobby(); },
     rotateCode() { inner.rotateCode(); },
+    removePlayer(playerId) { inner.removePlayer(playerId); },
     rematch(puzzleId) { inner.rematch(puzzleId); },
     returnToSalon(puzzleId) { inner.returnToSalon(puzzleId); },
     giveUp,

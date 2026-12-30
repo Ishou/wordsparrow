@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import {
   RouterProvider,
   createMemoryHistory,
@@ -111,6 +112,7 @@ function renderSalon(overrides: Partial<SalonScreenProps> = {}) {
     isRotating: false,
     onRename: vi.fn(),
     onSetGridConfig: vi.fn(),
+    onRemovePlayer: vi.fn(),
     onStart: vi.fn(),
     onRotateCode: vi.fn(),
     onCopyShareUrl: vi.fn(),
@@ -141,6 +143,47 @@ describe('v2 SalonScreen', () => {
     expect(screen.getByRole('button', { name: /Copier le lien/ })).toBeTruthy();
     expect(screen.getByTestId('icon-copy')).toBeTruthy();
     expect(screen.queryByTestId('icon-share')).toBeNull();
+  });
+
+  it('lets the host remove another player, once they have answered', async () => {
+    const { props } = await renderSalonReady();
+    expect(screen.queryByRole('button', { name: 'Retirer Mésange' })).toBeNull();
+    const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    press('Retirer Amie');
+    const question = await screen.findByRole('alertdialog', { name: 'Retirer Amie ?' });
+    await waitFor(() => expect(question).toHaveFocus());
+    expect(question).toHaveAccessibleDescription('Le code change : les liens déjà envoyés ne marcheront plus.');
+    press('Annuler');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Retirer Amie' })).toHaveFocus());
+    expect(props.onRemovePlayer).not.toHaveBeenCalled();
+    press('Retirer Amie');
+    await waitFor(() => expect(screen.getByRole('alertdialog')).toHaveFocus());
+    press('Je retire Amie');
+    expect(props.onRemovePlayer).toHaveBeenCalledExactlyOnceWith(guestPlayerId);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Joueurs, 2 sur 8' })).toHaveFocus());
+  });
+
+  it('closes the question for good when the host loses the role', async () => {
+    let host!: (isHost: boolean) => void;
+    const { props } = renderSalon();
+    cleanup();
+    const Salon = () => {
+      const [isHost, setIsHost] = useState(true);
+      host = setIsHost;
+      return <SalonScreen {...props} isHost={isHost} />;
+    };
+    renderInRouter(<Salon />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Retirer Amie' }));
+    await waitFor(() => expect(screen.getByRole('alertdialog')).toHaveFocus());
+    act(() => host(false));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Joueurs, 2 sur 8' })).toHaveFocus());
+    act(() => host(true));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('offers no removal to who does not host', async () => {
+    await renderSalonReady({ isHost: false, currentPlayerId: guestPlayerId });
+    expect(screen.queryByRole('button', { name: /^Retirer/ })).toBeNull();
   });
 
   it('shows the share icon and label on a touch device with navigator.share', async () => {

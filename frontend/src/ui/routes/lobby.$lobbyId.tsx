@@ -343,6 +343,7 @@ function V2LobbyPage() {
           onRename={actions.rename}
           onSetMode={actions.setMode}
           onSetGridConfig={actions.setGridConfig}
+          onRemovePlayer={actions.removePlayer}
           onStart={actions.start}
           onRotateCode={actions.rotateCode}
           onCopyShareUrl={actions.copyShareUrl}
