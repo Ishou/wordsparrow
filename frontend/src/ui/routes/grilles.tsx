@@ -6,9 +6,10 @@ import { t } from '@/ui/i18n';
 import { Route as AppLayoutRoute } from './app-layout';
 
 // Each page is its own route, so the prerender bakes the loading state of the right one.
-const VIEW_PATHS = { 'a-finir': '/grilles/a-finir', multijoueur: '/grilles/multijoueur' } as const;
+const VIEW_PATHS = { 'en-cours': '/grilles/en-cours', 'a-finir': '/grilles/a-finir', multijoueur: '/grilles/multijoueur' } as const;
 
 function viewOf(pathname: string): GridsView {
+  if (pathname.startsWith(VIEW_PATHS['en-cours'])) return 'en-cours';
   if (pathname.startsWith(VIEW_PATHS['a-finir'])) return 'a-finir';
   if (pathname.startsWith(VIEW_PATHS.multijoueur)) return 'multijoueur';
   return 'calendrier';
@@ -40,6 +41,13 @@ export const Route = createRoute({
     if (search.onglet === 'plusieurs') throw redirect({ to: '/grilles/multijoueur', replace: true });
   },
   head: () => indexableHeadWithBreadcrumb('/grilles'),
+});
+
+// The player's own: not indexed, but prerendered so that it opens on its own loading state.
+export const EnCoursRoute = createRoute({
+  getParentRoute: () => TabsRoute,
+  path: 'grilles/en-cours',
+  head: () => noindexHead(t('seo.noindex.enCours.title'), t('seo.noindex.enCours.description')),
 });
 
 // À finir / À plusieurs are personalized (your in-progress grids / your parties) — noindex, but still prerendered so each bakes its own loading skeleton.

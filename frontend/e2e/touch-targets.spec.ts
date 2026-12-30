@@ -9,7 +9,7 @@ import { ANSWERS, GRID_ID, openGrid, settled, tapCell, wordStart } from './lib/p
 import { touchZones } from './lib/touch';
 
 const ROUTES = [
-  '/', '/grilles', '/grilles/a-finir', '/grilles/multijoueur', '/reglages', '/compte', '/abonnement', '/sur-mesure', '/join',
+  '/', '/grilles', '/grilles/en-cours', '/grilles/a-finir', '/grilles/multijoueur', '/reglages', '/compte', '/abonnement', '/sur-mesure', '/join',
   '/aide', '/a-propos', '/confidentialite', '/mentions-legales', '/conditions-abonnement', '/this-route-does-not-exist',
 ];
 const GUEST_ROUTES = ['/', '/grilles', '/abonnement', '/connexion', '/sur-mesure', '/creer', '/a-plusieurs'];

@@ -49,7 +49,7 @@ for (const [device, use] of [['a phone', PHONE], ['a computer', {}]] as const) {
   test.describe(`on ${device}`, () => {
     test.use(use);
 
-    for (const route of ['/creer', '/reglages', '/compte', '/abonnement', '/grilles', '/grilles/a-finir', '/grilles/multijoueur', '/mes-grilles', `/mes-grilles/${EXAMPLE}`, `/pour-toi/${EXAMPLE}`]) {
+    for (const route of ['/creer', '/reglages', '/compte', '/abonnement', '/grilles', '/grilles/en-cours', '/grilles/a-finir', '/grilles/multijoueur', '/mes-grilles', `/mes-grilles/${EXAMPLE}`, `/pour-toi/${EXAMPLE}`]) {
       test(`${route}: what arrives takes the place kept for it`, async ({ page }) => {
         await page.addInitScript(() => localStorage.setItem('wordsparrow.signedInAs', 'Mésange'));
         await become(page, PERSONAS.subscriber, 'apresMidi');

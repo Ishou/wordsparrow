@@ -6,7 +6,7 @@ import { settled } from './lib/play';
 test('cards of one row share their height, and a day holds on one line on a computer', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 900 });
   await become(page, { ...PERSONAS.subscriber, past: Array.from({ length: 80 }, (_, i) => (i % 3 === 0 ? 45 : 70)) }, 'apresMidi');
-  await page.goto('/grilles/a-finir');
+  await page.goto('/grilles/en-cours');
   const cards = page.getByRole('main').getByRole('listitem').getByRole('link');
   await expect(cards.nth(79)).toBeAttached();
   await settled(page);
@@ -26,7 +26,7 @@ test('the places kept on a computer are as high as the cards that come', async (
     const send = window.fetch;
     window.fetch = async (...request) => { await new Promise((next) => setTimeout(next, 700)); return send(...request); };
   });
-  await page.goto('/grilles/a-finir');
+  await page.goto('/grilles/en-cours');
   const height = async (of: Locator) => Math.round((await of.boundingBox())!.height);
   const kept = await height(page.locator('[aria-busy="true"] > span').first());
   expect(await height(page.getByRole('main').getByRole('listitem').getByRole('link').first())).toBe(kept);

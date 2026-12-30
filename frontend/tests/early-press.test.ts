@@ -25,7 +25,7 @@ describe('a press before the app has started', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     live.mockClear();
-    window.history.replaceState(null, '', '/grilles/multijoueur');
+    window.history.replaceState(null, '', '/grilles/en-cours');
     document.body.replaceChildren(root);
     root.innerHTML = PAGE;
     window.eval(script);

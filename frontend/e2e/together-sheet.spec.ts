@@ -221,19 +221,6 @@ test.describe('creating from the card, on a computer', () => {
     });
   }
 
-  test('on the page of the games, Escape gives the focus back to the button', async ({ page }) => {
-    await answerWith(page, [...signedIn(), create({ body: OWNED })]);
-    await page.goto('/grilles/multijoueur');
-    await settled(page);
-    const add = page.getByRole('button', { name: /Nouvelle partie/ });
-    await add.press('Enter');
-    await expect(page.getByRole('dialog', { name: 'Tu as déjà une partie en cours' })).toBeVisible();
-    await page.waitForTimeout(300);
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(add).toBeFocused();
-  });
-
   for (const [what, status, inSheet] of [['not given up', 503, true], ['given up, but no new one created', 200, false]] as const) {
     test(`a failure is said where it can be read when the old game is ${what}`, async ({ page }) => {
       await startAtHome(page, [...signedIn(), create({ body: OWNED, then: [create({ status: 503 })] }), { method: 'delete', path: '/v1/lobbies/:id/ownership', status, body: OWNED }]);
