@@ -33,6 +33,7 @@
 | Rating of a clue or of a pair of clues (`ratings`, `pair_ratings`): marks, account, time taken, date | Postgres (CNPG, survey) | Linked to the account while it exists; then kept without account or time taken, and with the month only | survey-api, when the account is deleted (ADR-0056) |
 | Words and clues of a grid being written (`wordsparrow.authored.draft`) | Browser `localStorage` | Until the grid is made, the account is deleted or the player clears them; not at sign-out, and another player of the same browser never sees them | User-controlled (ADR-0132) |
 | Matomo visit + event data | MariaDB (k3s, dedicated to Matomo) | **13 months** | Matomo admin UI: old visits deleted after 395 days, on every site |
+| Home as last shown: lists of grids, when each was last played (`wordsparrow.home`, `wordsparrow.lastPlayed.*`) | Browser `localStorage` | Until sign-out, erasure or the player clears browser storage | User-controlled (ADR-0129 §18) |
 | Places a link was shared (second Matomo site) | MariaDB | **13 months**; nothing in the browser | Same admin setting as above (ADR-0131 §5) |
 | Matomo aggregated reports | MariaDB | Indefinite (already aggregated, non-identifying) | n/a |
 | Application logs and traces, browser traces and errors included; they may hold an account id, an IP address, a user agent | SigNoz (k3s) | **7 days** | SigNoz settings: General → Data retention |

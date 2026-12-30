@@ -7,6 +7,8 @@ import type { ThemeStore } from '@/application/session/ThemeStore';
 import type { SoundStore } from '@/application/session/SoundStore';
 import type { Vibration } from '@/application/session/Vibration';
 import type { SkipFilledStore } from '@/application/session/SkipFilledStore';
+import { localStorageHome } from '@/infrastructure/session/localStorageHome';
+import { lastPlayed, rememberPlayed } from '@/infrastructure/session/localStoragePlayed';
 import { AuthProvider } from '@/ui/components/auth';
 import { Route as RootRoute } from '@/ui/routes/__root';
 import { Route as AppLayoutRoute } from '@/ui/routes/app-layout';
@@ -73,6 +75,7 @@ function renderReglages(
       soundStore,
       skipFilledStore,
       vibration,
+      homeMemory: localStorageHome,
     },
   });
   return render(
@@ -147,20 +150,26 @@ describe('v2 réglages screen', () => {
   });
 
   it('signs a player out from their page', async () => {
+    localStorageHome.remember({ playedTogether: true });
+    rememberPlayed('d-1');
     const whoami = vi.fn().mockResolvedValue({ userId: USER_ID, displayName: 'Mésange' });
     const logout = vi.fn(async () => { whoami.mockResolvedValue(null); });
     renderReglages(stubAuth({ whoami, logout }));
     fireEvent.click(await screen.findByRole('button', { name: 'Se déconnecter' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Garde ta progression' })).toBeTruthy();
     expect(logout).toHaveBeenCalledOnce();
+    expect([localStorageHome.load(), lastPlayed('d-1')]).toEqual([null, null]);
     expect(screen.queryByRole('button', { name: 'Se déconnecter' })).toBeNull();
     expect(await screen.findByText('Déconnecté·e de cet appareil.')).toBeTruthy();
   });
 
   it('keeps the player signed in, and says so, when signing out fails', async () => {
+    localStorageHome.remember({ playedTogether: true });
+    rememberPlayed('d-1');
     renderReglages(stubAuth({ whoami: vi.fn().mockResolvedValue({ userId: USER_ID, displayName: 'Mésange' }), logout: vi.fn().mockRejectedValue(new Error('offline')) }));
     fireEvent.click(await screen.findByRole('button', { name: 'Se déconnecter' }));
     expect(await screen.findByText('La déconnexion a échoué. Réessaie.')).toBeTruthy();
+    expect(localStorageHome.load()?.playedTogether).toBe(true);
     expect(screen.getByRole('heading', { level: 1, name: 'Mésange' })).toBeTruthy();
   });
 

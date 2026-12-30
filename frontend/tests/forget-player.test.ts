@@ -9,7 +9,7 @@ const SETTINGS = ['wordsparrow.theme', 'wordsparrow.strongContrast', 'wordsparro
 // Each tab runs its own copy of the modules, over the storage they share.
 async function openTab() {
   vi.resetModules();
-  const [session, solo, home, authored, signIn, survey, codes, audience, forget] = await Promise.all([
+  const [session, solo, home, authored, signIn, survey, codes, audience, played, forget] = await Promise.all([
     import('@/infrastructure/session/localStorageSession'),
     import('@/infrastructure/session/localStorageSolo'),
     import('@/infrastructure/session/localStorageHome'),
@@ -18,6 +18,7 @@ async function openTab() {
     import('@/infrastructure/session/localStorageSurveyAnon'),
     import('@/infrastructure/session/sessionStorageLobbyJoinCode'),
     import('@/infrastructure/analytics/localStorageAudience'),
+    import('@/infrastructure/session/localStoragePlayed'),
     import('@/infrastructure/session/forgetPlayer'),
   ]);
   const reload = vi.fn();
@@ -34,7 +35,7 @@ async function openTab() {
     debounceMs: 0,
     delay: () => Promise.resolve(),
   });
-  return { ...session, ...solo, ...forget, home: home.localStorageHome, authored: authored.localStorageAuthored, signIn: signIn.localStorageSignIn, survey: survey.surveyAnonRatedStore, codes: codes.sessionStorageLobbyJoinCodeStash, days: audience.localStorageDaysPlayed, reload, sessionId, id, client, sync };
+  return { ...session, ...solo, ...played, ...forget, home: home.localStorageHome, authored: authored.localStorageAuthored, signIn: signIn.localStorageSignIn, survey: survey.surveyAnonRatedStore, codes: codes.sessionStorageLobbyJoinCodeStash, days: audience.localStorageDaysPlayed, reload, sessionId, id, client, sync };
 }
 
 function leaveEverything(tab: Awaited<ReturnType<typeof openTab>>) {
@@ -45,6 +46,7 @@ function leaveEverything(tab: Awaited<ReturnType<typeof openTab>>) {
   tab.saveSoloElapsed(tab.id(), GRID, 90);
   tab.saveSoloSyncState(tab.id(), { userId: 'erased', bases: {}, toUpload: [GRID] });
   tab.home.remember({ player: 'erased', subscriber: true });
+  tab.rememberPlayed(GRID);
   tab.authored.save('erased', { entries: [{ word: 'MOT', clue: 'Définition' }], open: { word: '', clue: '' } });
   tab.signIn.remember('Mésange 12');
   tab.survey.add('item-1');
@@ -138,6 +140,7 @@ describe('another tab open on a grid', () => {
     const erasing = await openTab();
     erasing.forgetPlayer();
     localStorage.setItem(`bliss.solo.grid.${other.sessionId}.${GRID}`, '{"e":[0,0,"A"]}');
+    localStorage.setItem(`wordsparrow.lastPlayed.${other.sessionId}`, '{"grid-1":1}');
     report();
 
     window.dispatchEvent(new StorageEvent('storage', { key: 'bliss.session.id' }));
@@ -147,6 +150,16 @@ describe('another tab open on a grid', () => {
     expect(erasing.reload).not.toHaveBeenCalled();
     expect(storedKeys()).toEqual(['bliss.session.id']);
   });
+});
+
+it('a page that wakes after an erasure leaves the times the next session has kept', async () => {
+  const asleep = await openTab();
+  (await openTab()).forgetPlayer();
+  const next = await openTab();
+  next.rememberPlayed(GRID);
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(asleep.reload).toHaveBeenCalledOnce();
+  expect(next.lastPlayed(GRID)).not.toBeNull();
 });
 
 it('a page whose storage is cleared goes on keeping its letters, and another one is loaded again when shown', async () => {

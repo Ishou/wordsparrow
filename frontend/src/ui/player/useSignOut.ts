@@ -6,7 +6,7 @@ import { t } from '@/ui/i18n';
 
 /** Signs out of this device, or of all of them; a failure is told and leaves the player signed in. */
 export function useSignOut(): (everywhere: boolean) => Promise<void> {
-  const { authClient } = useRouteContext({ from: '__root__' });
+  const { authClient, homeMemory } = useRouteContext({ from: '__root__' });
   const { refresh } = useAuth();
   const { say } = useAnnouncer();
   const { show: showToast } = useToast();
@@ -14,6 +14,7 @@ export function useSignOut(): (everywhere: boolean) => Promise<void> {
     if (!authClient) return;
     try {
       await (everywhere ? authClient.logoutAll() : authClient.logout());
+      homeMemory?.clear();
       await refresh({ sessionChanged: true });
       say(everywhere ? t('v2.compte.logoutAllDone') : t('v2.compte.logoutDone'));
     } catch {
