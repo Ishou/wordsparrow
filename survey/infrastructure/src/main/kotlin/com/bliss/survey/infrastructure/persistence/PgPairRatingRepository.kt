@@ -4,6 +4,7 @@ import com.bliss.survey.application.ports.PairRatingRepository
 import com.bliss.survey.domain.model.PairRating
 import com.bliss.survey.domain.model.PairRatingId
 import com.bliss.survey.domain.model.PreferenceVerdict
+import com.bliss.survey.domain.model.UserId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.postgresql.util.PSQLException
@@ -60,6 +61,16 @@ class PgPairRatingRepository(
             }
         }
 
+    override suspend fun anonymiseForUser(userId: UserId): Unit =
+        withContext(Dispatchers.IO) {
+            withTxConnection(dataSource) { conn ->
+                conn.prepareStatement(ANONYMISE_SQL).use { stmt ->
+                    stmt.setObject(1, userId.value)
+                    stmt.executeUpdate()
+                }
+            }
+        }
+
     private fun PreferenceVerdict.wire(): String =
         when (this) {
             PreferenceVerdict.LEFT_WINS -> "left_wins"
@@ -75,5 +86,14 @@ class PgPairRatingRepository(
             """
 
         const val DELETE_BY_ID_SQL = "DELETE FROM pair_ratings WHERE id = ?"
+
+        const val ANONYMISE_SQL =
+            """
+            UPDATE pair_ratings
+               SET user_id = NULL,
+                   latency_ms = NULL,
+                   created_at = date_trunc('month', created_at)
+             WHERE user_id = ?
+            """
     }
 }
