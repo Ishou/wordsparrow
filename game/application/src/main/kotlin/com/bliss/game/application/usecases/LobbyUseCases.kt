@@ -629,9 +629,10 @@ class UpdateCellUseCase(
         // ADR-0085: broadcast wrong-completion cells so clients shake synchronously, mirror of WordLocked.
         val rejected = verdict.rejected.takeIf { it.isNotEmpty() }?.let { LobbyEvent.WordRejected(it, stamp) }
         val unchecked = LobbyEvent.WordsUnchecked.takeIf { verdict.unanswered }
+        val finder = Finder(playerId, updated.players[playerId]?.sessionId ?: sessionId)
         val judged =
             turn.run {
-                lock(updated, verdict.correct, verdict.correct.mapValues { playerId }, sessionId, stamp, listOfNotNull(rejected, unchecked))
+                lock(updated, verdict.correct, verdict.correct.mapValues { finder }, sessionId, stamp, listOfNotNull(rejected, unchecked))
             }
         return if (judged is UseCaseOutcome.Success) success(judged.result.value, events + judged.result.events) else judged
     }
@@ -691,10 +692,10 @@ class UpdateCellUseCase(
     }
 
     /** Each word belongs to whoever wrote its last letter, and a cell shared by two of them to the first (ADR-0086). */
-    private fun Lobby.findersOf(correct: Set<Position>): Map<Position, PlayerId> {
+    private fun Lobby.findersOf(correct: Set<Position>): Map<Position, Finder> {
         val session = game ?: return emptyMap()
         val found = correct + session.lockedPositions.keys
-        val finders = mutableMapOf<Position, PlayerId>()
+        val finders = mutableMapOf<Position, Finder>()
         session.puzzle.clues
             .map(::wordPositions)
             .filter { word -> found.containsAll(word) && word.any { it in correct } }
@@ -702,10 +703,28 @@ class UpdateCellUseCase(
             .sortedBy { (_, last) -> last.writtenAt }
             .forEach { (word, last) ->
                 val finder = seatBySession(last.sessionId)?.playerId ?: PlayerId(last.sessionId.value)
-                word.filter { it in correct }.forEach { finders.putIfAbsent(it, finder) }
+                word.filter { it in correct }.forEach { finders.putIfAbsent(it, Finder(finder, last.sessionId)) }
             }
         return finders
     }
+
+    /** Who found a word, as known when grid was asked. */
+    private data class Finder(
+        val playerId: PlayerId,
+        val sessionId: SessionId,
+    )
+
+    /** The player [finder] is now; nobody once erased (ADR-0055), while one who has left still signs their letters. */
+    private fun Lobby.creditedNow(finder: Finder): PlayerId =
+        when {
+            hasJoined(finder.playerId) -> finder.playerId
+            game
+                ?.entries
+                .orEmpty()
+                .values
+                .none { it.sessionId == finder.sessionId } -> PlayerId.ANON
+            else -> seatBySession(finder.sessionId)?.playerId ?: finder.playerId
+        }
 
     // Step 3: re-enter the mutator to commit the locks. Filter to positions
     // whose live letter still matches what was validated — a concurrent
@@ -716,7 +735,7 @@ class UpdateCellUseCase(
     private suspend fun lock(
         checked: Lobby,
         correct: Map<Position, Letter>,
-        finders: Map<Position, PlayerId>,
+        finders: Map<Position, Finder>,
         sessionId: SessionId,
         stamp: Instant,
         events: List<LobbyEvent>,
@@ -729,7 +748,10 @@ class UpdateCellUseCase(
             val s = lobby.game?.takeIf { it.puzzle.id == checked.game?.puzzle?.id } ?: return@mutate lobby
             // First-writer-wins (ADR-0086): re-filter against the live lock map so a
             // position a crossing word locked between step 1 and here keeps its owner.
-            actualLocks = finders.filterKeys { it !in s.lockedPositions && s.entries[it]?.letter == correct[it] }
+            actualLocks =
+                finders
+                    .filterKeys { it !in s.lockedPositions && s.entries[it]?.letter == correct[it] }
+                    .mapValues { (_, finder) -> lobby.creditedNow(finder) }
             settled = s.lockedPositions.keys.containsAll(correct.keys)
             if (actualLocks.isEmpty()) return@mutate lobby
             val locked = s.copy(lockedPositions = s.lockedPositions + actualLocks)

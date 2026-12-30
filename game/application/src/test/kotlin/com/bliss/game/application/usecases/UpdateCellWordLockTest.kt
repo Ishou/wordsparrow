@@ -19,11 +19,13 @@ import com.bliss.game.domain.GameClueDirection
 import com.bliss.game.domain.GamePuzzle
 import com.bliss.game.domain.Letter
 import com.bliss.game.domain.LetterCell
+import com.bliss.game.domain.Lobby
 import com.bliss.game.domain.LobbyLifecycleState
 import com.bliss.game.domain.PlayerId
 import com.bliss.game.domain.Position
 import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
+import com.bliss.game.domain.signedIn
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import java.time.Duration
@@ -293,6 +295,48 @@ class UpdateCellWordLockTest {
             val rejected = out.events.filterIsInstance<LobbyEvent.WordRejected>()
             assertThat(rejected).hasSize(1)
             assertThat(rejected[0].positions).containsExactlyInAnyOrder(down13, down23)
+        }
+
+    @Test
+    fun `a word is credited to whoever its player has become while it was checked`() =
+        runTest {
+            val guest = PlayerId.of(null, sessionB)
+            val account = UserId("33333333-3333-3333-3333-333333333333")
+            val changes =
+                listOf<Pair<(Lobby) -> Lobby, PlayerId>>(
+                    { lobby: Lobby -> lobby.copy(players = lobby.players - guest) } to guest,
+                    { lobby: Lobby -> lobby.signedIn(sessionB, account, bob)!! } to PlayerId.of(account, sessionB),
+                    { lobby: Lobby ->
+                        val nobodys = lobby.game!!.entries.mapValues { it.value.copy(sessionId = SessionId.ANON) }
+                        lobby.copy(players = lobby.players - guest, game = lobby.game!!.copy(entries = nobodys))
+                    } to PlayerId.ANON,
+                )
+            for (rechecked in listOf(false, true)) {
+                for ((change, finder) in changes) {
+                    val h = harness()
+                    val lobby = h.create(sessionA, alice).value
+                    h.join(lobby.id, sessionB, bob).requireSuccess()
+                    h.start(lobby.id, sessionA).requireSuccess()
+                    h.write(lobby.id, sessionB, across01, Letter('P')).requireSuccess()
+                    h.write(lobby.id, sessionB, across02, Letter('A')).requireSuccess()
+                    if (rechecked) {
+                        h.wordValidator.failingPositions = setOf(cross03)
+                        h.write(lobby.id, sessionB, cross03, Letter('S')).requireSuccess()
+                        h.wordValidator.failingPositions = emptySet()
+                    }
+                    h.wordValidator.meanwhile = { h.repo.mutate(lobby.id) { if (guest in it.players) change(it) else it } }
+
+                    if (rechecked) h.update.recheck(lobby.id) else h.write(lobby.id, sessionB, cross03, Letter('S'))
+
+                    assertThat(
+                        h.repo
+                            .findById(lobby.id)!!
+                            .game!!
+                            .lockedPositions.values
+                            .toSet(),
+                    ).isEqualTo(setOf(finder))
+                }
+            }
         }
 
     @Test
