@@ -6,7 +6,7 @@ import { ms, play } from '@/ui/lib/motion';
 const READ_MS = 2200;
 
 // Over the foot of the grid, where it hides neither the clue nor its letters; on a computer, in line with the other messages.
-const place = css({ position: 'absolute', left: 0, right: 0, bottom: 'calc(100% - 4px)', zIndex: 2, display: 'flex', justifyContent: 'center', pointerEvents: 'none', '@media (min-width: 1024px) and (pointer: fine)': { position: 'static', width: '100%' }, _lying: { right: 'var(--beside-grid)', bottom: '10px' } });
+const place = css({ position: 'absolute', left: 0, right: 0, bottom: 'calc(100% - 4px)', zIndex: 2, display: 'flex', justifyContent: 'center', pointerEvents: 'none', '@media (min-width: 1024px) and (pointer: fine)': { position: 'static', width: '100%' }, _thumbKeys: { _lyingTablet: { insetInline: 'calc(var(--half) + 20px)', bottom: '10px' } }, _lying: { right: 'var(--beside-grid)', bottom: '10px' } });
 const pill = css({ maxWidth: 'calc(100% - 24px)', margin: 0, padding: '9px 16px', borderRadius: '18px', bg: 'ws.surface', color: 'ws.text', fontSize: '15px', fontWeight: 'bold', lineHeight: '20px', textAlign: 'center', boxShadow: '0 6px 16px -8px rgba(20,40,50,0.6)' });
 
 /** A few words to the player, which go away by themselves. */

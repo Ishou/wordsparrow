@@ -6,6 +6,7 @@ import type { SoundStore } from '@/application/session/SoundStore';
 import type { ReportSurface, SurveyClient } from '@/application/survey';
 import { ReportClueSheet } from '@/ui/components/grid/ReportClueSheet';
 import { t } from '@/ui/i18n';
+import { useThumbKeys } from '@/ui/lib/display';
 import { useIsDesktop, useMouseFirst } from '@/ui/lib/useIsDesktop';
 import { button, quiet } from '@/ui/page/pageStyles';
 import { AppShell } from '@/ui/v2/AppShell';
@@ -17,9 +18,11 @@ import { PlayHeader } from './PlayHeader';
 import { ZoomToggle, type ZoomProps } from './ZoomToggle';
 
 const area = css({ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', '@media (pointer: fine) and (max-width: 1023.98px)': { flexShrink: 0, minHeight: 'min-content' }, '@media (min-width: 1024px) and (pointer: fine)': { flexDirection: 'row', gap: '24px', padding: '0 24px 20px', xl: { gap: '48px', paddingInline: '48px' } },
-  // The keys as wide as on a phone held upright, but never more than half.
   // In large letters the keys take the width of a tablet laid down, so the clue leaves their place to the grid.
   _largeText: { _lyingTablet: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 340px', gridTemplateRows: 'minmax(0, 1fr) auto' } },
+  // Under the thumbs, the clue goes over the left half and the grid between the two.
+  _thumbKeys: { '--half': 'min(300px, 37vw)', _lyingTablet: { '--half': 'clamp(226px, 24.5vw, 290px)', position: 'relative', display: 'grid', gridTemplateColumns: 'calc(var(--half) + 20px) minmax(0, 1fr) calc(var(--half) + 20px)', gridTemplateRows: 'minmax(0, 1fr) auto' } },
+  // The keys as wide as on a phone held upright, but never more than half.
   _lying: { '--beside-grid': 'min(50%, 390px)', position: 'relative', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) var(--beside-grid)', gridTemplateRows: 'auto minmax(0, 1fr)' },
 });
 // Under the grid on phones, beside it on computers, but before it for Tab, which stays in there once it gets in.
@@ -30,6 +33,7 @@ const side = css({
   '@media (min-width: 1024px) and (pointer: fine)': { gap: '12px', width: '310px', maxWidth: 'none', maxHeight: '100%', marginInline: 0, marginBlock: 'auto', padding: 0, xl: { width: '342px' } },
   _largeText: { maxWidth: '1000px', _lyingTablet: { gridColumn: 2, gridRow: 1, alignSelf: 'center' }, '@media (min-width: 1024px) and (pointer: fine)': { width: '380px', xl: { width: '430px' } } },
   // `static` leaves what is said over the foot of the grid to the whole area.
+  _thumbKeys: { _lyingTablet: { gridColumn: 1, gridRow: 1, alignSelf: 'start', position: 'static' } },
   _lying: { gridColumn: 2, gridRow: 1, position: 'static', maxWidth: 'none', paddingBlock: '4px 0' },
 });
 // On a touch screen the keys follow the grid, or a screen reader would cross the whole alphabet to reach it.
@@ -37,11 +41,13 @@ const underGrid = css({
   order: 1, position: 'relative', zIndex: 3, flex: 'none', width: '100%', maxWidth: '520px', marginInline: 'auto', padding: '0 10px calc(env(safe-area-inset-bottom) + 8px)', _lying: { gridColumn: 2, gridRow: 2, alignSelf: 'end', maxWidth: 'none', paddingBottom: 'calc(env(safe-area-inset-bottom) + 6px)' },
   // The letters grow with their keys: as high as leaves the grid its rows, as wide as there is.
   _largeText: {
-    '--keys': 'none', maxWidth: '1000px', '--key': '52px', '--key-letter': 'min(28px, 7.4vw)',
+    '--keys': 'none', maxWidth: '1000px', '--key': '52px', '--key-letter': 'min(28px, 7.4vw)', '--thumb-key': '66px',
     _lying: { '--key-letter': '24px', '--over-keys': '180px' },
     '@media (min-width: 600px) and (min-height: 600px)': { '--key': '64px', '--key-letter': '36px' },
     _lyingTablet: { gridColumn: '1 / -1', gridRow: 2, maxWidth: '1400px', '--key': '48px', '--key-letter': '34px' },
   },
+  // Nothing between the halves takes a press from the grid behind.
+  _thumbKeys: { '--keys': 'none', '--key': 'var(--thumb-key, 52px)', maxWidth: 'none', pointerEvents: 'none', '& button': { pointerEvents: 'auto' }, _lyingTablet: { gridColumn: '1 / -1', gridRow: 2, '@media (max-height: 599.98px)': { '--key': '44px' } } },
 });
 const beforeKeys = css({ paddingBottom: '8px', _lying: { paddingBottom: 0 } });
 // Beside the grid it scrolls in a low window, with room around it for the shadows and the focus rings.
@@ -92,10 +98,11 @@ export interface PlayLayoutProps {
 export function PlayLayout({ title, progress, time, onBack, onInvite, actions, soundStore, displayStore, report, onReportGrid, clue, assist, players, onResults, messages, notice, zoom, keys, results, over, board }: PlayLayoutProps) {
   const isDesktop = useIsDesktop();
   const mouseFirst = useMouseFirst();
+  const thumbKeys = useThumbKeys();
   const [reporting, setReporting] = useState(false);
   const onReport = onReportGrid ?? (report.client && clue ? () => setReporting(true) : undefined);
   const zoomToggle = zoom ? <ZoomToggle {...zoom} /> : null;
-  const touchKeys = !mouseFirst && keys ? <Keyboard {...keys} zoom={zoom} /> : null;
+  const touchKeys = !mouseFirst && keys ? <Keyboard {...keys} zoom={zoom} split={thumbKeys} /> : null;
   const besideClue = mouseFirst && !isDesktop && clue !== undefined && zoomToggle !== null;
   const card = clue ? <ClueCard {...clue} /> : null;
   return (

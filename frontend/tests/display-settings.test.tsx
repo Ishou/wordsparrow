@@ -6,13 +6,14 @@ import type { DisplaySetting } from '@/application/session/DisplayStore';
 import { localStorageDisplay as store } from '@/infrastructure/session/localStorageDisplay';
 import { GameMenu } from '@/ui/play/GameMenu';
 import { DisplayRow } from '@/ui/player/DisplayRow';
+import { KeysTiles } from '@/ui/player/KeysTiles';
 import { expectAxeClean } from '@/test/a11y';
 
 const root = document.documentElement;
 const html = readFileSync(resolve(__dirname, '../index.html'), 'utf8');
 const prePaint = [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('script:not([src])')].map((node) => node.textContent).find((text) => text.includes('wordsparrow.strongContrast')) ?? '';
 
-const SETTINGS: ReadonlyArray<{ readonly setting: DisplaySetting; readonly name: string; readonly key: string; readonly attribute: string; readonly on: string; readonly off: string }> = [
+const SETTINGS: ReadonlyArray<{ readonly setting: Exclude<DisplaySetting, 'thumbKeys'>; readonly name: string; readonly key: string; readonly attribute: string; readonly on: string; readonly off: string }> = [
   { setting: 'strongContrast', name: 'Contraste renforcé', key: 'wordsparrow.strongContrast', attribute: 'contrast', on: 'strong', off: 'normal' },
   { setting: 'largeText', name: 'Grands caractères', key: 'wordsparrow.largeText', attribute: 'text', on: 'large', off: 'normal' },
 ];
@@ -35,6 +36,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   localStorage.clear();
   for (const { attribute } of SETTINGS) delete root.dataset[attribute];
+  delete root.dataset.keys;
 });
 
 describe.each(SETTINGS)('$name', ({ setting, name, key, attribute, on, off }) => {
@@ -92,4 +94,30 @@ it('the contrast follows the device, live, until the player chooses', async () =
   change(false);
   change(true);
   expect(shown()).toBe(false);
+});
+
+describe('Clavier', () => {
+  it('goes at the bottom until the player puts it under their thumbs, now and on the next visit', async () => {
+    const { container } = render(<KeysTiles store={store} />);
+    const [bottom, thumbs] = [screen.getByRole('radio', { name: 'En bas' }), screen.getByRole('radio', { name: 'Sous les pouces' })];
+    expect(screen.getByRole('radiogroup', { name: 'Clavier' })).toContainElement(thumbs);
+    expect(bottom).toBeChecked();
+    fireEvent.click(thumbs);
+    expect(thumbs).toBeChecked();
+    expect([root.dataset.keys, localStorage.getItem('wordsparrow.thumbKeys')]).toEqual(['thumbs', 'on']);
+    delete root.dataset.keys;
+    window.eval(prePaint);
+    expect(root.dataset.keys).toBe('thumbs');
+    fireEvent.click(bottom);
+    expect(root.dataset.keys).toBe('bottom');
+    await expectAxeClean(container);
+  });
+
+  it.each([[true, 1], [false, 0]])('stands in the menu of a grid on a tablet alone (%s)', async (tablet, count) => {
+    device(tablet);
+    render(<GameMenu displayStore={store} onCard />);
+    fireEvent.click(screen.getByRole('button', { name: 'Options de la grille' }));
+    await screen.findByRole('switch', { name: 'Grands caractères' });
+    expect(screen.queryAllByRole('radiogroup', { name: 'Clavier' })).toHaveLength(count);
+  });
 });

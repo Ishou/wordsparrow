@@ -5,28 +5,16 @@ import type { ThemePreference } from '@/application/session/ThemeStore';
 import type { DayBucket } from '@/domain/session/dayBucket';
 import { cardPastWords } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
+import { mark, option } from './pictureTiles';
 
 const block = css({ padding: '8px 0 16px' });
 const heading = css({ margin: '0 0 12px', fontSize: '16px', fontWeight: 'black' });
 const tiles = css({ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '12px 10px' });
-const option = css({
-  position: 'relative',
-  cursor: 'pointer',
-  fontWeight: 'black',
-  '& input': { position: 'absolute', inset: 0, width: '100%', height: '100%', margin: 0, opacity: 0, cursor: 'pointer' },
-  '& [data-frame]': { position: 'relative', borderRadius: '14px', transition: 'box-shadow {durations.geste} {easings.arrive}' },
-  '& [data-mark]': { display: 'none' },
-  '@media (hover: hover) and (pointer: fine)': { '&:hover input:not(:checked) ~ [data-frame]': { boxShadow: '0 0 0 2.5px color-mix(in srgb, token(colors.ws.action) 45%, transparent)' } },
-  '& input:checked ~ [data-frame]': { boxShadow: '0 0 0 2.5px token(colors.ws.action)' },
-  '& input:checked ~ [data-frame] [data-mark]': { display: 'flex' },
-  '& input:focus-visible ~ [data-frame]': { outline: '3px solid token(colors.ws.focus)', outlineOffset: '4px' },
-});
 const hourOption = css({ gridColumn: '1 / -1', fontSize: '15px', '& input:checked ~ [data-frame]': { bg: 'transparent' } });
 const hourFrame = css({ display: 'flex', alignItems: 'center', gap: '12px', padding: '6px', borderRadius: '16px!', bg: 'ws.surfaceSoft' });
 const strip = css({ display: 'flex', flex: 'none', width: '116px', height: '40px', borderRadius: '11px', overflow: 'hidden', '& svg': { flex: 1, minWidth: 0 } });
 const skyOption = css({ fontSize: '12.5px', textAlign: 'center', whiteSpace: 'nowrap' });
 const skyFrame = css({ height: '52px', marginBottom: '5px', '& > svg': { display: 'block', width: '100%', height: '100%', borderRadius: '14px' } });
-const mark = css({ position: 'absolute', right: '-5px', top: '-5px', width: '22px', height: '22px', borderRadius: '50%', bg: 'ws.action', color: 'ws.onAction', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 0 2px token(colors.ws.surface)' });
 
 const SKIES: Readonly<Record<DayBucket, ReadonlyArray<readonly [string, string]>>> = {
   matin: [['0', '#FBE3C4'], ['.56', '#FCEFD8'], ['1', '#DCEFE1']],

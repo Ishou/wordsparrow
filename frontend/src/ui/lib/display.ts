@@ -12,6 +12,7 @@ const READ: Record<DisplaySetting, () => boolean> = {
     return chosen ? chosen === 'strong' : (deviceContrast()?.matches ?? false);
   },
   largeText: () => document.documentElement.dataset.text === 'large',
+  thumbKeys: () => document.documentElement.dataset.keys === 'thumbs',
 };
 
 function watch(onChange: () => void): () => void {
@@ -30,6 +31,15 @@ export const useDisplay = (setting: DisplaySetting): boolean => useSyncExternalS
 export const useLargeText = (): boolean => {
   const chosen = useDisplay('largeText');
   return useMedia('(pointer: coarse), (min-height: 320px)') && chosen;
+};
+
+/** A touch screen with room to choose where its keys go. */
+export const useTablet = (): boolean => useMedia('(pointer: coarse) and (min-width: 600px) and (min-height: 600px), (pointer: coarse) and (orientation: landscape) and (min-width: 900px) and (min-height: 450px)');
+
+/** Whether the keys are split under the thumbs; `_thumbKeys` says the same in styles. */
+export const useThumbKeys = (): boolean => {
+  const chosen = useDisplay('thumbKeys');
+  return useTablet() && chosen;
 };
 
 export function changeDisplay(store: DisplayStore, setting: DisplaySetting, on: boolean): void {

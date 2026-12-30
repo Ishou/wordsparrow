@@ -56,7 +56,7 @@ import { useIsDesktop } from '@/ui/lib/useIsDesktop';
 import { dayTitle, percent } from '@/ui/home/homeModel';
 
 // On a computer the arrows and shadows of the last cells need a little room past the page's margin.
-const viewportFill = css({ flex: '1', minHeight: 0, minWidth: 0, '@media (pointer: fine) and (max-width: 1023.98px)': { minHeight: '188px', _largeText: { minHeight: '212px' } }, '@media (min-width: 1024px) and (pointer: fine)': { marginInline: '-8px' }, _lying: { gridColumn: 1, gridRow: '1 / 3' }, _largeText: { _lyingTablet: { gridColumn: 1, gridRow: 1 } } });
+const viewportFill = css({ flex: '1', minHeight: 0, minWidth: 0, '@media (pointer: fine) and (max-width: 1023.98px)': { minHeight: '188px', _largeText: { minHeight: '212px' } }, '@media (min-width: 1024px) and (pointer: fine)': { marginInline: '-8px' }, _lying: { gridColumn: 1, gridRow: '1 / 3' }, _largeText: { _lyingTablet: { gridColumn: 1, gridRow: 1 } }, _thumbKeys: { _lyingTablet: { gridColumn: 2, gridRow: '1 / 3' } } });
 // The solution shows over the player's grid, which keeps its letters and its place under it.
 const boards = css({ position: 'relative', display: 'grid', gridTemplate: 'minmax(0, 1fr) / minmax(0, 1fr)', '& > *': { gridArea: '1 / 1', minWidth: 0, minHeight: 0, display: 'flex' } });
 const fill = css({ flex: 1, minWidth: 0, minHeight: 0 });

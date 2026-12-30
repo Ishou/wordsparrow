@@ -4,6 +4,7 @@ import type { DisplaySetting, DisplayStore } from '@/application/session/Display
 const KEPT: Record<DisplaySetting, { readonly key: string; readonly attribute: string; readonly on: string; readonly off: string }> = {
   strongContrast: { key: 'wordsparrow.strongContrast', attribute: 'contrast', on: 'strong', off: 'normal' },
   largeText: { key: 'wordsparrow.largeText', attribute: 'text', on: 'large', off: 'normal' },
+  thumbKeys: { key: 'wordsparrow.thumbKeys', attribute: 'keys', on: 'thumbs', off: 'bottom' },
 };
 
 export const localStorageDisplay: DisplayStore = {

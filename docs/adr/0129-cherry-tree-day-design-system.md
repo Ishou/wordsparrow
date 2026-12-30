@@ -578,6 +578,12 @@ The colours of the device (`forced-colors`) still win over it.
 - On a tablet laid down the clue stands beside the grid, its arrows under the words, and
   the keys run under both, 48 px high: with the clue above them, the grid had four rows,
   not six.
+- On a touch tablet, « Clavier » offers two places for the keys, shown by two pictures:
+  « En bas », the default, which changes nothing, and « Sous les pouces », in two halves
+  at both ends of the width, within 310 px of its edge, for a tablet held in both hands.
+  Laid down, the clue goes over the left half and the grid takes the whole height between
+  the two; upright, the clue and the grid stay above. The choice goes with or without
+  « Grands caractères ». Phones and computers neither offer it nor follow it.
 - A window of a computer lower than 320 px is a page zoomed in some four times: it
   already shows large letters, and one more size would leave no room for the grid.
 
