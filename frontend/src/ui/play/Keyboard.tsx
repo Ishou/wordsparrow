@@ -20,8 +20,8 @@ const keyboard = css({
   // Cap + centre here so the keypad renders identically whatever the wrapper (home dock vs play bottom bar).
   maxWidth: '520px',
   marginInline: 'auto',
-  // pointer:fine guards the lg hide — a touch tablet wider than 1024px has no physical keyboard.
-  '@media (min-width: 1024px) and (pointer: fine)': { display: 'none' },
+  // Whatever the width: a computer has its own keys, and a page zoomed in has no room for these.
+  '@media (pointer: fine)': { display: 'none' },
 });
 // Up to 10 keys across, each a tenth of the row (45px = 9 inter-key gaps × 5px).
 const keyRow = css({

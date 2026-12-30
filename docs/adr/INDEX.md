@@ -421,6 +421,7 @@ ADR-0129  frontend/src/design-system/components/Cell/cellLook.ts  Edge of a lett
 ADR-0129  frontend/src/design-system/components/DefCell/**  Clue text (§10): three sizes, when a word may be broken; the arrow leaves the clue cell for the answer's first cell
 ADR-0129  frontend/src/design-system/components/DefCell/**  The clue of a word its author chose (§10) is violet, found or not, pink while answered; the clue panel says whose word it is
 ADR-0129  frontend/src/ui/play/**                        Phone panel (§10): view button in the keyboard, « Vérifier » or the players in the header
+ADR-0129  frontend/src/ui/play/Keyboard.tsx                 No keys on the screen of a computer (`pointer: fine`), at any width (§10); the view button then stands beside the clue
 ADR-0129  frontend/src/ui/play/clueOnShow.ts                A grid opens with the next cell of the clue on show in hand (§10), alone or together: taken once, never on a finished grid
 ADR-0129  frontend/src/design-system/components/Lockup/**   One bird for the logo and the mascot (§14); one bird per view: the name alone where the bird is in the scenery
 ADR-0129  frontend/public/favicon.svg                       Same drawing as `SparrowShapes` (§14); then run `pnpm og:images` for the app icons

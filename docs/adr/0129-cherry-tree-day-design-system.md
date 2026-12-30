@@ -347,6 +347,12 @@ it is used all the time in the close view. « Vérifier » sits in the header, a
 from the letters: it rests for 30 minutes, so a slip costs a lot. In a shared
 game the players take that place, on one row up to eight.
 
+A computer has its own keys, so it never shows these, however narrow the window
+is, or however far the page is zoomed in: they took the height the grid needs
+(30 December 2026). « A computer » is `pointer: fine`, a mouse or a trackpad
+first; a tablet given a mouse still puts the finger first and keeps the keys.
+The button that changes view then stands beside the clue.
+
 ### 11. The font of the clues (amends §5)
 
 A clue is read in a cell of 26 to 56 px, so its font is chosen for the most

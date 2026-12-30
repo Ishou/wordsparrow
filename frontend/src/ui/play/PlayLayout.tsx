@@ -5,7 +5,7 @@ import type { SoundStore } from '@/application/session/SoundStore';
 import type { ReportSurface, SurveyClient } from '@/application/survey';
 import { ReportClueSheet } from '@/ui/components/grid/ReportClueSheet';
 import { t } from '@/ui/i18n';
-import { useIsDesktop } from '@/ui/lib/useIsDesktop';
+import { useIsDesktop, useMouseFirst } from '@/ui/lib/useIsDesktop';
 import { button, quiet } from '@/ui/page/pageStyles';
 import { AppShell } from '@/ui/v2/AppShell';
 import { ClueCard, type ClueCardProps } from './ClueCard';
@@ -29,6 +29,8 @@ const column = css({ display: 'contents', '@media (min-width: 1024px) and (point
 const inviteLater = css({ '@media (max-height: 760px)': { display: 'none' } });
 // The keys are gone with the last letter, but not the way to look at the grid from near or far.
 const ended = css({ display: 'flex', alignItems: 'center', gap: '10px' });
+// Without the keys, the button that changes view stands beside the clue.
+const clueRow = css({ display: 'flex', alignItems: 'center', gap: '10px', '& > :first-child': { flex: 1, minWidth: 0 } });
 // Out of flow so a message never resizes the grid.
 const above = css({ position: 'absolute', left: 0, right: 0, bottom: 'calc(100% + 4px)', zIndex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', pointerEvents: 'none' });
 
@@ -65,10 +67,13 @@ export interface PlayLayoutProps {
 /** The play screen, alone or together: the grid first, and the rest under it or beside it. */
 export function PlayLayout({ title, progress, time, onBack, onInvite, soundStore, report, onReportGrid, clue, assist, players, onResults, messages, notice, zoom, keys, results, over, board }: PlayLayoutProps) {
   const isDesktop = useIsDesktop();
+  const mouseFirst = useMouseFirst();
   const [reporting, setReporting] = useState(false);
   const onReport = onReportGrid ?? (report.client && clue ? () => setReporting(true) : undefined);
   const zoomToggle = zoom ? <ZoomToggle {...zoom} /> : null;
-  const touchKeys = !isDesktop && keys ? <Keyboard {...keys} zoom={zoom} /> : null;
+  const touchKeys = !mouseFirst && keys ? <Keyboard {...keys} zoom={zoom} /> : null;
+  const besideClue = mouseFirst && !isDesktop && clue !== undefined && zoomToggle !== null;
+  const card = clue ? <ClueCard {...clue} /> : null;
   return (
     <AppShell
       variant="overlay"
@@ -81,7 +86,7 @@ export function PlayLayout({ title, progress, time, onBack, onInvite, soundStore
         <div className={cx(side, touchKeys && beforeKeys)}>
           {isDesktop ? <div className={above}>{messages}{notice}</div> : notice}
           <div className={column}>
-            {clue ? <ClueCard {...clue} /> : null}
+            {besideClue ? <div className={clueRow}>{card}{zoomToggle}</div> : card}
             {isDesktop ? (
               <GameCard title={title} progress={progress} time={time} soundStore={soundStore} onReport={onReport} zoom={zoomToggle}>
                 {players}
@@ -90,7 +95,7 @@ export function PlayLayout({ title, progress, time, onBack, onInvite, soundStore
                 {onInvite ? <button type="button" className={cx(button, quiet, progress === undefined && inviteLater)} onClick={onInvite}><UserPlus size={20} weight="bold" aria-hidden="true" />{t('grids.games.invite')}</button> : null}
               </GameCard>
             ) : null}
-            {isDesktop ? keys ? null : results : touchKeys ? null : <div className={ended}>{zoomToggle}{results}</div>}
+            {keys ? null : isDesktop ? results : <div className={ended}>{besideClue ? null : zoomToggle}{results}</div>}
           </div>
         </div>
         {board}
