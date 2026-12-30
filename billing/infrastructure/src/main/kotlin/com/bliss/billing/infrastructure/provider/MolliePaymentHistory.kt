@@ -20,13 +20,14 @@ class MolliePaymentHistory(
         }
     }
 
-    // Null when the list cannot be read to its end: an empty page also stands for an answer without a body.
+    // Null when the list cannot be read to its end; a customer without a payment has one empty page.
     private suspend fun allPayments(customerId: String): List<MolliePaymentRecord>? {
         val all = mutableListOf<MolliePaymentRecord>()
         var cursor: String? = null
         repeat(MAX_PAGES) {
             val page = client.listCustomerPayments(customerId, cursor, PAGE_SIZE)
-            if (page.payments.isEmpty() || page.nextUnreadable) return null
+            val contradictory = page.payments.isEmpty() && (cursor != null || page.nextCursor != null)
+            if (page.incomplete || contradictory) return null
             all += page.payments
             cursor = page.nextCursor ?: return all
         }

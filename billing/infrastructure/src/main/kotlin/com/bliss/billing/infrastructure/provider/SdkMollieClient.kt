@@ -148,16 +148,23 @@ class SdkMollieClient(
                     .call()
                     .`object`()
                     .orElse(null)
-                    ?: return@withContext MolliePaymentPage(emptyList(), null)
+                    ?: return@withContext MolliePaymentPage(emptyList(), null, incomplete = true)
             val payments =
                 body
                     .embedded()
                     .payments()
                     .orElse(emptyList())
                     .map { it.toRecord() }
+            val ownList =
+                body.count() == 0L &&
+                    body
+                        .links()
+                        .self()
+                        .href()
+                        .contains("/customers/$customerId/payments")
             val next = body.links().next()
             val cursor = nextCursorFrom(next.flatMap { it.href() }.orElse(null))
-            MolliePaymentPage(payments, cursor, nextUnreadable = next.isPresent && cursor == null)
+            MolliePaymentPage(payments, cursor, incomplete = (next.isPresent && cursor == null) || (payments.isEmpty() && !ownList))
         }
 
     override suspend fun createSubscription(
