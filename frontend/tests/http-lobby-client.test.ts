@@ -309,6 +309,12 @@ describe('HttpLobbyClient.listMyLobbies', () => {
     expect((await makeClient().listMyLobbiesForUser())[0]).toMatchObject({ players, owned: true });
   });
 
+  it.each([true, false])('keeps apart a race to finish, one that is not, and a shared game: %s', async (stillToFinish) => {
+    server.use(http.get(`${BASE_URL}/v1/users/me/lobbies`, () => HttpResponse.json([{ ...summaryFixture, stillToFinish }, summaryFixture])));
+
+    expect((await makeClient().listMyLobbiesForUser()).map((game) => game.stillToFinish)).toEqual([stillToFinish, undefined]);
+  });
+
   it('GETs the session lobbies and maps the 200 array body to LobbySummary[]', async () => {
     let calledUrl: string | null = null;
     server.use(
