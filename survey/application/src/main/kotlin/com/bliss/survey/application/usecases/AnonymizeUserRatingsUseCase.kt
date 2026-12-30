@@ -22,7 +22,7 @@ class AnonymizeUserRatingsUseCase(
 ) {
     suspend fun execute(userId: UserId) {
         val optedOut = proposedBy.listOptedOutByUser(userId)
-        if (optedOut.isNotEmpty()) items.deleteByIds(optedOut)
+        if (optedOut.isNotEmpty()) items.deleteProposedWithRatings(optedOut)
         ratings.anonymiseForUser(userId)
         pairRatings.anonymiseForUser(userId)
         proposedBy.deleteByUser(userId)

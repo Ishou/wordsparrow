@@ -176,6 +176,8 @@ private class StubItemRepo(
 
     override suspend fun deleteByIds(ids: Collection<ItemId>) {}
 
+    override suspend fun deleteProposedWithRatings(ids: Collection<ItemId>) = Unit
+
     override suspend fun updateTrainingWeight(
         id: ItemId,
         weight: Double,

@@ -194,5 +194,7 @@ class UserRoleChangedConsumerTest {
         override suspend fun listSaturated(policy: KCoveragePolicy): List<ItemId> = emptyList()
 
         override suspend fun deleteByIds(ids: Collection<ItemId>) = Unit
+
+        override suspend fun deleteProposedWithRatings(ids: Collection<ItemId>) = Unit
     }
 }

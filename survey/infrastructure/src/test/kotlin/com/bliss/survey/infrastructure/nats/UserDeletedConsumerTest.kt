@@ -319,6 +319,8 @@ class UserDeletedConsumerTest {
 
         override suspend fun deleteByIds(ids: Collection<ItemId>) = Unit
 
+        override suspend fun deleteProposedWithRatings(ids: Collection<ItemId>) = Unit
+
         override suspend fun updateTrainingWeight(
             id: ItemId,
             weight: Double,
