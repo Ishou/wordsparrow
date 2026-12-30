@@ -145,6 +145,21 @@ class PgSignalementRepository(
             }
         }
 
+    override suspend fun eraseHandledNotes(): Int =
+        withContext(Dispatchers.IO) {
+            withTxConnection(dataSource) { conn -> conn.prepareStatement(ERASE_HANDLED_NOTES_SQL).use { it.executeUpdate() } }
+        }
+
+    override suspend fun deleteHandledUntil(cutoff: Instant): Int =
+        withContext(Dispatchers.IO) {
+            withTxConnection(dataSource) { conn ->
+                conn.prepareStatement(DELETE_HANDLED_SQL).use { stmt ->
+                    stmt.setTimestamp(1, Timestamp.from(cutoff))
+                    stmt.executeUpdate()
+                }
+            }
+        }
+
     private fun ResultSet.toPlayerReport(): PlayerReport {
         val reporter: UUID? = getObject("reporter_id", UUID::class.java)
         val puzzle: UUID? = getObject("puzzle_id", UUID::class.java)
@@ -186,11 +201,17 @@ class PgSignalementRepository(
         const val FIND_BY_ID_SQL = "SELECT * FROM player_reports WHERE report_id = ?"
 
         const val UPDATE_STATUS_SQL =
-            "UPDATE player_reports SET status = ?, triaged_by = ?, triaged_at = ? WHERE report_id = ?"
+            "UPDATE player_reports SET status = ?, triaged_by = ?, triaged_at = ?, note = NULL WHERE report_id = ?"
 
         const val REVERT_TO_PENDING_SQL =
             "UPDATE player_reports SET status = 'pending', triaged_by = NULL, triaged_at = NULL WHERE report_id = ?"
 
         const val ANONYMISE_SQL = "UPDATE player_reports SET reporter_id = NULL WHERE reporter_id = ?"
+
+        const val ERASE_HANDLED_NOTES_SQL =
+            "UPDATE player_reports SET note = NULL WHERE status IN ('dismissed','actioned') AND note IS NOT NULL"
+
+        const val DELETE_HANDLED_SQL =
+            "DELETE FROM player_reports WHERE status IN ('dismissed','actioned') AND triaged_at <= ?"
     }
 }

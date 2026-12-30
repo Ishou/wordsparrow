@@ -382,5 +382,9 @@ class UserDeletedConsumerTest {
         override suspend fun revertToPending(id: ReportId) = Unit
 
         override suspend fun anonymiseForUser(userId: UserId) = Unit
+
+        override suspend fun eraseHandledNotes(): Int = error("not used")
+
+        override suspend fun deleteHandledUntil(cutoff: Instant): Int = error("not used")
     }
 }

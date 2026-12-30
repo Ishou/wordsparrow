@@ -135,10 +135,16 @@ consumerBootstrap:
 # Post-upgrade re-materialize Job for GoldWindowPolicy changes (ADR-0056).
 recomputeTrainingWeights:
   enabled: false
-# Hourly retire CronJob — runs `--retire-saturated` once an hour and exits.
+# Hourly CronJob — runs `--retire-saturated` and `--forget-handled-reports` (ADR-0103) and exits.
 retire:
   enabled: true
   schedule: "0 * * * *"
+  # 20 minutes for both tasks, which run side by side: always over before the next hourly run.
+  activeDeadlineSeconds: 1200
+  # Per container; the two together request what one billing or grid CronJob does.
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {cpu: 500m, memory: 512Mi}
 # Per-pod NetworkPolicy egress allow-list. Default ON in prod; off by
 # default to keep local k3d frictionless.
 networkPolicy:

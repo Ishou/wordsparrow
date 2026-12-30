@@ -1,6 +1,8 @@
 {{- if .Values.retire.enabled }}
 {{/*
-Hourly retire job. Marks items as retired once they hit the k-coverage
+Hourly cleanup, one container per task so that neither waits for the other.
+forget-handled-reports applies the retention of player reports (ADR-0103).
+retire-saturated marks items as retired once they hit the k-coverage
 threshold per tier (KCoveragePolicy.DEFAULT in :survey:domain). Keeps
 the picker query fast by trimming the rotating pool. concurrencyPolicy
 Forbid because a slow run must not double-mark.
@@ -19,6 +21,7 @@ spec:
     spec:
       ttlSecondsAfterFinished: 600
       backoffLimit: 2
+      activeDeadlineSeconds: {{ .Values.retire.activeDeadlineSeconds }}
       template:
         metadata:
           labels: {{- include "bliss-survey-api.selectorLabels" . | nindent 12 }}
@@ -27,26 +30,31 @@ spec:
           serviceAccountName: {{ include "bliss-survey-api.serviceAccountName" . }}
           securityContext: {{- toYaml .Values.podSecurityContext | nindent 12 }}
           containers:
-            - name: retire
-              image: {{ include "bliss-survey-api.image" . | quote }}
-              imagePullPolicy: {{ .Values.image.pullPolicy }}
-              securityContext: {{- toYaml .Values.containerSecurityContext | nindent 16 }}
+            {{- range $command := list "retire-saturated" "forget-handled-reports" }}
+            - name: {{ $command }}
+              image: {{ include "bliss-survey-api.image" $ | quote }}
+              imagePullPolicy: {{ $.Values.image.pullPolicy }}
+              securityContext: {{- toYaml $.Values.containerSecurityContext | nindent 16 }}
               command: ["/app/bin/survey-worker"]
-              args: ["--retire-saturated"]
+              args: ["--{{ $command }}"]
               env:
-                {{- if .Values.database.enabled }}
+                {{- if $.Values.database.enabled }}
                 - name: SURVEY_JDBC_URL
                   valueFrom:
                     secretKeyRef:
-                      name: {{ .Values.database.clusterName }}-app
+                      name: {{ $.Values.database.clusterName }}-app
                       key: uri
                 {{- end }}
-              {{- with .Values.envFromSecret }}
+              {{- with $.Values.envFromSecret }}
               envFrom:
                 - secretRef: {name: {{ . }}}
               {{- end }}
               volumeMounts:
                 - {name: tmp, mountPath: /tmp}
+              {{- with $.Values.retire.resources }}
+              resources: {{- toYaml . | nindent 16 }}
+              {{- end }}
+            {{- end }}
           volumes:
             - {name: tmp, emptyDir: {}}
 {{- end }}
