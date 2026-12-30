@@ -90,7 +90,6 @@ function makeDeferredSolver(): { solver: PuzzleSolver; resolve: (r: ValidationRe
   let resolve!: (r: ValidationResult) => void;
   const solver: PuzzleSolver = {
     validate: vi.fn(() => new Promise<ValidationResult>((res) => { resolve = res; })),
-    requestHint: vi.fn().mockRejectedValue(new Error('unused')),
     verify: vi.fn().mockRejectedValue(new Error('unused')),
   };
   return { solver, resolve: (r) => resolve(r) };

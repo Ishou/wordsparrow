@@ -1,25 +1,13 @@
 import {
-  HintRequestError,
   VerifyRequestError,
   type FilledCellInput,
-  type HintDirection,
-  type HintResult,
   type PuzzleSolver,
   type ValidationResult,
   type VerifyResult,
 } from '@/application';
 import { createGridApiClient, type GridApiClient } from './client';
 
-// HTTP adapter for the application-layer `PuzzleSolver` port. Wraps
-// `createGridApiClient` and the two server-authoritative endpoints
-// added in PR #218 — `POST /v1/puzzles/{puzzleId}/validate` and
-// `POST /v1/puzzles/{puzzleId}/hints`. RFC 7807 problem bodies are
-// flattened into a typed `HintRequestError` for the hint flow (so the
-// UI can branch on `kind`) and into a flat `Error.message` for the
-// validate flow (route loaders render it verbatim). Per ADR-0002 §7
-// only this layer may import the generated client; the composition
-// root threads an instance through the router context.
-
+// Problem bodies become an `Error.message` for `validate` and a typed `VerifyRequestError` for `verify`, by status alone (ADR-0003 §6).
 export interface HttpPuzzleSolverOptions {
   readonly baseUrl: string;
   readonly fetch?: typeof globalThis.fetch;
@@ -55,48 +43,6 @@ export function createHttpPuzzleSolver(
       return { solved: data.solved };
     },
 
-    async requestHint(
-      puzzleId: string,
-      row: number,
-      column: number,
-      direction: HintDirection,
-    ): Promise<HintResult> {
-      const { data, error, response } = await client.POST(
-        '/v1/puzzles/{puzzleId}/hints',
-        {
-          params: { path: { puzzleId } },
-          // credentials only here: /hints needs the identity session cookie; public reads stay anonymous/cacheable.
-          credentials: 'include',
-          body: { row, column, direction },
-        },
-      );
-      if (error || !data) {
-        const detail =
-          error?.detail ?? error?.title ?? `HTTP ${response.status}`;
-        // Status-code-driven routing is the contract per ADR-0003 §6;
-        // we don't parse `error.type` URIs here.
-        if (response.status === 429) {
-          throw new HintRequestError('budget-exhausted', 0, detail);
-        }
-        if (response.status === 400) {
-          throw new HintRequestError('invalid-coord', null, detail);
-        }
-        if (response.status === 401) {
-          throw new HintRequestError('auth-required', null, detail);
-        }
-        throw new HintRequestError('transient', null, detail);
-      }
-      return {
-        cells: data.cells.map((c) => ({
-          row: c.row,
-          column: c.column,
-          letter: c.letter,
-        })),
-        hintsRemaining: data.hintsRemaining,
-        secondsUntilNextHint: data.secondsUntilNextHint,
-      };
-    },
-
     async verify(
       puzzleId: string,
       cells: ReadonlyArray<FilledCellInput>,
@@ -105,7 +51,7 @@ export function createHttpPuzzleSolver(
         '/v1/puzzles/{puzzleId}/verify',
         {
           params: { path: { puzzleId } },
-          // credentials: /verify needs the identity session cookie, same as /hints (ADR-0099).
+          // credentials: /verify needs the identity session cookie; public reads stay anonymous and cacheable (ADR-0099).
           credentials: 'include',
           body: { cells: [...cells] },
         },

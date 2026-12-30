@@ -6,17 +6,13 @@ export type {
 } from './PuzzleRepository';
 export type {
   FilledCellInput,
-  HintDirection,
-  HintErrorKind,
-  HintResult,
-  RevealedWordCell,
   PuzzleSolver,
   ValidationResult,
   VerifyCellVerdict,
   VerifyErrorKind,
   VerifyResult,
 } from './PuzzleSolver';
-export { HintRequestError, VerifyRequestError } from './PuzzleSolver';
+export { VerifyRequestError } from './PuzzleSolver';
 export { CustomPuzzleError } from './CustomPuzzles';
 export type { CustomPuzzleErrorKind, CustomPuzzles, CustomPuzzleSettings, CustomPuzzleSummary } from './CustomPuzzles';
 export type { GridSolution, DailySolutions } from './DailySolutions';
