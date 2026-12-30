@@ -503,6 +503,9 @@ a lobby that no account owns stops naming it as last host (ADR-0098 §3). Nothin
 else changes there. In every lobby concerned, the words are those of the session
 and of the proven account, unless that account still holds another seat there.
 
+**An account deleted** (ADR-0049) likewise loses the words it found in the games it
+has left. Where it still holds a seat, the seat stays under another name.
+
 **A seat held by an account** still needs the cookie of that account (ADR-0066 (g)).
 The seat is read under the lock of the lobby; if another account holds it, the
 lobby is left as it is.

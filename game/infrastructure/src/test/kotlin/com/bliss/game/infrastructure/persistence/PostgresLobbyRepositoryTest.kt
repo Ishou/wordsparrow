@@ -1365,6 +1365,44 @@ class PostgresLobbyRepositoryTest : SeatMovesContract() {
         }
 
     @Test
+    fun `a game left long ago that no longer reads does not keep the account from being deleted`() =
+        runTest {
+            val userId = UserId("33333333-3333-3333-3333-333333333333")
+            val seat = Player(sessionA, Pseudonym("Alice"), baseInstant, userId = userId)
+            val seated = waitingLobby(id = LobbyId.generate(), owner = sessionA).copy(players = mapOf(seat.playerId to seat))
+            val left = inProgressLobby(id = LobbyId.generate())
+            val found = left.game!!.copy(lockedPositions = mapOf(Position(0, 0) to PlayerId(userId.value)))
+            repo.save(seated)
+            repo.save(left.copy(game = found, code = LobbyCode.generate()))
+            makeUnreadable(left.id)
+
+            val touched = withConn { conn -> repo.anonymizeUserSeats(conn, userId, Pseudonym("Parti")) }
+
+            assertThat(touched).isEqualTo(setOf(seated.id, left.id))
+            assertThat(repo.findById(seated.id)!!.seatBySession(sessionA)!!.userId).isNull()
+            assertThat(column(left.id, "game_payload::text")!!.contains(userId.value)).isEqualTo(false)
+        }
+
+    private fun makeUnreadable(id: LobbyId) =
+        dataSource.connection.use { conn ->
+            conn.prepareStatement("UPDATE lobbies SET game_payload = game_payload - 'puzzle' WHERE id = ?").use { ps ->
+                ps.setString(1, id.value)
+                ps.executeUpdate()
+            }
+        }
+
+    private fun column(
+        id: LobbyId,
+        expression: String,
+    ): String? =
+        dataSource.connection.use { conn ->
+            conn.prepareStatement("SELECT $expression FROM lobbies WHERE id = ?").use { ps ->
+                ps.setString(1, id.value)
+                ps.executeQuery().use { rs -> if (rs.next()) rs.getString(1) else null }
+            }
+        }
+
+    @Test
     fun `refreshUserPseudonym updates pseudonym and returns touched ids`() =
         runTest {
             val userId = UserId("44444444-4444-4444-4444-444444444444")

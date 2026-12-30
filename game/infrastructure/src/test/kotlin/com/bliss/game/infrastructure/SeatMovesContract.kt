@@ -150,6 +150,23 @@ abstract class SeatMovesContract {
         }
 
     @Test
+    fun `deleting the account leaves its words to nobody in the games it has left`() =
+        runTest {
+            val left = game(accountSeat, friendSeat).copy(players = seats(friendSeat))
+            val others = game(friendSeat, guestSeat)
+            listOf(left, others).forEach { repo.save(it) }
+
+            assertThat(withConn { repo.anonymizeUserSeats(it, account, Pseudonym("Parti")) }).containsExactlyInAnyOrder(left.id)
+            assertThat(withConn { repo.anonymizeUserSeats(it, account, Pseudonym("Parti")) }).isEmpty()
+
+            assertThat(reload(left).game!!.lockedPositions).isEqualTo(
+                left.game!!.lockedPositions.mapValues { (_, it) -> if (it == accountSeat.playerId) PlayerId.ANON else it },
+            )
+            assertThat(reload(left).game!!.entries).isEqualTo(left.game!!.entries)
+            assertThat(reload(others)).isEqualTo(others)
+        }
+
+    @Test
     fun `the reserved session finds no game`() =
         runTest {
             val lobby = game(friendSeat, guestSeat)

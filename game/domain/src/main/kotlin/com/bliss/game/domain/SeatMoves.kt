@@ -33,6 +33,17 @@ fun Lobby.signedOut(
     return rekeyed(account, account.copy(userId = null, pseudonym = pseudonym))
 }
 
+/** As [signedOut]; in a game the account has left, only the words it has found lose their finder. */
+fun Lobby.accountDeleted(
+    userId: UserId,
+    replacement: Pseudonym,
+): Lobby? {
+    signedOut(userId, replacement)?.let { return it }
+    val account = PlayerId(userId.value)
+    val found = game?.takeIf { account in it.lockedPositions.values } ?: return null
+    return copy(game = found.creditedTo(account, PlayerId.ANON))
+}
+
 /** The seat of [playerId] follows the device that comes last (ADR-0066 (e)), and so do the letters it has written. */
 fun Lobby.heldFrom(
     sessionId: SessionId,

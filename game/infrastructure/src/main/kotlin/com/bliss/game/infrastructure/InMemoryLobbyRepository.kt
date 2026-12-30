@@ -238,7 +238,7 @@ class InMemoryLobbyRepository(
         conn: Connection,
         userId: UserId,
         replacementPseudonym: Pseudonym,
-    ): Set<LobbyId> = moveSeats({ it.accountDeleted(userId, replacementPseudonym) }) { it.signedOut(userId, replacementPseudonym) }
+    ): Set<LobbyId> = moveSeats({ it.accountDeleted(userId, replacementPseudonym) }) { it.accountDeleted(userId, replacementPseudonym) }
 
     // ADR-0049 user.renamed: refresh pseudonym only; no-op rows do not count as touched.
     override suspend fun refreshUserPseudonym(
