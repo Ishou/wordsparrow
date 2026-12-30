@@ -86,6 +86,15 @@ class MainTest {
         assertThat(addresses.erased).isEqualTo(3)
     }
 
+    @Test
+    fun `eraseAbandonedCheckoutsAndExit fails when the provider refused every question, players without a customer aside`() {
+        var asked = 0
+        val payments = paymentHistory { if (++asked % 2 == 0) PaymentStanding.NO_CUSTOMER else error("refused") }
+
+        assertThat(eraseAbandonedCheckoutsAndExit(InMemoryAddresses(users = 12), payments, clock)).isEqualTo(1)
+        assertThat(asked).isEqualTo(9)
+    }
+
     private fun paymentHistory(answer: () -> PaymentStanding) =
         object : PaymentHistory {
             override suspend fun standingOf(userId: UUID) = answer()
@@ -104,6 +113,7 @@ class MainTest {
         override suspend fun eraseIfStillUnpaid(
             userId: UUID,
             startedBy: Instant,
+            withoutCustomer: Boolean,
         ) = 1.also { erased++ }
     }
 

@@ -63,10 +63,10 @@ class MolliePaymentHistoryTest {
         }
 
     @Test
-    fun `no payment or no customer proves nothing`() =
+    fun `an empty list proves nothing, and a player without a customer never started a payment`() =
         runTest {
             assertThat(history.standingOf(userId)).isEqualTo(PaymentStanding.UNKNOWN)
-            assertThat(history.standingOf(UUID.randomUUID())).isEqualTo(PaymentStanding.UNKNOWN)
+            assertThat(history.standingOf(UUID.randomUUID())).isEqualTo(PaymentStanding.NO_CUSTOMER)
         }
 
     private fun page(

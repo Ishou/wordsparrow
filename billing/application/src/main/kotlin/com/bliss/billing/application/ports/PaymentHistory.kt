@@ -13,6 +13,9 @@ enum class PaymentStanding {
     /** Every payment ended without being taken, for good. */
     NEVER_TAKEN,
 
+    /** No provider customer is on file, and one is always written before a first payment: nothing was taken. */
+    NO_CUSTOMER,
+
     /** The provider's records do not settle the question. */
     UNKNOWN,
 }

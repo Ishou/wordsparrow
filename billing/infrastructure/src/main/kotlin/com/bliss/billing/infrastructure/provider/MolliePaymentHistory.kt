@@ -10,7 +10,7 @@ class MolliePaymentHistory(
     private val customerStore: MollieCustomerStore,
 ) : PaymentHistory {
     override suspend fun standingOf(userId: UUID): PaymentStanding {
-        val customerId = customerStore.findCustomerId(userId) ?: return PaymentStanding.UNKNOWN
+        val customerId = customerStore.findCustomerId(userId) ?: return PaymentStanding.NO_CUSTOMER
         val payments = allPayments(customerId) ?: return PaymentStanding.UNKNOWN
         return when {
             payments.any { it.paidAt != null || it.status in TAKEN } -> PaymentStanding.TAKEN
@@ -37,7 +37,7 @@ class MolliePaymentHistory(
         const val PAGE_SIZE = 250
         const val MAX_PAGES = 20
 
-        // A refunded or disputed payment stays "paid" at Mollie.
+        // The SDK has no refunded or disputed status: both are amounts beside it (ADR-0082).
         val TAKEN = setOf("paid", "authorized")
         val PAYABLE = setOf("open", "pending")
         val ENDED_UNPAID = setOf("expired", "canceled", "failed")

@@ -10,7 +10,7 @@ import java.time.temporal.ChronoUnit
 import java.util.UUID
 import javax.sql.DataSource
 
-// JDBC is blocking; the write dispatches to IO. Append-only insert: consent is never overwritten so the point-in-time legal record survives (ADR-0094).
+// JDBC is blocking; the write dispatches to IO. Insert only: consent is never overwritten so the point-in-time legal record survives (ADR-0094).
 class PostgresConsentRepository(
     private val dataSource: DataSource,
     private val now: () -> Instant = Instant::now,

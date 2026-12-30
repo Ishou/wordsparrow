@@ -293,3 +293,43 @@ a payment it missed is the case that must never be erased.
 - A player who starts a new order before the 30 days restarts the period.
 - The provider keeps its own customer record, with the address, as before.
 - "Nothing removes it", in the 2026-12-29 amendment, no longer holds.
+
+## Amendment 2026-12-30: an order never paid is deleted whole after 30 days
+
+### Decision
+The job of the previous amendment deletes the rows of `billing_checkout_consents`,
+address and accepted terms together, and the player's row in `billing_customers`,
+in one transaction. The limit is unchanged, and so are the refusals,
+but for the first point below. Rows without an address, and a customer reference left
+without an order, are covered too. A player who paid once keeps every row, under the
+ten years.
+
+- **An order without a customer reference is deleted too.** The reference is written
+  before the first payment and removed only here, once every payment it had is known
+  as unpaid: without one, nothing was paid. The statement that deletes checks again
+  that none has appeared.
+- **A customer the provider does not know is kept**, and so is any error or an empty
+  list of payments. The log counts them.
+- **What counts as paid**: a payment date, or the status `paid` or `authorized`. In the
+  provider's SDK (1.8.14, `ListPaymentResponseStatus`) no status means refunded or
+  disputed; `amountRefunded` and `amountChargedBack` stand beside the status. That such
+  a payment keeps `paid` and its date is what we expect; it is not verified on a real one.
+- **A checkout and the deletion do not cross.** The transaction locks the consent
+  table for a moment. After two seconds of waiting, the player is kept and counted, and
+  the run goes on. A checkout writes its consent before it reads the customer: it stops
+  the deletion, or finds no customer and creates one.
+- **`billing_processed_events` has no row for an order never paid**: one is written
+  once a payment has opened a subscription. A row in `billing_subscriptions`,
+  `billing_outbound_emails` or `billing_renewal_notices` stops the deletion.
+
+### Consequences
+- The provider's callback about a deleted order reads the payment at the provider,
+  never our rows. An expired payment changes nothing.
+- The job still treats `expired`, `canceled` and `failed` as final. If a payment came
+  in all the same, the subscription would open, the customer reference would be
+  written again from the payment, and the contract would go to the address the
+  provider holds, without the line on the waiver of the withdrawal period.
+- "The consent row stays, without the address", in the previous amendment, no
+  longer holds.
+- The provider keeps its own customer record, with the address, after we delete our
+  reference. Only the metadata of that record still names the player.
