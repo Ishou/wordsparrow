@@ -1,6 +1,7 @@
 package com.bliss.game.infrastructure.events
 
 import com.bliss.game.application.lobby.LobbyWriteCoordinator
+import com.bliss.game.application.ports.Clock
 import com.bliss.game.application.ports.LobbyRepository
 import com.bliss.game.application.ports.LobbyRosterBroadcaster
 import com.bliss.game.application.ports.WebSocketRevocationBroadcaster
@@ -30,6 +31,7 @@ class UserEventSubscribers(
     private val lobbies: LobbyRepository,
     private val rosterBroadcaster: LobbyRosterBroadcaster,
     private val coordinator: LobbyWriteCoordinator,
+    private val clock: Clock,
     private val wsRevocation: WebSocketRevocationBroadcaster? = null,
     private val json: Json = Json { ignoreUnknownKeys = true },
 ) {
@@ -57,7 +59,7 @@ class UserEventSubscribers(
                 val userId = UserId(event.userId)
                 val touched =
                     coordinator.withUserLock(userId) { conn ->
-                        lobbies.anonymizeUserSeats(conn, userId, REPLACEMENT_PSEUDONYM)
+                        lobbies.anonymizeUserSeats(conn, userId, REPLACEMENT_PSEUDONYM, clock.now())
                     }
                 touched.forEach { rosterBroadcaster.notifyRosterChanged(it) }
                 // DB commits first under the advisory lock; WS close runs after for idempotent cleanup.

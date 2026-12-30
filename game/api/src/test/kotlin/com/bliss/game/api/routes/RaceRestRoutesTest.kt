@@ -34,7 +34,9 @@ import com.bliss.game.application.usecases.ListLobbiesForSession
 import com.bliss.game.application.usecases.RelinquishOwnershipByUserUseCase
 import com.bliss.game.application.usecases.SessionSecrets
 import com.bliss.game.domain.Player
+import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.Race
+import com.bliss.game.domain.accountDeleted
 import com.bliss.game.infrastructure.InMemoryLobbyRepository
 import com.bliss.game.infrastructure.InMemoryLobbyWriteCoordinator
 import com.bliss.game.infrastructure.InMemorySessionSecretRepository
@@ -269,5 +271,20 @@ class RaceRestRoutesTest {
             WebSocketLobbyRosterBroadcaster(rooms).notifyRosterChanged(lobbyId)
 
             assertThat(socket.received().map { it.type }).containsExactly("lobbyState", "raceState")
+        }
+
+    @Test
+    fun `once the account that owned the game is deleted, the others hear that it has no host`() =
+        racing {
+            repo.mutate(lobbyId) { it.copy(ownerSessionId = alice.sessionId, ownerUserId = alice.userId) }
+            val socket = connect(bob)
+            val roster = WebSocketLobbyRosterBroadcaster(rooms)
+
+            roster.notifyRosterChanged(lobbyId)
+            assertThat(socket.received().map { it.type }).containsExactly("lobbyState", "raceState")
+
+            repo.mutateRace(lobbyId) { it.accountDeleted(alice.userId!!, Pseudonym("Parti"), at) }
+            roster.notifyRosterChanged(lobbyId)
+            assertThat(socket.received().map { it.type }).containsExactly("lobbyState", "ownershipChanged", "raceState")
         }
 }

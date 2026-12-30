@@ -32,7 +32,6 @@ import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.Race
 import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
-import com.bliss.game.domain.accountDeleted
 import com.bliss.game.domain.signedIn
 import com.bliss.game.domain.signedOut
 import kotlinx.coroutines.Dispatchers
@@ -507,7 +506,10 @@ class PostgresLobbyRepository(
                         ps.executeUpdate()
                     }
             // The account keeps its words while it holds another seat here.
-            listOfNotNull(sessionUuid, userUuid.takeIf { it !in (seats - sessionUuid).values }).forEach { forgetFinder(conn, id, it) }
+            listOfNotNull(
+                sessionUuid,
+                userUuid.takeIf { it !in (seats - sessionUuid).values },
+            ).forEach { credit(conn, id, it, heir = null) }
             // Rule 2 (ADR-0098 §3): vacate to ownerless - owner_user_id cleared, owner_session_id set to the anon sentinel.
             if (ownsLobby) {
                 conn
@@ -524,22 +526,25 @@ class PostgresLobbyRepository(
         return EraseSessionResult(deletedLobbies, vacatedLobbies, removedPlayerships, anonymisedEntries)
     }
 
-    /** A cell without `lockedBy` reads as found by [PlayerId.ANON]. */
-    private fun forgetFinder(
+    /** The words that [finder] has found become words of [heir]; a cell without `lockedBy` reads as found by [PlayerId.ANON]. */
+    private fun credit(
         conn: Connection,
         id: LobbyId,
         finder: UUID,
+        heir: UUID?,
     ): Boolean =
         conn
             .prepareStatement(
                 "UPDATE lobbies SET game_payload = jsonb_set(game_payload, '{lockedPositions}', (" +
-                    "SELECT jsonb_agg(CASE WHEN cell->>'lockedBy' = ? THEN cell - 'lockedBy' ELSE cell END ORDER BY n) " +
+                    "SELECT jsonb_agg(CASE WHEN cell->>'lockedBy' = ? " +
+                    "THEN jsonb_strip_nulls(cell || jsonb_build_object('lockedBy', CAST(? AS text))) ELSE cell END ORDER BY n) " +
                     "FROM jsonb_array_elements(game_payload->'lockedPositions') WITH ORDINALITY AS cells(cell, n))) " +
                     "WHERE id = ? AND $FOUND_BY",
             ).use { ps ->
                 ps.setString(1, finder.toString())
-                ps.setString(2, id.value)
-                ps.setString(3, finder.toString())
+                ps.setString(2, heir?.toString())
+                ps.setString(3, id.value)
+                ps.setString(4, finder.toString())
                 ps.executeUpdate() > 0
             }
 
@@ -706,20 +711,81 @@ class PostgresLobbyRepository(
             { race -> race.signedOut(userId, anonPseudonym) { raceGrids.isProved(conn, it) } },
         ) { it.signedOut(userId, anonPseudonym) }
 
-    // ADR-0049 user.deleted: the seat stays, under a replacement name and without the account.
+    // ADR-0049 user.deleted: the seat stays, under a replacement name and without the account, which owns nothing any more.
     override suspend fun anonymizeUserSeats(
         conn: Connection,
         userId: UserId,
         replacementPseudonym: Pseudonym,
+        now: Instant,
     ): Set<LobbyId> {
         val account = UUID.fromString(userId.value)
-        val named = lockLobbies(conn, "${heldBy("user_id = ?")} UNION SELECT id FROM lobbies WHERE $FOUND_BY", account)
-        val moved =
-            moveSeats(conn, "user_id = ?", userId.value, { it.accountDeleted(userId, replacementPseudonym) }) {
-                it.signedOut(userId, replacementPseudonym)
+        val named =
+            lockLobbies(conn, "${heldBy("user_id = ?")} UNION SELECT id FROM lobbies WHERE owner_user_id = ? OR $FOUND_BY", account)
+        // All in SQL: a game that no longer reads must not stop the deletion.
+        val released = releaseOwned(conn, account, now)
+        val seats = giveUpSeats(conn, account, replacementPseudonym)
+        val raced = raceGrids.forget(conn, account)
+        return released + seats.keys + raced + named.filter { credit(conn, it, account, seats[it]) }
+    }
+
+    /** The seats of [account] become guest seats, none of which is the last host; returns their sessions. */
+    private fun giveUpSeats(
+        conn: Connection,
+        account: UUID,
+        replacement: Pseudonym,
+    ): Map<LobbyId, UUID> {
+        val seats =
+            conn
+                .prepareStatement(
+                    "UPDATE lobby_players SET user_id = NULL, pseudonym = ? WHERE user_id = ? RETURNING lobby_id, session_id",
+                ).use { ps ->
+                    ps.setString(1, replacement.value)
+                    ps.setObject(2, account)
+                    ps.executeQuery().use { rs ->
+                        buildMap { while (rs.next()) put(LobbyId(rs.getString(1)), rs.getObject(2, UUID::class.java)) }
+                    }
+                }
+        conn
+            .prepareStatement(
+                "UPDATE lobbies SET owner_session_id = ? WHERE id = ? AND owner_session_id = ? AND owner_user_id IS NULL",
+            ).use { ps ->
+                for ((id, session) in seats) {
+                    ps.setObject(1, UUID.fromString(SessionId.ANON.value))
+                    ps.setString(2, id.value)
+                    ps.setObject(3, session)
+                    ps.addBatch()
+                }
+                ps.executeBatch()
             }
-        // In SQL: one game left long ago that no longer reads must not stop the deletion.
-        return moved + (named - moved).filter { forgetFinder(conn, it, account) }
+        return seats
+    }
+
+    /** Deletes the lobbies of [account] where nobody else has a seat, and leaves the others without an owner. */
+    private fun releaseOwned(
+        conn: Connection,
+        account: UUID,
+        now: Instant,
+    ): Set<LobbyId> {
+        val released = mutableSetOf<LobbyId>()
+        conn
+            .prepareStatement(
+                "DELETE FROM lobbies l WHERE l.owner_user_id = ? AND NOT EXISTS " +
+                    "(SELECT 1 FROM lobby_players p WHERE p.lobby_id = l.id AND p.user_id IS DISTINCT FROM ?) RETURNING l.id",
+            ).use { ps ->
+                ps.setObject(1, account)
+                ps.setObject(2, account)
+                ps.executeQuery().use { rs -> while (rs.next()) released += LobbyId(rs.getString("id")) }
+            }
+        conn
+            .prepareStatement(
+                "UPDATE lobbies SET owner_user_id = NULL, owner_session_id = ?, last_activity_at = ? WHERE owner_user_id = ? RETURNING id",
+            ).use { ps ->
+                ps.setObject(1, UUID.fromString(SessionId.ANON.value))
+                ps.setTimestamp(2, Timestamp.from(now))
+                ps.setObject(3, account)
+                ps.executeQuery().use { rs -> while (rs.next()) released += LobbyId(rs.getString("id")) }
+            }
+        return released
     }
 
     // ADR-0049 user.renamed: refresh pseudonym only; WHERE excludes already-renamed rows so retry returns empty.

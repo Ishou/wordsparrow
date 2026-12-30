@@ -667,4 +667,16 @@ class LobbyRoomsTest {
             test.advanceTimeBy(20_000)
             assertThat(repo.findById(lobbyId)!!.game).isNull()
         }
+
+    @Test
+    fun `a game that no longer reads does not keep the others from hearing of an account event`() =
+        racing {
+            val races =
+                object : RaceRepository by repo {
+                    override suspend fun findRace(id: LobbyId): Race? = error("unreadable")
+                }
+            val rooms = LobbyRooms(repo, races, sessions, startRace, clock, test.backgroundScope)
+
+            WebSocketLobbyRosterBroadcaster(rooms).notifyRosterChanged(lobbyId)
+        }
 }

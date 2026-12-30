@@ -253,11 +253,12 @@ interface LobbyRepository {
         anonPseudonym: Pseudonym,
     ): Set<LobbyId>
 
-    /** ADR-0049 RGPD Article 17 user deletion: clear userId and replace pseudonym on every matching seat, and drop the finder of the words found in the games left. Must be called on a [LobbyWriteCoordinator]-locked [conn]. Idempotent. Returns touched lobby ids. */
+    /** ADR-0049 RGPD Article 17 user deletion: clear userId and replace pseudonym on every matching seat, drop the finder of the words found in the games left, and release at [now] the lobbies it owns, deleting those where nobody else has a seat (ADR-0055 §f). Must be called on a [LobbyWriteCoordinator]-locked [conn]. Idempotent. Returns touched lobby ids. */
     suspend fun anonymizeUserSeats(
         conn: Connection,
         userId: UserId,
         replacementPseudonym: Pseudonym,
+        now: Instant,
     ): Set<LobbyId>
 
     /** ADR-0049 user.renamed: refresh pseudonym on every seat for this userId without changing userId. Must be called on a [LobbyWriteCoordinator]-locked [conn]. Idempotent -- unchanged seats not returned. Returns touched lobby ids. */

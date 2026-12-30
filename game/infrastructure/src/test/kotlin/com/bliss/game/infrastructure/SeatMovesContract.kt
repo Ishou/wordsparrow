@@ -4,8 +4,10 @@ import assertk.assertThat
 import assertk.assertions.containsExactlyInAnyOrder
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
+import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import com.bliss.game.application.ports.EraseSessionResult
+import com.bliss.game.application.ports.IdleLobbies
 import com.bliss.game.application.ports.LobbyRepository
 import com.bliss.game.domain.CellEntry
 import com.bliss.game.domain.GamePuzzle
@@ -35,6 +37,7 @@ abstract class SeatMovesContract {
     protected abstract suspend fun <T> withConn(block: suspend (Connection) -> T): T
 
     private val start = Instant.parse("2026-05-11T10:00:00Z")
+    private val later = start.plusSeconds(3600)
     private val account = UserId("11111111-1111-1111-1111-111111111111")
     private val phone = SessionId("0190e3a4-7a2c-7c9e-8f1a-000000000001")
     private val laptop = SessionId("0190e3a4-7a2c-7c9e-8f1a-000000000002")
@@ -144,7 +147,7 @@ abstract class SeatMovesContract {
             val lobby = game(accountSeat, friendSeat, guestSeat)
             repo.save(lobby)
 
-            assertThat(withConn { repo.anonymizeUserSeats(it, account, Pseudonym("Parti")) }).containsExactlyInAnyOrder(lobby.id)
+            assertThat(deleteAccount()).containsExactlyInAnyOrder(lobby.id)
 
             assertThat(reload(lobby)).isEqualTo(lobby.withAccountSeat(accountSeat.copy(userId = null, pseudonym = Pseudonym("Parti"))))
         }
@@ -156,14 +159,82 @@ abstract class SeatMovesContract {
             val others = game(friendSeat, guestSeat)
             listOf(left, others).forEach { repo.save(it) }
 
-            assertThat(withConn { repo.anonymizeUserSeats(it, account, Pseudonym("Parti")) }).containsExactlyInAnyOrder(left.id)
-            assertThat(withConn { repo.anonymizeUserSeats(it, account, Pseudonym("Parti")) }).isEmpty()
+            assertThat(deleteAccount()).containsExactlyInAnyOrder(left.id)
+            assertThat(deleteAccount()).isEmpty()
 
             assertThat(reload(left).game!!.lockedPositions).isEqualTo(
                 left.game!!.lockedPositions.mapValues { (_, it) -> if (it == accountSeat.playerId) PlayerId.ANON else it },
             )
             assertThat(reload(left).game!!.entries).isEqualTo(left.game!!.entries)
             assertThat(reload(others)).isEqualTo(others)
+        }
+
+    @Test
+    fun `deleting the account leaves the games it owns to the others`() =
+        runTest {
+            val owned = game(accountSeat, friendSeat, guestSeat).copy(ownerUserId = account, ownerSessionId = laptop)
+            val finished =
+                owned.copy(
+                    id = LobbyId.generate(),
+                    code = LobbyCode.generate(),
+                    state = LobbyLifecycleState.COMPLETED,
+                    game = owned.game!!.copy(completedAt = start),
+                )
+            listOf(owned, finished).forEach { repo.save(it) }
+
+            assertThat(deleteAccount()).containsExactlyInAnyOrder(owned.id, finished.id)
+
+            for (lobby in listOf(owned, finished)) {
+                assertThat(reload(lobby)).isEqualTo(
+                    lobby
+                        .withAccountSeat(accountSeat.copy(userId = null, pseudonym = Pseudonym("Parti")))
+                        .copy(ownerUserId = null, ownerSessionId = SessionId.ANON, lastActivityAt = later),
+                )
+            }
+            assertThat(repo.findIdle(IdleLobbies.COMPLETED, later)).containsExactlyInAnyOrder(finished.id)
+            assertThat(deleteAccount()).isEmpty()
+        }
+
+    @Test
+    fun `deleting the account leaves to the others a game it owns without a seat`() =
+        runTest {
+            val lobby = game(friendSeat).copy(ownerUserId = account, ownerSessionId = laptop)
+            repo.save(lobby)
+
+            assertThat(deleteAccount()).containsExactlyInAnyOrder(lobby.id)
+
+            assertThat(reload(lobby)).isEqualTo(
+                lobby.copy(ownerUserId = null, ownerSessionId = SessionId.ANON, lastActivityAt = later),
+            )
+        }
+
+    @Test
+    fun `deleting the account deletes the games it owns where nobody else is left, and those only`() =
+        runTest {
+            val alone = game(accountSeat).copy(ownerUserId = account, ownerSessionId = laptop)
+            val empty = game(accountSeat).copy(ownerUserId = account, ownerSessionId = laptop, players = emptyMap())
+            val owned = game(accountSeat).copy(ownerUserId = UserId("22222222-2222-2222-2222-222222222222"))
+            listOf(alone, empty, owned).forEach { repo.save(it) }
+
+            assertThat(deleteAccount()).containsExactlyInAnyOrder(alone.id, empty.id, owned.id)
+
+            assertThat(repo.findById(alone.id)).isNull()
+            assertThat(repo.findById(empty.id)).isNull()
+            assertThat(reload(owned).ownerUserId).isEqualTo(owned.ownerUserId)
+        }
+
+    @Test
+    fun `an account that gave up hosting and kept its seat is not the host again once deleted`() =
+        runTest {
+            val given = game(accountSeat, friendSeat, guestSeat).copy(ownerSessionId = laptop)
+            val others = game(accountSeat, friendSeat, guestSeat).copy(ownerSessionId = friend)
+            listOf(given, others).forEach { repo.save(it) }
+
+            deleteAccount()
+
+            val expected = given.withAccountSeat(accountSeat.copy(userId = null, pseudonym = Pseudonym("Parti")))
+            assertThat(reload(given)).isEqualTo(expected.copy(ownerSessionId = SessionId.ANON))
+            assertThat(reload(others).ownerSessionId).isEqualTo(friend)
         }
 
     @Test
@@ -260,6 +331,8 @@ abstract class SeatMovesContract {
                 lockedPositions = game!!.lockedPositions.mapValues { (_, it) -> if (it == finder) PlayerId.ANON else it },
             ),
     )
+
+    private suspend fun deleteAccount(): Set<LobbyId> = withConn { repo.anonymizeUserSeats(it, account, Pseudonym("Parti"), later) }
 
     private suspend fun signIn(): Set<LobbyId> = withConn { repo.rebindAnonSeats(it, phone, account, name) }
 

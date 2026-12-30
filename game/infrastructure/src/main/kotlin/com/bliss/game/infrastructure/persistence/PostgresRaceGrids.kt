@@ -134,6 +134,15 @@ internal class PostgresRaceGrids(
         }
     }
 
+    fun forget(
+        conn: Connection,
+        account: UUID,
+    ): Set<LobbyId> =
+        conn.prepareStatement("DELETE FROM race_grids WHERE user_id = ? RETURNING lobby_id").use { ps ->
+            ps.setObject(1, account)
+            ps.executeQuery().use { rs -> buildSet { while (rs.next()) add(LobbyId(rs.getString(1))) } }
+        }
+
     /** Whether the secret of [sessionId] is remembered, without which a guest has no grid (ADR-0133 §7). */
     fun isProved(
         conn: Connection,

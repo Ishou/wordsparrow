@@ -224,7 +224,11 @@ abstract class RaceRepositoryContract<T>(
     fun `deleting an account or erasing a session deletes its grid, seated or not, and nobody else's`() =
         runTest {
             finishedWithout(bob)
-            assertThat(withConn { lobbies.anonymizeUserSeats(it, account, Pseudonym("Parti")) }).isEqualTo(setOf(waiting.id))
+            assertThat(
+                withConn {
+                    lobbies.anonymizeUserSeats(it, account, Pseudonym("Parti"), Instant.parse("2026-05-11T12:00:00Z"))
+                },
+            ).isEqualTo(setOf(waiting.id))
             assertThat(stored().grids.keys).isEqualTo(setOf(alice.playerId))
 
             val race = finishedWithout(alice)

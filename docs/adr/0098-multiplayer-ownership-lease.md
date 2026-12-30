@@ -281,3 +281,18 @@ for accounts: one kind of identity per route.
   (ADR-0055 amendment 2026-12-30).
 - For well-formed ids the answer is otherwise `204`, whether or not there was a seat
   or a lobby: repeating the call is harmless, and it tells nothing about either.
+
+### 2026-12-30 — a deleted account owns nothing
+
+Deleting an account (ADR-0049) releases the lobbies it owns, waiting, in progress or
+finished, as when a host leaves (§2, §3):
+
+- `owner_user_id` and the last host are cleared, and the inactivity delays start again
+  from that moment, so that the others have the usual time to take the game over. A
+  finished one then follows the normal cleanup (ADR-0055 §c).
+- A lobby where nobody else has a seat is deleted at once.
+- Players who are connected receive `ownershipChanged` without an owner. It is sent after
+  an account event to any lobby without a host, so repeating the event is harmless.
+- An account that had given up hosting and kept its seat is not the host again: when its
+  seat becomes a guest seat, an ownerless lobby stops naming it as last host.
+- None of this reads the game, so one that no longer reads does not stop the deletion.

@@ -1,5 +1,7 @@
 package com.bliss.game.domain
 
+import java.time.Instant
+
 /**
  * The guest seat of [sessionId] becomes the seat of [userId]; `null` when that
  * session holds no guest seat here. An account has one seat (ADR-0066 (e)): if it
@@ -33,15 +35,22 @@ fun Lobby.signedOut(
     return rekeyed(account, account.copy(userId = null, pseudonym = pseudonym))
 }
 
-/** As [signedOut]; in a game the account has left, only the words it has found lose their finder. */
+/** As [signedOut]; in a game the account has left, its words lose their finder. It hosts nothing any more: one it owns is released, without a seat if nobody else has one. */
 fun Lobby.accountDeleted(
     userId: UserId,
     replacement: Pseudonym,
+    now: Instant,
 ): Lobby? {
-    signedOut(userId, replacement)?.let { return it }
     val account = PlayerId(userId.value)
-    val found = game?.takeIf { account in it.lockedPositions.values } ?: return null
-    return copy(game = found.creditedTo(account, PlayerId.ANON))
+    val next =
+        signedOut(userId, replacement)
+            ?: game?.takeIf { account in it.lockedPositions.values }?.let { copy(game = it.creditedTo(account, PlayerId.ANON)) }
+    if (ownerUserId != userId) {
+        val wasLastHost = isOwnerless() && players[account]?.sessionId == ownerSessionId
+        return if (wasLastHost) next?.copy(ownerSessionId = SessionId.ANON) else next
+    }
+    val released = (next ?: this).relinquishOwner(now).copy(ownerSessionId = SessionId.ANON)
+    return if ((players - account).isEmpty()) released.copy(players = emptyMap()) else released
 }
 
 /** The seat of [playerId] follows the device that comes last (ADR-0066 (e)), and so do the letters it has written. */
