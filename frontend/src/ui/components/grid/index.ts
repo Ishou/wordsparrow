@@ -6,11 +6,6 @@ export {
   GRID_NOT_SOLVED_MESSAGE,
 } from './usePuzzleValidation';
 export {
-  useHintRequest,
-  type HintLastResult,
-  type HintRequestState,
-} from './useHintRequest';
-export {
   useGridVerification,
   type GridVerificationState,
 } from './useGridVerification';
