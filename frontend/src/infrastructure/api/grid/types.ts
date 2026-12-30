@@ -83,6 +83,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/puzzles/daily/solution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fetch the solution of a past daily puzzle.
+         * @description Returns the letters of a daily whose UTC day is over (ADR-0135). No
+         *     session is needed and the answer is the same for everyone; a session
+         *     cookie is ignored. For today's UTC date and any later one, the server
+         *     refuses from the date alone, before reading any grid.
+         *
+         *     The date resolves to the current grid of that day, as in
+         *     `getDailyPuzzle` (ADR-0081). A client shows the letters only on the
+         *     grid with the same `puzzleId`.
+         */
+        get: operations["getDailySolution"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/puzzles/daily/list": {
         parameters: {
             query?: never;
@@ -1138,6 +1165,47 @@ export interface components {
             createdAt: string;
         };
         /**
+         * @description The letters of a past daily (ADR-0135). Clues are not repeated: they
+         *     are in the `Puzzle` document.
+         */
+        DailySolution: {
+            puzzleId: components["schemas"]["PuzzleId"];
+            /**
+             * Format: date
+             * @description The requested UTC date.
+             * @example 2026-05-09
+             */
+            date: string;
+            /**
+             * @description Every letter cell of the grid, row by row.
+             * @example [
+             *       {
+             *         "row": 0,
+             *         "column": 1,
+             *         "letter": "P"
+             *       },
+             *       {
+             *         "row": 0,
+             *         "column": 2,
+             *         "letter": "A"
+             *       },
+             *       {
+             *         "row": 0,
+             *         "column": 3,
+             *         "letter": "S"
+             *       }
+             *     ]
+             */
+            cells: {
+                /** @description Zero-indexed row of the cell. */
+                row: number;
+                /** @description Zero-indexed column of the cell. */
+                column: number;
+                /** @description Solution letter, single uppercase A-Z, without diacritics. */
+                letter: string;
+            }[];
+        };
+        /**
          * @description Envelope returned by `listDailyPuzzles`. The `items` array is
          *     capped at 100 entries; clients paginate by issuing successive
          *     requests with narrower `from`/`to` ranges.
@@ -2150,6 +2218,87 @@ export interface operations {
                      *       "title": "Aucune grille du jour disponible",
                      *       "status": 404,
                      *       "detail": "La grille du jour n'a pas encore été générée pour cette date."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getDailySolution: {
+        parameters: {
+            query: {
+                /** @description ISO-8601 calendar date (`YYYY-MM-DD`) in UTC, before today. */
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Solution of the daily for the requested date. */
+            200: {
+                headers: {
+                    /**
+                     * @description Kept by any cache, but checked again on every use.
+                     * @example public, no-cache
+                     */
+                    "Cache-Control"?: string;
+                    /**
+                     * @description The `puzzleId`; the letters never change under one id.
+                     * @example "0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6c"
+                     */
+                    ETag?: string;
+                    /**
+                     * @description Keeps the answer out of search engines.
+                     * @example noindex
+                     */
+                    "X-Robots-Tag"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailySolution"];
+                };
+            };
+            /** @description The solution named by `If-None-Match` is still the current one. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /**
+             * @description The `date` query parameter is missing or not a valid ISO-8601
+             *     calendar date. Sent with `Cache-Control: no-store`. RFC 7807;
+             *     `type` is `https://bliss.example/errors/invalid-puzzle-date`.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description No solution to read: the date is today or later, or it has no
+             *     daily. The body is the same in every case. Sent with
+             *     `Cache-Control: no-store`, so that a refusal never outlives
+             *     midnight. RFC 7807; `type` is
+             *     `https://bliss.example/errors/solution-not-available`.
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://bliss.example/errors/solution-not-available",
+                     *       "title": "Solution indisponible",
+                     *       "status": 404,
+                     *       "detail": "La solution d'une grille du jour se lit à partir du lendemain."
                      *     }
                      */
                     "application/problem+json": components["schemas"]["Problem"];
