@@ -75,6 +75,9 @@ info:
     Everything is optional. A client that knows nothing of races plays its own
     grid; if it reconnects to a race that is won, it sees the results, never
     another player's letters.
+
+    `lobbyState.code` is there for a player who holds a seat (ADR-0029, amendment
+    2026-12-30).
   contact: { name: Bliss maintainers, url: https://github.com/Ishou/bliss, email: noreply@bliss.example }
   license: { name: FSL-1.1-MIT, url: https://github.com/Ishou/bliss/blob/main/LICENSE }
 
@@ -651,7 +654,7 @@ components:
     # ----- Server → client payloads -----
     LobbyStatePayload:
       type: object
-      required: [type, players, ownerSessionId, state, gridConfig, code, game]
+      required: [type, players, ownerSessionId, state, gridConfig, game]
       description: Snapshot fired on join, on reconnect, and on owner-driven lobby field changes (`setGridConfig`, `setMode`, `rotateCode` per ADR-0029).
       properties:
         type:           { type: string, enum: [lobbyState] }
@@ -665,7 +668,10 @@ components:
           minLength: 6
           maxLength: 6
           pattern: '^[A-HJKM-NP-Z2-9]{6}$'
-          description: Six-char Crockford-style join code (ADR-0027). Always present on the snapshot so future server-side mutations propagate to clients via the same channel as every other lobby field.
+          description: |
+            Six-char Crockford-style join code (ADR-0027). The snapshot carries
+            it for a seated player, so that a change reaches them like any other
+            lobby field (ADR-0029).
           example: A2B3C4
         game:           { $ref: '#/components/schemas/GameSession', nullable: true }
       example:
