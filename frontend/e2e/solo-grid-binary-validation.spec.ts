@@ -22,12 +22,8 @@ async function gotoPlay(page: Page): Promise<void> {
 
 const clickCell = (page: Page, row: number, col: number): Promise<void> => tapCell(letterAt(page, row + 1, col + 1));
 
-function tapKey(page: Page, letter: string): Promise<void> {
-  return page.getByRole('button', { name: letter, exact: true }).click();
-}
-
 async function typeWord(page: Page, letters: readonly string[]): Promise<void> {
-  for (const ch of letters) await tapKey(page, ch);
+  for (const ch of letters) await page.keyboard.press(ch);
 }
 
 const lockedCount = (page: Page) => page.locator('input[aria-readonly="true"]').count();
@@ -58,7 +54,7 @@ test('the whole-grid check fires only on completion and a solved verdict wins', 
   await expect(page.getByRole('heading', { name: WIN_HEADING })).toBeHidden();
 
   // The final letter completes the grid → the one binary check runs → solved.
-  await tapKey(page, WORD[WORD.length - 1].letter);
+  await page.keyboard.press(WORD[WORD.length - 1].letter);
   await expect(page.getByRole('heading', { name: WIN_HEADING })).toBeVisible();
   await expect(page.locator(`input[data-row="${WORD[0].row}"][data-col="${WORD[0].col}"]`))
     .toHaveAttribute('aria-readonly', 'true');
@@ -80,7 +76,7 @@ test('a wrong full grid shows the not-yet pill, marks no cell, and re-checks on 
   await expect(page.getByRole('heading', { name: WIN_HEADING })).toBeHidden();
 
   // Fixing the wrong cell re-runs the whole-grid check → solved.
-  await tapKey(page, WORD[WORD.length - 1].letter);
+  await page.keyboard.press(WORD[WORD.length - 1].letter);
   await expect(page.getByRole('heading', { name: WIN_HEADING })).toBeVisible();
 });
 
