@@ -14,8 +14,12 @@ import { GameMenu, type GameAction } from './GameMenu';
 
 const bar = css({ position: 'relative', zIndex: 3, flex: 'none', display: 'flex', alignItems: 'center', gap: '10px', width: '100%', padding: '8px 10px', color: 'ws.skyText', '@media (max-width: 359px)': { '--beside': '6px', gap: '6px', paddingInline: '8px' }, lg: { padding: '14px 48px' } });
 const brand = css({ display: 'inline-flex', alignItems: 'center', minHeight: '44px', marginLeft: '-8px', marginRight: 'auto', paddingInline: '8px 13px', borderRadius: '22px', textDecoration: 'none' });
-const game = css({ position: 'relative', flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '3px' });
+const game = css({ containerType: 'inline-size', position: 'relative', flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '3px' });
 const heading = css({ margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'wsDisplay', fontSize: '18px', fontWeight: 'semibold', lineHeight: '22px' });
+// « Mer. 24 » rather than « Merc… » where the buttons leave no room for the day.
+const DAY = /^(\p{L}{3})\p{L}+ (\d+(?:er)?)$/u;
+const whole = css({ '@container (max-width: 107.98px)': { srOnly: true } });
+const brief = css({ display: 'none', '@container (max-width: 107.98px)': { display: 'inline' } });
 const advance = css({ display: 'flex', alignItems: 'center', gap: '8px', minHeight: '16px', fontSize: '14px', lineHeight: '16px' });
 const track = css({ width: '52px', minWidth: 0, height: '6px', borderRadius: '3px', overflow: 'hidden', bg: 'rgba(255,255,255,0.7)', _dark: { bg: 'rgba(255,255,255,0.2)' }, _strongContrast: { outline: '2px solid token(colors.ws.cellEdge)' }, '@media (forced-colors: active)': { outline: '1px solid CanvasText' } });
 const crowd = css({ position: 'relative', flex: 1, minWidth: 0 });
@@ -44,10 +48,11 @@ export function PlayBar({ onBack, children }: { readonly onBack: () => void; rea
 
 /** What is being played, with room under it for how far it is, unless that is said elsewhere. */
 export function PlayTitle({ title, alone, messages, children }: { readonly title: string; readonly alone?: boolean; readonly messages?: ReactNode; readonly children?: ReactNode }) {
+  const day = DAY.exec(title);
   return (
     <div className={game} data-live>
       <div className={instead}>{messages}</div>
-      <h1 className={heading}>{title}</h1>
+      <h1 className={heading}>{day ? <><span className={whole}>{title}</span><span className={brief} aria-hidden="true">{`${day[1]}. ${day[2]}`}</span></> : title}</h1>
       {alone ? null : <div className={advance}>{children}</div>}
     </div>
   );

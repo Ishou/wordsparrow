@@ -41,7 +41,7 @@ export interface SheetProps {
   readonly open: boolean;
   readonly onClose: () => void;
   readonly title: string;
-  readonly description: ReactNode;
+  readonly description?: ReactNode;
   readonly children: ReactNode;
   /** `alertdialog` for a question that must be answered before going on. */
   readonly role?: 'dialog' | 'alertdialog';
@@ -88,7 +88,7 @@ const Words = memo(function Words({ head: gesture, title, description, children 
         <Dialog.Title className={heading}>{title}</Dialog.Title>
       </div>
       <div className={body}>
-        <Dialog.Description className={text}>{description}</Dialog.Description>
+        {description === undefined ? null : <Dialog.Description className={text}>{description}</Dialog.Description>}
         <div className={cx(content, pastWords)}>{children}</div>
       </div>
     </>

@@ -26,7 +26,7 @@ const letterIn = (row: number, col: number) =>
 
 export function useGridVerification(
   puzzle: Puzzle,
-  solver: PuzzleSolver,
+  solver: Pick<PuzzleSolver, 'verify'>,
   // Cells to exclude from submission — already locked via an earlier correct verify, hint, or auto-validation.
   lockedPositions: ReadonlySet<string>,
   // Fired with every cell verified correct so the route can lock + persist them via the existing hint/co-op path.
