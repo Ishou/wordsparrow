@@ -1,5 +1,6 @@
 package com.bliss.grid.application.puzzle
 
+import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.doesNotContain
@@ -332,6 +333,21 @@ class EnsureUpcomingDailiesUseCaseTest {
                 .last()
                 .cooldownPolicy.daysSinceShown,
         ).isEqualTo(mapOf(shownTwice to 40L))
+    }
+
+    @Test
+    fun `a far grid that cannot be read is skipped, a near one stops the day`() {
+        fun repoFailingAt(unreadable: LocalDate) =
+            object : PuzzleRepository by TrackingPuzzleRepository() {
+                override fun getCurrentForDate(date: LocalDate): StoredDailyPuzzle? =
+                    if (date == unreadable) throw IllegalStateException("unreadable payload") else null
+            }
+
+        fun generateWith(repo: PuzzleRepository) =
+            newUseCase(repo, RecordingPort(grids = { successfulGrid() }), windowDays = 1).execute(today)
+
+        assertThat(generateWith(repoFailingAt(today.minusDays(21))).generatedDates).containsExactly(today)
+        assertFailure { generateWith(repoFailingAt(today.minusDays(20))) }
     }
 
     private fun pairsOf(grid: Grid): List<ClueId> = grid.placements.map { ClueId(it.word.text, it.chosenClue.text) }

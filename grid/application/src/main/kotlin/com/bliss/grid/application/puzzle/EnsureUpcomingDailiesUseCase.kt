@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory
 import java.time.Clock
 import java.time.LocalDate
 import java.util.UUID
+import kotlin.math.abs
 import kotlin.random.Random
 
 /** Pre-generates the rolling 7-day daily-puzzle window. See ADR-0042. */
@@ -137,13 +138,26 @@ class EnsureUpcomingDailiesUseCase(
         for (offset in -radius..radius) {
             if (offset == 0) continue
             val neighbor = date.plusDays(offset.toLong())
-            val stored = puzzleRepository.getCurrentForDate(neighbor) ?: continue
+            val stored = storedNeighbor(neighbor, required = abs(offset) <= recurrenceMaxGapDays) ?: continue
             out[neighbor] =
                 stored.puzzle.grid.placements
                     .mapTo(HashSet()) { ClueId(it.word.text, it.chosenClue.text) }
         }
         return out
     }
+
+    // Past the refusal window a neighbor only ranks the clues: one that cannot be read must not cost the day its grid.
+    private fun storedNeighbor(
+        date: LocalDate,
+        required: Boolean,
+    ): StoredDailyPuzzle? =
+        try {
+            puzzleRepository.getCurrentForDate(date)
+        } catch (e: RuntimeException) {
+            if (required) throw e
+            log.warn("daily_neighbor_unreadable date={}", date, e)
+            null
+        }
 
     private fun persistGenerated(
         date: LocalDate,

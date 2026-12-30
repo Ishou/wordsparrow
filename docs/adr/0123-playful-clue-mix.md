@@ -123,5 +123,10 @@ Without a calendar:
 
 - A new clue now lowers repetition: the 17 plain ones above come up 20 times in 200 days
   instead of 4.
-- Each generated date reads up to 180 stored grids instead of 40, offline.
+- Each generated date reads up to 180 stored grids instead of 40, one query each, offline: a
+  forced run of seven days makes about 1,260. One query over the range can replace them if it
+  ever counts.
+- Past the 14 to 20 days of the refusal, a stored grid that cannot be read is skipped.
+- A date served without any cooldown, as a last resort, does not rotate either.
+- The rotation knows a clue by its text: one that is reworded counts as never shown.
 - A word absent for 90 days still opens with its playful clue.
