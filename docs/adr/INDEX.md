@@ -422,6 +422,7 @@ ADR-0129  frontend/src/design-system/components/DefCell/**  Clue text (§10): th
 ADR-0129  frontend/src/design-system/components/DefCell/**  The clue of a word its author chose (§10) is violet, found or not, pink while answered; the clue panel says whose word it is
 ADR-0129  frontend/src/ui/play/**                        Phone panel (§10): view button in the keyboard, « Vérifier » or the players in the header
 ADR-0129  frontend/src/ui/play/Keyboard.tsx                 No keys on the screen of a computer (`pointer: fine`), at any width (§10); the view button then stands beside the clue
+ADR-0129  frontend/src/ui/play/PlayLayout.tsx               On a phone on its side the clue and the keys stand beside the grid (§10): the `_lying` condition of panda.config.ts, never a query of its own
 ADR-0129  frontend/src/ui/play/PanZoom.tsx                  On a computer the grid keeps three cells of height and the page scrolls to the cell in hand (§10); never under a finger
 ADR-0129  frontend/src/ui/play/clueOnShow.ts                A grid opens with the next cell of the clue on show in hand (§10), alone or together: taken once, never on a finished grid
 ADR-0129  frontend/src/design-system/components/Lockup/**   One bird for the logo and the mascot (§14); one bird per view: the name alone where the bird is in the scenery

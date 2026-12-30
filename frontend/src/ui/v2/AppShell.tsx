@@ -93,7 +93,7 @@ const overlayFrame = css({
   overflow: 'hidden',
 });
 // In a small window of a computer, a page zoomed in too far for the grid scrolls; in a wide one, only its column does (ADR-0129 §10).
-const overlayMain = css({ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', '@media (pointer: fine) and (max-width: 1023.98px)': { overflowY: 'auto' } });
+const overlayMain = css({ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', '@media (pointer: fine) and (max-width: 1023.98px)': { overflowY: 'auto' }, _lying: { paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)' } });
 const overlayTop = css({ flex: 'none', paddingTop: 'env(safe-area-inset-top)' });
 
 export function AppShell({ children, variant = 'flow', topBar, bottomBar, navActive, desktopBar, backTo, headerFlush, fillBody }: AppShellProps) {
