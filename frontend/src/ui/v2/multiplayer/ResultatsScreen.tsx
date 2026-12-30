@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 import { css, cx } from 'styled-system/css';
 import type { Puzzle } from '@/domain';
 import { seatOf, type LockedCell, type Player, type PlayerId, type SessionId } from '@/domain/game';
@@ -14,6 +14,7 @@ import { SkyPage } from '@/ui/page/SkyPage';
 import { ClaimButton } from './ClaimButton';
 import { hostStarts } from './hostStarts';
 import { count, crowded, list, mainAction, name, noHost, others, row } from './resultStyles';
+import { useTitleAfterClaim } from './useTitleAfterClaim';
 
 const hostBadge = css({ flex: 'none', padding: '4px 10px', borderRadius: '9px', bg: 'ws.markerSoft', color: 'ws.onMarkerSoft', fontSize: '13.5px', fontWeight: 'black' });
 
@@ -49,14 +50,8 @@ export function ResultatsScreen({ durationMs, puzzle, entries, players, currentP
       return seat === undefined ? [] : [[posKey(row, column), seat] as const];
     }));
   }, [lockedPositions, players]);
-  const title = useRef<HTMLHeadingElement>(null);
   const claimable = onClaim !== undefined;
-  const wasClaimable = useRef(claimable);
-  useEffect(() => {
-    // Its button leaves with the claim: whoever was on it is brought back to the title.
-    if (wasClaimable.current && !claimable && document.activeElement === document.body) title.current?.focus({ preventScroll: true });
-    wasClaimable.current = claimable;
-  }, [claimable]);
+  const title = useTitleAfterClaim(claimable);
   // The server starts the next game only if somebody is there at zero; whoever comes back later waits for the host.
   const next = claimable ? null
     : secondsUntilRematch ? t('v2.multiplayer.resultats.autoRestart', { seconds: secondsUntilRematch })

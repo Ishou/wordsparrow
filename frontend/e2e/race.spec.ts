@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { runAxe } from './lib/axeRun';
 import { boxOf, gridView, inHand, key, letters, PHONE, settled, still } from './lib/play';
+import { startMultiplayerGame } from './lib/multiHelpers';
 import { placeRacers, raceTrack, startRace } from './lib/race';
 
 const RACERS = [{ percent: 40 }, { percent: 80 }, { percent: 98 }];
@@ -109,4 +110,14 @@ test('takes over, from its result, a race whose host has left for good', async (
   await page.getByRole('button', { name: 'Reprendre la partie' }).click();
   await expect(page.getByRole('button', { name: 'Passer à la course suivante' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Reprendre la partie' })).toHaveCount(0);
+});
+
+test('takes over, from its waiting room, a game whose host has left for good', async ({ page }) => {
+  await startMultiplayerGame(page, { stopBeforeStart: true });
+  await page.evaluate(() => __gameWsTest__.hostLeaves(location.pathname.split('/').pop()!));
+  await expect(page.getByRole('heading', { name: 'Cette partie n’a plus d’hôte' })).toBeVisible();
+  await runAxe(page, 'waiting room without a host');
+  await page.getByRole('button', { name: 'Reprendre la partie' }).click();
+  await expect(page.getByRole('button', { name: 'Lancer la partie' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Partie à plusieurs' })).toBeFocused();
 });

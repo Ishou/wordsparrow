@@ -364,6 +364,32 @@ describe('a finished game whose host has left for good', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   });
 
+  it.each(['TOGETHER', 'RACE'])('is taken over from its waiting room: %s', async (mode) => {
+    const { send } = await openLobby({ ...waiting, mode, ownerSessionId: 'lea' });
+    expect(screen.queryByRole('button', { name: 'Reprendre la partie' })).toBeNull();
+    send(taken(null));
+    expect(spoken()).toBe('Cette partie n’a plus d’hôte');
+    expect(screen.getByRole('heading', { level: 2, name: 'Cette partie n’a plus d’hôte' })).toBeInTheDocument();
+    expect(screen.queryByText(/va lancer/)).toBeNull();
+    expect(screen.queryByText('Hôte')).toBeNull();
+    const claim = screen.getByRole('button', { name: 'Reprendre la partie' });
+    fireEvent.click(claim);
+    await wait(300);
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Connecte-toi pour créer une partie' })).getByRole('button', { name: 'Plus tard' }));
+    await wait(500);
+    claim.focus();
+    send(taken('me'));
+    expect(screen.getByRole('button', { name: /^Lancer la/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reprendre la partie' })).toBeNull();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+  });
+
+  it('tells the others who took it over', async () => {
+    const { send } = await openLobby({ ...waiting, ownerSessionId: 'lea', ownerless: true });
+    send(taken('lea'));
+    expect(screen.getByRole('heading', { level: 2, name: 'Lea va lancer la course' })).toBeInTheDocument();
+  });
+
   it('gives who has not finished their grid back first', async () => {
     const { send } = await openLobby({ ...racing(under), ownerSessionId: 'lea' });
     send(raceState(theyWon), taken(null));

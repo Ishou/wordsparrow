@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowsClockwise, Copy, Eye, EyeSlash, PencilSimple, ShareNetwork } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import type { ConnectionState } from '@/application/game';
-import { MAX_PLAYERS, MAX_PSEUDONYM_LENGTH, seatOf, type Lobby, type LobbyMode, type PlayerId, type Pseudonym, type SessionId } from '@/domain/game';
+import { MAX_PLAYERS, MAX_PSEUDONYM_LENGTH, seatOf, type Lobby, type LobbyMode, type PlayerId, type Pseudonym } from '@/domain/game';
 import { focusable, sinks } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
 import { useCanNativeShare, type ShareInviteResult } from '@/ui/lib/shareInvite';
@@ -12,14 +12,16 @@ import { PlayerFace } from '@/ui/page/PlayerFace';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { cardTitle, plainCard } from '@/ui/player/SettingsRow';
 import { GridSizePicker } from '@/ui/v2/GridSizePicker';
+import { ClaimButton } from './ClaimButton';
 import { hostStarts } from './hostStarts';
 import { ModeDrawing, ModePicker } from './ModePicker';
+import { useTitleAfterClaim } from './useTitleAfterClaim';
 
 export interface SalonScreenProps {
   readonly lobby: Lobby;
-  readonly sessionId: SessionId;
-  // ADR-0066 (e): account-scoped local identity — roster "you" / avatar / self-connection key on this; ownership stays on `sessionId`.
+  // ADR-0066 (e): account-scoped local identity — roster "you" / avatar / self-connection key on this.
   readonly currentPlayerId: PlayerId;
+  readonly isHost: boolean;
   readonly connectionState: ConnectionState;
   readonly pseudonymError: string | null;
   readonly isStarting: boolean;
@@ -32,6 +34,8 @@ export interface SalonScreenProps {
   readonly onRotateCode: () => void;
   // See ShareInviteResult (shareInvite.ts) for the gating rule.
   readonly onCopyShareUrl: () => Promise<ShareInviteResult | null>;
+  /** Given while the game has no host and this player may become it. */
+  readonly onClaim?: () => Promise<void>;
   readonly onLeave: () => void;
   readonly onClearPseudonymError?: () => void;
 }
@@ -48,6 +52,7 @@ const iconButton = css({ display: 'flex', alignItems: 'center', justifyContent: 
 const share = css({ bg: 'ws.modeMulti', color: 'white' });
 const copied = css({ margin: '10px 0 0', fontSize: '15px', fontWeight: 'bold', textAlign: 'center', _empty: { display: 'none' } });
 const waiting = css({ display: 'flex', alignItems: 'center', gap: '16px' });
+const claimCard = css({ display: 'flex', flexDirection: 'column', gap: '14px', textAlign: 'center' });
 const grow = css({ flex: 1, minWidth: 0 });
 const waitingDrawing = css({ marginTop: '12px' });
 const waitingTitle = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '21px', fontWeight: 'semibold', lineHeight: '1.2', overflowWrap: 'anywhere' });
@@ -70,8 +75,8 @@ const SELF_STATE: Record<ConnectionState, () => string> = {
 /** Where the players of a game gather before the host starts it. */
 export function SalonScreen({
   lobby,
-  sessionId,
   currentPlayerId,
+  isHost,
   connectionState,
   pseudonymError,
   isStarting,
@@ -82,12 +87,13 @@ export function SalonScreen({
   onStart,
   onRotateCode,
   onCopyShareUrl,
+  onClaim,
   onLeave,
   onClearPseudonymError,
 }: SalonScreenProps) {
-  const isHost = lobby.ownerSessionId === sessionId;
+  const title = useTitleAfterClaim(onClaim !== undefined);
   const inRace = lobby.mode === 'RACE';
-  const host = lobby.players.find((p) => p.sessionId === lobby.ownerSessionId);
+  const host = onClaim ? undefined : lobby.players.find((p) => p.sessionId === lobby.ownerSessionId);
   const free = MAX_PLAYERS - lobby.players.length;
   const me = lobby.players.find((p) => p.playerId === currentPlayerId);
   // The icon and the label always say what the click does.
@@ -163,7 +169,7 @@ export function SalonScreen({
   ) : null;
 
   return (
-    <SkyPage title={t('v2.multiplayer.salon.title')} backTo="/">
+    <SkyPage title={t('v2.multiplayer.salon.title')} titleRef={title} backTo="/">
       <div className={page}>
         {isHost && lobby.mode && onSetMode ? (
           <section>
@@ -171,7 +177,12 @@ export function SalonScreen({
             <div className={card}><ModePicker value={lobby.mode} onChange={onSetMode} /></div>
           </section>
         ) : null}
-        {isHost ? invitation : (
+        {isHost ? invitation : onClaim ? (
+          <section className={cx(card, claimCard)}>
+            <h2 className={waitingTitle}>{t('v2.multiplayer.coop.ownerless')}</h2>
+            <ClaimButton className={cx(button, primary)} onClaim={onClaim} />
+          </section>
+        ) : (
           <section className={cx(card, waiting)}>
             <PlayerFace pseudonym={host?.pseudonym ?? ''} seat={host ? seatOf(lobby.players, host) : 0} size={56} />
             <div className={lobby.mode ? grow : undefined}>
