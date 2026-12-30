@@ -8,7 +8,7 @@ import {
   createRouter,
 } from '@tanstack/react-router';
 import { describe, expect, it, vi } from 'vitest';
-import type { LobbyClient } from '@/application/game';
+import { LobbyClientError, type LobbyClient } from '@/application/game';
 import type { Lobby, LobbyId, Player, PlayerId, Pseudonym, SessionId } from '@/domain/game';
 import { useCreateOrResume } from '@/ui/components/lobby/useCreateOrResume';
 import { OwnedGameModal } from '@/ui/v2/multiplayer/OwnedGameModal';
@@ -51,10 +51,13 @@ const freshLobby: Lobby & { readonly id: LobbyId } = {
 // Minimal host: exposes the hook's create trigger and renders the modal
 // exactly as the real create sites do — no auth gate, so create runs once
 // per click and the once-mocks aren't drained by the whoami re-click dance.
+const onError = vi.fn();
+
 function Harness({ lobbyClient }: { lobbyClient: LobbyClient }) {
   const coop = useCreateOrResume({
     lobbyClient,
     getSession: () => ({ sessionId, pseudonym }),
+    onError,
   });
   return (
     <>
@@ -65,6 +68,7 @@ function Harness({ lobbyClient }: { lobbyClient: LobbyClient }) {
         onStartNew={coop.startNewGame}
         onClose={coop.dismiss}
         startingNew={coop.startingNew}
+        failed={coop.startFailed}
       />
     </>
   );
@@ -236,9 +240,65 @@ describe('OwnedGameModal / useCreateOrResume (ADR-0098 §6)', () => {
     vi.spyOn(router, 'navigate').mockRejectedValueOnce(new Error('offline'));
     fireEvent.click(startNew);
     await waitFor(() => expect(createLobby).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(startNew).toBeEnabled());
-    fireEvent.click(startNew);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await create();
     await waitFor(() => expect(router.state.location.pathname).toBe(`/lobby/${freshId}`));
+  });
+
+  const startNewButton = () => screen.findByRole('button', { name: /Quitter celle-ci et en créer une autre/ });
+
+  it('says in the sheet that the server failed while the game was still theirs, and can be tried again', async () => {
+    onError.mockClear();
+    const relinquishOwnership = vi.fn().mockRejectedValueOnce(new Error('503')).mockResolvedValue(ownedGame([self]));
+    const createLobby = vi.fn().mockResolvedValueOnce(ownedGame([self])).mockResolvedValue(freshLobby);
+    const { router, baseElement } = renderHarness({ createLobby, relinquishOwnership });
+    await create();
+    const startNew = await startNewButton();
+    startNew.focus();
+    fireEvent.click(startNew);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Impossible de créer la partie. Réessaie.');
+    expect(screen.getByRole('dialog')).toContainElement(alert);
+    expect(startNew).toHaveFocus();
+    expect(onError).not.toHaveBeenCalled();
+    await expectAxeClean(baseElement);
+    fireEvent.click(startNew);
+    expect(screen.queryByRole('alert')).toBeNull();
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/lobby/${freshId}`));
+  });
+
+  it('closes when the old game is given up and the new one fails: the next press only creates', async () => {
+    onError.mockClear();
+    const failure = new Error('503');
+    const relinquishOwnership = vi.fn().mockResolvedValue(ownedGame([self]));
+    const createLobby = vi.fn().mockResolvedValueOnce(ownedGame([self])).mockRejectedValueOnce(failure).mockResolvedValue(freshLobby);
+    const { router } = renderHarness({ createLobby, relinquishOwnership });
+    await create();
+    fireEvent.click(await startNewButton());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(onError).toHaveBeenCalledExactlyOnceWith(failure);
+    await create();
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/lobby/${freshId}`));
+    expect(relinquishOwnership).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([[403, 'validation'], [404, 'not-found']] as const)('goes on when the old game was already given up, its answer lost (%s)', async (status, kind) => {
+    const relinquishOwnership = vi.fn().mockRejectedValue(new LobbyClientError({ kind, status, problem: null, message: 'gone' }));
+    const createLobby = vi.fn().mockResolvedValueOnce(ownedGame([self])).mockResolvedValue(freshLobby);
+    const { router } = renderHarness({ createLobby, relinquishOwnership });
+    await create();
+    fireEvent.click(await startNewButton());
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/lobby/${freshId}`));
+  });
+
+  it('leaves a session that has ended to the page', async () => {
+    onError.mockClear();
+    const ended = new LobbyClientError({ kind: 'unauthorized', status: 401, problem: null, message: '401' });
+    renderHarness({ createLobby: vi.fn().mockResolvedValue(ownedGame([self])), relinquishOwnership: vi.fn().mockRejectedValue(ended) });
+    await create();
+    fireEvent.click(await startNewButton());
+    await waitFor(() => expect(onError).toHaveBeenCalledExactlyOnceWith(ended));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('re-opens the modal instead of navigating when the fresh create still returns an IN_PROGRESS game', async () => {

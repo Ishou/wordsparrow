@@ -396,8 +396,8 @@ ADR-0129  frontend/src/infrastructure/session/localStorageTheme.ts  Setting = «
 ADR-0129  frontend/src/ui/i18n/messages.fr.ts             Words: the site says « tu », the label of a button says « je »; the mode cards of the home each start with an order: « Joue à plusieurs », « Joue à l’infini », « Compose ta grille »
 ADR-0129  frontend/src/ui/home/**                        Home is the hub, no navigation bar; branch, flowers and bird are decoration only; legal links stay visible
 ADR-0129  frontend/src/ui/home/HomeSections.tsx           Four columns on a computer (§6): cards of a row as tall as each other, a short row stays on the left, order in the page = order on the screen
-ADR-0129  frontend/src/ui/home/TogetherSheet.tsx          The card to play together asks create or join before anything is created (Words)
-ADR-0129  frontend/src/ui/home/ModeCards.tsx              « Rejoins un ami » is a card on a computer only; a phone finds it in the sheet of « Joue à plusieurs » (Words)
+ADR-0129  frontend/src/ui/home/TogetherSheet.tsx          Where « Rejoins un ami » is not a card, the card to play together asks create or join before anything is created (Words)
+ADR-0129  frontend/src/ui/home/ModeCards.tsx              One width (`JOIN_SHOWN`) shows « Rejoins un ami » as a card and turns « Joue à plusieurs », which asks, into « Crée une partie », which creates (Words)
 ADR-0129  frontend/src/ui/home/TogetherPage.tsx           The same for someone signed out, on a page: creating needs a free account, joining needs none (Words)
 ADR-0129  frontend/src/ui/home/HomeBackdrop.tsx           The sky is the background of the whole home page, down to the ground: no edge, slower than the content, moved by CSS only
 ADR-0129  frontend/src/ui/page/PageSky.tsx                 The sky behind every other page (§15): beside the column on a computer, beside the title on a phone, a bough only where there is room

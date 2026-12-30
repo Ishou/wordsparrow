@@ -1,8 +1,8 @@
-// The card to play together asks before it creates: a player may come to join a friend (ADR-0129, Words).
+// Without « Rejoins un ami » beside it, the card to play together asks before it creates; with it, it creates (ADR-0129, Words).
 import { expect, test, type Page } from '@playwright/test';
 
 import type { components } from '../src/infrastructure/api/game/types';
-import { answerWith, PLAYER, signedIn, type Answer } from './lib/api';
+import { answerNow, answerWith, PLAYER, signedIn, type Answer } from './lib/api';
 import { PHONE, settled } from './lib/play';
 
 const SESSION = '0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6c';
@@ -11,7 +11,7 @@ const OWNED: components['schemas']['Lobby'] = {
   players: [{ playerId: PLAYER.userId, sessionId: SESSION, pseudonym: PLAYER.displayName, joinedAt: '2026-06-27T15:30:00Z' }],
 };
 const create = (answer: Omit<Answer, 'path' | 'method'>): Answer => ({ method: 'post', path: '/v1/lobbies', ...answer });
-const card = (page: Page) => page.getByRole('button', { name: /à plusieurs/i });
+const card = (page: Page) => page.getByRole('main').getByRole('button', { name: /^(Joue à plusieurs|Crée une partie)$/ });
 const choices = (page: Page) => page.getByRole('dialog', { name: /à plusieurs/i });
 const newGame = (page: Page) => page.getByRole('button', { name: /Crée une partie/ });
 
@@ -45,7 +45,7 @@ async function backFindsHomeOnce(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/aide$/);
 }
 
-for (const [device, use] of Object.entries({ phone: PHONE, computer: { viewport: { width: 1280, height: 900 } } })) {
+for (const [device, use] of Object.entries({ phone: PHONE, 'narrow window': { viewport: { width: 1023, height: 900 } } })) {
   test.describe(`playing together, on a ${device}`, () => {
     test.use(use);
 
@@ -165,3 +165,93 @@ for (const [device, use] of Object.entries({ phone: PHONE, computer: { viewport:
     }
   });
 }
+
+test.describe('creating from the card, on a computer', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test('one game is created, without moving the card while it waits', async ({ page }) => {
+    const created = await startAtHome(page, [...signedIn(), create({ lateMs: 700 })]);
+    await expect(card(page)).toHaveAccessibleName('Crée une partie');
+    await card(page).scrollIntoViewIfNeeded();
+    const place = await card(page).boundingBox();
+    await card(page).dblclick();
+    const busy = page.getByRole('button', { name: 'Création…' });
+    await expect(busy).toHaveAttribute('aria-busy', 'true');
+    await expect(busy).toBeFocused();
+    expect(await busy.boundingBox()).toEqual(place);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.waitForURL(/\/lobby\//);
+    expect(created()).toBe(1);
+    await backFindsHomeOnce(page);
+  });
+
+  test('Enter held on the card creates one game', async ({ page }) => {
+    const created = await startAtHome(page, [...signedIn(), create({ lateMs: 700 })]);
+    await card(page).focus();
+    for (let i = 0; i < 15; i += 1) { await page.keyboard.down('Enter'); await page.waitForTimeout(30); }
+    await page.keyboard.up('Enter');
+    await page.waitForURL(/\/lobby\//);
+    expect(created()).toBe(1);
+  });
+
+  test('a failure is said, and the next press tries again', async ({ page }) => {
+    const created = await startAtHome(page, [...signedIn(), create({ status: 503 })]);
+    await card(page).press('Enter');
+    await expect(page.getByRole('alert')).toContainText('Impossible de créer la partie. Réessaie.');
+    await expect(card(page)).toBeFocused();
+    await answerNow(page, [create({ body: { ...OWNED, state: 'WAITING' } })]);
+    await card(page).press('Enter');
+    await page.waitForURL(/\/lobby\//);
+    expect(created()).toBe(2);
+  });
+
+  for (const [what, answer, name] of [
+    ['a game already under way is shown', create({ body: OWNED }), 'Tu as déjà une partie en cours'],
+    ['a session that has ended leads to sign in', create({ status: 401, body: { type: 'about:blank', title: 'unauthenticated', status: 401 } }), 'Connecte-toi pour créer une partie'],
+  ] as const) {
+    test(`${what}, and Escape gives the focus back to the card`, async ({ page }) => {
+      await startAtHome(page, [...signedIn(), answer]);
+      await card(page).press('Enter');
+      const sheet = page.getByRole('dialog', { name });
+      await expect(sheet).toBeVisible();
+      await expect.poll(() => sheet.evaluate((it) => it.contains(document.activeElement))).toBe(true);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(card(page)).toBeFocused();
+    });
+  }
+
+  for (const [what, status, inSheet] of [['not given up', 503, true], ['given up, but no new one created', 200, false]] as const) {
+    test(`a failure is said where it can be read when the old game is ${what}`, async ({ page }) => {
+      await startAtHome(page, [...signedIn(), create({ body: OWNED, then: [create({ status: 503 })] }), { method: 'delete', path: '/v1/lobbies/:id/ownership', status, body: OWNED }]);
+      await card(page).press('Enter');
+      const sheet = page.getByRole('dialog', { name: 'Tu as déjà une partie en cours' });
+      const another = sheet.getByRole('button', { name: /en créer une autre/ });
+      await another.click();
+      const said = 'Impossible de créer la partie. Réessaie.';
+      if (inSheet) {
+        await expect(sheet.getByRole('alert')).toHaveText(said);
+        await expect(another).toBeFocused();
+      } else {
+        await expect(page.getByRole('alert')).toContainText(said);
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await expect(card(page)).toBeFocused();
+      }
+    });
+  }
+
+  for (const width of [1023, 1024]) {
+    test(`the card says what it does once the window is ${width} px wide`, async ({ page }) => {
+      const created = await startAtHome(page, [...signedIn(), create({ lateMs: 700 })]);
+      await page.setViewportSize({ width: width === 1024 ? 1023 : 1024, height: 900 });
+      await page.setViewportSize({ width, height: 900 });
+      const wide = width === 1024;
+      await expect(card(page)).toHaveAccessibleName(wide ? 'Crée une partie' : 'Joue à plusieurs');
+      await expect(page.getByRole('main').getByRole('link', { name: 'Rejoins un ami' })).toHaveCount(wide ? 1 : 0);
+      await card(page).click();
+      if (wide) await page.waitForURL(/\/lobby\//);
+      else await expect(choices(page)).toBeVisible();
+      expect(created()).toBe(wide ? 1 : 0);
+    });
+  }
+});

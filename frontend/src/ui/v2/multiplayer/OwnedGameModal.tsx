@@ -7,7 +7,7 @@ import { gameDay } from '@/ui/grids/gamesModel';
 import { focusable, sinks } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
 import { useCanSubscribe } from '@/ui/components/billing';
-import { button, primary } from '@/ui/page/pageStyles';
+import { button, errorText, primary } from '@/ui/page/pageStyles';
 import { PlayerFace } from '@/ui/page/PlayerFace';
 import { Sheet } from '@/ui/page/Sheet';
 
@@ -16,6 +16,8 @@ const offer = css({ display: 'flex', alignItems: 'center', gap: '14px', padding:
 const offerWords = css({ flex: 1, minWidth: 0, fontSize: '14px', fontWeight: 'bold', lineHeight: '19px', '& > strong': { display: 'block', fontSize: '16px', fontWeight: 'black', lineHeight: '22px' } });
 const other = css({ textWrap: 'balance', minHeight: '44px', padding: '4px 10px', border: 0, borderRadius: '12px', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'black', lineHeight: '22px', cursor: 'pointer', _disabled: { opacity: 0.55, cursor: 'not-allowed' }, '& > small': { display: 'block', fontSize: '14px', fontWeight: 'bold', color: 'ws.textMuted' } });
 
+const failure = css({ margin: 0, textAlign: 'center' });
+
 /** A new game asked for while one's own is still going on: informs, never blocks (ADR-0098 §6). */
 export function OwnedGameModal({
   lobby,
@@ -23,6 +25,7 @@ export function OwnedGameModal({
   onStartNew,
   onClose,
   startingNew = false,
+  failed = false,
   finalFocusEl,
 }: {
   // Non-null opens the modal; `null` keeps it closed.
@@ -31,6 +34,7 @@ export function OwnedGameModal({
   readonly onStartNew: () => void;
   readonly onClose: () => void;
   readonly startingNew?: boolean;
+  readonly failed?: boolean;
   /** Where the focus goes back to, when what opened the sheet is gone. */
   readonly finalFocusEl?: () => HTMLElement | null;
 }) {
@@ -58,10 +62,11 @@ export function OwnedGameModal({
           <CaretRight size={17} weight="bold" aria-hidden="true" />
         </Link>
       ) : null}
-      <button type="button" className={cx(other, focusable)} onClick={onStartNew} disabled={startingNew} aria-busy={startingNew || undefined}>
+      <button type="button" className={cx(other, focusable)} onClick={() => { if (!startingNew) onStartNew(); }} aria-disabled={startingNew || undefined} aria-busy={startingNew || undefined}>
         {startingNew ? t('v2.multiplayer.creating') : t('v2.multiplayer.owned.startNew')}
         {friends.length > 0 ? <> <small>{t('v2.multiplayer.owned.theyGoOn', { count: friends.length, names })}</small></> : null}
       </button>
+      {failed ? <p className={cx(errorText, failure)} role="alert">{t('grids.games.createFailed')}</p> : null}
     </Sheet>
   );
 }

@@ -31,6 +31,17 @@ for (const [path, name] of [['/grilles/multijoueur', 'Nouvelle partie'], ['/', /
   });
 }
 
+for (const [width, name] of [[390, 'Joue à plusieurs'], [1280, 'Crée une partie']] as const) {
+  test(`the card to play together already says « ${name} » before the app, ${width} px wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await openBeforeApp(page, '/', GUEST);
+    const card = page.locator('main a[href="/a-plusieurs"]');
+    await expect(card).toHaveAccessibleName(name);
+    await card.click();
+    await page.waitForURL('/a-plusieurs', { waitUntil: 'commit' });
+  });
+}
+
 test('« Nouvelle partie » pressed twice before the app creates one game', async ({ page }) => {
   let created = 0;
   page.on('request', (request) => { if (request.method() === 'POST' && new URL(request.url()).pathname === '/v1/lobbies') created += 1; });
