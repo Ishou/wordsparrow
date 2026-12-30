@@ -20,16 +20,14 @@ async function openBeforeApp(page: Page, path: string, answers: ReadonlyArray<An
 const appStarted = (page: Page) =>
   page.waitForFunction(() => Object.keys(document.getElementById('root')!).some((key) => key.startsWith('__reactContainer')));
 
-for (const [path, name] of [['/grilles/multijoueur', 'Nouvelle partie'], ['/', /Garde tes grilles/]] as const) {
-  test(`« ${String(name)} » pressed before the app on ${path} opens what it offers a guest`, async ({ page }) => {
-    const start = await openBeforeApp(page, path, GUEST);
-    const control = page.getByRole('button', { name });
-    await control.click();
-    await expect(control).toHaveAttribute('aria-busy', 'true');
-    start();
-    await expect(page.getByRole('dialog')).toBeVisible();
-  });
-}
+test('« Garde tes grilles » pressed before the app opens what it offers a guest', async ({ page }) => {
+  const start = await openBeforeApp(page, '/', GUEST);
+  const control = page.getByRole('button', { name: /Garde tes grilles/ });
+  await control.click();
+  await expect(control).toHaveAttribute('aria-busy', 'true');
+  start();
+  await expect(page.getByRole('dialog')).toBeVisible();
+});
 
 for (const [width, name] of [[390, 'Joue à plusieurs'], [1280, 'Crée une partie']] as const) {
   test(`the card to play together already says « ${name} » before the app, ${width} px wide`, async ({ page }) => {
@@ -41,16 +39,6 @@ for (const [width, name] of [[390, 'Joue à plusieurs'], [1280, 'Crée une parti
     await page.waitForURL('/a-plusieurs', { waitUntil: 'commit' });
   });
 }
-
-test('« Nouvelle partie » pressed twice before the app creates one game', async ({ page }) => {
-  let created = 0;
-  page.on('request', (request) => { if (request.method() === 'POST' && new URL(request.url()).pathname === '/v1/lobbies') created += 1; });
-  const start = await openBeforeApp(page, '/grilles/multijoueur', signedIn());
-  await page.getByRole('button', { name: 'Nouvelle partie' }).dblclick();
-  start();
-  await page.waitForURL(/\/lobby\//);
-  expect(created).toBe(1);
-});
 
 test('« Joue à l’infini » pressed before the app takes a subscriber to the options, past the offer', async ({ page }) => {
   await page.addInitScript(() => {
@@ -74,12 +62,12 @@ test('the offer to create an account, pressed before the app, opens nothing for 
 });
 
 test('a link pressed before the app opens its page', async ({ page }) => {
-  await openBeforeApp(page, '/grilles/multijoueur', GUEST);
-  await page.getByRole('link', { name: 'Rejoindre' }).click();
-  await page.waitForURL('/join', { waitUntil: 'commit' });
+  await openBeforeApp(page, '/grilles/en-cours', GUEST);
+  await page.getByRole('link', { name: 'Retour' }).click();
+  await page.waitForURL('/', { waitUntil: 'commit' });
 });
 
-for (const path of ['/', '/grilles', '/grilles/multijoueur', '/reglages', '/abonnement']) {
+for (const path of ['/', '/grilles', '/grilles/en-cours', '/reglages', '/abonnement']) {
   test(`the skip link used before the app on ${path} still leads to the content once it has started`, async ({ page, isMobile }) => {
     test.skip(isMobile, 'a phone has no Tab key');
     const start = await openBeforeApp(page, path, GUEST);

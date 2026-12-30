@@ -14,8 +14,8 @@ import {
 // shell, or an explicit exemption below. dist/index.html is the prerendered
 // HOMEPAGE, so any route that falls back to it flashes the home screen.
 
-// redirects.tsx: a hard load is redirected by public/_redirects before the app starts.
-const CLIENT_REDIRECT_PATHS = new Set(['/accueil', '/grille', '/menu', '/privacy']);
+// A hard load is redirected by public/_redirects before the app starts.
+const CLIENT_REDIRECT_PATHS = new Set(['/accueil', '/grille', '/grilles/a-finir', '/grilles/multijoueur', '/menu', '/privacy']);
 // Registered only under import.meta.env.DEV (router.ts) — never served in prod.
 const DEV_ONLY_PATHS = new Set(['/design-system', '/lockup']);
 

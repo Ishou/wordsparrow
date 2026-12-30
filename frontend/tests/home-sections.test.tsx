@@ -93,7 +93,7 @@ describe('PlayerSections', () => {
 
   it('lists the four latest grids to finish and leads to the others', async () => {
     expect(await list({ started })).toEqual({ heading: 'À finir', dates: ['26', '25', '24', '23'] });
-    expect(screen.getByRole('link', { name: 'Voir les 5' })).toHaveAttribute('href', '/grilles/a-finir');
+    expect(screen.getByRole('link', { name: 'Voir les 5' })).toHaveAttribute('href', '/grilles/en-cours');
   });
 
   it('counts the grid of the day among those of the full list once started', async () => {
@@ -116,7 +116,7 @@ describe('PlayerSections', () => {
 
   it('completes a few started grids with missed days', async () => {
     expect(await list({ started: started.slice(0, 2), catchUp: catchUp.slice(2) })).toEqual({ heading: 'À jouer', dates: ['26', '25', '24', '23'] });
-    expect(screen.getByRole('link', { name: 'Voir les 2' })).toHaveAttribute('href', '/grilles/a-finir');
+    expect(screen.getByRole('link', { name: 'Voir les 2' })).toHaveAttribute('href', '/grilles/en-cours');
   });
 
   it('offers a guest an account right after three of their grids', async () => {

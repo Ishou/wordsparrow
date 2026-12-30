@@ -170,7 +170,7 @@ async function gotoMonthOf(date: string) {
   expect(screen.getByRole('heading', { name: target })).toBeTruthy();
 }
 
-const TODAY_ROW = `${fullDay(TODAY, TODAY)}, grille du jour, 57 %`;
+const TODAY_ROW = `${fullDay(TODAY, TODAY)} 57 %`;
 const GAME = /^Partie à 3.*%/;
 
 // The menu only accepts an item the pointer has reached.
@@ -218,7 +218,7 @@ describe('/grilles — calendar', () => {
     await findTodayCell();
     await gotoMonthOf(old);
     await waitFor(() => expect(fetchDaily).toHaveBeenCalledWith(old), { timeout: 3000 });
-    await act(() => router.navigate({ to: '/grilles/a-finir' } as never));
+    await act(() => router.navigate({ to: '/grilles/en-cours' } as never));
     fireEvent.click(await screen.findByRole('link', { name: 'Retour' }));
     expect(await screen.findByRole('heading', { level: 2, name: monthName(monthOf(old), TODAY) })).toBeTruthy();
   });
@@ -277,8 +277,8 @@ describe('/grilles — loading cost', () => {
     const service = fakeProgressSync();
     const { router } = renderGrilles({ repo, service, capabilities: [] });
     await findTodayCell();
-    await act(() => router.navigate({ to: '/grilles/a-finir' } as never));
-    expect(await screen.findByRole('heading', { level: 1, name: 'À finir' })).toBeTruthy();
+    await act(() => router.navigate({ to: '/grilles/en-cours' } as never));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Reprends' })).toBeTruthy();
     fireEvent.click(screen.getByRole('link', { name: 'Retour' }));
     await findTodayCell();
     expect(router.state.location.pathname).toBe('/grilles');
@@ -294,11 +294,11 @@ describe('/grilles — loading cost', () => {
     await gotoMonthOf(daysAgo(40));
   });
 
-  it('keeps the skeleton on À finir until the whole archive has been searched', async () => {
+  it('keeps the skeleton on « Reprends » until the whole archive has been searched', async () => {
     const older = deferred<DailySummariesPage>();
     renderGrilles({
       repo: repoOf({ items: [summary(daysAgo(2), 'fresh')], hasMore: true }, older.promise),
-      initialEntry: '/grilles/a-finir',
+      initialEntry: '/grilles/en-cours',
     });
     expect(await screen.findByText('Chargement des grilles')).toBeTruthy();
     expect(screen.queryByText('Aucune grille en cours')).toBeNull();
@@ -321,7 +321,7 @@ describe('/grilles — loading cost', () => {
     const { router } = renderGrilles({ lobbyClient: { listMyLobbies } as unknown as LobbyClient });
     await findTodayCell();
     expect(listMyLobbies).not.toHaveBeenCalled();
-    await act(() => router.navigate({ to: '/grilles/multijoueur' } as never));
+    await act(() => router.navigate({ to: '/grilles/en-cours' } as never));
     expect(await screen.findByRole('link', { name: GAME })).toBeTruthy();
   });
 });
@@ -357,7 +357,7 @@ describe('/grilles — long-lived screen', () => {
   });
 });
 
-describe('/grilles — à finir', () => {
+describe('/grilles — en cours', () => {
   it('leaves the lists to the home', async () => {
     renderGrilles();
     await findTodayCell();
@@ -366,16 +366,16 @@ describe('/grilles — à finir', () => {
     expect(screen.queryByText('Tes parties')).toBeNull();
   });
 
-  it('legacy ?onglet=a-finir deep links redirect to the page', async () => {
-    const { router } = renderGrilles({ initialEntry: '/grilles?onglet=a-finir' });
+  it.each(['/grilles?onglet=a-finir', '/grilles?onglet=plusieurs', '/grilles/a-finir', '/grilles/multijoueur'])('leads from the old address %s to the page', async (initialEntry) => {
+    const { router } = renderGrilles({ initialEntry });
     expect(await screen.findByRole('link', { name: TODAY_ROW })).toBeTruthy();
-    expect(router.state.location.pathname).toBe('/grilles/a-finir');
+    expect(router.state.location.pathname).toBe('/grilles/en-cours');
     expect(router.state.location.search).toEqual({});
   });
 
   it('says so when the full list is empty', async () => {
     const repo = repoOf({ items: [summary(daysAgo(2), 'fresh')], hasMore: false });
-    renderGrilles({ repo, initialEntry: '/grilles/a-finir' });
+    renderGrilles({ repo, initialEntry: '/grilles/en-cours' });
     expect(await screen.findByText('Aucune grille en cours')).toBeTruthy();
   });
 
@@ -385,9 +385,9 @@ describe('/grilles — à finir', () => {
   });
 
   it('shows no multiplayer game when the adapters are absent', async () => {
-    renderGrilles({ withMultiplayer: false, initialEntry: '/grilles/multijoueur' });
-    await findTodayCell();
-    expect(screen.queryByText('Tes parties')).toBeNull();
+    renderGrilles({ withMultiplayer: false, initialEntry: '/grilles/en-cours' });
+    expect(await screen.findByRole('link', { name: TODAY_ROW })).toBeTruthy();
+    expect(screen.queryByText('Chargement des parties')).toBeNull();
   });
 });
 
@@ -407,25 +407,23 @@ describe('/grilles — the games among the grids', () => {
     const listMyLobbies = vi.fn().mockRejectedValue(new Error('down'));
     renderGrilles({ lobbyClient: { listMyLobbies } as unknown as LobbyClient, initialEntry: '/grilles/en-cours' });
     expect(await screen.findByText('Impossible de charger tes parties.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: `${fullDay(TODAY, TODAY)} 57 %` })).toBeTruthy();
+    expect(screen.getByRole('link', { name: TODAY_ROW })).toBeTruthy();
     screen.getByRole('button', { name: 'Réessayer' }).focus();
     listMyLobbies.mockResolvedValue([LOBBY]);
     fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
     expect(await screen.findByRole('link', { name: GAME })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   });
-});
 
-describe('/grilles — à plusieurs', () => {
   it('lists the games on their page', async () => {
     const lobbyClient = { listMyLobbies: () => Promise.resolve([LOBBY]) } as unknown as LobbyClient;
-    renderGrilles({ lobbyClient, initialEntry: '/grilles/multijoueur' });
+    renderGrilles({ lobbyClient, initialEntry: '/grilles/en-cours' });
     expect(await screen.findByRole('link', { name: GAME })).toBeTruthy();
   });
 
   it('tells the home that a guest has shared games', async () => {
     const lobbyClient = { listMyLobbies: () => Promise.resolve([LOBBY]) } as unknown as LobbyClient;
-    renderGrilles({ lobbyClient, initialEntry: '/grilles/multijoueur' });
+    renderGrilles({ lobbyClient, initialEntry: '/grilles/en-cours' });
     await screen.findByRole('link', { name: GAME });
     expect(localStorageHome.load()?.playedTogether).toBe(true);
     clearKeptHome();
@@ -435,45 +433,10 @@ describe('/grilles — à plusieurs', () => {
     const listMyLobbies = vi.fn().mockResolvedValue([]);
     const listMyLobbiesForUser = vi.fn().mockResolvedValue([LOBBY]);
     const lobbyClient = { listMyLobbies, listMyLobbiesForUser } as unknown as LobbyClient;
-    renderGrilles({ lobbyClient, capabilities: [], initialEntry: '/grilles/multijoueur' });
+    renderGrilles({ lobbyClient, capabilities: [], initialEntry: '/grilles/en-cours' });
     expect(await screen.findByRole('link', { name: GAME })).toBeTruthy();
     expect(listMyLobbiesForUser).toHaveBeenCalled();
     expect(listMyLobbies).not.toHaveBeenCalled();
-  });
-
-  it('creates a lobby and navigates to it', async () => {
-    const createLobby = vi.fn().mockResolvedValue({ id: 'AAAA1111BBBB2222CCCC3333' });
-    const lobbyClient = {
-      listMyLobbiesForUser: () => Promise.resolve([]),
-      createLobby,
-    } as unknown as LobbyClient;
-    const { router } = renderGrilles({ lobbyClient, capabilities: [], initialEntry: '/grilles/multijoueur' });
-    const create = await screen.findByRole('button', { name: 'Nouvelle partie' });
-    expect(create).not.toHaveAccessibleDescription();
-    fireEvent.click(create);
-    await waitFor(() => expect(router.state.location.pathname).toBe('/lobby/AAAA1111BBBB2222CCCC3333'));
-    expect(createLobby).toHaveBeenCalledWith({ ownerSessionId: 'session-1', ownerPseudonym: 'Renard 423' });
-  });
-
-  it('asks a guest to sign in before creating a game (ADR-0083)', async () => {
-    const createLobby = vi.fn();
-    renderGrilles({ lobbyClient: { listMyLobbies: () => Promise.resolve([]), createLobby } as unknown as LobbyClient, initialEntry: '/grilles/multijoueur' });
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Nouvelle partie' })).toHaveAccessibleDescription('Compte gratuit'));
-    fireEvent.click(screen.getByRole('button', { name: 'Nouvelle partie' }));
-    expect(await screen.findByText('Connecte-toi pour créer une partie')).toBeTruthy();
-    expect(createLobby).not.toHaveBeenCalled();
-  });
-
-  it('does not tell a player of this device that they need an account while nobody says who is there', async () => {
-    const listMyLobbies = vi.fn().mockResolvedValue([]);
-    renderGrilles({ lobbyClient: { listMyLobbies } as unknown as LobbyClient, unanswered: 'Lapin 472', initialEntry: '/grilles/multijoueur' });
-    await waitFor(() => expect(listMyLobbies).toHaveBeenCalled());
-    expect(await screen.findByRole('button', { name: 'Nouvelle partie' })).not.toHaveAccessibleDescription();
-  });
-
-  it('leads to the join page', async () => {
-    renderGrilles({ initialEntry: '/grilles/multijoueur' });
-    expect(await screen.findByRole('link', { name: 'Rejoindre' })).toHaveAttribute('href', '/join');
   });
 
   it('an authed player claiming an ownerless row claims ownership and navigates on success (ADR-0098 §6)', async () => {
@@ -483,7 +446,7 @@ describe('/grilles — à plusieurs', () => {
       listMyLobbiesForUser: () => Promise.resolve([{ ...LOBBY, ownerless: true }]),
       claimOwnership,
     } as unknown as LobbyClient;
-    const { router } = renderGrilles({ lobbyClient, capabilities: [], initialEntry: '/grilles/multijoueur' });
+    const { router } = renderGrilles({ lobbyClient, capabilities: [], initialEntry: '/grilles/en-cours' });
     fireEvent.click(await screen.findByRole('button', { name: GAME }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/lobby/${LOBBY.id}`));
     expect(claimOwnership).toHaveBeenCalledWith(LOBBY.id);
@@ -496,7 +459,7 @@ describe('/grilles — à plusieurs', () => {
       listMyLobbiesForUser: () => Promise.resolve([{ ...LOBBY, ownerless: true }]),
       claimOwnership,
     } as unknown as LobbyClient;
-    renderGrilles({ lobbyClient, capabilities: [], initialEntry: '/grilles/multijoueur' });
+    renderGrilles({ lobbyClient, capabilities: [], initialEntry: '/grilles/en-cours' });
     fireEvent.click(await screen.findByRole('button', { name: GAME }));
     expect(await screen.findByText('Impossible de reprendre la partie.')).toBeTruthy();
   });
@@ -508,7 +471,7 @@ describe('/grilles — à plusieurs', () => {
       .mockResolvedValueOnce([LOBBY]) // initial load
       .mockResolvedValue([]); // after leaving, the row is gone
     const lobbyClient = { listMyLobbies, leaveLobby } as unknown as LobbyClient;
-    renderGrilles({ lobbyClient, initialEntry: '/grilles/multijoueur' });
+    renderGrilles({ lobbyClient, initialEntry: '/grilles/en-cours' });
     await chooseLeave();
     fireEvent.click(await screen.findByRole('button', { name: 'Quitter' }));
     await waitFor(() => expect(leaveLobby).toHaveBeenCalledWith(LOBBY.id, listMyLobbies.mock.calls[0]![0]));
@@ -521,7 +484,7 @@ describe('/grilles — à plusieurs', () => {
 
   it('leaves by the account of a signed-in player, not by the session', async () => {
     const leaveLobby = vi.fn().mockResolvedValue(undefined);
-    renderGrilles({ lobbyClient: { listMyLobbiesForUser: () => Promise.resolve([LOBBY]), leaveLobby } as unknown as LobbyClient, capabilities: [], initialEntry: '/grilles/multijoueur' });
+    renderGrilles({ lobbyClient: { listMyLobbiesForUser: () => Promise.resolve([LOBBY]), leaveLobby } as unknown as LobbyClient, capabilities: [], initialEntry: '/grilles/en-cours' });
     await chooseLeave();
     fireEvent.click(await screen.findByRole('button', { name: 'Quitter' }));
     await waitFor(() => expect(leaveLobby).toHaveBeenCalledExactlyOnceWith(LOBBY.id, undefined));
@@ -536,7 +499,7 @@ describe('/grilles — à plusieurs', () => {
       listMyLobbiesForUser: vi.fn().mockImplementation(again).mockResolvedValueOnce([LOBBY]),
       leaveLobby,
     } as unknown as LobbyClient;
-    renderGrilles({ lobbyClient, capabilities: [], initialEntry: '/grilles/multijoueur' });
+    renderGrilles({ lobbyClient, capabilities: [], initialEntry: '/grilles/en-cours' });
     await chooseLeave();
     fireEvent.click(await screen.findByRole('button', { name: 'Quitter' }));
     expect(await screen.findByText('Impossible de quitter la partie. Réessaie.')).toBeTruthy();
@@ -547,7 +510,7 @@ describe('/grilles — à plusieurs', () => {
   it('says within 3 s that leaving failed when the list does not answer', async () => {
     const listMyLobbiesForUser = vi.fn().mockResolvedValueOnce([LOBBY]).mockReturnValue(new Promise(() => {}));
     const leaveLobby = vi.fn().mockRejectedValue(new Error('cut'));
-    renderGrilles({ lobbyClient: { listMyLobbiesForUser, leaveLobby } as unknown as LobbyClient, capabilities: [], initialEntry: '/grilles/multijoueur' });
+    renderGrilles({ lobbyClient: { listMyLobbiesForUser, leaveLobby } as unknown as LobbyClient, capabilities: [], initialEntry: '/grilles/en-cours' });
     await chooseLeave();
     const leave = await screen.findByRole('button', { name: 'Quitter' });
     vi.useFakeTimers();
@@ -561,42 +524,10 @@ describe('/grilles — à plusieurs', () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it('stays focusable while it creates, and reads the games again once the sheet closes on a lost answer', async () => {
-    const listMyLobbiesForUser = vi.fn().mockResolvedValueOnce([LOBBY]).mockResolvedValue([]);
-    let answer: (owned: unknown) => void = () => {};
-    const createLobby = vi.fn(() => new Promise((resolve) => { answer = resolve; }));
-    const relinquishOwnership = vi.fn().mockRejectedValue(new Error('too long'));
-    renderGrilles({ lobbyClient: { listMyLobbiesForUser, createLobby, relinquishOwnership } as unknown as LobbyClient, capabilities: [], initialEntry: '/grilles/multijoueur' });
-    await screen.findByRole('link', { name: GAME });
-    const add = screen.getByRole('button', { name: /Nouvelle partie/ });
-    fireEvent.click(add);
-    expect(add).toBeEnabled();
-    expect(add).toHaveAttribute('aria-disabled', 'true');
-    fireEvent.click(add);
-    expect(createLobby).toHaveBeenCalledOnce();
-    await act(async () => answer({ ...LOBBY, ownerSessionId: 's-1', players: [], game: null }));
-    fireEvent.click(await screen.findByRole('button', { name: /en créer une autre/ }));
-    await screen.findByRole('alert');
-    expect(listMyLobbiesForUser).toHaveBeenCalledOnce();
-    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByRole('link', { name: GAME, hidden: true })).toBeNull());
-  });
-
-  it('lists a game created all the same, its answer lost', async () => {
-    const listMyLobbiesForUser = vi.fn().mockResolvedValueOnce([]).mockResolvedValue([LOBBY]);
-    const createLobby = vi.fn().mockRejectedValue(new Error('too long'));
-    renderGrilles({ lobbyClient: { listMyLobbiesForUser, createLobby } as unknown as LobbyClient, capabilities: [], initialEntry: '/grilles/multijoueur' });
-    const add = await screen.findByRole('button', { name: /Nouvelle partie/ });
-    await waitFor(() => expect(listMyLobbiesForUser).toHaveBeenCalledOnce());
-    fireEvent.click(add);
-    expect(await screen.findByText('Impossible de créer la partie. Réessaie.')).toBeTruthy();
-    expect(await screen.findByRole('link', { name: GAME })).toBeTruthy();
-  });
-
   it('no longer lists a game that was left although the answer was lost', async () => {
     const listMyLobbiesForUser = vi.fn().mockResolvedValueOnce([LOBBY]).mockResolvedValue([]);
     const leaveLobby = vi.fn().mockRejectedValue(new Error('cut'));
-    renderGrilles({ lobbyClient: { listMyLobbiesForUser, leaveLobby } as unknown as LobbyClient, capabilities: [], initialEntry: '/grilles/multijoueur' });
+    renderGrilles({ lobbyClient: { listMyLobbiesForUser, leaveLobby } as unknown as LobbyClient, capabilities: [], initialEntry: '/grilles/en-cours' });
     await chooseLeave();
     fireEvent.click(await screen.findByRole('button', { name: 'Quitter' }));
     await waitFor(() => expect(leaveLobby).toHaveBeenCalled());
@@ -613,7 +544,7 @@ describe('/grilles — à plusieurs', () => {
       claimOwnership,
     } as unknown as LobbyClient;
     // capabilities:null ⇒ whoami resolves null ⇒ AuthProvider settles 'anon'.
-    renderGrilles({ lobbyClient, capabilities: null, initialEntry: '/grilles/multijoueur' });
+    renderGrilles({ lobbyClient, capabilities: null, initialEntry: '/grilles/en-cours' });
     fireEvent.click(await screen.findByRole('button', { name: GAME }));
     expect(await screen.findByText('Connecte-toi pour reprendre la partie')).toBeTruthy();
     expect(claimOwnership).not.toHaveBeenCalled();
@@ -631,7 +562,7 @@ describe('/grilles — a11y', () => {
 describe('/grilles — cross-device progress sync', () => {
   it('re-derives the "à finir" list when a merge notifies', async () => {
     const service = fakeProgressSync();
-    renderGrilles({ capabilities: [], service, initialEntry: '/grilles/a-finir' });
+    renderGrilles({ capabilities: [], service, initialEntry: '/grilles/en-cours' });
     await screen.findByRole('link', { name: TODAY_ROW });
 
     try {
@@ -653,11 +584,11 @@ describe('/grilles — custom grids to finish (ADR-0128)', () => {
   const custom = (id: string, totalLetterCells: number): CustomPuzzleSummary => ({
     id, width: 9, height: 7, confirmWords: true, totalLetterCells, createdAt: '2026-06-01T08:00:00Z',
   });
-  const NAME = /^9 × 7, sur mesure du 1er juin/;
+  const NAME = /^Sur mesure, 9 × 7/;
 
   it('lists the unfinished ones, even once the subscription has ended', async () => {
     const list = async () => [custom('fresh', 30), custom('today', 40), custom('done', 10)];
-    const { router } = renderGrilles({ capabilities: [], customPuzzles: { list }, initialEntry: '/grilles/a-finir' });
+    const { router } = renderGrilles({ capabilities: [], customPuzzles: { list }, initialEntry: '/grilles/en-cours' });
     const rows = await screen.findAllByRole('link', { name: NAME });
     // `done` has its 10 cells locked; a grid nothing was typed in yet still counts as started.
     expect(rows).toHaveLength(2);
@@ -671,7 +602,7 @@ describe('/grilles — custom grids to finish (ADR-0128)', () => {
     const service = fakeProgressSync();
     service.hasCaughtUp.mockReturnValue(false);
     const list = vi.fn(() => answer.promise);
-    renderGrilles({ capabilities: [], customPuzzles: { list }, service, initialEntry: '/grilles/a-finir' });
+    renderGrilles({ capabilities: [], customPuzzles: { list }, service, initialEntry: '/grilles/en-cours' });
     await waitFor(() => expect(list).toHaveBeenCalled());
     await act(async () => {});
     expect(screen.queryByRole('link', { name: TODAY_ROW })).toBeNull();
@@ -688,7 +619,7 @@ describe('/grilles — custom grids to finish (ADR-0128)', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       const list = vi.fn(() => new Promise<never>(() => {}));
-      renderGrilles({ capabilities: [], customPuzzles: { list }, initialEntry: '/grilles/a-finir' });
+      renderGrilles({ capabilities: [], customPuzzles: { list }, initialEntry: '/grilles/en-cours' });
       await waitFor(() => expect(list).toHaveBeenCalled());
       act(() => void vi.advanceTimersByTime(8_000));
       expect(await screen.findByRole('link', { name: TODAY_ROW })).toBeInTheDocument();
@@ -698,14 +629,14 @@ describe('/grilles — custom grids to finish (ADR-0128)', () => {
   });
 
   it('still shows the dailies when the custom list is out of reach', async () => {
-    renderGrilles({ capabilities: [], customPuzzles: { list: () => Promise.reject(new Error('offline')) }, initialEntry: '/grilles/a-finir' });
+    renderGrilles({ capabilities: [], customPuzzles: { list: () => Promise.reject(new Error('offline')) }, initialEntry: '/grilles/en-cours' });
     expect(await screen.findByRole('link', { name: TODAY_ROW })).toBeTruthy();
     expect(screen.queryByRole('link', { name: NAME })).toBeNull();
   });
 
   it('asks nothing for a signed-out player', async () => {
     const list = vi.fn();
-    renderGrilles({ customPuzzles: { list }, initialEntry: '/grilles/a-finir' });
+    renderGrilles({ customPuzzles: { list }, initialEntry: '/grilles/en-cours' });
     await screen.findByRole('link', { name: TODAY_ROW });
     expect(list).not.toHaveBeenCalled();
   });

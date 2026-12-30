@@ -85,7 +85,7 @@ describe('deriveStarted', () => {
     expect(deriveStarted(infos.values(), customs, TODAY, never)).toEqual([
       { at: Date.parse(TODAY), kind: 'daily', date: TODAY, today: true, title: 'Samedi 26', pct: 30 },
       { at: Date.parse('2026-09-24'), kind: 'daily', date: '2026-09-24', title: 'Jeudi 24', pct: 50 },
-      { at: Date.parse('2026-09-22T10:00:00Z'), kind: 'custom', puzzleId: 'c1', createdOn: '2026-09-22', title: '11 × 13', pct: 25 },
+      { at: Date.parse('2026-09-22T10:00:00Z'), kind: 'custom', puzzleId: 'c1', title: '11 × 13', pct: 25 },
       { at: Date.parse('2026-09-20'), kind: 'daily', date: '2026-09-20', title: 'Dimanche 20', pct: 20 },
     ]);
   });

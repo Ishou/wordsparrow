@@ -88,7 +88,7 @@ export function PlayerSections({ model, games, onSignIn }: PlayerSectionsProps) 
         <section className={list} style={{ '--columns': columns } as CSSProperties} aria-busy={waiting || undefined}>
           <div className={sectionHead}>
             <h2 className={sectionTitle}>{waiting ? t('home.list.started') : title}</h2>
-            {more > 1 ? <SeeAllLink to="/grilles/a-finir" count={total} state={model.count} className={cx(more <= places && phoneOnly)} /> : null}
+            {more > 1 ? <SeeAllLink to="/grilles/en-cours" count={total} state={model.count} className={cx(more <= places && phoneOnly)} /> : null}
           </div>
           {waiting ? (
             <div className={cx(placeholder, breathes)} />

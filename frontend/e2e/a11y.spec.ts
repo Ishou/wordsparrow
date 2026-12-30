@@ -7,7 +7,7 @@ import { startMultiplayerGame } from './lib/multiHelpers';
 import { boxOf, letters, openGrid, PHONE, settled, still, tapCell, wordStart, zoomOut } from './lib/play';
 
 const ROUTES = [
-  '/', '/grilles', '/grilles/en-cours', '/grilles/a-finir', '/grilles/multijoueur', '/play', '/reglages', '/compte', '/abonnement', '/connexion', '/sur-mesure', '/join',
+  '/', '/grilles', '/grilles/en-cours', '/play', '/reglages', '/compte', '/abonnement', '/connexion', '/sur-mesure', '/join',
   '/aide', '/a-propos', '/confidentialite', '/mentions-legales', '/conditions-abonnement', '/this-route-does-not-exist',
 ];
 

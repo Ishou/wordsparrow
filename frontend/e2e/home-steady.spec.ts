@@ -110,13 +110,12 @@ test('the page of all games says that they could not be loaded, and shows them o
   await answerWith(page, [...signedIn(), { path, status: 503 }]);
   // The prerendered page already shows its title and its placeholder; the wait only starts with the app.
   const asked = page.waitForRequest((request) => request.url().endsWith(path));
-  await page.goto('/grilles/multijoueur');
+  await page.goto('/grilles/en-cours');
   await asked;
-  await expect(page.getByText('Chargement des parties')).toBeVisible();
   await page.clock.fastForward(46_000);
   await expect(page.getByText('Impossible de charger tes parties.')).toBeVisible();
   await page.getByRole('button', { name: 'Réessayer' }).click();
-  await expect(page.getByRole('heading', { name: 'Tes parties' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Reprends' })).toBeFocused();
   await answerNow(page, [{ path, body: GAMES }]);
   await page.clock.fastForward(46_000);
   await expect(page.locator('main a[href^="/lobby/"]').first()).toBeVisible();
