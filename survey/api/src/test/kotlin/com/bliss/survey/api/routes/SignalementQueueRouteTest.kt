@@ -75,6 +75,10 @@ class SignalementQueueRouteTest {
         }
 
         override suspend fun anonymiseForUser(userId: UserId) {}
+
+        override suspend fun eraseHandledNotes(): Int = error("not used")
+
+        override suspend fun deleteHandledUntil(cutoff: Instant): Int = error("not used")
     }
 
     private fun report(

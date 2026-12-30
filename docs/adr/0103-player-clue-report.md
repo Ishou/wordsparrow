@@ -121,3 +121,20 @@ carries this as an expand-and-contract migration.
 - No auto-takedown and no auto-training in V1: reports are a maintainer queue,
   not an enforcement mechanism. Both are deliberately deferred to a follow-up
   ADR.
+
+## Amendment — how long a report is kept (2026-12-30)
+
+- **The note goes with the decision.** The write that dismisses or actions a report
+  erases its note. A report reopened (ADR-0116) comes back without it, and the history
+  (ADR-0115) shows none.
+- **The rest is deleted one year after the decision** (`triaged_at`), which every decision
+  records. Reopening clears that date, and the year starts again at the next decision.
+- **A pending report is never touched**, however old.
+
+`survey-worker --forget-handled-reports` applies both rules to the whole table, in the
+hourly CronJob that already retires the saturated items, in a container of its own. It
+can run any number of times and logs two counts, never a text. The period is recorded in
+`docs/privacy/retention-schedule.md`.
+
+Threat model: no new entry point. The job takes no input, and nobody gains access; what
+it removes cannot be read again by a maintainer who reopens a report.

@@ -8,6 +8,9 @@ import assertk.assertions.isFalse
 import assertk.assertions.isNotNull
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
+import com.bliss.survey.application.ports.Clock
+import com.bliss.survey.application.usecases.ForgetHandledSignalementsUseCase
+import com.bliss.survey.application.usecases.ForgottenSignalements
 import com.bliss.survey.domain.model.PlayerReport
 import com.bliss.survey.domain.model.ReportId
 import com.bliss.survey.domain.model.ReportReason
@@ -69,6 +72,7 @@ class PgSignalementRepositoryTest {
         clueText: String = "Petit felin",
         puzzleId: UUID? = UUID.randomUUID(),
         createdAt: Instant = now,
+        triagedAt: Instant? = null,
     ): PlayerReport =
         PlayerReport(
             id = id,
@@ -81,7 +85,10 @@ class PgSignalementRepositoryTest {
             reporterId = reporterId,
             status = status,
             createdAt = createdAt,
+            triagedAt = triagedAt,
         )
+
+    private suspend fun forget(at: Instant) = ForgetHandledSignalementsUseCase(reports, Clock { at }).execute()
 
     @Test
     fun `insert and findById round-trips`() =
@@ -170,6 +177,70 @@ class PgSignalementRepositoryTest {
             assertThat(back?.status).isEqualTo(ReportStatus.ACTIONED)
             assertThat(back?.triagedBy).isEqualTo(triager)
             assertThat(back?.triagedAt).isEqualTo(at)
+        }
+
+    @Test
+    fun `a decision erases the note of its report and no other, and reopening does not bring it back`() =
+        runTest {
+            val decisions = listOf(ReportStatus.ACTIONED, ReportStatus.DISMISSED)
+            val (actioned, dismissed, pending) = List(3) { report() }.onEach { reports.insert(it) }
+            listOf(actioned, dismissed).zip(decisions).forEach { (r, status) ->
+                reports.updateStatus(r.id, status, UserId(UUID.randomUUID()), now)
+            }
+
+            assertThat(reports.listHandled(10).map { it.note }).containsExactly(null, null)
+            assertThat(reports.findById(pending.id)).isEqualTo(pending)
+
+            reports.revertToPending(actioned.id)
+            assertThat(reports.findById(actioned.id)).isEqualTo(actioned.copy(note = null))
+        }
+
+    @Test
+    fun `the notes of reports already handled are erased once, and pending ones stay`() =
+        runTest {
+            val handled = listOf(ReportStatus.ACTIONED, ReportStatus.DISMISSED).map { report(status = it, triagedAt = now) }
+            val pending = report()
+            (handled + pending).forEach { reports.insert(it) }
+
+            assertThat(forget(now)).isEqualTo(ForgottenSignalements(notesErased = 2, reportsDeleted = 0))
+            assertThat(forget(now)).isEqualTo(ForgottenSignalements(notesErased = 0, reportsDeleted = 0))
+
+            handled.forEach { assertThat(reports.findById(it.id)).isEqualTo(it.copy(note = null)) }
+            assertThat(reports.findById(pending.id)).isEqualTo(pending)
+        }
+
+    @Test
+    fun `a report is deleted one year after it was handled, whenever it was sent, and never while pending`() =
+        runTest {
+            val old = now.minusSeconds(3L * 365 * 24 * 3600)
+            val handled = report(status = ReportStatus.DISMISSED, createdAt = old, triagedAt = now)
+            val pending = report(createdAt = old)
+            listOf(handled, pending).forEach { reports.insert(it) }
+            val oneYearLater = Instant.parse("2027-07-11T10:00:00Z")
+
+            assertThat(forget(oneYearLater.minusMillis(1)).reportsDeleted).isEqualTo(0)
+            assertThat(reports.findById(handled.id)).isNotNull()
+
+            assertThat(forget(oneYearLater).reportsDeleted).isEqualTo(1)
+            assertThat(forget(oneYearLater)).isEqualTo(ForgottenSignalements(notesErased = 0, reportsDeleted = 0))
+            assertThat(reports.findById(handled.id)).isNull()
+            assertThat(reports.findById(pending.id)).isEqualTo(pending)
+        }
+
+    @Test
+    fun `a report reopened then handled again is kept one year from the last decision`() =
+        runTest {
+            val r = report()
+            reports.insert(r)
+            val again = now.plusSeconds(3600)
+            reports.updateStatus(r.id, ReportStatus.DISMISSED, UserId(UUID.randomUUID()), now)
+            reports.revertToPending(r.id)
+            val yearAfterFirst = Instant.parse("2027-07-11T10:00:00Z")
+            assertThat(forget(yearAfterFirst).reportsDeleted).isEqualTo(0)
+
+            reports.updateStatus(r.id, ReportStatus.ACTIONED, UserId(UUID.randomUUID()), again)
+            assertThat(forget(yearAfterFirst).reportsDeleted).isEqualTo(0)
+            assertThat(forget(yearAfterFirst.plusSeconds(3600)).reportsDeleted).isEqualTo(1)
         }
 
     @Test

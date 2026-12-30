@@ -290,7 +290,7 @@ open class InMemorySignalementRepository : SignalementRepository {
         triagedAt: Instant,
     ) {
         reports.withIndex().firstOrNull { it.value.id == id }?.let { (idx, r) ->
-            reports[idx] = r.copy(status = status, triagedBy = triagedBy, triagedAt = triagedAt)
+            reports[idx] = r.copy(status = status, triagedBy = triagedBy, triagedAt = triagedAt, note = null)
         }
     }
 
@@ -305,6 +305,18 @@ open class InMemorySignalementRepository : SignalementRepository {
         for ((idx, r) in targets) {
             reports[idx] = r.copy(reporterId = null)
         }
+    }
+
+    override suspend fun eraseHandledNotes(): Int {
+        val noted = reports.count { it.status != ReportStatus.PENDING && it.note != null }
+        reports.replaceAll { if (it.status == ReportStatus.PENDING) it else it.copy(note = null) }
+        return noted
+    }
+
+    override suspend fun deleteHandledUntil(cutoff: Instant): Int {
+        val before = reports.size
+        reports.removeAll { it.status != ReportStatus.PENDING && it.triagedAt?.isAfter(cutoff) == false }
+        return before - reports.size
     }
 }
 

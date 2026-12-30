@@ -25,6 +25,7 @@ interface SignalementRepository {
 
     suspend fun findById(id: ReportId): PlayerReport?
 
+    /** Records the decision and erases the note, in one write (ADR-0103). */
     suspend fun updateStatus(
         id: ReportId,
         status: ReportStatus,
@@ -36,4 +37,10 @@ interface SignalementRepository {
     suspend fun revertToPending(id: ReportId)
 
     suspend fun anonymiseForUser(userId: UserId)
+
+    /** Erases the notes that handled reports still carry; returns how many. */
+    suspend fun eraseHandledNotes(): Int
+
+    /** Deletes the reports handled at [cutoff] or before; returns how many. */
+    suspend fun deleteHandledUntil(cutoff: Instant): Int
 }

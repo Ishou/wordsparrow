@@ -56,6 +56,10 @@ class SignalementHistoryRouteTest {
         override suspend fun revertToPending(id: ReportId) {}
 
         override suspend fun anonymiseForUser(userId: UserId) {}
+
+        override suspend fun eraseHandledNotes(): Int = error("not used")
+
+        override suspend fun deleteHandledUntil(cutoff: Instant): Int = error("not used")
     }
 
     private fun handled(id: UUID) =
@@ -64,7 +68,7 @@ class SignalementHistoryRouteTest {
             wordText = "CHAT",
             clueText = "Animal qui miaule",
             reason = ReportReason.ERREUR_SENS,
-            note = "note",
+            note = null,
             puzzleId = null,
             surface = ReportSurface.SOLO,
             reporterId = null,
@@ -95,5 +99,6 @@ class SignalementHistoryRouteTest {
             val resp = client.get("/v1/signalements/historique") { cookie(SESSION_COOKIE_NAME, MAINTAINER_COOKIE) }
             assertThat(resp.status).isEqualTo(HttpStatusCode.OK)
             assertThat(resp.bodyAsText()).contains("\"decision\":\"action\"")
+            assertThat(resp.bodyAsText()).contains("\"note\":null")
         }
 }

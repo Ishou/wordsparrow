@@ -6,6 +6,7 @@ import com.bliss.survey.application.filters.FilterPipeline
 import com.bliss.survey.application.ports.Clock
 import com.bliss.survey.application.ports.IdGenerator
 import com.bliss.survey.application.usecases.ExportDatasetUseCase
+import com.bliss.survey.application.usecases.ForgetHandledSignalementsUseCase
 import com.bliss.survey.application.usecases.IngestBatchUseCase
 import com.bliss.survey.application.usecases.RecomputeTrainingWeightUseCase
 import com.bliss.survey.application.usecases.RetireSaturatedItemsUseCase
@@ -17,6 +18,7 @@ import com.bliss.survey.infrastructure.nats.UserDeletedConsumerConfig
 import com.bliss.survey.infrastructure.nats.UserRoleChangedConsumerConfig
 import com.bliss.survey.infrastructure.persistence.PgMaintainerRoleRepository
 import com.bliss.survey.infrastructure.persistence.PgRatingRepository
+import com.bliss.survey.infrastructure.persistence.PgSignalementRepository
 import com.bliss.survey.infrastructure.persistence.PgSurveyItemRepository
 import com.bliss.survey.infrastructure.persistence.SurveyDatabase
 import com.fasterxml.uuid.Generators
@@ -51,6 +53,7 @@ fun main(args: Array<String>) {
                 "--ingest-batch" -> runIngest(opts)
                 "--export-dataset" -> runExportCli(opts)
                 "--retire-saturated" -> runRetire()
+                "--forget-handled-reports" -> runForgetHandledReports()
                 "--recompute-training-weights" -> runRecompute()
                 "--bootstrap-consumer" -> runBootstrapConsumer()
                 "--delete-consumer" -> runDeleteConsumer()
@@ -72,7 +75,7 @@ private fun printUsage() {
         "usage: survey-worker --ingest-batch --csv <path> --source-batch <id> [--tier mid] | " +
             "--export-dataset --output <path> [--min-ratings 2] [--since ISO] " +
             "[--auth-weight 1.0] [--anon-weight 0.5] | " +
-            "--retire-saturated | --recompute-training-weights | " +
+            "--retire-saturated | --forget-handled-reports | --recompute-training-weights | " +
             "--bootstrap-consumer | --delete-consumer | --help",
     )
 }
@@ -171,6 +174,13 @@ private fun runRetire(): Int {
     val ds = openDataSource()
     val n = runRetire(ds)
     log.info("event=retire_done count={}", n)
+    return 0
+}
+
+private fun runForgetHandledReports(): Int {
+    val reports = PgSignalementRepository(openDataSource())
+    val forgotten = runBlocking { ForgetHandledSignalementsUseCase(reports, Clock { Instant.now() }).execute() }
+    log.info("event=handled_reports_forgotten notesErased={} reportsDeleted={}", forgotten.notesErased, forgotten.reportsDeleted)
     return 0
 }
 
