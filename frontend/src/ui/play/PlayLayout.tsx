@@ -14,10 +14,12 @@ import { Keyboard, type KeyboardProps } from './Keyboard';
 import { PlayHeader } from './PlayHeader';
 import { ZoomToggle, type ZoomProps } from './ZoomToggle';
 
-const area = css({ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', '@media (min-width: 1024px) and (pointer: fine)': { flexDirection: 'row', gap: '24px', padding: '0 24px 20px', xl: { gap: '48px', paddingInline: '48px' } } });
+const area = css({ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', '@media (pointer: fine) and (max-width: 1023.98px)': { flexShrink: 0, minHeight: 'min-content' }, '@media (min-width: 1024px) and (pointer: fine)': { flexDirection: 'row', gap: '24px', padding: '0 24px 20px', xl: { gap: '48px', paddingInline: '48px' } } });
 // Under the grid on phones, beside it on computers, but before it for Tab, which stays in there once it gets in.
 const side = css({
   order: 1, position: 'relative', zIndex: 3, flex: 'none', display: 'flex', flexDirection: 'column', gap: '8px', width: '100%', maxWidth: '520px', marginInline: 'auto', padding: '8px 10px calc(env(safe-area-inset-bottom) + 8px)',
+  // Where the page scrolls, the clue stays in view.
+  '@media (pointer: fine) and (max-width: 1023.98px)': { position: 'sticky', bottom: 0 },
   '@media (min-width: 1024px) and (pointer: fine)': { gap: '12px', width: '310px', maxWidth: 'none', maxHeight: '100%', marginInline: 0, marginBlock: 'auto', padding: 0, xl: { width: '342px' } },
 });
 // On a touch screen the keys follow the grid, or a screen reader would cross the whole alphabet to reach it.
@@ -83,7 +85,7 @@ export function PlayLayout({ title, progress, time, onBack, onInvite, soundStore
     >
       {over}
       <div className={area}>
-        <div className={cx(side, touchKeys && beforeKeys)}>
+        <div className={cx(side, touchKeys && beforeKeys)} data-over-grid="">
           {isDesktop ? <div className={above}>{messages}{notice}</div> : notice}
           <div className={column}>
             {besideClue ? <div className={clueRow}>{card}{zoomToggle}</div> : card}

@@ -404,7 +404,11 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
   const on = useMemo<CellEvents>(() => ({
     click: (e) => live.current.handleClick(e),
     define: (position) => live.current.handleDefinitionClick(position),
-    focus: (e) => live.current.handleFocus(e),
+    focus: (e) => {
+      live.current.handleFocus(e);
+      // Back from a button, on the cell left in hand: nothing else moves, so nothing else would bring it into view.
+      if (posKey(Number(e.currentTarget.dataset.row), Number(e.currentTarget.dataset.col)) === last.current?.cell) pzRef.current?.scrollPage();
+    },
     blur: (e) => live.current.handleBlur(e),
     input: (e) => live.current.handleInput(e),
     keyDown: (e) => live.current.handleKeyDown(e),

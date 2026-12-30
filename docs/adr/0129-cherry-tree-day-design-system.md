@@ -353,6 +353,14 @@ is, or however far the page is zoomed in: they took the height the grid needs
 first; a tablet given a mouse still puts the finger first and keeps the keys.
 The button that changes view then stands beside the clue.
 
+In a window of a computer under 1024 px, the grid is never lower than three
+whole cells: under that, near 300 % on a common screen, the page scrolls
+instead, the clue stays at its foot, and the cell in hand is brought between the
+two at each move (30 December 2026).
+The wheel then scrolls the page, and zooms with Ctrl only. From 1024 px the
+column beside the grid scrolls, never the page. A page under a finger does not
+scroll, whatever its height.
+
 ### 11. The font of the clues (amends §5)
 
 A clue is read in a cell of 26 to 56 px, so its font is chosen for the most

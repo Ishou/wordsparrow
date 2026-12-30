@@ -92,7 +92,8 @@ const overlayFrame = css({
   flexDirection: 'column',
   overflow: 'hidden',
 });
-const overlayMain = css({ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' });
+// In a small window of a computer, a page zoomed in too far for the grid scrolls; in a wide one, only its column does (ADR-0129 §10).
+const overlayMain = css({ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', '@media (pointer: fine) and (max-width: 1023.98px)': { overflowY: 'auto' } });
 const overlayTop = css({ flex: 'none', paddingTop: 'env(safe-area-inset-top)' });
 
 export function AppShell({ children, variant = 'flow', topBar, bottomBar, navActive, desktopBar, backTo, headerFlush, fillBody }: AppShellProps) {
@@ -101,7 +102,7 @@ export function AppShell({ children, variant = 'flow', topBar, bottomBar, navAct
       <div className={skyShell} lang="fr">
         <SkipLink />
         <div className={overlayFrame}>
-          <main id="main-content" tabIndex={-1} className={overlayMain}>
+          <main id="main-content" tabIndex={-1} className={overlayMain} data-page-scroll="">
             {topBar != null ? <div className={overlayTop}>{topBar}</div> : null}
             {children}
           </main>
