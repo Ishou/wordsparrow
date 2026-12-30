@@ -1,6 +1,7 @@
 // What a player must always see on the grid page, whatever its look: every clue whole, the clue in hand, no page to scroll.
 import { expect, test, type Page } from '@playwright/test';
 
+import { CLUE_WIDTHS } from '../src/design-system/components/DefCell/clueWidths';
 import { answerWith, signedIn } from './lib/api';
 import { boxOf, clueCard, key, letters, openGrid, PHONE, tapCell } from './lib/play';
 
@@ -54,6 +55,19 @@ for (const [name, width, height] of SCREENS) {
     expect(overflow).toEqual({ across: 0, down: 0 });
   });
 }
+
+test('the clues are laid out with the widths of the font that draws them', async ({ page }) => {
+  await openGrid(page);
+  const expected = Object.entries(CLUE_WIDTHS).flatMap(([width, chars]) => [...chars].map((char) => [char, Number(width)] as const));
+  const wrong = await page.evaluate(async (widths) => {
+    await document.fonts.load('500 1000px "WordSparrow Clue"');
+    const pen = document.createElement('canvas').getContext('2d')!;
+    pen.font = '500 1000px "WordSparrow Clue"';
+    return widths.map(([char, width]) => ({ char, width, drawn: pen.measureText(char).width })).filter(({ width, drawn }) => Math.abs(drawn - width) > 1);
+  }, expected);
+  expect(expected.length).toBeGreaterThan(200);
+  expect(wrong).toEqual([]);
+});
 
 test.describe('on a phone', () => {
   test.use(PHONE);
