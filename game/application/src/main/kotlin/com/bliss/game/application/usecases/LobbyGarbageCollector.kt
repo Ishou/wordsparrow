@@ -41,7 +41,8 @@ import java.time.Instant
  *                  this closes the abandoned-owned-in-progress immortal-ghost gap under sticky
  *                  ownership (ADR-0055 amendment 2026-07-09, ADR-0066).
  *
- * Also forgets the secrets of guest sessions left without a seat, after [secretTtl] (default 30d).
+ * Also forgets the secrets of guest sessions left without a seat, after [secretTtl] (default 30d),
+ * and the deleted accounts it still refuses, after [refusalTtl] (default 1h).
  */
 class LobbyGarbageCollector(
     private val repo: LobbyRepository,
@@ -52,6 +53,7 @@ class LobbyGarbageCollector(
     val ownerlessTtl: Duration = Duration.ofDays(7),
     val inProgressTtl: Duration = Duration.ofDays(30),
     val secretTtl: Duration = Duration.ofDays(30),
+    val refusalTtl: Duration = Duration.ofHours(1),
     val sweepInterval: Duration = Duration.ofMinutes(5),
     private val log: Logger = LoggerFactory.getLogger(LobbyGarbageCollector::class.java),
 ) {
@@ -80,6 +82,7 @@ class LobbyGarbageCollector(
         }
         val forgotten = alone("secrets") { secrets.forgetUnseated(now.minus(secretTtl)) } ?: 0
         if (forgotten > 0) log.info("session_secret.gc.forgotten count={} secretTtlDays={}", forgotten, secretTtl.toDays())
+        alone("refused_accounts") { repo.forgetRefusedAccounts(now.minus(refusalTtl)) }
         return evicted
     }
 

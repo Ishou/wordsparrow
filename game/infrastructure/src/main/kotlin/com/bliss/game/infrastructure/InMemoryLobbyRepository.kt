@@ -1,5 +1,6 @@
 package com.bliss.game.infrastructure
 
+import com.bliss.game.application.ports.AccountDeletedException
 import com.bliss.game.application.ports.EraseSessionResult
 import com.bliss.game.application.ports.IdleLobbies
 import com.bliss.game.application.ports.LobbyRepository
@@ -19,6 +20,7 @@ import com.bliss.game.domain.accountDeleted
 import com.bliss.game.domain.creditedTo
 import com.bliss.game.domain.signedIn
 import com.bliss.game.domain.signedOut
+import com.bliss.game.domain.withoutDeleted
 import java.sql.Connection
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
@@ -33,6 +35,8 @@ class InMemoryLobbyRepository(
     private val store: ConcurrentHashMap<LobbyId, Lobby> = ConcurrentHashMap()
     private val locks: ConcurrentHashMap<LobbyId, ReentrantLock> = ConcurrentHashMap()
     private val raceGrids: ConcurrentHashMap<LobbyId, Map<PlayerId, RaceGrid>> = ConcurrentHashMap()
+
+    private val refused: ConcurrentHashMap<UserId, Instant> = ConcurrentHashMap()
 
     private fun lockFor(id: LobbyId): ReentrantLock = locks.computeIfAbsent(id) { ReentrantLock() }
 
@@ -59,9 +63,25 @@ class InMemoryLobbyRepository(
 
     override suspend fun save(lobby: Lobby): Lobby =
         lockFor(lobby.id).withLock {
-            store[lobby.id] = lobby
-            lobby
+            admitted(store[lobby.id], lobby).also { store[lobby.id] = it }
         }
+
+    private fun admitted(
+        before: Lobby?,
+        next: Lobby,
+    ): Lobby = next.withoutDeleted(before) { named -> named.filter(refused::containsKey).toSet() } ?: throw AccountDeletedException()
+
+    override suspend fun refuseAccount(
+        userId: UserId,
+        now: Instant,
+    ) {
+        refused[userId] = now
+    }
+
+    override suspend fun forgetRefusedAccounts(cutoff: Instant): Int =
+        refused.entries
+            .filter { it.value.isBefore(cutoff) }
+            .count { refused.remove(it.key, it.value) }
 
     override suspend fun mutate(
         id: LobbyId,
@@ -69,7 +89,7 @@ class InMemoryLobbyRepository(
     ): Lobby? =
         lockFor(id).withLock {
             val current = store[id] ?: return@withLock null
-            val next = mutator(current)
+            val next = mutator(current)?.let { admitted(current, it) }
             if (next == null) {
                 store.remove(id)
                 locks.remove(id)
@@ -281,7 +301,7 @@ class InMemoryLobbyRepository(
                     val current = store[id] ?: return@withLock false
                     val race = if (current.mode == LobbyMode.RACE) moveRace(raceOf(current)) else null
                     val next = if (current.mode == LobbyMode.RACE) race?.lobby else move(current)
-                    if (next != null) store[id] = next
+                    if (next != null) store[id] = admitted(current, next)
                     if (race != null) raceGrids[id] = race.grids
                     if (next?.isDefunct() == true) {
                         store.remove(id)

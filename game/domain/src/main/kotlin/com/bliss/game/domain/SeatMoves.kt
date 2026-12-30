@@ -65,6 +65,31 @@ fun Lobby.heldFrom(
     )
 }
 
+/** This lobby as it may take the place of [before]: null if it newly seats an account that [deleted] names or makes it the owner; a word found by one loses its finder. */
+fun Lobby.withoutDeleted(
+    before: Lobby?,
+    deleted: (Set<UserId>) -> Set<UserId>,
+): Lobby? {
+    val known = before?.holders().orEmpty()
+    val holders = holders() - known
+    val finders = finders() - before?.finders().orEmpty() - known
+    val named = holders + finders
+    val refused = if (named.isEmpty()) emptySet() else deleted(named)
+    if (refused.any { it in holders }) return null
+    return refused.fold(this) { lobby, finder -> lobby.copy(game = lobby.game?.creditedTo(PlayerId(finder.value), PlayerId.ANON)) }
+}
+
+private fun Lobby.holders(): Set<UserId> = players.values.mapNotNull { it.userId }.toSet() + setOfNotNull(ownerUserId)
+
+// A guest is named by their session, which is no account's id.
+private fun Lobby.finders(): Set<UserId> =
+    game
+        ?.lockedPositions
+        .orEmpty()
+        .values
+        .map { UserId(it.value) }
+        .toSet()
+
 private fun Lobby.rekeyed(
     old: Player,
     new: Player,

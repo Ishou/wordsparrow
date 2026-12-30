@@ -509,9 +509,8 @@ lobby afterwards: those it owned are released, and those where nobody else has a
 are deleted (ADR-0098 amendment 2026-12-30).
 
 **A word being checked** is credited when it is stored, under the lock of the lobby:
-to the seat its finder holds then, to nobody if their session was erased meanwhile.
-One case is accepted: an account that leaves the game and is deleted, both during the
-same check, is still named as the finder of that word.
+to the seat its finder holds then, to nobody if their session was erased or their
+account deleted meanwhile (ADR-0049 amendment 2026-12-30).
 
 **The cleanup** of §c compares the state, the owner, the seats and the date, and reads no
 game: one that no longer reads is deleted when its time comes, like the others. Its steps

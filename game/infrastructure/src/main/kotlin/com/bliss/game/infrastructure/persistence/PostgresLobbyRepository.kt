@@ -1,5 +1,6 @@
 package com.bliss.game.infrastructure.persistence
 
+import com.bliss.game.application.ports.AccountDeletedException
 import com.bliss.game.application.ports.ClaimOutcome
 import com.bliss.game.application.ports.EraseSessionResult
 import com.bliss.game.application.ports.IdleLobbies
@@ -34,6 +35,7 @@ import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
 import com.bliss.game.domain.signedIn
 import com.bliss.game.domain.signedOut
+import com.bliss.game.domain.withoutDeleted
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.EncodeDefault
@@ -81,6 +83,7 @@ class PostgresLobbyRepository(
 ) : LobbyRepository,
     RaceRepository {
     private val raceGrids = PostgresRaceGrids(json)
+    private val refused = PostgresRefusedAccounts(ds)
 
     override suspend fun findById(id: LobbyId): Lobby? =
         withContext(Dispatchers.IO) {
@@ -158,18 +161,33 @@ class PostgresLobbyRepository(
             ds.connection.use { conn ->
                 conn.autoCommit = false
                 try {
-                    upsertLobby(conn, lobby)
-                    rewriteChildren(conn, lobby)
+                    val saved = admitted(conn, null, lobby)
+                    upsertLobby(conn, saved)
+                    rewriteChildren(conn, saved)
                     conn.commit()
+                    saved
                 } catch (e: Exception) {
                     conn.rollback()
                     throw e
                 } finally {
                     conn.autoCommit = true
                 }
-                lobby
             }
         }
+
+    /** Asked once [conn] holds the lobby, and until it commits: see [PostgresRefusedAccounts]. */
+    private fun admitted(
+        conn: Connection,
+        before: Lobby?,
+        next: Lobby,
+    ): Lobby = next.withoutDeleted(before) { refused.among(conn, it) } ?: throw AccountDeletedException()
+
+    override suspend fun refuseAccount(
+        userId: UserId,
+        now: Instant,
+    ) = refused.add(userId, now)
+
+    override suspend fun forgetRefusedAccounts(cutoff: Instant): Int = refused.forget(cutoff)
 
     override suspend fun mutate(
         id: LobbyId,
@@ -184,7 +202,7 @@ class PostgresLobbyRepository(
                             conn.rollback()
                             return@withContext null
                         }
-                    val next = mutator(current)
+                    val next = mutator(current)?.let { admitted(conn, current, it) }
                     if (next == null) {
                         deleteLobbyRow(conn, id)
                         conn.commit()
@@ -856,7 +874,7 @@ class PostgresLobbyRepository(
             val current = loadLobby(conn, id) ?: continue
             val race = if (current.mode == LobbyMode.RACE) raceGrids.load(conn, current) else null
             val movedRace = race?.let(moveRace)
-            val next = (if (race == null) move(current) else movedRace?.lobby) ?: continue
+            val next = (if (race == null) move(current) else movedRace?.lobby)?.let { admitted(conn, current, it) } ?: continue
             upsertLobby(conn, next)
             rewriteChildren(conn, next)
             if (race != null && movedRace != null) raceGrids.replace(conn, race, movedRace)

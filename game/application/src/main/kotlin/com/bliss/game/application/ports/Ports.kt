@@ -253,6 +253,15 @@ interface LobbyRepository {
         anonPseudonym: Pseudonym,
     ): Set<LobbyId>
 
+    /** Once this returns, nothing writes [userId]: giving it a seat or a lobby throws [AccountDeletedException], and a word it found names nobody. To call before [anonymizeUserSeats], outside its transaction. Idempotent. */
+    suspend fun refuseAccount(
+        userId: UserId,
+        now: Instant,
+    )
+
+    /** Accepts again the accounts refused before [cutoff]; returns how many. */
+    suspend fun forgetRefusedAccounts(cutoff: Instant): Int
+
     /** ADR-0049 RGPD Article 17 user deletion: clear userId and replace pseudonym on every matching seat, drop the finder of the words found in the games left, and release at [now] the lobbies it owns, deleting those where nobody else has a seat (ADR-0055 §f). Must be called on a [LobbyWriteCoordinator]-locked [conn]. Idempotent. Returns touched lobby ids. */
     suspend fun anonymizeUserSeats(
         conn: Connection,
@@ -268,6 +277,9 @@ interface LobbyRepository {
         newPseudonym: Pseudonym,
     ): Set<LobbyId>
 }
+
+/** The account asking for a seat or a lobby has been deleted (ADR-0049). */
+class AccountDeletedException : RuntimeException("the account is deleted")
 
 /** Outcome of [LobbyRepository.relinquishOwnership]. */
 sealed interface RelinquishOutcome {

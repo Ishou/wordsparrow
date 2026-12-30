@@ -143,3 +143,39 @@ Consumers that already use a deliver group (`game`, `grid`) keep it.
   stream.
 - A consumer provisioned by a Job (`survey`) moves to this shape without renaming
   its durable.
+
+## Amendment 2026-12-30: game refuses a deleted account
+
+### Context
+identity announces a deletion, then removes the account and its sessions. Requests may
+be under way on any `game` server while the event is handled by one of them (ADR-0134).
+
+### Decision
+Once `game` has handled `user.deleted`, nothing in it writes that account again.
+
+- **A table, `refused_accounts`**, holds the account's id and the date. The row is
+  committed first, in a transaction of its own, then the seats are given up.
+- **It is read where the account would be written**: under the lock of the lobby, by the
+  transaction that gives a seat or the ownership to an account the lobby did not name
+  (join, sign-in, creation). The write is refused. A word found by such an account is
+  kept, and names nobody. The other writes need a seat, which the account has lost.
+- **The two wait for each other** on an advisory lock per account, shared for whoever
+  asks and exclusive for whoever adds the row: a seat is either refused, or stored in
+  time to be given up with the others.
+- **A refusal lasts one hour**, then the cleanup of ADR-0055 forgets it. That is longer
+  than an identity answer is kept (30 seconds) and than identity takes to remove the
+  account, and short enough for a deletion that identity could not finish.
+
+A list in the memory of each server was the alternative: it needs no table, but a server
+that starts, or that misses the message, would not have it, and it cannot be read in the
+transaction that writes. The table is one row per deletion, read only when an account
+gets a new place.
+
+### Consequences
+- A deleted account that asks for a lobby gets the 401 of a signed-out caller; one that
+  asks for a seat is answered as somebody who has neither a seat nor the code.
+- `docs/privacy/retention-schedule.md` has the new row.
+
+Threat model: nobody gains access. The id comes from the event, never from a request, and
+the only effect is a refusal, for an hour, to that account. The table names an account for
+that hour, without a name, an address or a session.

@@ -1,11 +1,14 @@
 package com.bliss.game.infrastructure
 
+import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.containsExactlyInAnyOrder
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
+import assertk.assertions.isInstanceOf
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
+import com.bliss.game.application.ports.AccountDeletedException
 import com.bliss.game.application.ports.EraseSessionResult
 import com.bliss.game.application.ports.IdleLobbies
 import com.bliss.game.application.ports.LobbyRepository
@@ -235,6 +238,63 @@ abstract class SeatMovesContract {
             val expected = given.withAccountSeat(accountSeat.copy(userId = null, pseudonym = Pseudonym("Parti")))
             assertThat(reload(given)).isEqualTo(expected.copy(ownerSessionId = SessionId.ANON))
             assertThat(reload(others).ownerSessionId).isEqualTo(friend)
+        }
+
+    @Test
+    fun `a refused account gets no seat and no lobby, and is accepted again once forgotten`() =
+        runTest {
+            val lobby = game(friendSeat, guestSeat)
+            repo.save(lobby)
+            repo.refuseAccount(account, start)
+            val owned = game(friendSeat).copy(ownerUserId = account)
+
+            assertFailure {
+                repo.mutate(
+                    lobby.id,
+                ) { it.copy(players = seats(accountSeat, friendSeat)) }
+            }.isInstanceOf<AccountDeletedException>()
+            assertFailure { repo.save(owned) }.isInstanceOf<AccountDeletedException>()
+            assertFailure { signIn() }.isInstanceOf<AccountDeletedException>()
+            assertThat(reload(lobby)).isEqualTo(lobby)
+            assertThat(repo.findById(owned.id)).isNull()
+
+            assertThat(repo.forgetRefusedAccounts(start)).isEqualTo(0)
+            assertThat(repo.forgetRefusedAccounts(later)).isEqualTo(1)
+            assertThat(signIn()).containsExactlyInAnyOrder(lobby.id)
+        }
+
+    @Test
+    fun `a word found by a refused account is kept without its name`() =
+        runTest {
+            val lobby = game(friendSeat, guestSeat)
+            repo.save(lobby)
+            repo.refuseAccount(account, start)
+            val word = Position(0, 4)
+
+            repo.mutate(lobby.id) {
+                it.copy(
+                    game =
+                        it.game!!.copy(
+                            lockedPositions =
+                                found(friendSeat, guestSeat) + (word to accountSeat.playerId),
+                        ),
+                )
+            }
+
+            assertThat(reload(lobby).game!!.lockedPositions).isEqualTo(found(friendSeat, guestSeat) + (word to PlayerId.ANON))
+        }
+
+    @Test
+    fun `a seat the account still has does not stop the game until it is given up`() =
+        runTest {
+            val lobby = game(accountSeat, friendSeat)
+            repo.save(lobby)
+            repo.refuseAccount(account, start)
+
+            repo.mutate(lobby.id) { it.copy(lastActivityAt = later) }
+            deleteAccount()
+
+            assertThat(reload(lobby).players.values.mapNotNull { it.userId }).isEmpty()
         }
 
     @Test
