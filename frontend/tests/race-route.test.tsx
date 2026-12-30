@@ -362,6 +362,17 @@ describe('the ways out of a race', () => {
     expect(await openMenu()).toEqual(rows);
   });
 
+  it('leave out the next race while who gave up is away', async () => {
+    const { send } = await openLobby(racing(race(under.standings[0]!, { ...under.standings[1]!, playing: false, gaveUp: true })));
+    const skip = () => screen.queryByRole('button', { name: /^Passer à la course suivante/ });
+    await openMenu();
+    expect(skip()).toBeInTheDocument();
+    send({ type: 'connectionLost', sessionId: 'lea' } as unknown as GameEvent);
+    expect(skip()).toBeNull();
+    send({ type: 'presenceUpdated', sessionId: 'lea', row: null, column: null, direction: null } as unknown as GameEvent);
+    expect(skip()).toBeInTheDocument();
+  });
+
   it('wait for the connection', async () => {
     await openLobby(racing(under));
     connection('disconnected');

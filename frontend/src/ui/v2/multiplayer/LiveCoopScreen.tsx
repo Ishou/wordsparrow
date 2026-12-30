@@ -350,8 +350,9 @@ export function LiveCoopScreen({
     }),
     at: nav.localCursor,
   });
-  const absent = racers?.filter((r) => r.offline).length ?? 0;
-  const { actions, questions } = useRaceActions(raceActions && { ...raceActions, currentPlayerId, canSkip: players.length - absent >= 2, onGiveUp: () => raceActions.onGiveUp(gridNow()) });
+  // The standings tell only the absence of those who still race: a cut connection tells it of the others.
+  const present = players.filter((p) => !racers?.find((r) => r.playerId === p.playerId)?.offline && !presenceState.get(p.sessionId)?.connectionLost).length;
+  const { actions, questions } = useRaceActions(raceActions && { ...raceActions, currentPlayerId, canSkip: present >= 2, onGiveUp: () => raceActions.onGiveUp(gridNow()) });
 
   return (
     <PlayLayout
