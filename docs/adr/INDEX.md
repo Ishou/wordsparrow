@@ -403,6 +403,7 @@ ADR-0129  frontend/src/infrastructure/session/localStorageDisplay.ts  How the si
 ADR-0129  frontend/src/ui/player/DisplayRow.tsx           The same rows in the settings and in the menu of a grid (§17); one is added only once it works on every kind of grid
 ADR-0129  frontend/panda.config.ts                       Stronger contrast (§17): `_strongContrast` in the tokens, and in a style only for a line or a ring
 ADR-0129  frontend/src/ui/components/grid/playLayout.ts   Large letters (§17): `largeCell` picks the size of the cells for the window; the grid is then played from close on every device
+ADR-0129  frontend/src/ui/play/PlayLayout.tsx             Large letters (§17): the sizes of the keys are set here, in variables that `KeyboardKey` reads, so that the home keeps its own; `_lyingTablet` puts the clue beside the grid
 ADR-0129  frontend/src/ui/page/Sheet.tsx                 The one sheet: pulled down by its head, a window on a computer; no new screen draws its own
 ADR-0129  frontend/src/ui/lib/pageMoves.ts                A page comes in only when gone on to; the one gone back to stands still, at the height it was left
 ADR-0129  frontend/index.html                            Pre-paint sets data-theme (roles) and data-ambiance (sky and what sits on it, background) from wordsparrow.theme (falls back to the former bliss.theme) and the device hour
