@@ -1,6 +1,8 @@
 package com.bliss.survey.application.usecases
 
 import assertk.assertThat
+import assertk.assertions.contains
+import assertk.assertions.doesNotContain
 import assertk.assertions.hasSize
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
@@ -75,12 +77,13 @@ class SubmitSignalementUseCaseTest {
         wordText: String? = "CHAT",
         puzzleId: UUID? = puzzle,
         surface: ReportSurface = ReportSurface.SOLO,
+        note: String? = null,
     ): SubmitSignalementCommand =
         SubmitSignalementCommand(
             wordText = wordText,
             clueText = "Animal qui miaule",
             reason = reason,
-            note = null,
+            note = note,
             puzzleId = puzzleId,
             surface = surface,
             reporterId = reporterId,
@@ -269,6 +272,23 @@ class SubmitSignalementUseCaseTest {
             val body = email.sent.single()
             assertThat(body.subject.contains("ESSE")).isTrue()
             assertThat(body.textBody.contains("Mot : ESSE")).isTrue()
+        }
+
+    @Test
+    fun `harm email leaves the note out and links to the reports page, which keeps it`() =
+        runTest {
+            for (reason in listOf(ReportReason.MOT_OFFENSANT, ReportReason.DEFINITION_OFFENSANTE)) {
+                val reports = InMemorySignalementRepository()
+                val email = FakeEmailSender()
+
+                useCase(reports, email).execute(command(reason = reason, note = "ma remarque"))
+
+                val sent = email.sent.single()
+                assertThat(sent.subject + sent.textBody).doesNotContain("ma remarque")
+                assertThat(sent.textBody).contains("Définition : Animal qui miaule")
+                assertThat(sent.textBody).contains("https://wordsparrow.io/signalements")
+                assertThat(ListSignalementsUseCase(reports).execute(reporter).single().latestNote).isEqualTo("ma remarque")
+            }
         }
 
     @Test
