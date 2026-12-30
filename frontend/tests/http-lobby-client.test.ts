@@ -61,6 +61,15 @@ const expectError = async (
 };
 
 describe('HttpLobbyClient.createLobby', () => {
+  it('rejects when no answer ever comes', async () => {
+    server.use(http.post(`${BASE_URL}/v1/lobbies`, () => new Promise<never>(() => {})));
+    const real = AbortSignal.timeout.bind(AbortSignal);
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => real(30));
+    await expectError(makeClient().createLobby({ ownerSessionId: sessionId, ownerPseudonym: pseudonym }), { kind: 'upstream-unavailable', status: null });
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(10_000);
+    timeout.mockRestore();
+  });
+
   it('POSTs the request body and maps the 201 response to a domain Lobby', async () => {
     let receivedBody: unknown;
     server.use(

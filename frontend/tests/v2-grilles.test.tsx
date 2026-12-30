@@ -537,6 +537,17 @@ describe('/grilles — à plusieurs', () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it('lists a game created all the same, its answer lost', async () => {
+    const listMyLobbiesForUser = vi.fn().mockResolvedValueOnce([]).mockResolvedValue([LOBBY]);
+    const createLobby = vi.fn().mockRejectedValue(new Error('too long'));
+    renderGrilles({ lobbyClient: { listMyLobbiesForUser, createLobby } as unknown as LobbyClient, capabilities: [], initialEntry: '/grilles/multijoueur' });
+    const add = await screen.findByRole('button', { name: /Nouvelle partie/ });
+    await waitFor(() => expect(listMyLobbiesForUser).toHaveBeenCalledOnce());
+    fireEvent.click(add);
+    expect(await screen.findByText('Impossible de créer la partie. Réessaie.')).toBeTruthy();
+    expect(await screen.findByRole('link', { name: GAME })).toBeTruthy();
+  });
+
   it('no longer lists a game that was left although the answer was lost', async () => {
     const listMyLobbiesForUser = vi.fn().mockResolvedValueOnce([LOBBY]).mockResolvedValue([]);
     const leaveLobby = vi.fn().mockRejectedValue(new Error('cut'));

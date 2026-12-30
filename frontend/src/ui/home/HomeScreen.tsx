@@ -56,6 +56,7 @@ export interface HomeScreenProps {
 export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, lobbyClient, getSession, progressSyncService, homeMemory }: HomeScreenProps) {
   const [sheet, setSheet] = useState<'together' | 'host' | 'account' | null>(null);
   const [createFailed, setCreateFailed] = useState(false);
+  const [failures, setFailures] = useState(0);
   const { scroller: main, scrolled, onScroll } = useScrolled();
   const closeSheet = () => setSheet(null);
   // These sheets follow the choices, which are gone when they close.
@@ -76,6 +77,8 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
     getSession: getSession!,
     // Safety net for a session that expired between load and tap (ADR-0083).
     onError: (cause) => {
+      // Perhaps created all the same, its answer lost: the games are read again.
+      setFailures((n) => n + 1);
       if (cause instanceof LobbyClientError && cause.kind === 'unauthorized') setSheet('host');
       else if (sheet === 'together') setCreateFailed(true);
       else showToast({ text: t('grids.games.createFailed'), tone: 'error' });
@@ -91,7 +94,7 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
   const isPlayer = model.isNewPlayer === false;
   // Games nobody expected come in under the rest: higher up, they would push away what the player is about to press.
   const [gamesExpected] = useState(() => Boolean(keptGames(homeMemory, now.getTime())?.rows.length));
-  const games = multiplayerOn && isPlayer ? <HomeGames lobbyClient={lobbyClient} getSession={getSession} authClient={authClient} homeMemory={homeMemory} unexpected={!gamesExpected} /> : undefined;
+  const games = multiplayerOn && isPlayer ? <HomeGames key={failures} lobbyClient={lobbyClient} getSession={getSession} authClient={authClient} homeMemory={homeMemory} unexpected={!gamesExpected} /> : undefined;
   useLayoutEffect(() => {
     if (model.isNewPlayer !== null) delete document.documentElement.dataset.returning;
   }, [model.isNewPlayer]);
