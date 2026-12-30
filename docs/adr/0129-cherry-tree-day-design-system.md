@@ -270,12 +270,11 @@ pages have a back button. The bar leaves each page when that page is redesigned.
 The privacy, legal, terms and help links stay visible on the home page.
 
 On a computer (from 1024 px; 29 December 2026) every row of the home stands on
-the same four columns, 16 px apart: the week and the games take two each, a grid
-to play takes one, « Jouer autrement » fills four. The cards of a row are as tall
+the same four columns, 16 px apart: the week and « Reprends » take two each (§18),
+« Jouer autrement » four, or two under the week. The cards of a row are as tall
 as each other, even a single game beside the week. A row with fewer cards stays
 on the left: a card drawn out to fill the row would look like another kind of card.
-A guest's account comes right after the grids it would keep, in the fourth place
-at most. The order in the page is the order on the screen at every width, without
+The order in the page is the order on the screen at every width, without
 CSS that reorders, so that the Tab key and a screen reader follow what is seen.
 
 ### 7. Player colours
@@ -601,6 +600,70 @@ The colours of the device (`forced-colors`) still win over it.
 Rejected: one zoom for the whole page, which the browser already has and which takes from
 the grid what it gives to the buttons; a slider, whose every step would have to hold on
 every screen.
+
+### 18. « Reprends »: one list on the home (30 December 2026, amends §5 and §6)
+
+What a player began stands in one list, « Reprends », grids and games together.
+It replaces « À finir » and « Tes parties », whose separate rows showed three
+portraits for seven players, let the week change width with the number of games,
+and gave no sign that there was more.
+
+**One list, two shapes.** Under 1024 px it is a row that runs past the right edge of
+the screen; from 1024 px it is a notebook that fills half of the width. The width is
+the one that already turns the home into columns, and shows « Rejoins un ami ». An
+upright tablet (768 to 820 px) keeps the row: half of it is 352 px, where « Compose
+ta grille » no longer holds on a line, and the row shows four cards and a half.
+
+- *The row* scrolls natively and never by itself. The width of a card is computed so that
+  one is always cut, from 320 px up. A card that takes the focus comes into view.
+  With one or two cards nothing is cut: they fill the width.
+- *The notebook* shows five lines, or four and the top of a fifth under « Voir les N ». The
+  line that is cut is a drawing: neither the keyboard nor a screen reader meets it.
+
+**Order.** Last played first: the player's own last letter in a grid, the last thing
+that happened in a game, whoever did it. The order is taken when the page opens and
+holds while it is open: what a friend plays meanwhile changes the words of its card,
+never its place, and what arrives late goes to the end, before the days never opened.
+What was just played is first on the way back, before any server has answered: a game
+puts its own line up to date while it is open, and the device keeps the time of the last
+letter of the sixty latest grids. Coming back, the row stands where it was left; if what was just played now comes first, it starts from there.
+
+**What is in it.** Every daily grid with a letter in it and unfinished, every
+custom grid not finished, even without a letter, every game not finished (a race until
+the player is done with it), and the grids received by link that were begun on this
+device. Not the grid of the day nor the one the
+main button already opens, nor a finished game. A grid the player wrote is not in it:
+they know its words, and « Tes grilles » holds it. Of a received grid the device keeps the id
+and the size, never who made it, and forgets them when the grid was taken away. Signing out and « Effacer mes données »
+forget all that the home keeps. A day kept for subscribers stays out,
+as it did, unless the player had begun it. Missed days fill the empty places up to five, after
+everything else; alone, their title is « À rattraper ».
+
+**When there is little.** One to three lines: the notebook stands beside the week, as
+tall as it, and « Jouer autrement » takes the row under them. Nothing at all: the week
+and « Jouer autrement » take a half each. No empty block is ever drawn, and the week is
+half of the width in every case. A guest's « Garde tes grilles » comes right after the
+week.
+
+**While it loads** the shape of the last visit is kept, and nothing moves. A player with
+games waits for both sources, 3 s at most for the games: then the grids show, with one
+place held for the games (also on a first visit, when nobody knows whether there are any), where « Impossible de charger tes parties » can be said. The
+number in « Voir les N » is written once both have answered, never before.
+
+**« Voir les N »** leads to `/grilles/en-cours`, one page for all of it: the same order, a
+menu on each game to invite or leave, finished games under the rest for seven days. N
+counts what is unfinished there, the grid of the day included. `/grilles/a-finir` and
+`/grilles/multijoueur` lead to it. On a phone the link stands beside the title, before the row,
+and once more at its end for the finger alone. The page no longer creates a game: the
+home does, one press away.
+
+**What a card says** is the same for all, on the home and on that page: a name, then how far
+it is and when it was last played, « 60 %, hier ». A daily grid has its date for a name, and says
+no other; a past one left unfinished says « 60 %, solution disponible » (ADR-0135). It is never
+higher for that. A grid without a date is named by its kind and size, « Sur mesure, 9 × 7 ».
+
+**Portraits.** A game shows the face of every player, eight at most, set in a square the
+size of a small grid, each in the colour of their seat (§7).
 
 ## Alternatives
 
