@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -6,6 +6,7 @@ import type { Puzzle } from '@/domain';
 import type { Player, PlayerId, Pseudonym, RaceStanding, SessionId } from '@/domain/game';
 import { AnnouncerProvider } from '@/ui/components/a11y/Announcer';
 import { GridPicture } from '@/ui/page/GridPicture';
+import { GiveUpSheet } from '@/ui/v2/multiplayer/RaceQuestions';
 import { RaceResults, type RaceResultsProps } from '@/ui/v2/multiplayer/RaceResults';
 import { expectAxeClean } from '@/test/a11y';
 
@@ -35,9 +36,10 @@ const lower = [{ row: 1, column: 1, lockedBy: me }, { row: 1, column: 2, lockedB
 
 async function open(standings: readonly RaceStanding[], overrides: Partial<RaceResultsProps> = {}) {
   const props: RaceResultsProps = {
+    state: standings.length === 0 || standings.some((s) => s.rank !== null) ? 'COMPLETED' : 'IN_PROGRESS',
     race: { standings, nextStartAt: null }, startedAt, players: NAMES.slice(0, 3).map(playerNamed), currentPlayerId: me, isHost: false,
     puzzle, entries: [{ row: 0, column: 1, letter: 'O' }], lockedPositions: lower,
-    onFinish: vi.fn(), onRematch: vi.fn(), onReturnToSalon: vi.fn(), onHome: vi.fn(), ...overrides,
+    onFinish: vi.fn(), onGiveUp: vi.fn(), onRematch: vi.fn(), onReturnToSalon: vi.fn(), onHome: vi.fn(), ...overrides,
   };
   let set: (changes: Partial<RaceResultsProps>) => void = () => {};
   function Page() {
@@ -49,7 +51,7 @@ async function open(standings: readonly RaceStanding[], overrides: Partial<RaceR
   const view = render(<RouterProvider router={router} />);
   await screen.findByRole('main');
   await act(async () => {});
-  return { props, update: (race: RaceResultsProps['race'], clockOffsetMs = 0) => act(() => set({ race, clockOffsetMs })), ...view };
+  return { props, update: (race: RaceResultsProps['race'], clockOffsetMs = 0, state = props.state) => act(() => set({ race, clockOffsetMs, state })), ...view };
 }
 
 const rows = () => screen.getAllByRole('listitem').map((li) => li.textContent);
@@ -66,7 +68,7 @@ describe('RaceResults', () => {
     const mine = await open([finisher(1, 1, 372)]);
     expect(screen.getByRole('heading', { level: 1, name: 'Tu as gagné !' })).toHaveFocus();
     mine.unmount();
-    await open([finisher(1, 2, 401)]);
+    await open([finisher(1, 2, 401)], { state: 'COMPLETED' });
     expect(screen.getByRole('heading', { level: 1, name: 'La course est gagnée' })).toBeInTheDocument();
   });
 
@@ -119,7 +121,7 @@ describe('RaceResults', () => {
 
   it('gives who has not finished their grid back first, and the host the next race and the waiting room', async () => {
     const { props, unmount } = await open([won, racer(1, 49)], { isHost: true });
-    expect(buttons()).toEqual(['Finir ma grille', 'Rejouer la course', 'Revenir au salon', 'Retour à l’accueil']);
+    expect(buttons()).toEqual(['Finir ma grille', 'Rejouer la course', 'Revenir au salon', 'Abandonner la course', 'Retour à l’accueil']);
     screen.getAllByRole('button').forEach((b) => fireEvent.click(b));
     for (const act of [props.onRematch, props.onFinish, props.onReturnToSalon, props.onHome]) expect(act).toHaveBeenCalledOnce();
     unmount();
@@ -183,6 +185,101 @@ describe('RaceResults', () => {
     expect(said()).toBe('Prochaine course dans 10 secondes.');
     await update({ standings: [won, finisher(1, 2, 401), racer(2, 90)], nextStartAt: null });
     expect(said()).toBe('Cam finit sa grille');
+  });
+
+  const quit = (seat: number, percent: number) => racer(seat, percent, { playing: false, gaveUp: true });
+  const away = (seat: number, percent: number) => racer(seat, percent, { playing: false });
+  const heading = () => screen.getByRole('heading', { level: 1 });
+  const press = (name: string) => { const b = screen.getByRole('button', { name }); b.focus(); fireEvent.click(b); };
+  // The dialog takes the focus a moment after it opens; closed before that, it may not give it back.
+  const asked = () => waitFor(() => expect(screen.getByRole('alertdialog')).toHaveFocus());
+
+  it('puts who gave up last, without a place nor a dashed face, while somebody plays or has won', async () => {
+    const { unmount } = await open([quit(1, 80), racer(2, 10), quit(3, 90), away(4, 5)], { players: [] });
+    expect(heading()).toHaveTextContent('Tu as abandonné');
+    expect(rows()).toEqual(['CCam10\u00a0%', 'PPinsonhors ligne5\u00a0%', 'RRouge-gorgea abandonné', 'LToitu as abandonné']);
+    expect(document.querySelectorAll('[class*="dashed"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-flower]')).toHaveLength(1);
+    unmount();
+    await open([quit(1, 80), won], { players: [] });
+    expect(heading()).toHaveTextContent('Mésange a gagné');
+    expect(rows()).toEqual(['1MMésange6 min 12', 'LToitu as abandonné']);
+  });
+
+  it('says that nobody finished, with the share of each, until somebody absent comes back', async () => {
+    const over = { standings: [quit(1, 80), away(2, 71)], nextStartAt: new Date(Date.now() + 10_000).toISOString() };
+    const { update } = await open([quit(1, 49), racer(2, 71)], { players: [] });
+    await update(over);
+    expect(heading()).toHaveTextContent('Personne n’a fini');
+    expect(rows()).toEqual(['LToi80\u00a0%', 'CCamhors ligne71\u00a0%']);
+    expect(said()).toBe('Personne n’a fini. Prochaine course dans 10 secondes.');
+    await update({ standings: [quit(1, 49), racer(2, 71)], nextStartAt: null });
+    expect(heading()).toHaveTextContent('Tu as abandonné');
+    expect(screen.queryByRole('timer')).toBeNull();
+    expect(said()).toBe('Cam finit sa grille');
+    await update({ standings: [quit(1, 49), finisher(2, 1, 700)], nextStartAt: over.nextStartAt }, 0, 'COMPLETED');
+    expect(said()).toMatch(/^Cam a gagné\. Prochaine course/);
+  });
+
+  it.each([
+    ['Passer à la course suivante', 'Passer à la suivante', 'onRematch'],
+    ['Revenir au salon', 'Revenir au salon', 'onReturnToSalon'],
+  ] as const)('asks the host before a race nobody has won ends: %s', async (label, confirm, action) => {
+    const { props } = await open([quit(1, 49), racer(2, 50), quit(3, 90)], { isHost: true });
+    expect(buttons()).toEqual(['Passer à la course suivante', 'Revenir au salon', 'Retour à l’accueil']);
+    press(label);
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('Personne n’a encore gagné.');
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Cam en est à 50 %.');
+    await asked();
+    fireEvent.click(screen.getByRole('button', { name: 'Continuer la course' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: label })).toHaveFocus());
+    expect(props[action]).not.toHaveBeenCalled();
+    press(label);
+    await asked();
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: confirm }));
+    expect(props[action]).toHaveBeenCalledOnce();
+    await waitFor(() => expect(heading()).toHaveFocus());
+  });
+
+  it('takes the question back once the race is over, then asks nothing', async () => {
+    const { props, update } = await open([quit(1, 49), racer(2, 49)], { isHost: true });
+    press('Passer à la course suivante');
+    expect(await screen.findByRole('alertdialog')).not.toHaveTextContent('en est à');
+    await asked();
+    await update({ standings: [quit(1, 49), quit(2, 49)], nextStartAt: null });
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await waitFor(() => expect(heading()).toHaveFocus());
+    expect(buttons()).toEqual(['Rejouer la course', 'Revenir au salon', 'Retour à l’accueil']);
+    press('Rejouer la course');
+    press('Revenir au salon');
+    expect([props.onRematch, props.onReturnToSalon].map((f) => vi.mocked(f).mock.calls.length)).toEqual([1, 1]);
+    await update({ standings: [quit(1, 49), racer(2, 49)], nextStartAt: null });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    screen.getByRole('button', { name: 'Passer à la course suivante' }).focus();
+    await update({ standings: [quit(1, 49), quit(2, 49)], nextStartAt: null });
+    expect(heading()).toHaveFocus();
+  });
+
+  it('asks before giving up after the win, then says it', async () => {
+    const { props, update } = await open([won, racer(1, 49)]);
+    press('Abandonner la course');
+    expect((await screen.findByRole('alertdialog')).textContent).toBe('Abandonner la course ?Ta grille s’arrête à 49\u00a0%, et tu ne pourras pas la reprendre.AbandonnerContinuer ma grille');
+    await asked();
+    fireEvent.click(screen.getByRole('button', { name: 'Abandonner' }));
+    expect(props.onGiveUp).toHaveBeenCalledOnce();
+    await update({ standings: [won, quit(1, 49)], nextStartAt: null });
+    expect(said()).toBe('Tu as abandonné.');
+    await waitFor(() => expect(heading()).toHaveFocus());
+    expect(buttons()).toEqual(['Retour à l’accueil']);
+  });
+
+  it.each([
+    ['IN_PROGRESS', [racer(1, 49), away(2, 71)], true],
+    ['IN_PROGRESS', [racer(1, 49), racer(2, 71)], false],
+    ['COMPLETED', [won, racer(1, 49)], false],
+  ] as const)('warns the last racer that the race stops without a winner: %#', (state, standings, alone) => {
+    render(<GiveUpSheet open state={state} race={{ standings, nextStartAt: null }} currentPlayerId={me} onClose={vi.fn()} onConfirm={vi.fn()} />);
+    expect(screen.queryByText(/sans vainqueur/) !== null).toBe(alone);
   });
 
   it('is axe-clean (ADR-0050)', async () => {
