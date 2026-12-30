@@ -204,7 +204,7 @@ fun Route.lobbies(
                 is UseCaseOutcome.Success -> {
                     val lobby = outcome.result.value
                     // Tell peers the game now has an owner so their claim affordance clears (ADR-0098 §2/§6).
-                    sessionManager.broadcast(
+                    rooms.announce(
                         lobbyId,
                         ServerToClientFrame.OwnershipChanged(
                             lobbyId = lobbyId.value,
@@ -280,7 +280,7 @@ fun Route.lobbies(
                 is UseCaseOutcome.Success -> {
                     val lobby = outcome.result.value
                     // Tell peers the game is now ownerless so their claim affordance appears (ADR-0098 §2/§6); mirrors the WS Quitter path.
-                    sessionManager.broadcast(lobbyId, ServerToClientFrame.OwnershipChanged(lobbyId.value, null, null))
+                    rooms.announce(lobbyId, ServerToClientFrame.OwnershipChanged(lobbyId.value, null, null))
                     rooms.changed(lobbyId)
                     call.respond(HttpStatusCode.OK, lobby.shown())
                 }
@@ -348,10 +348,10 @@ fun Route.lobbies(
                     }
                 is UseCaseOutcome.Success -> {
                     // Tell any co-player still on the lobby's WebSocket that the caller's seat is gone.
-                    sessionManager.publish(lobbyId, outcome.result.events)
+                    rooms.announce(lobbyId, outcome.result.events)
                     // A departing owner leaves the game ownerless; tell peers so their claim affordance appears (ADR-0098 §2/§6), mirroring the relinquish path.
                     if (outcome.result.value.relinquishedOwnership) {
-                        sessionManager.broadcast(lobbyId, ServerToClientFrame.OwnershipChanged(lobbyId.value, null, null))
+                        rooms.announce(lobbyId, ServerToClientFrame.OwnershipChanged(lobbyId.value, null, null))
                     }
                     rooms.changed(lobbyId, RaceEvent.DEPARTURE)
                     call.respond(HttpStatusCode.NoContent)

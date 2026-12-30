@@ -613,10 +613,39 @@ class UpdateCellUseCase(
         position: Position,
         letter: Letter?,
         puzzleId: UUID? = null,
+        turn: LobbyTurn = LobbyTurn.Immediate,
     ): UseCaseOutcome<Lobby> {
-        // Step 1: write the cell entry; locked cells short-circuit. Completion is decided in step 3 once the winning word locks.
+        val written = turn.run { write(lobbyId, sessionId, playerId, position, letter, puzzleId) }
+        if (written !is UseCaseOutcome.Success) return written
+        val updated = written.result.value
+        val events = written.result.events
+        val stamp = events.filterIsInstance<LobbyEvent.CellUpdated>().firstOrNull()?.writtenAt ?: return written
+
+        // Step 2: ask grid about the words this letter completes, outside the lock and the turn.
+        val session = updated.game
+        if (session == null || letter == null) return written
+        val letters = session.entries.mapValues { it.value.letter }
+        val verdict = words.check(lobbyId, session.puzzle, position, letters, session.lockedPositions.keys)
+        // ADR-0085: broadcast wrong-completion cells so clients shake synchronously, mirror of WordLocked.
+        val rejected = verdict.rejected.takeIf { it.isNotEmpty() }?.let { LobbyEvent.WordRejected(it, stamp) }
+        val unchecked = LobbyEvent.WordsUnchecked.takeIf { verdict.unanswered }
+        val judged =
+            turn.run {
+                lock(updated, verdict.correct, verdict.correct.mapValues { playerId }, sessionId, stamp, listOfNotNull(rejected, unchecked))
+            }
+        return if (judged is UseCaseOutcome.Success) success(judged.result.value, events + judged.result.events) else judged
+    }
+
+    // Step 1: write the cell entry; locked cells short-circuit. Completion is decided in step 3 once the winning word locks.
+    private suspend fun write(
+        lobbyId: LobbyId,
+        sessionId: SessionId,
+        playerId: PlayerId,
+        position: Position,
+        letter: Letter?,
+        puzzleId: UUID?,
+    ): UseCaseOutcome<Lobby> {
         var writtenAt: Instant? = null
-        var entriesAfter: Map<Position, CellEntry> = emptyMap()
         val updated =
             repo.mutate(lobbyId) { lobby ->
                 // A race keeps its letters in its private grids: see WriteRaceLetterUseCase.
@@ -634,35 +663,26 @@ class UpdateCellUseCase(
                     } else {
                         session.entries + (position to CellEntry(seat.sessionId, letter, now))
                     }
-                entriesAfter = entries
                 lobby.copy(game = session.copy(entries = entries), lastActivityAt = now)
             } ?: return failure(UseCaseError.LobbyNotFound)
         // writtenAt is null when the mutator short-circuited (player not in lobby, not IN_PROGRESS,
         // or position already locked). The locked-no-op case must surface as success-with-no-events.
         val stamp = writtenAt ?: return passthroughOrFailure(updated, playerId)
-
-        val events = mutableListOf<LobbyEvent>(LobbyEvent.CellUpdated(sessionId, position, letter, stamp))
-
-        // Step 2: ask grid about the words this letter completes, outside the lock.
-        val session = updated.game
-        if (session == null || letter == null) return success(updated, events)
-        val letters = entriesAfter.mapValues { it.value.letter }
-        val verdict = words.check(lobbyId, session.puzzle, position, letters, session.lockedPositions.keys)
-        // ADR-0085: broadcast wrong-completion cells so clients shake synchronously, mirror of WordLocked.
-        if (verdict.rejected.isNotEmpty()) events += LobbyEvent.WordRejected(verdict.rejected, stamp)
-        if (verdict.unanswered) events += LobbyEvent.WordsUnchecked
-        return lock(updated, verdict.correct, verdict.correct.mapValues { playerId }, sessionId, stamp, events)
+        return success(updated, listOf(LobbyEvent.CellUpdated(sessionId, position, letter, stamp)))
     }
 
     /** Asks again about every full word not found yet: the letters already there ask nothing by themselves. */
-    suspend fun recheck(lobbyId: LobbyId): UseCaseOutcome<Lobby> {
+    suspend fun recheck(
+        lobbyId: LobbyId,
+        turn: LobbyTurn = LobbyTurn.Immediate,
+    ): UseCaseOutcome<Lobby> {
         val lobby = repo.findById(lobbyId) ?: return failure(UseCaseError.LobbyNotFound)
         val session = lobby.game?.takeIf { lobby.mode != LobbyMode.RACE && lobby.state == LobbyLifecycleState.IN_PROGRESS }
         val last = session?.entries?.values?.maxByOrNull { it.writtenAt } ?: return success(lobby, emptyList())
         val letters = session.entries.mapValues { it.value.letter }
         val verdict = words.check(lobbyId, session.puzzle, written = null, letters, session.lockedPositions.keys)
         val events = if (verdict.unanswered) listOf(LobbyEvent.WordsUnchecked) else emptyList()
-        return lock(lobby, verdict.correct, lobby.findersOf(verdict.correct.keys), last.sessionId, last.writtenAt, events)
+        return turn.run { lock(lobby, verdict.correct, lobby.findersOf(verdict.correct.keys), last.sessionId, last.writtenAt, events) }
     }
 
     /** Each word belongs to whoever wrote its last letter, and a cell shared by two of them to the first (ADR-0086). */

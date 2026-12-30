@@ -120,9 +120,8 @@ fun Route.lobbyWebSocketRoute(
         }
     val recheckWords = { lobbyId: LobbyId, atOnce: Boolean ->
         rechecks.ask(lobbyId, if (atOnce) Duration.ZERO else recheckPause, { sessionManager.connectedCount(lobbyId) > 0 }) {
-            val outcome = useCases.updateCell.recheck(lobbyId)
-            if (outcome is UseCaseOutcome.Success) sessionManager.publish(lobbyId, outcome.result.events)
-            scheduleRematchIfSolved(outcome, backgroundScope, sessionManager, useCases, lobbyId, rematchDelay)
+            val outcome = useCases.updateCell.recheck(lobbyId, races.rooms.sharedTurn(lobbyId))
+            scheduleRematchIfSolved(outcome, backgroundScope, races.rooms, useCases, lobbyId, rematchDelay)
             !outcome.unchecked()
         }
     }
@@ -202,6 +201,7 @@ fun Route.lobbyWebSocketRoute(
                 scheduleReconnectGrace(
                     backgroundScope = backgroundScope,
                     sessionManager = sessionManager,
+                    rooms = races.rooms,
                     useCases = useCases,
                     repo = repo,
                     lobbyId = lobbyId,
@@ -348,10 +348,11 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
                     PlayerId.of(verifiedUserId, SessionId(sid)),
                     Position(parsed.row, parsed.column),
                     letter,
+                    turn = races.rooms.sharedTurn(lobbyId),
                 )
-            handleOutcome(outcome, lobbyId, sessionManager, races.rooms)
+            if (outcome is UseCaseOutcome.Failure) send(encode(outcome.error.toErrorFrame()))
             // ADR-0113: a completed co-op grid arms the server-driven 10s auto-restart on the same room.
-            scheduleRematchIfSolved(outcome, backgroundScope, sessionManager, useCases, lobbyId, rematchDelay)
+            scheduleRematchIfSolved(outcome, backgroundScope, races.rooms, useCases, lobbyId, rematchDelay)
             if (outcome.unchecked()) recheckWords(lobbyId, false)
             // rising typing edge; trailing edge fires from tickOnce after the configured gap.
             presenceAggregator?.recordKeystroke(lobbyId, SessionId(sid))
@@ -430,7 +431,7 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
                 }
             handleOutcome(outcome, lobbyId, sessionManager, races.rooms)
             if (relinquished is UseCaseOutcome.Success) {
-                sessionManager.broadcast(lobbyId, ServerToClientFrame.OwnershipChanged(lobbyId.value, null, null))
+                races.rooms.announce(lobbyId, ServerToClientFrame.OwnershipChanged(lobbyId.value, null, null))
             }
             if (inRace && outcome is UseCaseOutcome.Success) races.rooms.changed(lobbyId, RaceEvent.DEPARTURE)
             // Returning null here only prevents a grace timer when the session
@@ -542,7 +543,7 @@ private suspend fun <T> DefaultWebSocketServerSession.handleOutcome(
 ) {
     when (outcome) {
         is UseCaseOutcome.Success -> {
-            sessionManager.publish(lobbyId, outcome.result.events)
+            rooms.announce(lobbyId, outcome.result.events)
             // GridConfigChanged, ModeChanged and CodeRotated have no dedicated wire frame —
             // re-broadcast the full snapshot so all clients converge on the
             // new lobby fields (per the wire-mapping note in LobbyEvent.kt).
@@ -604,6 +605,7 @@ private suspend fun DefaultWebSocketServerSession.sendInvalidPseudonym(detail: S
 private fun scheduleReconnectGrace(
     backgroundScope: CoroutineScope,
     sessionManager: SessionManager,
+    rooms: LobbyRooms,
     useCases: LobbyUseCases,
     repo: LobbyRepository,
     lobbyId: LobbyId,
@@ -638,7 +640,7 @@ private fun scheduleReconnectGrace(
             if (seat != null) {
                 val outcome = useCases.leaveLobby(lobbyId, SessionId(sessionId), seat.playerId, onlyWhileWaiting = true)
                 if (outcome is UseCaseOutcome.Success) {
-                    sessionManager.publish(lobbyId, outcome.result.events)
+                    rooms.announce(lobbyId, outcome.result.events)
                 }
             }
             // A missing seat (already removed or lobby gone), or one kept by a started game, is the no-op outcome; nothing to broadcast.
@@ -657,7 +659,7 @@ private fun scheduleReconnectGrace(
 private fun <T> scheduleRematchIfSolved(
     outcome: UseCaseOutcome<T>,
     backgroundScope: CoroutineScope,
-    sessionManager: SessionManager,
+    rooms: LobbyRooms,
     useCases: LobbyUseCases,
     lobbyId: LobbyId,
     rematchDelay: Duration,
@@ -668,7 +670,7 @@ private fun <T> scheduleRematchIfSolved(
     val completedAt = solved.game?.completedAt ?: return
     scheduleRematch(
         backgroundScope = backgroundScope,
-        sessionManager = sessionManager,
+        rooms = rooms,
         useCases = useCases,
         lobbyId = lobbyId,
         ownerSessionId = solved.ownerSessionId,
@@ -681,7 +683,7 @@ private fun <T> scheduleRematchIfSolved(
 /** Schedules the ADR-0113 10s auto-restart; re-check-guarded like [scheduleReconnectGrace], no job map. */
 private fun scheduleRematch(
     backgroundScope: CoroutineScope,
-    sessionManager: SessionManager,
+    rooms: LobbyRooms,
     useCases: LobbyUseCases,
     lobbyId: LobbyId,
     ownerSessionId: SessionId,
@@ -699,7 +701,7 @@ private fun scheduleRematch(
                 return@launch
             }
         if (outcome is UseCaseOutcome.Success) {
-            sessionManager.publish(lobbyId, outcome.result.events)
+            rooms.announce(lobbyId, outcome.result.events)
         }
     }
 }
