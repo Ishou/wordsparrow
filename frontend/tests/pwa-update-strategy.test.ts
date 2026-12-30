@@ -217,6 +217,97 @@ describe('registerServiceWorker', () => {
     expect(wbMessageSkipWaiting).toHaveBeenCalledTimes(1);
   });
 
+  it('switches before the first touch where there is no grid, whatever the mouse does', async () => {
+    registerServiceWorker();
+    await settle();
+    window.dispatchEvent(new Event('pointermove'));
+    fireWaiting();
+    expect(wbMessageSkipWaiting).toHaveBeenCalledTimes(1);
+  });
+
+  describe('with a grid on screen', () => {
+    const HOUR = 60 * 60_000;
+    async function withGrid(gridOnScreen = () => true) {
+      const updates = registerServiceWorker({ gridOnScreen });
+      await settle();
+      return updates;
+    }
+
+    it('never reloads in front of a player who comes back to their grid, touched or not', async () => {
+      await withGrid();
+      goHidden();
+      goVisible();
+      fireWaiting();
+      fireControlling();
+      expect(wbMessageSkipWaiting).not.toHaveBeenCalled();
+      expect(reloadMock).not.toHaveBeenCalled();
+    });
+
+    it('reloads once they leave the app, even when a phone froze it halfway the time before', async () => {
+      await withGrid();
+      fireWaiting();
+      goHidden();
+      expect(wbMessageSkipWaiting).toHaveBeenCalledTimes(1);
+      goVisible();
+      fireControlling();
+      expect(reloadMock).not.toHaveBeenCalled();
+      goHidden();
+      expect(reloadMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('waits when a move opens a grid, for the move that leaves it', async () => {
+      let grid = true;
+      const updates = await withGrid(() => grid);
+      fireWaiting();
+      updates.screenChanged();
+      expect(wbMessageSkipWaiting).not.toHaveBeenCalled();
+      grid = false;
+      updates.screenChanged();
+      expect(wbMessageSkipWaiting).toHaveBeenCalledTimes(1);
+      fireControlling();
+      expect(reloadMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('reloads at once for a crash or a missing file', async () => {
+      const updates = await withGrid();
+      fireWaiting();
+      updates.screenCrashed();
+      expect(wbMessageSkipWaiting).toHaveBeenCalled();
+      window.dispatchEvent(new Event('vite:preloadError'));
+      await settle();
+      expect(reloadMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not wait for ever behind a grid nobody has touched for an hour', async () => {
+      await withGrid();
+      fireWaiting();
+      await vi.advanceTimersByTimeAsync(HOUR - 60_000);
+      touch();
+      await vi.advanceTimersByTimeAsync(HOUR - 60_000);
+      expect(wbMessageSkipWaiting).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(HOUR);
+      expect(wbMessageSkipWaiting).toHaveBeenCalled();
+    });
+
+    it.each(['pointermove', 'wheel'])('takes a %s for a player who is there', async (type) => {
+      await withGrid();
+      fireWaiting();
+      await vi.advanceTimersByTimeAsync(HOUR - 60_000);
+      window.dispatchEvent(new Event(type));
+      await vi.advanceTimersByTimeAsync(HOUR - 60_000);
+      expect(wbMessageSkipWaiting).not.toHaveBeenCalled();
+    });
+
+    it('counts the hour again from the return to the app', async () => {
+      await withGrid();
+      goHidden();
+      await vi.advanceTimersByTimeAsync(3 * HOUR);
+      goVisible();
+      fireWaiting();
+      expect(wbMessageSkipWaiting).not.toHaveBeenCalled();
+    });
+  });
+
   it('fetches and loads a fix at once when the screen has crashed', async () => {
     const updates = await playing();
     updates.screenCrashed();

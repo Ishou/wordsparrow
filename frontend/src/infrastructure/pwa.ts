@@ -22,6 +22,14 @@ function installChunkMismatchGuard(wb: Workbox, reload: () => void): void {
 // A tab left open on a desk hears of a deploy within this delay; a phone checks each time the app comes back.
 const CHECK_EVERY_MS = 30 * 60_000;
 
+// A grid left on screen without a touch for this long has nobody in front of it.
+const LEFT_ALONE_MS = 60 * 60_000;
+
+export interface Screen {
+  /** The player has a grid under their eyes, where a reload is never discreet. */
+  gridOnScreen(): boolean;
+}
+
 export interface AppUpdates {
   /** The player just moved to another screen, so a reload interrupts nothing. */
   screenChanged(): void;
@@ -31,7 +39,7 @@ export interface AppUpdates {
 
 const NO_UPDATES: AppUpdates = { screenChanged: () => {}, screenCrashed: () => {} };
 
-export function registerServiceWorker(): AppUpdates {
+export function registerServiceWorker({ gridOnScreen }: Screen = { gridOnScreen: () => false }): AppUpdates {
   if (typeof window === 'undefined') return NO_UPDATES;
   if (!('serviceWorker' in navigator)) return NO_UPDATES;
   if (import.meta.env.DEV) return NO_UPDATES;
@@ -45,6 +53,8 @@ export function registerServiceWorker(): AppUpdates {
   let replaced = false;
   let refreshing = false;
   let touched = false;
+  // The last sign of the player, a mouse that only moves included, or their last return to the app.
+  let presentAt = Date.now();
   let crashed = false;
   let leaving = false;
 
@@ -63,7 +73,8 @@ export function registerServiceWorker(): AppUpdates {
   const switchIfSafe = () => {
     // On a reload, replacing the worker now would fail the script requests the next page is sending through it.
     if (leaving) return;
-    if (crashed || !touched || document.visibilityState === 'hidden') switchVersion();
+    const alone = gridOnScreen() ? Date.now() - presentAt >= LEFT_ALONE_MS : !touched;
+    if (crashed || alone || document.visibilityState === 'hidden') switchVersion();
   };
 
   const check = () => {
@@ -73,7 +84,13 @@ export function registerServiceWorker(): AppUpdates {
 
   installChunkMismatchGuard(wb, reloadOnce);
   for (const type of ['pointerdown', 'keydown']) {
-    window.addEventListener(type, () => { touched = true; }, { capture: true, passive: true });
+    window.addEventListener(type, () => {
+      touched = true;
+      presentAt = Date.now();
+    }, { capture: true, passive: true });
+  }
+  for (const type of ['pointermove', 'wheel']) {
+    window.addEventListener(type, () => { presentAt = Date.now(); }, { capture: true, passive: true });
   }
   // Fires before the `visibilitychange` of a page that is going away.
   window.addEventListener('pagehide', () => { leaving = true; });
@@ -81,12 +98,14 @@ export function registerServiceWorker(): AppUpdates {
     if (document.visibilityState === 'visible') {
       leaving = false;
       touched = false;
+      presentAt = Date.now();
       check();
     }
     switchIfSafe();
   });
   setInterval(() => {
     if (document.visibilityState === 'visible') check();
+    switchIfSafe();
   }, CHECK_EVERY_MS);
 
   wb.addEventListener('waiting', switchIfSafe);
@@ -115,7 +134,9 @@ export function registerServiceWorker(): AppUpdates {
   else window.addEventListener('load', start, { once: true });
 
   return {
-    screenChanged: switchVersion,
+    screenChanged() {
+      if (!gridOnScreen()) switchVersion();
+    },
     screenCrashed() {
       crashed = true;
       check();
