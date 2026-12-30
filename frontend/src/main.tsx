@@ -5,6 +5,7 @@ import { createVibration } from '@/infrastructure/session/localStorageVibration'
 import { loadSkipFilled, saveSkipFilled } from '@/infrastructure/session/localStorageSkipFilled';
 import { localStorageDisplay } from '@/infrastructure/session/localStorageDisplay';
 import { localStorageReducedMotion } from '@/infrastructure/session/localStorageReducedMotion';
+import { lastPlayed, rememberPlayed } from '@/infrastructure/session/localStoragePlayed';
 import { localStorageHome } from '@/infrastructure/session/localStorageHome';
 import { localStorageAuthored } from '@/infrastructure/session/localStorageAuthored';
 import { localStorageSignIn } from '@/infrastructure/session/localStorageSignIn';
@@ -249,11 +250,17 @@ enableMocks()
     // Lazy session-id binding makes session rotation (RGPD erase → reseed) transparent to ui/.
     const soloEntriesStorage: SoloEntriesStorage = {
       loadEntries: loadSoloEntries,
-      saveLetter: saveSoloLetter,
+      saveLetter: (sessionId, puzzleId, ...letter) => {
+        saveSoloLetter(sessionId, puzzleId, ...letter);
+        rememberPlayed(puzzleId);
+      },
       loadLocked: loadSoloLockedCells,
       lockCell: saveSoloLockedCell,
       loadRevealed: loadSoloRevealedCells,
-      reveal: revealSoloLetters,
+      reveal: (sessionId, puzzleId, letters) => {
+        revealSoloLetters(sessionId, puzzleId, letters);
+        rememberPlayed(puzzleId);
+      },
       isHelped: isSoloGridHelped,
       markHelped: markSoloGridHelped,
       loadHintsUsed: loadSoloHintsUsed,
@@ -261,7 +268,7 @@ enableMocks()
       loadElapsed: loadSoloElapsed,
       saveElapsed: saveSoloElapsed,
       clearForPuzzle: clearSoloEntriesForPuzzle,
-      loadLastPlayed: loadSoloLastPlayed,
+      loadLastPlayed: (sessionId, puzzleId) => Math.max(loadSoloLastPlayed(sessionId, puzzleId) ?? 0, lastPlayed(puzzleId) ?? 0) || null,
       hasAnyProgress: (id) => listSoloPuzzleIds(id).length > 0,
     };
     const localSoloEntriesStore: SoloEntriesStore = createSoloEntriesStore({

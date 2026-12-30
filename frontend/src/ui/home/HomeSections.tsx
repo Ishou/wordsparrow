@@ -14,6 +14,17 @@ import { StartedGridCard } from './StartedGridCard';
 import type { HomeModel } from './useHomeModel';
 
 const visitorMain = css({ display: 'flex', flexDirection: 'column', gap: '20px', minWidth: 0, '& > *': { lg: { gridColumn: 'span 2' } } });
+/** On a computer, two halves: the notebook, then the week with what follows it. */
+export const homeRows = css({ lg: { '&:has(> [data-week])': {
+  display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gridTemplateRows: '1fr', columnGap: '22px', '--beside-rows': '1', '&:has(> [data-account])': { '--beside-rows': '2' },
+  '& > *': { gridColumn: '1 / -1' },
+  '& > [data-resume]': { gridColumn: '1', gridRow: '1 / span var(--beside-rows)' },
+  '& > [data-resume=tall]': { gridRow: '1 / span calc(var(--beside-rows) + 1)' },
+  '& > [data-week], & > [data-account]': { gridColumn: '1' },
+  '& > [data-modes]': { gridColumn: '2', gridRow: '1 / span var(--beside-rows)' },
+  '& > [data-resume] ~ [data-week], & > [data-resume] ~ [data-account], & > [data-resume=tall] ~ [data-modes]': { gridColumn: '2', gridRow: 'auto' },
+  '& > [data-resume=beside] ~ [data-modes]': { gridColumn: '1 / -1', gridRow: 'auto' },
+} } });
 const rows = css({ display: 'flex', flexDirection: 'column', gap: '20px', minWidth: 0 });
 // Half of the row when the games, or the account of a guest without any list, come right after it.
 const week = css({ minWidth: 0, display: 'flex', flexDirection: 'column', lg: { gridColumn: '1 / -1', '&:has(+ [data-beside])': { gridColumn: 'span 2' } } });

@@ -9,6 +9,8 @@ import {
 } from '@tanstack/react-router';
 import { describe, expect, it, vi } from 'vitest';
 import type { AuthClient, WhoAmIResult } from '@/application/auth';
+import { localStorageHome } from '@/infrastructure/session/localStorageHome';
+import { lastPlayed, rememberPlayed } from '@/infrastructure/session/localStoragePlayed';
 import { AuthProvider } from '@/ui/components/auth';
 import { MenuSheet } from '@/ui/v2/MenuSheet';
 import { Route as AppLayoutRoute } from '@/ui/routes/app-layout';
@@ -63,7 +65,7 @@ function renderSheetWithTrigger(onCloseSpy?: () => void, authClient: AuthClient 
   const router = createRouter({
     routeTree: rootRoute.addChildren([route]),
     history: createMemoryHistory({ initialEntries: ['/'] }),
-    context: { authClient },
+    context: { authClient, homeMemory: localStorageHome },
   });
   return render(
     <AuthProvider authClient={authClient} getPseudonym={() => 'Lapin 1'}>
@@ -104,6 +106,15 @@ describe('v2 menu sheet', () => {
     expect(decodeURIComponent(google.getAttribute('href') ?? '')).toContain('/play?id=abc');
     expect(screen.queryByRole('link', { name: /Invité/ })).toBeNull();
     window.history.pushState({}, '', '/');
+  });
+
+  it('forgets what the home kept when it signs out', async () => {
+    localStorageHome.remember({ playedTogether: true });
+    rememberPlayed('d-1');
+    renderSheetWithTrigger(undefined, stubAuthClient({ userId: USER_ID, displayName: 'Mésange 7' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ouvrir le menu' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Se déconnecter' }));
+    await waitFor(() => expect([localStorageHome.load(), lastPlayed('d-1')]).toEqual([null, null]));
   });
 
   it('keeps the /compte link for a signed-in player', async () => {

@@ -80,7 +80,7 @@ export function MenuSheet({ open, onClose, streak }: MenuSheetProps) {
   const signalementsGate = useCapabilityGate('admin:signalements');
 
   const { state, refresh } = useAuth();
-  const { authClient } = useRouteContext({ from: '__root__' });
+  const { authClient, homeMemory } = useRouteContext({ from: '__root__' });
   const authed = state.status === 'authed';
   const displayName = authed ? state.whoami.displayName : t('v2.menu.guest');
   const initial = authed ? displayName.trim()[0]?.toUpperCase() ?? '?' : null;
@@ -114,6 +114,7 @@ export function MenuSheet({ open, onClose, streak }: MenuSheetProps) {
     onClose();
     try {
       await authClient.logout();
+      homeMemory?.clear();
       await refresh({ sessionChanged: true });
       void navigate({ to: '/' });
     } catch (cause) {

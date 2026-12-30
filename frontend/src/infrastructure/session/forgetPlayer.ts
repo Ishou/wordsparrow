@@ -1,6 +1,7 @@
 import { eraseDaysPlayed } from '@/infrastructure/analytics/localStorageAudience';
 import { localStorageAuthored } from './localStorageAuthored';
 import { localStorageHome } from './localStorageHome';
+import { playedKey } from './localStoragePlayed';
 import { clearSession, openPageSession, pageIsForgotten, pageSession } from './localStorageSession';
 import { clearAllSoloEntriesForEverySession } from './localStorageSolo';
 import { surveyAnonRatedStore } from './localStorageSurveyAnon';
@@ -44,7 +45,7 @@ export function openPage(reload: () => void): string {
     leaving = true;
     clearKeys(() => sessionStorage, JOIN_CODES);
     // Browsers share the storage between tabs with a delay: a letter typed or a clue reported meanwhile may have landed there.
-    clearKeys(() => localStorage, `bliss.solo.grid.${pageSession}.`, `bliss.solo.sync.${pageSession}`, REPORTS);
+    clearKeys(() => localStorage, `bliss.solo.grid.${pageSession}.`, `bliss.solo.sync.${pageSession}`, playedKey(), REPORTS);
     reload();
   };
   globalThis.addEventListener?.('storage', check);

@@ -1,6 +1,6 @@
 import { Popover } from '@ark-ui/react/popover';
 import { Portal } from '@ark-ui/react/portal';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate, useRouteContext } from '@tanstack/react-router';
 import { useState } from 'react';
 import { css } from 'styled-system/css';
 import type { AuthClient, WhoAmIResult } from '@/application/auth';
@@ -71,6 +71,7 @@ export interface AvatarMenuProps {
 export function AvatarMenu({ authClient, whoami, onBeforeLogout }: AvatarMenuProps) {
   const { refresh } = useAuth();
   const navigate = useNavigate();
+  const { homeMemory } = useRouteContext({ from: '__root__' });
   const [open, setOpen] = useState(false);
 
   const handleLogout = async () => {
@@ -83,6 +84,7 @@ export function AvatarMenu({ authClient, whoami, onBeforeLogout }: AvatarMenuPro
     }
     try {
       await authClient.logout();
+      homeMemory?.clear();
       setOpen(false);
       await refresh({ sessionChanged: true });
       void navigate({ to: '/' });

@@ -1,5 +1,6 @@
 import type { CustomPuzzleSummary, DailySummary } from '@/application';
 import type { HomeMemory, KeptGames, KeptHome, KeptToday } from '@/application/session/HomeMemory';
+import { clearPlayed } from './localStoragePlayed';
 import { keepForPlayer } from './localStorageSession';
 
 const KEY = 'wordsparrow.home';
@@ -51,6 +52,7 @@ export const localStorageHome: HomeMemory = {
     }
   },
   clear() {
+    clearPlayed();
     try {
       globalThis.localStorage?.removeItem(KEY);
     } catch {

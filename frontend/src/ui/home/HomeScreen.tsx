@@ -111,8 +111,8 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
   const customLocked = customGate === 'denied' || (customGate === 'loading' && (!isPlayer || lastWithout));
   const lastName = auth && auth.state.status !== 'authed' ? auth.state.lastName : undefined;
   const playerName = auth?.state.status === 'authed' ? auth.state.whoami.displayName : lastName ?? undefined;
-  // A guest last time keeps the card's place while the server answers.
-  const isGuest = !playerName && (auth?.state.status === 'anon' || lastName === null);
+  // Nobody known here is taken for a guest while the server answers: the card would push the choices down.
+  const isGuest = auth !== null && !playerName;
 
   return (
     <div className={cx(shell, homeTimelineScope)} lang="fr" data-blooms={blooms ? '' : undefined}>

@@ -6,6 +6,8 @@ import {
 } from '@tanstack/react-router';
 import { describe, expect, it, vi } from 'vitest';
 import type { AuthClient, GetMeResult } from '@/application/auth';
+import { localStorageHome } from '@/infrastructure/session/localStorageHome';
+import { lastPlayed, rememberPlayed } from '@/infrastructure/session/localStoragePlayed';
 import { AuthProvider } from '@/ui/components/auth';
 import { Route as RootRoute } from '@/ui/routes/__root';
 import { Route as AppLayoutRoute } from '@/ui/routes/app-layout';
@@ -41,6 +43,7 @@ function renderCompte(authClient: AuthClient) {
     history: createMemoryHistory({ initialEntries: ['/compte'] }),
     context: {
       authClient,
+      homeMemory: localStorageHome,
       getPseudonym: () => 'Lapin 1',
       progressSyncService: undefined,
       surveyClient: undefined,
@@ -99,6 +102,15 @@ describe('/compte — Se déconnecter partout', () => {
     await waitFor(() =>
       expect(screen.getByText('Déconnecté·e de tous les appareils.')).toBeInTheDocument(),
     );
+  });
+
+  it('forgets what the home kept', async () => {
+    localStorageHome.remember({ playedTogether: true });
+    rememberPlayed('d-1');
+    renderCompte(authedClient());
+    await waitFor(() => expect(logoutAllButton()).toBeInTheDocument());
+    await act(async () => { fireEvent.click(logoutAllButton()); });
+    expect([localStorageHome.load(), lastPlayed('d-1')]).toEqual([null, null]);
   });
 
   it('shows an error toast when logoutAll fails', async () => {

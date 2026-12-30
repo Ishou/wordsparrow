@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { KeptHome } from '@/application/session/HomeMemory';
 import { localStorageHome } from '@/infrastructure/session/localStorageHome';
+import { lastPlayed, playedKey, rememberPlayed } from '@/infrastructure/session/localStoragePlayed';
 
 const KEY = 'wordsparrow.home';
 const home: KeptHome = {
@@ -39,6 +40,20 @@ describe('localStorageHome', () => {
     const kept = localStorageHome.load();
     expect(kept?.dailies ?? []).toEqual([]);
     expect(kept?.customs ?? []).toEqual([]);
+  });
+
+  it('knows which grid was played last, even with a clock that went back', () => {
+    rememberPlayed('a', 5_000);
+    rememberPlayed('b', 1_000);
+    expect(lastPlayed('b')).toBeGreaterThan(lastPlayed('a')!);
+    rememberPlayed('b', 6_000);
+    expect(lastPlayed('b')).toBe(5_001);
+    rememberPlayed('b', 60_000);
+    expect(lastPlayed('b')).toBe(60_000);
+    for (let n = 0; n < 60; n += 1) rememberPlayed(`n-${n}`, 70_000);
+    expect(lastPlayed('b')).toBeNull();
+    window.localStorage.setItem(playedKey(), '["a"]');
+    expect(lastPlayed('0')).toBeNull();
   });
 
   it('works without storage', () => {
