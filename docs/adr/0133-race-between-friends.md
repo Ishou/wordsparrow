@@ -87,7 +87,8 @@ of grace of today.
 - Leaving gives up the seat. A racer who had not finished disappears from the
   standings with their grid; one who had finished stays there until the next race
   starts, or until the host goes back to the waiting room, so that everybody learns
-  who won. Losing the connection gives up nothing.
+  who won. Losing the connection gives up nothing. A racer whom the host removes
+  disappears, finished or not (ADR-0029, amendment 2026-12-30).
 - A player left alone finishes alone: nobody wins by default.
 - Everybody starts together after 3, 2, 1: `startedAt` is 3 seconds after
   `gameStarted` is sent, and the browser hides the clues until then. It counts the 3
