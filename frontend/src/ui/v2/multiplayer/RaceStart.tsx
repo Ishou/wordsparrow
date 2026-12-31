@@ -31,9 +31,9 @@ export function useRaceStart(startsAtMs: number | null, why: string | null): num
   return seconds;
 }
 
-const digit = css({ fontFamily: 'wsDisplay', fontSize: '150px', fontWeight: 'semibold', lineHeight: 1, fontVariantNumeric: 'tabular-nums', color: 'ws.text', _lying: { fontSize: '84px' } });
+const digit = css({ fontFamily: 'wsDisplay', fontSize: '150px', fontWeight: 'semibold', lineHeight: 1, fontVariantNumeric: 'tabular-nums', color: 'ws.skyAccent', textShadow: 'calc(var(--paper-side) * -0.01em) -0.01em 0 token(colors.ws.sheetEdge), calc(var(--paper-side) * 0.04em) 0.045em 0 token(colors.ws.shade)', _strongContrast: { textShadow: 'none' }, _lying: { fontSize: '84px' } });
 const faces = css({ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '16px 8px', maxWidth: '360px', margin: 0, padding: 0, listStyle: 'none', _lying: { flexWrap: 'nowrap', maxWidth: 'calc(100vw - 48px)' } });
-const racer = css({ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', width: '76px', minWidth: 0, fontFamily: 'wsUi', fontSize: '14px', fontWeight: 'black', lineHeight: '18px', color: 'ws.text' });
+const racer = css({ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', width: '76px', minWidth: 0, fontFamily: 'wsUi', fontSize: '14px', fontWeight: 'black', lineHeight: '18px', color: 'ws.skyText' });
 const name = css({ maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' });
 
 /** 3, 2, 1: nobody sees a clue before the others (ADR-0133). */

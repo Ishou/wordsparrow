@@ -11,13 +11,13 @@ const slides = { position: 'absolute', transition: 'transform token(durations.ec
 const track = css({ position: 'relative', height: '50px', marginBlock: '-3px', color: 'ws.skyText', fontFamily: 'wsUi' });
 const beforeFlag = css({ marginRight: '22px' });
 const flag = css({ position: 'absolute', top: '16px', right: '-22px' });
-const way = css({ position: 'absolute', top: '23px', insetInline: 0, height: '4px', borderRadius: '2px', overflow: 'hidden', _strongContrast: { outline: '1.5px solid token(colors.ws.cellEdge)' }, bg: 'rgba(255,255,255,0.75)', _dark: { bg: 'rgba(255,255,255,0.28)' } });
-const done = css({ ...slides, insetBlock: 0, left: 0, right: '22px', _before: { content: '""', position: 'absolute', insetBlock: 0, right: 'calc(100% - 11px)', width: '100%', bg: 'ws.skyAccent' } });
+const way = css({ position: 'absolute', top: '23px', insetInline: 0, height: '5px', borderRadius: '2px', overflow: 'hidden', bg: 'ws.cell', boxShadow: '0 0 0 1px token(colors.ws.skyText)', _strongContrast: { boxShadow: '0 0 0 1.5px token(colors.ws.skyText)' }, '@media (forced-colors: active)': { outline: '1px solid CanvasText' } });
+const done = css({ ...slides, insetBlock: 0, left: 0, right: '22px', _before: { content: '""', position: 'absolute', insetBlock: 0, right: 'calc(100% - 11px)', width: '100%', bg: 'ws.cellAction', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'Highlight' } } });
 const runner = css({ ...slides, top: '-1px', left: 0, right: '22px', pointerEvents: 'none' });
 // Fades out where it stands.
 const gone = css({ opacity: 0, transition: 'opacity token(durations.passage) token(easings.part)' });
 const below = css({ top: '29px' });
-const ring = css({ display: 'block', width: '22px', borderRadius: '50%', boxShadow: '0 0 0 1.5px token(colors.ws.surface)' });
+const ring = css({ display: 'block', width: '22px', borderRadius: '28%', outline: '1.5px solid token(colors.ws.cell)' });
 const placeLabel = css({ position: 'absolute', top: 0, left: '27px', fontSize: '14px', fontWeight: 'black', lineHeight: '22px', whiteSpace: 'nowrap' });
 const placeBefore = css({ left: 'auto', right: 'calc(100% + 5px)' });
 
@@ -43,7 +43,7 @@ export function RaceTrack({ racers, won }: { readonly racers: readonly Racer[]; 
 // Eight of them and « Voir le résultat » still hold on a low screen.
 const LOW = '@media (max-height: 760px)';
 const lanes = css({ display: 'flex', flexDirection: 'column', gap: '2px', [LOW]: { gap: 0 }, margin: 0, padding: 0, listStyle: 'none', fontSize: '14px', fontWeight: 'bold', lineHeight: '16px' });
-const lane = css({ display: 'grid', gridTemplateColumns: '12px 66px minmax(0, 1fr)', alignItems: 'center', gap: '10px', height: '30px', [LOW]: { height: '25px', lineHeight: '13px' }, marginInline: '-8px', paddingInline: '8px', borderRadius: '10px' });
+const lane = css({ display: 'grid', gridTemplateColumns: '12px 66px minmax(0, 1fr)', alignItems: 'center', gap: '10px', height: '30px', [LOW]: { height: '25px', lineHeight: '13px' }, marginInline: '-8px', paddingInline: '8px', borderRadius: 'wsControlSmall' });
 const myLane = css({ bg: 'ws.surfaceSoft', fontWeight: 'black' });
 const number = css({ fontWeight: 'black' });
 const inWords = css({ srOnly: true });
@@ -51,8 +51,8 @@ const cut = css({ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'now
 const offlineNote = css({ display: 'block', color: 'ws.textMuted', fontSize: '12px', fontWeight: 'bold', lineHeight: '13px', [LOW]: { lineHeight: '12px' } });
 const stopped = css({ color: 'ws.textMuted', fontSize: '13px' });
 const groove = css({ position: 'relative', height: '24px' });
-const laneWay = css({ position: 'absolute', top: '10px', insetInline: 0, height: '4px', borderRadius: '2px', overflow: 'hidden', bg: 'ws.line' });
-const laneDone = css({ ...slides, insetBlock: 0, left: 0, right: '24px', _before: { content: '""', position: 'absolute', insetBlock: 0, right: 'calc(100% - 12px)', width: '100%', bg: 'ws.action' } });
+const laneWay = css({ position: 'absolute', top: '10px', insetInline: 0, height: '5px', borderRadius: '2px', overflow: 'hidden', bg: 'ws.cell', boxShadow: '0 0 0 1px token(colors.ws.controlLine)', '@media (forced-colors: active)': { outline: '1px solid CanvasText' } });
+const laneDone = css({ ...slides, insetBlock: 0, left: 0, right: '24px', _before: { content: '""', position: 'absolute', insetBlock: 0, right: 'calc(100% - 12px)', width: '100%', bg: 'ws.cellAction', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'Highlight' } } });
 const laneRunner = css({ ...slides, top: 0, left: 0, right: '24px' });
 const arrivedIn = css({ position: 'absolute', right: '32px', lineHeight: '24px', whiteSpace: 'nowrap', fontWeight: 'black', fontVariantNumeric: 'tabular-nums' });
 
