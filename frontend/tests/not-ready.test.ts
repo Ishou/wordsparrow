@@ -12,5 +12,5 @@ it('fades nothing that has words to read while it cannot be pressed: the looks o
     .filter((file) => /\.tsx?$/.test(file) && !NO_WORDS.some((path) => file.startsWith(path)))
     .flatMap((file) => [...readFileSync(join(src, file), 'utf8').matchAll(FADED)].map(([found]) => `${file}: ${found}`));
   // The round button of `pageStyles` holds an arrow too.
-  expect(faded).toEqual(["ui/page/pageStyles.ts: _disabled: { bg: 'transparent', opacity"]);
+  expect(faded).toEqual(["ui/page/pageStyles.ts: _disabled: { bg: 'transparent', color: 'inherit', boxShadow: 'inset 0 0 0 2px currentColor', opacity"]);
 });

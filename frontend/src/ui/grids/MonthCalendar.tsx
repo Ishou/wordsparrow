@@ -14,7 +14,7 @@ const card = css({ display: 'flex', flexDirection: 'column', gap: '12px', lg: { 
 const head = css({ display: 'flex', alignItems: 'center', gap: '8px' });
 const names = css({ flex: 1, minWidth: 0 });
 const count = css({ margin: '1px 0 0', fontSize: '14px', fontWeight: 'bold', lineHeight: '20px', color: 'ws.text' });
-const monthButton = css({ lg: { bg: 'color-mix(in srgb, token(colors.ws.line) 50%, token(colors.ws.surface))' } });
+const monthButton = css({ lg: { '&:not(:disabled)': { bg: 'ws.button', boxShadow: 'wsOnCard' } } });
 // Solves (width / 7 - day) / 2 = -1 px (-2 px for larger days): the first and last go 1 px past the first stroke of the title, never past the screen.
 const PAST = { phone: 'min(100% / 12 - 21px, 50vw - 50% - 8px)', computer: 'calc(100% / 12 - 29.2px)' };
 // On the narrowest phones the grid runs into the page margins so that each day stays 44 px wide.

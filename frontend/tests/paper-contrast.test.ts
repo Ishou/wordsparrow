@@ -4,7 +4,7 @@ import { AMBIENCES, colourOf, ROLES, tokenOf, type Role } from '@/design-system/
 type Name = keyof typeof ROLES;
 type Pairs = Partial<Record<Name, readonly Name[]>>;
 
-const SHEETS = ['surface', 'surfaceSoft', 'surfaceFloating', 'card', 'sable', 'jade', 'dayTile'] as const;
+const SHEETS = ['surface', 'surfaceSoft', 'surfaceFloating', 'card', 'sable', 'jade', 'dayTile', 'button'] as const;
 const PAGE = ['pageTop', 'pageBottom', 'heroTop', 'heroBottom', 'heroFlat'] as const;
 const SKY = ['skyTop', 'skyMid', 'skyBottom', 'sceneHalo', 'sceneHillFar', 'sceneHillMid'] as const;
 const GROUNDS = ['ground', 'groundMid', 'groundDeep'] as const;
@@ -33,6 +33,7 @@ const WORDS: Pairs = {
   skyText: [...SKY, ...PAGE],
   skyAccent: ['skyTop', 'skyMid', 'skyBottom', ...PAGE],
   onSkyAction: ['skyAction'],
+  onTicket: ['ticket'],
   groundText: GROUNDS,
   cellInk: FACES,
   onCellAction: ['cellAction'],
@@ -57,6 +58,7 @@ const PARTS: Pairs = {
   sakura: ['surface', 'card'],
   controlLine: ['surface', 'surfaceSoft'],
   skyAction: [...SKY, ...PAGE],
+  ticket: ['surface', 'surfaceSoft'],
   onAvatar: ['avatar'],
   onTileRose: ['tileRose'], onTileSky: ['tileSky'], onTileGreen: ['tileGreen'], onTileSand: ['tileSand'],
   drawnClue: ['surface', 'surfaceSoft'], drawnEdge: ['surface'], sampleFoundEdge: ['sampleFound'],
@@ -79,7 +81,7 @@ const NOTHING_TO_READ: readonly Name[] = [
   'drawnWord', 'thumbShared', 'sampleEdge', 'keyEdge', 'clueSheetEdge',
   'sunLow', 'sunLowHalo', 'sunHigh', 'sunRays', 'sunSetting', 'moon', 'moonFace', 'star', 'pictureMatinTop', 'pictureMatinMid', 'pictureMatinBottom',
   'pictureApresMidiTop', 'pictureApresMidiMid', 'pictureApresMidiBottom', 'pictureSoirTop', 'pictureSoirMid', 'pictureSoirBottom', 'pictureNuitTop', 'pictureNuitBottom',
-  'sheetEdge', 'shade', 'board', 'cellShade', 'sceneSun', 'sceneSunEdge', 'sceneMist', 'sceneHill', 'sceneBank', 'sceneWater', 'sceneSand', 'sceneStone',
+  'ticketEdge', 'ticketDots', 'buttonEdge', 'sheetEdge', 'shade', 'board', 'cellShade', 'sceneSun', 'sceneSunEdge', 'sceneMist', 'sceneHill', 'sceneBank', 'sceneWater', 'sceneSand', 'sceneStone',
   'sceneBark', 'sceneBarkEdge', 'scenePine', 'scenePineEdge', 'sceneRoof', 'sceneWall', 'sceneShade',
 ];
 

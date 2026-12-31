@@ -66,6 +66,14 @@ export const ROLES = {
   statusLost: { day: '#6F7A6C', nuit: '#A9BDB2' },
   scrim: { day: 'rgba(6,30,24,0.5)', nuit: 'rgba(1,14,12,0.65)' },
 
+  // The main button is a ticket, the others are plain sheets: `button` lies on a card.
+  ticket: { day: ROSE, nuit: '#FFF6E0', strong: { day: '#8E1D45' } },
+  onTicket: { day: '#FFFFFF', nuit: '#A3224E', strong: { nuit: '#7E0F3A' } },
+  ticketEdge: { day: '#F2799A', nuit: '#FFFFFF' },
+  ticketDots: { day: '#F59AB2', nuit: '#D9879F' },
+  button: { day: '#FBE9CF', nuit: '#2A6657', strong: { nuit: '#174E42' } },
+  buttonEdge: { day: '#FFFFFF', nuit: '#4F8F7B' },
+
   // One pastel per kind of settings row, then the state of a subscription or a receipt.
   tileRose: { day: '#FBCBD5', nuit: '#7A2F52' }, onTileRose: { day: '#7A1E40', nuit: '#FFD3DD' },
   tileSky: { day: '#CFE6E6', nuit: '#24565F' }, onTileSky: { day: '#174650', nuit: '#CDEBEF' },

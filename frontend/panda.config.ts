@@ -2,6 +2,12 @@ import { defineConfig } from '@pandacss/dev';
 import { paperColours } from './src/design-system/look/paperRoles.ts';
 import { paperLightCss } from './src/design-system/look/paperLight.ts';
 
+// A sheet of paper lit from one side: a thin edge in the light, a shadow on the other, longer as it lies higher.
+const paper = (edge: string, across: number, down: number) => `inset calc(var(--paper-side) * 1px) 1px 0 {colors.ws.${edge}}, calc(var(--paper-side) * ${across}px) ${down}px 0 {colors.ws.shade}`;
+const SHEET = paper('sheetEdge', 3, 4);
+const HIGH_SHEET = paper('sheetEdge', 4, 6);
+const ON_SHEET = paper('buttonEdge', 2, 2.5);
+
 // Panda CSS (ADR-0002 §3): shapes, type and motion here; every colour in `paperRoles.ts` (ADR-0138).
 export default defineConfig({
   preflight: true,
@@ -90,13 +96,13 @@ export default defineConfig({
       radii: {
         sm: { value: '4px' }, md: { value: '8px' }, lg: { value: '16px' },
         // One name per role (ADR-0129): two roles may share a value today and part in another look.
-        wsSheet: { value: '28px' }, wsPanel: { value: '28px' }, wsSidePanel: { value: '26px' },
-        wsCard: { value: '22px' }, wsCardSmall: { value: '18px' }, wsRow: { value: '14px' },
-        wsControl: { value: '18px' }, wsControlSmall: { value: '12px' }, wsButton: { value: '14px' }, wsTouchPill: { value: '22px' }, wsPill: { value: '999px' }, wsTrack: { value: '16px' }, wsCodeBox: { value: '14px' },
-        wsMenu: { value: '18px' }, wsMenuItem: { value: '13px' }, wsNotice: { value: '18px' }, wsMessage: { value: '16px' },
+        wsSheet: { value: '18px' }, wsPanel: { value: '14px' }, wsSidePanel: { value: '26px' },
+        wsCard: { value: '10px' }, wsCardSmall: { value: '10px' }, wsRow: { value: '8px' },
+        wsControl: { value: '11px' }, wsControlSmall: { value: '8px' }, wsTicket: { value: '7px' }, wsButton: { value: '11px' }, wsTouchPill: { value: '11px' }, wsPill: { value: '999px' }, wsTrack: { value: '11px' }, wsCodeBox: { value: '9px' },
+        wsMenu: { value: '12px' }, wsMenuItem: { value: '8px' }, wsNotice: { value: '10px' }, wsMessage: { value: '9px' },
         wsCell: { value: '8px' }, wsCellDemo: { value: '9px' }, wsKey: { value: '10px' }, wsLetter: { value: '7px' }, wsLetterSmall: { value: '6px' },
-        wsPicture: { value: '14px' }, wsPictureLarge: { value: '16px' }, wsIcon: { value: '15px' }, wsIconSmall: { value: '13px' }, wsIconLarge: { value: '17px' }, wsIconSetting: { value: '14px' },
-        wsTag: { value: '9px' }, wsTagLarge: { value: '10px' }, wsTagOnSky: { value: '12px' },
+        wsPicture: { value: '8px' }, wsPictureLarge: { value: '12px' }, wsIcon: { value: '11px' }, wsIconSmall: { value: '9px' }, wsIconLarge: { value: '12px' }, wsIconSetting: { value: '10px' },
+        wsTag: { value: '7px' }, wsTagLarge: { value: '7px' }, wsTagOnSky: { value: '9px' },
       },
       // Panda can't resolve cross-file import constants; token required (ADR-0036).
       sizes: {
@@ -109,22 +115,24 @@ export default defineConfig({
         // a light cream surface still wants a near-black-with-warmth
         // shadow rather than a tinted one.
         floating: { value: '0 2px 4px rgba(10, 10, 12, 0.6)' },
-        // Cards of the redesigned screens (ADR-0129).
-        wsCard: { value: '0 6px 18px -8px rgba(33, 75, 64, 0.28)' },
-        wsCardHover: { value: '0 12px 28px -10px rgba(33, 75, 64, 0.42)' },
-        wsReading: { value: '0 1px 2px rgba(20,64,47,0.05), 0 10px 22px rgba(20,64,47,0.08)' },
-        wsPanel: { value: '0 24px 60px rgba(20,64,47,0.18)' },
+        wsCard: { value: SHEET },
+        wsCardHover: { value: HIGH_SHEET },
+        // A sheet that comes from the bottom of a phone, then a button that lies on a card.
+        wsSheet: { value: 'inset 0 1.5px 0 {colors.ws.sheetEdge}, 0 -4px 0 {colors.ws.shade}' },
+        wsOnCard: { value: ON_SHEET },
+        wsReading: { value: SHEET },
+        wsPanel: { value: HIGH_SHEET },
         wsSidePanel: { value: '0 18px 40px -20px rgba(20,40,50,0.5)' },
         wsClue: { value: '0 10px 26px -14px rgba(20,40,50,0.6)' },
-        wsNotice: { value: '0 6px 16px -8px rgba(20,40,50,0.6)' },
-        wsMessage: { value: '0 2px 10px rgba(20,64,47,0.22)' },
-        wsMenu: { value: '0 12px 32px -8px rgba(20,40,34,0.45)' },
+        wsNotice: { value: SHEET },
+        wsMessage: { value: SHEET },
+        wsMenu: { value: HIGH_SHEET },
         wsPlayMenu: { value: '0 20px 44px -14px rgba(20,40,50,0.5)' },
-        wsAccountMenu: { value: '0 16px 44px rgba(20,40,34,0.22)' },
-        wsResultAction: { value: '0 10px 20px -8px rgba(20,64,47,0.45)' },
+        wsAccountMenu: { value: HIGH_SHEET },
+        wsResultAction: { value: SHEET },
         // On frosted glass: a pill, then a round button.
         wsGlass: { value: '0 2px 12px rgba(20,64,47,0.14)' },
-        wsGlassButton: { value: '0 1px 2px rgba(20,64,47,0.08)' },
+        wsGlassButton: { value: ON_SHEET },
       },
     },
     semanticTokens: {
@@ -138,7 +146,7 @@ export default defineConfig({
       shadows: {
         // The main button on the sky, then what floats over a page that scrolls.
         wsSkyAction: { value: { base: '0 10px 20px -8px color-mix(in srgb, {colors.ws.action} 60%, transparent)', _soir: '0 10px 20px -8px rgba(40,25,60,0.55)', _dark: '0 10px 20px -8px rgba(0,0,0,0.55)' } },
-        wsFloating: { value: { base: '0 6px 18px -6px rgba(20,64,47,0.35), 0 0 0 1px rgba(20,64,47,0.06)', _dark: '0 6px 18px -6px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.10)' } },
+        wsFloating: { value: SHEET },
       },
       // The names, the values and their contrast: ADR-0138.
       colors: paperColours,
