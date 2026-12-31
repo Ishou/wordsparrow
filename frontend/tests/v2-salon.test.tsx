@@ -349,7 +349,7 @@ describe('v2 SalonScreen', () => {
       expect(choice.compareDocumentPosition(screen.getByRole('button', { name: /Afficher le code/ }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
       expect(screen.getByRole('button', { name: 'Ensemble une seule grille', pressed: true })).toBeTruthy();
       const drawn = [...choice.querySelectorAll('button')].map((b) => b.querySelector('svg[viewBox]')!.getAttribute('viewBox'));
-      expect(drawn).toEqual(['0 0 70 70', '0 0 118 77']);
+      expect(drawn).toEqual(['0 0 64 48', '0 0 106 33']);
       fireEvent.click(screen.getByRole('button', { name: 'Course chacun sa grille', pressed: false }));
       expect(props.onSetMode).toHaveBeenCalledExactlyOnceWith('RACE');
       expect(screen.getByRole('button', { name: 'Lancer la partie' })).toBeTruthy();
@@ -379,7 +379,7 @@ describe('v2 SalonScreen', () => {
       const { unmount } = await renderSalonReady({ ...guest, lobby: race });
       expect(screen.getByRole('heading', { name: 'Mésange va lancer la course' })).toBeTruthy();
       expect(screen.getByText('Chacun sa grille, la même pour tous')).toBeTruthy();
-      expect(document.querySelector('svg[viewBox="0 0 118 77"]')).not.toBeNull();
+      expect(document.querySelector('svg[viewBox="0 0 106 33"]')).not.toBeNull();
       expect(screen.queryByRole('group', { name: 'Le jeu' })).toBeNull();
       unmount();
       await renderSalonReady({ ...guest, lobby: { ...race, ownerSessionId: 'gone' as SessionId } });
@@ -391,7 +391,7 @@ describe('v2 SalonScreen', () => {
       expect(screen.queryByText('Le jeu')).toBeNull();
       unmount();
       const guest = await renderSalonReady({ isHost: false, currentPlayerId: guestPlayerId });
-      expect(guest.container.querySelector('svg[viewBox="0 0 70 70"]')).toBeNull();
+      expect(guest.container.querySelector('svg[viewBox="0 0 64 48"]')).toBeNull();
     });
   });
 

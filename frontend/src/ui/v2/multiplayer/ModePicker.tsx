@@ -1,4 +1,3 @@
-import { FlagCheckered } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import type { LobbyMode } from '@/domain/game';
 import { t } from '@/ui/i18n';
@@ -13,31 +12,25 @@ const detail = css({ display: 'block', color: 'ws.textMuted', fontSize: '14px', 
 const outlined = css({ stroke: 'ws.drawnEdge' });
 const drawing = css({ display: 'block', maxWidth: '100%', height: 'auto' });
 
-// '#' is a clue, '.' a cell still open, 0 and 1 the player who found the letter.
-const SHARED = ['#01#1', '00011', '1#011', '10#01', '110.0'];
-const LEADING = ['#00#0', '00000', '0#000', '00#00', '000.0'];
-const BEHIND = ['#11#1', '11111', '1#1..', '..#..', '.....'];
-const SEATS: Record<string, string> = { 0: 'var(--colors-ws-seat2)', 1: 'var(--colors-ws-seat4)' };
+// '#' is a clue, '.' a cell still open, 0 to 2 the player who found the letter.
+const SHARED = ['#00.', '11#2', '.221'];
+const RACERS = [['#00', '00#', '00.'], ['#11', '11#', '...'], ['#22', '..#', '...']];
+const SEATS: Record<string, string> = { 0: 'var(--colors-ws-seat0)', 1: 'var(--colors-ws-seat1)', 2: 'var(--colors-ws-seat2)' };
 
 function Cells({ rows, step, onCard }: { readonly rows: readonly string[]; readonly step: number; readonly onCard: boolean }) {
   return rows.flatMap((row, y) => [...row].map((kind, x) => (
-    <rect key={`${x}-${y}`} x={x * step + 0.6} y={y * step + 0.6} width={step - 1.2} height={step - 1.2} rx={step / 4.2} className={kind === '#' ? clue : kind === '.' ? cx(cell, onCard && outlined) : undefined} fill={SEATS[kind]} />
+    <rect key={`${x}-${y}`} x={x * step + 0.75} y={y * step + 0.75} width={step - 1.5} height={step - 1.5} rx={step * 0.19} className={kind === '#' ? clue : kind === '.' ? cx(cell, onCard && outlined) : undefined} fill={SEATS[kind]} />
   )));
 }
 
-/** One grid in two colours, or two grids and a flag. `onCard`: smaller, on the white card of a guest. */
+/** One grid in the colours of all, or a grid each. `onCard`: smaller, on the white card of a guest. */
 export function ModeDrawing({ mode, onCard = false }: { readonly mode: LobbyMode; readonly onCard?: boolean }) {
-  const [width, height] = mode === 'RACE' ? [118, 77] : [70, 70];
+  const [width, height] = mode === 'RACE' ? [106, 33] : [64, 48];
   const scale = onCard ? 0.8 : 1;
   return (
     <svg className={drawing} width={width * scale} height={height * scale} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
-      {mode === 'RACE' ? (
-        <>
-          <g transform="translate(0 22)"><Cells rows={BEHIND} step={11} onCard={onCard} /></g>
-          <g transform="translate(63 22)"><Cells rows={LEADING} step={11} onCard={onCard} /></g>
-          <FlagCheckered x={96} y={0} size={22} weight="fill" />
-        </>
-      ) : <Cells rows={SHARED} step={14} onCard={onCard} />}
+      {mode === 'RACE' ? RACERS.map((rows, i) => <g key={i} transform={`translate(${i * 36.5} 0)`}><Cells rows={rows} step={11} onCard={onCard} /></g>)
+        : <Cells rows={SHARED} step={16} onCard={onCard} />}
     </svg>
   );
 }

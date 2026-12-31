@@ -81,7 +81,7 @@ export const ROLES = {
   pillGood: tileGreen, onPillGood: onTileGreen, pillMuted: tileSand, onPillMuted: onTileSand,
 
   // Small pictures: a grid on a choice, the letters of an option, a grid in a list.
-  drawnClue: { day: '#17503C', nuit: '#7FC2A3' }, drawnWord: { day: '#F7A3B6' }, drawnEdge: { day: '#5F7A62', nuit: '#9CC4B2' },
+  drawnClue: { day: '#17503C', nuit: '#7FC2A3' }, drawnWord: { day: '#F7A3B6' }, drawnEdge: { day: '#5F7A62', nuit: '#9CC4B2' }, drawnMat: { day: '#5DA884' }, drawnMatChosen: { day: '#D98BA0' },
   sample: { day: PAPER }, sampleEdge: { day: '#D9CFB4' }, sampleFound: { day: '#CDEBD0' }, sampleFoundEdge: { day: '#2A7A54' }, onSample: { day: INK },
   thumbClue: { day: '#17543F', nuit: '#7FC2A3' }, thumbLetter: { day: '#D93F6C', nuit: '#FF9DB4' }, thumbEmpty: { day: '#EFE6CC', nuit: '#0F3B33' }, thumbShared: { day: '#9C82D0' },
 

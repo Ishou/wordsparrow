@@ -2,11 +2,10 @@ import { useId } from 'react';
 import { css } from 'styled-system/css';
 import { Defs } from '@/ui/home/HomeGreetingArt';
 import { t } from '@/ui/i18n';
-import { DrawnCells, GRID_SIZES } from './GridSizePicker';
+import { DrawnGrid, GRID_SIZES } from './GridSizePicker';
 
 const WIDTH = 250;
 const GROUND = 108;
-const SCALE = 14 / 8;
 const LETTER = 30;
 
 const picture = css({ display: 'block', overflow: 'visible', width: '100%', maxHeight: 'var(--picture-max, none)', userSelect: 'none' });
@@ -19,7 +18,8 @@ const rightEdge = css({ fill: 'ws.sampleFoundEdge' });
 
 // A small, a middle and the largest one: together they take the whole width.
 const SHOWN = [7, 11, 28].map((width) => GRID_SIZES.find((size) => size.width === width)!);
-const LEFT = [0, 55, 138];
+const LEFT = [3, 58, 141];
+const SIZES = [39, 67, 106];
 
 function Word({ x, green, text }: { readonly x: number; readonly green: boolean; readonly text: string }) {
   return (
@@ -41,12 +41,15 @@ export function OptionsPicture() {
   const id = `${useId().replace(/:/g, '')}-`;
   return (
     <svg data-picture="" className={picture} viewBox={`0 -8 ${WIDTH} 214`} aria-hidden="true">
-      {SHOWN.map(({ width, height, rows }, i) => (
-        <g key={width}>
-          <g transform={`translate(${LEFT[i]} ${GROUND - rows.length * 14}) scale(${SCALE})`}><DrawnCells rows={rows} /></g>
-          <text className={caption} x={LEFT[i]! + rows[0].length * 7} y={GROUND + 18}>{width} × {height}</text>
-        </g>
-      ))}
+      {SHOWN.map(({ width, height }, i) => {
+        const size = SIZES[i]!;
+        return (
+          <g key={width}>
+            <g transform={`translate(${LEFT[i]} ${GROUND - 3 - (height / width) * size})`}><DrawnGrid width={width} height={height} size={size} /></g>
+            <text className={caption} x={LEFT[i]! + size / 2} y={GROUND + 18}>{width} × {height}</text>
+          </g>
+        );
+      })}
       <Word x={7} green text={t('v2.custom.confirm.live')} />
       <Word x={147} green={false} text={t('v2.custom.confirm.end')} />
       <Defs p={id} />
