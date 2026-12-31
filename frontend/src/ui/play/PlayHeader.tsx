@@ -19,6 +19,7 @@ const heading = css({ margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', w
 // « Mer. 24 » rather than « Merc… » where the buttons leave no room for the day; with a month, the weekday goes last of all.
 const DAY = /^(\p{L}{3})\p{L}+ (\d+(?:er)?)$/u;
 const DATE = /^(\p{L}{3})\p{L}+ (\d+(?:er)?) (\p{L}+)$/u;
+const SHEET = / n° \d+$/u;
 const whole = css({ '@container (max-width: 107.98px)': { srOnly: true } });
 const brief = css({ display: 'none', '@container (max-width: 107.98px)': { display: 'inline' } });
 const wholeDate = css({ '@container (max-width: 197.98px)': { srOnly: true } });
@@ -30,9 +31,10 @@ function DayName({ title }: { readonly title: string }) {
   const day = DAY.exec(title);
   if (day) return <><span className={whole}>{title}</span><span className={brief} aria-hidden="true">{`${day[1]}. ${day[2]}`}</span></>;
   const date = DATE.exec(title);
-  if (!date) return title;
-  const short = `${date[2]} ${shortMonth(date[3]!)}`;
-  return <><span className={wholeDate}>{title}</span><span className={shortDate} aria-hidden="true">{`${date[1]}. ${short}`}</span><span className={briefDate} aria-hidden="true">{short}</span></>;
+  const sheet = SHEET.exec(title)?.[0].replace(' n', 'N');
+  if (!date && !sheet) return title;
+  const short = date ? `${date[2]} ${shortMonth(date[3]!)}` : sheet;
+  return <><span className={wholeDate}>{title}</span><span className={shortDate} aria-hidden="true">{date ? `${date[1]}. ${short}` : short}</span><span className={briefDate} aria-hidden="true">{short}</span></>;
 }
 const advance = css({ display: 'flex', alignItems: 'center', gap: '8px', minHeight: '16px', fontSize: '14px', lineHeight: '16px' });
 const track = css({ width: '52px', minWidth: 0, height: '6px', borderRadius: '3px', overflow: 'hidden', bg: 'rgba(255,255,255,0.7)', _dark: { bg: 'rgba(255,255,255,0.2)' }, _strongContrast: { outline: '2px solid token(colors.ws.cellEdge)' }, '@media (forced-colors: active)': { outline: '1px solid CanvasText' } });

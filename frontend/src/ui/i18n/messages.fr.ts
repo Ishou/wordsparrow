@@ -1306,6 +1306,7 @@ export const fr = {
   'authored.received.waiting': 'Quelqu’un t’a fait une grille',
   'authored.received.play': 'Jouer',
   'authored.received.report': 'Signaler cette grille',
+  'paper.play.title': 'Grille papier n° {{number}}',
   'authored.play.title': 'Signée {{author}}',
   'authored.win.tell': 'Le dire à {{author}}',
   'authored.win.tell.text': 'J’ai fini ta grille en {{time}}.',

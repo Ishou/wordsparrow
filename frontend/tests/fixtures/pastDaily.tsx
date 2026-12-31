@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider, type AnyRouter } from '@tanstack/react-router';
 import { expect, vi, type Mock } from 'vitest';
 import type { GridSolution, PuzzleRepository, PuzzleSolver } from '@/application';
 import type { SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
@@ -21,6 +21,7 @@ export const PAST = '2026-05-04';
 
 export interface PastDaily {
   readonly container: HTMLElement;
+  readonly router: AnyRouter;
   readonly unmount: () => void;
   readonly store: SoloEntriesStore;
   readonly save: Mock;
@@ -57,9 +58,10 @@ export async function openPast({ player = null, whoami = async () => player, las
       </AuthProvider>
     ),
   });
-  const view = render(<RouterProvider router={createRouter({ routeTree: rootRoute, history: createMemoryHistory() })} />);
+  const router = createRouter({ routeTree: rootRoute, history: createMemoryHistory() });
+  const view = render(<RouterProvider router={router} />);
   await screen.findByRole('textbox', { name: 'Ligne 1, colonne 2' });
-  return { container: view.container, unmount: view.unmount, store, save, lock, fetchSolution, trackEvent, validate };
+  return { container: view.container, router, unmount: view.unmount, store, save, lock, fetchSolution, trackEvent, validate };
 }
 
 export const press = (name: string | RegExp, within_: ReturnType<typeof within> | typeof screen = screen) => fireEvent.click(within_.getByRole('button', { name }));

@@ -22,4 +22,6 @@ export interface Puzzle {
   readonly custom?: { readonly confirmWords: boolean };
   /** Present only on a grid made from a player’s own words (ADR-0132). */
   readonly authored?: { readonly authorName: string };
+  /** Present only on the grid of a printed sheet (ADR-0136). */
+  readonly paper?: { readonly number: number };
 }

@@ -3,7 +3,7 @@ import { Lightbulb, MagnifyingGlass, Trophy } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import type { ProgressSyncService } from '@/application/progress';
 import type { Position, Puzzle } from '@/domain';
-import type { CustomPuzzles, DailySolutions, PuzzleRepository, PuzzleSolver } from '@/application';
+import type { CustomPuzzles, DailySolutions, PaperGrid, PuzzleRepository, PuzzleSolver } from '@/application';
 import type { AuthClient } from '@/application/auth';
 import type { AnalyticsPort } from '@/application/analytics';
 import type { ReportSurface, SurveyClient } from '@/application/survey';
@@ -80,6 +80,8 @@ export interface PlayScreenProps {
   readonly puzzleRepository: PuzzleRepository;
   readonly customPuzzles?: CustomPuzzles;
   readonly dailySolutions?: DailySolutions;
+  /** What comes with the grid of a printed sheet. */
+  readonly paper?: Omit<PaperGrid, 'puzzle'>;
   readonly soundPlayer?: SoundPlayer;
   readonly soundStore?: SoundStore;
   readonly displayStore?: DisplayStore;
@@ -94,12 +96,12 @@ export interface PlayScreenProps {
   readonly onReportGrid?: () => void;
 }
 
-export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, gridPlaces, puzzleRepository, customPuzzles, dailySolutions, soundPlayer, soundStore, displayStore, skipFilledStore, vibration, surveyClient, reportSurface = 'daily', analytics, progressSyncService, authClient, onReportGrid }: PlayScreenProps) {
+export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, gridPlaces, puzzleRepository, customPuzzles, dailySolutions, paper, soundPlayer, soundStore, displayStore, skipFilledStore, vibration, surveyClient, reportSurface = 'daily', analytics, progressSyncService, authClient, onReportGrid }: PlayScreenProps) {
   const [winDismissed, setWinDismissed] = useState(false);
   const goBack = useGoBack();
   // Read once: midnight must not rename an open grid.
   const [day] = useState(() => date ?? isoUtcDate(new Date()));
-  const [title] = useState(() => (puzzle.authored ? t('authored.play.title', { author: puzzle.authored.authorName }) : puzzle.custom ? `${puzzle.width} × ${puzzle.height}` : gridTitle(day, isoUtcDate(new Date()))));
+  const [title] = useState(() => (puzzle.paper ? t('paper.play.title', puzzle.paper) : puzzle.authored ? t('authored.play.title', { author: puzzle.authored.authorName }) : puzzle.custom ? `${puzzle.width} × ${puzzle.height}` : gridTitle(day, isoUtcDate(new Date()))));
   const boardRef = useRef<PuzzleBoardHandle>(null);
   const touchPrimary = useTouchPrimary();
   // Pre-emptive blur on hide so reopening the PWA doesn't re-pop the OS keyboard (inputMode="none" is ignored on resume).
@@ -133,11 +135,11 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, gridP
   // Only cells validated after a real interaction animate.
   const userActedRef = useRef(false);
 
-  const isDaily = !puzzle.custom && !puzzle.authored;
+  const isDaily = !puzzle.custom && !puzzle.authored && !puzzle.paper;
   const isPast = day < useTodayIso();
   const revealRef = useRef<SolutionOptions['onReveal']>(() => {});
   const [signingIn, setSigningIn] = useState(false);
-  const source = puzzle.custom
+  const source = paper ? async () => paper.solution : puzzle.custom
     ? customPuzzles && (() => customPuzzles.fetchSolution(puzzle.id))
     : isDaily && isPast && dailySolutions ? () => dailySolutions.fetchSolution(day) : undefined;
   const solution = useSolution({ puzzle, source, analytics, onReveal: (...asked) => revealRef.current(...asked), onSignedOut: () => setSigningIn(true) });
@@ -491,7 +493,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, gridP
       soundStore={soundStore}
       displayStore={displayStore}
       // What a player wrote never reaches the survey (ADR-0132).
-      report={{ client: puzzle.authored ? undefined : surveyClient, surface: reportSurface, puzzleId: puzzle.id }}
+      report={{ client: puzzle.authored ? undefined : surveyClient, surface: reportSurface, puzzleId: paper?.dailyId ?? puzzle.id }}
       onReportGrid={onReportGrid}
       actions={offersSolution && givesLetters ? [{ icon: Lightbulb, label: t('play.reveal.other'), onClick: openSolution }] : undefined}
       clue={shown ? reading.clue && {
@@ -517,7 +519,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, gridP
             <Trophy aria-hidden="true" weight="fill" />
             {t('play.results.cta')}
           </Button>
-        ) : shown ? <SolutionKey onBack={solution.back} next={isDaily ? <NextGrid puzzleId={puzzle.id} puzzleRepository={puzzleRepository} soloEntriesStore={soloEntriesStore} /> : null} /> : null
+        ) : shown ? <SolutionKey onBack={solution.back} next={isDaily || puzzle.paper ? <NextGrid puzzleId={puzzle.id} puzzleRepository={puzzleRepository} soloEntriesStore={soloEntriesStore} /> : null} /> : null
       }
       board={
         <div className={cx(viewportFill, boards)}>
