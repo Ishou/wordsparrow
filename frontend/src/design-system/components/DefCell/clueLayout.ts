@@ -1,4 +1,4 @@
-import { CLUE_WIDTHS } from './clueWidths';
+import { CLUE_WIDTHS } from './clueWidths.ts';
 
 // All lengths are for a cell of 56 px, and grow with it.
 export const CLUE_CELL_PX = 56;
@@ -7,7 +7,7 @@ const ROOM_ACROSS = 50.5;
 // Under 10 px, going closer to the edge reads better than smaller letters.
 const ROOM_ACROSS_SMALL = 52.6;
 const ROOM_DOWN = { whole: 53.2, half: 25.4 } as const;
-const MAX_LINES = 4;
+export const MAX_LINES = 4;
 
 const KEPT_WHOLE = false;
 const CUT_ALLOWED = true;
@@ -126,17 +126,23 @@ function bestSplit(text: string, upTo: readonly number[], breaks: readonly Break
   return best;
 }
 
-/** Text size and lines of a clue, alone in its cell or sharing it. */
-export function layoutClue(clue: string, box: keyof typeof ROOM_DOWN): ClueLayout {
+/** Lines of a clue in a given room, a multiple of the text size; undefined when it does not fit. The printed sheet has sizes of its own (ADR-0136). */
+export function clueSplitter(clue: string): (room: number, maxLines: number, cutAllowed: boolean) => Split | undefined {
   const text = clue.trim().replaceAll(/[ \t\n]+/g, ' ');
   const upTo = widthsUpTo(text);
   const breaks = breaksOf(text);
   const whole = breaks.filter(({ cutsWord }) => !cutsWord);
+  return (room, maxLines, cutAllowed) => bestSplit(text, upTo, cutAllowed ? breaks : whole, room, maxLines);
+}
+
+/** Text size and lines of a clue, alone in its cell or sharing it. */
+export function layoutClue(clue: string, box: keyof typeof ROOM_DOWN): ClueLayout {
+  const splitClue = clueSplitter(clue);
   const attempts = [...ATTEMPTS, ...SMALLER_STILL.map((size) => [size, CUT_ALLOWED] as const)];
   for (const [size, cutAllowed] of attempts) {
     const maxLines = Math.min(MAX_LINES, Math.floor(ROOM_DOWN[box] / (size * CLUE_LINE_HEIGHT)));
-    const split = bestSplit(text, upTo, cutAllowed ? breaks : whole, (size < 10 ? ROOM_ACROSS_SMALL : ROOM_ACROSS) / size, maxLines);
+    const split = splitClue((size < 10 ? ROOM_ACROSS_SMALL : ROOM_ACROSS) / size, maxLines, cutAllowed);
     if (split) return { size, lines: split.lines };
   }
-  return { size: SMALLER_STILL[SMALLER_STILL.length - 1], lines: [text] };
+  return { size: SMALLER_STILL[SMALLER_STILL.length - 1], lines: [clue.trim()] };
 }

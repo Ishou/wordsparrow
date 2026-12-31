@@ -27,6 +27,21 @@ Open a pull request with the new file alone, merge it, and wait for the deploy.
 Then open `https://wordsparrow.io/papier/<number>` on a phone. Print only once
 that page shows the grid.
 
+## 4. Print
+
+```sh
+pnpm exec playwright install chromium   # once
+pnpm paper:print <number> <place> <file.pdf>
+```
+
+`<place>` is the name the visits are counted under: 1 to 16 letters without
+accents, digits or hyphens. It is only in the QR code. Keep it, and the PDF, out
+of the repository. The command also gives the size of the smallest clue; below
+8 pt, choose another day.
+
+Print on A4, at 100 %: « Ajuster à la page » makes some lines thicker than
+others. Scan one sheet before printing the rest.
+
 ## If a word has to go
 
 Delete the file. Its number then answers that no grid has it, and offers
