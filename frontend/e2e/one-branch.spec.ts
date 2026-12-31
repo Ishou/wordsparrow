@@ -6,8 +6,8 @@ import { answerWith, signedIn } from './lib/api';
 import { hardToRead, twiceTheText } from './lib/inkContrast';
 import { PHONE, settled } from './lib/play';
 
-/** What may be written on the sky or the ground of a page; anything else needs a ground of its own. */
-const INKS = ['--colors-ws-sky-text', '--colors-ws-text', '--colors-ws-text-muted', '--colors-ws-ground-text'];
+/** What may be written on the sky of a page; anything else needs a ground of its own. */
+const INKS = ['--colors-ws-sky-text', '--colors-ws-text', '--colors-ws-text-muted'];
 const BRANCH = 'svg[data-branch]';
 
 /** Notes every place the branch takes, from the first image on, while every answer is late. */

@@ -35,7 +35,7 @@ const wideBack = css({ marginLeft: '-4px', '@media (min-width: 740px) and (max-w
 // Under the way back once large text leaves it less than 4.3 times its size, which the usual size never does.
 const besideBack = css({ flex: '1 1 4.3em', minWidth: 0, overflowWrap: 'normal', '@media (min-width: 740px)': { marginLeft: 'calc(3px - 0.04em)' } });
 // Text twice as large reaches the branch: a title brings its piece of sky, and breaks a word only where the screen ends.
-const onItsSky = css({ display: 'inline-block', verticalAlign: 'top', maxWidth: 'calc(100vw - 36px)', margin: '-1px -2px', padding: '1px 2px', bg: 'ws.skyTop', overflowWrap: 'break-word' });
+const onItsSky = css({ display: 'inline-block', verticalAlign: 'top', maxWidth: 'calc(100vw - 36px)', margin: '-5px -2px', padding: '5px 2px', bg: 'ws.skyTop', overflowWrap: 'break-word' });
 const underTitle = css({ marginBottom: '32px' });
 // The bird on its branch stands clear of the hills.
 const underSky = css({ marginBottom: '62px' });
