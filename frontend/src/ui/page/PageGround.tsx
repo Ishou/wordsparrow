@@ -38,3 +38,13 @@ const wideGarden = css({ display: 'none', '@media (min-width: 480px)': { display
 export function PageFoot() {
   return <div className={foot} aria-hidden="true"><Garden view="phone" className={phoneGarden} /><Garden view="wide" className={wideGarden} /></div>;
 }
+
+// What is left of the screen under a short page, and nothing at all under a long one.
+const rest = css({ position: 'relative', flex: '1 1 0', minHeight: 0, containerType: 'size', pointerEvents: 'none', lg: { display: 'none' } });
+// It sinks where there is less room than its height, rather than rise behind the words above.
+const inRest = css({ display: 'none', '@container (min-height: 110px)': { display: 'block', position: 'absolute', insetInline: 0, bottom: 'min(0px, 100cqh - 165px)' } });
+
+/** The same garden on a phone, at the bottom of the screen, when the ground of a page is almost empty. */
+export function GroundFoot() {
+  return <div className={rest} data-foot="" aria-hidden="true"><div className={inRest}><Garden view="phone" className={phoneGarden} /><Garden view="wide" className={wideGarden} /></div></div>;
+}
