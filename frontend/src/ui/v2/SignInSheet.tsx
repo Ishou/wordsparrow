@@ -4,9 +4,10 @@ import { CircleNotch, EnvelopeSimple, GoogleLogo } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import { focusable } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
+import { useBackDismiss } from '@/ui/lib/useBackDismiss';
 import { button, deep, quiet, textButton } from '@/ui/page/pageStyles';
-import { addressOfThisPage } from '@/ui/play/openedDaily';
 import { Sheet } from '@/ui/page/Sheet';
+import { addressOfThisPage } from '@/ui/play/openedDaily';
 import type { AuthClient } from '@/application/auth';
 
 const emailAuthEnabled = import.meta.env.VITE_FEATURE_EMAIL_AUTH === 'true';
@@ -38,6 +39,7 @@ export function SignInSheet({ open, authClient, onClose, title, description, bac
     setReturnTo(window.location.origin + path);
     setReturnPath(path);
   }, [open]);
+  useBackDismiss(open, onClose);
   const href = authClient && returnTo ? authClient.signInUrl('google', returnTo) : '#';
   const disabled = href === '#' || redirecting;
   return (
@@ -48,12 +50,13 @@ export function SignInSheet({ open, authClient, onClose, title, description, bac
         {redirecting ? t('v2.signin.connecting') : t('v2.signin.google')}
       </a>
       {emailAuthEnabled ? (
-        <Link to="/connexion" search={{ returnTo: returnPath }} className={cx(button, quiet)} onClick={onClose}>
+        // Takes the place of the entry that Back closes the sheet with.
+        <Link to="/connexion" search={{ returnTo: returnPath }} replace className={cx(button, quiet)}>
           <EnvelopeSimple size={21} weight="bold" aria-hidden="true" />
           {t('v2.signin.emailLink')}
         </Link>
       ) : null}
-      <p className={note}>{t('v2.signin.disclosure')}{' '}<Link to="/confidentialite" className={cx(noteLink, focusable)} onClick={onClose}>{t('home.legalNav.privacy')}</Link></p>
+      <p className={note}>{t('v2.signin.disclosure')}{' '}<Link to="/confidentialite" replace className={cx(noteLink, focusable)}>{t('home.legalNav.privacy')}</Link></p>
       <button type="button" className={textButton} onClick={onClose}>{t('common.later')}</button>
     </Sheet>
   );

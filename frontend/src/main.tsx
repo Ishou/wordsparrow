@@ -25,6 +25,7 @@ import { countDaysPlayed, countPlace } from '@/application/analytics';
 import { joinArrival } from '@/ui/home/homeMoments';
 import { App } from '@/ui/App';
 import { createAppRouter } from '@/ui/router';
+import { leaveDismissEntry } from '@/ui/lib/useBackDismiss';
 import { pageTemplate } from '@/ui/lib/pageTemplate';
 import {
   createDedupedPuzzleRepository,
@@ -210,6 +211,7 @@ enableMocks()
     // Dev/preview only; tree-shaken away in production builds.
     console.error('[MSW] worker failed to start, continuing without mock:', err);
   })
+  .then(leaveDismissEntry)
   .then(() => {
     const gridApiBaseUrl = import.meta.env.VITE_GRID_API_URL;
     const puzzleRepository = createDedupedPuzzleRepository(

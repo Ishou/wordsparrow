@@ -11,6 +11,7 @@ const day = (page: Page, name: string) => page.getByRole('heading', { level: 1, 
 async function openTheEveningBefore(page: Page) {
   await answerWith(page, GUEST);
   await page.clock.install({ time: new Date('2026-06-10T23:50:00Z') });
+  await page.goto('/aide');
   await page.goto('/play');
   await expect(day(page, 'Mercredi 10')).toBeVisible();
   await expect(letters(page).first()).toBeAttached();
@@ -61,10 +62,12 @@ test('a guest who checks after midnight keeps the grid, and signs in to come bac
   await page.waitForTimeout(500);
   await expect(sheet).toBeVisible();
   expect(asked.filter((search) => search !== '?date=2026-06-10')).toEqual([]);
-  await page.keyboard.press('Escape');
+  await sheet.getByRole('button', { name: 'Plus tard' }).click();
   await expect(sheet).toBeHidden();
   await expect(day(page, 'Mercredi 10')).toBeVisible();
   await expect(letterAt(page, 1, 2)).toHaveValue('Q');
+  await page.goBack();
+  await expect(page).toHaveURL(/\/aide$/);
 });
 
 test('without a letter in it, the new grid of the day opens', async ({ page }) => {
