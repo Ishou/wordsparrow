@@ -17,11 +17,12 @@ const base = css({
   fontSize: 'var(--key-letter, 20px)',
   cursor: 'pointer',
   '--lip': '2px',
-  boxShadow: '0 var(--lip) 0 token(colors.ws.keyEdge)',
+  // Pressed, it goes down into its own shadow.
+  boxShadow: 'inset calc(var(--paper-side) * 1px) 1px 0 token(colors.ws.sheetEdge), calc(var(--paper-side) * var(--lip)) calc(1.5 * var(--lip)) 0 token(colors.ws.cellShade)',
   // Down at once, up with the finger; the letter does not wait for either.
   transition: 'transform token(durations.geste) token(easings.arrive)',
   _active: { transform: 'translateY(2px)', '--lip': '0px', transition: 'none', _motionReduce: { transform: 'none' } },
-  _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' },
+  _focusVisible: { outline: '3px solid var(--focus-here, token(colors.ws.focus))', outlineOffset: '2px' },
 });
 
 const byType = {

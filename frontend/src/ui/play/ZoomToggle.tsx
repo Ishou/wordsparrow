@@ -4,7 +4,7 @@ import { KeyboardKey } from '@/design-system';
 import { focusable } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
 
-const round = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none', width: '44px', height: '44px', padding: 0, border: 0, borderRadius: '50%', bg: 'ws.surface', color: 'ws.text', cursor: 'pointer', '@media (min-width: 1024px) and (pointer: fine)': { marginLeft: 'auto', bg: 'ws.surfaceSoft' } });
+const round = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none', width: '44px', height: '44px', padding: 0, border: 0, borderRadius: 'wsPlayButton', boxShadow: 'wsOnCard', bg: 'ws.surface', color: 'ws.text', cursor: 'pointer', '@media (min-width: 1024px) and (pointer: fine)': { marginLeft: 'auto', bg: 'ws.surfaceSoft' } });
 
 export interface ZoomProps {
   readonly whole: boolean;

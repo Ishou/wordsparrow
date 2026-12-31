@@ -9,7 +9,7 @@ import { focusable } from '@/ui/home/homeStyles';
 import { SkyBody } from '@/ui/home/SkyBody';
 import { t } from '@/ui/i18n';
 import { useIsDesktop } from '@/ui/lib/useIsDesktop';
-import { roundButton } from '@/ui/page/pageStyles';
+import { headerButton } from './headerButton';
 import { GameMenu, type GameAction } from './GameMenu';
 
 const bar = css({ position: 'relative', zIndex: 3, flex: 'none', display: 'flex', alignItems: 'center', gap: '10px', width: '100%', padding: '8px 10px', color: 'ws.skyText', '@media (max-width: 359px)': { '--beside': '6px', gap: '6px', paddingInline: '8px' }, lg: { padding: '14px 48px' } });
@@ -37,11 +37,11 @@ function DayName({ title }: { readonly title: string }) {
   return <><span className={wholeDate}>{title}</span><span className={shortDate} aria-hidden="true">{date ? `${date[1]}. ${short}` : short}</span><span className={briefDate} aria-hidden="true">{short}</span></>;
 }
 const advance = css({ display: 'flex', alignItems: 'center', gap: '8px', minHeight: '16px', fontSize: '14px', lineHeight: '16px' });
-const track = css({ width: '52px', minWidth: 0, height: '6px', borderRadius: '3px', overflow: 'hidden', bg: 'rgba(255,255,255,0.7)', _dark: { bg: 'rgba(255,255,255,0.2)' }, _strongContrast: { outline: '2px solid token(colors.ws.controlLine)' }, '@media (forced-colors: active)': { outline: '1px solid CanvasText' } });
+const track = css({ width: '52px', minWidth: 0, height: '6px', borderRadius: '3px', overflow: 'hidden', bg: 'ws.cell', boxShadow: 'inset 0 0 0 1px token(colors.ws.controlLine)', _strongContrast: { outline: '2px solid token(colors.ws.controlLine)' }, '@media (forced-colors: active)': { outline: '1px solid CanvasText' } });
 const crowd = css({ position: 'relative', flex: 1, minWidth: 0 });
 const clock = css({ flex: 'none', display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '15px', lineHeight: '18px', '& > [role=progressbar]': { width: '100%' }, '@media (max-width: 359px)': { fontSize: '13px' } });
 const unseen = css({ srOnly: true });
-const done = css({ display: 'block', height: '100%', borderRadius: '3px', bg: 'ws.action', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'Highlight' } });
+const done = css({ display: 'block', height: '100%', borderRadius: '3px', bg: 'ws.cellAction', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'Highlight' } });
 // In place of the title: over the grid a message could hide the cell in hand, and in the flow it would resize the grid.
 const instead = css({ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', pointerEvents: 'none', '&:not(:empty) ~ *': { opacity: 0 } });
 
@@ -52,7 +52,7 @@ export function PlayBar({ onBack, children }: { readonly onBack: () => void; rea
   const isDesktop = useIsDesktop();
   return (
     <header className={bar}>
-      <button type="button" data-way-back className={cx(roundButton, focusable)} onClick={onBack} aria-label={t('common.back')}>
+      <button type="button" data-way-back className={cx(headerButton, focusable)} onClick={onBack} aria-label={t('common.back')}>
         <ArrowLeft size={21} weight="bold" aria-hidden="true" />
       </button>
       {isDesktop ? <SkyBody now={new Date()} className={wideSky} /> : null}
@@ -110,7 +110,7 @@ export function PlayHeader({ title, progress, time, messages, assist, players, o
           <h1 className={unseen}>{title}</h1>
           <div className={crowd}><div className={instead}>{messages}</div>{players}</div>
           {onResults ? (
-            <button type="button" className={cx(roundButton, focusable)} onClick={onResults} aria-label={t('v2.multiplayer.race.seeResult')}><Trophy size={22} weight="fill" aria-hidden="true" /></button>
+            <button type="button" className={cx(headerButton, focusable)} onClick={onResults} aria-label={t('v2.multiplayer.race.seeResult')}><Trophy size={22} weight="fill" aria-hidden="true" /></button>
           ) : <div className={clock}>{time}{advancement}</div>}
         </>
       ) : (

@@ -28,8 +28,8 @@ const sizes = css({
   // The column over the left half of the keys, narrower than the one beside them.
   _thumbKeys: { _lyingTablet: { '--card': 'auto', '--clue-beside': '57px', '--clue-narrow': '28px', '--clue-narrow-line': '33px', '--tile-narrow': '20px', '--many-narrow': '15px' } },
 });
-const card = css({ position: 'relative', display: 'flex', alignItems: 'center', gap: '8px', height: 'var(--card, 84px)', padding: '0 10px', borderRadius: 'wsCard', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', boxShadow: 'wsClue', '@media (max-width: 359px)': { '--beside': '4px', gap: '4px', paddingInline: '4px' }, _lying: { height: 'var(--card, 76px)' }, _largeText: { _lyingTablet: { flexWrap: 'wrap', justifyContent: 'space-between', gap: '14px 8px', padding: '18px 14px 14px' } }, _thumbKeys: { _lyingTablet: { flexWrap: 'wrap', justifyContent: 'space-between', gap: '14px 8px', padding: '18px 14px 14px' } } });
-const wideCard = css({ '&&': { display: 'block', height: 'auto', padding: '22px 20px 20px', borderRadius: 'wsSidePanel', boxShadow: 'wsSidePanel' } });
+const card = css({ position: 'relative', display: 'flex', alignItems: 'center', gap: '8px', height: 'var(--card, 84px)', padding: '0 10px', borderRadius: 'wsPlaySheet', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', boxShadow: 'wsClue', '@media (max-width: 359px)': { '--beside': '4px', gap: '4px', paddingInline: '4px' }, _lying: { height: 'var(--card, 76px)' }, _largeText: { _lyingTablet: { flexWrap: 'wrap', justifyContent: 'space-between', gap: '14px 8px', padding: '18px 14px 14px' } }, _thumbKeys: { _lyingTablet: { flexWrap: 'wrap', justifyContent: 'space-between', gap: '14px 8px', padding: '18px 14px 14px' } } });
+const wideCard = css({ '&&': { display: 'block', height: 'auto', padding: '22px 20px 20px', borderRadius: 'wsPlaySheet', boxShadow: 'wsSidePanel' } });
 // Room for a clue of two lines, so going from one to the next never moves what is around it.
 const words = css({ _thumbKeys: { _lyingTablet: { order: -1, flex: 'none', width: '100%', gap: '14px' } }, _largeText: { _lyingTablet: { order: -1, flex: 'none', width: '100%', gap: '14px' } }, flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '5px' });
 const text = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 'var(--clue-room, var(--clue-beside, 38px))', margin: 0, overflowWrap: 'anywhere', textAlign: 'center', textWrap: 'balance', fontFamily: 'wsClueAlone', fontSize: 'var(--clue, 18px)', fontWeight: 'semibold', lineHeight: 'var(--clue-line, 19px)' });
@@ -39,8 +39,8 @@ const longestText = css({ '&&': { fontSize: 'var(--clue-longest, 14px)', lineHei
 const wideText = css({ display: 'flex', alignItems: 'center', minHeight: 'var(--clue-room, 62px)', margin: '4px 0 16px -0.04em', overflowWrap: 'anywhere', fontFamily: 'wsClueAlone', fontSize: 'var(--clue, 28px)', fontWeight: 'semibold', lineHeight: '1.1' });
 const longWideText = css({ '&&': { fontSize: 'var(--clue-long, 20px)' } });
 const detail = css({ margin: 0, display: 'flex', alignItems: 'center', gap: '4px', fontSize: '13px', fontWeight: 'bold', lineHeight: '17px', color: 'ws.textMuted', '@media (min-width: 1024px) and (pointer: fine)': { fontSize: 'var(--words, 14px)', lineHeight: 'var(--words-line, 17px)' } });
-const step = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none', width: '44px', height: '44px', padding: 0, border: { base: 0, _strongContrast: '2px solid token(colors.ws.controlLine)' }, borderRadius: '50%', cursor: 'pointer', _disabled: { opacity: 0.4, cursor: 'not-allowed' } });
-const wideStep = css({ '&&': { flex: 1, gap: '6px', height: '46px', borderRadius: '15px', fontSize: 'var(--words, 15px)', fontWeight: 'black' } });
+const step = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none', width: '44px', height: '44px', padding: 0, border: { base: 0, _strongContrast: '2px solid token(colors.ws.controlLine)' }, borderRadius: 'wsPlayButton', boxShadow: 'wsOnCard', cursor: 'pointer', _disabled: { opacity: 0.4, cursor: 'not-allowed' } });
+const wideStep = css({ '&&': { flex: 1, gap: '6px', height: '46px', fontSize: 'var(--words, 15px)', fontWeight: 'black' } });
 const steps = css({ display: 'flex', gap: '10px', marginTop: '18px' });
 const tiles = css({ '--beside': '2px', '--under': '18px', '--apart': '2px', display: 'flex', justifyContent: 'center', gap: 'var(--apart)', '@media (min-width: 1024px) and (pointer: fine)': { justifyContent: 'flex-start', '--apart': '4px' } });
 const manyTiles = css({ '&&': { '--apart': '1px', '--hyphen': '0.4em', '--beside': '1px', '--many-font': 'clamp(10px, var(--many, 3.3vw), var(--tile-font, 15px))' } });
@@ -48,11 +48,13 @@ const tile = css({ display: 'flex', alignItems: 'center', justifyContent: 'cente
 // The hyphen of the grid, astride two letters: taking no room, it never makes a long word overflow.
 const hyphen = cx(hyphenLook, css({ position: 'absolute', zIndex: 1, top: '50%', left: 'calc(var(--apart) / -2)', width: 'var(--hyphen, 0.55em)', height: 'max(3px, 0.2em)', transform: 'translate(-50%, -50%)', _strongContrast: { marginLeft: '-2px' } }));
 // The same colours as the cells they stand for; exclusive, since two classes for one property race.
-const written = css({ bg: 'ws.surfaceSoft', color: 'ws.text', '@media (forced-colors: active)': { outline: '1px solid CanvasText', outlineOffset: '-1px' } });
-const inAction = css({ bg: 'ws.action', color: 'ws.onAction', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'Highlight', color: 'HighlightText' } });
-const confirmed = css({ bg: 'ws.cellSolved', color: 'ws.cellInk', '&[data-current]': { outline: '2px solid token(colors.ws.action)', outlineOffset: '-2px' } });
-const ofSolution = css({ bg: 'ws.markerSoft', color: 'ws.onMarkerSoft', borderColor: 'ws.onMarkerSoft', boxShadow: 'inset 0 -3px token(colors.ws.onMarkerSoft)', '&[data-current]': { outline: '2px solid token(colors.ws.action)', outlineOffset: '-2px' } });
-const found = css({ bg: 'var(--player-color)', color: 'ws.onSeat', '&[data-current]': { outline: '2px solid token(colors.ws.seatRing)', outlineOffset: '-2px' } });
+const tileLine = css({ boxShadow: 'inset 0 0 0 1.5px var(--tile-line)', _strongContrast: { boxShadow: 'none' }, '&[data-current]': { outline: '2.5px solid token(colors.ws.cellAction)', outlineOffset: '-2.5px' } });
+const written = cx(tileLine, css({ '--tile-line': 'token(colors.ws.controlLine)', bg: 'ws.surfaceSoft', color: 'ws.text', '@media (forced-colors: active)': { outline: '1px solid CanvasText', outlineOffset: '-1px' } }));
+// At night the rose of the cell is dark on a dark card: a paler line cuts it out.
+const inAction = css({ bg: 'ws.cellAction', color: 'ws.onCellAction', _dark: { boxShadow: 'inset 0 0 0 1.5px token(colors.ws.action)' }, '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'Highlight', color: 'HighlightText' } });
+const confirmed = cx(tileLine, css({ '--tile-line': 'token(colors.ws.cellSolvedEdge)', bg: 'ws.cellSolved', color: 'ws.cellInk' }));
+const ofSolution = cx(tileLine, css({ '--tile-line': 'token(colors.ws.cellGivenEdge)', bg: 'ws.cellGiven', color: 'ws.cellInk' }));
+const found = cx(tileLine, css({ '--tile-line': 'color-mix(in srgb, var(--player-color) 34%, token(colors.ws.onSeat))', bg: 'var(--player-color)', color: 'ws.onSeat', '&&[data-current]': { outlineColor: 'ws.seatRing' } }));
 
 const unseen = css({ srOnly: true });
 // Astride the top edge, where the card and the grid have nothing: it comes and goes without moving either.
