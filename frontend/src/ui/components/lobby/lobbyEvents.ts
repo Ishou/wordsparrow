@@ -69,9 +69,9 @@ function definitionCellToCell(
   position: { row: number; col: number },
 ): Cell {
   const [first, second] = cell.clues;
-  const clue0: DefinitionClue = { text: first.text, arrow: gameArrowToArrow(first.arrow) };
+  const clue0: DefinitionClue = { text: first.text, arrow: gameArrowToArrow(first.arrow), separators: first.separators ?? [] };
   const clues: readonly [DefinitionClue] | readonly [DefinitionClue, DefinitionClue] = second
-    ? [clue0, { text: second.text, arrow: gameArrowToArrow(second.arrow) }]
+    ? [clue0, { text: second.text, arrow: gameArrowToArrow(second.arrow), separators: second.separators ?? [] }]
     : [clue0];
   return { kind: 'definition', position, clues };
 }
