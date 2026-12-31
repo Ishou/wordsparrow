@@ -60,7 +60,7 @@ for (const [who, player] of Object.entries(PLAYERS)) {
     await page.setViewportSize({ width: 1280, height: 1400 });
     await returnAs(page, player);
     const cards = await page.locator('main').evaluate((main) => [...main.querySelectorAll('*')]
-      .filter((el) => getComputedStyle(el).borderTopLeftRadius === '10px' && !el.closest('header'))
+      .filter((el) => getComputedStyle(el).borderTopLeftRadius === '10px' && getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)' && !el.closest('header'))
       .map((el) => { const { top, bottom, width } = el.getBoundingClientRect(); return { top: Math.round(top), bottom: Math.round(bottom), width: Math.round(width), notebook: el.closest('[data-resume]') !== null }; })
       .filter(({ width }) => width > 0));
     expect(cards.length).toBeGreaterThan(3);
