@@ -7,7 +7,7 @@ import { PageGround } from './PageGround';
 const layout = css({ position: 'relative', isolation: 'isolate', display: 'flex', flexDirection: 'column', lg: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 460px', gridTemplateRows: 'auto 1fr', columnGap: '44px', paddingTop: '24px' } });
 // On a phone a long title reaches under the sun, whose glow comes lower than the bar.
 const head = css({ paddingTop: '16px', textAlign: 'center', color: 'ws.skyText', lg: { gridColumn: '2', paddingTop: 0 } });
-const heading = css({ margin: 0, outline: 'none', fontFamily: 'wsDisplay', fontSize: '33px', fontWeight: 'semibold', lineHeight: '1.15', lg: { fontSize: '40px' } });
+const heading = css({ margin: 0, outline: 'none', fontFamily: 'wsDisplay', fontSize: '33px', fontWeight: 'semibold', lineHeight: '1.15', '@media (max-width: 359px)': { fontSize: '27px' }, lg: { fontSize: '40px' } });
 const line = css({ margin: '6px 0 0', fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'bold', lineHeight: '22px', fontVariantNumeric: 'tabular-nums' });
 const frame = css({ position: 'relative', alignSelf: 'center', '--picture-max': '56dvh', lg: { gridColumn: '1', gridRow: '1 / 3', alignSelf: 'start', width: '100%', '--picture-max': 'calc(100dvh - 160px)' } });
 // The grid of a solo result goes into the margins, as wide as the board it was played on.
