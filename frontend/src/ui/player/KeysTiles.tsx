@@ -51,7 +51,7 @@ export function KeysTiles({ store }: { readonly store: DisplayStore }) {
             <input type="radio" name={id} checked={chosen === thumbs} onChange={() => changeDisplay(store, 'thumbKeys', thumbs)} />
             <div data-frame className={frame}>
               <Tablet thumbs={thumbs} large={large} />
-              <span data-mark className={mark}><Check size={13} weight="bold" aria-hidden="true" /></span>
+              <span data-mark className={mark}><Check size={14} weight="bold" aria-hidden="true" /></span>
             </div>
             {t(thumbs ? 'v2.reglages.clavier.thumbs' : 'v2.reglages.clavier.bottom')}
           </label>

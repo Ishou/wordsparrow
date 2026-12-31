@@ -77,6 +77,7 @@ export const ROLES = {
   // One pastel per kind of settings row, then the state of a subscription or a receipt.
   tileRose: { day: '#FBCBD5', nuit: '#7A2F52' }, onTileRose: { day: '#7A1E40', nuit: '#FFD3DD' },
   tileSky: { day: '#CFE6E6', nuit: '#24565F' }, onTileSky: { day: '#174650', nuit: '#CDEBEF' },
+  tileGold: { day: '#FFE3A0', nuit: '#6B5316', strong: { nuit: '#4A3A0E' } }, onTileGold: { day: '#5E3B00', nuit: '#FFE9B5', strong: { day: '#4A2E00' } },
   tileGreen, onTileGreen, tileSand, onTileSand,
   pillGood: tileGreen, onPillGood: onTileGreen, pillMuted: tileSand, onPillMuted: onTileSand,
 
@@ -85,13 +86,9 @@ export const ROLES = {
   sample: { day: PAPER }, sampleEdge: { day: '#D9CFB4' }, sampleFound: { day: '#CDEBD0' }, sampleFoundEdge: { day: '#2A7A54' }, onSample: { day: INK },
   thumbClue: { day: '#17543F', nuit: '#7FC2A3' }, thumbLetter: { day: '#D93F6C', nuit: '#FF9DB4' }, thumbEmpty: { day: '#EFE6CC', nuit: '#0F3B33' }, thumbShared: { day: '#9C82D0' },
 
-  // The sun by its height, the moon and the stars, then the four skies as pictures: each keeps its hour.
+  // The sun by its height, the moon and the stars: each keeps its hour.
   sunLow: { day: '#E8465A' }, sunLowHalo: { day: '#FF9A9C' }, sunHigh: { day: '#F6C75A' }, sunRays: { day: '#E0A62C' }, sunSetting: { day: '#F4693C' },
   moon: { day: '#F3E6C4' }, moonFace: { day: '#17493F' }, star: { day: '#F3E6C4' },
-  pictureMatinTop: { day: '#FBD5DB' }, pictureMatinMid: { day: '#FDE8E6' }, pictureMatinBottom: { day: '#D6E9C5' },
-  pictureApresMidiTop: { day: '#BFE0B8' }, pictureApresMidiMid: { day: '#D9EDCB' }, pictureApresMidiBottom: { day: '#ABD6A4' },
-  pictureSoirTop: { day: '#F39AAB' }, pictureSoirMid: { day: '#F9B9BE' }, pictureSoirBottom: { day: '#D86F8E' },
-  pictureNuitTop: { day: '#0E3A33' }, pictureNuitBottom: { day: '#174E42' },
 
   // Older names, still asked for.
   jade: { day: '#D3E8D0', nuit: '#2A6657', strong: { nuit: '#174E42' } },

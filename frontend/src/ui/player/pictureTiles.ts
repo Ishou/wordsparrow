@@ -14,4 +14,4 @@ export const option = css({
   '& input:focus-visible ~ [data-frame]': { outline: '3px solid token(colors.ws.focus)', outlineOffset: '4px' },
 });
 /** The tick on the picture chosen (`data-mark`). */
-export const mark = css({ position: 'absolute', right: '-5px', top: '-5px', width: '22px', height: '22px', borderRadius: '50%', bg: 'ws.action', color: 'ws.onAction', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 0 2px token(colors.ws.surface)' });
+export const mark = css({ position: 'absolute', right: '-8px', top: '-9px', width: '24px', height: '24px', borderRadius: '8px', bg: 'ws.action', color: 'ws.onAction', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 0 2px token(colors.ws.surface)' });

@@ -11,8 +11,8 @@ const track = css({ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1
 const option = css({
   position: 'relative', display: 'flex', minHeight: '44px', cursor: 'pointer', fontSize: '13.5px', fontWeight: 'black', lineHeight: '17px', textAlign: 'center',
   '& input': { position: 'absolute', inset: 0, width: '100%', height: '100%', margin: 0, opacity: 0, cursor: 'pointer' },
-  '& > span': { flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '4px', borderRadius: 'wsControlSmall', transition: 'background-color {durations.geste} {easings.arrive}' },
-  '& input:checked + span': { bg: 'ws.action', color: 'ws.onAction' },
+  '& > span': { flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '4px', borderRadius: 'wsPicture', transition: 'background-color {durations.geste} {easings.arrive}' },
+  '& input:checked + span': { bg: 'ws.action', color: 'ws.onAction', boxShadow: 'calc(var(--paper-side) * 2px) 2px 0 token(colors.ws.shade)' },
   '& input:focus-visible + span': { outline: '3px solid token(colors.ws.focus)', outlineOffset: '2px' },
 });
 

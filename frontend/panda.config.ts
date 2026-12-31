@@ -1,4 +1,5 @@
 import { defineConfig } from '@pandacss/dev';
+import { pictureHoursCss } from './src/design-system/look/pictureHours.ts';
 import { paperColours } from './src/design-system/look/paperRoles.ts';
 import { paperLightCss } from './src/design-system/look/paperLight.ts';
 
@@ -13,6 +14,7 @@ export default defineConfig({
   preflight: true,
   globalCss: {
     ...paperLightCss,
+    ...pictureHoursCss,
     // Only Android has to take these fields for a search (`PLAIN_FIELD`).
     'input[type=search]': { appearance: 'none', '&::-webkit-search-cancel-button, &::-webkit-search-decoration': { display: 'none' } },
   },

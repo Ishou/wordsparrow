@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'vitest';
+import { PAPER_LIGHT } from '@/design-system/look/paperLight';
+import { pictureHoursCss } from '@/design-system/look/pictureHours';
 import { AMBIENCES, colourOf, ROLES, tokenOf, type Role } from '@/design-system/look/paperRoles';
 
 type Name = keyof typeof ROLES;
@@ -60,7 +62,7 @@ const PARTS: Pairs = {
   skyAction: [...SKY, ...PAGE],
   ticket: ['surface', 'surfaceSoft'],
   onAvatar: ['avatar'],
-  onTileRose: ['tileRose'], onTileSky: ['tileSky'], onTileGreen: ['tileGreen'], onTileSand: ['tileSand'],
+  onTileRose: ['tileRose'], onTileSky: ['tileSky'], onTileGold: ['tileGold'], onTileGreen: ['tileGreen'], onTileSand: ['tileSand'],
   drawnClue: ['surface', 'surfaceSoft'], drawnEdge: ['surface'], sampleFoundEdge: ['sampleFound'],
   thumbClue: ['thumbEmpty'], thumbLetter: ['thumbEmpty'],
   statusOnline: ['surface', 'surfaceSoft'], statusIdle: ['surface', 'surfaceSoft'], statusLost: ['surface', 'surfaceSoft'],
@@ -79,8 +81,7 @@ const STRONG_PARTS: Pairs = { line: ['surface'], hairline: ['card'], cellEdge: [
 const NOTHING_TO_READ: readonly Name[] = [
   'modeMulti', 'modeCustom', 'or', 'sableHover', 'scrim', 'glass', 'glassSoft', 'glassHover', 'glassBorder', 'skeletonJade', 'skeletonDeep', 'skeletonOnCard',
   'drawnWord', 'drawnMat', 'drawnMatChosen', 'thumbShared', 'sampleEdge', 'keyEdge', 'clueSheetEdge',
-  'sunLow', 'sunLowHalo', 'sunHigh', 'sunRays', 'sunSetting', 'moon', 'moonFace', 'star', 'pictureMatinTop', 'pictureMatinMid', 'pictureMatinBottom',
-  'pictureApresMidiTop', 'pictureApresMidiMid', 'pictureApresMidiBottom', 'pictureSoirTop', 'pictureSoirMid', 'pictureSoirBottom', 'pictureNuitTop', 'pictureNuitBottom',
+  'sunLow', 'sunLowHalo', 'sunHigh', 'sunRays', 'sunSetting', 'moon', 'moonFace', 'star',
   'ticketEdge', 'ticketDots', 'buttonEdge', 'sheetEdge', 'shade', 'board', 'cellShade', 'sceneSun', 'sceneSunEdge', 'sceneMist', 'sceneHill', 'sceneBank', 'sceneWater', 'sceneSand', 'sceneStone',
   'sceneBark', 'sceneBarkEdge', 'scenePine', 'scenePineEdge', 'sceneRoof', 'sceneWall', 'sceneShade',
 ];
@@ -116,6 +117,12 @@ describe.each(AMBIENCES)('%s', (ambience) => {
 test('no role is left out of these lists', () => {
   const met = new Set<string>([...[WORDS, PARTS, STRONG_PARTS].flatMap(list).flat(), ...NOTHING_TO_READ]);
   expect(Object.keys(ROLES).filter((name) => !met.has(name))).toEqual([]);
+});
+
+test('a picture of an hour has the sky, the sun and the light of that hour', () => {
+  for (const hour of AMBIENCES) {
+    expect(pictureHoursCss[`[data-picture-hour=${hour}]`]).toMatchObject({ ...PAPER_LIGHT[hour], '--colors-ws-sky-top': colourOf(ROLES.skyTop, hour), '--colors-ws-scene-sun': colourOf(ROLES.sceneSun, hour) });
+  }
 });
 
 test('an ambience without a colour of its own takes the one of the day', () => {

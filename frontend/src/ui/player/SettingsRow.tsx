@@ -14,16 +14,16 @@ export const cardTitle = css({ margin: '0 0 8px calc(3px - 0.07em)', fontFamily:
 const row = css({ display: 'flex', alignItems: 'center', gap: '14px', width: '100%', minHeight: '64px', padding: '8px 0', border: 0, borderRadius: '12px', bg: 'transparent', color: 'inherit', fontFamily: 'inherit', textAlign: 'left', textDecoration: 'none' });
 const pressed = cx(css({ cursor: 'pointer' }), wordsNotReady);
 // 3 px past the lines and titles of the card, like the switch on the right.
-const tile = css({ marginLeft: '-3px', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '42px', height: '42px', flex: 'none', borderRadius: 'wsIconSetting' });
+const tile = css({ marginLeft: '-3px', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '42px', height: '42px', flex: 'none', borderRadius: 'wsIconSetting', boxShadow: 'wsOnCard' });
 const words = css({ flex: 1, minWidth: 0 });
 const name = css({ display: 'block', fontSize: '16px', fontWeight: 'black', lineHeight: '22px' });
 const detail = css({ display: 'block', fontSize: '13.5px', fontWeight: 'bold', lineHeight: '18px', color: 'ws.textMuted', overflowWrap: 'anywhere' });
 const caret = css({ flex: 'none' });
 
-// One pastel per kind of row, the same day and night.
+// One colour per kind of row.
 const TONES = {
   rose: css({ bg: 'ws.tileRose', color: 'ws.onTileRose' }),
-  or: css({ bg: 'ws.markerSoft', color: 'ws.onMarkerSoft' }),
+  or: css({ bg: 'ws.tileGold', color: 'ws.onTileGold' }),
   ciel: css({ bg: 'ws.tileSky', color: 'ws.onTileSky' }),
   vert: css({ bg: 'ws.tileGreen', color: 'ws.onTileGreen' }),
   sable: css({ bg: 'ws.tileSand', color: 'ws.onTileSand' }),
