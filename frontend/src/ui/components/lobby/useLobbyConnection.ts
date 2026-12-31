@@ -341,6 +341,8 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
         setFull(true);
       }
       const refused = isRejoinDenialFrame(event) && joinConfirmedRef.current;
+      // Only a player with a seat is sent the lobby: the return worked, and the next one gets its own chance.
+      if (event.type === 'lobbyState' && returnRef.current === 'tried') returnRef.current = 'unneeded';
       if (event.type === 'seatGone' && returnRef.current === 'unneeded') {
         returnRef.current = 'due';
         refreshIdentityRef.current?.();

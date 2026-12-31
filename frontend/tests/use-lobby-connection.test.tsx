@@ -520,6 +520,23 @@ describe('useLobbyConnection error + connection seams', () => {
       expect(showToast).not.toHaveBeenCalled();
     });
 
+    it('gets the same chance each time, once it is back in the game', () => {
+      const { gameClient, refreshIdentity, result } = joined();
+      const back = () => {
+        gameClient.dispatchConnectionState('connected');
+        gameClient.dispatch({ type: 'lobbyState', ...baseLobby } as unknown as GameEvent);
+      };
+      for (let time = 1; time <= 3; time += 1) {
+        act(() => sayGone(gameClient));
+        expect(refreshIdentity).toHaveBeenCalledTimes(time);
+        expect(result.current).toMatchObject({ removed: false, evicted: false });
+        act(back);
+      }
+      act(() => sayGone(gameClient));
+      act(() => gameClient.dispatch(refusal));
+      expect(result.current.removed).toBe(true);
+    });
+
     it.each([
       ['the return is refused', (gameClient: FakeGameClient) => gameClient.dispatch(refusal)],
       ['the seat goes again after the return', sayGone],
