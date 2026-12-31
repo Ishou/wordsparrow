@@ -90,3 +90,24 @@ The first day after a start is the worst: 17 in 30 at a quarter of the speed wit
 **A daily now tries ten layouts**, the tenth without the rules. On demand keeps four, because a
 player waits. A longer limit per attempt was not chosen: it also lengthens the attempts
 that cannot succeed.
+
+## Amendment (2026-12-31): fourteen more layouts
+
+Fourteen layouts at 15×12, again with at most five letters between two clue cells: 35 of 71 now.
+None shares more than 58% of its inner clue cells with another. Twelve others were left out for their
+looks: clue cells that touch in several places, a staircase of four, or no clue cell in the top right corner.
+
+200 dailies per row, ten attempts, a fresh process every six days:
+
+| | Rules lifted | Same, at half speed | Hard words per grid | Median | p95 | Slowest |
+|---|---|---|---|---|---|---|
+| 57 layouts | 0 | 1 day | 2.42 | 0.7 s | 3.0 s | 5.1 s |
+| 71 layouts | 0 | 2 days | 2.60 | 0.8 s | 2.6 s | 4.3 s |
+| only the 35, none twice in 21 days | 0 | 0 | 2.68 | 0.8 s | 2.9 s | 5.7 s |
+
+At full speed hard words never cross and never hold a letter between two clue cells, in any row. The gain is in shapes, and for
+the other words: a grid from the 35 has 3.8 such letters on average, one from the 71 has 6.1.
+
+Layouts are drawn at random, so on 27% of the days the shape is one of the previous 20 days,
+sometimes the day before. Drawing dailies only from the 35, minus the shapes of the last 20 days, still fills
+every day. It needs the job to remember shapes, so it is left for a separate change.
