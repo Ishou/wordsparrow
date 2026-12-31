@@ -183,6 +183,12 @@ export const ROLES = {
   clueCurrent: { day: '#FFD0DA' },
   onClueCurrent: { day: '#5E0F2E' },
 
+  // The card a finished grid opens into: the sky of its back leaf, the board of its floor and the edge of that floor.
+  popSky: { day: '#F7A6B8', soir: '#F58F78', nuit: '#2C5A66' },
+  popBoard: { day: '#2F8A68', nuit: '#174B3F' },
+  popSlot: { day: '#0F4A37', nuit: '#2A6657' },
+  popLip: { day: '#D9C9A0', nuit: '#0A2A24' },
+
   // The garden: drawings only, but words may cross the sky and its hills.
   sceneHalo: { day: '#CCE7C2', matin: '#FCE2E2', soir: '#F7B0B8', nuit: '#12403A' },
   sceneSun: { day: '#F6C75A', matin: '#E8465A', soir: '#F4693C', nuit: '#F3E6C4' },

@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { castAt, litEdge } from '@/design-system';
+import { CARD_GARDEN } from './cardGarden';
 import { GARDENS, type GardenPaint, type GardenPiece } from './gardenShapes';
 import { PaperPattern } from './PaperPattern';
 import { useDrawingId } from './PaperSheet';
@@ -51,7 +52,7 @@ function Irises({ transform }: { readonly transform: string }) {
 }
 
 export interface GardenProps {
-  readonly view: keyof typeof GARDENS;
+  readonly view: keyof typeof GARDENS | 'card';
   readonly className?: string;
   readonly style?: CSSProperties;
 }
@@ -59,7 +60,7 @@ export interface GardenProps {
 /** The garden under the sky, down to the crest of the ground the page goes on with; still, so that it is painted once. */
 export function Garden({ view, className, style }: GardenProps) {
   const prefix = useDrawingId();
-  const { viewBox, hemp, waves, irises, pieces, ground } = GARDENS[view];
+  const { viewBox, hemp, waves, irises, pieces, ground } = view === 'card' ? CARD_GARDEN : GARDENS[view];
   return (
     <svg className={className} style={style} viewBox={viewBox} overflow="visible" aria-hidden="true">
       <defs>
@@ -67,8 +68,8 @@ export function Garden({ view, className, style }: GardenProps) {
         <PaperPattern id={`${prefix}waves`} name="waves" size={waves} />
       </defs>
       {pieces.map(([paint, d, how]) => <Piece key={d} paint={paint} d={d} prefix={prefix} {...how} />)}
-      <Irises transform={irises} />
-      <Piece paint="ground" d={ground} prefix={prefix} cast={0.6} rim />
+      {irises ? <Irises transform={irises} /> : null}
+      {ground ? <Piece paint="ground" d={ground} prefix={prefix} cast={0.6} rim /> : null}
     </svg>
   );
 }

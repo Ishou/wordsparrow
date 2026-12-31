@@ -17,15 +17,15 @@ export interface GardenPiece {
   readonly cut?: number;
 }
 
-interface GardenView {
+export interface GardenView {
   readonly viewBox: string;
   /** Width of one motif of the ground, then of the water. */
   readonly hemp: number;
   readonly waves: number;
   /** Where the irises stand. */
-  readonly irises: string;
+  readonly irises?: string;
   readonly pieces: ReadonlyArray<readonly [GardenPaint, string, GardenPiece?]>;
-  readonly ground: string;
+  readonly ground?: string;
 }
 
 /** One garden seen from one spot, drawn for two widths, from the far hills to the near ground; the last line of each is the ground the page goes on with. */

@@ -72,7 +72,7 @@ const PARTS: Pairs = {
   cellSolvedEdge: ['cellSolved'], cellWrongEdge: ['cellWrong'], cellGivenEdge: ['cellGiven', 'markerSoft'],
   leaf: ['cellSolved'],
   arrow: FACES, arrowOnSeat: SEATS, seatRing: SEATS,
-  clueLine: ['clueSurface'], cell: ['clueSurface', 'authorClue'], authorClueDone: ['authorClue'],
+  clueLine: ['clueSurface'], cell: ['clueSurface', 'authorClue', 'popBoard', 'popSlot'], authorClueDone: ['authorClue'],
 };
 
 /** Lines that only have to be seen once the player asks for a stronger contrast. */
@@ -83,7 +83,7 @@ const NOTHING_TO_READ: readonly Name[] = [
   'modeMulti', 'modeCustom', 'or', 'sableHover', 'scrim', 'glass', 'glassSoft', 'glassHover', 'glassBorder', 'skeletonJade', 'skeletonDeep', 'skeletonOnCard',
   'drawnWord', 'drawnMat', 'drawnMatChosen', 'thumbShared', 'sampleEdge', 'keyEdge', 'clueSheetEdge',
   'sunLow', 'sunLowHalo', 'sunHigh', 'sunRays', 'sunSetting', 'moon', 'moonFace', 'star',
-  'ticketEdge', 'ticketDots', 'buttonEdge', 'sheetEdge', 'shade', 'board', 'cellShade', 'sceneSun', 'sceneSunEdge', 'sceneMist', 'sceneHill', 'sceneBank', 'sceneWater', 'sceneSand', 'sceneStone',
+  'popSky', 'popLip', 'ticketEdge', 'ticketDots', 'buttonEdge', 'sheetEdge', 'shade', 'board', 'cellShade', 'sceneSun', 'sceneSunEdge', 'sceneMist', 'sceneHill', 'sceneBank', 'sceneWater', 'sceneSand', 'sceneStone',
   'sceneBark', 'sceneBarkEdge', 'scenePine', 'scenePineEdge', 'sceneRoof', 'sceneWall', 'sceneShade',
 ];
 
