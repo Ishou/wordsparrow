@@ -6,10 +6,10 @@ import { BirdShapes } from './Bird';
 
 // Cuts the sky at the edge of the page: as overflow of the page itself, focus could scroll it and take the way back out of sight.
 const frame = css({ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none', '--safe': 'env(safe-area-inset-top, 0px)' });
-// In the right margin that the titles leave free, the sun low enough for the hills of the page to half hide it.
-const body = css({ position: 'absolute', top: 'calc(var(--safe) + 60px)', right: '69px', width: '60px', height: '60px' });
+// Between the end of a title and the bird, where no page has a word or a button.
+const body = css({ position: 'absolute', top: 'calc(var(--safe) - 5px)', right: '52px', width: '60px', height: '60px' });
 const branch = css({ position: 'absolute', top: 'calc(var(--safe) - 104px)', right: 0, width: '285px', height: '219px', overflow: 'visible' });
-const sun = css({ lg: { top: '28px', right: 'calc(50% - 250px)', width: '80px', height: '80px' } });
+const sun = css({ lg: { top: '-4px', right: 'calc(50% - 250px)', width: '80px', height: '80px' } });
 
 // Always the same: only the home says what the player did with each day.
 const FLOWERS: ReadonlyArray<DayStatus> = ['none', 'solved', 'none', 'none', 'none', 'none', 'solved'];

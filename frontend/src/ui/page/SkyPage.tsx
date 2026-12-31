@@ -34,6 +34,8 @@ const back = css({ marginLeft: '-4px', '@media (min-width: 740px)': { marginLeft
 const wideBack = css({ marginLeft: '-4px', '@media (min-width: 740px) and (max-width: 1023px), (min-width: 1220px)': { marginLeft: '-56px' } });
 // Under the way back once large text leaves it less than 4.3 times its size, which the usual size never does.
 const besideBack = css({ flex: '1 1 4.3em', minWidth: 0, overflowWrap: 'normal', '@media (min-width: 740px)': { marginLeft: 'calc(3px - 0.04em)' } });
+// Text twice as large reaches the branch: a title brings its piece of sky, and breaks a word only where the screen ends.
+const onItsSky = css({ display: 'inline-block', verticalAlign: 'top', maxWidth: 'calc(100vw - 36px)', margin: '-1px -2px', padding: '1px 2px', bg: 'ws.skyTop', overflowWrap: 'break-word' });
 const underTitle = css({ marginBottom: '32px' });
 // The bird on its branch stands clear of the hills.
 const underSky = css({ marginBottom: '62px' });
@@ -78,7 +80,7 @@ export function SkyPage({ title, titleRef, backTo, wide = false, inDialog = fals
               <BackLink to={backTo} className={cx(roundButton, wide ? wideBack : back, floatingItem, focusable)}>
                 <ArrowLeft size={21} weight="bold" role="img" aria-label={t('common.back')} />
               </BackLink>
-              {title === undefined ? null : wide ? <span className={cx(heading, besideBack, phoneOnly, leavesOnScroll)} aria-hidden="true">{title}</span> : <h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined} className={cx(heading, besideBack, leavesOnScroll)}>{title}</h1>}
+              {title === undefined ? null : wide ? <span className={cx(heading, besideBack, phoneOnly, leavesOnScroll)} aria-hidden="true"><span className={onItsSky}>{title}</span></span> : <h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined} className={cx(heading, besideBack, leavesOnScroll)}><span className={onItsSky}>{title}</span></h1>}
               {wide ? <Link to="/" className={cx(brand, leavesOnScroll, focusable)} aria-label={t('home.sky.brandAria')}><Lockup tone="sky" iconSize={33} textSize={20} gap={7} /></Link> : null}
             </div>
           </header>
