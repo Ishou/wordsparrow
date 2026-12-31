@@ -15,8 +15,8 @@ import { PageSky } from './PageSky';
 import { SkySheet } from './SkySheet';
 import { roundButton } from './pageStyles';
 
-// A finished grid has the sun or the moon in its own card: the sky of the page keeps none.
-const shell = css({ '&:has([data-floor]) [data-sky-body]': { display: 'none' }, position: 'relative', overflow: 'hidden', height: '100%', minHeight: 0, bg: 'ws.skyTop', fontFamily: 'wsUi', color: 'ws.text' });
+// A finished grid has the sun, the tree and the bird in its own card: the sky of the page keeps none.
+const shell = css({ '&:has([data-floor]) :is([data-sky-body], [data-branch])': { display: 'none' }, position: 'relative', overflow: 'hidden', height: '100%', minHeight: 0, bg: 'ws.skyTop', fontFamily: 'wsUi', color: 'ws.text' });
 // The page's only scroller: the document itself never scrolls.
 const scroller = css({ position: 'relative', height: '100%', overflowX: 'hidden', overflowY: 'auto', outline: 'none', scrollPaddingTop: 'calc(env(safe-area-inset-top) + 84px)', scrollPaddingBottom: '12px' });
 const page = css({
