@@ -4,8 +4,9 @@ import { t } from '@/ui/i18n';
 
 const KINDS = { custom: 'home.started.custom', received: 'home.resume.received' } as const;
 
-/** A day by its date, any other grid by its kind and size. */
+/** A day by its date, a sheet by its number, any other grid by its kind and size. */
 export function gridName(grid: ResumeGrid): string {
+  if (grid.kind === 'received' && grid.paper !== undefined) return t('paper.play.title', { number: grid.paper });
   return grid.kind === 'daily' ? grid.title : `${t(KINDS[grid.kind])}, ${grid.title}`;
 }
 

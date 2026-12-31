@@ -78,6 +78,7 @@ describe('deriveReceived', () => {
     expect(deriveReceived(received, (id) => progress[id as keyof typeof progress], () => 7)).toEqual([
       { kind: 'received', puzzleId: 'begun', title: '11 × 9', pct: 25, at: 7, playedAt: 7 },
     ]);
+    expect(deriveReceived([{ ...received[0]!, paper: 12 }], () => ({ locked: 0, filled: 10 }), () => 7)).toMatchObject([{ kind: 'received', paper: 12 }]);
   });
 });
 
