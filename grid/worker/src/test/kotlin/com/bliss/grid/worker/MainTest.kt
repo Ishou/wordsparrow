@@ -14,6 +14,7 @@ import com.bliss.grid.application.puzzle.PuzzleRepository
 import com.bliss.grid.application.puzzle.StoredDailyPuzzle
 import com.bliss.grid.application.puzzle.StoredPuzzle
 import com.bliss.grid.domain.generation.ClueCooldownPolicy
+import com.bliss.grid.domain.generation.GridLayout
 import com.bliss.grid.domain.model.Column
 import com.bliss.grid.domain.model.Direction
 import com.bliss.grid.domain.model.Grid
@@ -190,6 +191,7 @@ class MainTest {
                     cooldownPolicy: ClueCooldownPolicy,
                     attempts: Int,
                     perAttemptTimeoutMs: Long,
+                    recentLayouts: Set<GridLayout>,
                 ): Grid? = null
             }
 
@@ -275,6 +277,7 @@ class MainTest {
             cooldownPolicy: ClueCooldownPolicy,
             attempts: Int,
             perAttemptTimeoutMs: Long,
+            recentLayouts: Set<GridLayout>,
         ): Grid {
             val word = Word(text = "ABCDE", definition = "test")
             val placement =
@@ -294,6 +297,7 @@ class MainTest {
             cooldownPolicy: ClueCooldownPolicy,
             attempts: Int,
             perAttemptTimeoutMs: Long,
+            recentLayouts: Set<GridLayout>,
         ): Grid = error("GridGenerationPort.generate must not be called when every day is already persisted")
     }
 
@@ -305,6 +309,7 @@ class MainTest {
             cooldownPolicy: ClueCooldownPolicy,
             attempts: Int,
             perAttemptTimeoutMs: Long,
+            recentLayouts: Set<GridLayout>,
         ): Grid {
             calls++
             val word = Word(text = "ABCDE", definition = "test")

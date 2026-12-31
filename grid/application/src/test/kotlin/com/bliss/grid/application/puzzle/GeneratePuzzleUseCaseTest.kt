@@ -269,6 +269,18 @@ class GeneratePuzzleUseCaseTest {
     }
 
     @Test
+    fun `a daily leaves out a recent shape, an on-demand grid does not`() {
+        val recent = GridLayout(listOf("#.#.#", ".....", "#.#..", ".....", "#...."))
+        val other = GridLayout(listOf("#.#.#", ".....", "#....", ".....", "#...."))
+        val port = libraryUseCase(recent, other).asDistilledGridGenerationPort()
+        val shapes =
+            (0L until 10L).map { GridLayout.of(port.generate(it, ClueCooldownPolicy.Inert, 1, 1_000L, recentLayouts = setOf(recent))!!) }
+        assertThat(shapes.toSet()).isEqualTo(setOf(other))
+        val onDemand = libraryUseCase(recent, other)
+        assertThat((0 until 40).map { GridLayout.of(onDemand.execute()!!) }.toSet()).isEqualTo(setOf(recent, other))
+    }
+
+    @Test
     fun `executeDistilled distils when no library layout fills`() {
         val broken = GridLayout(listOf("#####", "#####", "#####", "#####", "####."))
         assertThat(libraryUseCase(broken).executeDistilled(random = Random(1))).isNotNull()
@@ -288,6 +300,7 @@ class GeneratePuzzleUseCaseTest {
                 cooldownPolicy = ClueCooldownPolicy.Inert,
                 attempts = 1,
                 perAttemptTimeoutMs = 1_000L,
+                recentLayouts = emptySet(),
             )
         assertThat(grid).isNotNull()
     }

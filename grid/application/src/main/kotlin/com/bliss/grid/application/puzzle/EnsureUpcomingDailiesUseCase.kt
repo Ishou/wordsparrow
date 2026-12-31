@@ -2,6 +2,7 @@ package com.bliss.grid.application.puzzle
 
 import com.bliss.grid.domain.generation.ClueCooldownPolicy
 import com.bliss.grid.domain.generation.ClueId
+import com.bliss.grid.domain.generation.GridLayout
 import com.bliss.grid.domain.generation.LongWordCoverage
 import com.bliss.grid.domain.model.ClueCell
 import com.bliss.grid.domain.model.Grid
@@ -88,7 +89,9 @@ class EnsureUpcomingDailiesUseCase(
     }
 
     private fun generateForDate(date: LocalDate): Pair<Grid?, Int> {
-        val cooldownPolicy = cooldownPolicyFor(date)
+        val neighbors = neighborGridsByDate(date)
+        val cooldownPolicy = cooldownPolicyFor(date, neighbors)
+        val recentLayouts = recentLayouts(date, neighbors)
         // Best-of-N (offline pre-gen only): keep highest coverage, ties -> fewest definition cells (ADR-0095 amendment).
         var best: Grid? = null
         var bestCoverage = -1L
@@ -103,6 +106,7 @@ class EnsureUpcomingDailiesUseCase(
                         cooldownPolicy = cooldownPolicy,
                         attempts = innerAttempts,
                         perAttemptTimeoutMs = perAttemptTimeoutMs,
+                        recentLayouts = recentLayouts,
                     )
                 if (grid != null) {
                     val coverage = LongWordCoverage.coverageOf(grid, PUZZLE_MIN_WORD_LENGTH)
@@ -120,8 +124,14 @@ class EnsureUpcomingDailiesUseCase(
     }
 
     // Forbid clues used by stored neighbor grids within a random 14..20-day window (ADR-0031 amendment): date-derived, so order-independent and regeneration-safe.
-    private fun cooldownPolicyFor(date: LocalDate): ClueCooldownPolicy {
-        val neighbors = neighborPairsByDate(date)
+    private fun cooldownPolicyFor(
+        date: LocalDate,
+        neighborGrids: Map<LocalDate, Grid>,
+    ): ClueCooldownPolicy {
+        val neighbors =
+            neighborGrids.mapValues { (_, grid) ->
+                grid.placements.mapTo(HashSet()) { ClueId(it.word.text, it.chosenClue.text) }
+            }
         val forbidden =
             DailyClueRecurrence.forbiddenPairs(
                 targetDate = date,
@@ -132,16 +142,24 @@ class EnsureUpcomingDailiesUseCase(
         return ClueCooldownPolicy.fromSet(forbidden, DailyClueRecurrence.daysSinceShown(date, neighbors))
     }
 
-    private fun neighborPairsByDate(date: LocalDate): Map<LocalDate, Set<ClueId>> {
-        val out = HashMap<LocalDate, Set<ClueId>>()
+    // A shape comes back no sooner than a clue may (ADR-0137).
+    private fun recentLayouts(
+        date: LocalDate,
+        neighborGrids: Map<LocalDate, Grid>,
+    ): Set<GridLayout> =
+        neighborGrids
+            .filterKeys { abs(it.toEpochDay() - date.toEpochDay()) <= recurrenceMaxGapDays }
+            .values
+            .mapTo(HashSet()) { GridLayout.of(it) }
+
+    private fun neighborGridsByDate(date: LocalDate): Map<LocalDate, Grid> {
+        val out = HashMap<LocalDate, Grid>()
         val radius = maxOf(recurrenceMaxGapDays, CLUE_MEMORY_DAYS)
         for (offset in -radius..radius) {
             if (offset == 0) continue
             val neighbor = date.plusDays(offset.toLong())
             val stored = storedNeighbor(neighbor, required = abs(offset) <= recurrenceMaxGapDays) ?: continue
-            out[neighbor] =
-                stored.puzzle.grid.placements
-                    .mapTo(HashSet()) { ClueId(it.word.text, it.chosenClue.text) }
+            out[neighbor] = stored.puzzle.grid
         }
         return out
     }
@@ -225,11 +243,12 @@ fun interface GridGenerationPort {
         cooldownPolicy: ClueCooldownPolicy,
         attempts: Int,
         perAttemptTimeoutMs: Long,
+        recentLayouts: Set<GridLayout>,
     ): Grid?
 }
 
 fun GeneratePuzzleUseCase.asGridGenerationPort(): GridGenerationPort =
-    GridGenerationPort { randomSeed, cooldownPolicy, attempts, perAttemptTimeoutMs ->
+    GridGenerationPort { randomSeed, cooldownPolicy, attempts, perAttemptTimeoutMs, _ ->
         executeWithOutcome(
             cooldownPolicy = cooldownPolicy,
             randomFactory = { attempt -> Random(randomSeed + attempt) },
@@ -240,6 +259,6 @@ fun GeneratePuzzleUseCase.asGridGenerationPort(): GridGenerationPort =
 
 // Distilled variant (ADR-0117): generateDistilled manages its own attempt/timeout budget, unlike the base port.
 fun GeneratePuzzleUseCase.asDistilledGridGenerationPort(): GridGenerationPort =
-    GridGenerationPort { randomSeed, cooldownPolicy, _, _ ->
-        executeDistilled(cooldownPolicy = cooldownPolicy, random = Random(randomSeed))
+    GridGenerationPort { randomSeed, cooldownPolicy, _, _, recentLayouts ->
+        executeDistilled(cooldownPolicy = cooldownPolicy, random = Random(randomSeed), recentLayouts = recentLayouts)
     }

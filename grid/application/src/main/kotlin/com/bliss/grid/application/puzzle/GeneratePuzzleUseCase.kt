@@ -5,11 +5,13 @@ import com.bliss.grid.domain.generation.ClueCooldownPolicy
 import com.bliss.grid.domain.generation.GenerationMetrics
 import com.bliss.grid.domain.generation.GridConstraints
 import com.bliss.grid.domain.generation.GridGenerator
+import com.bliss.grid.domain.generation.GridLayout
 import com.bliss.grid.domain.generation.LIBRARY_LAYOUT_ATTEMPTS
 import com.bliss.grid.domain.generation.LayoutLibrary
 import com.bliss.grid.domain.generation.LongWordCoverage
 import com.bliss.grid.domain.generation.SystemClock
 import com.bliss.grid.domain.generation.WordRepository
+import com.bliss.grid.domain.generation.forDaily
 import com.bliss.grid.domain.model.Grid
 import org.slf4j.LoggerFactory
 import java.util.concurrent.Callable
@@ -105,8 +107,9 @@ class GeneratePuzzleUseCase(
         cooldownPolicy: ClueCooldownPolicy,
         random: Random = Random(clock.nanoTime()),
         layoutAttempts: Int = LIBRARY_LAYOUT_ATTEMPTS,
+        choose: (List<GridLayout>) -> List<GridLayout> = { it },
     ): Grid? {
-        val layouts = layoutLibrary.layouts(width, height)
+        val layouts = choose(layoutLibrary.layouts(width, height))
         if (layouts.isEmpty()) return null
         val started = clock.currentTimeMillis()
         val filled =
@@ -138,13 +141,15 @@ class GeneratePuzzleUseCase(
         height: Int? = null,
         cooldownPolicy: ClueCooldownPolicy = ClueCooldownPolicy.Inert,
         random: Random = Random(clock.nanoTime()),
+        recentLayouts: Set<GridLayout> = emptySet(),
     ): Grid? {
         val constraints =
             defaults.copy(
                 width = width ?: defaults.width,
                 height = height ?: defaults.height,
             )
-        fromLibrary(constraints.width, constraints.height, cooldownPolicy, random, DAILY_LAYOUT_ATTEMPTS)?.let { return it }
+        fromLibrary(constraints.width, constraints.height, cooldownPolicy, random, DAILY_LAYOUT_ATTEMPTS) { it.forDaily(recentLayouts) }
+            ?.let { return it }
         val result = generator.generateDistilled(constraints, random, bestOfN = bestOfN.coerceAtLeast(1), cooldownPolicy = cooldownPolicy)
         if (result?.usedCooldownFallback == true) {
             log.warn(
