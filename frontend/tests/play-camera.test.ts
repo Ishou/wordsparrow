@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { approach, follow, frameOn, isSingleView, wholeView, type Board, type Camera, type Frame, type Word } from '@/ui/play/camera';
+import { approach, bound, follow, frameOn, gapOf, isSingleView, reach, reopen, wholeView, zoomBy, type Board, type Camera, type Frame, type Word } from '@/ui/play/camera';
 
 const BOARD: Board = { columns: 15, rows: 12, cell: 56, stride: 60, dpr: 1, readable: 44 };
 const PHONE: Frame = { width: 390, height: 330, side: 4, top: 4, bottom: 4 };
@@ -144,6 +144,10 @@ describe('choosing another word', () => {
     expect(start.y - chosen.y).toBeLessThan(2 * BOARD.stride);
   });
 
+  it('is the same from the panel and from its clue in a grid nobody slid', () => {
+    for (const word of [across(7, 3, 9), down(6, 3, 11)]) expect(follow(at(1, -120, -120), word, 'clue', PHONE, BOARD)).toEqual(follow(at(1, -120, -120), word, 'choose', PHONE, BOARD));
+  });
+
   it('puts a word that was out of sight in the middle', () => {
     const chosen = follow(at(1, 0, 0), across(8, 1, 4), 'choose', PHONE, BOARD);
     expect(chosen.y + (8 * 60 + 28)).toBeCloseTo(330 / 2);
@@ -175,6 +179,78 @@ describe('pressing a cell', () => {
     const near = approach(whole, 1, { x, y }, PHONE, BOARD);
     expect((x - near.x) / near.scale).toBeCloseTo((x - whole.x) / whole.scale);
     expect((y - near.y) / near.scale).toBeCloseTo((y - whole.y) / whole.scale);
+  });
+});
+
+describe('a grid slid by hand', () => {
+  const FRAMES = [['a phone', PHONE], ['a small phone', SMALL], ['a phone on its side', { ...PHONE, width: 422, height: 300 }], ['a tablet', { ...PHONE, width: 768, height: 620 }]] as const;
+  const LAST = { row: BOARD.rows - 1, col: BOARD.columns - 1 };
+  const middleOf = ({ scale, x, y }: Camera, row: number, col: number) => [x + (col * 60 + 28) * scale, y + (row * 60 + 28) * scale];
+  const slid = (frame: Frame, x: number, y: number, scale = 1) => reach(at(scale, x, y), frame, BOARD);
+
+  it.each(FRAMES)('brings the four corners to the middle, and no further: %s', (_, frame) => {
+    for (const scale of [Math.max(1, wholeView(frame, BOARD).scale * 1.5), 2]) {
+      for (const [x, y, row, col] of [[9e3, 9e3, 0, 0], [-9e3, 9e3, 0, LAST.col], [9e3, -9e3, LAST.row, 0], [-9e3, -9e3, LAST.row, LAST.col]] as const) {
+        const [cx, cy] = middleOf(slid(frame, x, y, scale), row, col);
+        expect(cx).toBeCloseTo(frame.width / 2);
+        expect(cy).toBeCloseTo(frame.height / 2);
+      }
+    }
+  });
+
+  it('leaves the whole grid in the middle, which a pinch reaches without a jump', () => {
+    const whole = wholeView(PHONE, BOARD);
+    expect(slid(PHONE, 300, 300, whole.scale)).toEqual(whole);
+    let place = slid(PHONE, 9e3, 9e3);
+    while (place.scale > whole.scale) {
+      const next = zoomBy(place, Math.max(whole.scale, place.scale * 0.99), { x: 195, y: 165 }, PHONE, BOARD);
+      expect(Math.hypot(next.x - place.x, next.y - place.y)).toBeLessThan(8);
+      place = next;
+    }
+    expect(place).toEqual(whole);
+  });
+
+  it('keeps the point under the fingers closer, and adds no empty space further away', () => {
+    const corner = slid(PHONE, 9e3, 9e3);
+    expect(zoomBy(corner, 1.5, { x: 250, y: 200 }, PHONE, BOARD)).toEqual({ scale: 1.5, x: 250 - (250 - corner.x) * 1.5, y: 200 - (200 - corner.y) * 1.5 });
+    expect(zoomBy(at(1, 4, 4), 0.8, { x: 250, y: 200 }, PHONE, BOARD)).toEqual(at(0.8, 4, 4));
+  });
+
+  it('does not move for a letter written, erased or pressed in view', () => {
+    const corner = slid(PHONE, 9e3, 9e3);
+    for (const cell of [1, 2]) {
+      for (const move of ['write', 'back', 'tap'] as const) expect(follow(corner, across(0, 1, 9, cell), move, PHONE, BOARD)).toBe(corner);
+    }
+    // Cut off by the edge of the frame, and yet pressed there.
+    expect(shows(corner, PHONE, 0, 3)).toBe(false);
+    expect(follow(corner, across(0, 1, 9, 3), 'tap', PHONE, BOARD)).toBe(corner);
+    expect(follow(corner, across(0, 1, 9), 'clue', PHONE, BOARD)).toBe(corner);
+    const under = follow(corner, { ...down(0, 1, 9, 1), clue: { row: 0, col: 1 } }, 'back', PHONE, BOARD);
+    expect(under).toBe(corner);
+  });
+
+  it('comes back within its bounds along the way the site has to move', () => {
+    const corner = slid(PHONE, 9e3, 9e3);
+    const written = follow(corner, across(0, 1, 9, 4), 'write', PHONE, BOARD);
+    expect(shows(written, PHONE, 0, 4)).toBe(true);
+    expect(gapOf(written, PHONE, BOARD).x).toBe(0);
+    expect(written.y).toBe(corner.y);
+    for (const move of ['choose', 'clue'] as const) {
+      const chosen = follow(corner, across(8, 9, 13), move, PHONE, BOARD);
+      expect(chosen).toEqual(bound(chosen, PHONE, BOARD));
+    }
+    expect(gapOf(follow(corner, across(0, 1, 9), 'choose', PHONE, BOARD), PHONE, BOARD).x).toBe(0);
+  });
+
+  it('opens again as it was left, and with no more empty space in a larger frame', () => {
+    const corner = slid(PHONE, 9e3, 9e3);
+    const { width, height } = PHONE;
+    const left = { ...corner, whole: false, single: false, chosen: true, width, height, cell: 56, stride: 60, dpr: 1, pageTop: 0, pageHeight: 0 };
+    expect(reopen(left, across(0, 1, 5), PHONE, BOARD).camera).toEqual(corner);
+    const turned: Frame = { ...PHONE, width: 640, height: 400 };
+    const [before, after] = [gapOf(corner, PHONE, BOARD), gapOf(reopen(left, across(0, 1, 5), turned, BOARD).camera, turned, BOARD)];
+    expect(after.x).toBeLessThanOrEqual(before.x);
+    expect(after.y).toBeLessThanOrEqual(before.y);
   });
 });
 

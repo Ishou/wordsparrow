@@ -39,8 +39,8 @@ export interface Word {
   readonly clue: Position;
 }
 
-/** How the cell in hand changed: written, erased, or in another word reached by its clue or by a press on the cell. */
-export type Move = 'write' | 'back' | 'choose' | 'tap';
+/** How the cell in hand changed: written, erased, or in another word reached from beside the grid, by a press on its clue or on the cell. */
+export type Move = 'write' | 'back' | 'choose' | 'clue' | 'tap';
 
 /** The grid is laid out at the size it is played at. */
 export const CLOSE_SCALE = 1;
@@ -93,22 +93,60 @@ function axes({ scale, x, y }: Camera, frame: Frame, board: Board): { readonly x
   };
 }
 
-function hold({ view, length, before, after }: Axis, offset: number): number {
+function hold({ view, length, before, after }: Axis, offset: number, gap = 0): number {
   const room = view - before - after;
   // `wholeScale` lets the whole grid into half of its margins; it stays centred there.
-  return length <= view - (before + after) / 2 ? before + (room - length) / 2 : Math.min(before, Math.max(view - after - length, offset));
+  const centred = length <= view - (before + after) / 2;
+  const first = centred ? before + (room - length) / 2 : before;
+  return Math.min(first + gap, Math.max((centred ? first : view - after - length) - gap, offset));
 }
 
-/** Keeps the grid in its frame: centred when it is smaller, without a gap past its edges when it is larger. */
-export function bound(camera: Camera, frame: Frame, board: Board): Camera {
+/** How far a hand has moved the grid out of its bounds. */
+export interface Gap {
+  readonly x: number;
+  readonly y: number;
+}
+const NO_GAP: Gap = { x: 0, y: 0 };
+
+/** Keeps the grid in its frame: centred when it is smaller, with no more than this gap past its edges when it is larger. */
+export function bound(camera: Camera, frame: Frame, board: Board, gap = NO_GAP): Camera {
   const { x, y } = axes(camera, frame, board);
-  return { scale: camera.scale, x: hold(x, camera.x), y: hold(y, camera.y) };
+  return { scale: camera.scale, x: hold(x, camera.x, gap.x), y: hold(y, camera.y, gap.y) };
+}
+
+export function gapOf(camera: Camera, frame: Frame, board: Board): Gap {
+  const { x, y } = bound(camera, frame, board);
+  return { x: Math.abs(camera.x - x), y: Math.abs(camera.y - y) };
+}
+
+// The room to slide comes little by little, so that a pinch back to the whole grid ends in the middle without a jump.
+const FREE_FROM = 1.5;
+
+/** How far a hand may take the grid: any of its cells to the middle of the frame, but for the whole grid, which stays centred. */
+export function reach(camera: Camera, frame: Frame, board: Board): Camera {
+  const whole = wholeScale(frame, board);
+  const free = isSingleView(frame, board) ? whole * FREE_FROM : Math.min(whole * FREE_FROM, CLOSE_SCALE);
+  const share = Math.max(0, Math.min(1, (camera.scale - whole) / (free - whole)));
+  const within = (axis: Axis) => {
+    const [least, most] = [hold(axis, -Infinity), hold(axis, Infinity)];
+    const middle = (axis.view - board.cell * camera.scale) / 2;
+    const [last, first] = [Math.min(least, axis.view - middle - axis.length), Math.max(most, middle)];
+    return Math.min(most + (first - most) * share, Math.max(least + (last - least) * share, axis.offset));
+  };
+  const { x, y } = axes(camera, frame, board);
+  return { scale: camera.scale, x: within(x), y: within(y) };
 }
 
 /** Another scale, with the same point of the grid at this place of the frame. */
-export function approach({ scale, x, y }: Camera, next: number, point: { readonly x: number; readonly y: number }, frame: Frame, board: Board): Camera {
+export function approach({ scale, x, y }: Camera, next: number, point: { readonly x: number; readonly y: number }, frame: Frame, board: Board, within: typeof reach = bound): Camera {
   const k = next / scale;
-  return bound({ scale: next, x: point.x - (point.x - x) * k, y: point.y - (point.y - y) * k }, frame, board);
+  return within({ scale: next, x: point.x - (point.x - x) * k, y: point.y - (point.y - y) * k }, frame, board);
+}
+
+/** The zoom of a hand. Closer, the point stays under it; further away, to see more of the grid, it adds no empty space. */
+export function zoomBy(camera: Camera, next: number, point: { readonly x: number; readonly y: number }, frame: Frame, board: Board): Camera {
+  const zoomed = approach(camera, next, point, frame, board, reach);
+  return next < camera.scale ? bound(zoomed, frame, board, gapOf(camera, frame, board)) : zoomed;
 }
 
 export const wholeView = (frame: Frame, board: Board): Camera => bound({ scale: wholeScale(frame, board), x: 0, y: 0 }, frame, board);
@@ -148,11 +186,17 @@ function besides({ across, line, from, at, clue }: Word, move: Move, goal: Span)
 }
 
 /** Where the camera goes for the cell in hand; the very same camera when it has no reason to move. */
-export function follow(camera: Camera, word: Word, move: Move, frame: Frame, board: Board): Camera {
+export function follow(camera: Camera, word: Word, how: Move, frame: Frame, board: Board): Camera {
   if (camera.scale <= wholeScale(frame, board) * 1.001) return camera;
   const { x, y } = axes(camera, frame, board);
   const [along, cross] = word.across ? [x, y] : [y, x];
+  const move = how === 'clue' ? 'choose' : how;
   const { goal, near } = wanted(word, move, along, board);
+  const inHand = { lo: word.at, hi: word.at };
+  const inView = how === 'tap' || how === 'clue' ? showsCell(camera, word, frame, board) : reveal(along, inHand, board, 0) === along.offset && reveal(cross, { lo: word.line, hi: word.line }, board, 0) === cross.offset;
+  const gap = gapOf(camera, frame, board);
+  // Any move would bring back at once a grid that a hand has just slid.
+  if (how !== 'choose' && inView && Math.max(gap.x, gap.y) > 1) return camera;
   const offsetFor = (span: Span) => (reveal(along, span, board, 0) === along.offset ? along.offset : reveal(along, span, board, EDGE_PX));
   const newWord = move === 'choose' || move === 'tap';
   let alongTo = newWord || offsetFor(near) !== along.offset ? offsetFor(goal) : along.offset;
@@ -185,12 +229,13 @@ export function reopen(left: GridView, word: Word | undefined, frame: Frame, boa
   const single = isSingleView(frame, board);
   const chosen = left.chosen && single === left.single;
   const { scale, x, y } = left;
+  const [leftFrame, leftBoard] = [{ ...frame, width: left.width, height: left.height }, { ...board, cell: left.cell, stride: left.stride, dpr: left.dpr }];
   if (left.width === frame.width && left.height === frame.height && left.cell === board.cell && left.stride === board.stride && left.dpr === board.dpr) return { camera: { scale, x, y }, chosen };
   if (chosen ? left.whole : single) return { camera: wholeView(frame, board), chosen };
   const next = chosen ? Math.max(crisp(scale, board), wholeScale(frame, board)) : CLOSE_SCALE;
   // The same point of the grid stays in the middle.
   const middle = (length: number, offset: number, now: number) => now / 2 - ((length / 2 - offset) / (scale * left.stride)) * next * board.stride;
-  const camera = bound({ scale: next, x: middle(left.width, x, frame.width), y: middle(left.height, y, frame.height) }, frame, board);
-  const inView = word && showsCell({ scale, x, y }, word, { ...frame, width: left.width, height: left.height }, { ...board, cell: left.cell, stride: left.stride });
+  const camera = bound(reach({ scale: next, x: middle(left.width, x, frame.width), y: middle(left.height, y, frame.height) }, frame, board), frame, board, gapOf({ scale, x, y }, leftFrame, leftBoard));
+  const inView = word && showsCell({ scale, x, y }, word, leftFrame, leftBoard);
   return { camera: inView ? follow(camera, word, 'write', frame, board) : camera, chosen };
 }

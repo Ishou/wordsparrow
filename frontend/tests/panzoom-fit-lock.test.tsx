@@ -33,11 +33,11 @@ function open(props: Partial<PanZoomProps> = {}) {
   return { ref, container, unmount, update: (more: Partial<PanZoomProps>) => rerender(element(more)) };
 }
 
-const drag = (container: HTMLElement, by: number) => {
+const drag = (container: HTMLElement, by: number, down = 0) => {
   const target = stageOf(container);
   fireEvent.pointerDown(target, { pointerId: 1, clientX: 200, clientY: 200 });
-  fireEvent.pointerMove(target, { pointerId: 1, clientX: 200 + by, clientY: 200 });
-  fireEvent.pointerUp(target, { pointerId: 1, clientX: 200 + by, clientY: 200 });
+  fireEvent.pointerMove(target, { pointerId: 1, clientX: 200 + by, clientY: 200 + down });
+  fireEvent.pointerUp(target, { pointerId: 1, clientX: 200 + by, clientY: 200 + down });
 };
 
 beforeEach(() => {
@@ -142,6 +142,67 @@ describe('PanZoom, once the player has moved', () => {
     delete document.documentElement.dataset.motion;
     act(() => ref.current!.toggle(WORD));
     expect(stageOf(container).style.transition).toContain('transform');
+  });
+});
+
+describe('PanZoom, slid past the edge of the grid', () => {
+  const FIRST = { ...WORD, line: 0, from: 1, to: 9, at: 1, clue: { row: 0, col: 0 } };
+  const middle = { x: 200 - 28, y: 250 - 28, scale: 1 };
+
+  it('stops with the first cell in the middle, and stays there at rest', () => {
+    vi.useFakeTimers();
+    const { container } = open();
+    drag(container, 5000, 5000);
+    expect(camera(container)).toEqual(middle);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(camera(container)).toEqual(middle);
+    vi.useRealTimers();
+  });
+
+  it('stays for the letters in view and for a change of room, then comes back with the word', () => {
+    const { ref, container, update } = open();
+    drag(container, 5000, 5000);
+    act(() => ref.current!.follow(FIRST, 'tap'));
+    act(() => ref.current!.follow({ ...FIRST, at: 2 }, 'write'));
+    expect(camera(container)).toEqual(middle);
+    for (const height of [560, 500]) {
+      size = { width: 400, height };
+      update({ padBottom: height });
+      expect(camera(container)).toEqual(middle);
+    }
+    act(() => ref.current!.follow({ ...FIRST, at: 4 }, 'write'));
+    expect(camera(container).x).toBeLessThanOrEqual(0);
+  });
+
+  it('adds no empty space for a change of room', () => {
+    const { container, update } = open();
+    drag(container, -5000, -5000);
+    const { y } = camera(container);
+    size = { width: 400, height: 560 };
+    update({ padBottom: 1 });
+    expect(camera(container).y).toBeCloseTo(y + 60, -1);
+  });
+
+  it.each([['first', 5000], ['last', -5000], ['last in bounds', -300]])('is back in place once the room is: the %s cells', (_, by) => {
+    const { container, update } = open();
+    drag(container, by, by);
+    const slid = camera(container);
+    for (const [width, height] of [[400, 436], [500, 250], [400, 500]] as const) {
+      size = { width, height };
+      update({ onViewChange: () => {}, className: `${width}-${height}`, padBottom: 0, padTop: height === 500 ? 0 : 0.001 });
+    }
+    expect(camera(container)).toEqual(slid);
+  });
+
+  it('is within its bounds again from the whole grid', () => {
+    const { ref, container } = open();
+    drag(container, 5000, 5000);
+    act(() => ref.current!.toggle(FIRST));
+    const whole = camera(container);
+    drag(container, 90, 90);
+    expect(camera(container)).toEqual(whole);
+    act(() => ref.current!.toggle(FIRST));
+    expect(camera(container)).toMatchObject({ x: 0, y: 0 });
   });
 });
 
@@ -309,7 +370,7 @@ describe('PanZoom, opened again where it was left', () => {
   };
   const farAway = (opened: ReturnType<typeof open>) => drag(opened.container, -300);
 
-  it.each([['zoomed in', zoomedIn], ['far from the word', farAway], ['whole', ({ ref }: ReturnType<typeof open>) => act(() => ref.current!.toggle(WORD))]])('shows the same picture at once: %s', (_, how) => {
+  it.each([['zoomed in', zoomedIn], ['far from the word', farAway], ['slid past its edge', ({ container }: ReturnType<typeof open>) => drag(container, 5000, 5000)], ['whole', ({ ref }: ReturnType<typeof open>) => act(() => ref.current!.toggle(WORD))]])('shows the same picture at once: %s', (_, how) => {
     const { view, seen } = left(how);
     const onViewChange = vi.fn();
     const { container, ref } = open({ openAt: view, onViewChange });

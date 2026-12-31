@@ -366,7 +366,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
   const tabStop = letter && posKey(letter.row, letter.col);
 
   const wrote = useRef(false);
-  // The cell last pressed, until the cursor gets there.
+  // The cell or the clue last pressed, until the cursor gets there.
   const pressed = useRef<string | null>(null);
   const last = useRef<{ readonly clue: Clue; readonly cell: string; readonly at: number } | null>(null);
   const cell = cursor && posKey(cursor.row, cursor.col);
@@ -406,19 +406,23 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     const byPress = pressed.current === cell;
     wrote.current = false;
     const sameWord = before?.clue === currentClue;
+    const byClue = !sameWord && pressed.current === posKey(word.clue.row, word.clue.col);
     if (sameWord && before.cell === cell && !byWriting) return;
     // The word the page opens on has not been chosen, so it does not unfold.
     if (!sameWord && (before || acting.current)) choseRef.current(currentClue, cell);
     pressed.current = null;
     last.current = { clue: currentClue, cell, at: word.at };
-    pzRef.current?.follow(word, !byPress && !sameWord ? 'choose' : byPress ? 'tap' : word.at < before!.at ? 'back' : 'write');
+    pzRef.current?.follow(word, byClue ? 'clue' : !byPress && !sameWord ? 'choose' : byPress ? 'tap' : word.at < before!.at ? 'back' : 'write');
   }, [currentClue, cell, getEntryAt]);
 
   const live = useRef(nav);
   live.current = nav;
   const on = useMemo<CellEvents>(() => ({
     click: (e) => live.current.handleClick(e),
-    define: (position) => live.current.handleDefinitionClick(position),
+    define: (position) => {
+      pressed.current = posKey(position.row, position.col);
+      live.current.handleDefinitionClick(position);
+    },
     focus: (e) => {
       live.current.handleFocus(e);
       // Back from a button, on the cell left in hand: nothing else moves, so nothing else would bring it into view.

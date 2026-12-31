@@ -125,6 +125,21 @@ describe('the view of a player', () => {
     expect(place()).not.toBe(dragged);
   });
 
+  it('stays where they slid it when they press a clue whose word starts in view, not when they choose it beside the grid', () => {
+    press(0, 1);
+    for (let times = 0; times < 4; times++) drag(150);
+    const slid = place();
+    const clue = document.querySelectorAll('[data-defcell]')[1]!;
+    fireEvent.pointerDown(clue, { pointerId: 1 });
+    fireEvent.pointerUp(clue, { pointerId: 1 });
+    fireEvent.click(clue);
+    expect(input(1, 1)).toHaveFocus();
+    expect(place()).toBe(slid);
+    act(() => game.current!.nav.cycleClue(1));
+    expect(input(2, 1)).toHaveFocus();
+    expect(place()).not.toBe(slid);
+  });
+
   it('comes close again when they press a cell of the whole view, the one in hand included', () => {
     press(5, 5);
     for (const [row, col] of [[5, 5], [8, 3]] as const) {
