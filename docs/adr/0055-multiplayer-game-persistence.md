@@ -523,6 +523,58 @@ lobby is left as it is.
 Threat model: the caller proves the session, and the account if any, as for any
 erasure (ADR-0130, ADR-0066), and only loses the authorship of what they did.
 
+## Amendment 2026-12-31 — a waiting room keeps its seats too
+
+### Problem the amendment of 2026-12-28 left
+
+Before the start, the grace still freed a seat 30 s after its last connection closed.
+On a phone, a host creates a game and leaves the browser to send the link: their seat
+goes, whoever arrives sees a room without a host and takes their place and colour, and
+a guest who puts the phone down needs the code to come back.
+
+### Decision
+
+1. One rule in every state: a seat is freed by an explicit leave, by the host's removal
+   (ADR-0029), by erasure or with the lobby. A lost connection frees none.
+2. In a waiting room, a player without a connection for 30 s is **absent**, the same
+   delay as in a race (ADR-0133). `Player.absent` says so in the lobby snapshot, sent
+   again to everybody when somebody becomes absent and when they come back.
+3. Nothing waits for an absent player. A shared game may start without them, and they
+   find it on their return. A race needs two players present, gives the others
+   their grid only when they come back, and its end does not wait for them.
+4. The first minute of a server (ADR-0134) reports nobody absent: the players are still
+   coming over. Whoever has not come by then is.
+
+### Alternatives considered
+
+- **A longer delay, 10 to 15 minutes, for guests only.** Two rules and a timer that a
+  restart forgets, to clear a list that the host can already clear.
+- **Keep the host's seat alone.** The guest who puts the phone down is the same case.
+
+### Consequences
+
+- An absent player counts towards the 8 seats until they leave or the host removes
+  them, as in a started game. Somebody who arrives from two browsers without an account
+  shows as two players.
+- The one active game of a host (ADR-0083) does not change: it already followed the
+  owner, not their seat.
+- A waiting room whose guests are all away lasts the 24 h of the matrix above, instead
+  of going at once when it has no owner.
+
+### Threat model (membership change — CLAUDE.md)
+
+- **Denial of service:** as for a started game, a seat may be held without staying
+  connected. The host removes the player, and the code changes with it.
+- **Spoofing / elevation of privilege:** a kept seat is taken back under the same
+  identity as before (ADR-0066 (e)); no new way in.
+- **Information disclosure:** the snapshot tells whether a player of a waiting room is
+  connected, as it already does in a started game.
+
+### Supersession
+
+Supersedes the 30-second rule of ADR-0018 §5 for waiting rooms, and point 4 of
+ADR-0066 (e).
+
 ## References
 
 - [ADR-0001 — Parallel-agent development workflow](./0001-parallel-agent-development-workflow.md)

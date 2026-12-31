@@ -435,6 +435,8 @@ players are unchanged (still per-device).
    is removed only when no live socket remains for its `playerId` (extends the
    existing per-`sessionId` multi-tab check in `SessionManager` to `playerId`).
    Closing one device while another stays connected does not drop the account.
+   (Superseded by the ADR-0055 amendment of 2026-12-31: the grace removes nobody; a
+   player is absent once their last connection has been lost for 30 s.)
 
 **Explicitly unchanged (bounded blast radius):** ownership stays keyed on
 `ownerSessionId` + `ownerUserId` (amendment (b) already rebinds owner
