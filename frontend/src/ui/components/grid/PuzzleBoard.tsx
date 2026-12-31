@@ -18,7 +18,7 @@ import { css, cx } from 'styled-system/css';
 import type { GridView } from '@/application/session/GridPlaceStore';
 import type { Vibration } from '@/application/session/Vibration';
 import type { ArrowDirection, Cell as DomainCell, DefinitionClue, Position, Puzzle } from '@/domain';
-import { Cell, DefCell, onCellFace, type AnswerDirection, type CellState } from '@/design-system';
+import { Cell, DefCell, letterInk, onCellFace, type AnswerDirection, type CellState } from '@/design-system';
 import { seatColorVars } from '@/ui/lib/playerColor';
 import type { Clue, GridNavigation } from './useGridNavigation';
 import { t } from '@/ui/i18n';
@@ -34,15 +34,21 @@ import { useBoardMotion, type BoardMotion } from './useBoardMotion';
 
 const NONE: ReadonlySet<string> = new Set();
 
-const boardWrap = css({ position: 'relative', width: 'max-content' });
+// The grid lies on a sheet of its own size on a computer, and slides over a whole hill elsewhere.
+const boardWrap = css({ position: 'relative', width: 'max-content', '@media (min-width: 1024px) and (pointer: fine)': { _before: { content: '""', position: 'absolute', inset: '-6px', borderRadius: '10px', bg: 'ws.board', boxShadow: 'calc(var(--paper-side) * 2px) 3px 0 token(colors.ws.shade)', pointerEvents: 'none' } } });
+const ground = css({ '@media (max-width: 1023.98px), (pointer: coarse)': { '--play-sky': 'linear-gradient(token(colors.ws.board), token(colors.ws.board))', bg: 'ws.board' } });
 const srOnly = css({ srOnly: true });
 const boardGrid = css({ display: 'grid', position: 'relative', zIndex: 1 });
 const spacer = css({ borderRadius: 'wsCell' });
 
 // Keycap (state visuals) + transparent uncontrolled input on top; cell values in the DOM (ADR-0002 §4).
 const cellWrap = css({ position: 'relative', cursor: 'pointer' });
-// Discreet "checking with the server" ring on a completed word awaiting its verdict; outline (not box-shadow) so it never clobbers the cell's state ring.
-const cellValidating = css({ borderRadius: 'wsCell', outline: '2px solid', outlineOffset: '-2px', outlineColor: 'rgba(79,110,92,0.5)', animation: 'wsValidating 1.1s ease-in-out infinite', _motionReduce: { animation: 'none' } });
+// Waiting for the server's verdict on a full word: a seam of dots over the face, inside the line of the state, which it never replaces.
+const seam = css({ _after: { content: '""', position: 'absolute', inset: '7px', zIndex: 1, border: '2.5px dotted', pointerEvents: 'none' } });
+const seamInk = {
+  idle: css({ _after: { borderColor: 'ws.cellSeam', '@media (forced-colors: active)': { borderColor: 'CanvasText' } } }),
+  active: css({ _after: { borderColor: 'ws.onCellAction', '@media (forced-colors: active)': { forcedColorAdjust: 'none', borderColor: 'HighlightText' } } }),
+};
 const letterInput = css({
   position: 'absolute',
   inset: 0,
@@ -71,12 +77,6 @@ const letterInput = css({
   '@media (forced-colors: active)': { outline: '0' },
   '&:read-only': { cursor: 'default' },
 });
-// Exclusive classes: two `color` utilities on one element would race on stylesheet order.
-const letterInputIdle = css({ color: 'ws.cellInk' });
-const letterInputOnActive = css({ color: 'ws.onCellAction', '@media (forced-colors: active)': { forcedColorAdjust: 'none', color: 'HighlightText' } });
-const letterInputOnSeat = css({ color: 'ws.onSeat' });
-const letterInputGiven = css({ color: 'ws.cellInk' });
-const letterInputWrong = css({ color: 'ws.cellWrongInk' });
 // The end of its animation, in useBoardMotion.
 const leaning = css({ transform: 'rotate(-9deg) translateY(1px)' });
 
@@ -152,7 +152,7 @@ const LetterSlot = memo(function LetterSlot({
   return (
     // mousedown-preventDefault keeps pan-start on a cell from stealing focus.
     <div
-      className={cx(cellWrap, validating && !validated && cellValidating)}
+      className={cx(cellWrap, validating && !validated && cx(seam, seamInk[state === 'active' ? 'active' : 'idle']))}
       style={tinted ? seatColorVars(seat) : undefined}
       data-row={row}
       data-col={col}
@@ -170,7 +170,7 @@ const LetterSlot = memo(function LetterSlot({
         aria-readonly={validated || readOnly || undefined}
         aria-invalid={wrong || undefined}
         tabIndex={tabStop ? 0 : -1}
-        className={cx(letterInput, onCellFace, state === 'active' ? letterInputOnActive : given ? letterInputGiven : tinted ? letterInputOnSeat : wrong ? letterInputWrong : letterInputIdle, wrong && leaning)}
+        className={cx(letterInput, onCellFace, letterInk[state === 'active' ? 'active' : given ? 'given' : tinted ? 'seat' : wrong ? 'wrong' : 'idle'], wrong && leaning)}
         data-row={row}
         data-col={col}
         data-cell-kind="letter"
@@ -468,7 +468,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
   return (
     <PanZoom
       ref={pzRef}
-      className={className}
+      className={cx(className, ground)}
       board={board}
       openOn={inHand}
       openAt={openAt}

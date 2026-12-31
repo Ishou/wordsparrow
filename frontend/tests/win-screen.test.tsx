@@ -11,6 +11,7 @@ import { useNextDaily } from '@/ui/play/useNextDaily';
 import { finishedDay, nextGridLabel, nextOpening, shareText } from '@/ui/play/winText';
 import { dayMonthFr, isoUtcDate, type DayInfo } from '@/ui/v2/dailyCalendarModel';
 import { forgetAnimations, recordAnimations, type Played } from './fixtures/animations';
+import { FRENCH, LETTERS } from './frenchGrid';
 
 function daysAgo(n: number): string {
   return isoUtcDate(new Date(Date.now() - n * 86_400_000));
@@ -108,7 +109,8 @@ describe('a grid just finished', () => {
     const [near, far] = [...document.querySelectorAll('[data-green]')].map((el) => played.find(({ element }) => element === el)!.options.delay as number);
     expect(near).toBe(0);
     expect(far).toBeGreaterThan(near!);
-    expect(startOf(played, 'h1')).toBe(420);
+    expect(startOf(played, 'h1')).toBe(0);
+    expect(startOf(played, '[data-after]')).toBe(220);
     expect(startOf(played, '[data-bird]')).toBe(1180);
     expect(Math.max(...played.map(({ options }) => Number(options.delay) + Number(options.duration)))).toBe(1600);
     expect(vibration.buzz.mock.calls).toEqual([['grid']]);
@@ -150,9 +152,11 @@ describe('a grid just finished', () => {
   });
 
   it('starts over the board, whatever its size', () => {
-    const view = { y: -24, width: 100, height: 124 };
-    expect(overBoard(new DOMRect(10, 200, 100, 124), view, new DOMRect(-50, 80, 200, 200))).toBe('translate(-60px, -168px) scale(2)');
-    expect(overBoard(new DOMRect(0, 0, 0, 0), view, new DOMRect(0, 0, 200, 200))).toBeUndefined();
+    const floor = { left: 10, top: 200, width: 125 };
+    // Its cells take 100 of the 125, 12.5 on each side: twice as large, they cover the 200 of the board.
+    expect(overBoard(floor, 0.8, new DOMRect(-50, 80, 200, 200))).toBe('translate(-22.5px, -145px) scale(2)');
+    expect(overBoard({ left: 0, top: 0, width: 0 }, 0.8, new DOMRect(0, 0, 200, 200))).toBeUndefined();
+    expect(overBoard(floor, 0.8, new DOMRect(0, 0, 0, 0))).toBeUndefined();
   });
 });
 
@@ -168,8 +172,8 @@ describe('WinScreen', () => {
   });
 
   it('draws the letters played', async () => {
-    const { container } = await renderWin();
-    expect([...container.querySelectorAll('text')].map((e) => e.textContent)).toEqual(['Z', '']);
+    const { container } = await renderWin({ puzzle: { ...FRENCH, id: 'today' }, soloEntriesStore: { ...storeWith(['today']), load: () => LETTERS } as unknown as SoloEntriesStore });
+    expect([...container.querySelectorAll('[data-picture] [data-cell-state="activeWord"]')].map((e) => e.textContent).join('')).toBe('JTROUEDO');
   });
 
   it('shows buds, without time, sharing or fete, for a grid finished with help', async () => {
@@ -177,7 +181,7 @@ describe('WinScreen', () => {
     await renderWin({ helped: true, finish: { from: { row: 0, col: 1 }, place: new DOMRect(0, 0, 10, 10) } });
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Ta grille est en bourgeon');
     expect(document.querySelectorAll('[data-flower]')).toHaveLength(0);
-    expect(document.querySelectorAll('[data-bud]').length).toBeGreaterThan(0);
+    expect(document.querySelector('[data-tree]')).not.toBeNull();
     expect(screen.queryByText(/14 min 32/)).toBeNull();
     expect(screen.queryByRole('button', { name: /Partage/ })).toBeNull();
     expect(played).toEqual([]);

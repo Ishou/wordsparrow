@@ -3,11 +3,10 @@ import { Link } from '@tanstack/react-router';
 import { css, cx } from 'styled-system/css';
 import type { AuthClient } from '@/application/auth';
 import { LobbyClientError, type LobbyClient } from '@/application/game';
-import { EXAMPLE } from '@/ui/authored/example';
 import { useOptionalAuth } from '@/ui/components/auth';
 import { useCreateOrResume, type UseCreateOrResumeArgs } from '@/ui/components/lobby/useCreateOrResume';
 import { t } from '@/ui/i18n';
-import { GridPicture } from '@/ui/page/GridPicture';
+import { ExampleGrid } from '@/ui/page/ExampleGrid';
 import { button, errorOnSky, onSky, primary } from '@/ui/page/pageStyles';
 import { OfferPage } from '@/ui/subscription/OfferPage';
 import { OwnedGameModal } from '@/ui/v2/multiplayer/OwnedGameModal';
@@ -18,10 +17,6 @@ import { focusable } from './homeStyles';
 const place = css({ display: 'grid', alignItems: 'center', color: 'ws.skyText', '& > *': { gridArea: '1 / 1' } });
 const unseen = css({ visibility: 'hidden' });
 const waiting = css({ margin: 0, fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'bold', textAlign: 'center' });
-
-// Four players, one word or two each: where two words cross, the one across keeps its colour.
-const exampleSeat = (row: number, column: number) => (row === 2 || (row === 8 && column < 7) ? 0 : row === 9 && column > 4 ? 1 : column === 6 ? 2 : 3);
-const SEATS = new Map(EXAMPLE.letters.map(({ row, column }) => [`${row},${column}`, exampleSeat(row, column)]));
 
 export interface TogetherPageProps {
   readonly lobbyClient?: LobbyClient;
@@ -39,7 +34,7 @@ export function TogetherPage({ lobbyClient, getSession, authClient }: TogetherPa
     <OfferPage
       title={t('home.modes.multi')}
       text={t('home.together.text')}
-      picture={<GridPicture puzzle={EXAMPLE.puzzle} letters={EXAMPLE.letters} seatAt={SEATS} />}
+      picture={<ExampleGrid shows="seats" />}
       signIn={{ title: t('home.host.signInPrompt'), description: t('home.host.subtitle') }}
       authClient={authClient}
       actions={(askSignIn) => (

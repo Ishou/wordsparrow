@@ -4,10 +4,12 @@ import { LOBBY_CODE_LENGTH, normaliseLobbyCode, readPastedLobbyCode } from '@/do
 import { t } from '@/ui/i18n';
 import { PlainField } from '@/ui/page/PlainField';
 
-const field = css({ position: 'relative', display: 'flex', gap: '8px', height: '58px', margin: '18px 0 16px' });
+const field = css({ position: 'relative', display: 'flex', flexWrap: 'wrap', gap: '8px', margin: '18px 0 16px' });
+// Two halves, so that letters made twice as large by the device go on two lines of three, inside their boxes.
+const half = css({ flex: 1, display: 'flex', gap: '8px', height: '58px' });
 const box = css({
   flex: 1,
-  minWidth: 0,
+  minWidth: '1.15em',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
@@ -39,6 +41,9 @@ const input = css({
   cursor: 'text',
   _selection: { bg: 'transparent' },
 });
+
+const PLACES = Array.from({ length: LOBBY_CODE_LENGTH }, (_, i) => i);
+const HALVES = [PLACES.slice(0, LOBBY_CODE_LENGTH / 2), PLACES.slice(LOBBY_CODE_LENGTH / 2)];
 
 export type JoinCodeProblem = 'character' | 'incomplete' | 'pasted';
 
@@ -93,15 +98,13 @@ export function JoinCodeField({ value, onChange, onProblem, errorId, hintId, inp
 
   return (
     <div className={field}>
-      {Array.from({ length: LOBBY_CODE_LENGTH }, (_, i) => (
-        <span
-          key={i}
-          className={box}
-          aria-hidden="true"
-          data-active={i === active || undefined}
-          data-invalid={errorId != null || undefined}
-        >
-          {value[i] ?? (i === active ? <span className={caret} /> : null)}
+      {HALVES.map((places) => (
+        <span key={places[0]} className={half} aria-hidden="true">
+          {places.map((i) => (
+            <span key={i} className={box} data-active={i === active || undefined} data-invalid={errorId != null || undefined}>
+              {value[i] ?? (i === active ? <span className={caret} /> : null)}
+            </span>
+          ))}
         </span>
       ))}
       <PlainField

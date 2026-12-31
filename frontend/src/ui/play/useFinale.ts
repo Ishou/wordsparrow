@@ -6,6 +6,7 @@ import { ms, play, type Frame } from '@/ui/lib/motion';
 const FADE_IN: Frame[] = [{ opacity: 0 }, { opacity: 1 }];
 const FADE_OUT: Frame[] = [{ opacity: 1 }, { opacity: 0 }];
 const RISE: Frame[] = [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }];
+const GROW: Frame[] = [{ transform: 'scale(0.6, 0)' }, { transform: 'scale(0.98, 1.04)', offset: 0.75 }, { transform: 'none' }];
 const BLOOM: Frame[] = [{ transform: 'scale(0) rotate(-40deg)' }, { transform: 'scale(1.12) rotate(4deg)', offset: 0.7 }, { transform: 'none' }];
 const LAND: Frame[] = [{ opacity: 0, transform: 'translate(90px, -150px) rotate(18deg)' }, { opacity: 1, offset: 0.2 }, { transform: 'translate(26px, -30px) rotate(6deg)', offset: 0.7 }, { opacity: 1, transform: 'none' }];
 const RINGS = 8;
@@ -16,15 +17,26 @@ export interface Finish {
   readonly place: DOMRect | undefined;
 }
 
-/** What puts the picture on the place of the board; undefined when either has no size. */
-export function overBoard(picture: DOMRect, view: { readonly y: number; readonly width: number; readonly height: number }, board: DOMRect): string | undefined {
-  const scale = Math.min(picture.width / view.width, picture.height / view.height);
-  if (!(scale > 0) || !(board.width > 0)) return undefined;
-  // The picture is centred in its frame, with room for the bird above its first row.
-  const left = (picture.width - view.width * scale) / 2;
-  const top = (picture.height - view.height * scale) / 2 - view.y * scale;
-  const zoom = board.width / (view.width * scale);
-  return `translate(${board.left - picture.left - left * zoom}px, ${board.top - picture.top - top * zoom}px) scale(${zoom})`;
+/** Where the part of a grid that its picture shows stood, by its first column and row, and how many it and the grid have. */
+export function placeOfPart(board: DOMRect, [col, row, shown, columns]: readonly number[]): DOMRect {
+  const cell = board.width / columns!;
+  return new DOMRect(board.left + col! * cell, board.top + row! * cell, shown! * cell, 0);
+}
+
+/** What puts the board of the picture, still flat, on the place of the one played; undefined when either has no size. */
+export function overBoard(floor: { readonly left: number; readonly top: number; readonly width: number }, cells: number, board: DOMRect): string | undefined {
+  if (!(floor.width > 0) || !(board.width > 0)) return undefined;
+  // The picture shows a margin around its cells, the board played has none.
+  const zoom = board.width / (floor.width * cells);
+  const margin = ((1 - cells) / 2) * floor.width * zoom;
+  return `translate(${board.left + board.width / 2 - floor.left - floor.width / 2}px, ${board.top - margin - floor.top}px) scale(${zoom})`;
+}
+
+/** The place of the floor before it is tilted. */
+function flatPlace({ style }: HTMLElement, stage: Element) {
+  const { left, top, width, height } = stage.getBoundingClientRect();
+  const part = (side: 'left' | 'top' | 'width') => parseFloat(style[side]) / 100;
+  return { left: left + part('left') * width, top: top + part('top') * height, width: part('width') * width };
 }
 
 /** Plays once, over what the grid was, when it has just been finished; any press or key shows the end at once. */
@@ -38,13 +50,21 @@ export function useFinale(screen: RefObject<HTMLElement | null>, finish: Finish 
     if (!root || !end) return;
     const all: Array<Animation | null> = [];
     const start = (...args: Parameters<typeof play>) => all.push(play(...args));
-    const picture = root.querySelector<SVGSVGElement>('[data-picture]');
-    const board = picture && end.place && overBoard(picture.getBoundingClientRect(), picture.viewBox.baseVal, end.place);
-    if (board) start(picture, 'finale', [{ transform: board }, { transform: 'none' }], { duration: 'eclosion' });
+    const stage = root.querySelector('[data-picture]');
+    const floor = stage?.querySelector<HTMLElement>('[data-floor]');
+    if (stage && floor) {
+      const { cells, part, perspective, tilt } = floor.dataset;
+      const flat = (end.place && overBoard(flatPlace(floor, stage), Number(cells), placeOfPart(end.place, part!.split(' ').map(Number)))) ?? 'translate(0px, 0px) scale(1)';
+      // The board tilts away from the player, then the garden stands up from its fold.
+      start(floor, 'finale', [{ transform: `${flat} ${perspective} rotateX(0deg)` }, { transform: `translate(0px, 0px) scale(1) ${perspective} ${tilt}` }], { duration: 'eclosion' });
+      start(stage.querySelector('[data-back]'), 'finale', [{ transform: `${perspective} rotateX(-90deg)` }, { transform: `${perspective} rotateX(0deg)` }], { duration: 'eclosion', delayMs: ms('passage') });
+      start(stage.querySelector('[data-settles]'), 'finale', FADE_IN, { duration: 'passage', delayMs: ms('eclosion') });
+      start(stage.querySelector('[data-tree]'), 'finale', GROW, { duration: 'eclosion', delayMs: ms('eclosion') });
+    }
     start(root, 'finale', FADE_IN, { duration: 'passage' });
 
     const distance = (el: Element) => Math.hypot(Number(el.getAttribute('data-row')) - end.from.row, Number(el.getAttribute('data-col')) - end.from.col);
-    const cells = [...root.querySelectorAll('[data-flower], [data-green]')];
+    const cells = [...root.querySelectorAll('[data-flower]:not([data-tree]), [data-green]')];
     const farthest = Math.max(1, ...cells.map(distance));
     const step = (ms('fete') - ms('eclosion')) / (RINGS + 1);
     for (const el of cells) {
@@ -54,9 +74,10 @@ export function useFinale(screen: RefObject<HTMLElement | null>, finish: Finish 
     }
 
     const title = root.querySelector('h1');
-    start(title, 'finale', RISE, { duration: 'passage', delayMs: ms('eclosion') });
-    start(title?.nextElementSibling, 'finale', FADE_IN, { duration: 'passage', delayMs: ms('eclosion') + ms('geste') });
-    start(root.querySelector('[data-after]'), 'finale', FADE_IN, { duration: 'passage', delayMs: ms('eclosion') + ms('passage') });
+    // The result is read at once: only the picture takes its time.
+    start(title, 'finale', RISE, { duration: 'passage' });
+    start(title?.nextElementSibling, 'finale', FADE_IN, { duration: 'passage', delayMs: ms('geste') });
+    start(root.querySelector('[data-after]'), 'finale', FADE_IN, { duration: 'passage', delayMs: ms('passage') });
     start(root.querySelector('[data-bird]'), 'finale', LAND, { duration: 'eclosion', delayMs: ms('fete') - ms('eclosion') });
     running.current = all.filter((a) => a !== null);
     return () => running.current.splice(0).forEach((a) => a.cancel());

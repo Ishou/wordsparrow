@@ -431,7 +431,6 @@ function V2LobbyPage() {
           canStart={canStart}
           puzzle={gridPuzzle}
           entries={ownEntries}
-          lockedPositions={game.lockedPositions ?? []}
           clockOffsetMs={view.clockOffsetMs}
           onFinish={() => { if (left) setGridLeft({ ...left, atResults: false }); }}
           onGiveUp={actions.giveUp}

@@ -92,10 +92,10 @@ describe('the words of the author', () => {
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
     const panel = screen.getByRole('group', { name: 'Définition', hidden: true });
     const half = (text: string) => screen.getAllByText(text).filter((node) => !panel.contains(node)).map((node) => node.parentElement!)[0];
-    expect(half('Note')).not.toHaveClass('bg_ws.authorClue');
+    expect(half('Note')).not.toHaveClass('bg-c_ws.authorClue');
     fireEvent.click(within(panel).getByRole('button', { name: 'Définition suivante', hidden: true }));
-    await waitFor(() => expect(half('Chien de Léa')).toHaveClass('bg_ws.authorClue'));
-    expect(half('Note')).not.toHaveClass('bg_ws.authorClue');
+    await waitFor(() => expect(half('Chien de Léa')).toHaveClass('bg-c_ws.authorClue'));
+    expect(half('Note')).not.toHaveClass('bg-c_ws.authorClue');
   });
 
   it('keep their colour in the picture, on their half of a shared cell only', () => {

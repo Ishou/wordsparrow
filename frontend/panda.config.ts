@@ -68,8 +68,8 @@ export default defineConfig({
         heading: { value: '"Fraunces Variable", Georgia, "Times New Roman", serif' },
         // Lekton's constant advance lets clue_metrics.py use a pure char-count predicate.
         mono: { value: '"Lekton", ui-monospace, "SFMono-Regular", Menlo, "Cascadia Code", monospace' },
-        // WordSparrow v2 (ADR-0072): Fredoka display and grid letters, Nunito UI, narrow Fredoka clues, Spline Sans Mono figures.
-        wsDisplay: { value: '"Fredoka Variable", "Nunito Variable", system-ui, sans-serif' },
+        // WordSparrow v2 (ADR-0072): Rowdies display and grid letters (ADR-0138), Nunito UI, narrow Fredoka clues, Spline Sans Mono figures.
+        wsDisplay: { value: '"Rowdies", "Rowdies Stand-in", "Nunito Variable", system-ui, sans-serif' },
         wsUi: { value: '"Nunito Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' },
         wsMono: { value: '"Spline Sans Mono", ui-monospace, "SFMono-Regular", Menlo, monospace' },
         wsClue: { value: '"WordSparrow Clue", "Fredoka Variable", "Nunito Variable", system-ui, sans-serif' },
@@ -102,7 +102,8 @@ export default defineConfig({
         wsCard: { value: '10px' }, wsCardSmall: { value: '10px' }, wsRow: { value: '8px' },
         wsControl: { value: '11px' }, wsControlSmall: { value: '8px' }, wsTicket: { value: '7px' }, wsButton: { value: '11px' }, wsTouchPill: { value: '11px' }, wsPill: { value: '999px' }, wsTrack: { value: '11px' }, wsCodeBox: { value: '9px' },
         wsMenu: { value: '12px' }, wsMenuItem: { value: '8px' }, wsNotice: { value: '10px' }, wsMessage: { value: '9px' },
-        wsCell: { value: '8px' }, wsCellDemo: { value: '9px' }, wsKey: { value: '10px' }, wsLetter: { value: '7px' }, wsLetterSmall: { value: '6px' },
+        wsCell: { value: '6px' }, wsCellDemo: { value: '9px' }, wsKey: { value: '8px' }, wsLetter: { value: '6px' }, wsLetterSmall: { value: '5px' },
+        wsPlaySheet: { value: '11px' }, wsPlayButton: { value: '12px' },
         wsPicture: { value: '8px' }, wsPictureLarge: { value: '12px' }, wsIcon: { value: '11px' }, wsIconSmall: { value: '9px' }, wsIconLarge: { value: '12px' }, wsIconSetting: { value: '10px' },
         wsTag: { value: '7px' }, wsTagLarge: { value: '7px' }, wsTagOnSky: { value: '9px' },
       },
@@ -124,12 +125,12 @@ export default defineConfig({
         wsOnCard: { value: ON_SHEET },
         wsReading: { value: SHEET },
         wsPanel: { value: HIGH_SHEET },
-        wsSidePanel: { value: '0 18px 40px -20px rgba(20,40,50,0.5)' },
-        wsClue: { value: '0 10px 26px -14px rgba(20,40,50,0.6)' },
+        wsSidePanel: { value: HIGH_SHEET },
+        wsClue: { value: SHEET },
         wsNotice: { value: SHEET },
         wsMessage: { value: SHEET },
         wsMenu: { value: HIGH_SHEET },
-        wsPlayMenu: { value: '0 20px 44px -14px rgba(20,40,50,0.5)' },
+        wsPlayMenu: { value: HIGH_SHEET },
         wsAccountMenu: { value: HIGH_SHEET },
         wsResultAction: { value: SHEET },
         // On frosted glass: a pill, then a round button.
@@ -188,17 +189,13 @@ export default defineConfig({
       wsBirdMoves: { '0%': { translate: 'var(--from-today) calc(-5px * var(--k))', scale: '1.45' }, '50%': { translate: 'calc(var(--from-today) / 2) -16px', scale: '1.2' } },
       wsBirdHops: { '45%': { translate: '0 -11px', rotate: '-5deg' } },
       wsPetalFalls: { '15%, 75%': { opacity: '1' }, '100%': { translate: '-46px 74px', rotate: '210deg' } },
-      wsInk: { '0%, 99%': { color: 'var(--colors-ws-cell-ink)' } },
+      wsInk: { '0%, 99%': { color: 'var(--colors-ws-cell-ink)', backgroundColor: 'transparent' } },
       wsSpin: { from: { transform: 'rotate(0deg)' }, to: { transform: 'rotate(360deg)' } },
       // Settings bottom sheet entrance: rises from the bottom edge.
       wsSheetUp: {
         from: { transform: 'translateY(100%)' },
         to: { transform: 'translateY(0)' },
       },
-      wsBackdrop: { to: { transform: 'translateY(-360px)' } },
-      wsDrifts: { to: { transform: 'translateY(-90px)' } },
-      // The sun is gone before the first words reach it.
-      wsFarAway: { '3%': { opacity: '1' }, '14%': { opacity: '0' }, '100%': { opacity: '0', transform: 'translateY(-140px)' } },
       // Bottom sheet exit: slides down from where the finger left it.
       wsSheetDown: {
         from: { transform: 'translateY(var(--pull-from, 0px))', opacity: '1' },

@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react';
 import { css, cx } from 'styled-system/css';
-import { cellEdge, cellFace, cellRing, onCellFace } from '@/design-system';
+import { cellEdge, cellFace, cellRing, castsNothing, letterInk, onCellFace } from '@/design-system';
 import { ms, play, playAndRemove, type Frame } from '@/ui/lib/motion';
 import { posKey } from './playLayout';
 import type { Clue, GridNavigation } from './useGridNavigation';
@@ -17,10 +17,10 @@ const PACE_OF = 8;
 
 const over = css({ position: 'absolute', inset: 0, borderRadius: 'wsCell', pointerEvents: 'none' });
 // What the cell looked like before, laid over its new face and fading: the colours come in without being repainted.
-const former = (face: keyof typeof cellFace) => cx(over, cellFace[face], face === 'word' ? cellRing : cellEdge);
+const former = (face: keyof typeof cellFace) => cx(over, cellFace[face], face === 'word' ? cellRing : cellEdge, castsNothing);
 // A wrong letter keeps its ink until the pass reaches it.
 const INK = 'var(--colors-ws-cell-ink)';
-const ghost = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'wsDisplay', fontWeight: 'semibold', fontSize: '1.95em', lineHeight: 1, color: 'ws.cellInk', zIndex: 1 });
+const ghost = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'wsDisplay', fontWeight: 'semibold', fontSize: '1.95em', lineHeight: 1, zIndex: 1 });
 
 // Over the cells and under the letters, which stay readable; as wide as the cells next to it.
 const bloom = css({ position: 'absolute', width: '96px', height: '96px', marginLeft: '-48px', marginTop: '-48px', zIndex: 1, pointerEvents: 'none', '& svg': { display: 'block' } });
@@ -75,7 +75,7 @@ export function useBoardMotion(boardRef: RefObject<HTMLElement | null>, { allClu
       return;
     }
     const erased = shown.current.get(posKey(row, col));
-    if (erased) playAndRemove(input.parentElement!, decoration(cx(over, ghost, onCellFace), erased), [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.6)' }], { duration: 'geste', easing: 'part' });
+    if (erased) playAndRemove(input.parentElement!, decoration(cx(over, ghost, letterInk.idle, onCellFace), erased), [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.6)' }], { duration: 'geste', easing: 'part' });
   }, [inputOf]);
 
   const received = useCallback((row: number, col: number) => {

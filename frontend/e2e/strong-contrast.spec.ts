@@ -21,9 +21,9 @@ for (const night of [false, true]) {
     await openGrid(page);
     await tapCell(wordStart(page));
     const [cell, word, active, clue] = await Promise.all(['[data-cell-state="empty"]', '[data-cell-state="activeWord"]', '[data-cell-state="active"]', '[data-defcell] > :not([data-current])'].map((selector) => looks(page, selector)));
-    expect(cell!.line).toBe(1.5);
+    expect(cell!.line).toBe(2);
     expect(cell!.lineOnGround).toBeGreaterThan(7);
-    expect(word!.line).toBe(4);
+    expect(word!.line).toBe(5);
     expect(word!.lineOnGround).toBeGreaterThan(4.5);
     for (const { textOnGround } of [cell!, word!, active!, clue!]) expect(textOnGround).toBeGreaterThan(7);
     expect(new Set([cell, word, active, clue].map((look) => look!.ground)).size).toBe(4);
@@ -57,7 +57,7 @@ test('it follows the device until the player chooses, from the menu of the grid,
   await page.emulateMedia({ contrast: 'more' });
   await openGrid(page);
   const cell = '[data-cell-state="empty"]';
-  expect((await looks(page, cell)).line).toBe(1.5);
+  expect((await looks(page, cell)).line).toBe(2);
   const box = await page.locator(cell).first().boundingBox();
   await page.getByRole('button', { name: 'Options de la grille' }).click();
   await page.getByText('Contraste renforcé').click();

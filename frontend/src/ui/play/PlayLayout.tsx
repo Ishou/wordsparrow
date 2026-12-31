@@ -10,6 +10,7 @@ import { useThumbKeys } from '@/ui/lib/display';
 import { useIsDesktop, useMouseFirst } from '@/ui/lib/useIsDesktop';
 import { button, quiet } from '@/ui/page/pageStyles';
 import { AppShell } from '@/ui/v2/AppShell';
+import { Crest } from './Crest';
 import { ClueCard, type ClueCardProps } from './ClueCard';
 import { GameCard } from './GameCard';
 import type { GameAction } from './GameMenu';
@@ -17,7 +18,8 @@ import { Keyboard, type KeyboardProps } from './Keyboard';
 import { PlayHeader } from './PlayHeader';
 import { ZoomToggle, type ZoomProps } from './ZoomToggle';
 
-const area = css({ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', '@media (pointer: fine) and (max-width: 1023.98px)': { flexShrink: 0, minHeight: 'min-content' }, '@media (min-width: 1024px) and (pointer: fine)': { flexDirection: 'row', gap: '24px', padding: '0 24px 20px', xl: { gap: '48px', paddingInline: '48px' } },
+// Under the header, all that is not the grid lies on a dark sheet; a computer keeps the sky.
+const area = css({ '@media (max-width: 1023.98px), (pointer: coarse)': { position: 'relative', bg: 'ws.groundMid', '--focus-here': 'token(colors.ws.groundFocus)' }, flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', '@media (pointer: fine) and (max-width: 1023.98px)': { flexShrink: 0, minHeight: 'min-content' }, '@media (min-width: 1024px) and (pointer: fine)': { flexDirection: 'row', gap: '24px', padding: '0 24px 20px', xl: { gap: '48px', paddingInline: '48px' } },
   // In large letters the keys take the width of a tablet laid down, so the clue leaves their place to the grid.
   _largeText: { _lyingTablet: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 340px', gridTemplateRows: 'minmax(0, 1fr) auto' } },
   // Under the thumbs, the clue goes over the left half and the grid between the two.
@@ -114,7 +116,9 @@ export function PlayLayout({ title, progress, time, onBack, onInvite, actions, s
     >
       {over}
       <div className={area}>
+        <Crest of="board" />
         <div className={cx(side, touchKeys && beforeKeys)} data-over-grid="">
+          <Crest of="ground" />
           {isDesktop ? <div className={above}>{messages}{notice}</div> : notice}
           <div className={column}>
             {besideClue ? <div className={clueRow}>{card}{zoomToggle}</div> : card}

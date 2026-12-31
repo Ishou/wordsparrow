@@ -16,30 +16,32 @@ import { SignInSheet } from '@/ui/v2/SignInSheet';
 import { SkipLink } from '@/ui/v2/SkipLink';
 import { useCapabilityGate } from '@/ui/v2/useCapabilityGate';
 import { useScrolled } from '@/ui/page/floating';
-import { HomeBackdrop } from './HomeBackdrop';
 import { HomeBar } from './HomeBar';
 import { HomeFooterLinks } from './HomeFooterLinks';
+import { GroundEdge } from './GroundEdge';
 import { homeRows, PlayerSections, VisitorSections } from './HomeSections';
 import { useArrivalEnd, useBloom } from './homeMoments';
 import { HomeSky } from './HomeSky';
 import { skyText } from './homeSkyText';
 import { HostSignInSheet } from './HostSignInSheet';
-import { column, homeTimeline, homeTimelineScope } from './homeStyles';
+import { column, onGround, scrolls } from './homeStyles';
 import { ModeCards } from './ModeCards';
 import { TogetherSheet } from './TogetherSheet';
 import { useHomeModel } from './useHomeModel';
 
 type HomeSession = { readonly sessionId: SessionId; readonly pseudonym: Pseudonym };
 
-const shell = css({ position: 'relative', height: '100%', minHeight: 0, overflow: 'hidden', bg: 'ws.pageBottom', fontFamily: 'wsUi' });
+const shell = css({ position: 'relative', height: '100%', minHeight: 0, overflow: 'hidden', bg: 'ws.skyTop', fontFamily: 'wsUi' });
 // The page's only scroller: the document itself never scrolls.
 const scroller = css({ position: 'relative', height: '100%', overflowY: 'auto', scrollPaddingTop: '72px', scrollPaddingBottom: '12px', display: 'flex', flexDirection: 'column', containerType: 'inline-size', paddingBottom: 'env(safe-area-inset-bottom)', outline: 'none' });
 // A returning player's prerendered page is a newcomer's: index.html hides its words, never the sky, until the real ones are drawn.
-const heldBack = css({ '& > div, & > header > div, & > section > div:not([aria-hidden])': { '[data-returning] &': { visibility: 'hidden' } } });
+const heldBack = css({ '& > div > div, & > header > div, & > section > div:not([aria-hidden])': { '[data-returning] &': { visibility: 'hidden' } } });
+// It draws the bands of its sections behind them and cuts what goes past its end.
+const ground = css({ position: 'relative', isolation: 'isolate', flex: '1 0 auto', marginTop: '-1px', overflow: 'clip', bg: 'ws.ground' });
 // Cards run 3 px past the titles on both sides: with the same edge, their rounded corners make them look set back.
-const below = css({ position: 'relative', display: 'flex', flexDirection: 'column', gap: '20px', paddingTop: '20px', paddingBottom: '16px', '& > *': { marginInline: '-3px' }, lg: { paddingTop: '26px' } });
-const footer = css({ marginTop: '-4px', order: 2, lg: { marginTop: 0 } });
-const modes = css({ minWidth: 0 });
+const below = css({ display: 'flex', flexDirection: 'column', gap: '32px', paddingTop: '8px', paddingBottom: '16px', '& > *': { marginInline: '-3px' }, lg: { gap: '26px', paddingTop: '16px' } });
+const footer = css({ marginTop: '-12px', order: 2, lg: { marginTop: 0 } });
+const modes = css({ position: 'relative', minWidth: 0 });
 const srOnly = css({ srOnly: true });
 
 export interface HomeScreenProps {
@@ -111,32 +113,34 @@ export function HomeScreen({ puzzleRepository, soloEntriesStore, customPuzzles, 
   const isGuest = auth !== null && !playerName;
 
   return (
-    <div className={cx(shell, homeTimelineScope)} lang="fr" data-blooms={blooms ? '' : undefined}>
-      <HomeBackdrop now={now} scrolled={scrolled} />
+    <div className={shell} lang="fr" data-blooms={blooms ? '' : undefined}>
       <SkipLink />
-      <main ref={main} id="main-content" tabIndex={-1} className={cx(scroller, homeTimeline, heldBack)} onScroll={onScroll}>
+      <main ref={main} id="main-content" tabIndex={-1} className={cx(scroller, scrolls, heldBack)} onScroll={onScroll}>
         <HomeBar playerName={playerName} scrolled={scrolled} />
         <HomeSky week={isPlayer ? model.week.map((d) => d.status) : []} {...skyText(model, now)} />
         {model.today.status === 'loading' ? <p role="status" className={srOnly}>{t('home.daily.aria.loading')}</p> : null}
-        <div className={cx(column, below, homeRows)}>
-          {isPlayer ? (
-            <PlayerSections
-              model={model}
-              key={failures}
-              multiplayer={multiplayerOn ? { lobbyClient, getSession, authClient, homeMemory } : undefined}
-              onSignIn={isGuest ? () => setSheet('account') : undefined}
-            />
-          ) : <VisitorSections onSignIn={() => setSheet('account')} />}
-          <div className={modes} data-modes="">
-            <ModeCards
-              onTogether={multiplayerOn ? () => { setCreateFailed(false); setSheet('together'); } : undefined}
-              onCreate={createGame}
-              creating={coop.pending && sheet === null}
-              guest={!playerName}
-              locked={customLocked}
-            />
+        <div className={cx(ground, onGround)}>
+          <div className={cx(column, below, homeRows)}>
+            {isPlayer ? (
+              <PlayerSections
+                model={model}
+                key={failures}
+                multiplayer={multiplayerOn ? { lobbyClient, getSession, authClient, homeMemory } : undefined}
+                onSignIn={isGuest ? () => setSheet('account') : undefined}
+              />
+            ) : <VisitorSections onSignIn={() => setSheet('account')} />}
+            <div className={modes} data-modes="">
+              <GroundEdge />
+              <ModeCards
+                onTogether={multiplayerOn ? () => { setCreateFailed(false); setSheet('together'); } : undefined}
+                onCreate={createGame}
+                creating={coop.pending && sheet === null}
+                guest={!playerName}
+                locked={customLocked}
+              />
+            </div>
+            <div className={footer}><HomeFooterLinks /></div>
           </div>
-          <div className={footer}><HomeFooterLinks /></div>
         </div>
       </main>
 

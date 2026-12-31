@@ -23,7 +23,8 @@ const TONE: Record<WordmarkTone, { word: string; sparrow: string; weight: number
   dark: { word: '#FBF6E9', sparrow: '#F3A9C2', weight: 500 },
   sky: { word: 'var(--colors-ws-sky-text)', sparrow: 'var(--colors-ws-sky-accent)', weight: 600 },
 };
-const wordmark = css({ fontFamily: 'wsDisplay', lineHeight: '1', letterSpacing: '-0.015em', whiteSpace: 'nowrap' });
+// With the text twice as large on a narrow phone, « Sparrow » goes under « Word ».
+const wordmark = css({ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'baseline', fontFamily: 'wsDisplay', lineHeight: '1', letterSpacing: '-0.015em', whiteSpace: 'nowrap' });
 
 export interface WordmarkProps {
   readonly size?: number;
