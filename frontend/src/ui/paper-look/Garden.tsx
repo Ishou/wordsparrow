@@ -22,7 +22,7 @@ const PAINTS: Readonly<Record<GardenPaint, string>> = {
 
 function Piece({ paint, d, prefix, width, cast, pattern, rim, lit, cut }: GardenPiece & { readonly paint: GardenPaint; readonly d: string; readonly prefix: string }) {
   const colour = PAINTS[paint];
-  const line = rim ? { fill: 'none', stroke: litEdge(colour), strokeWidth: 1.1 } : undefined;
+  const line = rim ? { fill: 'none', stroke: litEdge(colour), strokeWidth: 1.1, strokeOpacity: 0.75 } : undefined;
   return (
     <>
       {cast ? <path d={d} style={{ fill: scene('shade'), ...castAt(cast) }} /> : null}

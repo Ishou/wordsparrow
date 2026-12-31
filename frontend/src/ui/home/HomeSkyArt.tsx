@@ -41,7 +41,7 @@ const body = css({
 
 // Hangs from the top right corner, whatever the words do to the height of the sky. Its parts are placed in shares of it.
 const tree = css({
-  position: 'absolute', right: 0, top: '-110px', width: '390px', height: '300px', [PHONE]: { top: '-74px' }, [WIDE]: { top: '-96px', width: '468px', height: '360px' }, [COMPUTER]: { top: '-66px', width: '1280px', height: '330px' },
+  position: 'absolute', right: '-17px', top: '-84px', width: '320px', height: '246px', [PHONE]: { right: 0, top: '-74px', width: '390px', height: '300px' }, [WIDE]: { top: '-96px', width: '468px', height: '360px' }, [COMPUTER]: { top: '-66px', width: '1280px', height: '330px' },
   '& > *': { position: 'absolute', overflow: 'visible' }, '& > [data-branch]': { inset: 0, width: '100%', height: '100%' },
   '& [data-bloom]': { transformBox: 'fill-box', transformOrigin: 'center' },
   'html[data-arrival] &': { '& [data-bloom]': { animation: 'wsFlowerIn token(durations.eclosion) token(easings.rebond) calc(60ms * var(--i) - var(--arrived-for, 0ms)) backwards' } },

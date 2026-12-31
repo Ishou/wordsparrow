@@ -2,20 +2,24 @@ import type { Page } from '@playwright/test';
 
 export interface Reading { readonly words: string; readonly ratio: number; readonly needs: number }
 
-/** Every line of words in view, against the least favourable point drawn behind it; only what falls short is returned. */
+/** Every line of words in view, the logo and the letters of drawings aside, against the least favourable point drawn behind it; only what falls short is returned. */
 export async function hardToRead(page: Page): Promise<Reading[]> {
   const lines = await page.evaluate(() => {
     const found: { words: string; ink: number[]; needs: number; x: number; y: number; width: number; height: number }[] = [];
+    const bar = document.querySelector('main header[data-scrolled=true]');
+    const under = bar?.firstElementChild!.getBoundingClientRect().bottom ?? 0;
     const walk = document.createTreeWalker(document.querySelector('main')!, NodeFilter.SHOW_TEXT);
     while (walk.nextNode()) {
       const el = walk.currentNode.parentElement!;
       const words = walk.currentNode.nodeValue!.trim();
-      if (!words || el.closest('svg, :disabled') || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      if (!words || el.closest('svg, :disabled, [aria-hidden=true], header a[href="/"]') || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
       const { color, fontSize, fontWeight } = getComputedStyle(el);
       const size = parseFloat(fontSize);
       const range = document.createRange();
       range.selectNodeContents(walk.currentNode);
       for (const { left, top, right, bottom } of range.getClientRects()) {
+        // Half under the bar that stays: on its way out, not read.
+        if (!bar?.contains(el) && top < under) continue;
         const [x, y] = [Math.max(0, left), Math.max(0, top)];
         const [width, height] = [Math.min(innerWidth, right) - x, Math.min(innerHeight, bottom) - y];
         const middle = document.elementFromPoint(x + width / 2, y + height / 2);
@@ -25,7 +29,7 @@ export async function hardToRead(page: Page): Promise<Reading[]> {
     }
     return found;
   });
-  const bare = await page.addStyleTag({ content: 'main *:not(svg, svg *) { color: transparent !important; text-decoration-color: transparent !important; }' });
+  const bare = await page.addStyleTag({ content: 'main *:not(svg, svg *) { -webkit-text-fill-color: transparent !important; text-decoration-color: transparent !important; }' });
   const image = (await page.screenshot({ scale: 'css', animations: 'disabled' })).toString('base64');
   await bare.evaluate((style) => (style as HTMLElement).remove());
   return page.evaluate(async ({ image, lines }) => {

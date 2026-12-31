@@ -23,8 +23,8 @@ function touches(body: Element, { clientX, clientY }: PointerEvent): boolean {
   if (Math.hypot(clientX - left - width / 2, clientY - top - width / 2) >= width * REACH) return false;
   if (body.checkVisibility?.({ opacityProperty: true }) === false) return false;
   const above = document.elementsFromPoint(clientX, clientY);
-  // An open dialog, or a sky that is changing, leaves the press to the root.
-  if (above[0] === document.documentElement) return false;
+  // Nothing lies there out of view; an open dialog, or a sky that is changing, leaves the press to the root.
+  if (above.length === 0 || above[0] === document.documentElement) return false;
   return above.slice(0, above.findIndex((element) => element.contains(body)))
     .every((element) => !element.closest(CONTROL) && getComputedStyle(element).backgroundColor === 'rgba(0, 0, 0, 0)');
 }

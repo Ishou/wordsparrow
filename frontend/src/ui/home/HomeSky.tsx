@@ -7,10 +7,13 @@ import { column } from './homeStyles';
 const sky = css({
   position: 'relative', flex: 'none', color: 'ws.skyText', paddingBottom: 'calc(117 * max(1px, 100cqw / 390))', '@media (min-width: 480px)': { paddingBottom: '156px' }, lg: { paddingBottom: '164px' },
 });
-const content = css({ position: 'relative' });
+// The bird behind it can be touched beside the words.
+const content = css({ position: 'relative', pointerEvents: 'none', '& > *': { width: 'fit-content', pointerEvents: 'auto' } });
 const greeting = css({ margin: '14px 0 2px -0.07em', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', lineHeight: '20px', lg: { marginTop: '26px', marginBottom: '4px', fontSize: '18px', lineHeight: '25px' } });
 // It takes the focus only from a section that goes away.
 const focusTarget = css({ outline: 'none' });
+// Text twice as large breaks its lines before it reaches the bird.
+const clearOfBird = css({ hyphens: 'auto', maxWidth: '244px', '@media (min-width: 375px)': { maxWidth: '265px' }, '@media (min-width: 480px)': { maxWidth: 'none' } });
 const title = css({ margin: '0 0 16px -0.04em', fontFamily: 'wsDisplay', fontSize: '30px', fontWeight: 'semibold', lineHeight: '1.12', whiteSpace: 'pre-line', lg: { marginBottom: '22px', fontSize: '44px', lineHeight: '1.08' } });
 const intro = css({ margin: '29px 0 7px -0.04em', fontFamily: 'wsDisplay', fontSize: '27px', fontWeight: 'semibold', lineHeight: '1.12', whiteSpace: 'pre-line', lg: { marginTop: '26px', marginBottom: '10px', fontSize: '44px', lineHeight: '1.08' } });
 const lead = css({ margin: '0 0 17px', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'bold', lineHeight: '20px', lg: { fontSize: '18px', lineHeight: '25px', marginBottom: '16px' } });
@@ -44,7 +47,7 @@ export function HomeSky({ week, hello, title: heading, lead: leadText, chips = [
       <HomeSkyArt week={week} highSky={hello !== undefined} />
       <div className={cx(column, content)}>
         {hello ? <p className={greeting}>{hello}</p> : null}
-        <h1 tabIndex={-1} className={cx(hello ? title : intro, focusTarget)}>{heading}</h1>
+        <h1 tabIndex={-1} className={cx(hello ? title : intro, clearOfBird, focusTarget)}>{heading}</h1>
         {leadText ? <p className={lead}>{leadText}</p> : null}
         {chips.length > 0 ? (
           <div className={chipRow}>
