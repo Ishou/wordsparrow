@@ -13,7 +13,7 @@ private const val DISTILL_FILL_CHECK_MS = 2_000L
 
 // Backoff is expensive, so retry the fill (cheap) not the template: a few fresh templates cover a cooled-out fill.
 private const val DEFAULT_DISTILL_TEMPLATE_ATTEMPTS = 3
-private const val LIBRARY_LAYOUT_ATTEMPTS = 4
+const val LIBRARY_LAYOUT_ATTEMPTS: Int = 4
 internal const val LIBRARY_RANDOM_OPENINGS = 10
 internal const val LIBRARY_FILL_TIMEOUT_MS = 1_500L
 
@@ -333,10 +333,11 @@ class GridGenerator(
         constraints: GridConstraints,
         random: Random = Random.Default,
         cooldownPolicy: ClueCooldownPolicy = ClueCooldownPolicy.Inert,
+        layoutAttempts: Int = LIBRARY_LAYOUT_ATTEMPTS,
     ): LibraryResult? {
-        val picked = layouts.shuffled(random).take(LIBRARY_LAYOUT_ATTEMPTS)
+        val picked = layouts.shuffled(random).take(layoutAttempts)
         // The last attempt may use every word, so a corpus or cooldown that cannot do without long conjugations, many plurals or hard words that cross still fills.
-        val attempts = picked.take(LIBRARY_LAYOUT_ATTEMPTS - 1).map { it to false } + picked.takeLast(1).map { it to true }
+        val attempts = picked.take(layoutAttempts - 1).map { it to false } + picked.takeLast(1).map { it to true }
         return attempts.firstNotNullOfOrNull { (layout, everyWord) ->
             fillLayout(
                 layout.toCells(),

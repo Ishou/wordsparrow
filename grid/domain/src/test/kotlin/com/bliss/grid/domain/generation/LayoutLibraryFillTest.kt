@@ -38,6 +38,17 @@ class LayoutLibraryFillTest {
     }
 
     @Test
+    fun `only the last layout asked for lifts the word rules`() {
+        val layouts = List(5) { unfillable } + fillable
+        val lifted = { attempts: Int ->
+            (0 until 20).map { gen.fillFromLibrary(layouts, constraints, Random(it), layoutAttempts = attempts)?.rulesLifted }
+        }
+        assertThat(lifted(7).toSet()).isEqualTo(setOf<Boolean?>(false))
+        assertThat(lifted(6).toSet()).isEqualTo(setOf<Boolean?>(false, true))
+        assertThat(lifted(3).toSet()).isEqualTo(setOf<Boolean?>(null, false, true))
+    }
+
+    @Test
     fun `gives up when no layout fills`() {
         assertThat(gen.fillFromLibrary(listOf(unfillable), constraints, Random(1))).isNull()
         assertThat(gen.fillFromLibrary(emptyList(), constraints, Random(1))).isNull()

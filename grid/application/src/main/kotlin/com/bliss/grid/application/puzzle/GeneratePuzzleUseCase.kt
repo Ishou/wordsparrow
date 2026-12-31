@@ -5,6 +5,7 @@ import com.bliss.grid.domain.generation.ClueCooldownPolicy
 import com.bliss.grid.domain.generation.GenerationMetrics
 import com.bliss.grid.domain.generation.GridConstraints
 import com.bliss.grid.domain.generation.GridGenerator
+import com.bliss.grid.domain.generation.LIBRARY_LAYOUT_ATTEMPTS
 import com.bliss.grid.domain.generation.LayoutLibrary
 import com.bliss.grid.domain.generation.LongWordCoverage
 import com.bliss.grid.domain.generation.SystemClock
@@ -103,6 +104,7 @@ class GeneratePuzzleUseCase(
         height: Int,
         cooldownPolicy: ClueCooldownPolicy,
         random: Random = Random(clock.nanoTime()),
+        layoutAttempts: Int = LIBRARY_LAYOUT_ATTEMPTS,
     ): Grid? {
         val layouts = layoutLibrary.layouts(width, height)
         if (layouts.isEmpty()) return null
@@ -113,6 +115,7 @@ class GeneratePuzzleUseCase(
                 defaults.copy(width = width, height = height),
                 random,
                 cooldownPolicy,
+                layoutAttempts,
             )
         val elapsedMs = clock.currentTimeMillis() - started
         if (filled == null) {
@@ -141,7 +144,7 @@ class GeneratePuzzleUseCase(
                 width = width ?: defaults.width,
                 height = height ?: defaults.height,
             )
-        fromLibrary(constraints.width, constraints.height, cooldownPolicy, random)?.let { return it }
+        fromLibrary(constraints.width, constraints.height, cooldownPolicy, random, DAILY_LAYOUT_ATTEMPTS)?.let { return it }
         val result = generator.generateDistilled(constraints, random, bestOfN = bestOfN.coerceAtLeast(1), cooldownPolicy = cooldownPolicy)
         if (result?.usedCooldownFallback == true) {
             log.warn(
@@ -251,6 +254,9 @@ class GeneratePuzzleUseCase(
 
         /** Single-shot by default; the on-demand wiring opts into best-of-N (see Module.kt). */
         const val DEFAULT_BEST_OF_N: Int = 1
+
+        /** The daily job has time, and a slow pod needs more tries before one lifts the word rules (ADR-0137). */
+        private const val DAILY_LAYOUT_ATTEMPTS = 10
 
         /** Per-candidate seed offset so concurrent best-of-N runs never share a seed. */
         private const val CANDIDATE_SEED_STRIDE: Long = 1_000_003L
