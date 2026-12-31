@@ -7,6 +7,7 @@ import type { CustomPuzzles, DailySolutions, PuzzleRepository, PuzzleSolver } fr
 import type { AuthClient } from '@/application/auth';
 import type { AnalyticsPort } from '@/application/analytics';
 import type { ReportSurface, SurveyClient } from '@/application/survey';
+import type { GridPlaceStore } from '@/application/session/GridPlaceStore';
 import type { SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
 import type { SoundPlayer } from '@/application/session/SoundPlayer';
 import type { DisplayStore } from '@/application/session/DisplayStore';
@@ -37,6 +38,7 @@ import { SolutionSheet } from './SolutionSheet';
 import { useSolution, type SolutionOptions } from './useSolution';
 import { useSolutionReading } from './useSolutionReading';
 import { useDelayedAnnouncement } from './useDelayedAnnouncement';
+import { useGridPlace, useKeepPlace } from './useGridPlace';
 import { useStoredProgress } from './useStoredProgress';
 import { useNotice } from './useNotice';
 import type { Finish } from './useFinale';
@@ -73,6 +75,7 @@ export interface PlayScreenProps {
   readonly date?: string;
   readonly puzzleSolver: PuzzleSolver;
   readonly soloEntriesStore: SoloEntriesStore;
+  readonly gridPlaces?: GridPlaceStore;
   readonly puzzleRepository: PuzzleRepository;
   readonly customPuzzles?: CustomPuzzles;
   readonly dailySolutions?: DailySolutions;
@@ -90,7 +93,7 @@ export interface PlayScreenProps {
   readonly onReportGrid?: () => void;
 }
 
-export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzleRepository, customPuzzles, dailySolutions, soundPlayer, soundStore, displayStore, skipFilledStore, vibration, surveyClient, reportSurface = 'daily', analytics, progressSyncService, authClient, onReportGrid }: PlayScreenProps) {
+export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, gridPlaces, puzzleRepository, customPuzzles, dailySolutions, soundPlayer, soundStore, displayStore, skipFilledStore, vibration, surveyClient, reportSurface = 'daily', analytics, progressSyncService, authClient, onReportGrid }: PlayScreenProps) {
   const [winDismissed, setWinDismissed] = useState(false);
   const goBack = useGoBack();
   // Read once: midnight must not rename an open grid.
@@ -120,6 +123,8 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
   useEffect(() => {
     setLockedAssistCells(loadLocked(puzzle.id));
   }, [puzzle.id, loadLocked]);
+
+  const resumeAt = useGridPlace(gridPlaces, puzzle.id, puzzle, puzzle.cells.every(({ kind, position: { row, col } }) => kind !== 'letter' || lockedAssistCells.has(posKey(row, col))));
 
   const loadRevealed = useCallback(() => new Set(soloEntriesStore.loadRevealedCells?.(puzzle.id).map((c) => posKey(c.row, c.column))), [soloEntriesStore, puzzle.id]);
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(loadRevealed);
@@ -278,6 +283,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
 
   const skipFilled = useCallback(() => skipFilledStore?.load() ?? true, [skipFilledStore]);
   const nav = useGridNavigation(puzzle, {
+    startAt: resumeAt,
     onCellChange: handleCellChange,
     onFocusChange: (position) => {
       if (position) activeFocusRef.current = position;
@@ -340,7 +346,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
 
   // The store keeps the letters in the order they were written.
   const lastEntry = initialEntries[initialEntries.length - 1];
-  const { clue: displayClue, stepClue } = useClueOnShow(nav, orderedClues, { entryAt, validatedPositions, lastWritten: lastEntry && { row: lastEntry.row, col: lastEntry.column } });
+  const { clue: displayClue, stepClue } = useClueOnShow(nav, orderedClues, { entryAt, validatedPositions, lastWritten: lastEntry && { row: lastEntry.row, col: lastEntry.column }, resumeAt });
 
   const reading = useSolutionReading({ puzzle, shown, own: nav, revealed, clues: orderedClues, clueOfOwn: displayClue });
   const [solutionView, setSolutionView] = useState<BoardView>(view);
@@ -396,6 +402,10 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
     reloadingRef.current = true;
     window.location.reload();
   }, []);
+  useKeepPlace(gridPlaces, puzzle.id, () => {
+    const seen = boardRef.current?.view();
+    return won || reloadingRef.current || !nav.localCursor || !seen ? null : { ...nav.localCursor, view: seen };
+  });
   const handleReplay = useCallback(() => {
     soloEntriesStore.clearForPuzzle(puzzle.id);
     reloadGrid();
@@ -525,6 +535,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, puzzl
               {...boardLook}
               onViewChange={setView}
               clueKey={displayClue?.key}
+              openAt={resumeAt?.view}
               celebrateGuard={() => userActedRef.current}
             />
           </div>

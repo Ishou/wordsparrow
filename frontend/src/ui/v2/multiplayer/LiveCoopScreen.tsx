@@ -22,6 +22,8 @@ import type { BoardView } from '@/ui/play/PanZoom';
 import { useNotice } from '@/ui/play/useNotice';
 import { useGridSounds } from '@/ui/play/useGridSounds';
 import { clueCard } from '@/ui/play/clueCardModel';
+import type { GridPlaceStore } from '@/application/session/GridPlaceStore';
+import { useGridPlace, useKeepPlace } from '@/ui/play/useGridPlace';
 import { useClueOnShow } from '@/ui/play/clueOnShow';
 import { foundBy } from '@/ui/play/foundBy';
 import { messageInfo } from '@/ui/play/messageStyles';
@@ -66,6 +68,7 @@ export interface LiveCoopScreenProps {
   readonly clockAheadMs?: number;
   readonly onResults?: (grid: GridLeft) => void;
   readonly resumeAt?: GridLeft['at'];
+  readonly gridPlaces?: GridPlaceStore;
   /** Absent until everybody's place is known. */
   readonly raceActions?: Omit<RaceActions, 'currentPlayerId' | 'onGiveUp'> & { readonly onGiveUp: (grid: GridLeft) => void };
   // Authoritative duration once COMPLETED; freezes the timer and lights the grid.
@@ -105,7 +108,8 @@ export function LiveCoopScreen({
   standings,
   clockAheadMs,
   onResults,
-  resumeAt,
+  resumeAt: leftAt,
+  gridPlaces,
   raceActions,
   frozenAtMs,
   isCompleted,
@@ -137,6 +141,10 @@ export function LiveCoopScreen({
   const writes = useRef(new Map<string, boolean>());
   const isDesktop = useIsDesktop();
   const inRace = standings !== undefined;
+  // The same grid may be played again in the next round.
+  const round = `${puzzle.id} ${startedAt}`;
+  const place = useGridPlace(gridPlaces, round, puzzle, isCompleted);
+  const resumeAt = leftAt ?? place;
   const winner = standings?.find((s) => s.rank === 1);
   // Opened again once the race is won, the grid does not tell it a second time.
   const knownWinner = useRef(winner?.playerId);
@@ -219,6 +227,7 @@ export function LiveCoopScreen({
 
   const skipFilled = useCallback(() => skipFilledStore?.load() ?? true, [skipFilledStore]);
   const nav = useGridNavigation(puzzle, {
+    startAt: resumeAt,
     onCellChange: isCompleted ? undefined : handleLocalCellChange,
     onFocusChange: isCompleted ? undefined : onLocalFocusChange,
     // Suppress the hook's keyboard-avoidance auto-scroll — the board keeps the cell in hand in view itself.
@@ -327,6 +336,10 @@ export function LiveCoopScreen({
 
   const orderedClues = useMemo(() => orderClues(puzzle), [puzzle]);
   const { clue: displayClue, stepClue } = useClueOnShow(nav, orderedClues, { entryAt, validatedPositions, resumeAt, lettersFollow: inRace });
+  useKeepPlace(gridPlaces, round, () => {
+    const seen = boardRef.current?.view();
+    return isCompleted || !nav.localCursor || !seen ? null : { ...nav.localCursor, view: seen };
+  });
   const card = displayClue ? clueCard(displayClue, nav, () => stepClue(-1), () => stepClue(1), seatAt) : undefined;
 
   const racers = standings && racersOf(standings, currentPlayerId);
@@ -395,6 +408,7 @@ export function LiveCoopScreen({
           padX={isDesktop ? 8 : 4}
           onViewChange={setView}
           clueKey={displayClue?.key}
+          openAt={leftAt ? undefined : place?.view}
           edgeFade
           ownLocks={ownLocks}
           overlay={inRace ? null : (

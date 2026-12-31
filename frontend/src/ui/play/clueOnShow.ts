@@ -16,7 +16,7 @@ interface Arrival {
   readonly entryAt: ReadonlyMap<string, string>;
   readonly validatedPositions: ReadonlySet<string>;
   readonly lastWritten?: Position;
-  /** Where the player left this same grid, a moment ago. */
+  /** Where the player left this same grid: `nav` starts there. */
   readonly resumeAt?: GridNavigation['localCursor'];
   /** The player's letters may come after the grid: the cursor then follows them, unless it has moved or written. */
   readonly lettersFollow?: boolean;
@@ -48,7 +48,7 @@ export function useClueOnShow(nav: Nav, clues: ReadonlyArray<OrderedClue>, { ent
     };
     if (!arrived.current) {
       arrived.current = true;
-      if (resumeAt) return nav.goTo(resumeAt.position, resumeAt.direction);
+      if (resumeAt) return;
       const cell = open(clue);
       if (lettersFollow && entryAt.size === 0) waitsAt.current = cell;
       return;
