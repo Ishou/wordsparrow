@@ -1,21 +1,29 @@
-import type { LobbySummary } from '@/application/game';
+import { sortGames, type ListedGame } from '@/ui/grids/gamesModel';
 import type { ResumeGrid } from '@/ui/home/homeModel';
 
 /** Something the player began: a grid of their own, or a game with others. */
-export type ResumeEntry =
+export type ResumeEntry<G extends ListedGame = ListedGame> = { /** It was there when the page opened, and is no longer. */ readonly gone?: true } & (
   | { readonly kind: 'grid'; readonly key: string; readonly at: number; readonly grid: ResumeGrid }
-  | { readonly kind: 'game'; readonly key: string; readonly at: number; readonly game: LobbySummary };
+  | { readonly kind: 'game'; readonly key: string; readonly at: number; readonly game: G }
+);
 
 const lastTime = (iso: string): number => Date.parse(iso) || 0;
 
 export const keyOfGrid = (grid: ResumeGrid): string => (grid.kind === 'daily' ? grid.date : grid.puzzleId);
 
 /** Grids and games together, last played first, whoever played last. */
-export function resumeEntries(started: ReadonlyArray<ResumeGrid>, games: ReadonlyArray<LobbySummary>): ReadonlyArray<ResumeEntry> {
+export function resumeEntries<G extends ListedGame>(started: ReadonlyArray<ResumeGrid>, games: ReadonlyArray<G>): ReadonlyArray<ResumeEntry<G>> {
   return [
-    ...started.map((grid): ResumeEntry => ({ kind: 'grid', key: keyOfGrid(grid), at: grid.at ?? 0, grid })),
-    ...games.map((game): ResumeEntry => ({ kind: 'game', key: game.id, at: lastTime(game.lastActivityAt), game })),
+    ...started.map((grid): ResumeEntry<G> => ({ kind: 'grid', key: keyOfGrid(grid), at: grid.at ?? 0, grid })),
+    ...games.map((game): ResumeEntry<G> => ({ kind: 'game', key: game.id, at: lastTime(game.lastActivityAt), game })),
   ].sort((a, b) => b.at - a.at);
+}
+
+/** What was drawn and is no longer to be resumed: as it is now when that is known, otherwise gone. Its place stays, since the next line would come under the finger. */
+export function leftBehind<G extends ListedGame>(drawn: ReadonlyArray<ResumeEntry<G>>, found: ReadonlyArray<ResumeEntry<G>>, grids: ReadonlyArray<ResumeGrid>, games: ReadonlyArray<G>): ReadonlyArray<ResumeEntry<G>> {
+  const there = new Set(found.map(({ key }) => key));
+  const now = new Map(resumeEntries(grids, sortGames(games, new Date()).finished).map((entry) => [entry.key, entry]));
+  return drawn.filter(({ key }) => !there.has(key)).map((entry) => now.get(entry.key) ?? { ...entry, gone: true });
 }
 
 /** Stands in the order for games that have not answered. */

@@ -6,11 +6,13 @@ export const section = css({ minWidth: 0, display: 'flex', flexDirection: 'colum
 export const book = css({ lg: { flex: 1, position: 'relative', display: 'flex', flexDirection: 'column', padding: '6px 20px', borderRadius: '22px', bg: 'ws.surface', boxShadow: 'wsCard' } });
 export const list = css({
   '--n': '1', '--peek': '0.45', '--pad': 'calc((100cqw - min(100cqw, 604px)) / 2 + 19px)', '--card': 'calc((100cqw - var(--pad) - var(--n) * 12px) / (var(--n) + var(--peek)))',
-  // Room for « 63 %, aujourd’hui » on one line.
+  // Room for « 63 %, aujourd’hui » on one line: a fourth line of words would push the page down.
   '@media (min-width: 360px)': { '--n': '2', '--peek': '0.3' }, '@media (min-width: 390px)': { '--peek': '0.45' },
-  '@media (min-width: 480px)': { '--n': '3' }, '@media (min-width: 640px)': { '--n': '4' }, '@media (min-width: 900px)': { '--n': '5' },
+  '@media (min-width: 540px)': { '--n': '3', '--peek': '0.3' }, '@media (min-width: 768px)': { '--n': '4' },
   listStyle: 'none', display: 'flex', gap: '12px', margin: '-4px calc(-1 * var(--pad)) -26px', padding: '4px var(--pad) 26px', scrollPaddingInline: 'var(--pad)',
   overflowX: 'auto', overscrollBehaviorX: 'contain', scrollSnapType: 'x proximity', scrollbarWidth: 'thin', '@media (pointer: coarse)': { scrollbarWidth: 'none' },
+  // Two cards fill the width: a third must not narrow them.
+  '&[data-steady] > li': { flex: '0 0 max(var(--card), calc((100cqw - 2 * var(--pad) - (var(--drawn) - 1) * 12px) / var(--drawn)))', lg: { flex: '1 0 auto' } },
   lg: { flex: 1, flexDirection: 'column', gap: 0, margin: 0, padding: 0, overflow: 'visible' },
 });
 export const item = css({
@@ -33,12 +35,14 @@ export const art = css(artBase);
 export const artAlone = css(artBase, { width: '116px' });
 export const rose = css({ bg: 'color-mix(in srgb, token(colors.ws.actionSoft) 55%, token(colors.ws.surface))' });
 export const violet = css({ bg: 'color-mix(in srgb, #B79CF0 26%, token(colors.ws.surface))' });
+/** Paler; the words say why. */
+export const gone = css({ '& > span': { opacity: 0.35, filter: 'grayscale(1)' } });
 export const picture = css({ flex: 'none', width: '84px', height: '84px', '& > svg': { width: '100%', height: '100%', display: 'block' }, lg: { scale: '0.5714' } });
 // Three lines, so that every card is as tall as the others and the row never changes height.
 const wordsBase = css.raw({ flex: 1, minWidth: 0, minHeight: '56px', paddingInline: '4px', '@media (max-width: 389px)': { paddingInline: '2px' }, lg: { minHeight: 0, paddingInline: 0 } });
 export const words = css(wordsBase);
 export const wordsAlone = css(wordsBase, { minHeight: 0 });
-export const name = css({ fontSize: '15px', fontWeight: 'black', lineHeight: '19px', overflowWrap: 'anywhere', lineClamp: 2, lg: { lineClamp: 'none' } });
+export const name = css({ fontSize: '15px', fontWeight: 'black', lineHeight: '19px', overflowWrap: 'anywhere', lineClamp: 2 });
 export const detail = css({ display: 'block', fontSize: '13px', fontWeight: 'bold', lineHeight: '18px', overflowWrap: 'anywhere', color: 'ws.textMuted' });
 export const caret = css({ display: 'none', lg: { display: 'block', flex: 'none' } });
 export const endTile = css(base, { justifyContent: 'center', alignItems: 'center', height: '100%', gap: '8px', fontSize: '15px', fontWeight: 'black' });

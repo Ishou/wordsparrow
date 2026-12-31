@@ -653,6 +653,14 @@ games waits for both sources, 3 s at most for the games: then the grids show, wi
 place held for the games (also on a first visit, when nobody knows whether there are any), where « Impossible de charger tes parties » can be said. The
 number in « Voir les N » is written once both have answered, never before.
 
+**The games of the last visit** stay on the device (31 December 2026): the twelve latest
+unfinished ones, with their progress, state, seats and colours, the id of the account or of the
+guest's session they belong to, and the date that player was first seen here. No name, no title and no
+join code, since what is about friends must not outlive their account. The game
+being played brings its own line up to date; one that is left, or no longer exists, goes. The
+list leaves the device with sign-out and « Effacer mes données ». An account's also goes on a visit
+where nobody, or another account, is signed in; a guest's stays until somebody signs in.
+
 **« Voir les N »** leads to `/grilles/en-cours`, one page for all of it: the same order, a
 menu on each game to invite or leave, finished games under the rest for seven days. N
 counts what is unfinished there, the grid of the day included. `/grilles/a-finir` and

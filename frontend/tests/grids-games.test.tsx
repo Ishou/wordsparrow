@@ -68,7 +68,7 @@ describe('the name and detail of a game', () => {
     expect(of({ stillToFinish: true })).toBe('course, 24 %');
     expect(of({ stillToFinish: true, state: 'COMPLETED' })).toBe('course gagnée');
     expect(of({ state: 'WAITING' })).toBe('pas encore lancée');
-    expect(of({ state: 'WAITING', ownerless: true })).toBe('pas encore lancée, sans hôte');
+    expect(of({ state: 'WAITING', ownerless: true })).toBe('sans hôte');
   });
 
   it.each([['12-28', 'aujourd’hui'], ['12-27', 'hier'], ['12-22', 'mardi 22'], ['12-21', '21 décembre'], ['06-28', '28 juin']])('says %s as %s', (day, text) => {
@@ -110,8 +110,10 @@ describe('a race in the lists', () => {
     [won, 'course gagnée, tu peux finir'],
     [over, 'course finie, hier'],
     [game({ state: 'WAITING', stillToFinish: false }), 'pas encore lancée, hier'],
-  ])('says it is one, and what is left to do (%#)', (race, detail) => {
-    expect(gameDetail(race, NOW)).toBe(detail);
+    [game({ state: 'COMPLETED', stillToFinish: false }), 'course finie', true],
+    [game({ stillToFinish: true, ownerless: true }), 'course, sans hôte', true],
+  ])('says it is one, and what is left to do (%#)', (race, detail, short = false) => {
+    expect(gameDetail(race, NOW, short)).toBe(detail);
   });
 
   it('stays among the games to finish once won, for as long as I have not', () => {

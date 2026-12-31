@@ -1020,6 +1020,8 @@ export const fr = {
   'grids.games.race.won': 'course gagnée, tu peux finir',
   'grids.games.race.wonShort': 'course gagnée',
   'grids.games.race.done': 'course finie, {{day}}',
+  'grids.games.race.doneShort': 'course finie',
+  'grids.games.race.ownerlessShort': 'course, sans hôte',
   'grids.games.ownerless': 'sans hôte',
   'grids.games.finished': 'Finies',
   'grids.games.kept': 'Une partie finie reste ici 7 jours.',

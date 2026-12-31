@@ -1,6 +1,6 @@
 import { UsersThree } from '@phosphor-icons/react';
 import { css } from 'styled-system/css';
-import type { LobbySummary } from '@/application/game';
+import type { ListedGame } from '@/ui/grids/gamesModel';
 import { PlayerFace } from '@/ui/page/PlayerFace';
 import { crowdPlaces, SEATS } from './crowdPlaces';
 
@@ -9,7 +9,7 @@ const place = css({ position: 'absolute' });
 const unknown = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none', borderRadius: '50%', bg: 'ws.modeMulti', color: 'white' });
 
 /** Everybody in the game, in a square the size of a small grid. Decoration: the names stand beside it. */
-export function Crowd({ game, size }: { readonly game: LobbySummary; readonly size: number }) {
+export function Crowd({ game, size }: { readonly game: ListedGame; readonly size: number }) {
   if (!game.players?.length) return <span className={unknown} style={{ width: size, height: size }} aria-hidden="true"><UsersThree size={Math.round(size * 0.55)} weight="fill" /></span>;
   // The colour goes with the seat; the player comes first in their own list.
   const faces = game.players.map((player, index) => ({ ...player, seat: player.seat ?? index })).sort((a, b) => Number(b.self) - Number(a.self)).slice(0, SEATS);

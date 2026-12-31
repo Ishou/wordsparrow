@@ -3,7 +3,7 @@
 import { createRoute, useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LobbyClientError } from '@/application/game';
-import { forgetExpectedGame, rememberSharedGame } from '@/application/session/HomeMemory';
+import { forgetGame, rememberSharedGame } from '@/application/session/HomeMemory';
 import { MAX_PLAYERS, type Instant, type Lobby, type LobbyId, type PlayerId, type Pseudonym } from '@/domain/game';
 import { useGoBack } from '@/ui/lib/useBackNavigation';
 import { createLoaderRetryPolicy } from '@/ui/lib/loaderRetryPolicy';
@@ -22,6 +22,7 @@ import { PlayWaiting } from '@/ui/play/PlayWaiting';
 import { SalonScreen } from '@/ui/v2/multiplayer/SalonScreen';
 import { loadClueFont } from '@/ui/components/grid/loadClueFont';
 import { LiveCoopScreen, type GridLeft } from '@/ui/v2/multiplayer/LiveCoopScreen';
+import { dropGame } from '@/ui/grids/lastGames';
 import { useKeptGame } from '@/ui/grids/useKeptGame';
 import { useGroupGridAnalytics } from '@/ui/v2/multiplayer/useGroupGridAnalytics';
 import { useCoopWinCue } from '@/ui/v2/multiplayer/useCoopWinCue';
@@ -39,8 +40,20 @@ const REMATCH_AUTO_START_SECONDS = 10;
 // Before the first `raceState`, which is there long before zero.
 const NOBODY_YET = [] as const;
 
+/** The home the player goes back to must not offer it again. */
+function useForgottenGame() {
+  const lobbyId = Route.useParams().lobbyId as LobbyId;
+  const { homeMemory, lobbyClient } = Route.useRouteContext();
+  return useCallback(() => {
+    if (homeMemory) forgetGame(homeMemory, lobbyId);
+    if (lobbyClient) dropGame(lobbyClient, lobbyId);
+  }, [homeMemory, lobbyClient, lobbyId]);
+}
+
 function V2LobbyIntrouvable() {
   const navigate = useNavigate();
+  const forget = useForgottenGame();
+  useEffect(forget, [forget]);
   return <NoticePage interrupts title={t('route.lobby.introuvable.title')} text={t('route.lobby.introuvable.body')} action={{ label: t('route.lobby.introuvable.cta'), onClick: () => void navigate({ to: '/' }) }} />;
 }
 
@@ -49,6 +62,8 @@ const IDENTITY_LIMIT_MS = 1_500;
 // ADR-0018 §5 accepted gap: a rejoin denied after the server's 30s grace freed the seat lands here.
 function V2LobbyEvicted() {
   const navigate = useNavigate();
+  const forget = useForgottenGame();
+  useEffect(forget, [forget]);
   const auth = useOptionalAuth();
   // Signed out meanwhile, their account perhaps deleted: a player comes back as nobody, which the server refuses the same way.
   const [wasSignedIn] = useState(auth?.state.status === 'authed');
@@ -101,13 +116,15 @@ function V2LobbyPage() {
   const { show: showToast, dismiss: dismissToast } = useToast();
   const { say: announce } = useAnnouncer();
 
+  const forget = useForgottenGame();
   const readLobby = useCallback(() => lobbyClient.getLobby(lobbyId as LobbyId), [lobbyClient, lobbyId]);
   const onJoinDenied = useCallback(
     (message: string) => {
       showToast({ text: message, tone: 'error' });
+      forget();
       void navigate({ to: '/', replace: true });
     },
-    [showToast, navigate],
+    [showToast, forget, navigate],
   );
 
   // Loader succeeded — restore the full auto-retry budget for the next incident.
@@ -196,7 +213,7 @@ function V2LobbyPage() {
   // Coop win cue on the live IN_PROGRESS→COMPLETED transition (the screen unmounts into Résultats).
   useCoopWinCue(inRace && standingOf(game?.race, currentPlayerId)?.rank == null ? 'IN_PROGRESS' : state, ctx.soundPlayer);
 
-  const kept = useKeptGame({ lobbyClient, lobbyId: lobbyId as LobbyId, lobby, players: rosterPlayers, currentPlayerId, isHost, seated: joinConfirmed && !evicted && !full && !lobbyGone, subscribe: actions.subscribeToRemoteCellUpdates });
+  const kept = useKeptGame({ lobbyClient, homeMemory, lobbyId: lobbyId as LobbyId, lobby, players: rosterPlayers, currentPlayerId, isHost, seated: joinConfirmed && !evicted && !full && !lobbyGone, subscribe: actions.subscribeToRemoteCellUpdates });
 
   const countLetter = useGroupGridAnalytics({ analytics: ctx.analytics, lobby: { ...lobby, state }, durationMs: view.durationMs, sessionId, playerId: currentPlayerId });
   const { cellUpdate } = actions;
@@ -213,9 +230,9 @@ function V2LobbyPage() {
   const handleLeave = useCallback(() => {
     actions.leave();
     keepLeft();
-    if (homeMemory) forgetExpectedGame(homeMemory);
+    if (homeMemory) forgetGame(homeMemory, lobbyId);
     void navigate({ to: '/' });
-  }, [actions, keepLeft, homeMemory, navigate]);
+  }, [actions, keepLeft, homeMemory, lobbyId, navigate]);
 
   // Going home costs nothing: a race is left for good only when nothing is left in it for this player, neither a grid nor a host to start the next one.
   const nothingLeft = state === 'COMPLETED' && lobby.ownerless === true && !isHost;

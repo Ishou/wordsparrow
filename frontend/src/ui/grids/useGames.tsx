@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import type { AuthClient } from '@/application/auth';
 import { LobbyClientError, type LobbyClient, type LobbySummary } from '@/application/game';
-import { forgetExpectedGame, rememberSharedGame, type HomeMemory } from '@/application/session/HomeMemory';
+import { forgetGame, rememberSharedGame, type HomeMemory } from '@/application/session/HomeMemory';
 import type { LobbyId, Pseudonym, SessionId } from '@/domain/game';
 import { useAuth } from '@/ui/components/auth';
 import { useToast } from '@/ui/components/primitives';
@@ -21,6 +21,8 @@ export interface GamesDeps {
 }
 
 export interface Games {
+  /** The account, or the session of a guest, they belong to; null until it is known. */
+  readonly player: string | null;
   readonly list: ReadonlyArray<LobbySummary>;
   readonly loading: boolean;
   /** True when the server refused, or has been away for a while, and nothing was known. */
@@ -96,7 +98,7 @@ export function useGames({ lobbyClient, getSession, authClient, homeMemory }: Ga
         const games = await Promise.race([readGames(), tooLong]).catch(() => null);
         if (!games || games.some((game) => game.id === id)) throw failure;
       })
-      .then(() => { if (homeMemory) forgetExpectedGame(homeMemory); })
+      .then(() => { if (homeMemory) forgetGame(homeMemory, id); })
       .finally(() => setAsked((n) => n + 1)),
     [lobbyClient, getSession, readGames, homeMemory, authStatus],
   );
@@ -106,6 +108,7 @@ export function useGames({ lobbyClient, getSession, authClient, homeMemory }: Ga
   }, []);
 
   return {
+    player,
     list,
     loading: !known && !late,
     failed: known ? answer.failed === true : late,

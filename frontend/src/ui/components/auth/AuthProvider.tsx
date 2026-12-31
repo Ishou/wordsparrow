@@ -103,7 +103,7 @@ export function AuthProvider({
   // Lets whoami() throwing propagate, distinct from a confirmed 401 (resolves null); only an answer is remembered.
   const checkSession = useCallback(async (outdated: () => boolean): Promise<WhoAmIResult | null> => {
     const whoami = await authClient.whoami();
-    if (!outdated()) signInMemory?.remember(whoami?.displayName ?? null);
+    if (!outdated()) signInMemory?.remember(whoami?.displayName ?? null, whoami?.userId);
     return whoami;
   }, [authClient, signInMemory]);
 

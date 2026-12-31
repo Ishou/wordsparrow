@@ -1,3 +1,4 @@
+import type { LobbySummary } from '@/application/game';
 import type { CustomPuzzleSummary, DailySummary } from '@/application/puzzle';
 import type { Puzzle } from '@/domain';
 
@@ -7,11 +8,26 @@ export interface KeptToday {
   readonly total: number;
 }
 
+/** A game as last seen: neither a name, nor the title, nor the code to join it. */
+export type KeptGame = Pick<LobbySummary, 'id' | 'state' | 'playerCount' | 'lastActivityAt' | 'progress' | 'ownerless' | 'stillToFinish'> & {
+  readonly players?: ReadonlyArray<{ readonly self: boolean; readonly seat?: number }>;
+};
+
+export interface KeptGameList {
+  /** The account, or the session of a guest, they belong to. */
+  readonly player: string;
+  /** When this player was first seen here, in milliseconds. */
+  readonly since: number;
+  readonly list: ReadonlyArray<KeptGame>;
+}
+
 /** Unfinished games last seen, so that the home knows whether to wait for some. */
 export interface KeptGames {
   readonly count: number;
   /** Counted from a game that was joined, not from the player's list. */
   readonly guess?: true;
+  /** The latest, last played first. */
+  readonly last?: KeptGameList;
 }
 
 /** A grid made by somebody else, opened from a link and begun here; who made it is not kept. */
@@ -85,7 +101,40 @@ export function forgetReceived(memory: HomeMemory, gone: string): void {
 /** Undefined where nobody ever looked. */
 export const gamesExpected = (memory: HomeMemory | undefined): number | undefined => memory?.load()?.games?.count;
 
-/** A game left for good is not listed: its place would show, then close. */
-export function forgetExpectedGame(memory: HomeMemory): void {
-  if (memory.load()?.games?.guess) memory.remember({ games: { count: 0 } });
+// As many as the row of the home shows.
+const MOST_GAMES = 12;
+
+const keptOf = ({ id, state, playerCount, lastActivityAt, progress, ownerless, stillToFinish, players }: Omit<LobbySummary, 'code'>): KeptGame => ({
+  id, state, playerCount, lastActivityAt, progress, ownerless, stillToFinish, players: players?.map(({ self, seat }) => ({ self, seat })),
+});
+
+/** The unfinished games the server just listed, last played first. */
+export function rememberGames(memory: HomeMemory, player: string, games: ReadonlyArray<LobbySummary>): void {
+  const before = memory.load()?.games?.last;
+  const since = before?.player === player ? before.since : Date.now();
+  memory.remember({ games: { count: games.length, last: { player, since, list: games.slice(0, MOST_GAMES).map(keptOf) } } });
+}
+
+/** The game being played, so that the next visit finds it first; null once nothing is left to play in it. */
+export function rememberGame(memory: HomeMemory, player: string, id: string, now: (list: ReadonlyArray<KeptGame>) => Omit<LobbySummary, 'code'> | null): void {
+  const games = memory.load()?.games;
+  if (games?.last?.player !== player) return;
+  const { last } = games;
+  const game = now(last.list);
+  if (!game) return forgetGame(memory, id);
+  const others = last.list.filter((one) => one.id !== id);
+  memory.remember({ games: { count: games.count + (others.length === last.list.length ? 1 : 0), last: { ...last, list: [keptOf(game), ...others].slice(0, MOST_GAMES) } } });
+}
+
+/** A game left, or that no longer exists: its place would show, then close. */
+export function forgetGame(memory: HomeMemory, gone: string): void {
+  const games = memory.load()?.games;
+  if (games?.guess) memory.remember({ games: { count: 0 } });
+  else if (games?.last?.list.some(({ id }) => id === gone)) memory.remember({ games: { count: Math.max(0, games.count - 1), last: { ...games.last, list: games.last.list.filter(({ id }) => id !== gone) } } });
+}
+
+/** Who is there is known: the games of anybody else leave the device. */
+export function keepOnlyGamesOf(memory: HomeMemory, player: string): void {
+  const games = memory.load()?.games;
+  if (games?.last && games.last.player !== player) memory.remember({ games: { count: games.count } });
 }
