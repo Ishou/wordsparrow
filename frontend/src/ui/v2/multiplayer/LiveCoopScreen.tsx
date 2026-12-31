@@ -39,6 +39,7 @@ import { LiveTimer } from './LiveTimer';
 import { PlayerStrip } from './PlayerStrip';
 import { racersOf } from './raceModel';
 import { RaceLanes, RaceTrack } from './RaceTrack';
+import { usePlayersSheet } from './usePlayersSheet';
 import { useRaceActions, type RaceActions } from './useRaceActions';
 import { useIsDesktop } from '@/ui/lib/useIsDesktop';
 
@@ -88,6 +89,8 @@ export interface LiveCoopScreenProps {
   readonly onLeave: () => void;
   /** Absent once the game is full. */
   readonly onInvite?: () => void;
+  /** Given to the host alone. */
+  readonly onRemovePlayer?: (playerId: PlayerId) => void;
   // ADR-0098 §6: nobody owns the game any more, so whoever plays may claim it.
   readonly ownerless?: boolean;
   // ADR-0098 §6: claim ownership of a now-ownerless game.
@@ -125,6 +128,7 @@ export function LiveCoopScreen({
   subscribeToRemotePresence,
   onLeave,
   onInvite,
+  onRemovePlayer,
   ownerless = false,
   onClaim,
   connectionNotice = null,
@@ -351,7 +355,8 @@ export function LiveCoopScreen({
     }),
     at: nav.localCursor,
   });
-  const { actions, questions } = useRaceActions(raceActions && { ...raceActions, currentPlayerId, onGiveUp: () => raceActions.onGiveUp(gridNow()) });
+  const { actions: playersActions, sheets } = usePlayersSheet({ players, currentPlayerId, hasFoundWords: (id) => !inRace && (scoresByPlayerId.get(id) ?? 0) > 0, onRemove: onRemovePlayer });
+  const { actions = [], questions } = useRaceActions(raceActions && { ...raceActions, currentPlayerId, onGiveUp: () => raceActions.onGiveUp(gridNow()) });
 
   return (
     <PlayLayout
@@ -361,7 +366,7 @@ export function LiveCoopScreen({
       time={<LiveTimer startedAt={startedAt} aheadMs={clockAheadMs} frozenAtMs={frozenAtMs} />}
       onBack={onLeave}
       onInvite={onInvite}
-      actions={actions}
+      actions={[...playersActions, ...actions]}
       soundStore={soundStore}
       displayStore={displayStore}
       report={{ client: surveyClient, surface: 'multiplayer', puzzleId: puzzle.id }}
@@ -381,6 +386,7 @@ export function LiveCoopScreen({
       notice={notice}
       keys={isCompleted ? undefined : { onLetter: nav.enterLetter, onBackspace: () => nav.eraseLetter() }}
       over={<>
+        {sheets}
         {questions}
         {onClaim && ownerless ? (
           <div className={claimBanner}>

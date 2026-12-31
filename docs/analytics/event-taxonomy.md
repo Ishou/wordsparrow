@@ -76,6 +76,7 @@ player objects (ADR-0131 §3). Add none.
 | `frontend:authored_created:v1` | A subscriber's grid from their own words is made | `gridSize` |
 | `frontend:authored_sent:v1` | Its author copied or shared the link | (no properties) |
 | `frontend:authored_opened:v1` | The page of the link shows who made the grid; not when a player comes back to letters already written | (no properties) |
+| `frontend:player_removed:v1` | The host confirms that a player leaves the game (ADR-0029). Nothing about who was removed | `where` (`"waiting_room"` \| `"group"` \| `"race"`) |
 | `frontend:offer_viewed:v1` | The subscription offer is shown to a non-subscriber | `visitor` (`"guest"` \| `"signed_in"`) |
 | `frontend:checkout_started:v1` | The payment session is created, just before the redirect | `cadence` (`"monthly"` \| `"yearly"`) |
 | `frontend:subscribed:v1` | The payment return page sees the paid access | `tier` (`"subscriber"`) |

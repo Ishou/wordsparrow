@@ -2,6 +2,7 @@
 
 import { createRoute, useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { NOOP_ANALYTICS, trackPlayerRemoved } from '@/application/analytics';
 import { LobbyClientError } from '@/application/game';
 import { forgetGame, rememberSharedGame } from '@/application/session/HomeMemory';
 import { MAX_PLAYERS, type Instant, type Lobby, type LobbyId, type PlayerId, type Pseudonym } from '@/domain/game';
@@ -264,6 +265,11 @@ function V2LobbyPage() {
   // ADR-0098 §2: navigating away from an in-progress game must NOT relinquish — just leave the view and let unmount `disconnect()` (grace, keeps ownership). Only an explicit Quitter relinquishes.
   const handleLeaveGame = useGoBack();
 
+  const { removePlayer } = actions;
+  const handleRemovePlayer = (playerId: PlayerId) => {
+    if (removePlayer(playerId)) trackPlayerRemoved(ctx.analytics ?? NOOP_ANALYTICS, lobby.state === 'WAITING' ? 'waiting_room' : inRace ? 'race' : 'group');
+  };
+
   const { copyShareUrl } = actions;
   const handleInvite = useCallback(() => {
     copyShareUrl().then(
@@ -343,7 +349,7 @@ function V2LobbyPage() {
           onRename={actions.rename}
           onSetMode={actions.setMode}
           onSetGridConfig={actions.setGridConfig}
-          onRemovePlayer={actions.removePlayer}
+          onRemovePlayer={handleRemovePlayer}
           onStart={actions.start}
           onRotateCode={actions.rotateCode}
           onCopyShareUrl={actions.copyShareUrl}
@@ -394,6 +400,7 @@ function V2LobbyPage() {
           subscribeToRemotePresence={actions.subscribeToRemotePresence}
           onLeave={handleLeaveGame}
           onInvite={rosterPlayers.length < MAX_PLAYERS ? handleInvite : undefined}
+          onRemovePlayer={isHost ? handleRemovePlayer : undefined}
           ownerless={lobby.ownerless}
           connectionNotice={connectionNotice}
           onClaim={handleClaim}

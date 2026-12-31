@@ -32,6 +32,7 @@ const raceState = (now: ReturnType<typeof race>) => ({ type: 'raceState', race: 
 let wins = 0;
 let sent: unknown[][] = [];
 let tracked: string[] = [];
+let properties: Array<string | undefined> = [];
 let drop = () => {};
 let connection: (state: string) => void = () => {};
 
@@ -50,7 +51,7 @@ async function openLobby(lobby: unknown) {
     routeTree: RootRoute.addChildren([AppLayoutRoute.addChildren([LobbyRoute])]),
     history: createMemoryHistory({ initialEntries: ['/lobby/7gQ2xK9p'] }),
     context: {
-      analytics: { trackEvent: (_category: string, action: string) => { tracked.push(action); } },
+      analytics: { trackEvent: (_category: string, action: string, name?: string) => { tracked.push(action); properties.push(name); } },
       authClient, gameClient, lobbyClient: { getLobby: () => Promise.resolve(lobby as Lobby) },
       getSession: () => ({ sessionId: 'me', pseudonym: 'Clea' }), setPseudonym: () => {},
       lobbyJoinCodeStash: { stash: () => {}, read: () => null, clear: () => {} },
@@ -69,7 +70,7 @@ const spoken = (how = 'polite') => [...document.querySelectorAll(`[aria-live=${h
 const racing = (now: ReturnType<typeof race>, state = 'IN_PROGRESS') =>
   ({ ...waiting, state, game: { puzzle, entries: [], lockedPositions: [], startedAt: inMs(-60_000), completedAt: null, race: now } });
 
-beforeEach(() => { wins = 0; tracked = []; sent = []; vi.useFakeTimers({ now: NOW }); });
+beforeEach(() => { wins = 0; tracked = []; properties = []; sent = []; vi.useFakeTimers({ now: NOW }); });
 afterEach(() => vi.useRealTimers());
 
 describe('the start of a race', () => {
@@ -500,12 +501,12 @@ describe('the ways out of a race', () => {
   }
 
   it.each([
-    ['the host', racing(under), ['Passer à la course suivantePour tout le monde', 'Revenir au salonPour tout le monde', 'Abandonner la courseLes autres continuent']],
-    ['the host once won', racing(theyWon, 'COMPLETED'), ['Abandonner la course']],
-    ['the host with nobody else there', racing(race(under.standings[0]!, { ...under.standings[1]!, playing: false })), ['Revenir au salonPour tout le monde', 'Abandonner la course']],
+    ['the host', racing(under), ['Retirer un joueur', 'Passer à la course suivantePour tout le monde', 'Revenir au salonPour tout le monde', 'Abandonner la courseLes autres continuent']],
+    ['the host once won', racing(theyWon, 'COMPLETED'), ['Retirer un joueur', 'Abandonner la course']],
+    ['the host with nobody else there', racing(race(under.standings[0]!, { ...under.standings[1]!, playing: false })), ['Retirer un joueur', 'Revenir au salonPour tout le monde', 'Abandonner la course']],
     ['a guest', asGuest(under), ['Abandonner la courseLes autres continuent']],
-    ['a shared game', { ...racing(under), mode: 'TOGETHER', game: { ...racing(under).game, race: undefined } }, []],
-  ])('are, at the end of the menu, those of %s', async (_who, lobby, rows) => {
+    ['a shared game', { ...racing(under), mode: 'TOGETHER', game: { ...racing(under).game, race: undefined } }, ['Retirer un joueur']],
+  ])('are, in the menu, those of %s', async (_who, lobby, rows) => {
     await openLobby(lobby);
     expect(await openMenu()).toEqual(rows);
   });
@@ -621,5 +622,26 @@ describe('a seat the server refuses', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Tu n’es plus dans cette partie' })).toHaveFocus();
     expect(screen.getByRole('button', { name: 'Accueil' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'J’ai un code' })).toBeInTheDocument();
+  });
+});
+
+describe('a player the host removes', () => {
+  it.each([
+    ['waiting_room', waiting],
+    ['race', racing(under)],
+    ['group', { ...racing(under), mode: 'TOGETHER' }],
+  ])('is counted by where it happens alone: %s', async (where, lobby) => {
+    await openLobby(lobby);
+    if (where !== 'waiting_room') {
+      fireEvent.click(screen.getByRole('button', { name: 'Options de la grille' }));
+      await wait(50);
+      fireEvent.click(screen.getByRole('button', { name: 'Retirer un joueur' }));
+      await wait(500);
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Retirer Lea' }));
+    await wait(500);
+    fireEvent.click(screen.getByRole('button', { name: 'Je retire Lea' }));
+    expect(sent).toContainEqual(['removePlayer', 'lea']);
+    expect(properties[tracked.indexOf('player_removed:v1')]).toBe(`where=${where}`);
   });
 });

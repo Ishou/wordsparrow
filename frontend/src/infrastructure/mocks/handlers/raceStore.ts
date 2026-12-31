@@ -23,6 +23,12 @@ export function withRacers(lobby: Lobby, count: number): Lobby {
   return { ...lobby, players: [...lobby.players, ...friends] };
 }
 
+export function withoutPlayer(lobby: Lobby, gone: string): Lobby {
+  const others = <T extends { readonly playerId: string }>(all: readonly T[]): T[] => all.filter(({ playerId }) => playerId !== gone);
+  const { game } = lobby;
+  return { ...lobby, players: others(lobby.players), game: game?.race ? { ...game, race: { ...game.race, standings: others(game.race.standings) } } : game };
+}
+
 /** What a connection that has not joined may read of a race. */
 export function withoutLetters(lobby: Lobby): Lobby {
   if (lobby.mode !== 'RACE' || !lobby.game) return lobby;

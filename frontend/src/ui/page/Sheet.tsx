@@ -47,6 +47,8 @@ export interface SheetProps {
   readonly role?: 'dialog' | 'alertdialog';
   /** Where the focus goes back to, when it is not the control that opened the sheet. */
   readonly finalFocusEl?: () => HTMLElement | null;
+  /** Once it has left the screen: two open dialogs fight over the focus. */
+  readonly onClosed?: () => void;
   /** It comes up where the finger is: the second tap of a double tap must neither choose nor close. */
   readonly underFinger?: boolean;
   readonly testId?: string;
@@ -54,7 +56,7 @@ export interface SheetProps {
 }
 
 /** A question over the page: it comes from the bottom of a phone, and is a window in the middle of a computer. */
-export function Sheet({ open, onClose, role = 'dialog', finalFocusEl, underFinger = false, testId, backdropTestId, ...words }: SheetProps) {
+export function Sheet({ open, onClose, role = 'dialog', finalFocusEl, onClosed, underFinger = false, testId, backdropTestId, ...words }: SheetProps) {
   const drag = useSheetDrag(onClose);
   const openedAt = useRef(0);
   useLayoutEffect(() => { if (open) openedAt.current = performance.now(); }, [open]);
@@ -64,7 +66,7 @@ export function Sheet({ open, onClose, role = 'dialog', finalFocusEl, underFinge
   // Left to itself, an `alertdialog` looks for a close button to focus: without one, the page behind stays active.
   const initialFocusEl = role === 'alertdialog' ? () => drag.sheet.current : undefined;
   return (
-    <Dialog.Root open={open} role={role} initialFocusEl={initialFocusEl} finalFocusEl={finalFocusEl} onOpenChange={(d) => { if (!d.open) onClose(); }} onInteractOutside={(event) => { if (tooSoon()) event.preventDefault(); }} modal lazyMount unmountOnExit closeOnInteractOutside closeOnEscape preventScroll>
+    <Dialog.Root open={open} role={role} initialFocusEl={initialFocusEl} finalFocusEl={finalFocusEl} onOpenChange={(d) => { if (!d.open) onClose(); }} onExitComplete={onClosed} onInteractOutside={(event) => { if (tooSoon()) event.preventDefault(); }} modal lazyMount unmountOnExit closeOnInteractOutside closeOnEscape preventScroll>
       <Portal>
         <Dialog.Backdrop ref={drag.scrim} className={scrim} data-testid={backdropTestId} />
         <Dialog.Positioner className={positioner}>

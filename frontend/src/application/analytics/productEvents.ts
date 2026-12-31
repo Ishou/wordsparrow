@@ -67,6 +67,10 @@ export function trackAuthoredOpened(analytics: AnalyticsPort): void {
   emit(analytics, 'authored_opened:v1', {});
 }
 
+export function trackPlayerRemoved(analytics: AnalyticsPort, where: 'waiting_room' | GroupMode): void {
+  emit(analytics, 'player_removed:v1', { where });
+}
+
 export const isGridStart = (category: string, action: string): boolean => category === CATEGORY && action === GRID_STARTED;
 export const isGridFinish = (category: string, action: string): boolean => category === CATEGORY && action === GRID_FINISHED;
 

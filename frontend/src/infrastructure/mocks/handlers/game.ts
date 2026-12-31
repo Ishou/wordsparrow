@@ -36,7 +36,7 @@ import {
   type Lobby,
   type Player,
 } from './lobbyStore';
-import { advanceRace, giveUpRace, mayEnd, standingIn, startRace, withoutLetters, withRacers } from './raceStore';
+import { advanceRace, giveUpRace, mayEnd, standingIn, startRace, withoutLetters, withoutPlayer, withRacers } from './raceStore';
 
 type CreateLobbyRequest = components['schemas']['CreateLobbyRequest'];
 type Problem = components['schemas']['Problem'];
@@ -974,9 +974,10 @@ const lobbyWsHandler = lobbyWs.addEventListener('connection', ({ client, params 
 
       case 'removePlayer': {
         const { playerId } = parsed as unknown as { playerId: string };
-        updateLobby(lobbyId, (current) => ({ ...current, code: generateLobbyCode(), players: current.players.filter((p) => p.playerId !== playerId) }));
+        updateLobby(lobbyId, (current) => withoutPlayer({ ...current, code: generateLobbyCode() }, playerId));
         client.send(JSON.stringify({ type: 'playerLeft', playerId }));
         sendSnapshot();
+        publishRace((current) => current);
         return;
       }
 

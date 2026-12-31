@@ -531,11 +531,15 @@ describe('useLobbyConnection error + connection seams', () => {
     });
   });
 
-  it('removes a player', () => {
+  it('removes a player, and tells whether it could be asked', () => {
     const gameClient = makeFakeGameClient();
     const { result } = renderHook(() => useLobbyConnection(makeArgs(gameClient)));
-    act(() => result.current.actions.removePlayer(otherPlayerId));
+    expect(result.current.actions.removePlayer(otherPlayerId)).toBe(true);
     expect(gameClient.removed).toEqual([otherPlayerId]);
+    gameClient.removePlayer = () => { throw new Error('socket is not open'); };
+    let asked = true;
+    act(() => { asked = result.current.actions.removePlayer(otherPlayerId); });
+    expect(asked).toBe(false);
   });
 
   it('flags evicted on a post-join lobby-full rejoin denial', () => {

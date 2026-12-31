@@ -176,6 +176,54 @@ describe('v2 LiveCoopScreen', () => {
     expect(screen.queryByRole('button', { name: 'Inviter' })).toBeNull();
   });
 
+  it('lets the host remove a player from the menu, and says that their words stay', async () => {
+    const onRemovePlayer = vi.fn();
+    const { rerenderScreen } = renderScreen({ onRemovePlayer, lockedPositions: [{ row: 0, column: 1, lockedBy: peerPlayerId }] });
+    const ask = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Options de la grille' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Retirer un joueur' }));
+      const list = await screen.findByRole('dialog', { name: 'Joueurs, 2 sur 8' });
+      expect(within(list).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Retirer Amie']);
+      fireEvent.click(within(list).getByRole('button'));
+      return screen.findByRole('alertdialog', { name: 'Retirer Amie ?' });
+    };
+    expect(await ask()).toHaveAccessibleDescription('Le code change : les liens déjà envoyés ne marcheront plus. Les mots trouvés restent.');
+    fireEvent.click(screen.getByRole('button', { name: 'Je retire Amie' }));
+    expect(onRemovePlayer).toHaveBeenCalledExactlyOnceWith(peerPlayerId);
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+
+    act(() => rerenderScreen({ onRemovePlayer, lockedPositions: [] }));
+    expect(await ask()).toHaveAccessibleDescription('Le code change : les liens déjà envoyés ne marcheront plus.');
+    act(() => rerenderScreen({ onRemovePlayer, players: players.slice(0, 1) }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Options de la grille' }));
+    await screen.findByRole('link', { name: 'Aide' });
+    expect(screen.queryByRole('button', { name: 'Retirer un joueur' })).toBeNull();
+  });
+
+  it('closes the players and the question for good when the host loses the role', async () => {
+    const onRemovePlayer = vi.fn();
+    const { rerenderScreen } = renderScreen({ onRemovePlayer });
+    const loseAndRegain = async () => {
+      act(() => rerenderScreen({ onRemovePlayer: undefined }));
+      await waitFor(() => expect(document.querySelector('[role=dialog], [role=alertdialog]')).toBeNull());
+      act(() => rerenderScreen({ onRemovePlayer }));
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+      expect(document.querySelector('[role=dialog], [role=alertdialog]')).toBeNull();
+      expect(document.querySelector('[aria-hidden=true] input, [inert] input')).toBeNull();
+    };
+    const openList = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Options de la grille' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Retirer un joueur' }));
+      return screen.findByRole('dialog', { name: 'Joueurs, 2 sur 8' });
+    };
+    await openList();
+    await loseAndRegain();
+    fireEvent.click(within(await openList()).getByRole('button', { name: 'Retirer Amie' }));
+    await screen.findByRole('alertdialog');
+    await loseAndRegain();
+  });
+
   it('says who found the word on show, once all of it is found', () => {
     const lock = (column: number, lockedBy = peerPlayerId) => ({ row: 0, column, lockedBy });
     const { rerenderScreen } = renderScreen({ lockedPositions: [lock(1)] });
