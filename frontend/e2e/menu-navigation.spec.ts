@@ -16,9 +16,10 @@ test.describe('on a phone, from the menu', () => {
     return menu;
   }
 
-  test('Aide opens, and Back returns to the grid', async ({ page }) => {
+  test('the rules open, and Back returns to the grid', async ({ page }) => {
     const menu = await openMenu(page);
-    await menu.getByRole('link', { name: 'Aide' }).click();
+    await expect(menu.getByRole('listitem').first()).toHaveText('Comment on joue');
+    await menu.getByRole('link', { name: 'Comment on joue' }).click();
     await expect(page).toHaveURL(/\/aide$/);
     await page.goBack();
     await expect(page).toHaveURL(/\/play$/);

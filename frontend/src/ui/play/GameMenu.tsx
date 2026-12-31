@@ -73,13 +73,13 @@ export function GameMenu({ soundStore, displayStore, onInvite, onReport, reports
         <Popover.Positioner>
           <Popover.Content className={panel} aria-label={name}>
             <ul className={rows}>
+              {onCard ? null : <SettingsRow icon={Question} tone="sable" label={t('home.howTo')} to="/aide" chevron={false} />}
               {onInvite ? <SettingsRow icon={UserPlus} tone="vert" label={t('grids.games.invite')} onClick={invite} chevron={false} /> : null}
               {actions.filter((a) => a.withInvite).map(line)}
               {soundStore ? <li><SwitchRow icon={SpeakerHigh} tone="ciel" store={soundStore} label={t('v2.reglages.sound.label')} /></li> : null}
               {displayStore ? DISPLAY_SETTINGS.map((setting) => <li key={setting}><DisplayRow store={displayStore} setting={setting} /></li>) : null}
               {displayStore && tablet ? <li><KeysTiles store={displayStore} /></li> : null}
               {onReport ? <SettingsRow icon={Flag} tone="rose" label={t('signalement.trigger')} sub={t(reportsGrid ? 'play.menu.report.grid' : 'play.menu.report.sub')} onClick={closeThen(onReport)} chevron={false} /> : null}
-              {onCard ? null : <SettingsRow icon={Question} tone="sable" label={t('play.menu.help')} to="/aide" chevron={false} />}
               {actions.filter((a) => !a.withInvite).map(line)}
             </ul>
           </Popover.Content>

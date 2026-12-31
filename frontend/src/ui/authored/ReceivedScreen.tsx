@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { cx } from 'styled-system/css';
+import { Link } from '@tanstack/react-router';
+import { css, cx } from 'styled-system/css';
 import type { AuthoredPuzzles } from '@/application';
 import { NOOP_ANALYTICS, trackAuthoredOpened, type AnalyticsPort } from '@/application/analytics';
 import type { Puzzle } from '@/domain';
@@ -11,6 +12,10 @@ import { ResultLayout, ResultLine } from '@/ui/page/ResultLayout';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { ReportGridSheet } from './ReportGridSheet';
 
+const quietRow = css({ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', whiteSpace: 'nowrap' });
+// A link is a line of text: its words would stand above those of the button beside it.
+const tall = css({ display: 'flex', alignItems: 'center' });
+
 const NOBODYS: ReadonlySet<string> = new Set();
 
 /** What opens from the link: who made the grid, and one button to play it. */
@@ -21,7 +26,10 @@ export function ReceivedScreen({ puzzle, authoredPuzzles, analytics = NOOP_ANALY
     <SkyPage backTo="/" wide>
       <ResultLayout title={t('authored.received.title', { author: puzzle.authored?.authorName ?? '' })} facts={<ResultLine>{puzzle.width} × {puzzle.height}</ResultLine>} picture={<GridPicture puzzle={puzzle} letters={[]} own={NOBODYS} />} prominent>
         <button type="button" className={cx(button, primary)} onClick={onPlay}>{t('authored.received.play')}</button>
-        <button type="button" className={cx(textButton, focusable)} onClick={() => setReporting(true)}>{t('authored.received.report')}</button>
+        <div className={quietRow}>
+          <Link to="/aide" className={cx(textButton, focusable, tall)}>{t('home.howTo')}</Link>
+          <button type="button" className={cx(textButton, focusable)} onClick={() => setReporting(true)}>{t('authored.received.report')}</button>
+        </div>
       </ResultLayout>
       <ReportGridSheet puzzleId={puzzle.id} authoredPuzzles={authoredPuzzles} open={reporting} onClose={() => setReporting(false)} />
     </SkyPage>

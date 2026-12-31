@@ -172,7 +172,7 @@ describe('v2 LiveCoopScreen', () => {
     act(() => rerenderScreen({ onInvite: undefined }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     openMenu();
-    expect(await screen.findByRole('link', { name: 'Aide' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Comment on joue' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Inviter' })).toBeNull();
   });
 
@@ -197,7 +197,7 @@ describe('v2 LiveCoopScreen', () => {
     act(() => rerenderScreen({ onRemovePlayer, players: players.slice(0, 1) }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'Options de la grille' }));
-    await screen.findByRole('link', { name: 'Aide' });
+    await screen.findByRole('link', { name: 'Comment on joue' });
     expect(screen.queryByRole('button', { name: 'Retirer un joueur' })).toBeNull();
   });
 

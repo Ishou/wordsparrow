@@ -480,6 +480,13 @@ This tip is withdrawn (29 December 2026): the time left is text again, with noth
 « Aide », on the game card and in the menu of the game, already leads to every tip; a second
 mark for the same thing in the header reads as clutter.
 
+**« Comment on joue » (31 December 2026)** is the name of that link in the menu of a grid, where it comes
+first: a player who meets arrow words for the first time looks for the rules, not for help, and the
+home already names the same page so. The page starts with the rules and also holds tips, keys and the
+contact. The game card of a computer keeps « Aide », since the longer name does not fit beside its
+other tools at 1024 px, as do « Toi » and the footer. A received grid offers « Comment on joue »
+beside the report (ADR-0132).
+
 ### 13. The cursor stays on a found word (29 December 2026, amends §12)
 
 This replaces « the cursor is already in the next word » in the table of §12. In an

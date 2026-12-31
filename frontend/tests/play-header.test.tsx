@@ -44,7 +44,7 @@ describe('PlayHeader', () => {
     fireEvent.click(button);
     fireEvent.click(await screen.findByRole('switch', { name: 'Sons' }));
     await waitFor(() => expect(soundStore.set).toHaveBeenCalledWith(false));
-    expect(screen.getByRole('link', { name: 'Aide' })).toHaveAttribute('href', '/aide');
+    expect(screen.getByRole('link', { name: 'Comment on joue' })).toHaveAttribute('href', '/aide');
     expect(screen.getByRole('button', { name: /^Signaler/ })).toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole('dialog', { name: 'Options de la grille' }), { key: 'Escape' });
     await waitFor(() => expect(cell).toHaveFocus());

@@ -5,7 +5,8 @@ import made from '../src/infrastructure/mocks/fixtures/authored.json' with { typ
 import { GUEST } from './lib/api';
 import { checked, EXAMPLE, openAs } from './lib/authored';
 import { runAxe } from './lib/axeRun';
-import { clueCard, gridView, PHONE, settled } from './lib/play';
+import { choose } from './lib/display';
+import { boxOf, clueCard, gridView, PHONE, settled } from './lib/play';
 
 const REMOVED = '0190e3a4-7a2c-7c9e-8f13-00000000dead';
 
@@ -38,6 +39,27 @@ test.describe('the player who gets the link', () => {
     await expect(page.getByRole('button', { name: 'Le dire à Camille' })).toBeVisible({ timeout: 15_000 });
     await checked(page, 'finished received grid', page.getByRole('button', { name: 'Le dire à Camille' }));
   });
+
+  for (const [width, largeText] of [[390, false], [320, true]] as const) {
+    test(`reads the rules before playing, and comes back, at ${width} px${largeText ? ' with large text' : ''}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      if (largeText) await choose(page, 'largeText');
+      await openAs(page, GUEST, `/pour-toi/${EXAMPLE}`);
+      const [rules, report] = [page.getByRole('link', { name: 'Comment on joue', exact: true }), page.getByRole('button', { name: 'Signaler cette grille' })];
+      await checked(page, `received grid at ${width} px`, rules);
+      const [left, right] = [await boxOf(rules), await boxOf(report)];
+      if (!largeText) expect(left.y).toBe(right.y);
+      for (const { x, width: w, height } of [left, right]) {
+        expect(height).toBe(44);
+        expect(x).toBeGreaterThanOrEqual(0);
+        expect(x + w).toBeLessThanOrEqual(width);
+      }
+      await rules.click();
+      await expect(page).toHaveURL(/\/aide$/);
+      await page.getByRole('button', { name: 'Retour' }).or(page.getByRole('link', { name: 'Retour' })).click();
+      await expect(page.getByRole('heading', { name: 'Camille t’a fait une grille' })).toBeVisible();
+    });
+  }
 
   test('finds the grid on the home once a letter is in it', async ({ page }) => {
     await openAs(page, GUEST, `/pour-toi/${EXAMPLE}`);
