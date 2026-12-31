@@ -19,6 +19,7 @@ import type {
 import type { ToastOptions } from '@/ui/components/primitives';
 import { t } from '@/ui/i18n';
 import { type LobbyView, deriveDurationMs, ownState, reduceLobby, withOwnershipOf, withOwnTime } from './lobbyView';
+import { useLobbySpeech } from './useLobbySpeech';
 import { presenceEvents } from './presenceEvents';
 import {
   type MultiAnnounceContext,
@@ -496,15 +497,15 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
   // the reducer subscription above so the announce path is independent
   // of the state-folding path. Local user's own join/leave events are
   // filtered by `multiAnnouncementFor` (returning null = no announce).
+  const pseudonymByPlayerId = useMemo(() => new Map(lobby.players.map((p) => [p.playerId, p.pseudonym] as const)), [lobby.players]);
   useEffect(() => {
-    const pseudonymByPlayerId = new Map(lobby.players.map((p) => [p.playerId, p.pseudonym] as const));
     const ctx: MultiAnnounceContext = { localPlayerId: currentPlayerId, inRace, pseudonymByPlayerId };
     const unsubscribe = gameClient.subscribe((event) => {
       const text = multiAnnouncementFor(event, ctx);
       if (text != null) announce(text);
     });
     return unsubscribe;
-  }, [gameClient, currentPlayerId, inRace, lobby.players, announce]);
+  }, [gameClient, currentPlayerId, inRace, pseudonymByPlayerId, announce]);
 
   // Unlike a letter, a button's request is not kept for later: without a connection it fails, and that is said at once.
   const ask = useCallback((send: () => void): boolean => {
@@ -639,6 +640,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
     () => (gamePuzzle ? gamePuzzleToPuzzle(gamePuzzle) : null),
     [gamePuzzle],
   );
+  useLobbySpeech(gameClient, { localPlayerId: currentPlayerId, inRace, pseudonymByPlayerId, puzzle: gridPuzzle, lockedPositions: lobby.game?.lockedPositions, announce });
   // Stable reference for `Grid.initialEntries`: only re-computed when the
   // domain `entries` array reference changes (i.e. on `lobbyState` after
   // reconnect or on the loader's REST snapshot). The reducer leaves

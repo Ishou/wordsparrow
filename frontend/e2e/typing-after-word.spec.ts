@@ -95,7 +95,7 @@ for (const { device, use, type, next, erase } of devicesPlayed) {
       expect(await written(page)).toBe('DEMO');
     });
 
-    test('in a shared game, a word found by another player under the cursor keeps it there', async ({ page }) => {
+    test('in a shared game, a word found by another player under the cursor keeps it there and is said whole', async ({ page }) => {
       await hearSocket(page);
       await startMultiplayerGame(page);
       await tapCell(demoAt(page, 1));
@@ -106,11 +106,14 @@ for (const { device, use, type, next, erase } of devicesPlayed) {
         const { __socket__ } = window as unknown as { __socket__: WebSocket };
         const say = (frame: object) => __socket__.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(frame) }));
         const at = '2026-06-27T15:31:00Z';
+        say({ type: 'playerJoined', playerId: peer, sessionId: peer, pseudonym: 'Camille', joinedAt: at });
+        // The first letter belongs to a word found before.
+        say({ type: 'wordLocked', positions: [{ row: 0, column: 1 }], lockedBy: peer, lockedAt: at });
         for (const cell of cells) say({ type: 'cellUpdated', sessionId: peer, writtenAt: at, ...cell });
         say({ type: 'wordLocked', positions: cells.map(({ row, column }) => ({ row, column })), lockedBy: peer, lockedAt: at });
       }, { cells: DEMO.slice(1), peer: PEER });
       await expect(demoAt(page, 4)).toHaveAttribute('aria-readonly', 'true');
-      await page.waitForTimeout(1000);
+      await expect(page.locator('[aria-live="polite"]').filter({ hasText: /^Camille a trouvé DEMO$/ })).toBeAttached();
       await expect(demoAt(page, 2)).toBeFocused();
       expect(await view(page)).toBe(place);
       expect(await written(page)).toBe('DEMO');

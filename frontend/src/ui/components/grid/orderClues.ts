@@ -59,6 +59,12 @@ export function orderClues(puzzle: Puzzle): OrderedClue[] {
   return list;
 }
 
+/** Words that the cells just locked complete, in the order of the clues; a lone letter is no word. */
+export function wordsFoundWith(clues: ReadonlyArray<OrderedClue>, justLocked: ReadonlyArray<Position>, isLocked: (cell: Position) => boolean): OrderedClue[] {
+  const isNew = (cell: Position) => justLocked.some(({ row, col }) => row === cell.row && col === cell.col);
+  return clues.filter(({ cells }) => cells.length > 1 && cells.some(isNew) && cells.every(isLocked));
+}
+
 /** Index of the first clue after `from` with a letter to write, back to the start after the last one; none on a full grid. */
 export function nextClueToFill(clues: ReadonlyArray<OrderedClue>, from: number, isFilled: (cell: Position) => boolean): number | undefined {
   return clues.map((_, i) => (from + 1 + i) % clues.length).find((i) => !clues[i]!.cells.every(isFilled));

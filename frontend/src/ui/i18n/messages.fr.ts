@@ -242,6 +242,8 @@ export const fr = {
   'lobby.sr.unknownPlayer': 'Un joueur',
   'lobby.sr.gameStarted': 'La partie commence',
   'lobby.sr.wordLocked': 'mot validé : {{word}}',
+  'lobby.sr.wordsLocked': 'mots validés : {{word}}',
+  'lobby.sr.wordFoundBy': '{{name}} a trouvé {{word}}',
   'lobby.toast.reconnected': 'Connexion rétablie',
   'lobby.toast.connectionLost': 'Connexion perdue — reconnexion en cours…',
   'play.connection.lost': 'Connexion perdue, reconnexion…',
