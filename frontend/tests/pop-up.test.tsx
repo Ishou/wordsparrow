@@ -2,16 +2,12 @@ import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { Puzzle } from '@/domain';
 import { PopUpGrid } from '@/ui/page/PopUpGrid';
-import { CELL, cellCentre, plant, popUpLayout } from '@/ui/page/popUp';
-
-const grid = (rows: readonly string[]): Puzzle => ({
-  id: 'g', title: 't', language: 'fr', width: rows[0]!.length, height: rows.length, hintsAllowed: 0, hintsRemaining: 0,
-  cells: rows.flatMap((line, row) => [...line].map((kind, col) => (kind === '#' ? { kind: 'definition', position: { row, col }, clues: [{ text: 'Mot', arrow: 'right' }] } as const : { kind: 'letter', position: { row, col }, entry: '' } as const))),
-});
-const DAILY = grid(['#.#.#.#.', '..#.....', '##......', '.....#..', '#.....#.', '...#....', '#...#..#', '..#.....', '#.......', '...#....']);
+import { placeOfPart } from '@/ui/play/useFinale';
+import { CELL, cellCentre, partOf, popUpLayout } from '@/ui/page/popUp';
+import { FRENCH, LETTERS } from './frenchGrid';
 
 describe('the card a finished grid opens into', () => {
-  it.each([[5, 5], [8, 10], [15, 12], [28, 20]])('shows the whole board of %i × %i, the nearest row the largest', (columns, rows) => {
+  it.each([[5, 5], [6, 5], [3, 2]])('shows the whole board of %i × %i, the nearest row the largest', (columns, rows) => {
     const { board, width, height, fold, seen } = popUpLayout(columns, rows);
     const [far, near] = [seen(0, 0), seen(0, board.height)];
     expect(far).toMatchObject({ y: fold, zoom: 1 });
@@ -24,28 +20,54 @@ describe('the card a finished grid opens into', () => {
     expect(seen(0, cellCentre(0) + CELL / 2).y - seen(0, cellCentre(0) - CELL / 2).y).toBeGreaterThan(CELL / 2);
   });
 
-  it('plants its tree on a definition of the first row, on the right, and only a few flowers elsewhere', () => {
-    const { tree, treeInFlower, flowers } = plant(DAILY);
-    expect(tree).toEqual({ row: 0, col: 6 });
-    expect(treeInFlower).toBe(true);
-    expect(flowers).toHaveLength(4);
-    expect(new Set(flowers.map(({ row }) => row)).size).toBe(4);
-    expect(flowers).not.toContain(tree);
+  it('shows a part of the grid where two whole words cross, their clues in view', () => {
+    const { col, row, columns, rows, chosen, written, flowers } = partOf(FRENCH);
+    expect([columns, rows]).toEqual([6, 5]);
+    expect(partOf(FRENCH)).toEqual({ col, row, columns, rows, chosen, written, flowers });
+    const at = new Map(LETTERS.map((l) => [`${l.row},${l.column}`, l.letter]));
+    expect([...chosen].map((key) => at.get(key)).join('')).toBe('TROUEJDO');
+    for (const key of chosen) expect(written).toContain(key);
+    for (const flower of flowers) expect(written).not.toContain(`${flower.row},${flower.col}`);
   });
 
-  it('never covers a letter: without a definition above, the tree stands behind the board', () => {
-    expect(plant(grid(['...', '.#.'])).tree).toBeUndefined();
+  it('never leaves the grid, however small or large', () => {
+    for (const [width, height] of [[1, 1], [3, 2], [5, 5], [28, 20]] as const) {
+      const puzzle: Puzzle = { ...FRENCH, width, height, cells: Array.from({ length: width * height }, (_, i) => ({ kind: 'letter', position: { row: Math.floor(i / width), col: i % width }, entry: '' })) };
+      const { col, row, columns, rows } = partOf(puzzle);
+      expect([columns, rows]).toEqual([Math.min(6, width), Math.min(5, height)]);
+      expect(col + columns).toBeLessThanOrEqual(width);
+      expect(row + rows).toBeLessThanOrEqual(height);
+    }
   });
 
-  it('keeps the colours of a group instead of the flowers, and the letters of the player', () => {
-    const { container } = render(<PopUpGrid puzzle={DAILY} letters={[{ row: 0, column: 1, letter: 'N' }]} seatAt={new Map([['0,1', 2]])} />);
-    expect(container.querySelectorAll('[data-flower]:not([data-tree])')).toHaveLength(0);
-    expect(container.querySelector('[data-seat="2"]')).toHaveTextContent('N');
+  it('starts from where its cells were on the board', () => {
+    expect(placeOfPart(new DOMRect(10, 20, 500, 500), [4, 5, 6, 10])).toMatchObject({ left: 210, top: 270, width: 300 });
+  });
+
+  it('draws the arrow of every clue it shows', () => {
+    const { container } = render(<PopUpGrid puzzle={FRENCH} letters={LETTERS} />);
+    expect(container.querySelectorAll('[data-floor] [data-arrow]')).toHaveLength(container.querySelectorAll('[data-defcell] > div').length);
+  });
+
+  const [first] = [...partOf(FRENCH).chosen];
+  it('writes whole words alone, the two that cross apart from the others, and each clue as on the board', () => {
+    const { container } = render(<PopUpGrid puzzle={FRENCH} letters={LETTERS} />);
+    const { chosen, written } = partOf(FRENCH);
+    expect(container.querySelectorAll('[data-cell-state="activeWord"]')).toHaveLength(chosen.size);
+    expect(container.querySelectorAll('[data-cell-state="filled"]')).toHaveLength(written.size - chosen.size);
+    expect(container.querySelectorAll('[data-cell-state="empty"]:not(:empty) > span')).toHaveLength(0);
+    expect(container.querySelectorAll('[data-defcell]')).toHaveLength(30 - container.querySelectorAll('[data-cell]').length);
+  });
+
+  it('gives the two words the colours of their finders', () => {
+    const { container } = render(<PopUpGrid puzzle={FRENCH} letters={LETTERS} seatAt={new Map([[first!, 2]])} />);
+    expect(container.querySelectorAll('[data-seat="2"]')).toHaveLength(1);
+    expect(container.querySelectorAll('[data-cell-state="activeWord"]')).toHaveLength(0);
   });
 
   it('is in bud everywhere when the grid was finished with help', () => {
-    const { container } = render(<PopUpGrid puzzle={DAILY} letters={[]} inBud />);
+    const { container } = render(<PopUpGrid puzzle={FRENCH} letters={LETTERS} inBud />);
     expect(container.querySelectorAll('[data-flower]')).toHaveLength(0);
-    expect(container.querySelectorAll('[data-bud]')).toHaveLength(4);
+    expect(container.querySelectorAll('[data-bud]')).toHaveLength(partOf(FRENCH).flowers.length);
   });
 });

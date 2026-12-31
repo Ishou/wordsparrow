@@ -17,6 +17,12 @@ export interface Finish {
   readonly place: DOMRect | undefined;
 }
 
+/** Where the part of a grid that its picture shows stood, by its first column and row, and how many it and the grid have. */
+export function placeOfPart(board: DOMRect, [col, row, shown, columns]: readonly number[]): DOMRect {
+  const cell = board.width / columns!;
+  return new DOMRect(board.left + col! * cell, board.top + row! * cell, shown! * cell, 0);
+}
+
 /** What puts the board of the picture, still flat, on the place of the one played; undefined when either has no size. */
 export function overBoard(floor: { readonly left: number; readonly top: number; readonly width: number }, cells: number, board: DOMRect): string | undefined {
   if (!(floor.width > 0) || !(board.width > 0)) return undefined;
@@ -27,7 +33,7 @@ export function overBoard(floor: { readonly left: number; readonly top: number; 
 }
 
 /** The place of the floor before it is tilted. */
-function flatPlace({ style }: SVGElement, stage: Element) {
+function flatPlace({ style }: HTMLElement, stage: Element) {
   const { left, top, width, height } = stage.getBoundingClientRect();
   const part = (side: 'left' | 'top' | 'width') => parseFloat(style[side]) / 100;
   return { left: left + part('left') * width, top: top + part('top') * height, width: part('width') * width };
@@ -45,10 +51,10 @@ export function useFinale(screen: RefObject<HTMLElement | null>, finish: Finish 
     const all: Array<Animation | null> = [];
     const start = (...args: Parameters<typeof play>) => all.push(play(...args));
     const stage = root.querySelector('[data-picture]');
-    const floor = stage?.querySelector<SVGElement>('[data-floor]');
+    const floor = stage?.querySelector<HTMLElement>('[data-floor]');
     if (stage && floor) {
-      const { cells, perspective, tilt } = floor.dataset;
-      const flat = (end.place && overBoard(flatPlace(floor, stage), Number(cells), end.place)) ?? 'translate(0px, 0px) scale(1)';
+      const { cells, part, perspective, tilt } = floor.dataset;
+      const flat = (end.place && overBoard(flatPlace(floor, stage), Number(cells), placeOfPart(end.place, part!.split(' ').map(Number)))) ?? 'translate(0px, 0px) scale(1)';
       // The board tilts away from the player, then the garden stands up from its fold.
       start(floor, 'finale', [{ transform: `${flat} ${perspective} rotateX(0deg)` }, { transform: `translate(0px, 0px) scale(1) ${perspective} ${tilt}` }], { duration: 'eclosion' });
       start(stage.querySelector('[data-back]'), 'finale', [{ transform: `${perspective} rotateX(-90deg)` }, { transform: `${perspective} rotateX(0deg)` }], { duration: 'eclosion', delayMs: ms('passage') });

@@ -6,7 +6,6 @@ import { PaperBlossom, PaperFlowerDefs } from '@/ui/paper-look/PaperFlowers';
 import { useDrawingId } from '@/ui/paper-look/PaperSheet';
 import { BirdShapes } from './Bird';
 import { ClueFace } from './ClueFace';
-import { plant } from './popUp';
 
 const CELL = 24;
 const PITCH = 25;
@@ -17,6 +16,15 @@ const RADIUS = 2.5;
 const EDGE = 4;
 // Room above the first row for the bird to stand on it.
 const PERCH = 24;
+
+const FLOWERS = 4;
+
+/** The few definitions in flower, spread over the grid. */
+function inFlower({ cells }: Puzzle) {
+  const clues = cells.flatMap(({ kind, position }) => (kind === 'definition' ? [position] : []));
+  const step = Math.max(1, clues.length / FLOWERS);
+  return clues.filter((_, i) => Math.floor((i + step / 2) / step) !== Math.floor((i - 1 + step / 2) / step)).slice(0, FLOWERS);
+}
 
 const picture = css({ display: 'block', overflow: 'visible', transformOrigin: '0 0', width: '100%', maxHeight: 'var(--picture-max, none)', userSelect: 'none' });
 const edge = css({ fill: 'ws.cellEdge' });
@@ -41,7 +49,7 @@ export function GridPicture({ puzzle, letters, seatAt, own }: GridPictureProps) 
   const width = puzzle.width * PITCH - 1;
   const height = puzzle.height * PITCH;
   const top = seatAt ? 0 : -PERCH;
-  const flowers = seatAt || own ? [] : plant(puzzle).flowers;
+  const flowers = seatAt || own ? [] : inFlower(puzzle);
   const sheet = <rect x={-EDGE} y={-EDGE} width={width + 2 * EDGE} height={height + 2 * EDGE - 1} rx="5" />;
   return (
     <svg data-picture="" className={picture} viewBox={`0 ${top} ${width} ${height - top}`} aria-hidden="true">

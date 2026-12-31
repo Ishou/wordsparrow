@@ -41,6 +41,18 @@ const drawn = css({
   _before: { content: 'attr(data-lines)' },
 });
 
+// By size of the clue: in a cell where it would be under 8 px, pale lines take the place of its letters.
+const LINES_UNDER: Record<number, string> = {
+  13: css({ '@container (max-width: 34px)': { '& > :first-child': { display: 'none' }, '& > :last-child': { display: 'grid' } } }),
+  11.5: css({ '@container (max-width: 38px)': { '& > :first-child': { display: 'none' }, '& > :last-child': { display: 'grid' } } }),
+  11: css({ '@container (max-width: 40px)': { '& > :first-child': { display: 'none' }, '& > :last-child': { display: 'grid' } } }),
+  10: css({ '@container (max-width: 44px)': { '& > :first-child': { display: 'none' }, '& > :last-child': { display: 'grid' } } }),
+};
+const SMALLEST = css({ '@container (max-width: 50px)': { '& > :first-child': { display: 'none' }, '& > :last-child': { display: 'grid' } } });
+const sketch = css({ display: 'grid', placeItems: 'center', width: '100%' });
+const strokes = css({ display: 'none', justifyItems: 'center', gap: '6.5cqw', width: '100%', '& > i': { height: '5.5cqw', borderRadius: '3cqw', bg: 'currentColor', opacity: 0.6 } });
+const STROKES = ['64cqw', '46cqw', '56cqw'];
+
 export interface DefCellProps {
   /** One clue, or two: the one going right comes first. */
   readonly clues: readonly string[];
@@ -54,6 +66,8 @@ export interface DefCellProps {
   readonly inHand?: boolean;
   /** Every answer of this cell is found. */
   readonly validated?: boolean;
+  /** In a picture of a grid: lines stand for a clue too small to be read. */
+  readonly inPicture?: boolean;
   /** Tap to focus this cell's word; a repeat tap on a cell with two clues goes to the other one (caller decides). */
   readonly onClick?: () => void;
 }
@@ -70,8 +84,19 @@ function Drawing({ text, box }: { readonly text: string; readonly box: 'whole' |
   );
 }
 
-export function DefCell({ clues, compoundClues, authorClues, activeClue, inHand = false, validated = false, onClick }: DefCellProps) {
+function Sketch({ text, box }: { readonly text: string; readonly box: 'whole' | 'half' }) {
+  const { size, lines } = useMemo(() => layoutClue(text, box), [text, box]);
+  return (
+    <span className={cx(sketch, LINES_UNDER[size] ?? SMALLEST)}>
+      <Drawing text={text} box={box} />
+      <span className={strokes}>{STROKES.slice(0, box === 'half' ? 2 : Math.max(2, lines.length)).map((width) => <i key={width} style={{ width }} />)}</span>
+    </span>
+  );
+}
+
+export function DefCell({ clues, compoundClues, authorClues, activeClue, inHand = false, validated = false, inPicture = false, onClick }: DefCellProps) {
   const shared = clues.length > 1;
+  const Clue = inPicture ? Sketch : Drawing;
   return (
     <div
       data-defcell={shared ? 'split' : 'single'}
@@ -91,7 +116,7 @@ export function DefCell({ clues, compoundClues, authorClues, activeClue, inHand 
             {...(compound && { role: 'group', 'aria-label': `${text}, mot composé, trait d’union` })}
           >
             <span className={spoken} aria-hidden={compound || undefined}>{text}</span>
-            <Drawing text={text} box={shared ? 'half' : 'whole'} />
+            <Clue text={text} box={shared ? 'half' : 'whole'} />
           </div>
         );
       })}

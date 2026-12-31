@@ -11,6 +11,7 @@ import { useNextDaily } from '@/ui/play/useNextDaily';
 import { finishedDay, nextGridLabel, nextOpening, shareText } from '@/ui/play/winText';
 import { dayMonthFr, isoUtcDate, type DayInfo } from '@/ui/v2/dailyCalendarModel';
 import { forgetAnimations, recordAnimations, type Played } from './fixtures/animations';
+import { FRENCH, LETTERS } from './frenchGrid';
 
 function daysAgo(n: number): string {
   return isoUtcDate(new Date(Date.now() - n * 86_400_000));
@@ -171,8 +172,8 @@ describe('WinScreen', () => {
   });
 
   it('draws the letters played', async () => {
-    const { container } = await renderWin();
-    expect([...container.querySelectorAll('text')].map((e) => e.textContent)).toEqual(['Z', '']);
+    const { container } = await renderWin({ puzzle: { ...FRENCH, id: 'today' }, soloEntriesStore: { ...storeWith(['today']), load: () => LETTERS } as unknown as SoloEntriesStore });
+    expect([...container.querySelectorAll('[data-picture] [data-cell-state="activeWord"]')].map((e) => e.textContent).join('')).toBe('JTROUEDO');
   });
 
   it('shows buds, without time, sharing or fete, for a grid finished with help', async () => {
