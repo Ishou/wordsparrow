@@ -59,19 +59,20 @@ function open(homeMemory: HomeMemory, signedInAs: string | null | undefined = 'M
       : oldest.promise.then(() => ({ items: DAYS.slice(10), hasMore: false }))),
   };
   const listMyLobbiesForUser = vi.fn(() => games.promise);
-  const lobbyClient = { listMyLobbiesForUser, listMyLobbies: listMyLobbiesForUser } as unknown as LobbyClient;
+  const claimOwnership = vi.fn(() => Promise.resolve({}));
+  const lobbyClient = { claimOwnership, listMyLobbiesForUser, listMyLobbies: listMyLobbiesForUser } as unknown as LobbyClient;
   const customPuzzles = { list: () => customs.promise } as unknown as CustomPuzzles;
   const getSession = () => ({ sessionId: 's' as SessionId, pseudonym: 'Mésange' as Pseudonym });
   const root = createRootRoute({ component: () => <Outlet /> });
   const index = createRoute({ getParentRoute: () => root, path: '/', component: () => <HomeScreen puzzleRepository={repo} soloEntriesStore={store} customPuzzles={customPuzzles} lobbyClient={lobbyClient} getSession={getSession} progressSyncService={sync} homeMemory={homeMemory} /> });
   const router = createRouter({ routeTree: root.addChildren([index]), history: createMemoryHistory() });
   const { unmount } = render(
-    <AuthProvider authClient={{ ...signedOutAuthClient(), whoami: () => whoami.promise }} getPseudonym={() => 'Mésange'} signInMemory={{ load: () => signedInAs, remember: () => {} }}>
+    <AuthProvider authClient={{ ...signedOutAuthClient(), whoami: () => whoami.promise }} getPseudonym={() => 'Mésange'} signInMemory={{ load: () => (signedInAs === 'unknown' ? undefined : signedInAs), remember: () => {} }}>
       <ToastProvider><RouterProvider router={router as never} /></ToastProvider>
     </AuthProvider>,
   );
   const catchUp = () => act(async () => { sync.hasCaughtUp.mockReturnValue(true); sync.announce(); });
-  return { whoami, newest, oldest, customs, games, fetchDaily, catchUp, unmount, listMyLobbiesForUser };
+  return { whoami, newest, oldest, customs, games, fetchDaily, catchUp, unmount, listMyLobbiesForUser, claimOwnership, at: () => router.state.location.pathname };
 }
 
 const section = (name: string | RegExp) => screen.queryByRole('heading', { name })?.closest('section') ?? null;
@@ -83,12 +84,13 @@ const KEPT = { player: 'u-1', subscriber: true, dailies: DAYS.slice(0, 7), custo
 const shape = () => ({ titles: [...document.querySelectorAll('h1, h2')].map((title) => title.textContent), resume: document.querySelector('[data-resume]')?.getAttribute('data-resume') });
 const MESSAGE = 'Impossible de charger tes parties.';
 
+const withLea = { ...game('a'), title: undefined, playerCount: 2, players: [{ pseudonym: 'Mésange', self: true }, { pseudonym: 'Léa', self: false, seat: 1 }] } as LobbySummary;
 async function settle(home: ReturnType<typeof open>) {
   await home.whoami.answer(player);
   await home.newest.answer(null);
   await home.oldest.answer(null);
   await home.customs.answer([custom]);
-  await home.games.answer([game('a'), game('b'), game('c')]);
+  await home.games.answer([withLea, game('b'), { ...game('c'), title: 'Noël' } as LobbySummary]);
   await home.fetchDaily.answer(today);
   await home.catchUp();
 }
@@ -121,7 +123,7 @@ describe('the home while its sources answer one after the other', () => {
     expect(seeAll()).toBe('Voir les 4');
   });
 
-  it('has its final shape from the first frame of the next visit', async () => {
+  it('shows the list of the last visit from the first frame of the next one, which then only learns the names and the number', async () => {
     const kept = memory();
     const first = open(kept);
     await settle(first);
@@ -132,16 +134,20 @@ describe('the home while its sources answer one after the other', () => {
     await screen.findByRole('heading', { name: 'Cette semaine' });
     const before = shape();
     expect([before.resume, document.querySelectorAll('[data-resume] ul ~ a').length]).toEqual(['tall', 1]);
-    // Both sources share the order: nothing shows before the games have answered.
+    const all = cards();
+    expect(new Set(all)).toEqual(new Set([...FINAL, ...GAMES]));
+    expect(JSON.stringify(kept.kept)).not.toMatch(/A2B3C4|Léa|Noël/);
+    expect(screen.queryByText('Avec Léa')).toBeNull();
     for (const next of [() => home.newest.answer(null), () => home.whoami.answer(player), () => home.oldest.answer(null), () => home.customs.answer([custom]), () => home.fetchDaily.answer(today), () => home.catchUp()]) {
       await next();
       expect(shape()).toEqual(before);
-      expect(cards()).toEqual([]);
+      expect(cards()).toEqual(all);
       expect(seeAll()).toBe('Voir les');
     }
-    await home.games.answer([game('a'), game('b'), game('c')]);
+    await home.games.answer([withLea, game('b'), game('c')]);
     expect(shape()).toEqual(before);
-    expect(new Set(cards())).toEqual(new Set([...FINAL, ...GAMES]));
+    expect(cards()).toEqual(all);
+    expect(screen.getByText('Avec Léa')).toBeInTheDocument();
     expect(seeAll()).toBe('Voir les 7');
   });
 
@@ -156,6 +162,105 @@ describe('the home while its sources answer one after the other', () => {
     await screen.findByRole('heading', { name: 'Cette semaine' });
     expect(cards()).not.toContain('/play?grille=c-1');
     guest.unmount();
+  });
+
+  describe('with the games of the last visit', () => {
+    const since = Date.parse('2026-12-26T14:00:00Z');
+    const of = (who: string, from = since): KeptHome => ({ ...KEPT, dailies: DAYS, customs: [], games: { count: 1, last: { player: who, since: from, list: [{ id: 'a' as LobbySummary['id'], state: 'IN_PROGRESS', playerCount: 2, lastActivityAt: '2026-12-27T10:00:00Z', progress: { solvedCells: 1, totalCells: 10 }, players: [{ self: true }, { self: false }] }] } } });
+    const first = () => waitFor(() => expect(section('Cette semaine')).not.toBeNull());
+
+    it.each([
+      ['a player signed in last time', 'u-1', 'Mésange', since, true],
+      ['a guest, their own', 's', null, since, true],
+      ['a guest, those of an account', 'u-1', null, since, false],
+      ['nobody known', 's', 'unknown', since, false],
+      ['a player whose session has ended by now', 'u-1', 'Mésange', since - 7 * 86_400_000, false],
+    ])('shows them to %s: %#', async (_who, owner, name, from, shown) => {
+      open(memory(of(owner, from)), name);
+      await first();
+      expect(cards().includes('/lobby/a')).toBe(shown);
+    });
+
+    it.each([['somebody else', { ...player, userId: 'u-2' }], ['nobody', null]])('goes back to the placeholders when %s is signed in', async (_who, whoami) => {
+      const home = open(memory(of('u-1')));
+      await waitFor(() => expect(cards()).toContain('/lobby/a'));
+      await home.whoami.answer(whoami);
+      expect(cards()).toEqual([]);
+      expect(section('Reprends')).toHaveAttribute('aria-busy', 'true');
+      await home.games.answer([game('b')]);
+      expect(cards()).toContain('/lobby/b');
+      expect(cards()).not.toContain('/lobby/a');
+    });
+
+    it('keeps them while the server is away, and does not learn a guest’s list meanwhile', async () => {
+      const kept = memory(of('u-1'));
+      const home = open(kept);
+      await home.whoami.fail();
+      await home.games.answer([]);
+      expect(cards()).toContain('/lobby/a');
+      expect(seeAll()).toBe('Voir tout');
+      expect(kept.kept).toMatchObject(of('u-1'));
+    });
+
+    it('says in its place that a game is gone, the way to the message still open', async () => {
+      const home = open(memory(of('u-1')));
+      await waitFor(() => expect(cards()[0]).toBe('/lobby/a'));
+      await home.whoami.answer(player);
+      await home.games.answer([]);
+      expect(screen.getByRole('link', { name: 'Partie à 2 introuvable, finie ou quittée' })).toHaveAttribute('href', '/lobby/a');
+      expect(cards()[0]).toBe('/lobby/a');
+    });
+  });
+
+  describe('with a game of the last visit that has no host, pressed before anybody knows who is there', () => {
+    const hostless = { ...game('a'), ownerless: true, playerCount: 2 } as LobbySummary;
+    const press = async (owner: string, name: string | null) => {
+      const last = { player: owner, since: Date.now(), list: [{ ...hostless, players: undefined }] };
+      const home = open(memory({ ...KEPT, dailies: DAYS, games: { count: 1, last } }), name);
+      const line = await screen.findByRole('button', { name: /sans hôte/ });
+      act(() => line.click());
+      expect(home.claimOwnership).not.toHaveBeenCalled();
+      return home;
+    };
+
+    it('asks a guest to sign in, and the server nothing', async () => {
+      const home = await press('s', null);
+      await home.whoami.answer(null);
+      expect(home.claimOwnership).not.toHaveBeenCalled();
+      await home.games.answer([hostless]);
+      expect(await screen.findByRole('dialog')).toBeInTheDocument();
+      expect(home.claimOwnership).not.toHaveBeenCalled();
+    });
+
+    it('takes it over for an account once it is known to be still without a host', async () => {
+      const home = await press('u-1', 'Mésange');
+      await home.whoami.answer(player);
+      expect(home.claimOwnership).not.toHaveBeenCalled();
+      await home.games.answer([hostless]);
+      expect(home.claimOwnership).toHaveBeenCalledExactlyOnceWith('a');
+    });
+
+    it('opens it when it is gone, for the page that says so', async () => {
+      const home = await press('u-1', 'Mésange');
+      await home.whoami.answer(player);
+      await home.games.answer([]);
+      await waitFor(() => expect(home.at()).toBe('/lobby/a'));
+      expect(home.claimOwnership).not.toHaveBeenCalled();
+    });
+
+    it('does nothing when somebody else is there, and gives up after eight seconds without an answer', async () => {
+      const home = await press('u-1', 'Mésange');
+      await home.whoami.answer({ ...player, userId: 'u-2' });
+      await home.games.answer([game('b')]);
+      expect([home.at(), home.claimOwnership.mock.calls.length]).toEqual(['/', 0]);
+      home.unmount();
+      const late = await press('u-1', 'Mésange');
+      act(() => void vi.advanceTimersByTime(5_000));
+      await late.whoami.answer(player);
+      act(() => void vi.advanceTimersByTime(3_100));
+      await late.games.answer([hostless]);
+      expect([late.at(), late.claimOwnership.mock.calls.length]).toEqual(['/', 0]);
+    });
   });
 
   it('holds a place for the games on a first visit too, and says that they are out of reach', async () => {

@@ -1,4 +1,4 @@
-import { Fragment, useRef, type FocusEvent, type RefObject } from 'react';
+import { Fragment, useRef, type CSSProperties, type FocusEvent, type RefObject } from 'react';
 import { Link } from '@tanstack/react-router';
 import { CaretRight } from '@phosphor-icons/react';
 import { cx } from 'styled-system/css';
@@ -42,17 +42,19 @@ export interface ResumeSectionProps {
 }
 
 /** What the player began: a row to push along on a phone, a notebook on a computer (ADR-0129 §18). */
-export function ResumeSection({ resume: { entries, waiting, place }, count, countState, expected, guessed = false, lines = LINES, games }: ResumeSectionProps) {
+export function ResumeSection({ resume: { entries, waiting, place, steady }, count, countState, expected, guessed = false, lines = LINES, games }: ResumeSectionProps) {
   const title = useRef<HTMLHeadingElement>(null);
   const { rail, keep } = useKeptRail<HTMLUListElement>(entries.map(({ key }) => key).join());
   const waited = useWaited(waiting);
   const now = new Date();
   const shown = entries.slice(0, IN_ROW);
   const total = waiting ? expected : entries.length + (place === null ? 0 : 1);
-  const cut = total > lines && lines === LINES;
-  const inBook = cut ? lines - 1 : lines;
+  // What comes once the list of the last visit is drawn stands after it, in no line of the notebook: the others would shrink.
+  const drawn = steady ?? total;
+  const cut = drawn > lines && lines === LINES;
+  const inBook = cut ? lines - 1 : Math.min(lines, drawn);
   const onlyMissed = !waiting && place === null && entries.length > 0 && entries.every(isMissed);
-  const seeAll = !onlyMissed && count > 1 ? { to: TO, count, state: countState } as const : null;
+  const seeAll = !onlyMissed && (count > 1 || total > drawn) ? { to: TO, count, state: count > 1 ? countState : 'late' } as const : null;
   const heldPlace = <li key="place" className={s.item}><GamesPlace failed={games?.failed === true} onRetry={games?.retry} title={title} /></li>;
   const placeAt = place === null ? -1 : place;
   const under = cut && !waiting ? entries[inBook - (placeAt >= 0 ? 1 : 0)] : undefined;
@@ -64,13 +66,13 @@ export function ResumeSection({ resume: { entries, waiting, place }, count, coun
       </div>
       <div className={s.book}>
         {total === 0 ? <p className={s.empty}>{t('v2.grilles.empty.progress.title')}</p> : (
-          <ul ref={rail} onScroll={keep} onFocus={bringWhole} className={cx(s.list, waited && appears)}>
+          <ul ref={rail} onScroll={keep} onFocus={bringWhole} className={cx(s.list, waited && appears)} data-steady={steady === undefined ? undefined : ''} style={{ '--drawn': steady } as CSSProperties}>
             {waiting ? Array.from({ length: expected }, (_, i) => <li key={i} className={s.item} data-beyond={i >= inBook ? '' : undefined}><Waiting lone={total === 1} /></li>) : (
               <>
                 {shown.map((entry, i) => (
                   <Fragment key={entry.key}>
                     {i === placeAt ? heldPlace : null}
-                    <li className={s.item} data-beyond={i + (placeAt >= 0 && placeAt <= i ? 1 : 0) >= inBook ? '' : undefined}><Entry entry={entry} now={now} lone={total === 1} onClaim={games?.claim} /></li>
+                    <li className={s.item} data-beyond={i + (placeAt >= 0 && placeAt <= i ? 1 : 0) >= inBook ? '' : undefined}><Entry entry={entry} now={now} lone={drawn === 1} onClaim={games?.claim} /></li>
                   </Fragment>
                 ))}
                 {placeAt >= shown.length ? heldPlace : null}
@@ -97,13 +99,17 @@ function bringWhole({ target, currentTarget: row }: FocusEvent<HTMLElement>): vo
   if (!settled || left < 0 || right > row.getBoundingClientRect().right) item.scrollIntoView?.({ inline: 'start', block: 'nearest' });
 }
 
+function wordsOf(entry: ResumeEntry, now: Date): { readonly name: string; readonly detail: string } {
+  if (entry.kind === 'grid') return { name: gridName(entry.grid), detail: entry.gone ? t(entry.grid.kind === 'daily' ? 'home.resume.gone.day' : 'home.resume.gone.grid') : gridDetail(entry.grid, now, true) };
+  return { name: gameName(entry.game), detail: entry.gone ? t('home.resume.gone.game') : gameDetail(entry.game, now, true) };
+}
+
 function Face({ entry, now, lone = false }: { readonly entry: ResumeEntry; readonly now: Date; readonly lone?: boolean }) {
   const game = entry.kind === 'game';
-  const name = game ? gameName(entry.game) : gridName(entry.grid);
-  const detail = game ? gameDetail(entry.game, now, true) : gridDetail(entry.grid, now, true);
+  const { name, detail } = wordsOf(entry, now);
   return (
     <>
-      <span className={cx(lone ? s.artAlone : s.art, game ? s.violet : s.rose)}><span className={s.picture}>{game ? <Crowd game={entry.game} size={84} /> : <Thumb pct={entry.grid.pct} />}</span></span>
+      <span className={cx(lone ? s.artAlone : s.art, game ? s.violet : s.rose, entry.gone && s.gone)}><span className={s.picture}>{game ? <Crowd game={entry.game} size={84} /> : <Thumb pct={entry.grid.pct} />}</span></span>
       <span className={lone ? s.wordsAlone : s.words}><span className={s.name}>{name}</span>{' '}<span className={s.detail}>{detail}</span></span>
       <CaretRight className={s.caret} size={16} weight="bold" aria-hidden="true" />
     </>
@@ -115,7 +121,7 @@ const NOTHING = () => {};
 function Entry({ entry, now, lone, onClaim = NOTHING }: { readonly entry: ResumeEntry; readonly now: Date; readonly lone: boolean; readonly onClaim?: (id: LobbyId) => void }) {
   const className = cx(veil, sinks, lone ? s.alone : s.card);
   const face = <Face entry={entry} now={now} lone={lone} />;
-  if (entry.kind === 'game') return <GameLink game={entry.game} onClaim={onClaim} className={className}>{face}</GameLink>;
+  if (entry.kind === 'game') return <GameLink game={entry.gone ? { ...entry.game, ownerless: false } : entry.game} onClaim={onClaim} className={className}>{face}</GameLink>;
   return <GridLink grid={entry.grid} className={className}>{face}</GridLink>;
 }
 
