@@ -3,7 +3,7 @@ import { createAppRouter } from '@/ui/router';
 import { pageTemplate, UNKNOWN_PAGE } from '@/ui/lib/pageTemplate';
 import type { AppRouterContext } from '@/ui/routes/__root';
 
-const router = createAppRouter({ context: {} as AppRouterContext, multiplayer: true, emailAuth: true });
+const router = createAppRouter({ context: {} as AppRouterContext });
 const templates = Object.values(router.routesById as Record<string, { fullPath?: string }>)
   .map((route) => route.fullPath)
   .filter((path): path is string => path !== undefined);

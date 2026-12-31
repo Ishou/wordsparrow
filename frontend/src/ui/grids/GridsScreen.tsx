@@ -57,7 +57,7 @@ function CalendarView({ lists, month, onBrowse }: CalendarProps) {
 export interface GridsScreenProps {
   readonly view: GridsView;
   readonly lists: GridListsDeps;
-  /** Absent when multiplayer is off (ADR-0018 §10). */
+  /** Without it, the games are not shown. */
   readonly multiplayer?: GamesDeps;
 }
 

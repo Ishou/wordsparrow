@@ -11,7 +11,7 @@ export interface ResumeSources<G extends ListedGame = ListedGame> {
   readonly started: ReadonlyArray<ResumeGrid>;
   /** True while the grids may still change order. */
   readonly startedLoading: boolean;
-  /** Absent when multiplayer is off. */
+  /** Without it, no game is offered. */
   readonly games?: { readonly list: ReadonlyArray<G>; readonly loading: boolean; readonly failed: boolean; /** True while these are the games of the last visit. */ readonly last?: true };
   /** False where no game is expected: the grids show at once, and no place is held for games that are late or out of reach. */
   readonly awaitGames?: boolean;

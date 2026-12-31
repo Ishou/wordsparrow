@@ -48,8 +48,8 @@ export interface AuthProviderProps {
   /**
    * Anon session id source. Fires {@link AuthProviderProps.onAuthed} on the
    * anon→authed transition with this value so the composition root can rebind
-   * lobby seats. Optional — when omitted, the rebind hook is skipped (no
-   * multiplayer feature flag, or test environments).
+   * lobby seats. Optional — when omitted, the rebind hook is skipped
+   * (test environments).
    */
   readonly getLocalSessionId?: () => string;
   /**

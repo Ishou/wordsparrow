@@ -24,7 +24,7 @@ async function visit(path: string, today: string, listDailySummaries: PuzzleRepo
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${today}T09:00:00Z`) });
   const puzzleRepository = { listDailySummaries, fetchDaily: async () => null, fetchById: async () => { throw new Error('unused'); } } as PuzzleRepository;
   window.history.replaceState({}, '', path);
-  const router = createAppRouter({ context: { puzzleRepository, soloEntriesStore: createInMemorySoloEntriesStore() } as unknown as AppRouterContext, multiplayer: false, emailAuth: false });
+  const router = createAppRouter({ context: { puzzleRepository, soloEntriesStore: createInMemorySoloEntriesStore() } as unknown as AppRouterContext });
   return render(<AuthProvider authClient={signedOutAuthClient()} getPseudonym={() => 'Renard 423'}><ToastProvider><RouterProvider router={router} /></ToastProvider></AuthProvider>);
 }
 

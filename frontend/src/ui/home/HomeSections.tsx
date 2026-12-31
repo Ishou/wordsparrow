@@ -47,7 +47,7 @@ const toPlay = ({ date, title }: HomeModel['catchUp'][number]): StartedGrid => (
 
 export interface PlayerSectionsProps {
   readonly model: HomeModel;
-  /** Absent when multiplayer is off. */
+  /** Without it, playing together is not offered. */
   readonly multiplayer?: GamesDeps;
   /** Set for a guest, whose grids live on this device only. */
   readonly onSignIn?: () => void;

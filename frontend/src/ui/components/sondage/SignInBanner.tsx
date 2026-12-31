@@ -7,8 +7,6 @@ import { notReady } from '@/design-system/notReady';
 import type { AuthClient } from '@/application/auth';
 import { t } from '@/ui/i18n';
 
-const emailAuthEnabled = import.meta.env.VITE_FEATURE_EMAIL_AUTH === 'true';
-
 const bannerStyles = css({
   display: 'flex',
   flexDirection: { base: 'column', md: 'row' },
@@ -102,11 +100,9 @@ export function SignInBanner({ authClient, onClick }: SignInBannerProps) {
       >
         {t('sondage.signIn.cta')}
       </a>
-      {emailAuthEnabled ? (
-        <Link to="/connexion" search={{ returnTo: returnPath }} className={emailLinkStyles}>
-          {t('sondage.signIn.emailLink')}
-        </Link>
-      ) : null}
+      <Link to="/connexion" search={{ returnTo: returnPath }} className={emailLinkStyles}>
+        {t('sondage.signIn.emailLink')}
+      </Link>
     </aside>
   );
 }

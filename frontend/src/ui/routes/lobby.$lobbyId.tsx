@@ -110,7 +110,7 @@ function V2LobbyPage() {
   const initialLobby = Route.useLoaderData() as Lobby;
   const { lobbyId } = Route.useParams();
   const ctx = Route.useRouteContext();
-  // Multiplayer adapters are guaranteed present: the route is registered only when the flag is on.
+  // The composition root always wires the multiplayer adapters.
   const gameClient = ctx.gameClient!;
   const getSession = ctx.getSession!;
   const setPersistedPseudonym = ctx.setPseudonym;
@@ -479,7 +479,7 @@ export const Route = createRoute({
     staleReloadMode: 'blocking',
     handler: ({ context, params }): Promise<Lobby> => {
       loadClueFont();
-      // Asserted non-null: registered only when the multiplayer flag is on, so the composition root guarantees `lobbyClient`.
+      // Asserted non-null: the composition root always wires `lobbyClient`.
       return context.lobbyClient!.getLobby(params.lobbyId as LobbyId);
     },
   },
