@@ -3,21 +3,23 @@ import { Link, type LinkProps } from '@tanstack/react-router';
 import { ArrowLeft } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import { Lockup } from '@/design-system';
-import { focusable, homeTimeline, homeTimelineScope } from '@/ui/home/homeStyles';
+import { focusable, scrolls } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
 import { useArrives } from '@/ui/lib/pageMoves';
 import { BackLink } from '@/ui/v2/BackLink';
 import { SkipLink } from '@/ui/v2/SkipLink';
 import { floatingBar, floatingItem, leavesOnScroll, useScrolled } from './floating';
 import { Ground } from './Ground';
+import { PageFoot } from './PageGround';
 import { PageSky } from './PageSky';
+import { SkySheet } from './SkySheet';
 import { roundButton } from './pageStyles';
 
-const shell = css({ position: 'relative', overflow: 'hidden', height: '100%', minHeight: 0, bg: 'ws.pageBottom', fontFamily: 'wsUi', color: 'ws.text' });
+const shell = css({ position: 'relative', overflow: 'hidden', height: '100%', minHeight: 0, bg: 'ws.skyTop', fontFamily: 'wsUi', color: 'ws.text' });
 // The page's only scroller: the document itself never scrolls.
 const scroller = css({ position: 'relative', height: '100%', overflowX: 'hidden', overflowY: 'auto', outline: 'none', scrollPaddingTop: 'calc(env(safe-area-inset-top) + 84px)', scrollPaddingBottom: '12px' });
 const page = css({
-  position: 'relative', display: 'flex', flexDirection: 'column', minHeight: '100%', overflow: 'clip',
+  position: 'relative', isolation: 'isolate', display: 'flex', flexDirection: 'column', minHeight: '100%', overflow: 'clip',
 });
 const content = css({ flex: 'none', paddingBottom: 'calc(env(safe-area-inset-bottom) + 32px)' });
 const column = css({ position: 'relative', width: '100%', maxWidth: '600px', marginInline: 'auto', paddingInline: '20px' });
@@ -32,6 +34,9 @@ const wideBack = css({ marginLeft: '-4px', '@media (min-width: 740px) and (max-w
 // Under the way back once large text leaves it less than 4.3 times its size, which the usual size never does.
 const besideBack = css({ flex: '1 1 4.3em', minWidth: 0, overflowWrap: 'normal', '@media (min-width: 740px)': { marginLeft: 'calc(3px - 0.04em)' } });
 const underTitle = css({ marginBottom: '32px' });
+// The bird on its branch stands clear of the hills.
+const underSky = css({ marginBottom: '62px' });
+const wideUnderSky = css({ lg: { marginBottom: '32px' } });
 const underBack = css({ marginBottom: '6px' });
 const wideColumn = css({ lg: { maxWidth: '1088px', paddingInline: '24px' } });
 // On a computer the title of a wide page goes under the logo, out of the bar; on a phone the bar shows it.
@@ -61,12 +66,13 @@ export function SkyPage({ title, titleRef, backTo, wide = false, inDialog = fals
   const arriving = arrives ? { 'data-arrives': '' } : {};
   const words = <div className={cx(column, wide && wideColumn, content, arrival)} {...arriving}>{children}</div>;
   return (
-    <div className={cx(shell, homeTimelineScope)} lang="fr">
-      <PageSky wideContent={wide} />
+    <div className={shell} lang="fr">
+      <PageSky />
       {inDialog ? null : <SkipLink />}
-      <Scroller ref={main as Ref<HTMLDivElement>} {...(inDialog ? {} : { id: 'main-content', tabIndex: -1 })} className={cx(scroller, homeTimeline)} onScroll={onScroll}>
+      <Scroller ref={main as Ref<HTMLDivElement>} {...(inDialog ? {} : { id: 'main-content', tabIndex: -1 })} className={cx(scroller, scrolls)} onScroll={onScroll}>
         <div className={page}>
-          <header className={cx(floatingBar, bar, title === undefined ? underBack : underTitle)} data-scrolled={scrolled}>
+          <header className={cx(floatingBar, bar, title === undefined ? underBack : ends === 'garden' ? underTitle : underSky, title !== undefined && wide && wideUnderSky)} data-scrolled={scrolled}>
+            <SkySheet />
             <div className={cx(column, wide && wideColumn, row, besideBody, arrival)} {...arriving}>
               <BackLink to={backTo} className={cx(roundButton, wide ? wideBack : back, floatingItem, focusable)}>
                 <ArrowLeft size={21} weight="bold" role="img" aria-label={t('common.back')} />
@@ -77,6 +83,7 @@ export function SkyPage({ title, titleRef, backTo, wide = false, inDialog = fals
           </header>
           {wide && title !== undefined ? <div className={cx(column, wideColumn, arrival)} {...arriving}><div className={wideTitle}><h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined} className={heading}>{title}</h1></div></div> : null}
           {title === undefined || ends === 'garden' ? words : <Ground>{words}</Ground>}
+          {ends === 'garden' ? <PageFoot /> : null}
         </div>
       </Scroller>
     </div>

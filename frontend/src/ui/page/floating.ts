@@ -3,7 +3,6 @@ import { css, cx } from 'styled-system/css';
 import { answers } from '@/ui/home/homeStyles';
 import { useKeptScroll } from '@/ui/lib/pageMoves';
 
-// No band behind the controls: it would cut the page in two. The page dissolves under them, and each gets its own ground.
 const ground = {
   bg: 'ws.surfaceFloating', boxShadow: 'wsFloating',
   // Said for the night too: without it, the ground a button has on the sky would win.
@@ -13,11 +12,6 @@ const ground = {
 /** What stays in view while a page scrolls; only its links take the pointer. */
 export const floatingBar = css({
   position: 'sticky', zIndex: 10, pointerEvents: 'none', '& a': { pointerEvents: 'auto' },
-  _before: {
-    content: '""', position: 'absolute', insetInline: 0, top: 0, bottom: '-18px', zIndex: -1, opacity: 0, transition: 'opacity 160ms', _motionReduce: { transition: 'none' },
-    backdropFilter: 'blur(12px)', maskImage: 'linear-gradient(#000 45%, transparent)',
-  },
-  '&[data-scrolled=true]::before': { opacity: 1 },
 });
 export const floatingItem = cx(answers, css({ '[data-scrolled=true] &': ground }));
 /** Words with no ground of their own leave instead of lying over the page. */
