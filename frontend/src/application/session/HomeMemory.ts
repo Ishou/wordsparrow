@@ -30,12 +30,14 @@ export interface KeptGames {
   readonly last?: KeptGameList;
 }
 
-/** A grid made by somebody else, opened from a link and begun here; who made it is not kept. */
+/** A grid opened from a link or from a printed sheet, and begun here; who made it is not kept. */
 export interface KeptReceived {
   readonly id: string;
   readonly width: number;
   readonly height: number;
   readonly total: number;
+  /** The number of its sheet (ADR-0136). */
+  readonly paper?: number;
 }
 
 /** What a grid is, never how far the player got: progress is always read from the device's own grids. */
@@ -87,16 +89,20 @@ export function rememberOpened(memory: HomeMemory, { id, width, height, cells, c
 
 const MOST_RECEIVED = 20;
 
+export const receivedOf = ({ id, width, height, cells, paper }: Puzzle): KeptReceived => ({ id, width, height, total: cells.filter(({ kind }) => kind === 'letter').length, ...(paper && { paper: paper.number }) });
+
 export function rememberReceived(memory: HomeMemory, grid: KeptReceived): void {
   const received = memory.load()?.received ?? [];
   if (received[0]?.id !== grid.id) memory.remember({ received: [grid, ...received.filter(({ id }) => id !== grid.id)].slice(0, MOST_RECEIVED) });
 }
 
 /** Its author, or the site, took it away. */
-export function forgetReceived(memory: HomeMemory, gone: string): void {
+function forget(memory: HomeMemory, isGone: (grid: KeptReceived) => boolean): void {
   const received = memory.load()?.received;
-  if (received?.some(({ id }) => id === gone)) memory.remember({ received: received.filter(({ id }) => id !== gone) });
+  if (received?.some(isGone)) memory.remember({ received: received.filter((grid) => !isGone(grid)) });
 }
+export const forgetReceived = (memory: HomeMemory, gone: string): void => forget(memory, ({ id }) => id === gone);
+export const forgetPaper = (memory: HomeMemory, gone: number): void => forget(memory, ({ paper }) => paper === gone);
 
 /** Undefined where nobody ever looked. */
 export const gamesExpected = (memory: HomeMemory | undefined): number | undefined => memory?.load()?.games?.count;

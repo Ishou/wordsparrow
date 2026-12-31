@@ -1,5 +1,7 @@
+import { useEffect } from 'react';
 import { createRoute, useNavigate, useRouter } from '@tanstack/react-router';
 import { readPaperNumber, solverFrom, type PaperGrid } from '@/application';
+import { forgetPaper, receivedOf, rememberReceived } from '@/application/session/HomeMemory';
 import { loadClueFont } from '@/ui/components/grid/loadClueFont';
 import { t } from '@/ui/i18n';
 import { NoticePage } from '@/ui/page/NoticePage';
@@ -38,7 +40,10 @@ function LoadError() {
 
 function PaperGridRoute() {
   const grid = Route.useLoaderData();
-  const { puzzleRepository, soloEntriesStore, gridPlaces, soundPlayer, soundStore, displayStore, skipFilledStore, vibration, surveyClient, analytics, progressSyncService, authClient } = Route.useRouteContext();
+  const { homeMemory, puzzleRepository, soloEntriesStore, gridPlaces, soundPlayer, soundStore, displayStore, skipFilledStore, vibration, surveyClient, analytics, progressSyncService, authClient } = Route.useRouteContext();
+  useEffect(() => {
+    if (grid && homeMemory) rememberReceived(homeMemory, receivedOf(grid.puzzle));
+  }, [grid, homeMemory]);
   if (!grid) return <UnknownNumber />;
   const { puzzle, solution, dailyId, solver } = grid;
   return <PlayScreen key={puzzle.id} paper={{ solution, dailyId }} puzzleSolver={solver} {...{ puzzle, puzzleRepository, soloEntriesStore, gridPlaces, soundPlayer, soundStore, displayStore, skipFilledStore, vibration, surveyClient, analytics, progressSyncService, authClient }} />;
@@ -51,6 +56,7 @@ export const Route = createRoute({
     loadClueFont();
     const number = readPaperNumber(params.number);
     const grid: PaperGrid | null = number === null ? null : await context.paperGrids!.open(number);
+    if (!grid && number !== null && context.homeMemory) forgetPaper(context.homeMemory, number);
     void context.progressSyncService?.sync().catch(() => {});
     // Made once: PlayScreen checks the grid again when its solver changes.
     return grid && { ...grid, solver: solverFrom(grid.solution) };

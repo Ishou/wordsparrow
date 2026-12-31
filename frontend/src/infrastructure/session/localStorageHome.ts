@@ -13,7 +13,7 @@ const isCount = (value: unknown): boolean => typeof value === 'number' && Number
 const isDaily = (value: unknown): value is DailySummary => isObject(value) && typeof value.id === 'string' && isDay(value.date) && isCount(value.totalLetterCells);
 const isCustom = (value: unknown): value is CustomPuzzleSummary =>
   isObject(value) && typeof value.id === 'string' && isCount(value.width) && isCount(value.height) && isCount(value.totalLetterCells) && typeof value.createdAt === 'string' && !Number.isNaN(Date.parse(value.createdAt));
-const isReceived = (value: unknown): value is KeptReceived => isObject(value) && typeof value.id === 'string' && isCount(value.width) && isCount(value.height) && isCount(value.total);
+const isReceived = (value: unknown): value is KeptReceived => isObject(value) && typeof value.id === 'string' && isCount(value.width) && isCount(value.height) && isCount(value.total) && (value.paper === undefined || isCount(value.paper));
 const isToday = (value: unknown): value is KeptToday => isObject(value) && isDay(value.iso) && typeof value.id === 'string' && isCount(value.total);
 const STATES: ReadonlyArray<unknown> = ['WAITING', 'IN_PROGRESS', 'COMPLETED'] satisfies ReadonlyArray<KeptGame['state']>;
 const isGame = (value: unknown): value is KeptGame =>

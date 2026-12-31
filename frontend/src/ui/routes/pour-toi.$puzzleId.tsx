@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createRoute } from '@tanstack/react-router';
 import { AuthoredPuzzleError } from '@/application';
-import { forgetReceived, rememberReceived } from '@/application/session/HomeMemory';
+import { forgetReceived, receivedOf, rememberReceived } from '@/application/session/HomeMemory';
 import type { Puzzle } from '@/domain';
 import { GridError } from '@/ui/authored/GridError';
 import { ReceivedScreen } from '@/ui/authored/ReceivedScreen';
@@ -23,7 +23,7 @@ function Received({ puzzle }: { readonly puzzle: Puzzle }) {
   useEffect(() => {
     // `jouer` is how an author opens their own grid, which they find among theirs.
     if (!playing || jouer || !homeMemory) return;
-    rememberReceived(homeMemory, { id: puzzle.id, width: puzzle.width, height: puzzle.height, total: puzzle.cells.filter(({ kind }) => kind === 'letter').length });
+    rememberReceived(homeMemory, receivedOf(puzzle));
   }, [playing, jouer, homeMemory, puzzle]);
   if (!playing) return <ReceivedScreen puzzle={puzzle} authoredPuzzles={authoredPuzzles} analytics={context.analytics} onPlay={() => setPlaying(true)} />;
   const { puzzleRepository, puzzleSolver, soloEntriesStore, gridPlaces, soundPlayer, soundStore, displayStore, skipFilledStore, vibration, analytics, progressSyncService, authClient } = context;

@@ -22,10 +22,12 @@ export type StartedGrid = { readonly at?: number } & (
   | { readonly kind: 'custom'; readonly puzzleId: string; /** Absent when no device told when. */ readonly playedAt?: number; readonly title: string; readonly pct: number }
 );
 
-/** Made by somebody else and opened from a link (ADR-0132). */
+/** Opened from a link (ADR-0132) or from a printed sheet (ADR-0136). */
 export interface ReceivedGrid {
   readonly kind: 'received';
   readonly puzzleId: string;
+  /** The number of its sheet. */
+  readonly paper?: number;
   readonly title: string;
   readonly pct: number;
   readonly at: number;
@@ -132,17 +134,17 @@ export function deriveStarted(
   return found.sort((a, b) => b.at - a.at);
 }
 
-/** Grids received by link, begun here and unfinished. */
+/** Grids received by link or from a sheet, begun here and unfinished. */
 export function deriveReceived(
   grids: ReadonlyArray<KeptReceived>,
   progressOf: (puzzleId: string) => GridProgress,
   lastPlayedOf: (puzzleId: string) => number | null,
 ): ReadonlyArray<ReceivedGrid> {
-  return grids.flatMap(({ id, width, height, total }) => {
+  return grids.flatMap(({ id, width, height, total, paper }) => {
     const { locked, filled } = progressOf(id);
     if (filled === 0 || locked >= total) return [];
     const playedAt = lastPlayedOf(id);
-    return [{ kind: 'received' as const, puzzleId: id, title: `${width} × ${height}`, pct: percent(filled, total), at: playedAt ?? 0, ...(playedAt !== null && { playedAt }) }];
+    return [{ kind: 'received' as const, puzzleId: id, ...(paper !== undefined && { paper }), title: `${width} × ${height}`, pct: percent(filled, total), at: playedAt ?? 0, ...(playedAt !== null && { playedAt }) }];
   });
 }
 
