@@ -53,8 +53,8 @@ data:
     enable_fingerprinting_across_websites = 0
 
     [Deletelogs]
-    ; Visitor-level data retention: 13 months (CNIL audience-measurement
+    ; Visitor-level data retention: 365 days, 13 months with the dumps (CNIL audience-measurement
     ; guidance). Aggregate reports are kept indefinitely.
     delete_logs_enable = 1
-    delete_logs_schedule_lowest_interval = 7
-    delete_logs_older_than = 395
+    delete_logs_schedule_lowest_interval = 1
+    delete_logs_older_than = 365

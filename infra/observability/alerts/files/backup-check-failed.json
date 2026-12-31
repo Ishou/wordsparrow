@@ -60,8 +60,8 @@
     "component": "backups"
   },
   "annotations": {
-    "summary": "A Postgres backup check failed",
-    "description": "A backup check failed in the last hour. Search the logs for \"backup-check failed\": the line names the cluster and the reason."
+    "summary": "A backup check failed",
+    "description": "A backup check failed in the last hour. Search the logs for \"backup-check failed\": the line names what failed and the reason."
   },
   "notificationSettings": {
     "renotify": {

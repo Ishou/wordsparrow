@@ -26,9 +26,9 @@ spec:
         - {name: MAX_AGE_HOURS, value: {{ .Values.freshness.maxAgeHours | quote }}}
         - name: CLUSTERS
           value: {{ range $i, $db := .Values.restore.databases }}{{ if $i }} {{ end }}{{ $db.cluster }}{{ end }}
-        - {name: MAX_RESTORE_AGE_DAYS, value: {{ .Values.freshness.maxRestoreAgeDays | quote }}}
-        - name: RESTORE_CHECKS
-          value: {{ range $i, $db := .Values.restore.databases }}{{ if $i }} {{ end }}restore-check-{{ $db.name }}{{ end }}
+        # Each entry is `cronjob:days`.
+        - name: JOBS
+          value: "{{ range .Values.restore.databases }}restore-check-{{ .name }}:{{ $.Values.freshness.maxRestoreAgeDays }} {{ end }}{{ range .Values.freshness.otherJobs }}{{ .cronjob }}:{{ .maxAgeDays }} {{ end }}"
       command: ["/bin/sh", "-c"]
       args:
         - |

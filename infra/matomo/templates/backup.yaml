@@ -1,0 +1,71 @@
+{{- with .Values.backup }}
+{{- if .enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "matomo.fullname" $ }}-backup
+  # Next to the bucket key, which therefore stays out of Matomo's namespace (ADR-0125, 2026-12-31 amendment).
+  namespace: {{ .namespace }}
+  labels: {{- include "matomo.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: backup
+spec:
+  schedule: {{ .schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: {{ .timeoutSeconds }}
+      template:
+        metadata:
+          labels:
+            {{- include "matomo.selectorLabels" $ | nindent 12 }}
+            app.kubernetes.io/component: backup
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext: {runAsNonRoot: true, runAsUser: 999, runAsGroup: 999, seccompProfile: {type: RuntimeDefault}}
+          initContainers:
+            - name: dump
+              image: {{ include "matomo.mariadb.image" $ | quote }}
+              securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+              resources: {{- toYaml .resources | nindent 16 }}
+              env:
+                - {name: DB_HOST, value: "{{ include "matomo.mariadb.fullname" $ }}.{{ $.Release.Namespace }}.svc"}
+              envFrom:
+                - secretRef: {name: {{ include "matomo.fullname" $ }}-backup-db}
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  {{- $.Files.Get "files/dump.sh" | nindent 18 }}
+              volumeMounts:
+                - {name: work, mountPath: /work}
+                - {name: tmp, mountPath: /tmp}
+          containers:
+            - name: upload
+              image: {{ .uploadImage | quote }}
+              securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+              resources: {{- toYaml .resources | nindent 16 }}
+              env:
+                - {name: HOME, value: /tmp}
+                - {name: BUCKET, value: {{ .bucket | quote }}}
+                - {name: RETENTION_DAYS, value: {{ .retentionDays | quote }}}
+                - {name: AWS_ENDPOINT_URL, value: {{ .endpoint | quote }}}
+                - {name: AWS_DEFAULT_REGION, value: {{ .region | quote }}}
+                - name: AWS_ACCESS_KEY_ID
+                  valueFrom: {secretKeyRef: {name: {{ .credentialsSecret }}, key: ACCESS_KEY_ID}}
+                - name: AWS_SECRET_ACCESS_KEY
+                  valueFrom: {secretKeyRef: {name: {{ .credentialsSecret }}, key: ACCESS_SECRET_KEY}}
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  {{- $.Files.Get "files/upload.sh" | nindent 18 }}
+              volumeMounts:
+                - {name: work, mountPath: /work}
+                - {name: tmp, mountPath: /tmp}
+          volumes:
+            - {name: work, emptyDir: {sizeLimit: {{ .workSize }}}}
+            - {name: tmp, emptyDir: {}}
+{{- end }}
+{{- end }}

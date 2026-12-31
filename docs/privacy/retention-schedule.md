@@ -32,10 +32,11 @@
 | Report on a clue (`player_reports`): clue, word, reason, grid, free-text note, account if any | Postgres (CNPG, survey) | The note until the report is handled; the rest **1 year** after it is handled. While it waits to be handled, no limit | survey-api erases the note with the decision; the hourly survey CronJob does the same for any left and deletes the report after a year; the account is taken off when it is deleted (ADR-0103, 2026-12-30 amendment) |
 | Rating of a clue or of a pair of clues (`ratings`, `pair_ratings`): marks, account, time taken, date | Postgres (CNPG, survey) | Linked to the account while it exists; then kept without account or time taken, and with the month only | survey-api, when the account is deleted (ADR-0056) |
 | Words and clues of a grid being written (`wordsparrow.authored.draft`) | Browser `localStorage` | Until the grid is made, the account is deleted or the player clears them; not at sign-out, and another player of the same browser never sees them | User-controlled (ADR-0132) |
-| Matomo visit + event data | MariaDB (k3s, dedicated to Matomo) | **13 months** | Matomo admin UI: old visits deleted after 395 days, on every site |
+| Matomo visit + event data | MariaDB (k3s, dedicated to Matomo) | **365 days**, 13 months in all with the dumps below | Matomo admin UI: visits older than 365 days deleted every day, on every site |
 | Home as last shown: lists of grids, grids begun from a link without their author, when each was last played (`wordsparrow.home`, `wordsparrow.lastPlayed.*`) | Browser `localStorage` | Until sign-out, erasure or the player clears browser storage | User-controlled (ADR-0129 §18) |
 | Unfinished games as last shown: whose they are (account id, or session id for a guest), since when that player is known here, how many there are, and for the twelve latest the id, state, whether it has no host, whether the player has still to finish it, number of players, their seats and which one is the player's, progress, last activity; never a name, a title nor a join code (in `wordsparrow.home`) | Browser `localStorage` | Until sign-out, erasure or the player clears browser storage. An account's also go, their number aside, on a visit where nobody, or another account, is signed in; a guest's stay until somebody signs in. An account's are not shown past **7 days**, the length of a session, before the server has answered | User-controlled (ADR-0129 §18) |
-| Places a link was shared (second Matomo site) | MariaDB | **13 months**; nothing in the browser | Same admin setting as above (ADR-0131 §5) |
+| Places a link was shared (second Matomo site) | MariaDB | **365 days**, 13 months in all with the dumps below; nothing in the browser | Same admin setting as above (ADR-0131 §5) |
+| Nightly dump of the Matomo database, visits included | Object storage (Hetzner), with the Postgres backups | **30 days**, so a visit leaves the last dump within 13 months | The `matomo-backup` job deletes older dumps, every version of them, after each new one (ADR-0125, 2026-12-31 amendment) |
 | Matomo aggregated reports | MariaDB | Indefinite (already aggregated, non-identifying) | n/a |
 | Application logs and traces, browser traces and errors included; they may hold an account id, an IP address, a user agent | SigNoz (k3s) | **7 days** | SigNoz settings: General → Data retention |
 | Cloudflare access logs | Cloudflare-side | Per Cloudflare's own retention policy | Outside WordSparrow control |
@@ -123,6 +124,9 @@ were live on day N and may persist in cold storage longer than the
 actively scrubbed; they are kept 30 days, plus the one that opens that window,
 as governed by the backup policy in ADR-0010 and the encryption-at-rest
 posture of the Storage Box.
+
+Matomo dumps are kept 30 days too. A visit deleted by Matomo comes back if an
+older dump is restored, until Matomo's next cleanup.
 
 ## Review
 
