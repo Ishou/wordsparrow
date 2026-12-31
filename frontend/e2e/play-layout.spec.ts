@@ -85,7 +85,7 @@ test.describe('on a phone', () => {
 
   test('the grid keeps more than half of the screen, message or not', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 664 });
-    await answerWith(page, [...signedIn(), { method: 'post', path: '/v1/puzzles/:id/verify', status: 401 }]);
+    await answerWith(page, [...signedIn(), { method: 'post', path: '/v1/puzzles/:id/verify', status: 500 }]);
     await openGrid(page);
     const room = async () => {
       const header = await boxOf(page.locator('header'));

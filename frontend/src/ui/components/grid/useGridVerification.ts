@@ -36,6 +36,8 @@ export function useGridVerification(
   suppressWordCueRef?: { current: boolean },
   // How many of the letters were right and wrong; none of either when there was nothing to check.
   onVerdict?: (verdict: { readonly right: number; readonly wrong: number }) => void,
+  // The session has ended: whoever listens says it, in place of the message.
+  onSignedOut?: () => void,
 ): GridVerificationState {
   const [pending, setPending] = useState(false);
   // Seed from the server-authoritative cooldown on the puzzle so a reload shows the countdown synced from the first paint (ADR-0099), not "available until the first click".
@@ -54,12 +56,14 @@ export function useGridVerification(
   lockedRef.current = lockedPositions;
   const onCorrectRef = useRef(onCorrect);
   const onVerdictRef = useRef(onVerdict);
+  const onSignedOutRef = useRef(onSignedOut);
   const soundPlayerRef = useRef(soundPlayer);
   useEffect(() => {
     onCorrectRef.current = onCorrect;
     onVerdictRef.current = onVerdict;
+    onSignedOutRef.current = onSignedOut;
     soundPlayerRef.current = soundPlayer;
-  }, [onCorrect, onVerdict, soundPlayer]);
+  }, [onCorrect, onVerdict, onSignedOut, soundPlayer]);
 
   const requestSeqRef = useRef(0);
 
@@ -137,7 +141,8 @@ export function useGridVerification(
             setServerSeconds(err.secondsUntilNextVerify ?? 0);
             setErrorMessage(t('grid.verify.error.cooldown'));
           } else if (err.kind === 'auth-required') {
-            setErrorMessage(t('grid.verify.error.authRequired'));
+            if (onSignedOutRef.current) onSignedOutRef.current();
+            else setErrorMessage(t('grid.verify.error.authRequired'));
           } else {
             setErrorMessage(t('grid.verify.error.generic'));
           }
