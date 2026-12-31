@@ -95,8 +95,7 @@ internal class WordAcceptor(
         for (lemma in lemmasOf(word)) {
             usedLemmas[lemma] = (usedLemmas[lemma] ?: 0) + 1
         }
-        val theme = chosenClue.theme
-        if (theme != null) {
+        for (theme in themesOf(word, chosenClue)) {
             themeUsed[theme] = (themeUsed[theme] ?: 0) + 1
         }
     }
@@ -114,8 +113,7 @@ internal class WordAcceptor(
             val prev = usedLemmas.getValue(lemma)
             if (prev <= 1) usedLemmas.remove(lemma) else usedLemmas[lemma] = prev - 1
         }
-        val theme = chosenClue.theme
-        if (theme != null) {
+        for (theme in themesOf(word, chosenClue)) {
             val prev = themeUsed.getValue(theme)
             if (prev <= 1) themeUsed.remove(theme) else themeUsed[theme] = prev - 1
         }
@@ -130,13 +128,20 @@ internal class WordAcceptor(
         word: Word,
         clue: WordClue,
     ): Boolean =
-        themeAllowed(clue.theme) &&
+        themesOf(word, clue).all(::themeAllowed) &&
             !cooldownPolicy.isOnCooldown(ClueId(word.text, clue.text)) &&
             clue.readingKey !in usedClues &&
             (clue.genre == null || clue.genre !in usedGenres)
 
-    private fun themeAllowed(theme: String?): Boolean {
-        if (theme == null) return true
+    // A rare word stays rare under a playful clue (ADR-0127).
+    private fun themesOf(
+        word: Word,
+        clue: WordClue,
+    ): Set<String> = setOfNotNull(clue.theme, Themes.RARE.takeIf { word.isRare() })
+
+    private fun Word.isRare(): Boolean = clues.any { it.theme == Themes.RARE } && clues.none { it.theme == null }
+
+    private fun themeAllowed(theme: String): Boolean {
         val cap = themeLimits[theme] ?: return true
         return (themeUsed[theme] ?: 0) < cap
     }
