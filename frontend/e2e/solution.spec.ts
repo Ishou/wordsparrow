@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 import { answerWith, GUEST } from './lib/api';
-import { atNight, looks } from './lib/display';
+import { atNight, choose, looks } from './lib/display';
 import { ANSWERS, PHONE, settled } from './lib/play';
 
 test.use(PHONE);
@@ -39,15 +39,43 @@ test('a guest looks at the solution of a past grid, moves around it, and finds t
   await expect(given).toHaveCount(0);
 });
 
-test('the number of the day stays readable beside the bulb on a small phone', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 640 });
-  await answerWith(page, GUEST);
-  await page.goto('/play?date=2026-06-24');
-  await page.getByRole('button', { name: 'Révéler', exact: true }).waitFor();
-  const day = page.getByRole('heading', { level: 1, name: 'Mercredi 24' });
-  await expect(day.getByText('Mer. 24')).toBeVisible();
-  expect(await day.evaluate((h1) => h1.scrollWidth <= h1.clientWidth)).toBe(true);
-});
+for (const [width, date, name, drawn] of [
+  [320, '2026-06-24', 'Mercredi 24 juin', '24 juin'],
+  [360, '2026-07-01', 'Mercredi 1er juillet', '1er juil.'],
+  [360, '2026-02-24', 'Mardi 24 février', '24 févr.'],
+  [430, '2026-06-24', 'Mercredi 24 juin', 'Mer. 24 juin'],
+  [600, '2026-06-24', 'Mercredi 24 juin', 'Mercredi 24 juin'],
+] as const) {
+  for (const large of [false, true]) {
+    test(`${name} is whole beside the bulb, ${width} px wide${large ? ', in large text' : ''}`, async ({ page }) => {
+      if (large) await choose(page, 'largeText');
+      await page.setViewportSize({ width, height: 700 });
+      await answerWith(page, GUEST);
+      await page.goto(`/play?date=${date}`);
+      await page.getByRole('button', { name: 'Révéler', exact: true }).waitFor();
+      const day = page.getByRole('heading', { level: 1, name, exact: true });
+      await expect(day.getByText(drawn, { exact: true })).toBeVisible();
+      expect(await day.evaluate((h1) => h1.scrollWidth <= h1.clientWidth)).toBe(true);
+    });
+  }
+}
+
+for (const [width, height] of [[320, 568], [390, 844], [844, 390], [640, 400], [1280, 800]] as const) {
+  test(`the way to today’s grid holds beside the solution, ${width} by ${height}`, async ({ page }) => {
+    await choose(page, 'largeText');
+    await page.setViewportSize({ width, height });
+    await answerWith(page, GUEST);
+    await page.goto('/play?date=2026-05-04');
+    await settled(page);
+    await page.getByRole('button', { name: 'Révéler', exact: true }).click();
+    await page.getByRole('button', { name: 'Toute la grille' }).click();
+    await page.getByRole('button', { name: 'Voir la solution' }).click();
+    const [today, back] = [page.getByRole('link', { name: 'Jouer la grille du jour' }), page.getByRole('button', { name: 'Revenir à ma grille' })];
+    for (const way of [today, back]) await expect(way).toBeInViewport({ ratio: 1 });
+    await today.click();
+    await expect(page).toHaveURL(/\/play$/);
+  });
+}
 
 test('a guest takes two letters of a past grid, one press for the second, and finds them marked after a reload', async ({ page }) => {
   await answerWith(page, GUEST);

@@ -3,6 +3,7 @@ import type { CustomPuzzleSummary, DailySummary } from '@/application';
 import { deriveDayInfos } from '@/ui/v2/dailyCalendarModel';
 import {
   dayTitle,
+  gridTitle,
   deriveAction,
   deriveCatchUp,
   deriveReceived,
@@ -29,6 +30,12 @@ describe('dayTitle', () => {
   it('names the weekday and the day', () => {
     expect(dayTitle('2026-09-26')).toBe('Samedi 26');
     expect(dayTitle('2026-11-01')).toBe('Dimanche 1er');
+  });
+
+  it('gives a past grid its month, and none to the grid of the day', () => {
+    expect(gridTitle('2026-11-05', '2026-11-06')).toBe('Jeudi 5 novembre');
+    expect(gridTitle('2026-11-01', '2026-12-31')).toBe('Dimanche 1er novembre');
+    expect(gridTitle('2026-11-05', '2026-11-05')).toBe('Jeudi 5');
   });
 });
 

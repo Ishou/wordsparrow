@@ -60,6 +60,7 @@ export interface CustomGridProgress extends GridProgress {
 
 const LETTERS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'] as const;
 const WEEKDAY = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', timeZone: 'UTC' });
+const MONTH = new Intl.DateTimeFormat('fr-FR', { month: 'long', timeZone: 'UTC' });
 const DAY_MS = 86_400_000;
 
 const utcMidnight = (iso: string): Date => new Date(`${iso}T00:00:00Z`);
@@ -72,6 +73,9 @@ export function dayTitle(iso: string): string {
   const num = date.getUTCDate();
   return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${num === 1 ? '1er' : num}`;
 }
+
+/** The name of an open grid: a past one has its month, for its weekday and number alone would not tell which it is. */
+export const gridTitle = (iso: string, todayIso: string): string => (iso < todayIso ? `${dayTitle(iso)} ${MONTH.format(utcMidnight(iso))}` : dayTitle(iso));
 
 export function dayOf(iso: string, info: DayInfo | undefined, today: boolean): WeekDay {
   const date = utcMidnight(iso);

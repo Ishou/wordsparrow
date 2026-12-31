@@ -33,6 +33,7 @@ import { SignInSheet } from '@/ui/v2/SignInSheet';
 import { WinScreen } from './WinScreen';
 import { cellsToReveal } from './cellsToReveal';
 import { RevealButton } from './RevealButton';
+import { NextGrid } from './NextGrid';
 import { SolutionKey } from './SolutionKey';
 import { SolutionSheet } from './SolutionSheet';
 import { useSolution, type SolutionOptions } from './useSolution';
@@ -53,7 +54,7 @@ import { PlayLayout } from './PlayLayout';
 import { PlayClockLabel, usePlayClock, useTicking } from './PlayClock';
 import { useGoBack } from '@/ui/lib/useBackNavigation';
 import { useIsDesktop } from '@/ui/lib/useIsDesktop';
-import { dayTitle, percent } from '@/ui/home/homeModel';
+import { gridTitle, percent } from '@/ui/home/homeModel';
 
 // On a computer the arrows and shadows of the last cells need a little room past the page's margin.
 const viewportFill = css({ flex: '1', minHeight: 0, minWidth: 0, '@media (pointer: fine) and (max-width: 1023.98px)': { minHeight: '188px', _largeText: { minHeight: '212px' } }, '@media (min-width: 1024px) and (pointer: fine)': { marginInline: '-8px' }, _lying: { gridColumn: 1, gridRow: '1 / 3' }, _largeText: { _lyingTablet: { gridColumn: 1, gridRow: 1 } }, _thumbKeys: { _lyingTablet: { gridColumn: 2, gridRow: '1 / 3' } } });
@@ -98,7 +99,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, gridP
   const goBack = useGoBack();
   // Read once: midnight must not rename an open grid.
   const [day] = useState(() => date ?? isoUtcDate(new Date()));
-  const [title] = useState(() => (puzzle.authored ? t('authored.play.title', { author: puzzle.authored.authorName }) : puzzle.custom ? `${puzzle.width} × ${puzzle.height}` : dayTitle(day)));
+  const [title] = useState(() => (puzzle.authored ? t('authored.play.title', { author: puzzle.authored.authorName }) : puzzle.custom ? `${puzzle.width} × ${puzzle.height}` : gridTitle(day, isoUtcDate(new Date()))));
   const boardRef = useRef<PuzzleBoardHandle>(null);
   const touchPrimary = useTouchPrimary();
   // Pre-emptive blur on hide so reopening the PWA doesn't re-pop the OS keyboard (inputMode="none" is ignored on resume).
@@ -516,7 +517,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, gridP
             <Trophy aria-hidden="true" weight="fill" />
             {t('play.results.cta')}
           </Button>
-        ) : shown ? <SolutionKey onBack={solution.back} /> : null
+        ) : shown ? <SolutionKey onBack={solution.back} next={isDaily ? <NextGrid puzzleId={puzzle.id} puzzleRepository={puzzleRepository} soloEntriesStore={soloEntriesStore} /> : null} /> : null
       }
       board={
         <div className={cx(viewportFill, boards)}>

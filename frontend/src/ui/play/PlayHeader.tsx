@@ -16,10 +16,24 @@ const bar = css({ position: 'relative', zIndex: 3, flex: 'none', display: 'flex'
 const brand = css({ display: 'inline-flex', alignItems: 'center', minHeight: '44px', marginLeft: '-8px', marginRight: 'auto', paddingInline: '8px 13px', borderRadius: '22px', textDecoration: 'none' });
 const game = css({ containerType: 'inline-size', position: 'relative', flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '3px' });
 const heading = css({ margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'wsDisplay', fontSize: '18px', fontWeight: 'semibold', lineHeight: '22px' });
-// « Mer. 24 » rather than « Merc… » where the buttons leave no room for the day.
+// « Mer. 24 » rather than « Merc… » where the buttons leave no room for the day; with a month, the weekday goes last of all.
 const DAY = /^(\p{L}{3})\p{L}+ (\d+(?:er)?)$/u;
+const DATE = /^(\p{L}{3})\p{L}+ (\d+(?:er)?) (\p{L}+)$/u;
 const whole = css({ '@container (max-width: 107.98px)': { srOnly: true } });
 const brief = css({ display: 'none', '@container (max-width: 107.98px)': { display: 'inline' } });
+const wholeDate = css({ '@container (max-width: 197.98px)': { srOnly: true } });
+const shortDate = css({ display: 'none', '@container (min-width: 114px) and (max-width: 197.98px)': { display: 'inline' } });
+const briefDate = css({ display: 'none', fontSize: '16px', '@container (max-width: 113.98px)': { display: 'inline' } });
+const shortMonth = (month: string): string => month.replace(/^(janv|févr|avr|juil|sept|oct|nov|déc)\p{L}+$/u, '$1.');
+
+function DayName({ title }: { readonly title: string }) {
+  const day = DAY.exec(title);
+  if (day) return <><span className={whole}>{title}</span><span className={brief} aria-hidden="true">{`${day[1]}. ${day[2]}`}</span></>;
+  const date = DATE.exec(title);
+  if (!date) return title;
+  const short = `${date[2]} ${shortMonth(date[3]!)}`;
+  return <><span className={wholeDate}>{title}</span><span className={shortDate} aria-hidden="true">{`${date[1]}. ${short}`}</span><span className={briefDate} aria-hidden="true">{short}</span></>;
+}
 const advance = css({ display: 'flex', alignItems: 'center', gap: '8px', minHeight: '16px', fontSize: '14px', lineHeight: '16px' });
 const track = css({ width: '52px', minWidth: 0, height: '6px', borderRadius: '3px', overflow: 'hidden', bg: 'rgba(255,255,255,0.7)', _dark: { bg: 'rgba(255,255,255,0.2)' }, _strongContrast: { outline: '2px solid token(colors.ws.cellEdge)' }, '@media (forced-colors: active)': { outline: '1px solid CanvasText' } });
 const crowd = css({ position: 'relative', flex: 1, minWidth: 0 });
@@ -48,11 +62,10 @@ export function PlayBar({ onBack, children }: { readonly onBack: () => void; rea
 
 /** What is being played, with room under it for how far it is, unless that is said elsewhere. */
 export function PlayTitle({ title, alone, messages, children }: { readonly title: string; readonly alone?: boolean; readonly messages?: ReactNode; readonly children?: ReactNode }) {
-  const day = DAY.exec(title);
   return (
     <div className={game} data-live>
       <div className={instead}>{messages}</div>
-      <h1 className={heading}>{day ? <><span className={whole}>{title}</span><span className={brief} aria-hidden="true">{`${day[1]}. ${day[2]}`}</span></> : title}</h1>
+      <h1 className={heading}><DayName title={title} /></h1>
       {alone ? null : <div className={advance}>{children}</div>}
     </div>
   );
