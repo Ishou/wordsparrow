@@ -36,9 +36,7 @@ import kotlin.time.Duration.Companion.seconds
  * `unregister` and a concurrent `register` — without it, a registering
  * coroutine could observe an empty set that is then removed from the outer
  * map, leaving the new registration orphaned. The same lock also serialises
- * mutations to [sessionToSessionId] / [sessionIdToSessions] so the
- * "is this player still connected?" predicate ([isSessionConnected]) can be
- * answered atomically against an outgoing `unregister`.
+ * mutations to [sessionToSessionId] / [sessionIdToSessions].
  */
 class SessionManager(
     private val log: Logger = LoggerFactory.getLogger(SessionManager::class.java),
@@ -246,35 +244,6 @@ class SessionManager(
             byId.computeIfAbsent(sessionId) { Collections.newSetFromMap(ConcurrentHashMap()) }.add(session)
         }
     }
-
-    /**
-     * True when at least one currently-registered socket in [lobbyId] is
-     * bound to [sessionId]. Drives the route's reconnect-grace decision:
-     * if a tab closes but another tab of the same browser is still
-     * attached, no `playerLeft` broadcast (and no slot release) is owed.
-     */
-    fun isSessionConnected(
-        lobbyId: LobbyId,
-        sessionId: String,
-    ): Boolean =
-        synchronized(lockFor(lobbyId)) {
-            sessionIdToSessions[lobbyId]?.get(sessionId)?.isNotEmpty() == true
-        }
-
-    /** True when a live socket in [lobbyId] still maps to the account (ADR-0066 (e)): any lobby socket bound to [userId] when authed, else the per-[sessionId] check. */
-    fun isPlayerConnected(
-        lobbyId: LobbyId,
-        sessionId: String,
-        userId: UserId?,
-    ): Boolean =
-        synchronized(lockFor(lobbyId)) {
-            if (userId != null) {
-                val lobbySockets = connections[lobbyId] ?: return@synchronized false
-                userIdToSessions[userId]?.any { it in lobbySockets } == true
-            } else {
-                sessionIdToSessions[lobbyId]?.get(sessionId)?.isNotEmpty() == true
-            }
-        }
 
     /** Sends [frame] to every session currently registered for [lobbyId]. */
     suspend fun broadcast(

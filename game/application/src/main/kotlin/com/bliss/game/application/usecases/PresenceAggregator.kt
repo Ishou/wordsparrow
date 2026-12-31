@@ -25,7 +25,7 @@ import java.util.concurrent.ConcurrentHashMap
  *
  *  - rising/falling [LobbyEvent.Typing] edges around bursts of keystrokes,
  *  - rising/falling [LobbyEvent.Idle] edges around the [idleThreshold] inactivity window,
- *  - [LobbyEvent.ConnectionLost] on disconnect (slot held during the grace window),
+ *  - [LobbyEvent.ConnectionLost] on disconnect (the seat stays),
  *  - [LobbyEvent.CursorBumped] when a validated answer relocated a peer's cursor.
  *
  * Edge events are pushed through [PresenceBroadcaster] rather than returned from a use case
@@ -49,10 +49,7 @@ class PresenceAggregator(
     val idleThreshold: Duration = Duration.ofSeconds(30),
     /**
      * Grace window after [recordDisconnect] before the session is forgotten by [tickOnce].
-     * The aggregator itself does NOT emit `playerLeft`; converting a still-disconnected session
-     * into [LobbyEvent.PlayerLeft] is the responsibility of the use case that owns lobby
-     * membership (it can read [trackedSessionCount] for telemetry, but the source of truth for
-     * "the slot is gone" is [LobbyRepository], not this aggregator).
+     * The aggregator itself does NOT emit `playerLeft`: a lost connection takes no seat away.
      */
     val disconnectGrace: Duration = Duration.ofSeconds(30),
     private val log: Logger = LoggerFactory.getLogger(PresenceAggregator::class.java),
