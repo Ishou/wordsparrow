@@ -30,7 +30,8 @@ describe('PlayScreen, help on a custom grid (ADR-0128)', () => {
     focusCell(1);
     await choose('Une lettre');
     await waitFor(() => expect(letters()[1]).toEqual(['Ligne 1, colonne 3, lettre révélée', 'R']));
-    press('Révéler une lettre');
+    // Within reach only once the choice has closed.
+    fireEvent.click(await screen.findByRole('button', { name: 'Révéler une lettre' }));
 
     expect(await screen.findByRole('heading', { name: 'Ta grille est en bourgeon' })).toBeInTheDocument();
     expect(fetchOwn.mock.calls).toEqual([['grid-1']]);
