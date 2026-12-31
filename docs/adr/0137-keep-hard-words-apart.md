@@ -110,4 +110,23 @@ the other words: a grid from the 35 has 3.8 such letters on average, one from th
 
 Layouts are drawn at random, so on 27% of the days the shape is one of the previous 20 days,
 sometimes the day before. Drawing dailies only from the 35, minus the shapes of the last 20 days, still fills
-every day. It needs the job to remember shapes, so it is left for a separate change.
+every day. The next amendment does it.
+
+## Amendment (2026-12-31): a daily does not repeat a recent shape
+
+A daily draws, in this order, from:
+
+1. the layouts with at most five trapped letters (between two clue cells) whose shape no
+   daily within 20 days before or after shows;
+2. any layout with such an unseen shape;
+3. every layout.
+
+The shapes are read from the clue cells of the stored grids already loaded for the clue cooldown, so nothing new
+is stored. On demand still draws from every layout.
+
+The real job on 200 days in a row, stored in memory: all filled, the word rules never lifted, no
+shape back before 21 days, 3.9 trapped letters per grid instead of 6.1. Median fill 0.7 s, p95 3.0 s, slowest
+7.7 s. Remade 40 days in the middle, with neighbors on both sides: no shape back within 20 days either, the rules
+lifted on 2 days, because fewer layouts are left to try.
+
+The library must keep more than 20 layouts with few trapped letters; a test asks for 30.

@@ -5,7 +5,9 @@ import assertk.assertions.isBetween
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isGreaterThanOrEqualTo
+import assertk.assertions.isLessThan
 import com.bliss.grid.domain.generation.GridLayout
+import com.bliss.grid.domain.generation.forDaily
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
@@ -50,6 +52,14 @@ class ResourceLayoutLibraryTest {
                     }
             }
         assertThat(sealed).isEmpty()
+    }
+
+    @Test
+    fun `has enough daily shapes to go three weeks without one coming back`() {
+        val layouts = library.layouts(15, 12)
+        val daily = layouts.forDaily(recent = emptySet())
+        assertThat(daily.size).isLessThan(layouts.size)
+        assertThat(daily.size).isGreaterThanOrEqualTo(30)
     }
 
     @Test

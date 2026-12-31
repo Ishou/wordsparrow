@@ -13,6 +13,7 @@ import assertk.assertions.isLessThan
 import assertk.assertions.isTrue
 import com.bliss.grid.domain.generation.ClueCooldownPolicy
 import com.bliss.grid.domain.generation.ClueId
+import com.bliss.grid.domain.generation.GridLayout
 import com.bliss.grid.domain.generation.LongWordCoverage
 import com.bliss.grid.domain.model.ClueCell
 import com.bliss.grid.domain.model.Column
@@ -350,6 +351,22 @@ class EnsureUpcomingDailiesUseCaseTest {
         assertFailure { generateWith(repoFailingAt(today.minusDays(20))) }
     }
 
+    @Test
+    fun `the shapes of the grids within twenty days, before or after, are left out`() {
+        fun stored(clueCells: Int) = newStoredPuzzle().copy(grid = gridWithClueCellCount(clueCells))
+        val repo = TrackingPuzzleRepository()
+        repo.seedDaily(today.minusDays(21), stored(clueCells = 1))
+        repo.seedDaily(today.minusDays(20), stored(clueCells = 2))
+        repo.seedDaily(today.plusDays(20), stored(clueCells = 3))
+        repo.seedDaily(today, stored(clueCells = 4))
+        val port = RecordingPort(grids = { successfulGrid() })
+
+        newUseCase(repo, port, windowDays = 1).execute(today, force = true)
+
+        assertThat(port.calls.single().recentLayouts)
+            .isEqualTo(setOf(2, 3).map { GridLayout.of(gridWithClueCellCount(it)) }.toSet())
+    }
+
     private fun pairsOf(grid: Grid): List<ClueId> = grid.placements.map { ClueId(it.word.text, it.chosenClue.text) }
 
     private fun storedFromPairs(vararg pairs: ClueId): StoredPuzzle =
@@ -378,7 +395,7 @@ class EnsureUpcomingDailiesUseCaseTest {
                     chosenClue = word.clues.first(),
                 )
             }
-        return Grid.fromPlacements(width = 12, height = candidates.size.coerceAtLeast(1), placements = placements)
+        return Grid.fromPlacements(width = 12, height = candidates.size.coerceAtLeast(2), placements = placements)
     }
 
     private fun newUseCase(
@@ -497,6 +514,7 @@ class EnsureUpcomingDailiesUseCaseTest {
         val cooldownPolicy: ClueCooldownPolicy,
         val attempts: Int,
         val perAttemptTimeoutMs: Long,
+        val recentLayouts: Set<GridLayout>,
     )
 
     private class RecordingPort(
@@ -509,8 +527,9 @@ class EnsureUpcomingDailiesUseCaseTest {
             cooldownPolicy: ClueCooldownPolicy,
             attempts: Int,
             perAttemptTimeoutMs: Long,
+            recentLayouts: Set<GridLayout>,
         ): Grid? {
-            val call = PortCall(randomSeed, cooldownPolicy, attempts, perAttemptTimeoutMs)
+            val call = PortCall(randomSeed, cooldownPolicy, attempts, perAttemptTimeoutMs, recentLayouts)
             calls += call
             return grids(call)
         }
