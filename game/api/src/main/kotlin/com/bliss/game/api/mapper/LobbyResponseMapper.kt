@@ -36,6 +36,7 @@ import com.bliss.game.domain.LetterCell
 import com.bliss.game.domain.Lobby
 import com.bliss.game.domain.LobbyLifecycleState
 import com.bliss.game.domain.Player
+import com.bliss.game.domain.PlayerId
 import com.bliss.game.domain.Position
 import java.time.format.DateTimeFormatter
 
@@ -49,11 +50,12 @@ fun Lobby.toResponseDto(
     presence: Map<String, PresencePosition> = emptyMap(),
     race: RaceDto? = null,
     withCode: Boolean = false,
+    absent: Set<PlayerId> = emptySet(),
 ): LobbyResponseDto =
     LobbyResponseDto(
         id = id.value,
         ownerSessionId = ownerSessionId.value,
-        players = playersInJoinOrder().map { it.toDto() },
+        players = playersInJoinOrder().map { it.toDto(it.playerId in absent) },
         state = state.name,
         gridConfig = gridConfig.toDto(),
         // Presence is meaningful only while IN_PROGRESS — outside that we drop
@@ -65,7 +67,7 @@ fun Lobby.toResponseDto(
         code = code.value.takeIf { withCode },
     )
 
-private fun Player.toDto() = PlayerDto(playerId.value, sessionId.value, pseudonym.value, ISO.format(joinedAt), seat)
+private fun Player.toDto(absent: Boolean) = PlayerDto(playerId.value, sessionId.value, pseudonym.value, ISO.format(joinedAt), seat, absent)
 
 private fun GridConfig.toDto() = GridConfigDto(width, height)
 

@@ -34,6 +34,7 @@ import com.bliss.game.domain.Player
 import com.bliss.game.domain.Race
 import com.bliss.game.domain.RaceEvent
 import com.bliss.game.domain.SessionId
+import com.bliss.game.domain.UserId
 import com.bliss.game.infrastructure.InMemoryLobbyRepository
 import io.ktor.server.websocket.DefaultWebSocketServerSession
 import io.ktor.utils.io.InternalAPI
@@ -91,6 +92,18 @@ class LobbyRoomsTest {
             player?.let { sessions.bindSession(lobbyId, socket, it.sessionId.value, proved) }
         }
 
+        fun lose(
+            socket: RecordingSocket,
+            player: Player,
+            proved: Boolean = true,
+        ) = rooms.lost(lobbyId, Recipient(player.playerId, player.sessionId, proved)).also { sessions.unregister(lobbyId, socket) }
+
+        suspend fun endGrace(
+            player: Player,
+            loss: Any,
+            proved: Boolean = true,
+        ) = rooms.absent(lobbyId, Recipient(player.playerId, player.sessionId, proved), loss)
+
         suspend fun change(rule: (Race) -> Race) = repo.mutateRace(lobbyId, rule)!!
 
         suspend fun giveUp(player: Player) {
@@ -119,6 +132,14 @@ class LobbyRoomsTest {
         }
     }
 
+    private fun waiting(block: suspend Fixture.() -> Unit) =
+        runTest {
+            Fixture(this).run {
+                repo.save(RaceSamples.waiting(alice, bob))
+                block()
+            }
+        }
+
     private val JsonObject.game get() = getValue("game").jsonObject
 
     private fun JsonObject.letters() =
@@ -127,6 +148,15 @@ class LobbyRoomsTest {
                 .getValue("letter")
                 .jsonPrimitive.content
         }
+
+    private fun proved(player: Player) = Recipient(player.playerId, player.sessionId, proved = true)
+
+    private fun JsonObject.absent() =
+        getValue("players")
+            .jsonArray
+            .map { it.jsonObject }
+            .filter { "absent" in it }
+            .map { it.getValue("pseudonym").jsonPrimitive.content }
 
     private fun JsonObject.nextStartAt() = (this["race"] ?: game["race"])!!.jsonObject.getValue("nextStartAt")
 
@@ -421,7 +451,7 @@ class LobbyRoomsTest {
             val alices = connect(alice)
             giveUp(alice)
 
-            fun lose() = rooms.lost(lobbyId, bob.playerId)
+            fun lose() = rooms.lost(lobbyId, proved(bob))
 
             val first = lose()
             sessions.unregister(lobbyId, bobs)
@@ -431,11 +461,109 @@ class LobbyRoomsTest {
             sessions.unregister(lobbyId, back)
             watching.received()
 
-            rooms.absent(lobbyId, bob.playerId, first)
+            rooms.absent(lobbyId, proved(bob), first)
             assertThat(watching.received()).isEmpty()
-            rooms.absent(lobbyId, bob.playerId, second)
+            rooms.absent(lobbyId, proved(bob), second)
             assertThat(watching.received().countsDown()).isEqualTo(true)
             assertThat(alices.received().countsDown()).isEqualTo(true)
+        }
+
+    @Test
+    fun `whoever has not come over a minute after a restart is absent from the waiting room`() =
+        waiting {
+            val bobs = connect(bob)
+            rooms.joined(lobbyId, bobs)
+            assertThat(bobs.received().single().absent()).isEmpty()
+
+            test.advanceTimeBy(61.seconds)
+            assertThat(bobs.received().single().absent()).containsExactly("Alice")
+        }
+
+    @Test
+    fun `a player is absent from the waiting room once their last connection is lost, and back with the first`() =
+        waiting {
+            val bobs = connect(bob)
+            val (phone, computer) = connect(alice) to connect(alice, proved = false)
+            rooms.snapshot(lobbyId)
+            test.advanceTimeBy(61.seconds)
+            bobs.received()
+
+            endGrace(alice, lose(phone, alice))
+            assertThat(bobs.received()).isEmpty()
+            endGrace(alice, lose(computer, alice, proved = false), proved = false)
+            assertThat(bobs.received().last().absent()).containsExactly("Alice")
+
+            rooms.joined(lobbyId, connect(alice), backToWait = true)
+            assertThat(bobs.received().single().absent()).isEmpty()
+        }
+
+    @Test
+    fun `a player back within the grace was never absent from the waiting room`() =
+        waiting {
+            val bobs = connect(bob)
+            val phone = connect(alice)
+            rooms.snapshot(lobbyId)
+            test.advanceTimeBy(61.seconds)
+            bobs.received()
+
+            val loss = lose(phone, alice)
+            rooms.snapshot(lobbyId)
+            rooms.joined(lobbyId, connect(alice), backToWait = true)
+            endGrace(alice, loss)
+            assertThat(bobs.received().map { it.absent() }).isEqualTo(listOf(emptyList(), emptyList()))
+        }
+
+    @Test
+    fun `a guest who signed in elsewhere is there while a connection of before is open, then absent`() =
+        waiting {
+            val alices = connect(alice)
+            val before = connect(bob)
+            val signedIn = bob.copy(userId = UserId("11111111-1111-4111-8111-222222222222"))
+            repo.mutate(lobbyId) { it.copy(players = listOf(alice, signedIn).associateBy(Player::playerId)) }
+            rooms.snapshot(lobbyId)
+            test.advanceTimeBy(61.seconds)
+            rooms.snapshot(lobbyId)
+            assertThat(alices.received().last().absent()).isEmpty()
+
+            val loss = lose(before, bob)
+            rooms.snapshot(lobbyId)
+            assertThat(alices.received().single().absent()).isEmpty()
+            endGrace(bob, loss)
+            assertThat(alices.received().single().absent()).containsExactly("Bob")
+        }
+
+    @Test
+    fun `whoever has just taken a seat is not absent before the grace`() =
+        waiting {
+            rooms.absentees(repo.findById(lobbyId)!!)
+            test.advanceTimeBy(61.seconds)
+            repo.save(RaceSamples.waiting(alice, bob.copy(joinedAt = clock.now())))
+
+            assertThat(rooms.absentees(repo.findById(lobbyId)!!)).isEqualTo(setOf(alice.playerId))
+            test.advanceTimeBy(30.seconds)
+            assertThat(rooms.absentees(repo.findById(lobbyId)!!)).isEqualTo(setOf(alice.playerId, bob.playerId))
+        }
+
+    @Test
+    fun `an absence that cannot be told at once is told later`() =
+        waiting {
+            var failures = 0
+            val races =
+                object : RaceRepository by repo {
+                    override suspend fun findRace(id: LobbyId): Race? = if (failures-- > 0) error("unreachable") else repo.findRace(id)
+                }
+            val rooms = LobbyRooms(repo, races, sessions, startRace, clock, test.backgroundScope)
+            val bobs = connect(bob)
+            val phone = connect(alice)
+            rooms.snapshot(lobbyId)
+            test.advanceTimeBy(61.seconds)
+            bobs.received()
+
+            val loss = rooms.lost(lobbyId, proved(alice))
+            sessions.unregister(lobbyId, phone)
+            failures = 2
+            rooms.absent(lobbyId, proved(alice), loss)
+            assertThat(bobs.received().last().absent()).containsExactly("Alice")
         }
 
     /** Bob watches while nobody plays any more and grid gives no puzzle; [tries] are the seconds since the start of the test. */
@@ -469,7 +597,7 @@ class LobbyRoomsTest {
 
             fetch = { RaceSamples.puzzle(UUID.randomUUID()) }
             rooms.changed(lobbyId, RaceEvent.DEPARTURE)
-            rooms.absent(lobbyId, carol.playerId, rooms.lost(lobbyId, carol.playerId))
+            rooms.absent(lobbyId, proved(carol), rooms.lost(lobbyId, proved(carol)))
             test.advanceTimeBy(60_000)
             assertThat(puzzle()).isEqualTo(first)
 
@@ -693,11 +821,11 @@ class LobbyRoomsTest {
             assertThat(tries).containsExactly(10L, 15L, 20L, 25L)
             assertThat(bobs.received().countsDown()).isEqualTo(false)
 
-            val loss = rooms.lost(lobbyId, alice.playerId)
+            val loss = rooms.lost(lobbyId, proved(alice))
             sessions.unregister(lobbyId, alices)
             rooms.changed(lobbyId)
             assertThat(bobs.received().countsDown()).isEqualTo(false)
-            rooms.absent(lobbyId, alice.playerId, loss)
+            rooms.absent(lobbyId, proved(alice), loss)
             assertThat(bobs.received().countsDown()).isEqualTo(true)
         }
 

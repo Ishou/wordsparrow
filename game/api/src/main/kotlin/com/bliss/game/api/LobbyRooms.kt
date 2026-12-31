@@ -21,6 +21,7 @@ import com.bliss.game.application.usecases.UseCaseError
 import com.bliss.game.application.usecases.UseCaseOutcome
 import com.bliss.game.domain.Lobby
 import com.bliss.game.domain.LobbyId
+import com.bliss.game.domain.LobbyLifecycleState
 import com.bliss.game.domain.LobbyMode
 import com.bliss.game.domain.Player
 import com.bliss.game.domain.PlayerId
@@ -80,7 +81,7 @@ class LobbyRooms(
         var countdown: Countdown? = null
 
         /** Players lost for less than the grace, thus still present; each with the loss that counts. */
-        val away = ConcurrentHashMap<PlayerId, Any>()
+        val away = ConcurrentHashMap<Recipient, Any>()
 
         /** Seated when the server restarted and not back yet: shown as present for the grace, but no start counts them. */
         @Volatile
@@ -106,15 +107,36 @@ class LobbyRooms(
     private val rooms = ConcurrentHashMap<LobbyId, Room>()
 
     /** The players present who have proved who they are. Reads memory only and waits for nobody: a start calls it under the lobby's lock. */
-    fun racers(lobbyId: LobbyId): Set<PlayerId> = sessions.provedPlayers(lobbyId) + rooms[lobbyId]?.away?.keys.orEmpty()
+    fun racers(lobbyId: LobbyId): Set<PlayerId> = sessions.provedPlayers(lobbyId) + awayRacers(lobbyId)
+
+    /** Seated in the waiting room without a connection for longer than the grace. Whoever comes over from the former server has the first minute. */
+    fun absentees(lobby: Lobby): Set<PlayerId> {
+        if (lobby.state != LobbyLifecycleState.WAITING || takingOver()) return emptySet()
+        val there = sessions.joined(lobby.id).values + rooms[lobby.id]?.away?.keys.orEmpty()
+        val graceAgo = clock.now().minusMillis(grace.inWholeMilliseconds)
+        return lobby.players.filterValues { player -> !player.joinedAt.isAfter(graceAgo) && there.none { it.sitsAs(player) } }.keys
+    }
+
+    /** Signing in changes who holds the seat, not the session of a connection already open. */
+    private fun Recipient.sitsAs(player: Player) = playerId == player.playerId || (!sessionId.isReserved() && sessionId == player.sessionId)
+
+    private fun awayRacers(lobbyId: LobbyId): Set<PlayerId> =
+        rooms[lobbyId]
+            ?.away
+            ?.keys
+            .orEmpty()
+            .filter { it.proved }
+            .mapTo(mutableSetOf()) { it.playerId }
 
     private fun Room?.present(lobbyId: LobbyId) = racers(lobbyId) + this?.awaited.orEmpty()
 
     /** Sends the lobby to all its connections, each with what it may see. */
-    suspend fun snapshot(lobbyId: LobbyId) =
-        inTurn(lobbyId) { room ->
-            snapshotFor(lobbyId, room)?.let { frameFor -> sessions.sendEach(lobbyId, frameFor) }
-        }
+    suspend fun snapshot(lobbyId: LobbyId) = inTurn(lobbyId) { room -> snapshotToAll(lobbyId, room) }
+
+    private suspend fun snapshotToAll(
+        lobbyId: LobbyId,
+        room: Room,
+    ) = snapshotFor(lobbyId, room)?.let { frameFor -> sessions.sendEach(lobbyId, frameFor) }
 
     /** Sends the lobby to [session] alone. */
     suspend fun snapshotTo(
@@ -128,18 +150,19 @@ class LobbyRooms(
         }
     }
 
-    /** After [session] joins: to everybody while players come over from the former server, where the others may have written since. */
+    /** After [session] joins: to everybody if the others may believe its player absent, or while players come over from the former server, where the others may have written since. */
     suspend fun joined(
         lobbyId: LobbyId,
         session: DefaultWebSocketServerSession,
-    ) = if (takingOver()) snapshot(lobbyId) else snapshotTo(lobbyId, session)
+        backToWait: Boolean = false,
+    ) = if (backToWait || takingOver()) snapshot(lobbyId) else snapshotTo(lobbyId, session)
 
     /** To call when the shared grid is further than this server has told: the former one may have found the word. */
     suspend fun catchUp(lobbyId: LobbyId) {
         if (takingOver()) snapshot(lobbyId)
     }
 
-    private fun takingOver() = !clock.now().isAfter(handoverEnd())
+    private fun takingOver() = clock.now().isBefore(handoverEnd())
 
     /** To call after each change that the standings may show; does nothing outside a race. */
     suspend fun changed(
@@ -235,16 +258,16 @@ class LobbyRooms(
         return races.findRace(lobby.id)?.let { shown(it, rooms[lobby.id].present(lobby.id), rooms[lobby.id]) }
     }
 
-    /** Keeps [playerId] present for the time of the grace. Gives what [absent] needs to end it. */
+    /** Keeps [player] present for the time of the grace. Gives what [absent] needs to end it. */
     fun lost(
         lobbyId: LobbyId,
-        playerId: PlayerId,
+        player: Recipient,
     ): Any =
         Any().also { loss ->
             rooms.compute(lobbyId) { _, room ->
                 (room ?: Room()).also {
-                    it.away[playerId] = loss
-                    it.awaited -= playerId
+                    it.away[player] = loss
+                    it.awaited -= player.playerId
                 }
             }
         }
@@ -252,10 +275,33 @@ class LobbyRooms(
     /** The grace that began with [loss] is over. */
     suspend fun absent(
         lobbyId: LobbyId,
-        playerId: PlayerId,
+        player: Recipient,
         loss: Any,
-    ) = inTurn(lobbyId) { room ->
-        if (room.away.remove(playerId, loss) && playerId !in racers(lobbyId)) tell(lobbyId, room, RaceEvent.ABSENCE)
+    ) {
+        if (!inTurn(lobbyId) { it.away.remove(player, loss) }) return
+        var tried = 0
+        while (true) {
+            try {
+                return inTurn(lobbyId) { room -> tellAbsence(lobbyId, room, player) }
+            } catch (cause: CancellationException) {
+                throw cause
+            } catch (cause: Exception) {
+                log.warn("lobby.absence_not_told lobbyId={} cause={}", lobbyId.value, cause.javaClass.name)
+                if (++tried == TRIES) return
+                delay(RETRY_PAUSE)
+            }
+        }
+    }
+
+    private suspend fun tellAbsence(
+        lobbyId: LobbyId,
+        room: Room,
+        player: Recipient,
+    ) {
+        if (player.playerId in racers(lobbyId)) return
+        tell(lobbyId, room, RaceEvent.ABSENCE)
+        val lobby = lobbies.findById(lobbyId) ?: return
+        if (absentees(lobby).any { player.sitsAs(lobby.players.getValue(it)) }) snapshotToAll(lobbyId, room)
     }
 
     private fun turn(
@@ -301,14 +347,15 @@ class LobbyRooms(
         sessions.markRace(lobbyId, lobby.mode == LobbyMode.RACE)
         val presence = sessions.getPresence(lobbyId)
         if (race == null) {
-            val told = lobby.toLobbyStateFrame(presence, seated = true)
+            val told = lobby.toLobbyStateFrame(presence, seated = true, absent = absentees(lobby))
             val toOthers = told.copy(code = null)
             return { to -> if (lobby.seats(to)) told else toOthers }
         }
         resume(race, room)
         val shown = shown(race, room.present(lobbyId), room)
+        val absent = absentees(lobby)
         // Letters go to their own player only, once this connection has proved to be that player (ADR-0133 §7).
-        return { to -> race.seenBy(to?.takeIf { it.proved }?.playerId).toLobbyStateFrame(presence, shown, lobby.seats(to)) }
+        return { to -> race.seenBy(to?.takeIf { it.proved }?.playerId).toLobbyStateFrame(presence, shown, lobby.seats(to), absent) }
     }
 
     private fun Lobby.seats(recipient: Recipient?) = recipient != null && isSeated(recipient.playerId, recipient.sessionId)
@@ -325,16 +372,18 @@ class LobbyRooms(
 
     private fun handoverEnd(): Instant = (openedAt ?: clock.now().also(::open)) + HANDOVER
 
-    /** Once the former server is gone, a seat it took away without this one knowing still has its connection here. */
+    /** Once the former server is gone, a seat it took away without this one knowing still has its connection here, and whoever has not come over is absent. */
     private fun open(now: Instant) {
         openedAt = now
         scope.launch {
             delay(HANDOVER.toMillis())
             for (lobbyId in sessions.connectedLobbies()) {
                 try {
-                    inTurn(lobbyId) {
+                    inTurn(lobbyId) { room ->
                         val joined = sessions.joined(lobbyId)
-                        lobbies.findById(lobbyId)?.let { dismissSeatless(it, joined) }
+                        val lobby = lobbies.findById(lobbyId) ?: return@inTurn
+                        dismissSeatless(lobby, joined)
+                        if (absentees(lobby).isNotEmpty()) snapshotToAll(lobbyId, room)
                     }
                 } catch (cause: CancellationException) {
                     throw cause

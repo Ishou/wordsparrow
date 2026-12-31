@@ -883,23 +883,33 @@ class LobbyWebSocketRouteTest {
         }
 
     @Test
-    fun `a waiting room keeps the seat of a host who is away`() =
-        runWith(reconnectGrace = 100.milliseconds) { harness ->
+    fun `a waiting room keeps the seat of a host who is away, says so, and says when they are back`() =
+        runWith(reconnectGrace = 200.milliseconds, openedLongAgo = true) { harness ->
             val owner = UserId("11111111-1111-1111-1111-111111111111")
             val lobbyId = harness.seedLobbyOwnedBy(owner)
             val code = harness.codeFor(lobbyId)
             val url = "/v1/lobbies/${lobbyId.value}/ws"
 
-            harness.client.webSocket(url, request = { header(HttpHeaders.Cookie, "${CookieNames.SESSION}=owner-cookie") }) {
-                receiveText() // initial snapshot
-                sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
-                drainUntil("lobbyState")
+            suspend fun hosting(block: suspend DefaultClientWebSocketSession.() -> Unit) =
+                harness.client.webSocket(url, request = { header(HttpHeaders.Cookie, "${CookieNames.SESSION}=owner-cookie") }) {
+                    receiveText() // initial snapshot
+                    sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
+                    block()
+                }
+            // Created an hour ago.
+            harness.repo.mutate(lobbyId) { lobby ->
+                lobby.copy(players = lobby.players.mapValues { it.value.copy(joinedAt = Instant.now().minusSeconds(3_600)) })
             }
-            delay(400)
+
             harness.client.webSocket(url) {
+                val friends = this
                 receiveText() // initial snapshot
                 sendText("""{"type":"joinLobby","sessionId":"$sessionB","pseudonym":"$pseudoB","code":"$code"}""")
-                assertThat(drainUntil("lobbyState")).contains("\"pseudonym\":\"$pseudoA\"")
+                assertThat(drainUntil("lobbyState")).contains("\"seat\":0,\"absent\":true")
+                hosting {
+                    assertThat(friends.drainUntil("lobbyState")).doesNotContain("absent")
+                }
+                assertThat(friends.drainUntil("lobbyState")).contains("\"seat\":0,\"absent\":true")
             }
             val lobby = harness.repo.findById(lobbyId)!!
             assertThat(lobby.players.size).isEqualTo(2)
@@ -909,7 +919,7 @@ class LobbyWebSocketRouteTest {
 
     @Test
     fun `a guest who was away from the waiting room comes back to their seat without the code`() =
-        runWith(reconnectGrace = 100.milliseconds) { harness ->
+        runWith { harness ->
             val lobbyId = harness.seedLobby()
             val code = harness.codeFor(lobbyId)
             val url = "/v1/lobbies/${lobbyId.value}/ws"
@@ -917,7 +927,6 @@ class LobbyWebSocketRouteTest {
                 sendText("""{"type":"joinLobby","sessionId":"$sessionB","pseudonym":"$pseudoB","code":"$code"}""")
                 drainUntil("playerJoined")
             }
-            delay(400)
             harness.client.webSocket(url) {
                 receiveText() // initial snapshot
                 sendText("""{"type":"joinLobby","sessionId":"$sessionB","pseudonym":"$pseudoB"}""")
@@ -1584,6 +1593,7 @@ class LobbyWebSocketRouteTest {
         puzzle: GamePuzzle = SamplePuzzles.tiny(),
         fetch: () -> GamePuzzle = { puzzle },
         ownScope: Boolean = true,
+        openedLongAgo: Boolean = false,
         wordIsRight: () -> Boolean = { true },
         block: suspend (Harness) -> Unit,
     ) = testApplication {
@@ -1636,7 +1646,7 @@ class LobbyWebSocketRouteTest {
                     useCases,
                     repo,
                     SessionSecrets(InMemorySessionSecretRepository()),
-                    testRaces(repo, sessionManager),
+                    testRaces(repo, sessionManager, openedLongAgo = openedLongAgo),
                     InMemoryLobbyWriteCoordinator(),
                     backgroundScope = if (ownScope) backgroundScope else defaultBackgroundScope,
                     reconnectGrace = reconnectGrace,

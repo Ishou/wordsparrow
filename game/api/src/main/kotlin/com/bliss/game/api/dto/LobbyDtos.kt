@@ -34,6 +34,7 @@ data class PlayerDto(
     val pseudonym: String,
     val joinedAt: String,
     val seat: Int,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val absent: Boolean = false,
 )
 
 @Serializable

@@ -28,6 +28,7 @@ import com.bliss.game.domain.GridConfig
 import com.bliss.game.domain.Letter
 import com.bliss.game.domain.Lobby
 import com.bliss.game.domain.LobbyId
+import com.bliss.game.domain.LobbyLifecycleState
 import com.bliss.game.domain.LobbyMode
 import com.bliss.game.domain.PlayerId
 import com.bliss.game.domain.Position
@@ -95,7 +96,8 @@ internal val REMATCH_AUTO_START_DELAY: Duration = 10.seconds
  *     broadcast; [UseCaseOutcome.Failure] sends a single error frame to
  *     the originator only.
  *  5. On close (any reason), the seat stays: only a leave, a removal or an
- *     erasure frees it (ADR-0055 amendment 2026-12-31).
+ *     erasure frees it (ADR-0055 amendment 2026-12-31). A player without any
+ *     connection for [reconnectGrace] is absent, and the others are told.
  */
 fun Route.lobbyWebSocketRoute(
     sessionManager: SessionManager,
@@ -192,10 +194,9 @@ fun Route.lobbyWebSocketRoute(
             }
         } finally {
             val restarting = sessionManager.leaving
-            val racer =
-                sessionManager.recipientOf(lobbyId, this)?.takeIf { !restarting && it.proved && sessionManager.isRace(lobbyId) }?.playerId
+            val player = sessionManager.recipientOf(lobbyId, this)?.takeIf { !restarting }
             // Before the connection goes, so that a start at this moment does not leave the player out.
-            val loss = racer?.let { races.rooms.lost(lobbyId, it) }
+            val loss = player?.let { races.rooms.lost(lobbyId, it) }
             val boundSessionId = sessionManager.unregister(lobbyId, this)
             // Without a seat its player is not awaited, and the others have been told.
             if (boundSessionId == null) lastSessionId?.let { presenceAggregator?.forget(SessionId(it)) }
@@ -204,7 +205,7 @@ fun Route.lobbyWebSocketRoute(
                 backgroundScope.launch {
                     delay(reconnectGrace)
                     // They may be back on the server that takes over, which this one cannot see.
-                    if (!sessionManager.leaving) races.rooms.absent(lobbyId, racer, loss)
+                    if (!sessionManager.leaving) races.rooms.absent(lobbyId, player, loss)
                 }
             }
             if (boundSessionId != null && !restarting) presenceAggregator?.recordDisconnect(lobbyId, SessionId(boundSessionId))
@@ -548,14 +549,16 @@ private suspend fun DefaultWebSocketServerSession.dispatchJoin(
             UseCaseOutcome.Failure(UseCaseError.WrongCode)
         }
     return if (outcome is UseCaseOutcome.Success) {
+        // Bound before anything is sent: a connection lost from here on makes its player absent after the grace.
         sessionManager.bindSession(lobbyId, session, sid.value, proved)
         val racer = if (sessionManager.isRace(lobbyId)) sessionManager.racerOn(lobbyId, session) else null
         racer?.let { races.enter(it) }
         handleOutcome(outcome, lobbyId, sessionManager, races.rooms)
         // The connect-time snapshot predates the seat; this one names the caller as connected, and converges a second device (ADR-0066 (e)).
-        races.rooms.joined(lobbyId, session)
+        val back = outcome.result.events.none { it is LobbyEvent.PlayerJoined }
+        races.rooms.joined(lobbyId, session, backToWait = back && outcome.result.value.state == LobbyLifecycleState.WAITING)
         // A seat taken back broadcasts no event, so this is what tells the others that its player is here again.
-        if (outcome.result.events.none { it is LobbyEvent.PlayerJoined }) {
+        if (back) {
             sessionManager.getPresence(lobbyId)[sid.value]?.let { sessionManager.broadcastPresence(lobbyId, sid.value, it) }
         }
         racer?.let { races.arrived(it) }
@@ -704,7 +707,7 @@ private fun <T> scheduleRematchIfSolved(
     )
 }
 
-/** Schedules the ADR-0113 10s auto-restart; re-check-guarded like [scheduleReconnectGrace], no job map. */
+/** Schedules the ADR-0113 10s auto-restart, which checks again that the same game is over. */
 private fun scheduleRematch(
     backgroundScope: CoroutineScope,
     sessionManager: SessionManager,
