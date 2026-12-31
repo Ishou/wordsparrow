@@ -4,7 +4,7 @@ import { rememberOpened } from '@/application/session/HomeMemory';
 import { type Puzzle } from '@/domain';
 // Sanctioned app→module bridge (ADR-0072).
 import { PlayScreen } from '@/ui/play/PlayScreen';
-import { dayTitle } from '@/ui/home/homeModel';
+import { gridTitle } from '@/ui/home/homeModel';
 import { NoticePage } from '@/ui/page/NoticePage';
 import { loadClueFont } from '@/ui/components/grid/loadClueFont';
 import { PlayWaiting } from '@/ui/play/PlayWaiting';
@@ -42,11 +42,12 @@ const PLAY_TITLE = INDEXABLE_ROUTES.find((x) => x.path === '/play')!.title;
 // Non-grid placeholder during the daily loader; also the prerendered /play body, so the static HTML bakes no grid to flicker.
 function PlayPending() {
   const { date, grille } = Route.useSearch();
+  const today = isoUtcDate(new Date());
   // head() runs only after the loader resolves; React 19 hoists this <title> so the prerender hang pass + crawlers see one.
   return (
     <>
       <title>{PLAY_TITLE}</title>
-      <PlayWaiting text={t('route.play.pending.text')} title={grille === undefined ? dayTitle(date ?? isoUtcDate(new Date())) : undefined} />
+      <PlayWaiting text={t('route.play.pending.text')} title={grille === undefined ? gridTitle(date ?? today, today) : undefined} />
     </>
   );
 }

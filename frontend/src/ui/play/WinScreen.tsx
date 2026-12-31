@@ -21,8 +21,9 @@ import { ResultLayout, ResultLine } from '@/ui/page/ResultLayout';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { plainCard } from '@/ui/player/SettingsRow';
 import { useFinale, type Finish } from './useFinale';
+import { NextGridLink } from './NextGrid';
 import { useNextDaily } from './useNextDaily';
-import { finishedDay, nextDay, nextDayLabel, nextGridLabel, nextOpening, shareText } from './winText';
+import { finishedDay, nextDay, nextDayLabel, nextOpening, shareText } from './winText';
 
 // Over the whole window, whatever frame the grid was played in.
 const screen = css({ position: 'fixed', inset: 0, zIndex: 60, outline: 'none' });
@@ -113,13 +114,7 @@ function DailyWin(props: WinScreenProps) {
           {opening}
         </section>
       ) : opening}
-      {next !== null ? (
-        <Link to="/play" search={next.today ? {} : { date: next.summary.date }} preload="intent" replace state={{ goesOn: true }} className={cx(button, primary)}>{nextGridLabel(next, todayIso)}</Link>
-      ) : loading ? (
-        <button type="button" className={cx(button, primary)} disabled aria-busy="true" aria-label={t('common.loading')}><Skeleton width={150} height={18} style={{ background: 'color-mix(in srgb, currentColor 45%, transparent)' }} /></button>
-      ) : (
-        <Link to="/grilles" className={cx(button, primary)}>{t(upToDate ? 'home.play.cta.browse' : 'play.win.browse')}</Link>
-      )}
+      <NextGridLink {...{ next, loading, upToDate, todayIso }} />
       {!helped && (date !== null || loading) ? (
         <button type="button" className={cx(button, onSky)} onClick={share} disabled={date === null} aria-busy={date === null || undefined}>
           <ShareNetwork size={19} weight="bold" aria-hidden="true" />

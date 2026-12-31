@@ -52,8 +52,9 @@ demain ». It opens even if the next grid is late: the promise is about a day.
 
 ### 4. Looking changes nothing in the player's grid
 
-The solution appears on the same board, read-only, in place of the keys a single
-button: « Revenir à ma grille ». The player's right letters stay as they are; the
+The solution appears on the same board, read-only, in place of the keys two
+buttons: today's grid, or the one a finished grid would offer, and « Revenir à ma
+grille ». The player's right letters stay as they are; the
 missing and wrong ones take the right letter with a look of their own, never told
 by colour alone, and a screen reader hears which are which (ADR-0050).
 

@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GridSolution, PuzzleSolver } from '@/application';
+import type { GridSolution, PuzzleRepository, PuzzleSolver } from '@/application';
 import type { Puzzle } from '@/domain';
 import { expectAxeClean } from '@/test/a11y';
 import { openPast, puzzle, solution, PAST, press, sheet, letters, choose, show, focusCell } from './fixtures/pastDaily';
@@ -44,6 +44,21 @@ describe('PlayScreen, the solution of a past daily (ADR-0135)', () => {
     expect(lock).not.toHaveBeenCalled();
     expect(validate).not.toHaveBeenCalled();
     expect(trackEvent.mock.calls).toEqual([['frontend', 'solution_viewed:v1', 'gridSize=4x1;part=grid', undefined]]);
+  });
+
+  it('offers today’s grid beside the solution, as a finished grid does', async () => {
+    const summary = (id: string, date: string) => ({ id, date, gridNumber: 1, difficulty: null, totalLetterCells: 3 });
+    const today = new Date().toISOString().slice(0, 10);
+    const { container } = await openPast({ puzzleRepository: { listDailySummaries: async () => ({ items: [summary('grid-today', today), summary('grid-1', PAST)], hasMore: false }) } as unknown as PuzzleRepository });
+    expect(screen.queryByRole('link', { name: 'Jouer la grille du jour' })).toBeNull();
+    await show();
+    const link = await screen.findByRole('link', { name: 'Jouer la grille du jour' });
+    expect(link).toHaveAttribute('href', '/play');
+    await expectAxeClean(container);
+    // The second tap of a double tap on « Voir la solution » lands here.
+    expect(fireEvent.click(link, { detail: 2 })).toBe(false);
+    press('Revenir à ma grille');
+    expect(screen.queryByRole('link', { name: 'Jouer la grille du jour' })).toBeNull();
   });
 
   it('counts once per visit, and does not count the grid as finished afterwards', async () => {
