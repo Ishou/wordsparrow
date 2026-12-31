@@ -19,5 +19,5 @@
     "noUncheckedSideEffectImports": true,
     "types": ["node"]
   },
-  "include": ["vite.config.ts", "scripts/usedIconWeights.ts", "panda.config.ts", "eslint.config.js"]
+  "include": ["vite.config.ts", "scripts/usedIconWeights.ts", "panda.config.ts", "src/design-system/look/paperRoles.ts", "eslint.config.js"]
 }
