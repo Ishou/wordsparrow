@@ -55,7 +55,7 @@ export function PlayBar({ onBack, children }: { readonly onBack: () => void; rea
       <button type="button" data-way-back className={cx(headerButton, focusable)} onClick={onBack} aria-label={t('common.back')}>
         <ArrowLeft size={21} weight="bold" aria-hidden="true" />
       </button>
-      {isDesktop ? <SkyBody now={new Date()} className={wideSky} /> : null}
+      {isDesktop ? <SkyBody className={wideSky} /> : null}
       {isDesktop ? <Link to="/" className={cx(brand, focusable)} aria-label={t('home.sky.brandAria')}><Lockup tone="sky" iconSize={33} textSize={20} gap={7} /></Link> : null}
       {children}
     </header>

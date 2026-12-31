@@ -1,5 +1,5 @@
 import { css, cx } from 'styled-system/css';
-import { notReady } from '@/design-system/notReady';
+import { ticket } from '@/design-system/ticket';
 import { touchRoom } from '@/design-system/touchRoom';
 
 // One list for every class that needs a transition: two of them on the same element would race.
@@ -33,6 +33,9 @@ export const cardPastWords = css({ marginInline: '-3px' });
 /** For a card on the page: its shadow deepens too. */
 export const raised = cx(sinks, css({ '--veil': 'token(colors.ws.action)', '@media (hover: hover) and (pointer: fine)': { '&:hover:not(:disabled:not([aria-busy=true]))': { boxShadow: 'wsCardHover' } } }));
 
+// Its own layer: where a pixel is a dot, Chrome would paint the page again at each step.
+export const scrolls = css({ willChange: { base: 'scroll-position', _motionReduce: 'auto' } });
+
 // Three distances: the content scrolls, the sky follows from afar, the sun and stars hardly move. Without scroll timelines both stay still.
 const MOVES = '@supports (timeline-scope: --home)';
 const fromAfar = { animationTimeline: '--home', animationRange: '0 1200px', animationTimingFunction: 'linear', animationFillMode: 'both', _motionReduce: { animationName: 'none' } } as const;
@@ -56,6 +59,11 @@ export const backdrop = css({
 const away = { transition: 'opacity 400ms', '&[data-scrolled=true]': { opacity: 0 } } as const;
 export const farAway = css({ [MOVES]: { animationName: 'wsFarAway', ...fromAfar }, '@supports not (timeline-scope: --home)': away, _motionReduce: away });
 
+/** On the dark sheets under the garden: words, links and focus rings take the light of the page's ground. */
+export const onGround = css({ '--colors-ws-sky-text': 'token(colors.ws.groundText)', '--ring': 'token(colors.ws.groundFocus)' });
+/** Back to dark on light, on a card that only a computer has. */
+export const cardOnComputer = css({ lg: { '--colors-ws-sky-text': 'token(colors.ws.text)', '--ring': 'token(colors.ws.focus)' } });
+
 /** On a computer every row of the home shares these four columns; a row that is not full stays on the left. */
 export const fourColumns = css({ lg: { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', columnGap: '16px' } });
 
@@ -64,10 +72,9 @@ export const column = css({ width: '100%', marginInline: 'auto', paddingInline: 
 
 // Drawn past the title above it, further under the larger one of a computer: its strong colour and rounded corners make it look set back otherwise.
 export const skyAction = cx(veil, sinks, css({
-  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: '54px', marginLeft: { base: '-4px', lg: '-7px' }, paddingInline: '28px', border: 0, borderRadius: 'wsControl',
-  bg: 'ws.skyAction', color: 'ws.onSkyAction', fontFamily: 'wsUi', fontSize: '18px', fontWeight: 'black', textDecoration: 'none', cursor: 'pointer',
-  boxShadow: 'wsSkyAction', _soir: { '--veil': 'token(colors.ws.onSkyAction)' }, _dark: { '--veil': 'token(colors.ws.onSkyAction)' },
-}), notReady);
+  '--veil': 'token(colors.ws.onTicket)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: '54px', marginLeft: { base: '-4px', lg: '-7px' }, paddingInline: '30px', border: 0,
+  fontFamily: 'wsUi', fontSize: '18px', fontWeight: 'black', textDecoration: 'none', cursor: 'pointer',
+}), ticket);
 
 export const sectionHead = css({ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: '44px', marginInline: '3px' });
 export const sectionTitle = css({ margin: '0 0 0 -0.02em', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', color: 'ws.skyText', lg: { fontSize: '17px' } });

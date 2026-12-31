@@ -5,7 +5,7 @@ import type { DayStatus } from './homeModel';
 import { column } from './homeStyles';
 
 const sky = css({
-  position: 'relative', flex: 'none', color: 'ws.skyText', paddingBottom: '90px', lg: { paddingBottom: '141px' },
+  position: 'relative', flex: 'none', color: 'ws.skyText', paddingBottom: 'calc(117 * max(1px, 100cqw / 390))', '@media (min-width: 480px)': { paddingBottom: '156px' }, lg: { paddingBottom: '164px' },
 });
 const content = css({ position: 'relative' });
 const greeting = css({ margin: '14px 0 2px -0.07em', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', lineHeight: '20px', lg: { marginTop: '26px', marginBottom: '4px', fontSize: '18px', lineHeight: '25px' } });
@@ -41,7 +41,7 @@ export interface HomeSkyProps {
 export function HomeSky({ week, hello, title: heading, lead: leadText, chips = [], action }: HomeSkyProps) {
   return (
     <section className={sky}>
-      <HomeSkyArt week={week} />
+      <HomeSkyArt week={week} highSky={hello !== undefined} />
       <div className={cx(column, content)}>
         {hello ? <p className={greeting}>{hello}</p> : null}
         <h1 tabIndex={-1} className={cx(hello ? title : intro, focusTarget)}>{heading}</h1>

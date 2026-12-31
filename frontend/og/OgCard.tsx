@@ -1,7 +1,6 @@
 import { css, cx } from 'styled-system/css';
 import { Cell, DefCell, Wordmark, type AnswerDirection, type CellState } from '@/design-system';
 import { HomeSkyArt } from '@/ui/home/HomeSkyArt';
-import { SkyBody } from '@/ui/home/SkyBody';
 import { OG_IMAGES, type OgImageName } from '@/ui/seo/ogImages';
 import { Bird } from '@/ui/page/Bird';
 
@@ -12,8 +11,7 @@ const words = css({ position: 'absolute', left: '72px', top: '66px' });
 const besideBoard = css({ width: '560px', height: '495px', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'flex-start' });
 const title = css({ margin: '54px 0 0 -4px', fontFamily: 'wsDisplay', fontSize: '92px', fontWeight: 'semibold', lineHeight: '1.04', textWrap: 'balance' });
 const line = css({ margin: '26px 0 0', fontFamily: 'wsUi', fontSize: '38px', fontWeight: 'black', lineHeight: '1.25' });
-const sun = css({ position: 'absolute', top: '6px', right: '16px', width: '250px', height: '250px' });
-const bough = css({ position: 'absolute', insetInline: 0, bottom: '28px', height: '100px', transform: 'scale(1.5)', transformOrigin: '0 100%', width: '800px' });
+const garden = css({ position: 'absolute', inset: 0 });
 const board = css({ position: 'absolute', right: '72px', top: '82px', display: 'grid', gap: '5px', '& [data-cell-state], & [data-defcell]': { borderRadius: '16px' } });
 const perch = css({ display: 'flex', alignItems: 'flex-end', justifyContent: 'center', transform: 'translateY(9px)' });
 
@@ -61,12 +59,7 @@ export function OgCard({ name }: { readonly name: OgImageName }) {
   const square = SQUARES[name];
   return (
     <main className={card} lang="fr" data-og-card="">
-      {square ? <Board {...square} /> : (
-        <>
-          <SkyBody now={new Date()} className={sun} />
-          <div className={bough}><HomeSkyArt week={['solved', 'solved', 'solved', 'solved', 'solved', 'solved', 'none']} /></div>
-        </>
-      )}
+      {square ? <Board {...square} /> : <div className={garden}><HomeSkyArt week={['solved', 'solved', 'solved', 'solved', 'solved', 'solved', 'none']} highSky /></div>}
       <div className={cx(words, square && besideBoard)}>
         <Wordmark tone="sky" size={58} />
         <h1 className={title}>{heading}</h1>

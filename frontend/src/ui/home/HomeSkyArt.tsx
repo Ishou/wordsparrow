@@ -1,71 +1,78 @@
-import { useId, type CSSProperties } from 'react';
-import { css, cx } from 'styled-system/css';
+import { css } from 'styled-system/css';
+import { Garden } from '@/ui/paper-look/Garden';
+import { PaperBranch } from '@/ui/paper-look/PaperBranch';
+import { PaperPetal } from '@/ui/paper-look/PaperFlowers';
 import { HomeBird } from './HomeBird';
-import { Defs } from './HomeGreetingArt';
 import type { DayStatus } from './homeModel';
+import { SkyBody } from './SkyBody';
 
-// The bird flies in from beyond the edge, which must not let the page scroll sideways.
-const layer = css({ position: 'absolute', inset: 0, overflowX: 'clip', pointerEvents: 'none', '--k': '1', lg: { '--k': '1.45' } });
-const bough = css({ position: 'absolute', left: 0, bottom: 'calc(12px * var(--k))', width: '100%', height: 'calc(34px * var(--k))' });
-const perch = css({ position: 'absolute', transform: 'translateX(-50%)', left: 'calc(8.7% + 13.77% * var(--i))', bottom: 'calc(var(--y) * var(--k))', width: 'calc(var(--s) * var(--k))', height: 'calc(var(--s) * var(--k))', lg: { left: 'calc(11.7% + 12.75% * var(--i))' } });
+const PHONE = '@media (min-width: 375px)';
+/** From here on, the garden of the computer at its own size, cut on both sides. */
+const WIDE = '@media (min-width: 480px)';
+const COMPUTER = '@media (min-width: 64rem)';
 
-const flower = css({ 'html[data-arrival] &': { animation: 'wsFlowerIn token(durations.eclosion) token(easings.rebond) var(--lag, calc(60ms * var(--i))) backwards' }, _motionReduce: { animation: 'none!' } });
-// A bud is on the prerendered page already; a finished day only opens once the app knows it.
-const bud = css({ '--lag': 'calc(60ms * var(--i) - var(--arrived-for, 0ms))' });
-const todayFlower = css({ '[data-blooms] &': { animation: 'wsFlowerIn token(durations.eclosion) token(easings.rebond) 160ms backwards' } });
-const petal = css({ opacity: 0, '[data-blooms] &': { animation: 'wsPetalFalls token(durations.fete) token(easings.part) 420ms' }, _motionReduce: { animation: 'none!' } });
+// The bird flies in from beyond the edge, which must not let the page scroll sideways. `--u`: one unit of the phone's garden.
+const layer = css({ position: 'absolute', inset: 0, overflowX: 'clip', pointerEvents: 'none', '--u': 'max(1px, 100cqw / 390)' });
+const phoneGarden = css({ position: 'absolute', right: 0, bottom: 0, width: 'calc(390 * var(--u))', height: 'calc(196 * var(--u))', [WIDE]: { display: 'none' } });
+const wideGarden = css({ display: 'none', [WIDE]: { display: 'block', position: 'absolute', left: 'calc(50% - 690px)', bottom: 0, width: '1280px', height: '186px' }, [COMPUTER]: { left: 'calc(50% - 640px)' } });
+
+// Low hours are set on the hills, which follow the foot of the sky; high ones hang from its top, clear of the longest title.
+const body = css({
+  position: 'absolute', left: 'calc(var(--x) - 2.5 * var(--r))', top: 'calc(var(--y) - 2.5 * var(--r))', width: 'calc(5 * var(--r))', height: 'calc(5 * var(--r))',
+  '--x': 'calc(100% - 113px)', '--y': '-22px', '--r': '13px',
+  [PHONE]: {
+    '&[data-high]': { '--x': 'calc(100% - 132px)', '--y': '32px', '--r': '16px' },
+    _matin: { '--x': 'calc(100% - 128 * var(--u))', '--y': 'calc(100% - 180 * var(--u))', '--r': 'calc(22 * var(--u))' },
+    _soir: { '--x': 'calc(100% - 92 * var(--u))', '--y': 'calc(100% - 180 * var(--u))', '--r': 'calc(30 * var(--u))' },
+  },
+  [WIDE]: {
+    '&, &[data-high]': { '--x': 'calc(50% + 70px)', '--y': '36px', '--r': '20px' },
+    _matin: { '--x': 'calc(50% + 60px)', '--y': 'calc(100% - 160px)', '--r': '30px' },
+    _soir: { '--x': 'calc(50% + 140px)', '--y': 'calc(100% - 164px)', '--r': '38px' },
+  },
+  [COMPUTER]: {
+    '&, &[data-high]': { '--x': '50%', '--y': '72px', '--r': '32px' },
+    _matin: { '--x': 'calc(50% - 160px)', '--y': 'calc(100% - 136px)', '--r': '46px' },
+    _soir: { '--x': 'calc(50% + 330px)', '--y': 'calc(100% - 150px)', '--r': '58px' },
+    _dark: { '--y': '92px', '--r': '40px' },
+  },
+  'html[data-arrival] &': { animation: 'wsBodyIn token(durations.eclosion) token(easings.arrive) calc(0ms - var(--arrived-for, 0ms)) backwards' }, _motionReduce: { animation: 'none!' },
+});
+
+// Hangs from the top right corner, whatever the words do to the height of the sky. Its parts are placed in shares of it.
+const tree = css({
+  position: 'absolute', right: 0, top: '-110px', width: '390px', height: '300px', [PHONE]: { top: '-74px' }, [WIDE]: { top: '-96px', width: '468px', height: '360px' }, [COMPUTER]: { top: '-66px', width: '1280px', height: '330px' },
+  '& > *': { position: 'absolute', overflow: 'visible' }, '& > [data-branch]': { inset: 0, width: '100%', height: '100%' },
+  '& [data-bloom]': { transformBox: 'fill-box', transformOrigin: 'center' },
+  'html[data-arrival] &': { '& [data-bloom]': { animation: 'wsFlowerIn token(durations.eclosion) token(easings.rebond) calc(60ms * var(--i) - var(--arrived-for, 0ms)) backwards' } },
+  '[data-blooms] &': { '& [data-bloom]:last-of-type': { animation: 'wsFlowerIn token(durations.eclosion) token(easings.rebond) 160ms backwards' } },
+  _motionReduce: { '& [data-bloom]': { animation: 'none!' } },
+});
+const onPhone = css({ lg: { display: 'none' } });
+const onComputer = css({ display: 'none', lg: { display: 'block' } });
+const petal = css({ left: '69.2%', top: '78.3%', width: '7.2%', aspectRatio: '1', lg: { left: '82.5%', top: '84.5%', width: '3.2%' }, opacity: 0, '[data-blooms] &': { animation: 'wsPetalFalls token(durations.fete) token(easings.part) 420ms' }, _motionReduce: { animation: 'none!' } });
 const bird = css({
-  pointerEvents: 'auto', '--from-today': '7.3vw', lg: { '--from-today': '6.76vw' },
+  left: '74.2%', top: '62.4%', width: '20.3%', aspectRatio: '60 / 48', lg: { left: '85.9%', top: '62.4%', width: '8.8%', '--from-today': '-80px', '--k': '-3.2' }, pointerEvents: 'auto', '--from-today': '-45px', '--k': '-1.4',
   'html[data-arrival] &': { animation: 'wsBirdIn token(durations.eclosion) token(easings.arrive) calc(180ms - var(--arrived-for, 0ms)) backwards' },
   '[data-blooms] &': { animation: 'wsBirdMoves token(durations.eclosion) token(easings.arrive) backwards' },
   _motionReduce: { animation: 'none!' },
 });
 
-// Height of each day's flower above the bottom of the card, following the bough.
-const FLOWER_Y = [11, 17.1, 19.6, 17.4, 12.5, 8.8, 9.5];
-
-function place(i: number, y: number, size: number) {
-  return { '--i': i, '--y': `${y}px`, '--s': `${size}px` } as CSSProperties;
-}
-
-/** Decoration only (ADR-0129): the week strip carries the same facts in words. */
-export function HomeSkyArt({ week }: { readonly week: ReadonlyArray<DayStatus> }) {
-  const id = useId();
-  const p = `${id.replace(/:/g, '')}-`;
-  const days = Array.from({ length: 7 }, (_, i) => week[i] ?? 'none');
-  const todayDone = days[6] === 'solved';
+/** The garden, the hour and the branch (ADR-0138), decoration only: the week strip says the same in words. */
+export function HomeSkyArt({ week, highSky }: { readonly week: ReadonlyArray<DayStatus>; /** The title leaves room for the sun beside it. */ readonly highSky: boolean }) {
+  // Nothing to look at on the branch yet: it sings.
+  const sings = !week.some((status) => status !== 'none');
   return (
     <div className={layer} aria-hidden="true">
-      <svg width="0" height="0" style={{ position: 'absolute' }}><Defs p={p} /></svg>
-      <svg className={bough} viewBox="0 0 390 34" preserveAspectRatio="none">
-        <path fill="#5A3C2C" d="M-14 18.6 C-0 17.0 42 11.0 70 8.7 C97 6.3 125 4.2 153 4.5 C181 4.8 209 8.6 237 10.4 C265 12.2 293 15.6 320 15.5 C348 15.4 390 10.9 404 10.0 L404 16.8 C390 17.9 348 23.1 320 23.6 C293 24.1 265 21.2 237 19.8 C209 18.4 181 15.0 153 15.1 C125 15.2 97 17.8 70 20.6 C42 23.4 -0 29.9 -14 31.8 Z" />
-        <path fill="none" stroke="#8A624A" strokeWidth="1.6" opacity="0.7" vectorEffect="non-scaling-stroke" d="M-14 22.0 C-0 20.3 42 14.3 70 11.8 C97 9.4 125 7.1 153 7.3 C181 7.5 209 11.2 237 12.9 C265 14.6 293 17.8 320 17.6 C348 17.4 390 12.8 404 11.8" />
-      </svg>
-      {days.map((status, i) => {
-        // The bird sits where today's flower will open.
-        if (i === 6 && !todayDone) return null;
-        return (
-          <svg key={i} className={cx(perch, flower, status === 'solved' ? i === 6 && todayFlower : bud)} style={place(i, FLOWER_Y[i], 50)} viewBox="0 0 50 50" data-bloom={status}>
-            {status === 'solved' ? (
-              <>
-                <use href={`#${p}leaf`} x="35" y="13.7" width="15" height="15" />
-                <use href={`#${p}bl`} width="50" height="50" />
-              </>
-            ) : status === 'helped' ? (
-              <>
-                <use href={`#${p}leaf`} x="33" y="14.7" width="14" height="14" />
-                <use href={`#${p}bud`} x="7" y="1" width="36" height="36" />
-              </>
-            ) : status === 'started' ? (
-              <use href={`#${p}bud`} x="9" y="3.6" width="32" height="32" />
-            ) : (
-              <use href={`#${p}bud`} x="16.5" y="15.1" width="17" height="17" />
-            )}
-          </svg>
-        );
-      })}
-      {todayDone ? <svg className={cx(perch, petal)} style={place(6, 18, 30)} viewBox="0 0 28 28"><use href={`#${p}blp`} /></svg> : null}
-      <HomeBird className={cx(perch, bird)} style={todayDone ? place(5.44, 19.1, 40) : place(5.97, 15, 58)} viewBox="-32 -32 64 64" />
+      <SkyBody className={body} high={highSky} />
+      <Garden view="phone" className={phoneGarden} />
+      <Garden view="wide" className={wideGarden} />
+      <div className={tree}>
+        <svg data-branch="" className={onPhone} viewBox="0 0 390 300"><PaperBranch scene="phone" week={week} /></svg>
+        <svg data-branch="" className={onComputer} viewBox="0 0 1280 330"><PaperBranch scene="computer" week={week} /></svg>
+        {week[6] === 'solved' ? <svg className={petal} viewBox="-14 -14 28 28"><PaperPetal x={0} y={5} r={10} /></svg> : null}
+        <HomeBird className={bird} mirrored pose={sings ? 'singing' : 'perched'} />
+      </div>
     </div>
   );
 }

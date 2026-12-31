@@ -14,7 +14,7 @@ async function show(node: ReactNode) {
 }
 
 describe('HomeSky', () => {
-  it('leads to the account and keeps the bough out of the accessible tree', async () => {
+  it('leads to the account and keeps the branch out of the accessible tree', async () => {
     const { container } = await show(<><HomeBar playerName="mésange" /><HomeSky week={['solved', 'started']} hello="Bonsoir" title={'Dimanche\n27 décembre'} action={<button type="button">Jouer</button>} /></>);
     expect(screen.getByRole('heading', { level: 1, name: /Dimanche\s27 décembre/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ton espace, mésange' })).toHaveAttribute('href', '/reglages');

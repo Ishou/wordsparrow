@@ -24,17 +24,16 @@ const stars = (all: typeof PHONE_STARS | typeof WIDE_STARS) => all.map(([x, y, r
 /** What stands behind a page away from the home: the sky, then the sun or the moon, the stars, and one bough that nothing on the page moves or hides. */
 export function PageSky({ wideContent }: { readonly wideContent: boolean }) {
   const prefixId = `${useId().replace(/:/g, '')}-`;
-  const now = new Date();
   return (
     <div className={skyFrame} aria-hidden="true">
       <div className={cx(ground, followsSky)} />
       <div className={cx(phone, farAway)}>
         <svg className={cx(field, nightOnly)}>{stars(PHONE_STARS)}</svg>
-        <SkyBody now={now} className={phoneBody} />
+        <SkyBody className={phoneBody} />
       </div>
       <div className={cx(wide, drifts)}>
         <svg className={cx(field, nightOnly)}>{stars(WIDE_STARS)}</svg>
-        <SkyBody now={now} className={wideContent ? cx(besideWideColumn, farAway) : besideColumn} />
+        <SkyBody className={wideContent ? cx(besideWideColumn, farAway) : besideColumn} />
       </div>
       <div className={cx(corner, drifts)}><Bough prefixId={prefixId} /></div>
     </div>
