@@ -82,7 +82,9 @@ finish a grid, whether they come back, and whether they tell others. Matomo
 
 6. **Word of mouth is a place.** The link shared after a win carries
    `de=partage`; a first page under `/join/` counts as `invitation`, unless its
-   address already names a place. Both names are reserved.
+   address already names a place. Both names are reserved. That address keeps its
+   form, so a reload, going back, or a page opened from the site or after signing
+   in is told apart by the browser, and counts nothing.
 
 7. **Reading rule.** Under ten arrivals a place says nothing. Read event totals,
    never the visits log.
