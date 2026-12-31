@@ -70,6 +70,16 @@ const lobbyWs = ws.link('*://*/v1/lobbies/:lobbyId/ws');
 let wsOutage = false;
 let failLobbyFetches = 0;
 const activeWsClients = new Set<{ close: (code?: number, reason?: string) => void; send: (data: string) => void }>();
+const lobbyStateOf = (lobby: Lobby, joined: boolean) => JSON.stringify({
+  type: 'lobbyState',
+  players: lobby.players,
+  ownerSessionId: lobby.ownerSessionId,
+  state: lobby.state,
+  mode: lobby.mode,
+  gridConfig: lobby.gridConfig,
+  ...(joined ? { code: lobby.code } : {}),
+  game: joined ? lobby.game : withoutLetters(lobby).game,
+});
 const tellOwner = (lobbyId: string, owner: string | null, account: string | null) => {
   for (const c of activeWsClients) c.send(JSON.stringify({ type: 'ownershipChanged', lobbyId, newOwnerSessionId: owner, newOwnerUserId: account }));
 };
@@ -117,6 +127,11 @@ const gameWsTestApi = {
   hostLeaves(lobbyId: string) {
     updateLobby(lobbyId, (current) => ({ ...current, ownerSessionId: BOT_SESSION_ID, ownerless: true }));
     tellOwner(lobbyId, null, null);
+  },
+  // Everybody but the local player goes away, or comes back.
+  setAbsent(lobbyId: string, me: string, absent: boolean) {
+    const next = updateLobby(lobbyId, (current) => ({ ...current, players: current.players.map((p) => (p.sessionId === me ? p : { ...p, absent: absent || undefined })) }));
+    if (next) for (const c of activeWsClients) c.send(lobbyStateOf(next, true));
   },
   addRacers(lobbyId: string, count: number) { updateLobby(lobbyId, (current) => withRacers(current, count)); },
   deleteLobby,
@@ -467,18 +482,7 @@ const lobbyWsHandler = lobbyWs.addEventListener('connection', ({ client, params 
   const sendSnapshot = (): void => {
     const lobby = getLobby(lobbyId);
     if (!lobby) return;
-    client.send(
-      JSON.stringify({
-        type: 'lobbyState',
-        players: lobby.players,
-        ownerSessionId: lobby.ownerSessionId,
-        state: lobby.state,
-        mode: lobby.mode,
-        gridConfig: lobby.gridConfig,
-        ...(joinedSessionId ? { code: lobby.code } : {}),
-        game: joinedSessionId ? lobby.game : withoutLetters(lobby).game,
-      }),
-    );
+    client.send(lobbyStateOf(lobby, joinedSessionId !== null));
   };
 
   const ensureBotJoined = (): void => {

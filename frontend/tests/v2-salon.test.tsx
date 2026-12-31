@@ -271,6 +271,33 @@ describe('v2 SalonScreen', () => {
     expect(screen.getByText('Grille 9 × 9, choisie par l’hôte')).toBeTruthy();
   });
 
+  const without = (away: PlayerId): Lobby => ({ ...baseLobby, players: baseLobby.players.map((p) => (p.playerId === away ? { ...p, absent: true } : p)) });
+
+  it('says who is not there for now, never the player themselves', async () => {
+    const { container, unmount } = await renderSalonReady({ lobby: without(guestPlayerId) });
+    expect(screen.getByText('Amie').closest('li')).toHaveTextContent('Pas là pour l’instant');
+    expect(screen.queryByText('En ligne')).toBeNull();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Lancer la partie' }).disabled).toBe(false);
+    await expectAxeClean(container);
+    unmount();
+    await renderSalonReady({ lobby: without(ownerPlayerId) });
+    expect(screen.getByText('En ligne')).toBeTruthy();
+    expect(screen.queryByText('Pas là pour l’instant')).toBeNull();
+  });
+
+  it('tells an invited player that the host is away', async () => {
+    const guest = { isHost: false, currentPlayerId: guestPlayerId };
+    const { container, unmount } = await renderSalonReady({ ...guest, lobby: without(ownerPlayerId) });
+    expect(screen.getByRole('heading', { name: 'L’hôte n’est pas là pour l’instant' })).toBeTruthy();
+    expect(screen.getByText('La partie pourra commencer à son retour.')).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Mésange va lancer la partie' })).toBeNull();
+    await expectAxeClean(container);
+    unmount();
+    await renderSalonReady({ ...guest, lobby: without(guestPlayerId) });
+    expect(screen.getByRole('heading', { name: 'Mésange va lancer la partie' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'L’hôte n’est pas là pour l’instant' })).toBeNull();
+  });
+
   it('renames the player from their own row', async () => {
     const { props } = await renderSalonReady();
     fireEvent.click(screen.getByRole('button', { name: 'Changer mon pseudo' }));

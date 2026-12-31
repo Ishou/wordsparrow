@@ -202,6 +202,8 @@ export function reduceLobby(current: LobbyView, event: GameEvent, receivedAt: nu
         lobby: {
           ...current.lobby,
           state: 'IN_PROGRESS',
+          // Told in the waiting room alone: kept, it would outlast the player's return.
+          players: current.lobby.players.map((player) => ({ ...player, absent: undefined })),
           // Fresh game = no entries yet. The list grows as `cellUpdated`
           // frames arrive (and any reconnect-time `lobbyState` snapshot
           // carries the authoritative server-side set). Same posture for

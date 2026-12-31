@@ -74,6 +74,12 @@ describe('reduceLobby', () => {
     expect(reduceLobby(solved, started).durationMs).toBeNull();
   });
 
+  it('forgets who was away from the waiting room once the game starts', () => {
+    const away = { ...baseLobby, players: baseLobby.players.map((player) => ({ ...player, absent: true })) };
+    const started = reduceLobby({ ...baseView, lobby: away }, { type: 'gameStarted', puzzle, startedAt: '2026-05-02T15:31:00Z' as Instant });
+    expect(started.lobby.players.map(({ absent }) => absent)).toEqual([undefined]);
+  });
+
   it('keeps the grid it holds when a snapshot brings the same one, and takes another one', () => {
     const game = { puzzle, entries: [], lockedPositions: [], startedAt: '2026-05-02T15:31:00Z' as Instant, completedAt: null };
     const playing: LobbyView = { ...baseView, lobby: { ...baseLobby, state: 'IN_PROGRESS', game } };
