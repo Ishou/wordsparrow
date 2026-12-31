@@ -39,6 +39,12 @@ fills the last cell runs the usual completion check.
 
 On a device that has never seen the grid, letters appear shortly after it opens.
 
+`/play` without a date is the grid of the day, which changes at midnight UTC. A page loaded
+again there opens the grid it was left on, at its own address, as long as that grid is begun
+and not finished; `openedDaily.ts` keeps which one in the browser's history entry, by the
+server's own date. Midnight never changes a grid on the screen, and signing in from it returns
+to its date.
+
 ### 2. One stored value per grid
 
 Each grid gets its own localStorage key, `bliss.solo.grid.<session>.<puzzleId>`,
