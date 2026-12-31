@@ -63,7 +63,7 @@ const PARTS: Pairs = {
   onTileRose: ['tileRose'], onTileSky: ['tileSky'], onTileGreen: ['tileGreen'], onTileSand: ['tileSand'],
   drawnClue: ['surface', 'surfaceSoft'], drawnEdge: ['surface'], sampleFoundEdge: ['sampleFound'],
   thumbClue: ['thumbEmpty'], thumbLetter: ['thumbEmpty'],
-  statusOnline: ['surface'], statusIdle: ['surface'], statusLost: ['surface'],
+  statusOnline: ['surface', 'surfaceSoft'], statusIdle: ['surface', 'surfaceSoft'], statusLost: ['surface', 'surfaceSoft'],
   cellAction: [...FACES, 'clueCurrent'],
   cellSeam: ['cell'], cellWrongFlap: ['cellWrongInk'],
   cellSolvedEdge: ['cellSolved'], cellWrongEdge: ['cellWrong'], cellGivenEdge: ['cellGiven', 'markerSoft'],

@@ -9,30 +9,30 @@ import { PlayerFace } from '@/ui/page/PlayerFace';
 // ADR-0072 compact co-op roster: dumb — takes the player list + derived presence sets, renders an avatar + status dot per peer.
 
 const strip = css({ display: 'flex', alignItems: 'center' });
-const pills = css({ gap: '6px' });
-const crowdStrip = css({ bg: 'ws.glass', backdropFilter: 'blur(10px)', borderRadius: 'wsPill', marginInline: '-14px', padding: '4px 2px', boxShadow: 'wsGlass' });
+const pills = css({ flexWrap: 'wrap', gap: '6px' });
+const crowdStrip = css({ bg: 'ws.surfaceSoft', borderRadius: 'wsControlSmall', marginInline: '-14px', padding: '4px 2px' });
 const chip = css({ minWidth: 0, display: 'inline-flex', alignItems: 'center' });
-const pill = css({ gap: '6px', bg: 'ws.glass', backdropFilter: 'blur(10px)', border: '0.5px solid token(colors.ws.glassBorder)', borderRadius: 'wsPill', padding: '3px 9px 3px 3px', boxShadow: 'wsGlass' });
+const pill = css({ gap: '6px', bg: 'ws.surfaceSoft', borderRadius: 'wsControlSmall', padding: '4px 9px 4px 5px' });
 const crowdChip = css({ flex: 1, justifyContent: 'center', position: 'relative', gap: '1px' });
 const crowdDot = css({ position: 'absolute', left: 'calc(50% - 3px)', bottom: 0, boxShadow: '0 0 0 1.5px token(colors.ws.surface)' });
 // On a phone they share the header's row: face and score side by side, or one under the other when there are many or the screen is narrow.
 const headerStrip = css({ gap: '6px' });
 const headerCrowd = css({ gap: '2px' });
 const stacked = { flexDirection: 'column', gap: 0, height: '44px', padding: 0, bg: 'transparent' } as const;
-const headerPill = css({ position: 'relative', gap: '5px', height: '32px', padding: '0 9px 0 3px', borderRadius: '16px', bg: 'color-mix(in srgb, token(colors.ws.surface) 72%, transparent)', _dark: { bg: 'color-mix(in srgb, token(colors.ws.text) 18%, transparent)' }, color: 'ws.text', '@media (max-width: 359px)': { ...stacked, _dark: { bg: 'transparent' } } });
+const headerPill = css({ position: 'relative', gap: '5px', height: '34px', padding: '0 9px 0 4px', borderRadius: '10px', bg: 'ws.surface', boxShadow: 'wsOnCard', color: 'ws.text', '@media (max-width: 359px)': { ...stacked, boxShadow: 'none', color: 'ws.skyText' } });
 const headerStack = css({ ...stacked, position: 'relative', justifyContent: 'center' });
 const headerScore = css({ flex: 'none', fontFamily: 'wsUi', fontSize: '14px', fontWeight: 'black', lineHeight: '18px', fontVariantNumeric: 'tabular-nums' });
 const headerStackScore = css({ flex: 'none', fontFamily: 'wsUi', fontSize: '12px', fontWeight: 'black', lineHeight: '14px', fontVariantNumeric: 'tabular-nums', '@media (max-width: 359px)': { fontSize: '11px' } });
 // On the corner of the face, whose size gives the place.
 const headerDot = css({ position: 'absolute', left: '22px', top: '21px', boxShadow: '0 0 0 1.5px token(colors.ws.surface)', '@media (max-width: 359px)': { left: 'calc(50% + 5px)' } });
 const headerStackDot = css({ position: 'absolute', left: 'calc(50% + 4px)', top: '20px', boxShadow: '0 0 0 1.5px token(colors.ws.surface)' });
-const name = css({ minWidth: 0, fontFamily: 'wsUi', fontSize: '12.5px', fontWeight: 'bold', color: 'ws.jadeInk', maxWidth: '88px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' });
+const name = css({ minWidth: 0, fontFamily: 'wsUi', fontSize: '12.5px', fontWeight: 'bold', color: 'ws.text', maxWidth: '88px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' });
 const crowdName = css({ srOnly: true });
 const dot = css({
   flex: 'none',
   width: '7px',
   height: '7px',
-  borderRadius: '50%',
+  borderRadius: '2px',
 });
 const dotConnected = css({ background: 'ws.statusOnline' });
 const dotTyping = css({ background: 'ws.sakuraDark' });
@@ -44,8 +44,7 @@ const count = css({
   fontSize: '11.5px',
   fontWeight: 'black',
   fontVariantNumeric: 'tabular-nums',
-  color: 'ws.jadeInk',
-  opacity: 0.75,
+  color: 'ws.text',
   minWidth: '12px',
   textAlign: 'center',
 });
