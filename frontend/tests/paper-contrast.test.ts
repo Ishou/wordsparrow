@@ -63,8 +63,8 @@ const PARTS: Pairs = {
   ticket: ['surface', 'surfaceSoft'],
   onAvatar: ['avatar'],
   onTileRose: ['tileRose'], onTileSky: ['tileSky'], onTileGold: ['tileGold'], onTileGreen: ['tileGreen'], onTileSand: ['tileSand'],
-  drawnClue: ['surface', 'surfaceSoft'], drawnEdge: ['surface'], sampleFoundEdge: ['sampleFound'],
-  thumbClue: ['thumbEmpty'], thumbLetter: ['thumbEmpty'],
+  drawnClue: ['surface', 'surfaceSoft', 'thumbEmpty'], drawnEdge: ['surface'], sampleFoundEdge: ['sampleFound'],
+  thumbLetter: ['thumbEmpty'],
   statusOnline: ['surface', 'surfaceSoft'], statusIdle: ['surface', 'surfaceSoft'], statusLost: ['surface', 'surfaceSoft'],
   cellAction: [...FACES, 'clueCurrent'],
   // The dots of a check lie on any face; an arrow into the word in hand takes the ink of its clue.
@@ -81,7 +81,7 @@ const STRONG_PARTS: Pairs = { line: ['surface'], hairline: ['card'], cellEdge: [
 /** Nothing is read from these: what they show is said by a word, a shape or a place. */
 const NOTHING_TO_READ: readonly Name[] = [
   'modeMulti', 'modeCustom', 'or', 'sableHover', 'scrim', 'glass', 'glassSoft', 'glassHover', 'glassBorder', 'skeletonJade', 'skeletonDeep', 'skeletonOnCard',
-  'drawnWord', 'drawnMat', 'drawnMatChosen', 'thumbShared', 'sampleEdge', 'keyEdge', 'clueSheetEdge',
+  'thumbShared', 'sampleEdge', 'keyEdge', 'clueSheetEdge',
   'sunLow', 'sunLowHalo', 'sunHigh', 'sunRays', 'sunSetting', 'moon', 'moonFace', 'star',
   'popSky', 'popLip', 'ticketEdge', 'ticketDots', 'buttonEdge', 'sheetEdge', 'shade', 'board', 'cellShade', 'sceneSun', 'sceneSunEdge', 'sceneMist', 'sceneHill', 'sceneBank', 'sceneWater', 'sceneSand', 'sceneStone',
   'sceneBark', 'sceneBarkEdge', 'scenePine', 'scenePineEdge', 'sceneRoof', 'sceneWall', 'sceneShade',

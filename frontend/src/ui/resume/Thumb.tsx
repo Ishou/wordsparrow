@@ -1,21 +1,13 @@
 import { css } from 'styled-system/css';
+import { SmallGrid } from '@/ui/v2/SmallGrid';
 
 const thumb = css({ flex: 'none' });
-const clueFill = css({ fill: 'ws.thumbClue' });
-const letterFill = css({ fill: 'ws.thumbLetter' });
-const emptyFill = css({ fill: 'ws.thumbEmpty' });
-
-const CLUES = [0, 2, 4, 10, 13, 17, 20];
-const LETTERS = Array.from({ length: 25 }, (_, i) => i).filter((i) => !CLUES.includes(i));
+const SHAPE = ['#...', '....', '..#.', '....'];
+const PLACES = 14;
 
 /** A small grid, as full as the one it stands for. */
 export function Thumb({ pct }: { readonly pct: number }) {
-  const filled = LETTERS.slice(0, Math.round((pct / 100) * LETTERS.length));
-  return (
-    <svg className={thumb} width="53" height="53" viewBox="0 0 53 53" aria-hidden="true">
-      {Array.from({ length: 25 }, (_, i) => (
-        <rect key={i} x={(i % 5) * 11} y={Math.floor(i / 5) * 11} width="9" height="9" rx="2" className={CLUES.includes(i) ? clueFill : filled.includes(i) ? letterFill : emptyFill} />
-      ))}
-    </svg>
-  );
+  let left = Math.round((pct / 100) * PLACES);
+  const rows = SHAPE.map((row) => row.replaceAll('.', () => (left-- > 0 ? 'o' : '-')));
+  return <svg className={thumb} width="53" height="53" viewBox="0 0 53 53" aria-hidden="true"><SmallGrid rows={rows} width={53} /></svg>;
 }
