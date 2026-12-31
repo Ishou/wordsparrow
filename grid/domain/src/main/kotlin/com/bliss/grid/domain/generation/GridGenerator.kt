@@ -334,8 +334,9 @@ class GridGenerator(
         random: Random = Random.Default,
         cooldownPolicy: ClueCooldownPolicy = ClueCooldownPolicy.Inert,
         layoutAttempts: Int = LIBRARY_LAYOUT_ATTEMPTS,
+        fewTrappedFirst: Boolean = false,
     ): LibraryResult? {
-        val picked = layouts.shuffled(random).take(layoutAttempts)
+        val picked = layouts.shuffled(random).sortedByDescending { fewTrappedFirst && it.hasFewTrappedLetters }.take(layoutAttempts)
         // The last attempt may use every word, so a corpus or cooldown that cannot do without long conjugations, many plurals or hard words that cross still fills.
         val attempts = picked.take(layoutAttempts - 1).map { it to false } + picked.takeLast(1).map { it to true }
         return attempts.firstNotNullOfOrNull { (layout, everyWord) ->

@@ -281,6 +281,24 @@ class GeneratePuzzleUseCaseTest {
     }
 
     @Test
+    fun `a daily tries the shapes with few trapped letters first, then the others`() {
+        val few = GridLayout(listOf("#.#.#.#.#", ".........", "#........", ".........", "#........"))
+        val trapping = GridLayout(listOf("#.#.#.#.#", ".........", "#.#.#.#..", ".........", "#........"))
+        check(few.hasFewTrappedLetters && !trapping.hasFewTrappedLetters)
+        val broken = GridLayout(List(5) { "#########" })
+        val shapes = { layouts: List<GridLayout>, recent: Set<GridLayout> ->
+            (0 until 10)
+                .map { seed ->
+                    libraryUseCase(*layouts.toTypedArray()).executeDistilled(9, 5, random = Random(seed), recentLayouts = recent)!!
+                }.map { GridLayout.of(it) }
+                .toSet()
+        }
+        assertThat(shapes(listOf(few, trapping), emptySet())).isEqualTo(setOf(few))
+        assertThat(shapes(listOf(few, trapping), setOf(few))).isEqualTo(setOf(trapping))
+        assertThat(shapes(listOf(broken, trapping), emptySet())).isEqualTo(setOf(trapping))
+    }
+
+    @Test
     fun `executeDistilled distils when no library layout fills`() {
         val broken = GridLayout(listOf("#####", "#####", "#####", "#####", "####."))
         assertThat(libraryUseCase(broken).executeDistilled(random = Random(1))).isNotNull()

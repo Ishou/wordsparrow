@@ -49,6 +49,29 @@ class LayoutLibraryFillTest {
     }
 
     @Test
+    fun `layouts with few trapped letters go first when asked to`() {
+        val trapping = GridLayout(List(9) { if (it % 2 == 0) "#.#.#.#.#" else "........." })
+        check(fillable.hasFewTrappedLetters && !trapping.hasFewTrappedLetters)
+        val lifted = { fewTrappedFirst: Boolean ->
+            (0 until 20)
+                .map {
+                    gen
+                        .fillFromLibrary(
+                            List(3) {
+                                trapping
+                            } + fillable,
+                            constraints,
+                            Random(it),
+                            layoutAttempts = 2,
+                            fewTrappedFirst = fewTrappedFirst,
+                        )?.rulesLifted
+                }.toSet()
+        }
+        assertThat(lifted(true)).isEqualTo(setOf<Boolean?>(false))
+        assertThat(lifted(false)).isEqualTo(setOf<Boolean?>(null, false, true))
+    }
+
+    @Test
     fun `gives up when no layout fills`() {
         assertThat(gen.fillFromLibrary(listOf(unfillable), constraints, Random(1))).isNull()
         assertThat(gen.fillFromLibrary(emptyList(), constraints, Random(1))).isNull()
