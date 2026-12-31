@@ -261,6 +261,17 @@ class RaceTest {
     }
 
     @Test
+    fun `a removal takes the grid away even finished, and the next rank stays the next`() {
+        val won = racing.finish(bob, 10)
+        val newCode = LobbyCode("Z9Y8X7")
+
+        val after = won.removing(bob.playerId, newCode, at(20))
+        assertThat(after.lobby).isEqualTo(won.lobby.removing(bob.playerId, newCode, at(20)))
+        assertThat(after.finish(alice, 30).ranks()).containsExactly("Alice" to 2)
+        assertThat(racing.removing(bob.playerId, newCode, at(20)).ranks()).containsExactly("Alice" to null)
+    }
+
+    @Test
     fun `a grid takes the name, device and seat of its player but keeps its place in the order`() {
         val back = alice.copy(pseudonym = Pseudonym("Alix"), seat = 5, joinedAt = at(50))
         val won = racing.finish(alice, 10)

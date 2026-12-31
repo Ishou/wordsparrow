@@ -38,15 +38,14 @@ import java.util.UUID
 internal fun GridConfig.toLabel(): String = "${width}x$height"
 
 /**
- * Shared collision-bounded `LobbyCode` minter — used by
- * [CreateLobbyUseCase] and [RotateLobbyCodeUseCase]. 32^6 keyspace makes
+ * Shared collision-bounded `LobbyCode` minter. 32^6 keyspace makes
  * collisions vanishingly unlikely; the bounded retry fails loudly on a
  * future volume regression instead of returning a duplicate code. Same
  * TOCTOU caveat as elsewhere — Postgres `UNIQUE (code)` will tighten it.
  */
 private const val MAX_CODE_MINT_ATTEMPTS = 8
 
-private suspend fun mintUniqueCode(repo: LobbyRepository): LobbyCode {
+internal suspend fun mintUniqueCode(repo: LobbyRepository): LobbyCode {
     repeat(MAX_CODE_MINT_ATTEMPTS) {
         val candidate = LobbyCode.generate()
         if (repo.findByCode(candidate) == null) return candidate

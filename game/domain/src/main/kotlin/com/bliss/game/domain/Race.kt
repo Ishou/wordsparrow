@@ -148,6 +148,13 @@ data class Race(
         return Race(next, kept.toMap())
     }
 
+    /** As [Lobby.removing]; the grid goes too, even finished, while the ranks given stay. */
+    fun removing(
+        playerId: PlayerId,
+        newCode: LobbyCode,
+        now: Instant,
+    ): Race = copy(grids = grids - playerId).after(lobby.removing(playerId, newCode, now))
+
     fun standings(present: Set<PlayerId>): List<RaceStanding> {
         val game = lobby.game ?: return emptyList()
         return grids.values.sortedWith(compareBy(JOIN_ORDER) { it.player }).map { grid ->

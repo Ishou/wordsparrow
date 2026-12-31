@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { GameEvent, Unsubscribe } from '@/application/game';
 import type { Instant, Player, PlayerId, Pseudonym, SessionId } from '@/domain/game';
 import type { Puzzle } from '@/domain';
+import { sessionStorageGridPlace } from '@/infrastructure/session/sessionStorageGridPlace';
 import { AnnouncerProvider } from '@/ui/components/a11y/Announcer';
 import { LiveCoopScreen, type LiveCoopScreenProps } from '@/ui/v2/multiplayer/LiveCoopScreen';
 import { CoopPresenceLayer } from '@/ui/v2/multiplayer/CoopPresenceLayer';
@@ -100,6 +101,36 @@ function letterInput(row: number, col: number): HTMLInputElement {
   if (!el) throw new Error(`no input at ${row},${col}`);
   return el;
 }
+
+describe('a shared grid, when the page is loaded again', () => {
+  const view = { scale: 1, x: 4, y: 6, whole: false, single: false, chosen: false, width: 390, height: 500, cell: 56, stride: 58, dpr: 1, pageTop: 0, pageHeight: 0 };
+  const round = `${puzzle.id} 2026-06-27T15:30:00Z`;
+  const keep = () => sessionStorageGridPlace.keep(round, { position: { row: 0, col: 2 }, direction: 'across', view });
+  const props = { gridPlaces: sessionStorageGridPlace };
+
+  it('opens on the cell that was in hand, the letters of the others in place', () => {
+    keep();
+    renderScreen({ ...props, initialEntries: [{ position: { row: 0, column: 1 }, letter: 'O' }] as never });
+    expect(letterInput(0, 2)).toHaveFocus();
+  });
+
+  it('opens as before in the next round, on the same grid too', () => {
+    keep();
+    renderScreen({ ...props, startedAt: '2026-06-27T16:00:00Z' });
+    expect(letterInput(0, 1)).toHaveFocus();
+  });
+
+  it('keeps nothing of a finished game, nor of a game that was left', () => {
+    keep();
+    const { unmount } = renderScreen({ ...props, isCompleted: true });
+    expect(letterInput(0, 2)).not.toHaveFocus();
+    window.dispatchEvent(new Event('pagehide'));
+    expect(sessionStorageGridPlace.read(round)).toBeNull();
+    keep();
+    unmount();
+    expect(sessionStorageGridPlace.read(round)).toBeNull();
+  });
+});
 
 describe('v2 LiveCoopScreen', () => {
   it('renders the board, the timer and the roster', () => {

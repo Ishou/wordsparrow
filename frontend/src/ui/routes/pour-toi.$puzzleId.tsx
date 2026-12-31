@@ -16,8 +16,8 @@ import { Route as AppLayoutRoute } from './app-layout';
 function Received({ puzzle }: { readonly puzzle: Puzzle }) {
   const { jouer = false } = Route.useSearch();
   const { authoredPuzzles, ...context } = Route.useRouteContext();
-  // Someone who comes back to their letters has already met the grid.
-  const [playing, setPlaying] = useState(() => jouer || context.soloEntriesStore.load(puzzle.id).length > 0);
+  // Someone who comes back to their letters, or to their place, has already met the grid.
+  const [playing, setPlaying] = useState(() => jouer || context.soloEntriesStore.load(puzzle.id).length > 0 || !!context.gridPlaces?.read(puzzle.id));
   const [reporting, setReporting] = useState(false);
   const { homeMemory } = context;
   useEffect(() => {
@@ -26,10 +26,10 @@ function Received({ puzzle }: { readonly puzzle: Puzzle }) {
     rememberReceived(homeMemory, { id: puzzle.id, width: puzzle.width, height: puzzle.height, total: puzzle.cells.filter(({ kind }) => kind === 'letter').length });
   }, [playing, jouer, homeMemory, puzzle]);
   if (!playing) return <ReceivedScreen puzzle={puzzle} authoredPuzzles={authoredPuzzles} analytics={context.analytics} onPlay={() => setPlaying(true)} />;
-  const { puzzleRepository, puzzleSolver, soloEntriesStore, soundPlayer, soundStore, displayStore, skipFilledStore, vibration, analytics, progressSyncService, authClient } = context;
+  const { puzzleRepository, puzzleSolver, soloEntriesStore, gridPlaces, soundPlayer, soundStore, displayStore, skipFilledStore, vibration, analytics, progressSyncService, authClient } = context;
   return (
     <>
-      <PlayScreen {...{ puzzle, puzzleRepository, puzzleSolver, soloEntriesStore, soundPlayer, soundStore, displayStore, skipFilledStore, vibration, analytics, progressSyncService, authClient }} onReportGrid={() => setReporting(true)} />
+      <PlayScreen {...{ puzzle, puzzleRepository, puzzleSolver, soloEntriesStore, gridPlaces, soundPlayer, soundStore, displayStore, skipFilledStore, vibration, analytics, progressSyncService, authClient }} onReportGrid={() => setReporting(true)} />
       <ReportGridSheet puzzleId={puzzle.id} authoredPuzzles={authoredPuzzles} open={reporting} onClose={() => setReporting(false)} />
     </>
   );

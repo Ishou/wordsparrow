@@ -137,6 +137,26 @@ abstract class RaceRepositoryContract<T>(
         }
 
     @Test
+    fun `a removal is stored whole, seat, code and finished grid, in a race and in a shared game`() =
+        runTest {
+            val newCode = LobbyCode("Z9Y8X7")
+            lobbies.save(waiting)
+            started()
+            change { finish(bob, 30) }
+            assertThat(lobbies.findByUserId(account).map { it.id }).isEqualTo(listOf(waiting.id))
+
+            assertThat(change { removing(bob.playerId, newCode, now.plusSeconds(40)) }).isEqualTo(stored())
+            assertThat(stored().grids.keys).isEqualTo(setOf(alice.playerId))
+            assertThat(lobbies.findByUserId(account)).isEmpty()
+            assertThat(lobbies.findByCode(waiting.code)).isNull()
+
+            val shared = waiting.copy(mode = LobbyMode.TOGETHER)
+            lobbies.save(shared)
+            lobbies.mutate(waiting.id) { it.removing(bob.playerId, newCode, now) }
+            assertThat(lobbies.findByCode(newCode)).isEqualTo(shared.removing(bob.playerId, newCode, now))
+        }
+
+    @Test
     fun `a host who gives the race up takes an unfinished grid away`() =
         runTest {
             lobbies.save(waiting)

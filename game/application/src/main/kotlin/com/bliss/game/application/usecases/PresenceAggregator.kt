@@ -163,6 +163,11 @@ class PresenceAggregator(
         }
     }
 
+    /** Drops [sessionId] without telling anybody. */
+    fun forget(sessionId: SessionId) {
+        sessions.remove(sessionId)
+    }
+
     /**
      * Records a server-authoritative cursor relocation triggered by an answer validation. Fires
      * [LobbyEvent.CursorBumped] regardless of the session's current presence state; callers

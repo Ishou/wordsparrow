@@ -3,6 +3,7 @@ package com.bliss.game.api
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEqualTo
+import assertk.assertions.isNotNull
 import assertk.assertions.isNull
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
@@ -13,14 +14,17 @@ import com.bliss.game.api.RaceSamples.bob
 import com.bliss.game.api.RaceSamples.lobbyId
 import com.bliss.game.api.RaceSamples.puzzleId
 import com.bliss.game.application.ports.Clock
+import com.bliss.game.application.ports.LobbyRepository
 import com.bliss.game.application.ports.PuzzleProvider
 import com.bliss.game.application.ports.RaceRepository
 import com.bliss.game.application.ports.WordValidator
+import com.bliss.game.application.usecases.StartRaceUseCase
 import com.bliss.game.application.usecases.UpdateCellUseCase
 import com.bliss.game.domain.GamePuzzle
 import com.bliss.game.domain.GameSession
 import com.bliss.game.domain.Letter
 import com.bliss.game.domain.LetterCell
+import com.bliss.game.domain.LobbyCode
 import com.bliss.game.domain.LobbyId
 import com.bliss.game.domain.LobbyLifecycleState
 import com.bliss.game.domain.LobbyMode
@@ -121,6 +125,49 @@ class RaceLogsTest {
 
             sessions.sendEach(lobbyId) { failure() }
             assertLogged("ws.broadcast.frame_failed")
+        }
+
+    @Test
+    fun `a lobby that cannot be read when the handover ends keeps no other from being checked`() =
+        runTest {
+            val repo = InMemoryLobbyRepository()
+            repo.save(RaceSamples.waiting(alice))
+            val unread = LobbyId("7gQ2xK9q")
+            repo.save(RaceSamples.waiting(alice).copy(id = unread, code = LobbyCode("B2C3D4")))
+            val lobbies =
+                object : LobbyRepository by repo {
+                    override suspend fun findById(id: LobbyId) = if (id == unread) failure() else repo.findById(id)
+                }
+            val clock =
+                object : Clock {
+                    override fun now() = at.plusMillis(testScheduler.currentTime)
+                }
+            val puzzles =
+                object : PuzzleProvider {
+                    override suspend fun fetch(
+                        width: Int,
+                        height: Int,
+                        ownerSessionId: SessionId,
+                    ): GamePuzzle = failure()
+                }
+            val sessions = SessionManager()
+            val rooms = LobbyRooms(lobbies, repo, sessions, StartRaceUseCase(repo, puzzles, clock), clock, backgroundScope)
+            val seatless =
+                listOf(unread, lobbyId).associateWith { id ->
+                    RecordingSocket().also {
+                        sessions.register(id, it)
+                        sessions.bindSession(id, it, bob.sessionId.value)
+                    }
+                }
+            rooms.catchUp(LobbyId("7gQ2xK9r"))
+            advanceTimeBy(61_000)
+
+            val logged = appender.list.single { it.message.startsWith("lobby.handover_check_failed") }
+            assertThat(logged.formattedMessage)
+                .isEqualTo("lobby.handover_check_failed lobbyId=${unread.value} cause=java.lang.IllegalStateException")
+            assertThat(logged.throwableProxy).isNull()
+            assertThat(seatless.getValue(lobbyId).closed).isNotNull()
+            assertThat(seatless.getValue(unread).closed).isNull()
         }
 
     @Test

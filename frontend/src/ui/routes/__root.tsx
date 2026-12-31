@@ -8,6 +8,7 @@ import type { GameClient, LobbyClient } from '@/application/game';
 import type { LobbyJoinCodeStash } from '@/application/session/LobbyJoinCodeStash';
 import type { SessionClient } from '@/application/session/SessionClient';
 import type { ProgressSyncService } from '@/application/progress';
+import type { GridPlaceStore } from '@/application/session/GridPlaceStore';
 import type { SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
 import type { SurveyAnonStore, SurveyClient } from '@/application/survey';
 import type { CorrectionClient } from '@/application/correction';
@@ -62,6 +63,7 @@ export interface AppRouterContext {
   readonly wordsRepository?: WordsRepository;
   readonly sessionClient: SessionClient;
   readonly soloEntriesStore: SoloEntriesStore;
+  readonly gridPlaces?: GridPlaceStore;
   // Solo-progress sync side-channel (ADR-0075); optional so Vitest fixtures can omit it.
   readonly progressSyncService?: ProgressSyncService;
   // What the home last showed; optional so Vitest fixtures can omit it.

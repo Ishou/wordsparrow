@@ -2,11 +2,13 @@ package com.bliss.game.api
 
 import assertk.assertThat
 import assertk.assertions.containsExactly
+import assertk.assertions.endsWith
 import assertk.assertions.hasSize
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isNotEqualTo
+import assertk.assertions.isNotNull
 import assertk.assertions.isNull
 import com.bliss.game.api.RaceSamples.alice
 import com.bliss.game.api.RaceSamples.at
@@ -20,10 +22,12 @@ import com.bliss.game.application.ports.Clock
 import com.bliss.game.application.ports.PuzzleFetchException
 import com.bliss.game.application.ports.PuzzleProvider
 import com.bliss.game.application.ports.RaceRepository
+import com.bliss.game.application.usecases.RemovePlayerUseCase
 import com.bliss.game.application.usecases.ReturnToSalonUseCase
 import com.bliss.game.application.usecases.StartRaceUseCase
 import com.bliss.game.application.usecases.UseCaseOutcome
 import com.bliss.game.domain.GamePuzzle
+import com.bliss.game.domain.LobbyCode
 import com.bliss.game.domain.LobbyId
 import com.bliss.game.domain.LobbyMode
 import com.bliss.game.domain.Player
@@ -33,6 +37,7 @@ import com.bliss.game.domain.SessionId
 import com.bliss.game.infrastructure.InMemoryLobbyRepository
 import io.ktor.server.websocket.DefaultWebSocketServerSession
 import io.ktor.utils.io.InternalAPI
+import io.ktor.websocket.CloseReason
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -92,6 +97,11 @@ class LobbyRoomsTest {
             change { it.giveUp(player.playerId, it.puzzleId(), clock.now())!! }
             rooms.changed(lobbyId, RaceEvent.GIVE_UP)
         }
+
+        suspend fun remove(player: Player) =
+            RemovePlayerUseCase(repo, repo, clock).let { remove ->
+                rooms.removalTurn(lobbyId) { remove(lobbyId, alice.sessionId, alice.userId, player.playerId) }
+            }
 
         suspend fun puzzle() = repo.findRace(lobbyId)!!.puzzleId()
     }
@@ -154,6 +164,107 @@ class LobbyRoomsTest {
                 ).isEqualTo(setOf<String?>("A2B3C4"))
                 assertThat(others.flatMap { it.received() }.filter { "code" in it }).isEmpty()
             }
+        }
+
+    @Test
+    fun `every connection of a player who has no seat any more is told so and closed, without the new code`() =
+        racing(alice, bob, carol) {
+            for (mode in LobbyMode.entries) {
+                repo.mutate(lobbyId) { it.copy(mode = mode, players = RaceSamples.waiting(alice, bob, carol).players) }
+                val gone = listOf(connect(bob), connect(bob, proved = false))
+                val others = listOf(connect(alice), connect(carol), connect(null))
+                repo.mutate(lobbyId) { it.copy(players = it.players - bob.playerId, code = LobbyCode("Z9Y8X7")) }
+                rooms.snapshot(lobbyId)
+                rooms.snapshot(lobbyId)
+                test.runCurrent()
+
+                for (socket in gone) {
+                    val told = socket.received()
+                    assertThat(told.map { it.type }).containsExactly("seatGone", "error")
+                    assertThat(
+                        told
+                            .last()
+                            .getValue("errorType")
+                            .jsonPrimitive.content,
+                    ).endsWith("/wrong-code")
+                    assertThat(socket.closed?.knownReason).isEqualTo(CloseReason.Codes.NORMAL)
+                }
+                for (socket in others) {
+                    assertThat(socket.received().map { it.type }).containsExactly("lobbyState", "lobbyState")
+                    assertThat(socket.closed).isNull()
+                }
+            }
+        }
+
+    @Test
+    fun `a removal tells the others who left, the new code and the new standings, in this order`() =
+        racing(alice, bob, carol) {
+            val (alices, bobs) = connect(alice) to connect(bob)
+            connect(carol)
+            remove(bob)
+
+            assertThat(bobs.received().map { it.type }).containsExactly("seatGone", "error")
+            val (left, lobby, race) = alices.received().also { assertThat(it).hasSize(3) }
+            assertThat(left.type).isEqualTo("playerLeft")
+            assertThat(lobby.getValue("code").jsonPrimitive.content).isEqualTo(repo.findById(lobbyId)!!.code.value)
+            assertThat(race.type).isEqualTo("raceState")
+            assertThat(race["race"]!!.jsonObject.getValue("standings").jsonArray).hasSize(2)
+        }
+
+    @Test
+    fun `removing the last one still playing begins the countdown, unless one player is left`() =
+        racing(alice, bob, carol) {
+            val alices = connect(alice)
+            connect(bob)
+            connect(carol)
+            change { it.finishes(alice) }
+            rooms.changed(lobbyId, RaceEvent.FINISH)
+            giveUp(carol)
+            assertThat(alices.received().countsDown()).isEqualTo(false)
+
+            remove(bob)
+            assertThat(alices.received().countsDown()).isEqualTo(true)
+            remove(carol)
+            assertThat(alices.received().countsDown()).isEqualTo(false)
+        }
+
+    @Test
+    fun `a removal on one server holds on the other, which has not heard of it`() =
+        racing {
+            val elsewhere = Fixture(test)
+            val here = LobbyRooms(repo, repo, elsewhere.sessions, startRace, clock, test.backgroundScope)
+            val bobs = elsewhere.connect(bob)
+            here.joined(lobbyId, bobs)
+            remove(bob)
+            assertThat(bobs.received().map { it.type }).containsExactly("lobbyState")
+
+            val carols = elsewhere.connect(null)
+            here.joined(lobbyId, carols)
+            assertThat(bobs.received().map { it.type }).containsExactly("seatGone", "error")
+        }
+
+    @Test
+    fun `a connection whose seat went before its own snapshot receives nothing after the goodbye`() =
+        racing {
+            val carols = connect(carol)
+            rooms.snapshotTo(lobbyId, carols)
+            assertThat(carols.received().map { it.type }).containsExactly("seatGone", "error")
+        }
+
+    @Test
+    fun `a seat taken away by the former server closes its connections here within the first minute`() =
+        racing {
+            val (alices, bobs) = connect(alice) to connect(bob)
+            rooms.joined(lobbyId, alices)
+            listOf(alices, bobs).forEach { it.received() }
+            repo.mutate(lobbyId) { it.copy(players = it.players - bob.playerId) }
+
+            test.advanceTimeBy(59.seconds)
+            assertThat(bobs.received()).isEmpty()
+            test.advanceTimeBy(2.seconds)
+            assertThat(bobs.received().map { it.type }).containsExactly("seatGone", "error")
+            assertThat(bobs.closed).isNotNull()
+            assertThat(alices.closed).isNull()
         }
 
     @Test

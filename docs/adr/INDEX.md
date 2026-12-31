@@ -49,7 +49,7 @@ ADR-0018  game/**                                  Game bounded context: HTTP + 
 ADR-0019  */api/asyncapi.yaml                      AsyncAPI 2.6, not 3.x
 ADR-0025  frontend/src/**/analytics/**             Matomo + RGPD posture
 ADR-0026  frontend/**/sw.*                         PWA offline cache via Workbox; injectManifest hand-authored SW owns precache + navigateFallback denylist + NetworkFirst (2026-07-11 amendment)
-ADR-0026  frontend/src/infrastructure/pwa.*         PWA transparent update — look for a version on every return to the app; switch before the first touch, on a screen change or while hidden, never during play or while the page unloads (2026-12-26 amendment); with a grid or the countdown of a race on screen, only while hidden, on a screen change that leaves it or after an hour untouched (2026-12-30 amendment)
+ADR-0026  frontend/src/infrastructure/pwa.*         PWA transparent update — look for a version on every return to the app; switch before the first touch, on a screen change or while hidden, never during play or while the page unloads (2026-12-26 amendment); with a grid or the countdown of a race on screen, only while hidden, on a screen change that leaves it or after an hour untouched; a load of the page finds the place in the grid again, kept in `sessionStorage` (2026-12-30 amendment)
 ADR-0026  frontend/index.html                      Inline recovery: reload, a bounded number of times, when the stylesheet or entry script is missing during a deploy (2026-12-28 amendment)
 ADR-0027  infra/observability/**                   SigNoz on ClickHouse
 ADR-0038  infra/observability/**                   k8s-infra subchart for per-pod/node metrics; OTLP exporter preset pins

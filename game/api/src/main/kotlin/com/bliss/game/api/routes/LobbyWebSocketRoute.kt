@@ -174,10 +174,14 @@ fun Route.lobbyWebSocketRoute(
         // Track the player's identity once they joinLobby so we can synthesize
         // a playerLeft broadcast on disconnect even if they never sent leaveLobby.
         var memberSessionId: String? = null
+        // Kept after a voluntary departure, which ends the one above.
+        var lastSessionId: String? = null
 
         try {
             for (frame in incoming) {
                 if (frame !is Frame.Text) continue
+                // Told that it has no seat, and not closed yet.
+                if (!sessionManager.isRegistered(lobbyId, this)) continue
                 val parsed = parseFrameOrError(frame.readText()) ?: continue
                 memberSessionId =
                     handleFrame(
@@ -196,6 +200,7 @@ fun Route.lobbyWebSocketRoute(
                         rematchDelay,
                         recheckWords,
                     )
+                memberSessionId?.let { lastSessionId = it }
             }
         } finally {
             val restarting = sessionManager.leaving
@@ -203,7 +208,9 @@ fun Route.lobbyWebSocketRoute(
                 sessionManager.recipientOf(lobbyId, this)?.takeIf { !restarting && it.proved && sessionManager.isRace(lobbyId) }?.playerId
             // Before the connection goes, so that a start at this moment does not leave the player out.
             val loss = racer?.let { races.rooms.lost(lobbyId, it) }
-            val boundSessionId = sessionManager.unregister(lobbyId, this) ?: memberSessionId
+            val boundSessionId = sessionManager.unregister(lobbyId, this)
+            // Without a seat its player is not awaited, and the others have been told.
+            if (boundSessionId == null) lastSessionId?.let { presenceAggregator?.forget(SessionId(it)) }
             races.rooms.disconnected(lobbyId)
             if (loss != null) {
                 backgroundScope.launch {
@@ -447,6 +454,22 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
             }
             memberSessionId
         }
+        is ClientToServerFrame.RemovePlayer -> {
+            val sid =
+                effectiveId ?: run {
+                    sendNotJoined()
+                    return memberSessionId
+                }
+            val removed =
+                try {
+                    PlayerId(parsed.playerId)
+                } catch (_: IllegalArgumentException) {
+                    sendError("Joueur inconnu", "playerId doit être un UUID.")
+                    return memberSessionId
+                }
+            sendRefusal(races.remove(lobbyId, SessionId(sid), verifiedUserId, removed))
+            memberSessionId
+        }
         is ClientToServerFrame.Rematch -> {
             val sid =
                 effectiveId ?: run {
@@ -597,7 +620,7 @@ private suspend inline fun DefaultWebSocketServerSession.parsePuzzleId(
         refused()
     }
 
-/** In a race whoever must hear of a success has already been told. */
+/** Whoever must hear of a success has already been told. */
 private suspend fun DefaultWebSocketServerSession.sendRefusal(outcome: UseCaseOutcome<*>) {
     if (outcome is UseCaseOutcome.Failure) send(encode(outcome.error.toErrorFrame()))
 }

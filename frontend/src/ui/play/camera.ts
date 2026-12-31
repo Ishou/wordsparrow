@@ -1,3 +1,4 @@
+import type { GridView } from '@/application/session/GridPlaceStore';
 import type { Position } from '@/domain';
 
 /** Where the grid is drawn in its frame: a point p of the grid shows at p × scale + (x, y). */
@@ -177,4 +178,19 @@ export function showsCell(camera: Camera, { across, line, at }: Word, frame: Fra
   const middle = (index: number) => (index * stride + cell / 2) * camera.scale;
   const [x, y] = [camera.x + middle(across ? at : line), camera.y + middle(across ? line : at)];
   return x >= 0 && x <= frame.width && y >= 0 && y <= frame.height;
+}
+
+/** The view a player left, shown again: exactly in the same frame, otherwise what a change of size would have made of it. */
+export function reopen(left: GridView, word: Word | undefined, frame: Frame, board: Board): { readonly camera: Camera; readonly chosen: boolean } {
+  const single = isSingleView(frame, board);
+  const chosen = left.chosen && single === left.single;
+  const { scale, x, y } = left;
+  if (left.width === frame.width && left.height === frame.height && left.cell === board.cell && left.stride === board.stride && left.dpr === board.dpr) return { camera: { scale, x, y }, chosen };
+  if (chosen ? left.whole : single) return { camera: wholeView(frame, board), chosen };
+  const next = chosen ? Math.max(crisp(scale, board), wholeScale(frame, board)) : CLOSE_SCALE;
+  // The same point of the grid stays in the middle.
+  const middle = (length: number, offset: number, now: number) => now / 2 - ((length / 2 - offset) / (scale * left.stride)) * next * board.stride;
+  const camera = bound({ scale: next, x: middle(left.width, x, frame.width), y: middle(left.height, y, frame.height) }, frame, board);
+  const inView = word && showsCell({ scale, x, y }, word, { ...frame, width: left.width, height: left.height }, { ...board, cell: left.cell, stride: left.stride });
+  return { camera: inView ? follow(camera, word, 'write', frame, board) : camera, chosen };
 }

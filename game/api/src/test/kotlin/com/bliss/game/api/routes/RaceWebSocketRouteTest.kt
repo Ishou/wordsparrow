@@ -15,6 +15,7 @@ import com.bliss.game.api.RaceSamples.at
 import com.bliss.game.api.RaceSamples.lobbyId
 import com.bliss.game.api.RaceSamples.writes
 import com.bliss.game.api.SessionManager
+import com.bliss.game.api.WebSocketPresenceBroadcaster
 import com.bliss.game.api.testRaces
 import com.bliss.game.api.type
 import com.bliss.game.application.auth.CookieVerifier
@@ -26,6 +27,7 @@ import com.bliss.game.application.ports.WordValidator
 import com.bliss.game.application.usecases.CreateLobbyUseCase
 import com.bliss.game.application.usecases.JoinLobbyUseCase
 import com.bliss.game.application.usecases.LeaveLobbyUseCase
+import com.bliss.game.application.usecases.PresenceAggregator
 import com.bliss.game.application.usecases.RelinquishOwnershipUseCase
 import com.bliss.game.application.usecases.RematchUseCase
 import com.bliss.game.application.usecases.RenameSelfUseCase
@@ -41,6 +43,7 @@ import com.bliss.game.domain.LobbyCode
 import com.bliss.game.domain.LobbyId
 import com.bliss.game.domain.LobbyMode
 import com.bliss.game.domain.Player
+import com.bliss.game.domain.PlayerId
 import com.bliss.game.domain.Position
 import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.SessionId
@@ -56,6 +59,7 @@ import io.ktor.client.request.cookie
 import io.ktor.server.application.install
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.testApplication
+import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
 import io.ktor.websocket.readText
@@ -64,6 +68,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -83,6 +88,7 @@ import io.ktor.server.websocket.WebSockets as ServerWebSockets
 class RaceWebSocketRouteTest {
     private val alice = RaceSamples.alice.copy(userId = null)
     private val bob = RaceSamples.bob
+    private val carol = RaceSamples.carol
 
     private class Connection(
         private val socket: DefaultClientWebSocketSession,
@@ -107,12 +113,16 @@ class RaceWebSocketRouteTest {
         }
 
         suspend fun close() = socket.close()
+
+        suspend fun closed() = withTimeout(5_000) { socket.closeReason.await()?.knownReason }
     }
 
     private class Fixture(
         val http: HttpClient,
         val repo: InMemoryLobbyRepository,
         private val clock: Fixed,
+        val sessions: SessionManager,
+        val presence: PresenceAggregator,
     ) {
         /** In the first minute of a server, whoever joins makes it tell everybody. */
         fun afterTheFirstMinute() {
@@ -187,6 +197,7 @@ class RaceWebSocketRouteTest {
     private fun lobby(
         mode: LobbyMode = LobbyMode.RACE,
         grace: Duration = 1.minutes,
+        withPresence: Boolean = false,
         block: suspend Fixture.() -> Unit,
     ) = testApplication {
         val repo = InMemoryLobbyRepository()
@@ -194,6 +205,7 @@ class RaceWebSocketRouteTest {
         val clock = Fixed()
         val sessions = SessionManager()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val presence = PresenceAggregator(clock, WebSocketPresenceBroadcaster(sessions))
         lateinit var fixture: Fixture
         val useCases =
             LobbyUseCases(
@@ -219,6 +231,7 @@ class RaceWebSocketRouteTest {
                     SessionSecrets(InMemorySessionSecretRepository()),
                     testRaces(repo, sessions, scope, clock) { fixture.nextGrid() },
                     InMemoryLobbyWriteCoordinator(),
+                    presence.takeIf { withPresence },
                     backgroundScope = scope,
                     reconnectGrace = grace,
                     cookieVerifier = ACCOUNT_COOKIE,
@@ -226,7 +239,7 @@ class RaceWebSocketRouteTest {
             }
         }
         try {
-            fixture = Fixture(createClient { install(WebSockets) }, repo, clock)
+            fixture = Fixture(createClient { install(WebSockets) }, repo, clock, sessions, presence)
             fixture.block()
         } finally {
             scope.cancel()
@@ -287,6 +300,62 @@ class RaceWebSocketRouteTest {
             alices.send("""{"type":"setMode","mode":"RACE"}""")
 
             for (connection in listOf(alices, bobs)) assertThat(connection.frame("lobbyState").text("mode")).isEqualTo("RACE")
+        }
+
+    private fun removing(player: String) = """{"type":"removePlayer","playerId":"$player"}"""
+
+    @Test
+    fun `somebody removed is out on every connection, and only the new code lets them in again`() =
+        lobby(LobbyMode.TOGETHER) {
+            val alices = listOf(join(alice), join(alice))
+            val bobs = listOf(join(bob), join(bob))
+            (alices + bobs).forEach { it.settle() }
+            alices.first().send(removing(bob.playerId.value))
+
+            for (connection in bobs) {
+                assertThat(connection.next().type).isEqualTo("seatGone")
+                assertThat(connection.next().text("errorType")).contains("wrong-code")
+                assertThat(connection.closed()).isEqualTo(CloseReason.Codes.NORMAL)
+            }
+            val code = repo.findById(lobbyId)!!.code.value
+            assertThat(code).isNotEqualTo("A2B3C4")
+            for (connection in alices) assertThat(connection.frame("lobbyState").text("code")).isEqualTo(code)
+
+            val back = connect()
+            assertThat("code" in back.next()).isFalse()
+            for (old in listOf(joining(bob), joining(bob).replace(""","code":"A2B3C4"""", ""))) {
+                back.send(old)
+                assertThat(back.next().text("errorType")).contains("wrong-code")
+            }
+            back.send(joining(bob).replace("A2B3C4", code))
+            assertThat(back.frame("lobbyState").text("code")).isEqualTo(code)
+        }
+
+    @Test
+    fun `nobody but the host removes, not even themselves, and the name must be a player's`() =
+        lobby {
+            val (alices, bobs) = join(alice) to join(bob)
+            val before = repo.findById(lobbyId)
+            for ((connection, player, refusal) in listOf(
+                Triple(bobs, alice.playerId.value, "not-owner"),
+                Triple(alices, alice.playerId.value, "invalid-state"),
+                Triple(alices, "bob", "/protocol"),
+                Triple(connect().also { it.next() }, bob.playerId.value, "/protocol"),
+            )) {
+                connection.send(removing(player))
+                assertThat(connection.frame("error").text("errorType")).contains(refusal)
+            }
+            assertThat(repo.findById(lobbyId)).isEqualTo(before)
+        }
+
+    @Test
+    fun `a player who leaves while they are removed is gone once`() =
+        racing { alices, bobs ->
+            bobs.send("""{"type":"leaveLobby"}""")
+            alices.send(removing(bob.playerId.value))
+            alices.settle()
+            assertThat(repo.findRace(lobbyId)!!.grids.keys).isEqualTo(setOf(alice.playerId))
+            assertThat(repo.findById(lobbyId)!!.code.value).isNotEqualTo("A2B3C4")
         }
 
     @Test
@@ -513,4 +582,78 @@ class RaceWebSocketRouteTest {
             assertThat(alices.frame("raceState").of(bob, "playing").toBoolean()).isFalse()
         }
     }
+
+    private fun withoutCode(join: String) = join.replace(""","code":"A2B3C4"""", "")
+
+    private suspend fun Connection.isDismissed() {
+        frame("seatGone")
+        assertThat(next().text("errorType")).contains("wrong-code")
+        assertThat(closed()).isEqualTo(CloseReason.Codes.NORMAL)
+    }
+
+    @Test
+    fun `a guest's tab whose seat has gone to another device of the account comes back without a code`() =
+        lobby(LobbyMode.TOGETHER) {
+            val tab = join(bob)
+            InMemoryLobbyWriteCoordinator().withUserLock(ACCOUNT.userId) {
+                repo.rebindAnonSeats(it, bob.sessionId, ACCOUNT.userId, ACCOUNT.displayName, null)
+            }
+            tab.settle()
+            val second = connect(signedIn = true)
+            second.send(withoutCode(joining(carol)))
+            second.settle()
+            tab.isDismissed()
+
+            val back = connect(signedIn = true)
+            back.send(withoutCode(joining(bob)))
+            assertThat("code" in back.next()).isFalse()
+            assertThat(back.frame("lobbyState").text("code")).isEqualTo("A2B3C4")
+            second.settle()
+            assertThat(repo.findById(lobbyId)!!.players.keys).isEqualTo(setOf(alice.playerId, PlayerId(ACCOUNT.userId.value)))
+        }
+
+    @Test
+    fun `the device still signed in needs the code once the account signs out where it joined last`() =
+        lobby(LobbyMode.TOGETHER) {
+            repo.mutate(lobbyId) { it.copy(players = it.players - bob.playerId) }
+            val devices = listOf(connect(signedIn = true), connect(signedIn = true))
+            for ((connection, device) in devices zip listOf(bob, carol)) {
+                connection.send(joining(device))
+                connection.settle()
+            }
+            InMemoryLobbyWriteCoordinator().withUserLock(ACCOUNT.userId) {
+                repo.unbindUserSeats(it, ACCOUNT.userId, carol.pseudonym)
+            }
+            join(alice)
+            devices.first().isDismissed()
+
+            val back = connect(signedIn = true)
+            back.send(withoutCode(joining(bob)))
+            assertThat(back.frame("error").text("errorType")).contains("wrong-code")
+            assertThat(repo.findById(lobbyId)!!.players.keys).isEqualTo(setOf(alice.playerId, carol.playerId))
+        }
+
+    @Test
+    fun `what a connection sends after the goodbye is dropped, and the others do not hear that it is lost`() =
+        lobby(LobbyMode.TOGETHER, withPresence = true) {
+            val focus = """{"type":"cellFocus","row":0,"column":1,"direction":"across"}"""
+            val (alices, bobs) = join(alice) to join(bob)
+            bobs.send(focus)
+            bobs.settle()
+            alices.settle()
+            val dismissed =
+                sessions
+                    .joined(lobbyId)
+                    .filterValues { it.playerId == bob.playerId }
+                    .keys
+                    .single()
+            sessions.unregister(lobbyId, dismissed)
+
+            bobs.send(focus)
+            bobs.close()
+            withTimeout(5_000) { while (presence.trackedSessionCount() > 0) delay(10) }
+            assertThat(sessions.getPresence(lobbyId).keys).isEqualTo(setOf(alice.sessionId.value))
+            alices.send("""{"type":"renameSelf","newPseudonym":""}""")
+            assertThat(alices.until("error").second).isEmpty()
+        }
 }

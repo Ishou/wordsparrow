@@ -91,6 +91,12 @@ sealed class ClientToServerFrame {
     @SerialName("rotateCode")
     object RotateCode : ClientToServerFrame()
 
+    @Serializable
+    @SerialName("removePlayer")
+    data class RemovePlayer(
+        val playerId: String,
+    ) : ClientToServerFrame()
+
     /** Owner-only rematch (ADR-0113), reuses the lobby's gridConfig. COMPLETED-only, but at any time in a race when [puzzleId] names it (ADR-0133). */
     @Serializable
     @SerialName("rematch")
@@ -151,6 +157,10 @@ sealed class ServerToClientFrame {
         val playerId: String,
         val sessionId: String,
     ) : ServerToClientFrame()
+
+    @Serializable
+    @SerialName("seatGone")
+    object SeatGone : ServerToClientFrame()
 
     @Serializable
     @SerialName("playerRenamed")

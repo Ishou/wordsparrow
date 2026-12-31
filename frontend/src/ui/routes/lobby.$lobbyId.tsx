@@ -335,6 +335,7 @@ function V2LobbyPage() {
             },
           }}
           resumeAt={left?.at}
+          gridPlaces={ctx.gridPlaces}
           puzzle={gridPuzzle}
           startedAt={game.startedAt}
           isCompleted={false}
