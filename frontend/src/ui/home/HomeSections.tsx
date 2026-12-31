@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { CaretRight, UserCircle } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
-import { gamesExpected } from '@/application/session/HomeMemory';
+import { gamesExpected, rememberGames } from '@/application/session/HomeMemory';
 import { sortGames } from '@/ui/grids/gamesModel';
 import { useGames, type Games, type GamesDeps } from '@/ui/grids/useGames';
 import { t } from '@/ui/i18n';
@@ -63,8 +63,8 @@ function WithGames({ multiplayer, ...rest }: PlayerSectionsProps & { readonly mu
   const [expectedGames] = useState(() => (games.loading ? gamesExpected(homeMemory) : games.list.length));
   const answered = !games.loading && !games.failed;
   useEffect(() => {
-    if (answered) homeMemory?.remember({ games: { count: sortGames(games.list, new Date()).current.length } });
-  }, [answered, games.list, homeMemory]);
+    if (answered && homeMemory && games.player !== null) rememberGames(homeMemory, games.player, sortGames(games.list, new Date()).current);
+  }, [answered, games.list, games.player, homeMemory]);
   return <Sections {...rest} games={games} expectedGames={expectedGames} />;
 }
 

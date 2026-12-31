@@ -422,6 +422,7 @@ ADR-0129  frontend/src/ui/i18n/messages.fr.ts             Words: the site says �
 ADR-0129  frontend/src/ui/home/**                        Home is the hub, no navigation bar; branch, flowers and bird are decoration only; legal links stay visible
 ADR-0129  frontend/src/ui/home/HomeSections.tsx           Columns on a computer (§6, §18): the week is half of the width in every case, no empty block, order in the page = order on the screen
 ADR-0129  frontend/src/ui/resume/**                      « Reprends » (§18): grids and games in one list, order held while the page is open, every face up to eight, the number said once both sources have answered; what a card says is written once, in `gridWords.ts` and `gamesModel.ts`
+ADR-0129  frontend/src/application/session/HomeMemory.ts   The games of the last visit (§18): kept for their owner only, without name, title nor join code
 ADR-0129  frontend/src/ui/home/TogetherSheet.tsx          Where « Rejoins un ami » is not a card, the card to play together asks create or join before anything is created (Words)
 ADR-0129  frontend/src/ui/home/ModeCards.tsx              One width (`JOIN_SHOWN`) shows « Rejoins un ami » as a card and turns « Joue à plusieurs », which asks, into « Crée une partie », which creates (Words)
 ADR-0129  frontend/src/ui/home/TogetherPage.tsx           The same for someone signed out, on a page: creating needs a free account, joining needs none (Words)

@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
-import type { LobbySummary } from '@/application/game';
 import type { LobbyId } from '@/domain/game';
+import type { ListedGame } from '@/ui/grids/gamesModel';
 
 /** Opens a game; one without a host is claimed instead, until it is finished (ADR-0098). */
 export function GameLink({ game, onClaim, className, children }: {
-  readonly game: LobbySummary;
+  readonly game: ListedGame;
   readonly onClaim: (id: LobbyId) => void;
   readonly className: string;
   readonly children: ReactNode;

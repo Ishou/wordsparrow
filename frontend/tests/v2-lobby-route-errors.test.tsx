@@ -11,6 +11,7 @@ import {
 } from '@/application/game';
 import type { SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
 import type { AuthClient } from '@/application/auth/AuthClient';
+import { localStorageHome } from '@/infrastructure/session/localStorageHome';
 import { AuthProvider } from '@/ui/components/auth';
 import type { Lobby, LobbyId, PlayerId, Pseudonym, SessionId } from '@/domain/game';
 import { Route as RootRoute } from '@/ui/routes/__root';
@@ -160,6 +161,7 @@ function renderLobbyRoute(getLobby: LobbyClient['getLobby']) {
       gameClient: stub.client,
       getSession: () => ({ sessionId, pseudonym }),
       setPseudonym: () => {},
+      homeMemory: localStorageHome,
       lobbyJoinCodeStash: { stash: () => {}, read: () => null, clear: () => {} },
     },
   });
@@ -185,11 +187,14 @@ afterEach(() => {
 
 describe('v2 /lobby/$lobbyId loader error routing', () => {
   it('shows « Partie introuvable » on a server-confirmed not-found and never auto-retries', async () => {
+    localStorageHome.remember({ games: { count: 1, last: { player: sessionId, since: 1, list: [{ id: lobbyId, state: 'IN_PROGRESS', playerCount: 2, lastActivityAt: '', progress: { solvedCells: 0, totalCells: 1 } }] } } });
     const getLobby = vi.fn().mockRejectedValue(notFoundError());
     renderLobbyRoute(getLobby);
     expect(await screen.findByText('Partie introuvable')).toBeTruthy();
     await new Promise((r) => setTimeout(r, 150));
     expect(getLobby).toHaveBeenCalledTimes(1);
+    // The home the player goes back to no longer offers it.
+    expect(localStorageHome.load()!.games).toMatchObject({ count: 0, last: { list: [] } });
   });
 
   it('recovers silently from a one-shot network failure — no error screen, no retry chrome', async () => {

@@ -111,3 +111,35 @@ describe('useResume', () => {
     expect(open({ started: [grid('d5', 5)], startedLoading: false, games: { list: [], loading: false, failed: true } }).keys()).toEqual(['d5']);
   });
 });
+
+describe('the list of the last visit', () => {
+  const missed = ['m1', 'm2', 'm3', 'm4'].map((date): StartedGrid => ({ kind: 'daily', date, title: date, pct: 0 }));
+  const last = (...list: LobbySummary[]) => ({ ...answered(...list), last: true as const });
+  const base = { startedLoading: false, missed, fillTo: 4 };
+  const show = (initialProps: ResumeSources) => {
+    const { result, rerender } = renderHook(useResume, { initialProps });
+    return { rerender, lines: () => (result.current.waiting ? 'waiting' : result.current.entries.map(({ key, gone }) => (gone ? `${key} gone` : key))), steady: () => result.current.steady };
+  };
+
+  it('shows at once, and what is new comes after everything, the days never opened included', () => {
+    const { lines, steady, rerender } = show({ ...base, started: [grid('d5', 5)], games: last(game('g3', 3)) });
+    expect([lines(), steady()]).toEqual([['g3', 'd5', 'm1', 'm2'], 4]);
+    rerender({ ...base, started: [grid('d5', 5), grid('d6', 2)], games: answered(game('new', 0), game('g3', 1)) });
+    expect([lines(), steady()]).toEqual([['g3', 'd5', 'm1', 'm2', 'new', 'd6'], 4]);
+  });
+
+  it('keeps the place of what is gone, and tells of a finished game what it became', () => {
+    const { lines, rerender } = show({ ...base, started: [grid('d5', 5), grid('d6', 6)], games: last(game('g3', 3), game('g4', 4)) });
+    const done = game('g4', 0, { state: 'COMPLETED' });
+    rerender({ ...base, started: [grid('d6', 6)], games: answered(done) });
+    expect(lines()).toEqual(['g3 gone', 'g4', 'd5 gone', 'd6']);
+  });
+
+  it('goes back to the placeholders once it is known to be somebody else’s', () => {
+    const { lines, rerender } = show({ ...base, started: [grid('d5', 5)], games: last(game('g3', 3)) });
+    rerender({ ...base, started: [grid('d5', 5)], games: LOADING });
+    expect(lines()).toBe('waiting');
+    rerender({ ...base, started: [grid('d5', 5)], games: answered(game('mine', 9)) });
+    expect(lines()).toEqual(['d5', 'mine', 'm1', 'm2']);
+  });
+});

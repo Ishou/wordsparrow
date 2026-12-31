@@ -429,6 +429,20 @@ describe('v2 /lobby/$lobbyId — what the home will know of a shared game', () =
     expect(localStorageHome.load()).toMatchObject({ playedTogether: true, games: { count: 0 } });
   });
 
+  it('keeps on the device what was just played, for the next visit to find it first, until it is over', async () => {
+    const kept = (id: string, lastActivityAt: string) => ({ id: id as LobbyId, state: 'IN_PROGRESS' as const, playerCount: 1, lastActivityAt, progress: { solvedCells: 0, totalCells: 1 } });
+    localStorageHome.remember({ games: { count: 2, last: { player: sessionId, since: 1, list: [kept('other', '2026-06-28T15:30:00Z'), kept(lobbyId, '2026-06-26T15:30:00Z')] } } });
+    const ids = () => localStorageHome.load()!.games!.last!.list.slice().sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt)).map(({ id }) => id);
+    await enter(inProgressLobby);
+    await screen.findByRole('button', { name: 'Options de la grille' });
+    expect(ids()).toEqual(['other', lobbyId]);
+    act(() => { for (const tell of [...subscribers]) tell({ type: 'cellUpdated', sessionId, row: 0, column: 0, letter: 'A', writtenAt: '2026-06-28T16:00:00Z' } as GameEvent); });
+    expect(ids()).toEqual([lobbyId, 'other']);
+    expect(JSON.stringify(localStorageHome.load())).not.toMatch(/A2B3C4|pseudonym/);
+    act(() => { for (const tell of [...subscribers]) tell({ type: 'lobbyState', ...inProgressLobby, state: 'COMPLETED' } as GameEvent); });
+    await waitFor(() => expect(ids()).toEqual(['other']));
+  });
+
   it('keeps nothing for a game that has not started', async () => {
     await enter(waitingLobby);
     await screen.findByText(SALON_MARKER);

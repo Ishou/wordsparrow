@@ -188,7 +188,7 @@ describe('the home while its sources answer one after the other', () => {
     const home = open(kept);
     await home.whoami.answer(player);
     await home.games.answer([game('a'), game('b'), { ...game('c'), state: 'COMPLETED' } as LobbySummary]);
-    expect(kept.kept?.games).toEqual({ count: 2 });
+    expect(kept.kept?.games).toMatchObject({ count: 2, last: { player: 'u-1', list: [{ id: 'a' }, { id: 'b' }] } });
     expect(cards()).not.toContain('/lobby/c');
   });
 
