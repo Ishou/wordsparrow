@@ -61,6 +61,21 @@ describe('PlayScreen, the solution of a past daily (ADR-0135)', () => {
     expect(screen.queryByRole('link', { name: 'Jouer la grille du jour' })).toBeNull();
   });
 
+  it('never lights « Suivante » while it is read, and lights it again on the grid of the player', async () => {
+    const below = puzzle.cells.map((cell) => ({ ...cell, position: { row: 1, col: cell.position.col } }));
+    const answer = { ...solution, cells: [...solution.cells, ...solution.cells.map((cell) => ({ ...cell, row: 1 }))] };
+    await openPast({ puzzle: { ...puzzle, height: 2, cells: [...puzzle.cells, ...below] } as Puzzle, answer: async () => answer });
+    const lit = () => screen.queryByRole('button', { name: 'Définition suivante à remplir' });
+    const cell = screen.getAllByRole('textbox')[2]!;
+    act(() => cell.focus());
+    fireEvent.keyDown(cell, { key: 'S' });
+    expect(lit()).not.toBeNull();
+    await show();
+    expect(lit()).toBeNull();
+    press('Revenir à ma grille');
+    expect(lit()).not.toBeNull();
+  });
+
   it('counts once per visit, and does not count the grid as finished afterwards', async () => {
     const { trackEvent, fetchSolution } = await openPast();
     await show();

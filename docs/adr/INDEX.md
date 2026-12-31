@@ -449,7 +449,7 @@ ADR-0129  frontend/src/ui/lib/playerColor.ts             Eight fixed player colo
 ADR-0129  frontend/src/domain/game/types.ts             `seatOf`: a player's seat gives their colour on every screen, letters of a shared grid included
 ADR-0129  frontend/src/ui/components/grid/**             The grid (§10): close view to play, whole view as a map on a phone, clues drawn at every size; spacing, arrows, current clue
 ADR-0129  frontend/src/ui/components/grid/playLayout.ts   Cells and gaps (§10) are whole pixels of the screen: take them from `useBoardGeometry`, never a fixed size; a scale at rest goes through `crisp` in camera.ts
-ADR-0129  frontend/src/ui/components/grid/useGridNavigation.ts  The cursor never leaves a word by itself, found or not (§13, amends §12); a locked cell always shows the letter the server knows
+ADR-0129  frontend/src/ui/components/grid/useGridNavigation.ts  The cursor never leaves a word by itself, found or not (§13, amends §12); it stays on the cell whose letter completes a word; a locked cell always shows the letter the server knows
 ADR-0129  frontend/src/ui/lib/motion.ts                  Motion of the game (§12): `transform` and `opacity` only, on the tokens, nothing with reduced motion; never delays a letter
 ADR-0129  frontend/src/ui/v2/multiplayer/**               What another player does (§12) shows quietly: it fades in, never rises nor vibrates, and waits while the player writes
 ADR-0129  frontend/src/ui/play/useFinale.ts              A finished grid (§12): one `fete`, once, skipped by any press or key; never for a grid opened again
