@@ -6,7 +6,7 @@ import { crowdPlaces, SEATS } from './crowdPlaces';
 
 const square = css({ position: 'relative', display: 'block', flex: 'none' });
 const place = css({ position: 'absolute' });
-const unknown = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none', borderRadius: '50%', bg: 'ws.modeMulti', color: 'white' });
+const unknown = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none', borderRadius: '28%', bg: 'ws.modeMulti', color: 'white', boxShadow: 'calc(var(--paper-side) * 1.5px) 2px 0 token(colors.ws.shade)' });
 
 /** Everybody in the game, in a square the size of a small grid. Decoration: the names stand beside it. */
 export function Crowd({ game, size }: { readonly game: ListedGame; readonly size: number }) {

@@ -66,7 +66,7 @@ const PARTS: Pairs = {
   statusOnline: ['surface'], statusIdle: ['surface'], statusLost: ['surface'],
   cellAction: [...FACES, 'clueCurrent'],
   cellSeam: ['cell'], cellWrongFlap: ['cellWrongInk'],
-  cellSolvedEdge: ['cellSolved'], cellWrongEdge: ['cellWrong'], cellGivenEdge: ['cellGiven'],
+  cellSolvedEdge: ['cellSolved'], cellWrongEdge: ['cellWrong'], cellGivenEdge: ['cellGiven', 'markerSoft'],
   leaf: ['cellSolved'],
   arrow: FACES, arrowOnSeat: SEATS, seatRing: SEATS,
   clueLine: ['clueSurface'],
