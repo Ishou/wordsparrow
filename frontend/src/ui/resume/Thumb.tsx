@@ -1,5 +1,5 @@
 import { css } from 'styled-system/css';
-import { clue } from '@/ui/v2/gridDrawing';
+import { clue, filledPlaces } from '@/ui/v2/gridDrawing';
 
 const thumb = css({ flex: 'none' });
 const PARTS = { letter: css({ fill: 'ws.thumbLetter' }), empty: css({ fill: 'ws.thumbEmpty' }), clue } as const;
@@ -18,7 +18,7 @@ const CLUE_ARROWS = each((x, y) => `M${x + 16} ${y + 7.5}h3.6m-1.6-1.6l1.6 1.6l-
 
 /** A few large cells of a grid, as full as the one it stands for: each clue with its text and its arrow. */
 export function Thumb({ pct }: { readonly pct: number }) {
-  const full = Math.round((pct / 100) * PLACES.length);
+  const full = filledPlaces(pct / 100, PLACES.length);
   return (
     <svg className={thumb} width="53" height="53" viewBox="0 -7.5 60 60" aria-hidden="true">
       <path className={PARTS.empty} d={cells(PLACES.slice(full))} />

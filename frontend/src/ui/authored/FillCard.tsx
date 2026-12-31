@@ -4,6 +4,7 @@ import { AUTHORED, gridFill, type AuthoredEntry, type GridFill } from '@/domain'
 import { t } from '@/ui/i18n';
 import { button, pastWords, primary } from '@/ui/page/pageStyles';
 import { plainCard } from '@/ui/player/SettingsRow';
+import { filledPlaces } from '@/ui/v2/gridDrawing';
 import { SmallGrid } from '@/ui/v2/SmallGrid';
 
 const card = cx(plainCard, pastWords, css({ padding: '16px' }));
@@ -21,12 +22,12 @@ const SHAPES: Record<GridFill, readonly string[]> = {
 };
 const ACROSS = 80;
 
-/** `share`: how much of the room is taken, from 0 to 1. */
+/** `share`: how much of the room is taken, from 0 to 1 and beyond. */
 function Drawing({ size, share }: { readonly size: GridFill; readonly share: number }) {
   const shape = SHAPES[size];
   const columns = shape[0]!.length;
   const places = [...shape.join('')].filter((kind) => kind === '.').length;
-  let left = share > 0 ? Math.max(1, Math.round(share * places)) : 0;
+  let left = filledPlaces(share, places);
   const rows = shape.map((row) => row.replaceAll('.', () => (left-- > 0 ? 'o' : '-')));
   return (
     <svg className={drawing} viewBox="0 0 100 90" aria-hidden="true">
@@ -52,7 +53,7 @@ export function FillCard({ ready, writing, again = false, onCreate, onMissing, c
   return (
     <div className={card}>
       <div className={line}>
-        <Drawing size={size} share={Math.min(1, letters / room)} />
+        <Drawing size={size} share={letters / room} />
         <div>
           <p className={name}>{t(full ? 'authored.fill.full' : `authored.fill.${size}`)}</p>
           <p id="authored-missing" className={detail}>{ready.length === 0 ? t('authored.fill.start') : missing > 0 ? t('authored.fill.missing', { count: missing }) : tight ? t('authored.fill.tight') : t('authored.fill.ready', { count: ready.length })}</p>

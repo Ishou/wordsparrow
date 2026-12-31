@@ -1,9 +1,9 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
-export interface Reading { readonly words: string; readonly ratio: number; readonly needs: number }
+interface Reading { readonly words: string; readonly ratio: number; readonly needs: number }
 
-/** Every line of words in view, the logo and the letters of drawings aside, against the least favourable point drawn behind it; only what falls short is returned. */
-export async function hardToRead(page: Page): Promise<Reading[]> {
+/** Every line of words in view, the logo and the letters of drawings aside, against the least favourable point drawn behind it: how many were read, and those that fall short. */
+async function readInk(page: Page): Promise<{ read: number; faint: Reading[] }> {
   const lines = await page.evaluate(() => {
     const found: { words: string; ink: number[]; needs: number; x: number; y: number; width: number; height: number }[] = [];
     const bar = document.querySelector('main header[data-scrolled=true]');
@@ -32,7 +32,7 @@ export async function hardToRead(page: Page): Promise<Reading[]> {
   const bare = await page.addStyleTag({ content: 'main *:not(svg, svg *) { -webkit-text-fill-color: transparent !important; text-decoration-color: transparent !important; }' });
   const image = (await page.screenshot({ scale: 'css', animations: 'disabled' })).toString('base64');
   await bare.evaluate((style) => (style as HTMLElement).remove());
-  return page.evaluate(async ({ image, lines }) => {
+  const faint = await page.evaluate(async ({ image, lines }) => {
     const drawn = await createImageBitmap(await (await fetch(`data:image/png;base64,${image}`)).blob());
     const canvas = new OffscreenCanvas(drawn.width, drawn.height).getContext('2d')!;
     canvas.drawImage(drawn, 0, 0);
@@ -47,6 +47,14 @@ export async function hardToRead(page: Page): Promise<Reading[]> {
       return { words, ratio: Number(ratio.toFixed(2)), needs };
     }).filter(({ ratio, needs }) => ratio < needs);
   }, { image, lines });
+  return { read: lines.length, faint };
+}
+
+/** Every line in view reads well, and at least `lines` of them were there to be read. */
+export async function expectReadable(page: Page, where: string, lines: number): Promise<void> {
+  const { read, faint } = await readInk(page);
+  expect(faint, where).toEqual([]);
+  expect(read, `${where}, lines read`).toBeGreaterThanOrEqual(lines);
 }
 
 /** As a player who asked the device for twice the size sees it. */

@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { PERSONAS } from '../personas/personas';
 import { become } from '../personas/seed';
 import { answerWith, signedIn } from './lib/api';
-import { hardToRead, twiceTheText } from './lib/inkContrast';
+import { expectReadable, twiceTheText } from './lib/inkContrast';
 import { PHONE, settled } from './lib/play';
 
 /** What may be written on the sky of a page; anything else needs a ground of its own. */
@@ -73,14 +73,14 @@ test.describe('words of a page', () => {
     for (const twice of [false, true]) {
       test(`read well wherever they lie, ${ambience}${twice ? ', twice as large' : ''}`, async ({ page }) => {
         await become(page, PERSONAS.visitor, ambience);
-        for (const path of ['/confidentialite', '/connexion', '/reglages', '/nulle-part']) {
+        for (const [path, lines] of [['/confidentialite', 10], ['/connexion', 4], ['/reglages', 10], ['/nulle-part', 3]] as const) {
           await page.goto(path);
           await settled(page);
           if (twice) await twiceTheText(page);
-          expect(await hardToRead(page), `${path}, top`).toEqual([]);
+          await expectReadable(page, `${path}, top`, lines);
           await page.getByRole('main').evaluate((main) => main.scrollTo(0, main.scrollHeight));
           await settled(page);
-          expect(await hardToRead(page), `${path}, end`).toEqual([]);
+          await expectReadable(page, `${path}, end`, lines);
         }
       });
     }

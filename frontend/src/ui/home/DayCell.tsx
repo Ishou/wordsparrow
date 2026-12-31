@@ -18,7 +18,7 @@ const opens = css({ '[data-blooms] &': { animation: 'wsFlowerIn token(durations.
 const inkTurns = css({ '[data-blooms] &': { animation: 'wsInk token(durations.passage) linear 60ms backwards' }, _motionReduce: { animation: 'none!' } });
 // Unseen inside its shape, the ground of a number still carries it when large text takes it past the edge.
 const num = css({ position: 'relative', bg: 'var(--plate)' });
-const roundedOff = css({ padding: '5px 3px', borderRadius: '6px' });
+const roundedOff = css({ padding: '5px 3px', borderRadius: '6px', lg: { paddingBlock: '7px' } });
 const onDisc = cx(roundedOff, css({ '--plate': 'var(--day-disc, token(colors.ws.surface))', lg: { '--plate': 'color-mix(in srgb, token(colors.ws.line) 50%, token(colors.ws.surface))' } }));
 const onRing = cx(roundedOff, css({ '--plate': 'token(colors.ws.surface)' }));
 const onBud = css({ '--plate': 'token(colors.ws.actionSoft)' });
