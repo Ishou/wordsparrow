@@ -70,7 +70,8 @@ The pictures of the ambience setting follow the same table. The moon no longer s
 | Violet | multiplayer, and the clues of a word its author chose | kept |
 | Blue | nothing any more: joining with a code takes the violet of multiplayer | changed |
 
-The eight seats keep their colours, their ink and their ring (§7). Night is pine green, no longer blue. Paper is
+The eight seats keep their hues and their ink, in brighter tones: the two closest, orange and sand, stand further
+apart, and the ring is a little darker to stay at 3:1 on each (§7). Night is pine green, no longer blue. Paper is
 cream, ink is dark green. The values live in `paperRoles.ts`, and screens still ask for a role.
 
 ### 7. New roles
