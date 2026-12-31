@@ -31,7 +31,7 @@ export function tokenOf(role: Role): { value: Record<string, string | Record<str
 const surface: Role = { day: PAPER, nuit: '#1C5145', strong: { nuit: '#0C332C' } };
 const surfaceSoft: Role = { day: '#F3EAD3', nuit: '#123F37', strong: { nuit: '#08211D' } };
 const text: Role = { day: INK, nuit: '#FFF6E0' };
-const textMuted: Role = { day: '#3B5839', nuit: '#CBE3D6', strong: { day: INK, nuit: '#FFF6E0' } };
+const textMuted: Role = { day: '#3B5839', soir: '#2A4A34', nuit: '#CBE3D6', strong: { day: INK, soir: '#2F0A20', nuit: '#FFF6E0' } };
 const line: Role = { day: '#E4DCC6', nuit: '#35705F', strong: { day: '#5F7A62', nuit: '#9CC4B2' } };
 const action: Role = { day: ROSE, nuit: '#FF9DB4', strong: { day: '#8E1D45', nuit: '#FFD0DA' } };
 const actionSoft: Role = { day: '#FFD9E0', nuit: '#7A2F52', strong: { nuit: '#561839' } };

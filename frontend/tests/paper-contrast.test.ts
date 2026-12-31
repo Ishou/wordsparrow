@@ -17,7 +17,7 @@ const FACES = ['cell', 'cellWord', 'cellSolved', 'cellGiven', 'cellWrong'] as co
 const WORDS: Pairs = {
   text: [...SHEETS, ...PAGE, 'actionSoft', 'sakuraBlush'],
   jadeInk: [...SHEETS, ...PAGE, 'actionSoft', 'sakuraBlush'],
-  textMuted: [...SHEETS, ...PAGE, 'actionSoft'],
+  textMuted: [...SHEETS, ...PAGE, 'skyTop', 'actionSoft'],
   khaki: [...SHEETS, ...PAGE],
   contentInk: ['card', 'surface'],
   eyebrow: ['surface', 'surfaceSoft', 'card'],
