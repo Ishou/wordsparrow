@@ -4,6 +4,7 @@ import { CircleNotch, EnvelopeSimple, GoogleLogo } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import { focusable } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
+import { isInAppBrowser } from '@/ui/lib/inAppBrowser';
 import { useBackDismiss } from '@/ui/lib/useBackDismiss';
 import { button, deep, quiet, textButton } from '@/ui/page/pageStyles';
 import { Sheet } from '@/ui/page/Sheet';
@@ -44,6 +45,7 @@ export function SignInSheet({ open, authClient, onClose, title, description, bac
   const disabled = href === '#' || redirecting;
   return (
     <Sheet open={open} onClose={onClose} title={title} description={description} backdropTestId={backdropTestId} finalFocusEl={finalFocusEl}>
+      {open && isInAppBrowser() ? <p className={note}>{t('v2.signin.inApp')}</p> : null}
       {/* Anchor required: the browser must follow the 302 chain to accept the callback Set-Cookie. */}
       <a href={href} aria-disabled={disabled ? true : undefined} aria-busy={redirecting || !returnTo || undefined} className={cx(button, deep, redirecting && busy)} onClick={() => { if (href !== '#') setRedirecting(true); }}>
         {redirecting ? <CircleNotch size={21} weight="bold" aria-hidden="true" className={spin} /> : <GoogleLogo size={21} weight="bold" aria-hidden="true" />}
