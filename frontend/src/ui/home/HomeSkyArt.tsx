@@ -22,7 +22,7 @@ const body = css({
   '--x': 'calc(100% - 113px)', '--y': '-22px', '--r': '13px',
   [PHONE]: {
     '&[data-high]': { '--x': 'calc(100% - 132px)', '--y': '32px', '--r': '16px' },
-    _matin: { '--x': 'calc(100% - 128 * var(--u))', '--y': 'calc(100% - 180 * var(--u))', '--r': 'calc(22 * var(--u))' },
+    _matin: { '--x': 'calc(100% - 119 * var(--u))', '--y': 'calc(100% - 178 * var(--u))', '--r': 'calc(20 * var(--u))' },
     _soir: { '--x': 'calc(100% - 92 * var(--u))', '--y': 'calc(100% - 180 * var(--u))', '--r': 'calc(30 * var(--u))' },
   },
   [WIDE]: {

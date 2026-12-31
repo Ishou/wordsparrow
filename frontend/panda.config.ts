@@ -189,7 +189,7 @@ export default defineConfig({
       wsBirdMoves: { '0%': { translate: 'var(--from-today) calc(-5px * var(--k))', scale: '1.45' }, '50%': { translate: 'calc(var(--from-today) / 2) -16px', scale: '1.2' } },
       wsBirdHops: { '45%': { translate: '0 -11px', rotate: '-5deg' } },
       wsPetalFalls: { '15%, 75%': { opacity: '1' }, '100%': { translate: '-46px 74px', rotate: '210deg' } },
-      wsInk: { '0%, 99%': { color: 'var(--colors-ws-cell-ink)' } },
+      wsInk: { '0%, 99%': { color: 'var(--colors-ws-cell-ink)', backgroundColor: 'transparent' } },
       wsSpin: { from: { transform: 'rotate(0deg)' }, to: { transform: 'rotate(360deg)' } },
       // Settings bottom sheet entrance: rises from the bottom edge.
       wsSheetUp: {
