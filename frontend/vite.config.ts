@@ -4,6 +4,7 @@ import path from 'node:path';
 import { existsSync, readFileSync, appendFileSync } from 'node:fs';
 import { VitePWA } from 'vite-plugin-pwa';
 import license from 'rollup-plugin-license';
+import { usedIconWeights } from './scripts/usedIconWeights.ts';
 
 // Redistribution notice (ADR-0090). rollup-plugin-license only scans JS modules,
 // so fonts embedded through CSS url() (Spline Sans Mono) are invisible
@@ -106,6 +107,7 @@ function gridApiExamplesAsVirtualModule(): Plugin {
 export default defineConfig({
   plugins: [
     react(),
+    usedIconWeights(),
     gridApiExamplesAsVirtualModule(),
     // PWA + offline cache. injectManifest (not generateSW) so the hand-authored `src/sw.ts` can date-scope the daily
     // runtime-cache key — generateSW cannot express a `cacheKeyWillBeUsed` plugin, which let a rolled-over day replay the
