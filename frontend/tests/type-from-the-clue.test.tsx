@@ -70,7 +70,7 @@ async function open(screenOf: ReactNode) {
 /** The cell that has the focus, and the word shown as in hand around it. */
 const inHand = () => {
   const { row, col } = (document.activeElement as HTMLElement).dataset;
-  const word = [...document.querySelectorAll('[data-cell-state="active"], [data-cell-state="activeWord"]')].map((face) => face.parentElement!.dataset);
+  const word = [...document.querySelectorAll('[data-cell-state="active"], [data-cell-state="activeWord"]')].filter((face) => !face.closest('[data-picture]')).map((face) => face.parentElement!.dataset);
   return { cell: row && `${row},${col}`, word: word.map((c) => `${c.row},${c.col}`).sort() };
 };
 const device = (touch: boolean) => {
