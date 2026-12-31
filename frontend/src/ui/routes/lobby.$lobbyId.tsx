@@ -218,7 +218,7 @@ function V2LobbyPage() {
 
   // Followed here, from one screen to the next: the result opens knowing who left during the grid.
   const peers = usePresenceState(inRace ? actions.subscribeToRemotePresence : undefined, sessionId);
-  const canStart = mayStartRace(rosterPlayers, game?.race, peers);
+  const canStart = mayStartRace(rosterPlayers, currentPlayerId, game?.race, peers);
 
   // The home lists a game once it has started.
   const guestPlays = auth?.state.status === 'anon' && joinConfirmed && !evicted && !removed && lobby.state !== 'WAITING';
@@ -345,6 +345,7 @@ function V2LobbyPage() {
           connectionState={connectionState}
           pseudonymError={pseudonymError}
           isStarting={isStarting}
+          canStart={!inRace || canStart}
           isRotating={isRotating}
           onRename={actions.rename}
           onSetMode={actions.setMode}

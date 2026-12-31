@@ -11,7 +11,7 @@ import type {
   RaceStanding,
   SessionId,
 } from '@/domain/game';
-import { type LobbyView, deriveDurationMs, isHostOf, reduceLobby, withOwnTime } from '@/ui/components/lobby/lobbyView';
+import { type LobbyView, deriveDurationMs, isHostOf, mayStartRace, reduceLobby, withOwnTime } from '@/ui/components/lobby/lobbyView';
 
 const ownerSessionId = '0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b' as SessionId;
 const joinerSessionId = '0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6c' as SessionId;
@@ -320,5 +320,19 @@ describe('a race', () => {
     const shared = [started(), together(snapshot('p1')), solved].reduce<LobbyView>((view, event) => reduceLobby(view, event), baseView);
     expect(reduceLobby(shared, together(snapshot('p1', [], []))).lobby.game).toMatchObject({ entries: [], lockedPositions: [] });
     expect(reduceLobby(shared, together(snapshot('p2'))).durationMs).toBe(300_000);
+  });
+});
+
+describe('mayStartRace', () => {
+  const me = baseLobby.players[0]!;
+  const friend = { ...me, playerId: joinerPlayerId, sessionId: joinerSessionId };
+
+  it.each([
+    ['a friend is there', [me, friend], true],
+    ['nobody else has a seat', [me], false],
+    ['the friend is away', [me, { ...friend, absent: true }], false],
+    ['the first snapshot still says this player is away', [{ ...me, absent: true }, friend], true],
+  ])('in the waiting room, when %s', (_, players, may) => {
+    expect(mayStartRace(players, ownerPlayerId, undefined, new Map())).toBe(may);
   });
 });
