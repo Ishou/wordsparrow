@@ -255,12 +255,13 @@ class LobbyTest {
     }
 
     @Test
-    fun `somebody is seated under their player, or under their session once they have signed in or out elsewhere`() {
+    fun `somebody is seated under their player, or in the guest seat of their session`() {
         val account = Fixtures.player(sessionB, "Bob").copy(userId = userB)
         val lobby = lobby().let { it.copy(players = it.players + (account.playerId to account)) }
 
         assertThat(lobby.isSeated(account.playerId, sessionA)).isTrue()
-        assertThat(lobby.isSeated(Fixtures.pid(sessionB), sessionB)).isTrue()
+        assertThat(lobby().isSeated(account.playerId, sessionA)).isTrue()
+        assertThat(lobby.isSeated(Fixtures.pid(sessionB), sessionB)).isFalse()
         assertThat(lobby().isSeated(account.playerId, sessionB)).isFalse()
     }
 

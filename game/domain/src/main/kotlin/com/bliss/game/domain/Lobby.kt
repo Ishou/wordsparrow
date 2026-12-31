@@ -172,11 +172,11 @@ data class Lobby(
     /** Resolve a seat from a device [SessionId] (the transport key). Anon and single-device authed callers only carry their session. */
     fun seatBySession(sessionId: SessionId): Player? = players.values.firstOrNull { it.sessionId == sessionId }
 
-    /** Whether whoever plays as [playerId] from [sessionId] holds a seat; signing in or out elsewhere changes the first and keeps the second. */
+    /** Whether whoever plays as [playerId] from [sessionId] holds a seat; a seat held by an account answers to that account only. */
     fun isSeated(
         playerId: PlayerId,
         sessionId: SessionId,
-    ): Boolean = hasJoined(playerId) || (!sessionId.isReserved() && seatBySession(sessionId) != null)
+    ): Boolean = hasJoined(playerId) || (!sessionId.isReserved() && seatHeldBy(sessionId, userId = null) != null)
 
     /** The session's seat, when [userId] may act on it: a seat held by an account answers to that account only. */
     fun seatHeldBy(

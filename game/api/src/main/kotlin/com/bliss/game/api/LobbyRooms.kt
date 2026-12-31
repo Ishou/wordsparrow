@@ -363,11 +363,24 @@ class LobbyRooms(
     private suspend fun dismissSeatless(
         lobby: Lobby,
         joined: Map<DefaultWebSocketServerSession, Recipient>,
-    ) = joined.filterValues { !lobby.seats(it) }.keys.forEach { session ->
+    ) = joined.filterValues { !lobby.seats(it) }.forEach { (session, recipient) ->
+        lobby.seatBySession(recipient.sessionId)?.let { awaitReturn(lobby.id, recipient.copy(playerId = it.playerId)) }
         sessions.unregister(lobby.id, session)
         FAREWELL.forEach { sessions.sendTo(lobby.id, session, it) }
         // Closing waits for the network, and the turn must not.
         scope.launch { session.close(CloseReason(CloseReason.Codes.NORMAL, "no seat")) }
+    }
+
+    /** [player] signed in elsewhere: sent back, their connection returns under the account, which stays present meanwhile. */
+    private fun awaitReturn(
+        lobbyId: LobbyId,
+        player: Recipient,
+    ) {
+        val loss = lost(lobbyId, player)
+        scope.launch {
+            delay(grace)
+            if (!sessions.leaving) absent(lobbyId, player, loss)
+        }
     }
 
     private fun handoverEnd(): Instant = (openedAt ?: clock.now().also(::open)) + HANDOVER

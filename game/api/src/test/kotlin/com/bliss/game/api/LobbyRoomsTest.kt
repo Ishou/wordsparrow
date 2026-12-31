@@ -513,23 +513,42 @@ class LobbyRoomsTest {
             assertThat(bobs.received().map { it.absent() }).isEqualTo(listOf(emptyList(), emptyList()))
         }
 
-    @Test
-    fun `a guest who signed in elsewhere is there while a connection of before is open, then absent`() =
+    /** Bob signs in from another tab, a minute after the server opened; [block] gets the connections of Alice and of his first tab. */
+    private fun signingInElsewhere(block: suspend Fixture.(RecordingSocket, RecordingSocket, Player) -> Unit) =
         waiting {
-            val alices = connect(alice)
-            val before = connect(bob)
-            val signedIn = bob.copy(userId = UserId("11111111-1111-4111-8111-222222222222"))
-            repo.mutate(lobbyId) { it.copy(players = listOf(alice, signedIn).associateBy(Player::playerId)) }
+            val (alices, before) = connect(alice) to connect(bob)
             rooms.snapshot(lobbyId)
             test.advanceTimeBy(61.seconds)
+            val signedIn = bob.copy(userId = UserId("11111111-1111-4111-8111-222222222222"))
+            repo.mutate(lobbyId) { it.copy(players = listOf(alice, signedIn).associateBy(Player::playerId)) }
+            listOf(alices, before).forEach { it.received() }
             rooms.snapshot(lobbyId)
-            assertThat(alices.received().last().absent()).isEmpty()
+            test.runCurrent()
+            block(alices, before, signedIn)
+        }
 
-            val loss = lose(before, bob)
+    @Test
+    fun `a connection opened before its player signed in elsewhere is sent back, and they stay present meanwhile`() =
+        signingInElsewhere { alices, before, signedIn ->
+            assertThat(before.received().map { it.type }).containsExactly("seatGone", "error")
+            assertThat(before.closed?.knownReason).isEqualTo(CloseReason.Codes.NORMAL)
+            assertThat(rooms.racers(lobbyId)).isEqualTo(setOf(alice.playerId, signedIn.playerId))
+
+            val back = connect(signedIn)
+            rooms.joined(lobbyId, back, backToWait = true)
+            test.advanceTimeBy(31.seconds)
             rooms.snapshot(lobbyId)
-            assertThat(alices.received().single().absent()).isEmpty()
-            endGrace(bob, loss)
-            assertThat(alices.received().single().absent()).containsExactly("Bob")
+            assertThat(alices.received().filter { it.type == "lobbyState" }.flatMap { it.absent() }).isEmpty()
+            assertThat(back.received().map { it.type }.toSet()).isEqualTo(setOf("lobbyState"))
+        }
+
+    @Test
+    fun `whoever signed in elsewhere and does not come back is absent after the grace`() =
+        signingInElsewhere { alices, _, _ ->
+            test.advanceTimeBy(29.seconds)
+            assertThat(alices.received().flatMap { it.absent() }).isEmpty()
+            test.advanceTimeBy(2.seconds)
+            assertThat(alices.received().last().absent()).containsExactly("Bob")
         }
 
     @Test

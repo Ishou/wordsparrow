@@ -216,7 +216,9 @@ class RaceRestRoutesTest {
                 contentType(ContentType.Application.Json)
                 setBody("""{"anonSessionId":"${bob.sessionId.value}"}""")
             }
-            assertThat(socket.received().single().names()).containsExactly("Alice", "Carol")
+            val told = socket.received()
+            assertThat(told.map { it.type }).containsExactly("lobbyState", "raceState")
+            assertThat(told.last().names()).containsExactly("Alice", "Carol")
 
             http.post("/v1/lobbies/players/unbind") {
                 asAlice()

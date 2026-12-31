@@ -64,7 +64,11 @@ fun Route.lobbyRebind(
         if (touched == null) {
             return@post call.respond(HttpStatusCode.Unauthorized)
         }
-        touched.forEach { rooms.changed(it) }
+        touched.forEach {
+            // Compares the connections with the seats: a tab opened as a guest comes back under the account.
+            rooms.snapshot(it)
+            rooms.changed(it)
+        }
         call.respond(HttpStatusCode.NoContent)
     }
 

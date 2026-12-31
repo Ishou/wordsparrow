@@ -103,7 +103,7 @@ ADR-0029  game/api/**/mapper/LobbyResponseMapper.kt  2026-12-30 amendment: the c
 ADR-0029  game/api/asyncapi.yaml                  2026-12-30 amendment: `removePlayer` always changes the code; `seatGone`, then `wrong-code`, before the close
 ADR-0029  game/domain/**                          2026-12-30 amendment: a removal takes the seat and changes the code in one write; a racer leaves the standings, finished or not
 ADR-0029  game/application/**/usecases/RemovePlayerUseCase.kt  2026-12-30 amendment: host-only, checked under the lock, never the host; the code changes even if the seat is already gone
-ADR-0029  game/api/**/LobbyRooms.kt               2026-12-30 amendment: each time the lobby is sent, a joined connection without a stored seat gets `seatGone` and is closed; the new server checks all once after the handover minute
+ADR-0029  game/api/**/LobbyRooms.kt               2026-12-30 amendment: each time the lobby is sent, a joined connection without a stored seat gets `seatGone` and is closed; the new server checks all once after the handover minute; a seat held by an account answers to that account only, and its player stays present for 30 s while a guest tab comes back
 ADR-0055  game/**/persistence/**                   Multiplayer game persistence
 ADR-0055  game/infrastructure/src/main/kotlin/com/bliss/game/infrastructure/persistence/PostgresLobbyRepository.kt   2026-12-30 amendment: eraseSession also drops `lockedBy` from the words found, and covers the lobbies the session has left (letters, words, last-host mark); the seat is read under the lock
 ADR-0055  game/domain/src/main/kotlin/com/bliss/game/domain/SeatMoves.kt   2026-12-30 amendment: a deleted account also leaves the words of the games it left, updated without being read
