@@ -3,6 +3,12 @@ package com.bliss.grid.domain.generation
 // The most a grid may hold, about one clue in five (ADR-0123).
 private const val CELLS_PER_PLAYFUL_CLUE = 20
 
+// Four plurals at 15x12, close to the share measured in printed grids (ADR-0117).
+private const val CELLS_PER_PLURAL = 45
+
+// Past this size, sparing plurals doubles the time a player waits (ADR-0117).
+private const val LARGEST_GRID_SPARING_PLURALS = 400
+
 data class GridConstraints(
     val width: Int,
     val height: Int,
@@ -51,6 +57,12 @@ data class GridConstraints(
     /** [themeLimits] plus the size-dependent playful cap, unless one was set explicitly. */
     val effectiveThemeLimits: Map<String, Int>
         get() = mapOf(Themes.PLAYFUL to width * height / CELLS_PER_PLAYFUL_CLUE) + themeLimits
+
+    /** Whether plurals are tried after other nouns and adjectives. */
+    val pluralsLast: Boolean get() = width * height <= LARGEST_GRID_SPARING_PLURALS
+
+    /** The most plurals a library fill may hold: 4 at 15x12, in proportion elsewhere, rounded up. */
+    val maxPlurals: Int get() = if (pluralsLast) (width * height + CELLS_PER_PLURAL - 1) / CELLS_PER_PLURAL else Int.MAX_VALUE
 
     init {
         require(width > 0 && height > 0) { "Grid dimensions must be positive" }

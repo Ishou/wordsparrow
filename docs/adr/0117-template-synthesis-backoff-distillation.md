@@ -399,3 +399,50 @@ the daily clue cooldown; 22×15 and 28×20 run without one:
 
 Every grid filled, before and after. Mean length and clue cells do not move (15×12: 5.34 →
 5.33 letters, 32.3 → 32.3 cells). Infinitives mostly replace participles.
+
+### Plurals are capped (2026-12-31)
+
+Our grids feel harder than printed ones. Among answers of four letters or more, 20 % are
+nouns or adjectives in the plural, against 12 % in four printed grids. Many read oddly,
+those of abstract nouns above all.
+
+- **At most one plural per 45 cells, rounded up**: 3 at 11×11, 4 at 15×12, 8 at 22×15. Only
+  library fills count them, and only from four letters (`isPlural`): shorter plurals are
+  fillers that no grid does without.
+- **Plurals are tried last**, with conjugated forms: in library fills, in the dense generator
+  and around a player's own words.
+- **The cap has three exceptions.** The last of the four layout attempts has none, as for long
+  conjugations, so a resisting corpus or cooldown still fills. The dense generator, which
+  makes the sizes without a library, has the order alone. Refilling a distilled layout has
+  neither cap nor order.
+- **Past 400 cells there is neither cap nor order.** At 28×20 either rule takes the median from 2.3 s to
+  4 s, and 17 or 18 library fills in 60 fail instead of 10.
+- **Grids made from a player's own words have no cap** (ADR-0132). Those words are pinned
+  before the search, so none is counted or refused. The words around them follow the order.
+
+A plural is a noun or adjective that differs from its lemma and ends in -S or -X, read from
+the part of speech and the lemma of the corpus. A surface with several readings follows the
+row the loader puts first.
+
+Production corpus. Dailies walk 100 consecutive days, twice, with the daily cooldown.
+On-demand grids refuse the clues of the previous eight grids, four from 5×5 to 9×9:
+
+| | Grids | Plurals per grid | Share of 4+ letters | Unfilled | Median CPU | p95 |
+|---|---|---|---|---|---|---|
+| 15×12, dailies | 200 | 7.1 → 3.4 | 19.7 % → 9.3 % | 0 → 0 | 161 → 311 ms | 1.4 → 1.6 s |
+| 5×5, on demand | 200 | 1.2 → 0.3 | 14.9 % → 4.3 % | 0 → 0 | 1 → 1 ms | 4 → 2 ms |
+| 7×7, on demand | 200 | 2.0 → 1.4 | 20.5 % → 14.6 % | 0 → 0 | 8 → 9 ms | 13 → 14 ms |
+| 9×9, on demand | 200 | 2.9 → 1.4 | 21.3 % → 10.1 % | 7 → 5 | 19 → 15 ms | 58 → 47 ms |
+| 11×11, on demand | 300 | 4.7 → 2.4 | 18.8 % → 9.4 % | 0 → 0 | 115 → 194 ms | 0.7 → 1.2 s |
+| 15×12, on demand | 300 | 7.5 → 3.3 | 20.8 % → 9.2 % | 0 → 0 | 114 → 195 ms | 0.7 → 1.1 s |
+| 22×15, on demand | 150 | 13.5 → 6.7 | 20.6 % → 10.2 % | 0 → 1 | 286 → 360 ms | 1.4 → 2.5 s |
+
+At 7×7 the order alone leaves more plurals than print. At 22×15, a size that players are not
+offered, fills are slower and one failed.
+
+Plural participles are verbs in the corpus, so they are not counted. They hardly take the
+place of the plurals: 2.1 % → 2.8 % of the same answers in the dailies, 0.75 → 1 per grid.
+
+Clue cells and mean length do not move. An unfilled grid is one failed call, which the use
+case follows with others, as before. On 25 lists of eight plurals, every author's grid was
+built, with all its words, in the same time (1.0 s at the median).
