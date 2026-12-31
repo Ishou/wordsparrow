@@ -1,54 +1,51 @@
-import { css, cx } from 'styled-system/css';
+import { css } from 'styled-system/css';
 import { Cell, DefCell, Wordmark, type AnswerDirection, type CellState } from '@/design-system';
-import { HomeSkyArt } from '@/ui/home/HomeSkyArt';
 import { OG_IMAGES, type OgImageName } from '@/ui/seo/ogImages';
 import { Bird } from '@/ui/page/Bird';
+import garden from './garden.svg';
 
-const CELL = 112;
+const CELL = 100;
+const BIRD = 118;
 
-const card = css({ position: 'fixed', top: 0, left: 0, width: '1200px', height: '630px', overflow: 'hidden', color: 'ws.skyText', bgImage: 'linear-gradient(token(colors.ws.skyTop), token(colors.ws.skyMid) 40%, token(colors.ws.pageTop) 82%, token(colors.ws.pageBottom))' });
-const words = css({ position: 'absolute', left: '72px', top: '66px' });
-const besideBoard = css({ width: '560px', height: '495px', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'flex-start' });
-const title = css({ margin: '54px 0 0 -4px', fontFamily: 'wsDisplay', fontSize: '92px', fontWeight: 'semibold', lineHeight: '1.04', textWrap: 'balance' });
-const line = css({ margin: '26px 0 0', fontFamily: 'wsUi', fontSize: '38px', fontWeight: 'black', lineHeight: '1.25' });
-const garden = css({ position: 'absolute', inset: 0 });
-const board = css({ position: 'absolute', right: '72px', top: '82px', display: 'grid', gap: '5px', '& [data-cell-state], & [data-defcell]': { borderRadius: '16px' } });
-const perch = css({ display: 'flex', alignItems: 'flex-end', justifyContent: 'center', transform: 'translateY(9px)' });
+const card = css({ position: 'fixed', top: 0, left: 0, width: '1200px', height: '630px', overflow: 'hidden', color: 'ws.skyText' });
+const scene = css({ position: 'absolute', inset: 0 });
+const words = css({ position: 'absolute', left: '72px', top: '58px', width: '540px' });
+const title = css({ margin: '18px 0 0 -2px', fontFamily: 'wsDisplay', fontSize: '66px', fontWeight: 'bold', lineHeight: '1.06', textWrap: 'balance' });
+const line = css({ margin: '14px 0 0', fontFamily: 'wsUi', fontSize: '32px', fontWeight: 'black', lineHeight: '1.25' });
+const board = css({ position: 'absolute', right: '48px', top: '162px', display: 'grid', gap: '4px', padding: '8px', borderRadius: '14px', bg: 'ws.popBoard', boxShadow: 'wsCard' });
+// In the bird's drawing the feet end at 40 of 48: they stand on the edge of the board.
+const perch = css({ position: 'absolute', right: '4px', bottom: '100%', transform: 'translateY(16.67%)' });
+const bank = css({ position: 'absolute', right: '110px', bottom: '58px' });
 
-interface Word { readonly clue: string; readonly answer: string }
-interface Square { readonly across: ReadonlyArray<Word>; readonly down: ReadonlyArray<Word>; readonly states: ReadonlyArray<ReadonlyArray<CellState>>; readonly current?: string }
-
-// Invented for these pictures: a grid of the site would give its answers away.
-const SEA = {
-  across: [{ clue: 'Années vécues', answer: 'AGE' }, { clue: 'Grande bleue', answer: 'MER' }, { clue: 'Terre dans l’eau', answer: 'ILE' }],
-  down: [{ clue: 'Copain', answer: 'AMI' }, { clue: 'Grand froid', answer: 'GEL' }, { clue: 'Longue période', answer: 'ERE' }],
-} as const;
-const FARM = {
-  across: [{ clue: 'Serpent', answer: 'BOA' }, { clue: 'On le respire', answer: 'AIR' }, { clue: 'Sans eau', answer: 'SEC' }],
-  down: [{ clue: 'Pas haut', answer: 'BAS' }, { clue: 'Oiseau de ferme', answer: 'OIE' }, { clue: 'Lance des flèches', answer: 'ARC' }],
-} as const;
-const all = (state: CellState) => [0, 1, 2].map(() => [state, state, state]);
-
-const SQUARES: Partial<Record<OgImageName, Square>> = {
-  home: { ...FARM, states: [['solved', 'solved', 'solved'], ['filled', 'filled', 'filled'], ['filled', 'filled', 'filled']] },
-  grille: { ...SEA, states: [['solved', 'empty', 'empty'], ['solved', 'active', 'activeWord'], ['solved', 'empty', 'empty']], current: 'Grande bleue' },
-  aide: { ...FARM, states: all('empty') },
+// Invented for these pictures: a grid of the site would give its answers away. '#' a clue cell.
+const ROWS = ['#C#C#', 'MATIN', '#LIEU', 'MERLE'];
+const CLUES: Readonly<Record<string, readonly string[]>> = {
+  '0,0': ['Fond du navire', 'Début du jour'], '0,2': ['Bleu ou gris', 'Vise le but'], '0,4': ['Sans habits'], '2,0': ['Endroit', 'Siffle en noir'],
+};
+const ARROWS: Readonly<Record<string, readonly AnswerDirection[]>> = {
+  '0,1': ['right-down'], '1,0': ['down-right'], '0,3': ['right-down'], '1,2': ['down'], '1,4': ['down'], '2,1': ['right'], '3,0': ['down-right'],
 };
 
-function Board({ across, down, states, current }: Square) {
-  const active = (clue: string) => (clue === current ? 0 : undefined);
+type Look = (row: number, column: number) => CellState;
+const isRose = (row: number, column: number) => row === 1 || column === 3;
+const BOARDS: Partial<Record<OgImageName, { readonly look: Look; readonly inHand?: boolean }>> = {
+  home: { look: (row, column) => (isRose(row, column) ? 'activeWord' : 'filled') },
+  grille: { look: (row, column) => (isRose(row, column) ? 'solved' : row === 2 ? (column === 1 ? 'active' : 'activeWord') : 'empty'), inHand: true },
+  aide: { look: () => 'empty' },
+};
+
+function Board({ name }: { readonly name: OgImageName }) {
+  const { look, inHand = false } = BOARDS[name]!;
+  const written = (row: number, column: number) => name === 'home' || (inHand && isRose(row, column));
   return (
-    <div className={board} style={{ gridTemplateColumns: `repeat(4, ${CELL}px)`, fontSize: CELL * 0.3 }}>
-      <span className={perch}><Bird width={104} /></span>
-      {down.map(({ clue }) => <DefCell key={clue} clues={[clue]} activeClue={active(clue)} />)}
-      {across.map(({ clue, answer }, row) => [
-        <DefCell key={clue} clues={[clue]} activeClue={active(clue)} />,
-        ...[...answer].map((letter, col) => {
-          const arrows: AnswerDirection[] = [...(col === 0 ? ['right' as const] : []), ...(row === 0 ? ['down' as const] : [])];
-          const state = states[row]![col]!;
-          return <Cell key={`${clue}${col}`} state={state} letter={state === 'solved' || state === 'filled' ? letter : undefined} selected={clue === current} arrows={arrows} />;
-        }),
-      ])}
+    <div className={board} style={{ gridTemplateColumns: `repeat(${ROWS[0]!.length}, ${CELL}px)`, fontSize: CELL * 0.3 }}>
+      <span className={perch}><Bird width={BIRD} mirrored /></span>
+      {ROWS.flatMap((line, row) => [...line].map((letter, column) => {
+        const key = `${row},${column}`;
+        const clues = CLUES[key];
+        if (clues) return <DefCell key={key} clues={clues} activeClue={inHand && row === 2 ? 0 : undefined} />;
+        return <Cell key={key} state={look(row, column)} letter={written(row, column) ? letter : undefined} selected={inHand && row === 2} arrows={ARROWS[key]} />;
+      }))}
     </div>
   );
 }
@@ -56,12 +53,12 @@ function Board({ across, down, states, current }: Square) {
 /** The picture a shared link shows: drawn with the site itself, photographed by `pnpm og:images`. */
 export function OgCard({ name }: { readonly name: OgImageName }) {
   const { title: heading, line: detail } = OG_IMAGES[name];
-  const square = SQUARES[name];
   return (
     <main className={card} lang="fr" data-og-card="">
-      {square ? <Board {...square} /> : <div className={garden}><HomeSkyArt week={['solved', 'solved', 'solved', 'solved', 'solved', 'solved', 'none']} highSky /></div>}
-      <div className={cx(words, square && besideBoard)}>
-        <Wordmark tone="sky" size={58} />
+      <img src={garden} alt="" className={scene} />
+      {BOARDS[name] ? <Board name={name} /> : <span className={bank}><Bird width={250} /></span>}
+      <div className={words}>
+        <Wordmark tone="sky" size={40} />
         <h1 className={title}>{heading}</h1>
         {detail ? <p className={line}>{detail}</p> : null}
       </div>

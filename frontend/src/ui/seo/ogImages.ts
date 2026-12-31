@@ -4,7 +4,7 @@ import { fr } from '../i18n/messages.fr.ts';
 export const OG_SIZE = { width: 1200, height: 630 } as const;
 
 // Social networks keep an image by its address: raise it with every new drawing, then run `pnpm og:images`.
-const VERSION = 3;
+const VERSION = 4;
 
 export interface OgImage {
   /** Root-relative, a file of `public/`. */
