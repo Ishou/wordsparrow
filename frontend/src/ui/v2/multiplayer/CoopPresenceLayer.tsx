@@ -8,12 +8,12 @@ import { playerInitial, seatColorVars } from '@/ui/lib/playerColor';
 
 const layer = css({ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 2 });
 const cursor = css({
-  position: 'absolute', top: 0, left: 0, borderRadius: '8px', boxShadow: 'inset 0 0 0 3px var(--player-color)',
+  position: 'absolute', top: 0, left: 0, borderRadius: 'wsCell', boxShadow: 'inset 0 0 0 3px var(--player-color)',
   transition: 'transform token(durations.passage) token(easings.arrive)', animation: 'wsAppear token(durations.geste) linear',
   _motionReduce: { transition: 'none', animation: 'none' },
 });
 const badge = css({
-  position: 'absolute', top: '-7px', right: '-7px', display: 'flex', alignItems: 'center', justifyContent: 'center', minWidth: '1.125em', height: '1.125em', padding: '0 0.1875em', borderRadius: '999px',
+  position: 'absolute', top: '-7px', right: '-7px', display: 'flex', alignItems: 'center', justifyContent: 'center', minWidth: '1.125em', height: '1.125em', padding: '0 0.1875em', borderRadius: 'wsPill',
   bg: 'var(--player-color)', color: 'var(--player-on)', fontFamily: 'wsUi', fontWeight: 'black', boxShadow: '0 1px 3px rgba(33,75,64,0.3)',
 });
 

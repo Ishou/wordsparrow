@@ -22,9 +22,9 @@ const section = css({ marginBottom: '20px' });
 const card = cx(plainCard, css({ padding: '16px' }));
 const pair = css({ gridTemplateColumns: '1fr 1fr' });
 const letters = css({ display: 'flex', gap: '3px' });
-const letter = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '34px', height: '34px', borderRadius: '7px', color: '#214B40', fontFamily: 'wsDisplay', fontSize: '20px', fontWeight: 'semibold' });
-const plain = css({ bg: '#FFFEFA', '--edge': '#E2D9C3' });
-const right = css({ bg: '#8FCBA6', '--edge': '#5FA37B' });
+const letter = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '34px', height: '34px', borderRadius: 'wsLetter', color: 'ws.onSample', fontFamily: 'wsDisplay', fontSize: '20px', fontWeight: 'semibold' });
+const plain = css({ bg: 'ws.sample', '--edge': 'token(colors.ws.sampleEdge)' });
+const right = css({ bg: 'ws.sampleFound', '--edge': 'token(colors.ws.sampleFoundEdge)' });
 const alert = css({ marginTop: '12px' });
 const srOnly = css({ srOnly: true });
 

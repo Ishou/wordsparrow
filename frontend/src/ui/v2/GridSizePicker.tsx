@@ -20,7 +20,7 @@ export interface GridSize {
 
 const name = css({ fontFamily: 'wsDisplay', fontSize: '17px', fontWeight: 'semibold' });
 // Said for the night too: without it, the order of the stylesheet decides between this and `cell`.
-const word = css({ '[aria-pressed=true] &': { fill: '#F0A3BB', _dark: { fill: '#F0A3BB' } } });
+const word = css({ '[aria-pressed=true] &': { fill: 'ws.drawnWord', _dark: { fill: 'ws.drawnWord' } } });
 const STEP = 8;
 
 export function DrawnCells({ rows }: { readonly rows: readonly string[] }) {

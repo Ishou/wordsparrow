@@ -12,16 +12,16 @@ const heading = css({ margin: '0 0 12px', fontSize: '16px', fontWeight: 'black' 
 // Four in a row, fewer once the text is large: their width follows the size of the names.
 const tiles = css({ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(max(4.3em, 25% - 8px), 1fr))', fontSize: '12.5px', gap: '12px 10px' });
 const hourOption = css({ gridColumn: '1 / -1', fontSize: '15px', '& input:checked ~ [data-frame]': { bg: 'transparent' } });
-const hourFrame = css({ display: 'flex', alignItems: 'center', gap: '12px', padding: '6px', borderRadius: '16px!', bg: 'ws.surfaceSoft' });
+const hourFrame = css({ display: 'flex', alignItems: 'center', gap: '12px', padding: '6px', borderRadius: 'wsPictureLarge!', bg: 'ws.surfaceSoft' });
 const strip = css({ display: 'flex', flex: 'none', width: '116px', height: '40px', borderRadius: '11px', overflow: 'hidden', '& svg': { flex: 1, minWidth: 0 } });
 const skyOption = css({ textAlign: 'center', whiteSpace: 'nowrap' });
-const skyFrame = css({ height: '52px', marginBottom: '5px', '& > svg': { display: 'block', width: '100%', height: '100%', borderRadius: '14px' } });
+const skyFrame = css({ height: '52px', marginBottom: '5px', '& > svg': { display: 'block', width: '100%', height: '100%', borderRadius: 'wsPicture' } });
 
 const SKIES: Readonly<Record<DayBucket, ReadonlyArray<readonly [string, string]>>> = {
-  matin: [['0', '#FBE3C4'], ['.56', '#FCEFD8'], ['1', '#DCEFE1']],
-  apresMidi: [['0', '#8CC1E8'], ['.54', '#B4D9EF'], ['1', '#DDEFF2']],
-  soir: [['0', '#E79C6E'], ['.55', '#D98A8E'], ['.86', '#C7A9C4']],
-  nuit: [['0', '#1F3550'], ['1', '#2B2742']],
+  matin: [['0', 'var(--colors-ws-picture-matin-top)'], ['.56', 'var(--colors-ws-picture-matin-mid)'], ['1', 'var(--colors-ws-picture-matin-bottom)']],
+  apresMidi: [['0', 'var(--colors-ws-picture-apres-midi-top)'], ['.54', 'var(--colors-ws-picture-apres-midi-mid)'], ['1', 'var(--colors-ws-picture-apres-midi-bottom)']],
+  soir: [['0', 'var(--colors-ws-picture-soir-top)'], ['.55', 'var(--colors-ws-picture-soir-mid)'], ['.86', 'var(--colors-ws-picture-soir-bottom)']],
+  nuit: [['0', 'var(--colors-ws-picture-nuit-top)'], ['1', 'var(--colors-ws-picture-nuit-bottom)']],
 };
 
 const RAYS = Array.from({ length: 8 }, (_, i) => i * 45);
@@ -29,31 +29,31 @@ const STARS = [[7, 16, 2], [48, 16, 1.4], [63, 29, 1.4], [52, 32, 2], [35, 35, 1
 
 const BODIES: Readonly<Record<DayBucket, ReactNode>> = {
   matin: (
-    <g fill="#F7C877">
+    <g fill="var(--colors-ws-sun-low-halo)">
       <circle cx="35" cy="26" r="21" opacity=".18" />
       <circle cx="35" cy="26" r="15.5" opacity=".34" />
-      <circle cx="35" cy="26" r="11" fill="#F8CE86" />
+      <circle cx="35" cy="26" r="11" fill="var(--colors-ws-sun-low)" />
     </g>
   ),
   apresMidi: (
     <g transform="translate(35 26)">
-      <g stroke="#F0B65A" strokeWidth="1.7" strokeLinecap="round" opacity=".7">
+      <g stroke="var(--colors-ws-sun-rays)" strokeWidth="1.7" strokeLinecap="round" opacity=".7">
         {RAYS.map((angle) => <line key={angle} x1="14.7" x2="18.9" transform={`rotate(${angle})`} />)}
       </g>
-      <circle r="11.8" fill="#F4B048" />
+      <circle r="11.8" fill="var(--colors-ws-sun-high)" />
     </g>
   ),
   soir: (
-    <g fill="#F6C98C">
+    <g fill="var(--colors-ws-sun-setting)">
       <circle cx="35" cy="26" r="24.4" opacity=".22" />
       <circle cx="35" cy="26" r="16" opacity=".95" />
     </g>
   ),
   nuit: (
     <>
-      {STARS.map(([x, y, r]) => <circle key={`${x}-${y}`} cx={x} cy={y} r={r} fill="#E9E2BD" />)}
-      <circle cx="35" cy="26" r="17.6" fill="#F2ECD6" opacity=".07" />
-      <path transform="translate(35 26)" d="M0 -11.3 A11.3 11.3 0 0 0 0 11.3 A8 11.3 0 0 0 0 -11.3Z" fill="#F2ECD6" />
+      {STARS.map(([x, y, r]) => <circle key={`${x}-${y}`} cx={x} cy={y} r={r} fill="var(--colors-ws-star)" />)}
+      <circle cx="35" cy="26" r="17.6" fill="var(--colors-ws-moon)" opacity=".07" />
+      <path transform="translate(35 26)" d="M0 -11.3 A11.3 11.3 0 0 0 0 11.3 A8 11.3 0 0 0 0 -11.3Z" fill="var(--colors-ws-moon)" />
     </>
   ),
 };

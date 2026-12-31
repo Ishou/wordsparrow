@@ -12,7 +12,7 @@ export const playerName = css({ display: 'block', fontSize: '16px', fontWeight: 
 export const playerDetail = css({ display: 'block', margin: 0, fontSize: '14px', fontWeight: 'bold', lineHeight: '19px', color: 'ws.textMuted' });
 export const rowButton = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '44px', height: '44px', flex: 'none', padding: 0, border: 0, borderRadius: '50%', bg: 'ws.surfaceSoft', color: 'ws.text', cursor: 'pointer' });
 const wordsBeside = css({ flex: 1, minWidth: 0 });
-const hostBadge = css({ flex: 'none', padding: '4px 10px', borderRadius: '9px', bg: 'ws.markerSoft', color: 'ws.onMarkerSoft', fontSize: '13.5px', fontWeight: 'black' });
+const hostBadge = css({ flex: 'none', padding: '4px 10px', borderRadius: 'wsTag', bg: 'ws.markerSoft', color: 'ws.onMarkerSoft', fontSize: '13.5px', fontWeight: 'black' });
 
 /** One player of a game, and what can be done about them. */
 export function PlayerRow({ player, players, isHost, words, children }: {

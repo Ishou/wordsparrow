@@ -134,7 +134,7 @@ const containerStyles = css({
   fontSize: '16px',
   fontWeight: 'bold',
   lineHeight: '22px',
-  borderRadius: '16px',
+  borderRadius: 'wsMessage',
   animation: 'wsMessageUp token(durations.passage) token(easings.arrive)',
   '&[data-state="closed"]': { animation: 'wsMessageDown token(durations.geste) token(easings.part) forwards' },
   boxShadow: 'floating',

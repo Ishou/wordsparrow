@@ -71,7 +71,7 @@ export function PlayerScreen() {
           ) : name === undefined ? (
             <>
               <h1 className={srOnly}>{t('v2.reglages.title')}</h1>
-              <div role="status" aria-busy="true" aria-label={t('v2.reglages.account.loading')} className={unknown}><div aria-hidden="true" inert><GuestCard level={2} /></div><Skeleton tone="onCard" height="100%" radius={22} className={overIt} /></div>
+              <div role="status" aria-busy="true" aria-label={t('v2.reglages.account.loading')} className={unknown}><div aria-hidden="true" inert><GuestCard level={2} /></div><Skeleton tone="onCard" height="100%" radius="var(--radii-ws-card)" className={overIt} /></div>
             </>
           ) : <GuestCard level={1} />}
           <section>

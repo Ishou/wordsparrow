@@ -13,9 +13,9 @@ import { PlayerFace } from '@/ui/page/PlayerFace';
 import { Sheet } from '@/ui/page/Sheet';
 
 const faces = css({ display: 'flex', justifyContent: 'center', gap: '6px', flexWrap: 'wrap' });
-const offer = css({ display: 'flex', alignItems: 'center', gap: '14px', padding: '12px 16px', borderRadius: '18px', bg: 'ws.markerSoft', color: 'ws.onMarkerSoft', textDecoration: 'none' });
+const offer = css({ display: 'flex', alignItems: 'center', gap: '14px', padding: '12px 16px', borderRadius: 'wsCardSmall', bg: 'ws.markerSoft', color: 'ws.onMarkerSoft', textDecoration: 'none' });
 const offerWords = css({ flex: 1, minWidth: 0, fontSize: '14px', fontWeight: 'bold', lineHeight: '19px', '& > strong': { display: 'block', fontSize: '16px', fontWeight: 'black', lineHeight: '22px' } });
-const other = cx(css({ textWrap: 'balance', minHeight: '44px', padding: '4px 10px', border: 0, borderRadius: '12px', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'black', lineHeight: '22px', cursor: 'pointer', '& > small': { display: 'block', fontSize: '14px', fontWeight: 'bold', color: 'ws.textMuted' } }), wordsNotReady);
+const other = cx(css({ textWrap: 'balance', minHeight: '44px', padding: '4px 10px', border: 0, borderRadius: 'wsControlSmall', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'black', lineHeight: '22px', cursor: 'pointer', '& > small': { display: 'block', fontSize: '14px', fontWeight: 'bold', color: 'ws.textMuted' } }), wordsNotReady);
 
 const failure = css({ margin: 0, textAlign: 'center' });
 

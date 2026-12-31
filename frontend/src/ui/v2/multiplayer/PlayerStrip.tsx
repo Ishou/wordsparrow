@@ -10,9 +10,9 @@ import { PlayerFace } from '@/ui/page/PlayerFace';
 
 const strip = css({ display: 'flex', alignItems: 'center' });
 const pills = css({ gap: '6px' });
-const crowdStrip = css({ bg: 'ws.glass', backdropFilter: 'blur(10px)', borderRadius: '999px', marginInline: '-14px', padding: '4px 2px', boxShadow: '0 2px 12px rgba(33,75,64,0.14)' });
+const crowdStrip = css({ bg: 'ws.glass', backdropFilter: 'blur(10px)', borderRadius: 'wsPill', marginInline: '-14px', padding: '4px 2px', boxShadow: 'wsGlass' });
 const chip = css({ minWidth: 0, display: 'inline-flex', alignItems: 'center' });
-const pill = css({ gap: '6px', bg: 'ws.glass', backdropFilter: 'blur(10px)', border: '0.5px solid token(colors.ws.glassBorder)', borderRadius: '999px', padding: '3px 9px 3px 3px', boxShadow: '0 2px 12px rgba(33,75,64,0.14)' });
+const pill = css({ gap: '6px', bg: 'ws.glass', backdropFilter: 'blur(10px)', border: '0.5px solid token(colors.ws.glassBorder)', borderRadius: 'wsPill', padding: '3px 9px 3px 3px', boxShadow: 'wsGlass' });
 const crowdChip = css({ flex: 1, justifyContent: 'center', position: 'relative', gap: '1px' });
 const crowdDot = css({ position: 'absolute', left: 'calc(50% - 3px)', bottom: 0, boxShadow: '0 0 0 1.5px token(colors.ws.surface)' });
 // On a phone they share the header's row: face and score side by side, or one under the other when there are many or the screen is narrow.

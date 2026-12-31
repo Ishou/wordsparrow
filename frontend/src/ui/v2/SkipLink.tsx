@@ -23,7 +23,7 @@ const skipLink = css({
     overflow: 'visible',
     clip: 'auto',
     whiteSpace: 'normal',
-    borderRadius: '999px',
+    borderRadius: 'wsPill',
     bg: 'ws.sakuraDark',
     color: 'ws.onAction',
     fontFamily: 'wsUi',

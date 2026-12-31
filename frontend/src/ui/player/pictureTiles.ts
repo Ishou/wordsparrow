@@ -6,7 +6,7 @@ export const option = css({
   cursor: 'pointer',
   fontWeight: 'black',
   '& input': { position: 'absolute', inset: 0, width: '100%', height: '100%', margin: 0, opacity: 0, cursor: 'pointer' },
-  '& [data-frame]': { position: 'relative', borderRadius: '14px', transition: 'box-shadow {durations.geste} {easings.arrive}' },
+  '& [data-frame]': { position: 'relative', borderRadius: 'wsPicture', transition: 'box-shadow {durations.geste} {easings.arrive}' },
   '& [data-mark]': { display: 'none' },
   '@media (hover: hover) and (pointer: fine)': { '&:hover input:not(:checked) ~ [data-frame]': { boxShadow: '0 0 0 2.5px color-mix(in srgb, token(colors.ws.action) 45%, transparent)' } },
   '& input:checked ~ [data-frame]': { boxShadow: '0 0 0 2.5px token(colors.ws.action)' },

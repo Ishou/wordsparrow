@@ -8,7 +8,7 @@ import { rowPastWords } from '@/ui/page/pageStyles';
 import { Sheet } from '@/ui/page/Sheet';
 
 const buttons = cx(rowPastWords, css({ display: 'flex', gap: '10px' }));
-const button = cx(css({ flex: 1, minHeight: '54px', border: 0, borderRadius: '18px', fontFamily: 'wsUi', fontSize: '17px', fontWeight: 'black', cursor: 'pointer' }), wordsNotReady);
+const button = cx(css({ flex: 1, minHeight: '54px', border: 0, borderRadius: 'wsControl', fontFamily: 'wsUi', fontSize: '17px', fontWeight: 'black', cursor: 'pointer' }), wordsNotReady);
 const cancel = css({ bg: 'ws.surfaceSoft', color: 'ws.text', '--veil': 'token(colors.ws.action)' });
 const confirm = css({ bg: 'ws.action', color: 'ws.onAction' });
 

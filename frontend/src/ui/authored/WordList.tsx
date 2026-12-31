@@ -9,8 +9,8 @@ import { WordStrip } from './WordStrip';
 
 const list = css({ '--under': '2px', listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '2px' });
 const row = css({ '--beside': '4px', display: 'flex', alignItems: 'center', gap: '4px' });
-const pick = css({ '--veil': 'token(colors.ws.action)', flex: 1, minWidth: 0, margin: '0 0 0 -5px', padding: '4px', textAlign: 'left', border: 0, borderRadius: '12px', bg: 'transparent', cursor: 'pointer' });
-const note = css({ display: 'inline-block', marginTop: '4px', paddingInline: '8px', borderRadius: '10px', bg: 'ws.marker', color: 'ws.onMarker', fontFamily: 'wsUi', fontSize: '13px', fontWeight: 'black', lineHeight: '20px' });
+const pick = css({ '--veil': 'token(colors.ws.action)', flex: 1, minWidth: 0, margin: '0 0 0 -5px', padding: '4px', textAlign: 'left', border: 0, borderRadius: 'wsControlSmall', bg: 'transparent', cursor: 'pointer' });
+const note = css({ display: 'inline-block', marginTop: '4px', paddingInline: '8px', borderRadius: 'wsTagLarge', bg: 'ws.marker', color: 'ws.onMarker', fontFamily: 'wsUi', fontSize: '13px', fontWeight: 'black', lineHeight: '20px' });
 
 /** The pairs already written, last one first, as they look in a grid; a press takes one back. */
 export function WordList({ entries, leftOut, onChange, onRemove }: {

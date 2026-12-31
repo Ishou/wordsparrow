@@ -10,7 +10,7 @@ const two = css({ display: 'flex', flexWrap: 'wrap', gap: '12px', '& > button': 
 const name = css({ display: 'block', fontFamily: 'wsDisplay', fontSize: '19px', fontWeight: 'semibold', lineHeight: '23px' });
 const detail = css({ display: 'block', color: 'ws.textMuted', fontSize: '14px', fontWeight: 'bold', lineHeight: '18px' });
 // Without it, the open cells would not be seen on a white card.
-const outlined = css({ stroke: '#7FB59B' });
+const outlined = css({ stroke: 'ws.drawnEdge' });
 const drawing = css({ display: 'block', maxWidth: '100%', height: 'auto' });
 
 // '#' is a clue, '.' a cell still open, 0 and 1 the player who found the letter.

@@ -11,11 +11,11 @@ const LETTER = 30;
 
 const picture = css({ display: 'block', overflow: 'visible', width: '100%', maxHeight: 'var(--picture-max, none)', userSelect: 'none' });
 const caption = css({ fill: 'ws.skyText', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', textAnchor: 'middle' });
-const ink = css({ fill: '#214B40', fontFamily: 'wsDisplay', fontSize: '18px', fontWeight: 'semibold', textAnchor: 'middle' });
-const paper = css({ fill: '#FFFEFA' });
-const paperEdge = css({ fill: '#E2D9C3' });
-const right = css({ fill: '#8FCBA6' });
-const rightEdge = css({ fill: '#5FA37B' });
+const ink = css({ fill: 'ws.onSample', fontFamily: 'wsDisplay', fontSize: '18px', fontWeight: 'semibold', textAnchor: 'middle' });
+const paper = css({ fill: 'ws.sample' });
+const paperEdge = css({ fill: 'ws.sampleEdge' });
+const right = css({ fill: 'ws.sampleFound' });
+const rightEdge = css({ fill: 'ws.sampleFoundEdge' });
 
 // A small, a middle and the largest one: together they take the whole width.
 const SHOWN = [7, 11, 28].map((width) => GRID_SIZES.find((size) => size.width === width)!);

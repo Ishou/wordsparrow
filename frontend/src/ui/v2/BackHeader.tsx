@@ -19,10 +19,10 @@ const back = css({
   fontWeight: 'bold',
   color: 'ws.jadeInk',
   textDecoration: 'none',
-  borderRadius: '999px',
+  borderRadius: 'wsPill',
   padding: '6px 12px 6px 8px',
   bg: 'ws.glass',
-  boxShadow: '0 1px 2px rgba(33,75,64,0.08)',
+  boxShadow: 'wsGlassButton',
   _hover: { bg: 'ws.glassHover' },
   _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' },
 });

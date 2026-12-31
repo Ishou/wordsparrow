@@ -45,7 +45,7 @@ const frame = css({
   display: 'grid',
   gridTemplateRows: 'auto minmax(0, 1fr) auto',
   bgImage: 'linear-gradient(180deg, var(--colors-ws-hero-top) 0%, var(--colors-ws-hero-bottom) 100%)',
-  md: { flex: 'none', maxWidth: '460px', height: 'min(900px, calc(100dvh - 80px))', borderRadius: '28px', overflow: 'hidden', boxShadow: '0 24px 60px rgba(33,75,64,0.18)' },
+  md: { flex: 'none', maxWidth: '460px', height: 'min(900px, calc(100dvh - 80px))', borderRadius: 'wsPanel', overflow: 'hidden', boxShadow: 'wsPanel' },
   // Desktop: a full-width fixed-height flex column so the bar's full-bleed frost isn't clipped and the body scrollbar lands at the screen edge; content is centred by inner, not the frame.
   lg: { flex: 1, maxWidth: 'none', minHeight: 0, marginInline: 0, borderRadius: 0, overflow: 'visible', boxShadow: 'none', bgImage: 'none' },
 });
@@ -78,7 +78,7 @@ const innerFill = css({ display: 'flex', flexDirection: 'column', flex: 1, minHe
 // Desktop-only page Retour (the mobile BackHeader is hidden at lg); pill matches BackHeader's.
 const deskBack = css({
   display: 'none',
-  lg: { display: 'inline-flex', alignItems: 'center', gap: '4px', marginBottom: '18px', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'bold', color: 'ws.jadeInk', textDecoration: 'none', borderRadius: '999px', padding: '8px 14px 8px 10px', bg: 'ws.glass', boxShadow: '0 1px 2px rgba(33,75,64,0.08)', _hover: { bg: 'ws.glassHover' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' } },
+  lg: { display: 'inline-flex', alignItems: 'center', gap: '4px', marginBottom: '18px', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'bold', color: 'ws.jadeInk', textDecoration: 'none', borderRadius: 'wsPill', padding: '8px 14px 8px 10px', bg: 'ws.glass', boxShadow: 'wsGlassButton', _hover: { bg: 'ws.glassHover' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' } },
 });
 
 // Grid pages: the sky behind everything, the header on it, then the grid and all that goes with it.

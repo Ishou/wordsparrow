@@ -16,7 +16,7 @@ import { hostStarts } from './hostStarts';
 import { claimInView, count, crowded, list, mainAction, name, others, row } from './resultStyles';
 import { useTitleAfterClaim } from './useTitleAfterClaim';
 
-const hostBadge = css({ flex: 'none', padding: '4px 10px', borderRadius: '9px', bg: 'ws.markerSoft', color: 'ws.onMarkerSoft', fontSize: '13.5px', fontWeight: 'black' });
+const hostBadge = css({ flex: 'none', padding: '4px 10px', borderRadius: 'wsTag', bg: 'ws.markerSoft', color: 'ws.onMarkerSoft', fontSize: '13.5px', fontWeight: 'black' });
 
 export interface ResultatsScreenProps {
   // Null when the server gave no usable time.

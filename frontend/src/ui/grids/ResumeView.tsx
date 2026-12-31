@@ -51,7 +51,7 @@ function Everything({ lists: { started, startedLoading, caughtUp, todayIso }, ga
       {waiting ? (
         <>
           <p role="status" className={srOnly}>{t('v2.grilles.loading')}</p>
-          <div className={cards} aria-busy="true">{[0, 1, 2].map((i) => <Skeleton key={i} tone="onCard" height="var(--waiting, 77px)" radius={18} />)}</div>
+          <div className={cards} aria-busy="true">{[0, 1, 2].map((i) => <Skeleton key={i} tone="onCard" height="var(--waiting, 77px)" radius="var(--radii-ws-card-small)" />)}</div>
         </>
       ) : (
         <div className={cx(sections, waited && appears)}>

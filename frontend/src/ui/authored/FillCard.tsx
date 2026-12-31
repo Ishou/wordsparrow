@@ -11,9 +11,9 @@ const drawing = css({ flex: 'none', width: '100px', height: '90px', marginLeft: 
 const name = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '20px', fontWeight: 'semibold', lineHeight: '24px' });
 const detail = css({ margin: '2px 0 0', fontSize: '15px', fontWeight: 'bold', lineHeight: '20px', color: 'ws.textMuted', lg: { minHeight: '40px' } });
 const unseen = css({ srOnly: true });
-const clueFill = css({ fill: '#4F6E5C', _dark: { fill: '#7FA08E' } });
-const taken = css({ fill: '#E586A4' });
-const free = css({ fill: '#F2EDDA', _dark: { fill: '#46557E' } });
+const clueFill = css({ fill: 'ws.thumbClue' });
+const taken = css({ fill: 'ws.thumbLetter' });
+const free = css({ fill: 'ws.thumbEmpty' });
 
 // One cell per letter there is room for, and a clue cell every sixth: the drawing is full when the grid is.
 const SHAPES: Record<GridFill, { readonly columns: number; readonly rows: number }> = {

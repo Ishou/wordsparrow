@@ -11,7 +11,7 @@ const box = css({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  borderRadius: '14px',
+  borderRadius: 'wsCodeBox',
   bg: 'ws.surfaceSoft',
   color: 'ws.text',
   fontFamily: 'wsDisplay',

@@ -11,7 +11,7 @@ const RECAP: Readonly<Record<Cadence, { readonly price: string; readonly periodK
   annuel: { price: '20 € TTC', periodKey: 'v2.abonnement.recap.annuel.period', everyKey: 'v2.abonnement.recap.annuel.every', renewalKey: 'v2.abonnement.recap.annuel.renewal' },
 };
 
-const lines = css({ display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: '16px', rowGap: '8px', margin: 0, padding: '14px 16px', borderRadius: '18px', bg: 'ws.surfaceSoft', fontSize: '15px', lineHeight: '20px', '& dt': { fontWeight: 'bold', color: 'ws.textMuted' }, '& dd': { margin: 0, fontWeight: 'black', textAlign: 'right' } });
+const lines = css({ display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: '16px', rowGap: '8px', margin: 0, padding: '14px 16px', borderRadius: 'wsCardSmall', bg: 'ws.surfaceSoft', fontSize: '15px', lineHeight: '20px', '& dt': { fontWeight: 'bold', color: 'ws.textMuted' }, '& dd': { margin: 0, fontWeight: 'black', textAlign: 'right' } });
 const consent = css({ display: 'flex', alignItems: 'flex-start', gap: '12px', padding: '6px 0', fontSize: '15px', lineHeight: '21px', cursor: 'pointer', textWrap: 'pretty', '& a': { color: 'inherit', fontWeight: 'black', textDecoration: 'underline', textUnderlineOffset: '3px' } });
 // Drawn here, for the browser's own box stays white at night.
 const box = css({
