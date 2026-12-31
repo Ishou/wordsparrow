@@ -212,6 +212,7 @@ async function loadRoute(
     }
     if (PARAM_SHELL_PATHS.has(route.path)) {
       await page.route('**/v1/lobbies/**', () => { /* hang */ });
+      await page.route('**/grilles-papier/**', () => { /* hang */ });
     }
     await page.goto(`${baseUrl}${route.path}`, {
       waitUntil: 'domcontentloaded',

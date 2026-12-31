@@ -88,6 +88,7 @@ export const NOINDEX_PRERENDER_ROUTES: ReadonlyArray<PrerenderRoute> = [
   { path: '/sur-mesure', title: fr['seo.noindex.surMesure.title'] },
   { path: '/creer', title: fr['seo.noindex.authored.title'] },
   { path: '/mes-grilles', title: fr['seo.noindex.mine.title'] },
+  { path: '/papier', title: fr['seo.shell.paper.title'] },
   { path: '/join', title: fr['seo.shell.join.title'] },
   { path: '/grilles/en-cours', title: fr['seo.noindex.enCours.title'] },
   { path: '/finish', title: fr['seo.noindex.finish.title'] },
@@ -130,6 +131,13 @@ export const PARAM_SHELL_ROUTES: ReadonlyArray<ParamShellRoute> = [
     outSlug: 'mes-grilles-shell',
     title: fr['seo.noindex.made.title'],
     description: fr['seo.noindex.authored.description'],
+  },
+  {
+    routePath: '/papier/$number',
+    prerenderPath: '/papier/12',
+    outSlug: 'papier-shell',
+    title: fr['seo.shell.paper.title'],
+    description: fr['seo.shell.paper.description'],
   },
   {
     routePath: '/pour-toi/$puzzleId',

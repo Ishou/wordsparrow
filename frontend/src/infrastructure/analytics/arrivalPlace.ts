@@ -3,7 +3,11 @@ import type { MatomoTrackerConfig } from './matomoTracker';
 
 const PLACE = /^[a-z0-9-]{1,16}$/;
 const INVITATION = 'invitation';
+// The address typed from a sheet; its QR code names the place itself (ADR-0136).
+const SHEET = 'papier';
 export const SHARED_WIN = 'partage';
+// A page typed or scanned has no referrer; one reloaded, or opened from the site or after signing in, is no arrival.
+const isTyped = () => document.referrer === '' && (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'navigate';
 const isPlace = (part: string) => part === 'de' || part.startsWith('de=');
 
 /** Where the shared link was, read once: the address bar loses it at once, and nothing stores it (ADR-0131 §5). */
@@ -18,6 +22,7 @@ export function takeArrivalPlace(): string | null {
   }
   const place = taken?.slice('de='.length) ?? '';
   if (PLACE.test(place)) return place;
+  if (/^\/papier(\/|$)/.test(pathname)) return isTyped() ? SHEET : null;
   return pathname.startsWith('/join/') ? INVITATION : null;
 }
 

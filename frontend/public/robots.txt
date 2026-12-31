@@ -4,6 +4,7 @@ Disallow: /lobby/
 Disallow: /join/
 Disallow: /mes-grilles/
 Disallow: /pour-toi/
+Disallow: /papier/
 Disallow: /privacy
 
 Sitemap: https://wordsparrow.io/sitemap.xml

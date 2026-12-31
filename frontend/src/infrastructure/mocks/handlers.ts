@@ -219,6 +219,11 @@ const gridHandlers = [
     });
   }),
 
+  // The previews know one printed sheet, number 12 (ADR-0136).
+  http.get('*/grilles-papier/:file', ({ params }) => (params.file === '12.json'
+    ? HttpResponse.json({ number: 12, dailyId: puzzleFixture.id, puzzle: { ...puzzleFixture, id: '0190e3a4-7a2c-7c9e-8f13-000000000012' }, letters: fixtureSolutionCells })
+    : new HttpResponse(null, { status: 404 }))),
+
   // Custom grids (ADR-0128), before the `:puzzleId` catch-all. The preview always serves its one fixture grid: the requested size is ignored.
   http.post('*/v1/puzzles/custom', async ({ request }) => {
     const { confirmWords } = (await request.json()) as CreateCustomPuzzleRequest;

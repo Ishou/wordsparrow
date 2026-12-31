@@ -12,6 +12,7 @@ import { Route as SurMesureRoute } from './routes/sur-mesure';
 import { Route as CreerRoute } from './routes/creer';
 import { MadeGridRoute, MyGridsRoute } from './routes/mes-grilles';
 import { Route as PourToiRoute } from './routes/pour-toi.$puzzleId';
+import { NumberRoute as PapierRoute, Route as PapierGridRoute } from './routes/papier';
 import { Route as ReglagesRoute } from './routes/reglages';
 import { Route as AideRoute } from './routes/aide';
 import { Route as CompteRoute } from './routes/compte';
@@ -64,6 +65,8 @@ export function createAppRouter({ context, multiplayer, emailAuth }: CreateAppRo
     MyGridsRoute,
     MadeGridRoute,
     PourToiRoute,
+    PapierRoute,
+    PapierGridRoute,
     ReglagesRoute,
     AideRoute,
     CompteRoute,

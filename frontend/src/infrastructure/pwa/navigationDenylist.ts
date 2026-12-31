@@ -7,6 +7,7 @@ export const PRERENDERED_ROUTE_PATHS = [
   '/sur-mesure',
   '/creer',
   '/mes-grilles',
+  '/papier',
   '/join',
   '/aide',
   '/mentions-legales',
@@ -42,4 +43,5 @@ export const navigateFallbackDenylist: RegExp[] = [
   /^\/join\//,
   /^\/mes-grilles\//,
   /^\/pour-toi\//,
+  /^\/papier\//,
 ];

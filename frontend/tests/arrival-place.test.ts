@@ -10,7 +10,13 @@ function arriveAt(path: string): string | null {
   return takeArrivalPlace();
 }
 
+function loadedBy(type: string, referrer = ''): void {
+  vi.stubGlobal('performance', { getEntriesByType: () => [{ type }] });
+  vi.spyOn(document, 'referrer', 'get').mockReturnValue(referrer);
+}
+
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   window.history.replaceState(null, '', '/');
 });
@@ -46,6 +52,26 @@ describe('takeArrivalPlace', () => {
     expect(arriveAt('/join/VALUE')).toBe('invitation');
     expect(arriveAt('/join/VALUE?de=essai')).toBe('essai');
     expect(arriveAt('/join')).toBeNull();
+  });
+
+  it('counts the address typed from a sheet apart from the places named by its QR code', () => {
+    loadedBy('navigate');
+    expect(arriveAt('/papier')).toBe('papier');
+    expect(arriveAt('/papier/12')).toBe('papier');
+    expect(arriveAt('/papier/12?de=essai')).toBe('essai');
+    expect(arriveAt('/papiers')).toBeNull();
+  });
+
+  it.each(['reload', 'back_forward'])('counts no second arrival when a sheet’s page is loaded by %s', (type) => {
+    loadedBy('navigate');
+    expect(arriveAt('/papier/12?de=essai')).toBe('essai');
+    loadedBy(type);
+    expect(takeArrivalPlace()).toBeNull();
+  });
+
+  it.each([window.location.origin, 'https://auth.example/'])('takes a sheet’s page opened from %s for no typed address', (referrer) => {
+    loadedBy('navigate', referrer);
+    expect(arriveAt('/papier/12')).toBeNull();
   });
 });
 
