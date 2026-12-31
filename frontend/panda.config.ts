@@ -205,7 +205,17 @@ export default defineConfig({
         bold: { value: '700' },
         black: { value: '800' },
       },
-      radii: { sm: { value: '4px' }, md: { value: '8px' }, lg: { value: '16px' } },
+      radii: {
+        sm: { value: '4px' }, md: { value: '8px' }, lg: { value: '16px' },
+        // One name per role (ADR-0129): two roles may share a value today and part in another look.
+        wsSheet: { value: '28px' }, wsPanel: { value: '28px' }, wsSidePanel: { value: '26px' },
+        wsCard: { value: '22px' }, wsCardSmall: { value: '18px' }, wsRow: { value: '14px' },
+        wsControl: { value: '18px' }, wsControlSmall: { value: '12px' }, wsButton: { value: '14px' }, wsTouchPill: { value: '22px' }, wsPill: { value: '999px' }, wsTrack: { value: '16px' }, wsCodeBox: { value: '14px' },
+        wsMenu: { value: '18px' }, wsMenuItem: { value: '13px' }, wsNotice: { value: '18px' }, wsMessage: { value: '16px' },
+        wsCell: { value: '8px' }, wsCellDemo: { value: '9px' }, wsKey: { value: '10px' }, wsLetter: { value: '7px' }, wsLetterSmall: { value: '6px' },
+        wsPicture: { value: '14px' }, wsPictureLarge: { value: '16px' }, wsIcon: { value: '15px' }, wsIconSmall: { value: '13px' }, wsIconLarge: { value: '17px' }, wsIconSetting: { value: '14px' },
+        wsTag: { value: '9px' }, wsTagLarge: { value: '10px' }, wsTagOnSky: { value: '12px' },
+      },
       // Panda can't resolve cross-file import constants; token required (ADR-0036).
       sizes: {
         pageMaxWidth: { value: '720px' },
@@ -219,6 +229,20 @@ export default defineConfig({
         floating: { value: '0 2px 4px rgba(10, 10, 12, 0.6)' },
         // Cards of the redesigned screens (ADR-0129).
         wsCard: { value: '0 6px 18px -8px rgba(33, 75, 64, 0.28)' },
+        wsCardHover: { value: '0 12px 28px -10px rgba(33, 75, 64, 0.42)' },
+        wsReading: { value: '0 1px 2px rgba(33,75,64,0.05), 0 10px 22px rgba(33,75,64,0.08)' },
+        wsPanel: { value: '0 24px 60px rgba(33,75,64,0.18)' },
+        wsSidePanel: { value: '0 18px 40px -20px rgba(20,40,50,0.5)' },
+        wsClue: { value: '0 10px 26px -14px rgba(20,40,50,0.6)' },
+        wsNotice: { value: '0 6px 16px -8px rgba(20,40,50,0.6)' },
+        wsMessage: { value: '0 2px 10px rgba(33,75,64,0.22)' },
+        wsMenu: { value: '0 12px 32px -8px rgba(20,40,34,0.45)' },
+        wsPlayMenu: { value: '0 20px 44px -14px rgba(20,40,50,0.5)' },
+        wsAccountMenu: { value: '0 16px 44px rgba(20,40,34,0.22)' },
+        wsResultAction: { value: '0 10px 20px -8px rgba(33,75,64,0.45)' },
+        // On frosted glass: a pill, then a round button.
+        wsGlass: { value: '0 2px 12px rgba(33,75,64,0.14)' },
+        wsGlassButton: { value: '0 1px 2px rgba(33,75,64,0.08)' },
       },
     },
     semanticTokens: {
@@ -228,6 +252,11 @@ export default defineConfig({
         passage: { value: { base: '220ms', _motionReduce: '1ms' } },
         eclosion: { value: { base: '420ms', _motionReduce: '1ms' } },
         fete: { value: { base: '1600ms', _motionReduce: '1ms' } },
+      },
+      shadows: {
+        // The main button on the sky, then what floats over a page that scrolls.
+        wsSkyAction: { value: { base: '0 10px 20px -8px color-mix(in srgb, {colors.ws.action} 60%, transparent)', _soir: '0 10px 20px -8px rgba(40,25,60,0.55)', _dark: '0 10px 20px -8px rgba(0,0,0,0.55)' } },
+        wsFloating: { value: { base: '0 6px 18px -6px rgba(33,75,64,0.35), 0 0 0 1px rgba(33,75,64,0.06)', _dark: '0 6px 18px -6px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.10)' } },
       },
       colors: {
         // WordSparrow v2 chrome (ADR-0072 hues, ADR-0088 night values). Dark values preserve every
@@ -349,6 +378,23 @@ export default defineConfig({
           onAvatar: { value: { base: '#7A2444', _dark: '#7A2444' } },
           pageTop: { value: { base: '#CDE9DA', _matin: '#F6F0DC', _soir: '#F0E0E0', _dark: '#1F3550' } },
           pageBottom: { value: { base: '#BBE0CD', _matin: '#D3E8D6', _soir: '#DAD2E4', _dark: '#221D3B' } },
+          surfaceFloating: { value: { base: '#FFFFFF', _dark: '#3F4C74' } },
+          keyEdge: { value: { base: 'rgba(33,75,64,0.24)', _dark: 'rgba(0,0,0,0.35)' } },
+          // One pastel per kind of settings row, then the state of a subscription or a receipt: the same day and night.
+          tileRose: { value: '#F9DCE5' }, onTileRose: { value: '#7A2444' }, tileSky: { value: '#D9ECF6' }, onTileSky: { value: '#1F3550' },
+          tileGreen: { value: '#DDF0E5' }, onTileGreen: { value: '#214B40' }, tileSand: { value: '#F8F3E6' }, onTileSand: { value: '#4C4824' },
+          pillGood: { value: '#DDF0E5' }, onPillGood: { value: '#214B40' }, pillMuted: { value: '#F8F3E6' }, onPillMuted: { value: '#4C4824' },
+          // Small pictures: a grid on a choice, the letters of an option, a grid in a list.
+          drawnClue: { value: { base: '#4F6E5C', _dark: '#5E8FA0' } }, drawnWord: { value: '#F0A3BB' }, drawnEdge: { value: '#7FB59B' },
+          sample: { value: '#FFFEFA' }, sampleEdge: { value: '#E2D9C3' }, sampleFound: { value: '#8FCBA6' }, sampleFoundEdge: { value: '#5FA37B' }, onSample: { value: '#214B40' },
+          thumbClue: { value: { base: '#4F6E5C', _dark: '#7FA08E' } }, thumbLetter: { value: '#E586A4' }, thumbEmpty: { value: { base: '#F2EDDA', _dark: '#46557E' } }, thumbShared: { value: '#B79CF0' },
+          // The sun by its height, the moon and the stars, in the sky and on its pictures.
+          sunLow: { value: '#F8CE86' }, sunLowHalo: { value: '#F7C877' }, sunHigh: { value: '#F4B048' }, sunRays: { value: '#F0B65A' }, sunSetting: { value: '#F6C98C' }, moon: { value: '#F2ECD6' }, moonFace: { value: '#3B315A' }, star: { value: '#E9E2BD' },
+          // The four skies as pictures: each keeps its hour, whatever the ambience of the page.
+          pictureMatin: { top: { value: '#FBE3C4' }, mid: { value: '#FCEFD8' }, bottom: { value: '#DCEFE1' } },
+          pictureApresMidi: { top: { value: '#8CC1E8' }, mid: { value: '#B4D9EF' }, bottom: { value: '#DDEFF2' } },
+          pictureSoir: { top: { value: '#E79C6E' }, mid: { value: '#D98A8E' }, bottom: { value: '#C7A9C4' } },
+          pictureNuit: { top: { value: '#1F3550' }, bottom: { value: '#2B2742' } },
         },
         // ── Surfaces ────────────────────────────────────────────────
         bg:             { value: { base: '{colors.neutral.50}', _dark: '#1B2440' } },     // page background (papier crème)
