@@ -104,15 +104,22 @@ test.describe('nothing else is written on the sky', () => {
   const strangers = (page: Page) => page.getByRole('main').evaluate((main, names) => {
     const probe = main.appendChild(document.createElement('i'));
     const allowed = names.map((name) => { probe.style.color = `var(${name})`; return getComputedStyle(probe).color; });
+    probe.style.color = 'var(--colors-ws-ground-text)';
+    const cream = getComputedStyle(probe).color;
     probe.remove();
     const grounded = (el: Element | null): boolean => el !== null && el !== main && (getComputedStyle(el).backgroundImage !== 'none' || Number(/, ([\d.]+)\)$/.exec(getComputedStyle(el).backgroundColor.replace(/^rgb\((.*)\)$/, 'rgba($1, 1)'))?.[1] ?? 1) > 0.6 || grounded(el.parentElement));
     // A drawing and a day of the calendar bring their own ground, under the words.
+    // The dark ground of the page has words of its own, which must lie on it whole.
+    const onGround = (el: Element): boolean => getComputedStyle(el).color === cream && [...main.querySelectorAll('[data-ground]')].some((ground) => {
+      const [under, { top, bottom }] = [ground.getBoundingClientRect(), el.getBoundingClientRect()];
+      return top >= under.top && bottom <= under.bottom;
+    });
     const words = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
     const found: string[] = [];
     while (words.nextNode()) {
       const el = words.currentNode.parentElement!;
       const { color } = getComputedStyle(el);
-      if (words.currentNode.nodeValue!.trim() && el.checkVisibility({ visibilityProperty: true }) && !el.closest('svg, td') && el.getBoundingClientRect().width > 1 && !grounded(el) && !allowed.includes(color)) found.push(`${words.currentNode.nodeValue}: ${color}`);
+      if (words.currentNode.nodeValue!.trim() && el.checkVisibility({ visibilityProperty: true }) && !el.closest('svg, td') && el.getBoundingClientRect().width > 1 && !grounded(el) && !onGround(el) && !allowed.includes(color)) found.push(`${words.currentNode.nodeValue}: ${color}`);
     }
     return found;
   }, INKS);

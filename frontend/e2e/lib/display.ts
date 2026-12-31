@@ -17,7 +17,12 @@ export const looks = (page: Page, selector: string): Promise<{ line: number; lin
     const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
     return (high + 0.05) / (low + 0.05);
   };
-  const { backgroundColor, boxShadow, borderTopWidth, borderTopColor, color } = getComputedStyle(el);
+  const { backgroundColor: own, boxShadow, borderTopWidth, borderTopColor, color, backgroundImage } = getComputedStyle(el);
+  // A ticket is painted by a picture; its colour is in a property, resolved here to rgb.
+  const probe = el.appendChild(document.createElement('i'));
+  probe.style.color = 'var(--ticket)';
+  const backgroundColor = backgroundImage === 'none' ? own : getComputedStyle(probe).color;
+  probe.remove();
   const border = parseFloat(borderTopWidth) > 0;
   const colour = border ? borderTopColor : (/rgba?\([^)]+\)/.exec(boxShadow)?.[0] ?? backgroundColor);
   const line = border ? parseFloat(borderTopWidth) : parseFloat(boxShadow.replace(/rgba?\([^)]+\)/, '').split('px')[3] ?? '0');
