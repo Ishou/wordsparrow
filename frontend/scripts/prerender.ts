@@ -30,8 +30,9 @@ import {
   NOINDEX_PRERENDER_ROUTES,
   PARAM_SHELL_ROUTES,
 } from '../src/ui/seo/routeManifest.ts';
-import { dailyPagePath, dailyPageTitle } from '../src/ui/seo/dailyPages.ts';
-import { fetchDailyPuzzle, publishedDays } from './dailyPageData.ts';
+import { DAILY_GRIDS_PATH, dailyPagePath, dailyPageTitle } from '../src/ui/seo/dailyPages.ts';
+import { fr } from '../src/ui/i18n/messages.fr.ts';
+import { fetchDailyPuzzle, publishedDailies } from './dailyPageData.ts';
 import { noindexHead, type RouteHead } from '../src/ui/seo/buildHead.ts';
 
 const DIST = resolve(import.meta.dirname, '../dist');
@@ -169,7 +170,7 @@ function contentOf(page: Page): Promise<string> {
 async function loadRoute(
   context: BrowserContext,
   baseUrl: string,
-  route: { path: string; title: string; puzzleBody?: string },
+  route: { path: string; title: string; puzzleBody?: string; listBody?: string },
   puzzleStub: PuzzleStub,
 ): Promise<string> {
   const page = await context.newPage();
@@ -196,7 +197,7 @@ async function loadRoute(
       await page.route('**/v1/puzzles/**', (route_) => {
         // /daily/list expects a `{items, hasMore}` envelope; puzzle-shaped body crashes the /grilles loader.
         const body = route_.request().url().includes('/v1/puzzles/daily/list')
-          ? '{"items":[],"hasMore":false}'
+          ? (route.listBody ?? '{"items":[],"hasMore":false}')
           : (route.puzzleBody ?? PUZZLE_FIXTURE_BODY);
         return route_.fulfill({ status: 200, contentType: 'application/json', body });
       });
@@ -227,6 +228,8 @@ async function loadRoute(
     if (puzzleStub === 'fixture') {
       await page.waitForSelector('link[rel="canonical"]', { state: 'attached', timeout: 5_000 });
     }
+    // The list of the days has its title before its days.
+    if (route.listBody !== undefined) await page.waitForFunction(() => document.querySelector('main') && !document.querySelector('main [data-live]'), undefined, { timeout: 5_000 });
     // One title only: the loading screen's own can still be mounted for a moment after the route's appears.
     await page.waitForFunction(
       (expected) => document.title === expected && document.querySelectorAll('head > title').length === 1,
@@ -263,10 +266,11 @@ function mergeHeadIntoBody(metaHtml: string, bodyHtml: string): string {
   if (!headMatch) {
     throw new Error('mergeHeadIntoBody: no <head> in source HTML');
   }
-  let merged = bodyHtml.replace(/<head[^>]*>[\s\S]*?<\/head>/, () => headMatch[0]);
   const ldJsonRe = /<script\s+type="application\/ld\+json"[^>]*>[\s\S]*?<\/script>/g;
-  const ldJsonScripts = metaHtml.match(ldJsonRe);
-  if (ldJsonScripts && ldJsonScripts.length > 0) {
+  let merged = bodyHtml.replace(/<head[^>]*>[\s\S]*?<\/head>/, () => headMatch[0]);
+  // A route without a loader has written its own in the skeleton already.
+  const ldJsonScripts = metaHtml.match(ldJsonRe)?.filter((script) => !bodyHtml.includes(script)) ?? [];
+  if (ldJsonScripts.length > 0) {
     // Inject just inside #root so the scripts are part of the
     // hydratable React tree (matches where HeadContent emitted them in
     // pass A). React replaces them on hydration with the same content,
@@ -298,7 +302,7 @@ function injectShellHead(html: string, meta: { title: string; description: strin
 async function prerenderRoute(
   context: BrowserContext,
   baseUrl: string,
-  route: { path: string; title: string; outSlug?: string; description?: string; puzzleBody?: string },
+  route: { path: string; title: string; outSlug?: string; description?: string; puzzleBody?: string; listBody?: string },
 ): Promise<PrerenderError | null> {
   try {
     let fullHtml = await loadRoute(context, baseUrl, route, route.outSlug == null ? 'fixture' : 'hang');
@@ -385,7 +389,11 @@ async function main(): Promise<void> {
       const err = await prerenderRoute(context, baseUrl, route);
       if (err) errors.push(err);
     }
-    for (const day of await publishedDays({ apiUrl: dailyApiUrl })) {
+    const dailies = await publishedDailies({ apiUrl: dailyApiUrl });
+    // Before the pages it lists: their folder would hide its address from the static server.
+    const hubError = await prerenderRoute(context, baseUrl, { path: DAILY_GRIDS_PATH, title: fr['seo.dailyGrids.title'], listBody: JSON.stringify({ items: dailies, hasMore: false }) });
+    if (hubError) errors.push(hubError);
+    for (const { date: day } of dailies) {
       const puzzleBody = await fetchDailyPuzzle(dailyApiUrl!, day);
       const err = await prerenderRoute(context, baseUrl, { path: dailyPagePath(day), title: dailyPageTitle(day), puzzleBody });
       if (err) errors.push(err);

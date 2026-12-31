@@ -3,6 +3,7 @@ export const PRERENDERED_ROUTE_PATHS = [
   '/play',
   '/grilles',
   '/grilles/en-cours',
+  '/mots-fleches',
   '/a-plusieurs',
   '/sur-mesure',
   '/creer',

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { RouterProvider, createMemoryHistory, createRootRoute, createRouter } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DayCell } from '@/ui/home/DayCell';
 import { HomeFooterLinks } from '@/ui/home/HomeFooterLinks';
 import { ModeCards } from '@/ui/home/ModeCards';
@@ -80,13 +80,19 @@ describe('ModeCards', () => {
 });
 
 describe('HomeFooterLinks', () => {
-  it('links the legal pages and the help', async () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it.each([
+    ['2027-01-02', []],
+    ['2027-01-03', ['/mots-fleches']],
+  ])('links the legal pages, the help and, from their first day on, the pages of the grids: %s', async (today, more) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${today}T12:00:00Z`) });
     await show(<HomeFooterLinks />);
-    expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/confidentialite', '/mentions-legales', '/conditions-abonnement', '/aide']);
+    expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/confidentialite', '/mentions-legales', '/conditions-abonnement', '/aide', ...more]);
   });
 
   it('leaves the help out where the page already leads to it', async () => {
-    await show(<HomeFooterLinks help={false} />);
+    await show(<HomeFooterLinks onHome={false} />);
     expect(screen.queryByRole('link', { name: 'Aide' })).toBeNull();
     expect(screen.getAllByRole('link')).toHaveLength(3);
   });

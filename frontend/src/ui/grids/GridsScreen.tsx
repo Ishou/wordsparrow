@@ -1,8 +1,12 @@
 import { useMemo, useState } from 'react';
-import { css } from 'styled-system/css';
+import { Link } from '@tanstack/react-router';
+import { css, cx } from 'styled-system/css';
+import { touchRoom } from '@/design-system/touchRoom';
+import { focusRing } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
 import { useWaited } from '@/ui/lib/useWaited';
 import { SkyPage } from '@/ui/page/SkyPage';
+import { hasDailyPages } from '@/ui/seo';
 import { AbonnementSheet } from '@/ui/v2/AbonnementSheet';
 import { derivePrefetchDates, monthOf, nextMonth, prevMonth } from '@/ui/v2/dailyCalendarModel';
 import { usePrefetchDailies } from '@/ui/v2/usePrefetchDailies';
@@ -14,6 +18,7 @@ import { useGridLists, type GridLists, type GridListsDeps } from './useGridLists
 export type GridsView = 'calendrier' | 'en-cours';
 
 const message = css({ margin: '12px 0 0 -0.07em', fontSize: '15px', fontWeight: 'bold', lineHeight: '21px' });
+const byDate = css({ display: 'flex', alignItems: 'center', width: 'fit-content', minHeight: '44px', margin: '12px 0 0', borderRadius: '8px', color: 'inherit', fontSize: '15px', fontWeight: 'bold', textDecoration: 'underline', textUnderlineOffset: '3px', lg: { marginLeft: '2px' } });
 
 interface CalendarProps {
   readonly lists: GridLists;
@@ -26,10 +31,11 @@ function CalendarView({ lists, month, onBrowse }: CalendarProps) {
   const [offerOpen, setOfferOpen] = useState(false);
   const currentMonth = monthOf(todayIso);
   const known = infos.size > 0;
-  const waited = useWaited(!known && archiveLoading);
+  const waiting = !known && archiveLoading;
+  const waited = useWaited(waiting);
   return (
     <SkyPage title={t('grids.title')} backTo="/">
-      {!known && archiveLoading ? <MonthCalendarLoading /> : (
+      {waiting ? <MonthCalendarLoading /> : (
         <MonthCalendar
           month={month}
           todayIso={todayIso}
@@ -41,6 +47,8 @@ function CalendarView({ lists, month, onBrowse }: CalendarProps) {
         />
       )}
       {!known && !archiveLoading ? <p role="status" className={message}>{t('grids.unavailable')}</p> : null}
+      {/* In the prerendered page for whoever only reads its links, but seen once the calendar has its height: it would move under the finger. */}
+      {hasDailyPages(todayIso) ? <Link to="/mots-fleches" className={cx(touchRoom, byDate, focusRing)} style={waiting ? { visibility: 'hidden' } : undefined}>{t('v2.dailyGrids.title')}</Link> : null}
       <AbonnementSheet open={offerOpen} context="grid" onClose={() => setOfferOpen(false)} />
     </SkyPage>
   );

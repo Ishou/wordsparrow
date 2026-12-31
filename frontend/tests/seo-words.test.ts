@@ -24,6 +24,6 @@ describe('what a search engine shows', () => {
   it('names a breadcrumb in a few words, without the site', () => {
     expect(crumbs(indexableHeadWithBreadcrumb('/grilles'))).toEqual(['Accueil', 'Anciennes grilles']);
     expect(crumbs((PlayRoute.options.head as unknown as () => { scripts: { children: string }[] })())).toEqual(['Accueil', 'Grille du jour']);
-    expect(crumbs(dailyPageHead('2027-01-03', true))).toEqual(['Accueil', 'Anciennes grilles', 'Mots fléchés du 3 janvier 2027']);
+    expect(crumbs(dailyPageHead('2027-01-03', true))).toEqual(['Accueil', 'Mots fléchés par date', 'Mots fléchés du 3 janvier 2027']);
   });
 });
