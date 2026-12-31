@@ -364,7 +364,8 @@ describe('v2 /lobby/$lobbyId — a seat lost', () => {
       act(() => { for (const tell of [...dropped]) tell(); });
     }
     refuse();
-    expect(await screen.findByRole('heading', { name: GONE })).toHaveFocus();
+    const title = await screen.findByRole('heading', { name: GONE });
+    await waitFor(() => expect(title).toHaveFocus());
     act(() => { for (const tell of [...subscribers]) tell({ type: 'cellUpdated', sessionId, row: 0, column: 0, letter: 'A', writtenAt: '2026-06-28T16:00:00Z' } as GameEvent); });
     const { count, last } = localStorageHome.load()!.games!;
     expect([count, last!.list.map(({ id }) => id)]).toEqual([1, ['other']]);
@@ -375,7 +376,8 @@ describe('v2 /lobby/$lobbyId — a seat lost', () => {
     await enter(inProgressLobby, null, () => Promise.resolve(null));
     await waitFor(() => expect(localStorageHome.load()?.games?.count).toBe(1));
     refuse();
-    expect(await screen.findByRole('heading', { name: GONE })).toHaveFocus();
+    const title = await screen.findByRole('heading', { name: GONE });
+    await waitFor(() => expect(title).toHaveFocus());
     expect(localStorageHome.load()?.games?.count).toBe(0);
   });
 

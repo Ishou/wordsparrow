@@ -45,7 +45,7 @@ export interface LobbyConnectionArgs {
   readonly showToast: (toast: ToastOptions) => void;
   readonly dismissToast: () => void;
   readonly announce: (text: string) => void;
-  readonly onJoinDenied: (message: string) => void;
+  readonly onJoinDenied: (message: string, needsCode: boolean) => void;
   /** Asks again who is playing, as a reload does. */
   readonly refreshIdentity?: () => void;
   /** Start of the race whose result this player went to see, away from a grid they may still finish. */
@@ -61,7 +61,7 @@ export interface LobbyConnection {
   readonly pseudonymError: string | null;
   readonly joinDenied: string | null;
   /** Set with `joinDenied` when a race asked this browser to prove who is playing (ADR-0133 §7). */
-  readonly joinDeniedCase: 'race-identity' | null;
+  readonly joinDeniedCase: 'race-identity' | 'needs-code' | null;
   readonly joinConfirmed: boolean;
   // True once the server said the lobby no longer exists (404 protocol frame on rejoin) — the route renders the introuvable screen.
   readonly lobbyGone: boolean;
@@ -322,7 +322,9 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
           event.errorType === 'https://bliss.example/errors/session-secret-mismatch') &&
         !joinConfirmedRef.current) {
         // Pre-join denial: bounce home via the joinDenied effect so the lobby never reaches a non-member's DOM.
-        setJoinDenied(t(event.errorType.endsWith('/wrong-code') ? 'lobby.error.joinDenied' : 'lobby.error.otherBrowser'));
+        const needsCode = event.errorType.endsWith('/wrong-code');
+        if (needsCode) setJoinDeniedCase('needs-code');
+        setJoinDenied(t(needsCode ? 'lobby.error.joinDenied' : 'lobby.error.otherBrowser'));
         lobbyJoinCodeStash.clear(lobbyId);
       }
       // Every seat of a race asks for proof, one already held included; trying again would get the same answer.
@@ -486,8 +488,8 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
   // reaches a non-member's DOM.
   useEffect(() => {
     if (joinDenied == null) return;
-    onJoinDenied(joinDenied);
-  }, [joinDenied, onJoinDenied]);
+    onJoinDenied(joinDenied, joinDeniedCase === 'needs-code');
+  }, [joinDenied, joinDeniedCase, onJoinDenied]);
 
   const { sessionId } = getSession();
   const lobby = view.lobby;

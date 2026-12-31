@@ -50,6 +50,21 @@ for (const { night, ...viewport } of [{ width: 390, height: 844, night: true }, 
       expect(await page.evaluate(() => '__shown__' in window)).toBe(false);
     });
 
+    test('the address of a game without a seat in it asks for the code', async ({ page }) => {
+      await page.goto('/');
+      await settled(page);
+      await page.evaluate(async () => {
+        const host = '0190e3a4-7a2c-7c9e-8f1a-0000000000aa';
+        const answer = await fetch('https://game.wordsparrow.io/v1/lobbies', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ownerSessionId: host, ownerPseudonym: 'Camille' }) });
+        const { id } = await answer.json() as { id: string };
+        (__gameWsTest__ as unknown as Seam).evict(id, host);
+        window.history.pushState({}, '', `/lobby/${id}`);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      });
+      await page.waitForURL('**/join');
+      await expect(page.getByText('Code invalide ou partie privée', { exact: false })).toBeVisible();
+    });
+
     test('a seat that has only changed hands is found again without a word', async ({ page }) => {
       await startMultiplayerGame(page);
       const cell = page.locator('input[data-cell-kind="letter"]').first();
