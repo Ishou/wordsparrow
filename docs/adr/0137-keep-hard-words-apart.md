@@ -28,8 +28,8 @@ against the lemma of each row, or its surface when it has none. So a list touche
 
 **What gives way when a grid cannot be filled**, in this order:
 
-1. The layout: three are tried with every rule.
-2. On a fourth, together: hard words apart, the cap on plurals, the ban on long
+1. The layout: three are tried with every rule, nine for a daily (amendment below).
+2. On the last, together: hard words apart, the cap on plurals, the ban on long
    conjugations (ADR-0117).
 3. The layout library: a layout is distilled on the spot, without those three rules.
 4. The clue cooldown (ADR-0117).
@@ -72,3 +72,21 @@ cells with another layout.
 - The lists are one reader's judgement. Correcting one is a one-line edit in the corpus.
 - A wrong lemma in the corpus now has a visible effect: it can keep a common word out.
 - Grids above 400 cells keep hard words where they fall.
+
+## Amendment (2026-12-31): more layouts for a daily
+
+Two of the first six dailies made under this rule took the last layout, against one in twenty in the
+bench. An attempt stops after 1.5 s of wall time, so a slow or cold machine loses more of them. The
+bench now starts a fresh process every six days, with the real neighbors' clues as cooldown, and shortens
+the limit to stand for a slower machine (180 days per row):
+
+| Machine speed | Rules lifted, 4 layouts | 6 layouts | 10 layouts | Slowest day at 10, in time of that machine |
+|---|---|---|---|---|
+| as the bench | 1.7% | 0% | 0% | 5 s |
+| half | 12.8% | 0.6% | 0% | 12 s |
+| a quarter | 27.2% | 12.2% | 3.3% | 18 s |
+
+The first day after a start is the worst: 17 in 30 at a quarter of the speed with four layouts.
+**A daily now tries ten layouts**, the tenth without the rules. On demand keeps four, because a
+player waits. A longer limit per attempt was not chosen: it also lengthens the attempts
+that cannot succeed.

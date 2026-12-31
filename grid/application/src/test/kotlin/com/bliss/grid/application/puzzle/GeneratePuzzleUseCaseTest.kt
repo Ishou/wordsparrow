@@ -68,11 +68,11 @@ class GeneratePuzzleUseCaseTest {
             (0 until grid.width).joinToString("") { c -> if (grid.cells[Position(Row(r), Column(c))] is LetterCell) "." else "#" }
         }
 
-    private fun libraryUseCase(layout: GridLayout) =
+    private fun libraryUseCase(vararg layouts: GridLayout) =
         GeneratePuzzleUseCase(
             wordRepository = AlwaysMatchingRepository,
             defaults = GridConstraints(width = 5, height = 5),
-            layoutLibrary = { w, h -> listOf(layout).filter { it.width == w && it.height == h } },
+            layoutLibrary = { w, h -> layouts.filter { it.width == w && it.height == h } },
         )
 
     @Test
@@ -256,6 +256,16 @@ class GeneratePuzzleUseCaseTest {
         val layout = GridLayout(listOf("#.#.#", ".....", "#.#..", ".....", "#...."))
         val grid = libraryUseCase(layout).executeDistilled(random = Random(1))!!
         assertThat(layoutRows(grid)).isEqualTo(layout.rows)
+    }
+
+    @Test
+    fun `executeDistilled tries enough layouts to find the one that fills among nine`() {
+        val broken = GridLayout(listOf("#####", "#####", "#####", "#####", "####."))
+        val layout = GridLayout(listOf("#.#.#", ".....", "#.#..", ".....", "#...."))
+        val useCase = libraryUseCase(*Array(8) { broken }, layout)
+        repeat(10) { seed ->
+            assertThat(layoutRows(useCase.executeDistilled(random = Random(seed))!!)).isEqualTo(layout.rows)
+        }
     }
 
     @Test
