@@ -14,7 +14,7 @@ const LINE_HEIGHT = 0.97;
 const LARGEST = 11;
 // The sizes of the site would go down to 7 pt here; paper has no zoom. In order of preference: whether a word may be cut, and the smallest size in points it is tried at.
 const ATTEMPTS = [[false, 8.5], [true, 8.5], [false, 8], [true, 4]] as const;
-export const INK = '#214B40';
+export const INK = '#000';
 
 export const round = (value: number): number => Number(value.toFixed(4));
 /** The nearest place, in millimetres, where a line may start. */
