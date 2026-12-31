@@ -92,6 +92,7 @@ export const fr = {
   'v2.signin.connecting': 'Connexion…',
   'v2.signin.google': 'Continuer avec Google',
   'v2.signin.emailLink': 'Recevoir un code par e-mail',
+  'v2.signin.inApp': 'Google refuse la connexion dans cette application. Reçois un code par e-mail, ou ouvre cette page dans ton navigateur.',
   'v2.signin.disclosure': 'Ton adresse e-mail sert à retrouver ton compte, et à gérer ton abonnement si tu en prends un.',
   'v2.signin.account.title': 'Garde ta progression',
   'v2.signin.account.description': 'Un compte te permet de retrouver tes grilles sur tous tes appareils. Tu peux continuer à jouer sans.',

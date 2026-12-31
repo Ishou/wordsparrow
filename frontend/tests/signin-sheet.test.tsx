@@ -56,6 +56,17 @@ describe('SignInSheet', () => {
     expect(screen.getByText('Connecte-toi pour retrouver tes grilles.')).toBeTruthy();
   });
 
+  it.each([
+    ['inside an app, that Google refuses', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 380.0.0.0', 1],
+    ['in a browser, nothing of it', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1', 0],
+  ])('says, %s', async (_where, userAgent, times) => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent);
+    renderSheetAt('/play?id=abc');
+    await screen.findByText('Garde ta progression');
+    expect(screen.queryAllByText(/^Google refuse la connexion dans cette application/)).toHaveLength(times);
+    vi.restoreAllMocks();
+  });
+
   it('sends the page it was opened from as the OAuth return_to', async () => {
     renderSheetAt('/play?id=abc');
     const google = await screen.findByRole('link', { name: /Google/ });
