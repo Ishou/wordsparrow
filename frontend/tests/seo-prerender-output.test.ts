@@ -64,6 +64,11 @@ describe.skipIf(!existsSync(resolve(DIST, 'index.html')))(
       expect(pages.filter((file) => readFileSync(resolve(DIST, file), 'utf8').includes('matomo.js'))).toEqual([]);
     });
 
+    it('names no address of the machine that built the pages', () => {
+      const pages = readdirSync(DIST, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.html'));
+      expect(pages.filter((file) => /127\.0\.0\.1|localhost/.test(readFileSync(resolve(DIST, file), 'utf8')))).toEqual([]);
+    });
+
     it('emits dist/sitemap.xml referencing every indexable route', () => {
       const xml = readFileSync(resolve(DIST, 'sitemap.xml'), 'utf8');
       for (const r of INDEXABLE_ROUTES) {

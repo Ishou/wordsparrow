@@ -158,6 +158,10 @@ type PuzzleStub = 'fixture' | 'hang';
 function contentOf(page: Page): Promise<string> {
   return page.evaluate(() => {
     document.querySelector('script[data-matomo]')?.remove();
+    // Vite writes the full address of the chunks it preloads: baked in, each visitor's browser would call its own machine.
+    for (const link of document.querySelectorAll(`link[href^="${location.origin}/"]`)) {
+      link.setAttribute('href', link.getAttribute('href')!.slice(location.origin.length));
+    }
     return `<!DOCTYPE html>${document.documentElement.outerHTML}`;
   });
 }
