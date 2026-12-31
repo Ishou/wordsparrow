@@ -27,7 +27,8 @@ import { finishedDay, nextDay, nextDayLabel, nextOpening, shareText } from './wi
 
 // Over the whole window, whatever frame the grid was played in.
 const screen = css({ position: 'fixed', inset: 0, zIndex: 60, outline: 'none' });
-const weekCard = cx(plainCard, css({ '--day-disc': 'color-mix(in srgb, token(colors.ws.line) 50%, token(colors.ws.surface))', padding: '10px 14px 12px', '@media (max-width: 343px)': { paddingInline: '4px' } }));
+// Seven days of 44 px stay in it: on a narrow phone it gives up its padding, then goes into the page margins.
+const weekCard = cx(plainCard, css({ '--day-disc': 'color-mix(in srgb, token(colors.ws.line) 50%, token(colors.ws.surface))', padding: '10px clamp(3px, (100% - 308px) / 2, 14px) 12px', '& > ul': { marginInline: 0 }, '@media (max-width: 359px)': { marginInline: '-17px' } }));
 const weekTitle = css({ margin: '0 0 6px', fontSize: '15px', fontWeight: 'black', lineHeight: '20px', textAlign: 'center' });
 const inline = css({ verticalAlign: '-3px' });
 const status = css({ margin: 0, fontSize: '15px', fontWeight: 'bold', textAlign: 'center', _empty: { display: 'none' } });
