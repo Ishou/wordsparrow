@@ -454,6 +454,7 @@ ADR-0129  frontend/src/ui/lib/motion.ts                  Motion of the game (§1
 ADR-0129  frontend/src/ui/v2/multiplayer/**               What another player does (§12) shows quietly: it fades in, never rises nor vibrates, and waits while the player writes
 ADR-0129  frontend/src/ui/play/useFinale.ts              A finished grid (§12): one `fete`, once, skipped by any press or key; never for a grid opened again
 ADR-0129  frontend/src/ui/components/grid/AssistCooldown.tsx  « Vérifier » at rest (§12): a flower grows with the time left, which is also written
+ADR-0129  frontend/src/ui/play/GameMenu.tsx               « Comment on joue » is first in the menu of a grid (§12) and leads to the help page, as on the home and on a received grid
 ADR-0129  frontend/src/ui/play/AssistButton.tsx           « Vérifier » at rest (§12): the time left is text only; the tips live on the help page, never on a second mark in the header
 ADR-0129  frontend/src/infrastructure/session/localStorageVibration.ts  The player chooses what vibrates (§12): nothing, what they achieve, or each key as well
 ADR-0129  frontend/src/ui/components/grid/useGridNavigation.ts  Arrow keys (§10): stop on a definition with a word left, unless the only one leaves straight ahead; pass over what is found, never a dead end

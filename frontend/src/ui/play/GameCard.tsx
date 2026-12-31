@@ -60,7 +60,7 @@ export function GameCard({ title, progress, time, soundStore, displayStore, onRe
       <div className={tools}>
         {soundStore ? <SoundTool store={soundStore} /> : null}
         {onReport ? <button type="button" className={cx(tool, focusable)} onClick={onReport}><Flag size={18} weight="bold" aria-hidden="true" />{t('signalement.trigger')}</button> : null}
-        <Link to="/aide" className={cx(tool, focusable)}><Question size={18} weight="bold" aria-hidden="true" />{t('play.menu.help')}</Link>
+        <Link to="/aide" className={cx(tool, focusable)}><Question size={18} weight="bold" aria-hidden="true" />{t('play.card.help')}</Link>
         {zoom}
       </div>
     </div>

@@ -100,7 +100,7 @@ export const fr = {
   'play.aria.timer': 'Temps {{time}}',
   'play.aria.progress': 'Avancement',
   'play.menu': 'Options de la grille',
-  'play.menu.help': 'Aide',
+  'play.card.help': 'Aide',
   'play.menu.report.sub': 'La définition affichée',
   'play.zoom.whole': 'Voir toute la grille',
   'play.zoom.close': 'Voir la grille de près',

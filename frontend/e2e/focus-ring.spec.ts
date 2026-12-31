@@ -86,7 +86,7 @@ test('stays inside the menu of the phone', async ({ browser }) => {
   await openGrid(page);
   await page.getByRole('button', { name: 'Options de la grille' }).click();
   await settled(page);
-  await expectRing(page, page.getByRole('dialog').getByRole('link', { name: 'Aide' }));
+  await expectRing(page, page.getByRole('dialog').getByRole('link', { name: 'Comment on joue' }));
   await page.context().close();
 });
 

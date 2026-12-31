@@ -491,7 +491,7 @@ describe('the ways out of a race', () => {
   async function openMenu() {
     fireEvent.click(screen.getByRole('button', { name: 'Options de la grille' }));
     await wait(50);
-    return within(screen.getByRole('dialog', { name: 'Options de la grille' })).getAllByRole('listitem').map((row) => row.textContent).filter((text) => text !== 'Aide' && text !== 'Inviter');
+    return within(screen.getByRole('dialog', { name: 'Options de la grille' })).getAllByRole('listitem').map((row) => row.textContent).filter((text) => text !== 'Comment on joue' && text !== 'Inviter');
   }
   async function choose(name: RegExp) {
     await openMenu();
