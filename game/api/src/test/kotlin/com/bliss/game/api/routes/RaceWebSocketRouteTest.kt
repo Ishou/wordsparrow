@@ -613,6 +613,27 @@ class RaceWebSocketRouteTest {
         }
 
     @Test
+    fun `a guest's tab comes back by itself under the account signed in elsewhere, once, and the race can start`() =
+        lobby {
+            val tab = join(bob)
+            InMemoryLobbyWriteCoordinator().withUserLock(ACCOUNT.userId) {
+                repo.rebindAnonSeats(it, bob.sessionId, ACCOUNT.userId, ACCOUNT.displayName, null)
+            }
+            tab.settle()
+            val alices = join(alice)
+            tab.isDismissed()
+
+            val back = connect(signedIn = true)
+            back.send(withoutCode(joining(bob)))
+            back.settle()
+            alices.send("""{"type":"rotateCode"}""")
+            assertThat(back.next().type).isEqualTo("lobbyState")
+
+            alices.send("""{"type":"startGame"}""")
+            assertThat(back.until("raceState").second).containsExactly("gameStarted")
+        }
+
+    @Test
     fun `the device still signed in needs the code once the account signs out where it joined last`() =
         lobby(LobbyMode.TOGETHER) {
             repo.mutate(lobbyId) { it.copy(players = it.players - bob.playerId) }

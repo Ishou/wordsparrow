@@ -241,9 +241,9 @@ neither a stranger from a double entry, nor the waiting room from a game or a ra
    it and stops at `wrong-code`, as it does for a seat lost. The stored seat alone decides, so
    three other connections get the same answer:
    - a tab left open by somebody who has left of their own accord;
-   - a tab opened as a guest, whose seat has become an account's from another tab, once a
-     second device of that account joins: the seat follows it. Coming back finds the account's
-     seat again;
+   - a tab opened as a guest, whose seat has become an account's from another tab: a seat held
+     by an account answers to that account only. Coming back finds the account's seat again, and
+     its player counts as present for the 30 s it may take (ADR-0055);
    - the other device of an account that signs out where it joined last: the seat stays with
      the device signed out, as a guest's. The other one needs the code.
 5. **The others lose nothing.** Seat, colour and place in the grid stay. They receive
