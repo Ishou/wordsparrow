@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
-import { ClipboardText } from '@phosphor-icons/react';
+import { ClipboardText, X } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import { LOBBY_CODE_PATTERN, readPastedLobbyCode } from '@/domain/game/lobbyCode';
 import { t, type MessageKey } from '@/ui/i18n';
@@ -18,7 +18,7 @@ declare module '@tanstack/react-router' {
 
 const card = cx(plainCard, css({ padding: '20px 18px 18px' }));
 const hint = css({ margin: 0, fontSize: '16px', lineHeight: '24px' });
-const alert = css({ margin: '0 0 14px' });
+const alert = css({ display: 'flex', gap: '9px', margin: '0 0 14px', '& > svg': { flex: 'none', marginTop: '2px' } });
 const paste = css({ marginTop: '12px' });
 const footnote = css({ margin: '16px 3px 0', fontSize: '15px', fontWeight: 'bold', lineHeight: '21px' });
 const srOnly = css({ srOnly: true });
@@ -74,7 +74,7 @@ export function JoinScreen() {
   };
 
   return (
-    <SkyPage title={t('join.title')} backTo="/">
+    <SkyPage title={t('join.title')} backTo="/" ends="garden">
       <form className={card} onSubmit={onSubmit} autoComplete="off">
         <p id={HINT_ID} className={hint} role={needsCode ? 'alert' : undefined}>{t(needsCode ? 'join.needed' : 'join.hint')}</p>
         <JoinCodeField
@@ -85,7 +85,7 @@ export function JoinScreen() {
           hintId={HINT_ID}
           inputRef={inputRef}
         />
-        {error != null ? <p id={ERROR_ID} className={cx(errorText, alert)} role="alert">{t(error)}</p> : null}
+        {error != null ? <p id={ERROR_ID} className={cx(errorText, alert)} role="alert"><X size={17} weight="bold" aria-hidden="true" />{t(error)}</p> : null}
         <button type="submit" className={cx(button, primary)} disabled={!ready}>
           {t('join.submit')}
         </button>

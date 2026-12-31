@@ -145,7 +145,7 @@ export function LockupScreen() {
           <div className={contextCard}>
             <div className={contextLabel}>{t('play.lockup.appStore.label')}</div>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16, paddingBottom: 18, borderBottom: '1px solid rgba(33,75,64,0.10)' }}>
-              <img src="/icon-192.png" width={54} height={54} alt="" style={{ borderRadius: 13 }} />
+              <img src="/icon-192-v2.png" width={54} height={54} alt="" style={{ borderRadius: 13 }} />
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4, paddingTop: 2 }}>
                 <Wordmark size={20} tone="jade" />
                 <span style={{ fontFamily: "'Nunito Variable', system-ui, sans-serif", fontSize: 12, color: '#4C4824', opacity: 0.7 }}>{t('play.lockup.appStore.tagline')}</span>

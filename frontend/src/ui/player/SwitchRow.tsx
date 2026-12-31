@@ -7,12 +7,12 @@ import { RowFace, type RowFaceProps } from './SettingsRow';
 
 const row = css({ display: 'flex', alignItems: 'center', gap: '14px', minHeight: '64px', padding: '8px 0', cursor: 'pointer', '& input': { scrollMarginBlock: '36px' } });
 const track = css({
-  display: 'flex', alignItems: 'center', flex: 'none', marginRight: '-3px', width: '56px', height: '32px', padding: '3px', borderRadius: '16px', bg: 'ws.surfaceSoft', boxShadow: 'inset 0 0 0 2px token(colors.ws.textMuted)', transition: 'background-color {durations.geste} {easings.arrive}, box-shadow {durations.geste} {easings.arrive}',
+  display: 'flex', alignItems: 'center', flex: 'none', marginRight: '-3px', width: '56px', height: '32px', padding: '3px', borderRadius: 'wsIconSetting', bg: 'ws.surfaceSoft', boxShadow: 'inset 0 0 0 2px token(colors.ws.controlLine)', transition: 'background-color {durations.geste} {easings.arrive}, box-shadow {durations.geste} {easings.arrive}',
   '&[data-state=checked]': { bg: 'ws.check', boxShadow: 'none' },
 });
 const thumb = css({
-  display: 'flex', alignItems: 'center', justifyContent: 'center', width: '26px', height: '26px', borderRadius: '50%', bg: 'ws.textMuted', color: 'ws.check', transform: 'scale(0.75)', transition: 'transform {durations.geste} {easings.arrive}, background-color {durations.geste} {easings.arrive}',
-  '& > svg': { opacity: 0, transition: 'opacity {durations.geste} {easings.arrive}' }, '&[data-state=checked]': { bg: 'ws.onCheck', transform: 'translateX(24px)', '& > svg': { opacity: 1 } },
+  display: 'flex', alignItems: 'center', justifyContent: 'center', width: '26px', height: '26px', borderRadius: '7px', bg: 'ws.controlLine', color: 'ws.check', transform: 'scale(0.75)', transition: 'transform {durations.geste} {easings.arrive}, background-color {durations.geste} {easings.arrive}',
+  '& > svg': { opacity: 0, transition: 'opacity {durations.geste} {easings.arrive}' }, '&[data-state=checked]': { bg: 'ws.onCheck', transform: 'translateX(24px)', boxShadow: 'calc(var(--paper-side) * 1.5px) 1.5px 0 token(colors.ws.shade)', '& > svg': { opacity: 1 } },
 });
 
 interface ToggleProps extends RowFaceProps {

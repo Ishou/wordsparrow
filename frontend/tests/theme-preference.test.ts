@@ -73,10 +73,10 @@ describe('localStorageTheme', () => {
   });
 
   it.each([
-    [8, 'matin', 'light', '#FBE3C4'],
-    [14, 'apresMidi', 'light', '#8CC1E8'],
-    [20, 'soir', 'light', '#E79C6E'],
-    [23, 'nuit', 'dark', '#1F3550'],
+    [8, 'matin', 'light', '#FBD5DB'],
+    [14, 'apresMidi', 'light', '#BFE0B8'],
+    [20, 'soir', 'light', '#F39AAB'],
+    [23, 'nuit', 'dark', '#0E3A33'],
   ])('follows the device hour at %i:30', (hour, ambience, theme, bar) => {
     setHour(hour);
     applyThemePreference('heure');
@@ -86,7 +86,7 @@ describe('localStorageTheme', () => {
   it('keeps a fixed ambience whatever the hour', () => {
     setHour(14);
     applyThemePreference('nuit');
-    expect(shown()).toEqual({ ambience: 'nuit', theme: 'dark', bar: '#1F3550' });
+    expect(shown()).toEqual({ ambience: 'nuit', theme: 'dark', bar: '#0E3A33' });
   });
 
   it('gives the same result before first paint as at run time', () => {

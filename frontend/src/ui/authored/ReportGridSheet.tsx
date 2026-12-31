@@ -11,7 +11,7 @@ const REASONS: readonly GridReportReason[] = ['insult', 'private_person', 'sexua
 const choices = css({ '--under': '0px', border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column' });
 const unseen = css({ srOnly: true });
 const choice = cx(veil, css({
-  '--veil': 'token(colors.ws.action)', display: 'flex', alignItems: 'center', gap: '12px', minHeight: '48px', marginInline: '-12px', paddingInline: '12px', borderRadius: '14px', cursor: 'pointer', fontSize: '16px', lineHeight: '20px',
+  '--veil': 'token(colors.ws.action)', display: 'flex', alignItems: 'center', gap: '12px', minHeight: '48px', marginInline: '-12px', paddingInline: '12px', borderRadius: 'wsRow', cursor: 'pointer', fontSize: '16px', lineHeight: '20px',
   '&:has(input:focus-visible)': { outline: '3px solid token(colors.ws.focus)', outlineOffset: '-2px' },
   '&:has(input:checked)': { bg: 'ws.surfaceSoft', fontWeight: 'bold' },
 }));

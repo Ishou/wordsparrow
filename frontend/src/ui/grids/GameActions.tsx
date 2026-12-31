@@ -13,8 +13,8 @@ import { LeaveSheet } from './LeaveSheet';
 
 const dots = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '44px', height: '44px', flex: 'none', marginRight: '-12px', padding: 0, border: 0, borderRadius: '50%', bg: 'transparent', color: 'ws.text', cursor: 'pointer' });
 // zag copies the z-index of the content to its positioner.
-const menu = css({ zIndex: 900, minWidth: '176px', padding: '6px', borderRadius: '18px', bg: 'ws.surface', color: 'ws.text', boxShadow: '0 12px 32px -8px rgba(20,40,34,0.45)', fontFamily: 'wsUi', outline: 'none' });
-const choice = css({ display: 'flex', alignItems: 'center', gap: '12px', minHeight: '46px', padding: '0 14px', borderRadius: '13px', fontSize: '16px', fontWeight: 'black', cursor: 'pointer', '&[data-highlighted]': { bg: 'ws.surfaceSoft' } });
+const menu = css({ zIndex: 900, minWidth: '176px', padding: '6px', borderRadius: 'wsMenu', bg: 'ws.surface', color: 'ws.text', boxShadow: 'wsMenu', fontFamily: 'wsUi', outline: 'none' });
+const choice = css({ display: 'flex', alignItems: 'center', gap: '12px', minHeight: '46px', padding: '0 14px', borderRadius: 'wsMenuItem', fontSize: '16px', fontWeight: 'black', cursor: 'pointer', '&[data-highlighted]': { bg: 'ws.surfaceSoft' } });
 
 /** Invite to a game or leave it; the server deletes a game its last player leaves. */
 export function GameActions({ game, name, onLeave }: { readonly game: LobbySummary; readonly name: string; readonly onLeave: (id: LobbyId) => Promise<void> }) {

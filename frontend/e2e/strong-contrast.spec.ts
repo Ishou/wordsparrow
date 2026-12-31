@@ -37,7 +37,7 @@ for (const night of [false, true]) {
     const key = await looks(page, '[data-key="letter"]');
     expect([key.line, key.lineOnGround > 4.5]).toEqual([2, true]);
     const grounds = await page.locator('[data-defcell] > :not([data-current])').evaluateAll((all) => [...new Set(all.map((clue) => getComputedStyle(clue).backgroundColor))]);
-    expect(grounds).toContain('rgb(58, 36, 112)');
+    expect(grounds).toContain('rgb(95, 65, 151)');
     await runAxe(page, 'authored grid, strong contrast');
     await startMultiplayerGame(page);
     await settled(page);

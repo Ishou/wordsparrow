@@ -18,7 +18,7 @@ export const textCard = cx(plainCard, css({
 }));
 const below = css({ marginTop: '18px', _empty: { display: 'none' } });
 const others = css({ '--under': '0px', display: 'flex', flexWrap: 'wrap', columnGap: '18px', marginTop: '12px' });
-const other = css({ display: 'flex', alignItems: 'center', minHeight: '44px', marginLeft: '2px', fontSize: '15px', fontWeight: 'bold', color: 'inherit', textDecoration: 'underline', textUnderlineOffset: '3px', borderRadius: '8px' });
+const other = css({ display: 'flex', alignItems: 'center', minHeight: '44px', marginLeft: '2px', fontSize: '15px', fontWeight: 'bold', color: 'inherit', textDecoration: 'underline', textUnderlineOffset: '3px', borderRadius: 'wsControlSmall' });
 
 const TEXTS = [
   ['/confidentialite', 'home.legalNav.privacy'],

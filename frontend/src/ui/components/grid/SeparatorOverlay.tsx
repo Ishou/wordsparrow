@@ -15,7 +15,7 @@ const slot = css({
 });
 
 /** The hyphen of a compound word, in the grid and in the panel: its outline sets it off any colour of cell. */
-export const hyphenLook = css({ borderRadius: '999px', bg: 'secondary.700', boxShadow: '0 0 0 var(--outline, 1px) token(colors.ws.surface)', pointerEvents: 'none', _dark: { bg: 'secondary.300', '@media (forced-colors: active)': { bg: 'CanvasText' } }, '@media (forced-colors: active)': { bg: 'CanvasText' } });
+export const hyphenLook = css({ borderRadius: '999px', bg: 'ws.arrow', boxShadow: '0 0 0 var(--outline, 1px) token(colors.ws.cell)', pointerEvents: 'none', '@media (forced-colors: active)': { bg: 'CanvasText' } });
 // The slot is only as wide as the gap on one axis; without this the flex item shrinks to it.
 const chip = cx(hyphenLook, css({ '--outline': '2px', flexShrink: 0 }));
 

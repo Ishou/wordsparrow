@@ -33,8 +33,8 @@ const triggerStyles = css({
 
 const contentStyles = css({
   maxWidth: '320px',
-  bg: 'neutral.900',
-  color: 'neutral.50',
+  bg: 'ws.text',
+  color: 'ws.onJadeInk',
   borderRadius: 'md',
   padding: 'md',
   fontSize: 'sm',
@@ -47,24 +47,24 @@ const contentStyles = css({
   '&[hidden]': { display: 'none' },
 });
 
-const headerStyles = css({ fontWeight: 'bold', color: 'neutral.50' });
+const headerStyles = css({ fontWeight: 'bold', color: 'ws.onJadeInk' });
 
 const exampleLabelStyles = css({
   fontSize: 'xs',
   fontWeight: 'bold',
   letterSpacing: '0.06em',
   textTransform: 'uppercase',
-  color: 'secondary.300',
+  color: 'ws.onJadeInk',
 });
 
 const exampleStyles = css({
   fontStyle: 'italic',
-  color: 'neutral.50',
+  color: 'ws.onJadeInk',
 });
 
 const arrowStyles = css({
   '--arrow-size': '8px',
-  '--arrow-background': 'token(colors.neutral.900)',
+  '--arrow-background': 'token(colors.ws.text)',
 });
 
 export interface StyleTooltipProps {

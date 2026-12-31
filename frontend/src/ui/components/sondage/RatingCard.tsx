@@ -147,8 +147,8 @@ const verdictButtonBase = cx(css({
 const verdictBadStyles = css({
   bg: 'errorBg',
   color: 'fg',
-  border: '1px solid token(colors.terra.300)',
-  _hover: { bg: 'terra.200', _dark: { bg: 'terra.900' } },
+  border: '1px solid token(colors.ws.danger)',
+  _hover: { bg: 'ws.dangerSoft' },
 });
 
 const verdictSkipStyles = css({
@@ -161,8 +161,8 @@ const verdictSkipStyles = css({
 const verdictGoodStyles = css({
   bg: 'successBg',
   color: 'fg',
-  border: '1px solid token(colors.primary.300)',
-  _hover: { bg: 'primary.200', _dark: { bg: 'primary.700' } },
+  border: '1px solid token(colors.ws.check)',
+  _hover: { bg: 'ws.jade' },
 });
 
 const signalerStyles = css({
@@ -242,7 +242,7 @@ const submitButtonStyles = css({
   bg: 'accent',
   color: 'onAccent',
   border: '1px solid token(colors.accent)',
-  _hover: { bg: 'primary.400' },
+  _hover: { filter: 'brightness(1.1)' },
 });
 
 export interface RatingCardProps {

@@ -138,7 +138,7 @@ describe('RaceResults', () => {
     [finisher(1, 2, 401), true, 'Rejouer la course'],
   ])('colours one button, the one for me: %#', async (mine, isHost, label) => {
     await open([won, mine], { isHost });
-    expect(screen.getAllByRole('button').filter((b) => b.className.includes('bg_ws.action ')).map((b) => b.textContent)).toEqual([label]);
+    expect(screen.getAllByRole('button').filter((b) => b.className.includes(' c_ws.onTicket')).map((b) => b.textContent)).toEqual([label]);
   });
 
   it('has a flower only where every word is found, and everywhere once finished', async () => {

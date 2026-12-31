@@ -10,7 +10,7 @@ import { fullDateFr } from '@/ui/seo';
 const intro = css({ margin: '0 0 18px 2px', fontSize: '17px', fontWeight: 'bold', lineHeight: '25px' });
 const months = css({ display: 'flex', flexDirection: 'column', gap: '22px' });
 const capital = css({ _firstLetter: { textTransform: 'uppercase' } });
-const day = css({ display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: '56px', padding: '7px 0', borderRadius: '12px', color: 'inherit', textDecoration: 'none' });
+const day = css({ display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: '56px', padding: '7px 0', borderRadius: 'wsControlSmall', color: 'inherit', textDecoration: 'none' });
 const name = css({ fontSize: '16px', fontWeight: 'black', lineHeight: '22px' });
 const detail = css({ fontSize: '13.5px', fontWeight: 'bold', lineHeight: '18px', color: 'ws.textMuted' });
 const message = css({ margin: '0 0 0 2px', fontSize: '15px', fontWeight: 'bold', lineHeight: '21px' });

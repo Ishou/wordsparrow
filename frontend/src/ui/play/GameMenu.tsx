@@ -15,11 +15,11 @@ import { KeysTiles } from '@/ui/player/KeysTiles';
 import { SettingsRow, type SettingsRowProps } from '@/ui/player/SettingsRow';
 import { SwitchRow } from '@/ui/player/SwitchRow';
 
-const panel = css({ width: '280px', maxHeight: 'var(--available-height)', overflowY: 'auto', padding: '4px 16px', borderRadius: '22px', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', boxShadow: '0 20px 44px -14px rgba(20,40,50,0.5)', outline: 'none', zIndex: 20, animation: 'wsFade 150ms ease-out', _motionReduce: { animation: 'none' }, '&[hidden]': { display: 'none' } });
+const panel = css({ width: '280px', maxHeight: 'var(--available-height)', overflowY: 'auto', padding: '4px 16px', borderRadius: 'wsCard', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', boxShadow: 'wsPlayMenu', outline: 'none', zIndex: 20, animation: 'wsFade 150ms ease-out', _motionReduce: { animation: 'none' }, '&[hidden]': { display: 'none' } });
 const rows = css({ listStyle: 'none', margin: 0, padding: 0, '& > :not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' } });
 
 // Taller than the line it ends, without making it higher.
-const besideTitle = css({ alignSelf: 'center', margin: '-11px -12px -11px -8px', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '44px', height: '44px', flex: 'none', padding: 0, border: 0, borderRadius: '12px', bg: 'transparent', color: 'inherit', cursor: 'pointer' });
+const besideTitle = css({ alignSelf: 'center', margin: '-11px -12px -11px -8px', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '44px', height: '44px', flex: 'none', padding: 0, border: 0, borderRadius: 'wsControlSmall', bg: 'transparent', color: 'inherit', cursor: 'pointer' });
 
 /** One more thing to do in this game, which may ask a question first. */
 export type GameAction = Pick<SettingsRowProps, 'icon' | 'sub' | 'disabled'> & {

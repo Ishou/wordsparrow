@@ -24,7 +24,7 @@ const labelStyles = css({
 const controlStyles = css({ display: 'flex', gap: '8px', width: '100%' });
 
 const slotStyles = css({
-  flex: 1, minWidth: 0, height: '58px', padding: 0, border: '2px solid token(colors.ws.textMuted)', borderRadius: '14px', bg: 'ws.surfaceSoft', color: 'ws.text', fontFamily: 'wsDisplay', fontSize: '25px', fontWeight: 'semibold', fontVariantNumeric: 'tabular-nums', textAlign: 'center', outline: 'none',
+  flex: 1, minWidth: 0, height: '58px', padding: 0, border: '2px solid token(colors.ws.controlLine)', borderRadius: 'wsCodeBox', bg: 'ws.surfaceSoft', color: 'ws.text', fontFamily: 'wsDisplay', fontSize: '25px', fontWeight: 'semibold', fontVariantNumeric: 'tabular-nums', textAlign: 'center', outline: 'none',
   _focus: { borderColor: 'ws.action', boxShadow: '0 0 0 2px token(colors.ws.action)' },
   _invalid: { borderColor: 'ws.danger' },
 });

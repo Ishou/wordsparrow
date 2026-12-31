@@ -18,7 +18,7 @@ const opens = css({ '[data-blooms] &': { animation: 'wsFlowerIn token(durations.
 const inkTurns = css({ '[data-blooms] &': { animation: 'wsInk token(durations.passage) linear 60ms backwards' }, _motionReduce: { animation: 'none!' } });
 const num = css({ position: 'relative' });
 const onFlower = css({ position: 'relative', color: 'ws.onAction' });
-const lockedDisc = css({ position: 'absolute', inset: '3px', borderRadius: '50%', bg: 'color-mix(in srgb, token(colors.ws.marker) 45%, white)', _dark: { bg: 'ws.surface' } });
+const lockedDisc = css({ position: 'absolute', inset: '3px', borderRadius: '50%', bg: 'color-mix(in srgb, token(colors.ws.marker) 45%, token(colors.ws.cell))', _dark: { bg: 'ws.surface' } });
 const lockedNum = css({ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1px', lineHeight: '1', color: 'ws.onMarker', _dark: { color: 'ws.marker' } });
 
 /** A flower of five petals, whose size and colour are its place's. */

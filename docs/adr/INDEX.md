@@ -475,7 +475,7 @@ ADR-0129  frontend/src/ui/play/camera.ts                    A hand slides any ce
 ADR-0129  frontend/src/ui/play/clueOnShow.ts                A grid opens with the next cell of the clue on show in hand (§10), alone or together: taken once, never on a finished grid
 ADR-0129  frontend/src/ui/play/clueOnShow.ts                « Suivante » in the action colour (§13): only while the player's own word is full and another has an empty cell; Tab and « Précédente » keep their order
 ADR-0129  frontend/src/design-system/components/Lockup/**   One bird for the logo and the mascot (§14); one bird per view: the name alone where the bird is in the scenery
-ADR-0129  frontend/public/favicon.svg                       Same drawing as `SparrowShapes` (§14); then run `pnpm og:images` for the app icons
+ADR-0129  frontend/og/icons/**                              The bird of `SparrowShapes` (§14) for the app icons; then run `pnpm og:images` and raise the number in the file names
 ADR-0130  game/application/src/main/kotlin/com/bliss/game/application/usecases/SessionSecrets.kt   First secret of a guest session is remembered as SHA-256, then required (amends ADR-0018 §6, §7)
 ADR-0130  game/api/src/main/kotlin/com/bliss/game/api/routes/SessionsRoute.kt   Listing and erasing a guest session, and leaving one of its games, check X-Session-Secret
 ADR-0130  game/domain/src/main/kotlin/com/bliss/game/domain/Identifiers.kt   The reserved session id is refused wherever a caller names a session, and owns no lobby
@@ -618,6 +618,8 @@ ADR-0137  grid/domain/src/main/kotlin/com/bliss/grid/domain/generation/GridLayou
 ADR-0137  grid/application/src/main/kotlin/com/bliss/grid/application/puzzle/EnsureUpcomingDailiesUseCase.kt  Recent shapes come from the grids read for the clue cooldown; nothing new is stored
 ADR-0137  grid/infrastructure/src/main/resources/layouts/15x12.txt  Prefer new layouts with at most five letters between two clue cells; leave out touching clue cells and staircases
 ADR-0137  grid/infrastructure/src/main/kotlin/com/bliss/grid/infrastructure/persistence/CsvWordRepository.kt  Private never-daily-lemmas.txt and hard-lemmas.txt match the lemma of the row, not the surface
+ADR-0138  frontend/src/design-system/look/paperRoles.ts   Every colour of the site, by role, for the four ambiences and the stronger contrast; a new role enters a list of `tests/paper-contrast.test.ts`
+ADR-0138  frontend/src/ui/paper-look/**                  Cut paper (amends ADR-0129): one garden from one spot, one light, thickness by distance, one pattern per matter; the bird is the cell and is never framed; no use changes
 ```
 
 ## Adding entries

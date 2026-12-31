@@ -10,7 +10,7 @@ import { RowFace } from '@/ui/player/SettingsRow';
 import { cardPastWords, focusable, sinks } from './homeStyles';
 
 const choice = cx(cardPastWords, focusable, sinks, css({
-  '--veil': 'token(colors.ws.action)', display: 'flex', alignItems: 'center', gap: '14px', minHeight: '68px', padding: '10px 16px', border: 0, borderRadius: '18px', bg: 'ws.surfaceSoft', color: 'ws.text',
+  '--veil': 'token(colors.ws.action)', display: 'flex', alignItems: 'center', gap: '14px', minHeight: '68px', padding: '10px 16px', border: 0, borderRadius: 'wsCardSmall', bg: 'ws.surfaceSoft', color: 'ws.text',
   fontFamily: 'wsUi', textAlign: 'left', textDecoration: 'none', cursor: 'pointer',
 }), wordsNotReady);
 const caret = css({ flex: 'none' });

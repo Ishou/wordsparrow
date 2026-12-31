@@ -13,7 +13,7 @@ import { roundButton } from '@/ui/page/pageStyles';
 import { GameMenu, type GameAction } from './GameMenu';
 
 const bar = css({ position: 'relative', zIndex: 3, flex: 'none', display: 'flex', alignItems: 'center', gap: '10px', width: '100%', padding: '8px 10px', color: 'ws.skyText', '@media (max-width: 359px)': { '--beside': '6px', gap: '6px', paddingInline: '8px' }, lg: { padding: '14px 48px' } });
-const brand = css({ display: 'inline-flex', alignItems: 'center', minHeight: '44px', marginLeft: '-8px', marginRight: 'auto', paddingInline: '8px 13px', borderRadius: '22px', textDecoration: 'none' });
+const brand = css({ display: 'inline-flex', alignItems: 'center', minHeight: '44px', marginLeft: '-8px', marginRight: 'auto', paddingInline: '8px 13px', borderRadius: 'wsTouchPill', textDecoration: 'none' });
 const game = css({ containerType: 'inline-size', position: 'relative', flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '3px' });
 const heading = css({ margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'wsDisplay', fontSize: '18px', fontWeight: 'semibold', lineHeight: '22px' });
 // « Mer. 24 » rather than « Merc… » where the buttons leave no room for the day; with a month, the weekday goes last of all.
@@ -37,7 +37,7 @@ function DayName({ title }: { readonly title: string }) {
   return <><span className={wholeDate}>{title}</span><span className={shortDate} aria-hidden="true">{date ? `${date[1]}. ${short}` : short}</span><span className={briefDate} aria-hidden="true">{short}</span></>;
 }
 const advance = css({ display: 'flex', alignItems: 'center', gap: '8px', minHeight: '16px', fontSize: '14px', lineHeight: '16px' });
-const track = css({ width: '52px', minWidth: 0, height: '6px', borderRadius: '3px', overflow: 'hidden', bg: 'rgba(255,255,255,0.7)', _dark: { bg: 'rgba(255,255,255,0.2)' }, _strongContrast: { outline: '2px solid token(colors.ws.cellEdge)' }, '@media (forced-colors: active)': { outline: '1px solid CanvasText' } });
+const track = css({ width: '52px', minWidth: 0, height: '6px', borderRadius: '3px', overflow: 'hidden', bg: 'rgba(255,255,255,0.7)', _dark: { bg: 'rgba(255,255,255,0.2)' }, _strongContrast: { outline: '2px solid token(colors.ws.controlLine)' }, '@media (forced-colors: active)': { outline: '1px solid CanvasText' } });
 const crowd = css({ position: 'relative', flex: 1, minWidth: 0 });
 const clock = css({ flex: 'none', display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '15px', lineHeight: '18px', '& > [role=progressbar]': { width: '100%' }, '@media (max-width: 359px)': { fontSize: '13px' } });
 const unseen = css({ srOnly: true });

@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type CSSProperties } from 'react';
 import { css } from 'styled-system/css';
 import type { DefinitionCell, Puzzle } from '@/domain';
 import { posKey, stacked } from '@/ui/components/grid/playLayout';
@@ -14,12 +14,12 @@ const PERCH = 24;
 const PETALS = ['#EFA3BA', '#F6C3D1'] as const;
 
 const picture = css({ display: 'block', overflow: 'visible', transformOrigin: '0 0', width: '100%', maxHeight: 'var(--picture-max, none)', userSelect: 'none' });
-const edge = css({ fill: 'ws.sable' });
-const paper = css({ fill: 'ws.surface' });
-const ownPaper = css({ fill: 'ws.actionSoft' });
+const edge = css({ fill: 'ws.cellEdge' });
+const paper = css({ fill: 'ws.cell' });
+const ownPaper = css({ fill: 'ws.cellWord' });
 const clue = css({ fill: 'ws.clueSurface' });
 const authorClue = css({ fill: 'ws.authorClue' });
-const ink = css({ fill: 'ws.text', fontFamily: 'wsDisplay', fontSize: '14px', fontWeight: 'medium', textAnchor: 'middle' });
+const ink = css({ fill: 'ws.cellInk', fontFamily: 'wsDisplay', fontSize: '14px', fontWeight: 'medium', textAnchor: 'middle' });
 const inkOnSeat = css({ fill: 'ws.onSeat', fontFamily: 'wsDisplay', fontSize: '14px', fontWeight: 'medium', textAnchor: 'middle' });
 const flower = css({ transformBox: 'fill-box', transformOrigin: 'center' });
 // Seen only while it fades: the grid as it was played turns into its picture.
@@ -97,7 +97,7 @@ export function GridPicture({ puzzle, letters, seatAt, own, fresh = false, found
       {seatAt ? null : (
         <>
           <Defs p={id} />
-          <g data-bird=""><use href={`#${id}bird`} width={BIRD} height={BIRD} transform={`translate(${width - 22} -33) scale(-1 1)`} /></g>
+          <g data-bird=""><use href={`#${id}bird`} width={BIRD} height={BIRD} transform={`translate(${width - 22} -33) scale(-1 1)`} style={{ '--paper-mirror': -1 } as CSSProperties} /></g>
         </>
       )}
     </svg>

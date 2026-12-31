@@ -17,8 +17,8 @@ const PETALS = [[250, 268, 20], [176, 292, -30]] as const;
 const whole = css({ position: 'absolute', left: 0, bottom: 0, width: '215px', maxWidth: '300px', aspectRatio: '300 / 330', '@media (min-width: 1400px)': { width: 'calc(50% - 540px)' } });
 // Up to 1,400 px words may lie on it: every colour keeps AA under any text of the sky, so all are light by day and dark by night.
 const underWords = css({ '@media not all and (min-width: 1400px)': {
-  '--petal': { base: '#FBD5E2', _dark: '#8F3E69' }, '--flush': { base: '#F5B3CB', _dark: '#7E3A5E' }, '--heart': { base: '#F2A3BE', _dark: '#6A2A4C' }, '--bud': { base: '#F2A3BE', _dark: '#8F3E69' },
-  '--pollen': { base: '#F2DC8C', _dark: '#6E5528' }, '--wood': { base: '#CFB3A3', _dark: '#5F4A4E' }, '--leaf': { base: '#94C9AC', _dark: '#315C4C' },
+  '--petal': { base: '#FBD5E2', _dark: '#8F3E69' }, '--flush': { base: '#F5B3CB', _dark: '#7E3A5E' }, '--heart': { base: '#F5B9CE', _dark: '#6A2A4C' }, '--bud': { base: '#F5B9CE', _dark: '#8F3E69' },
+  '--pollen': { base: '#F2DC8C', _dark: '#6E5528' }, '--wood': { base: '#E0CABD', _dark: '#5F4A4E' }, '--leaf': { base: '#A3D5BA', _dark: '#315C4C' },
 } });
 const wood = css({ fill: 'var(--wood, #5A3C2C)' });
 const leaf = css({ fill: 'var(--leaf, token(colors.ws.leaf))' });

@@ -11,8 +11,8 @@ const srOnly = css({ srOnly: true });
 
 const contentStyles = css({
   maxWidth: '260px',
-  bg: 'neutral.900',
-  color: 'neutral.50',
+  bg: 'ws.text',
+  color: 'ws.onJadeInk',
   borderRadius: 'md',
   padding: 'md',
   fontSize: 'sm',
@@ -24,7 +24,7 @@ const contentStyles = css({
 
 const arrowStyles = css({
   '--arrow-size': '8px',
-  '--arrow-background': 'token(colors.neutral.900)',
+  '--arrow-background': 'token(colors.ws.text)',
 });
 
 // A touch-hold over the label would otherwise start native text selection / the iOS callout.

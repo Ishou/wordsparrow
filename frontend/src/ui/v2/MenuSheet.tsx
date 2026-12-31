@@ -14,11 +14,11 @@ import { SignInSheet } from './SignInSheet';
 const scrim = css({ position: 'fixed', inset: 0, zIndex: 1000, bg: 'rgba(15,33,28,0.16)', animation: 'wsFade token(durations.passage) token(easings.arrive)', '&[data-state="closed"]': { animation: 'wsFadeOut token(durations.geste) token(easings.part) forwards' } });
 const positioner = css({ position: 'fixed', inset: 0, zIndex: 1001, display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-end', paddingTop: '72px', paddingRight: 'max(24px, calc((100vw - 1140px) / 2))' });
 const panel = css({
-  width: '100%', maxWidth: '290px', padding: '10px 10px 12px', borderRadius: '18px', bg: 'ws.card', boxShadow: '0 16px 44px rgba(20,40,34,0.22)', fontFamily: 'wsUi', outline: 'none',
+  width: '100%', maxWidth: '290px', padding: '10px 10px 12px', borderRadius: 'wsMenu', bg: 'ws.card', boxShadow: 'wsAccountMenu', fontFamily: 'wsUi', outline: 'none',
   animation: 'wsFade token(durations.passage) token(easings.arrive)', '&[data-state="closed"]': { animation: 'wsFadeOut token(durations.geste) token(easings.part) forwards' },
 });
 
-const head = css({ display: 'flex', alignItems: 'center', gap: '12px', width: '100%', textAlign: 'left', padding: '8px', borderRadius: '13px' });
+const head = css({ display: 'flex', alignItems: 'center', gap: '12px', width: '100%', textAlign: 'left', padding: '8px', borderRadius: 'wsMenuItem' });
 const headLink = css({ textDecoration: 'none', cursor: 'pointer', transition: 'background-color 120ms', _hover: { bg: 'ws.sable' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '-2px' } });
 // Standalone separator so the rounded hover above never clips it.
 const headDivider = css({ display: 'block', height: '1px', bg: 'ws.hairline', margin: '6px 4px' });
@@ -35,7 +35,7 @@ const rowBase = {
   width: '100%',
   minHeight: '48px',
   padding: '10px 8px',
-  borderRadius: '13px',
+  borderRadius: 'wsMenuItem',
   textAlign: 'left' as const,
   fontFamily: 'wsUi',
   border: 'none',

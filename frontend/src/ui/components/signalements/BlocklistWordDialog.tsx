@@ -16,7 +16,7 @@ const trigger = css({
   minHeight: '44px',
   paddingInline: '16px',
   borderRadius: '11px',
-  border: '1px solid token(colors.terra.700)',
+  border: '1px solid token(colors.ws.danger)',
   bg: 'transparent',
   color: 'errorText',
   fontFamily: 'wsUi',
@@ -52,7 +52,7 @@ const doneText = css({ fontSize: '13px', color: 'ws.jadeInk', margin: '12px 0', 
 const actions = css({ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '4px' });
 const btnBase = { minHeight: '44px', paddingInline: '18px', borderRadius: '13px', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'bold', cursor: 'pointer', border: 'none' } as const;
 const cancelBtn = css({ ...btnBase, bg: 'transparent', color: 'ws.khaki', _hover: { bg: 'ws.sable' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' } });
-const dangerBtn = css({ ...btnBase, bg: 'terra.700', color: 'white', _hover: { filter: 'brightness(0.96)' }, _disabled: { opacity: 0.45, cursor: 'not-allowed' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' } });
+const dangerBtn = css({ ...btnBase, bg: 'ws.danger', color: 'ws.surface', _hover: { filter: 'brightness(0.96)' }, _disabled: { opacity: 0.45, cursor: 'not-allowed' }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' } });
 
 export interface BlocklistWordDialogProps {
   readonly correctionClient: CorrectionClient;

@@ -140,8 +140,8 @@ describe('GameCard', () => {
     show(<GameCard game={game({ players: [{ pseudonym: 'Léa', self: false }, { pseudonym: 'Mésange', self: true }] })} now={NOW} onClaim={vi.fn()} onLeave={vi.fn()} />);
     const row = await screen.findByRole('link', { name: 'Avec Léa 24 %, hier' });
     expect(row).toHaveAttribute('href', '/lobby/AAAA1111BBBB2222CCCC3333');
-    expect(within(row).getByText('M').style.background).toContain('seat1');
-    expect(within(row).getByText('L').style.background).toContain('seat0');
+    expect(within(row).getByText('M').style.getPropertyValue('--seat')).toContain('seat1');
+    expect(within(row).getByText('L').style.getPropertyValue('--seat')).toContain('seat0');
   });
 
   it('claims an unfinished game without a host, and only opens a finished one', async () => {

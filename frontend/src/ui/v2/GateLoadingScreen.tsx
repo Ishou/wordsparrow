@@ -9,7 +9,7 @@ const card = cx(plainCard, css({ marginTop: '26px', padding: '18px', fontSize: '
 // No page <h1>: a `denied` resolve flips this to the 404, so showing the page title here would flash the page identity to a non-eligible visitor.
 export function GateLoadingScreen({ backTo = '/reglages' }: { readonly backTo?: LinkProps['to'] } = {}) {
   return (
-    <SkyPage backTo={backTo}>
+    <SkyPage ends="garden" backTo={backTo}>
       <p className={card} data-live role="status">{t('common.loading')}</p>
     </SkyPage>
   );

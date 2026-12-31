@@ -40,7 +40,7 @@ const rowStyles = css({
   padding: '16px',
   borderRadius: '18px',
   bg: 'ws.card',
-  boxShadow: '0 1px 2px rgba(33,75,64,0.05), 0 10px 22px rgba(33,75,64,0.08)',
+  boxShadow: '0 1px 2px rgba(20,64,47,0.05), 0 10px 22px rgba(20,64,47,0.08)',
 });
 const rowTopStyles = css({ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '8px' });
 const motStyles = css({ fontFamily: 'wsDisplay', fontSize: '18px', fontWeight: 'semibold', color: 'ws.jadeInk' });

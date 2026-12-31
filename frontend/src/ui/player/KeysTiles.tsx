@@ -10,7 +10,7 @@ const block = css({ padding: '12px 0 14px' });
 const heading = css({ margin: '0 0 10px', fontSize: '16px', fontWeight: 'black' });
 const tiles = css({ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '12px', maxWidth: '360px' });
 const tile = css({ fontSize: '14px', lineHeight: '18px', textAlign: 'center' });
-const frame = css({ marginBottom: '6px', '& > svg': { display: 'block', width: '100%', borderRadius: '14px' } });
+const frame = css({ marginBottom: '6px', '& > svg': { display: 'block', width: '100%', borderRadius: 'wsPicture' } });
 const ground = css({ fill: 'ws.surfaceSoft' });
 const paper = css({ fill: 'ws.surface', stroke: 'ws.text', strokeWidth: 0.6 });
 const word = css({ fill: 'ws.text' });
@@ -51,7 +51,7 @@ export function KeysTiles({ store }: { readonly store: DisplayStore }) {
             <input type="radio" name={id} checked={chosen === thumbs} onChange={() => changeDisplay(store, 'thumbKeys', thumbs)} />
             <div data-frame className={frame}>
               <Tablet thumbs={thumbs} large={large} />
-              <span data-mark className={mark}><Check size={13} weight="bold" aria-hidden="true" /></span>
+              <span data-mark className={mark}><Check size={14} weight="bold" aria-hidden="true" /></span>
             </div>
             {t(thumbs ? 'v2.reglages.clavier.thumbs' : 'v2.reglages.clavier.bottom')}
           </label>

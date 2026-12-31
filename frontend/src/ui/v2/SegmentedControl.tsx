@@ -16,7 +16,7 @@ const segBtn = css({
 });
 // background/color live only on the variants (never on segBtn) — declaring a property on both base and the active variant lets Panda's atomic order beat cx, which leaves the active segment unpainted.
 const segOff = css({ background: 'transparent', color: 'ws.khaki', _hover: { background: 'ws.glassSoft', color: 'ws.jadeInk' } });
-const segOn = css({ background: 'ws.card', _dark: { background: 'ws.jade' }, color: 'ws.jadeInk', boxShadow: '0 2px 8px rgba(33,75,64,0.16)' });
+const segOn = css({ background: 'ws.card', _dark: { background: 'ws.jade' }, color: 'ws.jadeInk', boxShadow: '0 2px 8px rgba(20,64,47,0.16)' });
 
 export interface SegmentOption<T extends string> {
   readonly id: T;

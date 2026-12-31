@@ -30,14 +30,14 @@ const resumeRow = css({ minWidth: 0, display: 'grid' });
 // Nothing was expected there: under all the rest but the small links of the foot.
 const below = css({ minWidth: 0, order: 1 });
 const week = css({ minWidth: 0, display: 'flex', flexDirection: 'column' });
-const weekCard = css({ marginInline: '-1px', lg: { flex: 1, display: 'grid', alignItems: 'center', marginInline: 0, bg: 'ws.surface', borderRadius: '22px', padding: '18px 20px 20px', boxShadow: 'wsCard' } });
+const weekCard = css({ marginInline: '-1px', lg: { flex: 1, display: 'grid', alignItems: 'center', marginInline: 0, bg: 'ws.surface', borderRadius: 'wsCard', padding: '18px 20px 20px', boxShadow: 'wsCard' } });
 const accountRow = css({ display: 'flex' });
-const accountCard = css({ display: 'flex', alignItems: 'center', gap: '14px', width: '100%', padding: '18px 20px', border: 0, borderRadius: '22px', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', textAlign: 'left', cursor: 'pointer', boxShadow: 'wsCard' });
-const accountTile = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '46px', height: '46px', flex: 'none', borderRadius: '15px', bg: 'ws.actionSoft', color: 'ws.onAvatar', _dark: { bg: 'ws.avatar' } });
+const accountCard = css({ display: 'flex', alignItems: 'center', gap: '14px', width: '100%', padding: '18px 20px', border: 0, borderRadius: 'wsCard', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', textAlign: 'left', cursor: 'pointer', boxShadow: 'wsCard' });
+const accountTile = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '46px', height: '46px', flex: 'none', borderRadius: 'wsIcon', bg: 'ws.actionSoft', color: 'ws.onAvatar', _dark: { bg: 'ws.avatar' } });
 const accountTitle = css({ display: 'block', fontSize: '16px', fontWeight: 'black', lineHeight: '22px' });
 const accountText = css({ display: 'block', fontSize: '13px', fontWeight: 'bold', lineHeight: '22px', color: 'ws.textMuted' });
 const howTo = css({ display: 'flex', justifyContent: 'center' });
-const howToLink = css({ lg: { _hover: { textDecoration: 'none' }, flex: 1, justifyContent: 'space-between', padding: '18px 20px', borderRadius: '22px', bg: 'ws.surface', fontSize: '16px', boxShadow: 'wsCard' } });
+const howToLink = css({ lg: { _hover: { textDecoration: 'none' }, flex: 1, justifyContent: 'space-between', padding: '18px 20px', borderRadius: 'wsCard', bg: 'ws.surface', fontSize: '16px', boxShadow: 'wsCard' } });
 
 function Caret() {
   return <CaretRight size={16} weight="bold" aria-hidden="true" />;

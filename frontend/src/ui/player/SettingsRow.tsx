@@ -5,28 +5,28 @@ import { css, cx } from 'styled-system/css';
 import { wordsNotReady } from '@/design-system/notReady';
 import { focusable, lineVeil } from '@/ui/home/homeStyles';
 
-export const plainCard = css({ borderRadius: '22px', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', boxShadow: 'wsCard' });
-const lines = css({ listStyle: 'none', margin: 0, padding: '6px 18px', '& > :not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' }, '& > li:only-child > *': { '--veil-inset': '-6px -18px', '--veil-radius': '22px' } });
+export const plainCard = css({ '--ring': 'token(colors.ws.focus)', borderRadius: 'wsCard', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', boxShadow: 'wsCard' });
+const lines = css({ listStyle: 'none', margin: 0, padding: '6px 18px', '& > :not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' }, '& > li:only-child > *': { '--veil-inset': '-6px -18px', '--veil-radius': 'token(radii.wsCard)' } });
 export const settingsCard = cx(plainCard, lines);
 // Over a card: the card's edge goes 3 px past the title, as on the home.
-export const cardTitle = css({ margin: '0 0 8px calc(3px - 0.07em)', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', lineHeight: '20px', color: 'ws.text' });
+export const cardTitle = css({ margin: '0 0 8px calc(3px - 0.07em)', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', lineHeight: '20px', color: 'inherit' });
 
 const row = css({ display: 'flex', alignItems: 'center', gap: '14px', width: '100%', minHeight: '64px', padding: '8px 0', border: 0, borderRadius: '12px', bg: 'transparent', color: 'inherit', fontFamily: 'inherit', textAlign: 'left', textDecoration: 'none' });
 const pressed = cx(css({ cursor: 'pointer' }), wordsNotReady);
 // 3 px past the lines and titles of the card, like the switch on the right.
-const tile = css({ marginLeft: '-3px', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '42px', height: '42px', flex: 'none', borderRadius: '14px' });
+const tile = css({ marginLeft: '-3px', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '42px', height: '42px', flex: 'none', borderRadius: 'wsIconSetting', boxShadow: 'wsOnCard' });
 const words = css({ flex: 1, minWidth: 0 });
 const name = css({ display: 'block', fontSize: '16px', fontWeight: 'black', lineHeight: '22px' });
 const detail = css({ display: 'block', fontSize: '13.5px', fontWeight: 'bold', lineHeight: '18px', color: 'ws.textMuted', overflowWrap: 'anywhere' });
 const caret = css({ flex: 'none' });
 
-// One pastel per kind of row, the same day and night.
+// One colour per kind of row.
 const TONES = {
-  rose: css({ bg: '#F9DCE5', color: '#7A2444' }),
-  or: css({ bg: 'ws.markerSoft', color: 'ws.onMarkerSoft' }),
-  ciel: css({ bg: '#D9ECF6', color: '#1F3550' }),
-  vert: css({ bg: '#DDF0E5', color: '#214B40' }),
-  sable: css({ bg: '#F8F3E6', color: '#4C4824' }),
+  rose: css({ bg: 'ws.tileRose', color: 'ws.onTileRose' }),
+  or: css({ bg: 'ws.tileGold', color: 'ws.onTileGold' }),
+  ciel: css({ bg: 'ws.tileSky', color: 'ws.onTileSky' }),
+  vert: css({ bg: 'ws.tileGreen', color: 'ws.onTileGreen' }),
+  sable: css({ bg: 'ws.tileSand', color: 'ws.onTileSand' }),
 };
 
 export interface RowFaceProps {

@@ -56,7 +56,7 @@ function Account({ authClient }: { readonly authClient?: AuthClient }) {
         <SettingsRow icon={Devices} tone="sable" label={t('v2.compte.logoutAll')} sub={t('v2.compte.logoutAll.sub')} onClick={() => void signOut(true)} chevron={false} />
       </Group>
       {progressSyncService ? <Group title={t('v2.compte.group.progression')}><SyncRow service={progressSyncService} /></Group> : null}
-      {authClient ? <EraseData /> : <Skeleton tone="onCard" height={54} radius={18} />}
+      {authClient ? <EraseData /> : <Skeleton tone="onCard" height={54} radius="var(--radii-ws-control)" />}
     </div>
   );
 }
@@ -70,8 +70,8 @@ export function AccountScreen() {
     <SkyPage title={t('v2.compte.title')} backTo="/reglages">
       {typeof lastName === 'string' ? <Account /> : state.status === 'loading' && lastName === undefined ? (
         <div className={side} data-live role="status" aria-busy="true" aria-label={t('v2.reglages.account.loading')}>
-          <Skeleton tone="onCard" height={239} radius={22} />
-          <Skeleton tone="onCard" height={100} radius={22} />
+          <Skeleton tone="onCard" height={239} radius="var(--radii-ws-card)" />
+          <Skeleton tone="onCard" height={100} radius="var(--radii-ws-card)" />
         </div>
       ) : state.status === 'authed' && authClient ? <Account authClient={authClient} /> : <GuestCard level={2} />}
     </SkyPage>

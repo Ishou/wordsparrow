@@ -9,6 +9,7 @@ import { useArrives } from '@/ui/lib/pageMoves';
 import { BackLink } from '@/ui/v2/BackLink';
 import { SkipLink } from '@/ui/v2/SkipLink';
 import { floatingBar, floatingItem, leavesOnScroll, useScrolled } from './floating';
+import { Ground } from './Ground';
 import { PageSky } from './PageSky';
 import { roundButton } from './pageStyles';
 
@@ -16,7 +17,7 @@ const shell = css({ position: 'relative', overflow: 'hidden', height: '100%', mi
 // The page's only scroller: the document itself never scrolls.
 const scroller = css({ position: 'relative', height: '100%', overflowX: 'hidden', overflowY: 'auto', outline: 'none', scrollPaddingTop: 'calc(env(safe-area-inset-top) + 84px)', scrollPaddingBottom: '12px' });
 const page = css({
-  position: 'relative', display: 'flex', flexDirection: 'column', minHeight: '100%',
+  position: 'relative', display: 'flex', flexDirection: 'column', minHeight: '100%', overflow: 'clip',
 });
 const content = css({ flex: 'none', paddingBottom: 'calc(env(safe-area-inset-bottom) + 32px)' });
 const column = css({ position: 'relative', width: '100%', maxWidth: '600px', marginInline: 'auto', paddingInline: '20px' });
@@ -34,13 +35,13 @@ const underTitle = css({ marginBottom: '32px' });
 const underBack = css({ marginBottom: '6px' });
 const wideColumn = css({ lg: { maxWidth: '1088px', paddingInline: '24px' } });
 // On a computer the title of a wide page goes under the logo, out of the bar; on a phone the bar shows it.
-const wideTitle = css({ srOnly: true, lg: { srOnly: false, '& > h1': { margin: '-10px 0 24px calc(3px - 0.04em)', fontSize: '36px' } } });
+const wideTitle = css({ srOnly: true, lg: { srOnly: false, '& > h1': { margin: '-10px 0 40px calc(3px - 0.04em)', fontSize: '36px' } } });
 const phoneOnly = css({ lg: { display: 'none' } });
-const brand = css({ display: 'none', lg: { display: 'inline-flex', alignItems: 'center', minHeight: '44px', marginLeft: '-8px', paddingInline: '8px 13px', borderRadius: '22px', textDecoration: 'none' } });
+const brand = css({ display: 'none', lg: { display: 'inline-flex', alignItems: 'center', minHeight: '44px', marginLeft: '-8px', paddingInline: '8px 13px', borderRadius: 'wsTouchPill', textDecoration: 'none' } });
 const heading = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '29px', fontWeight: 'semibold', lineHeight: '1.12', color: 'ws.skyText', outline: 'none' });
 
 /** A page away from the home: a strip of sky, a way back and a title. */
-export function SkyPage({ title, titleRef, backTo, wide = false, inDialog = false, children }: {
+export function SkyPage({ title, titleRef, backTo, wide = false, inDialog = false, ends = 'ground', children }: {
   /** Absent where the page's own content holds the title. */
   readonly title?: string;
   /** For a title that takes the focus. */
@@ -50,12 +51,15 @@ export function SkyPage({ title, titleRef, backTo, wide = false, inDialog = fals
   /** The screen under it already holds the page's landmark. */
   readonly inDialog?: boolean;
   readonly backTo: LinkProps['to'];
+  /** Under the title, the ground of the page; a short page, all in one card, keeps the sky down to the garden at its foot. */
+  readonly ends?: 'ground' | 'garden';
   readonly children: ReactNode;
 }) {
   const { scroller: main, scrolled, onScroll } = useScrolled();
   const arrives = useArrives() && !inDialog;
   const Scroller = inDialog ? 'div' : 'main';
   const arriving = arrives ? { 'data-arrives': '' } : {};
+  const words = <div className={cx(column, wide && wideColumn, content, arrival)} {...arriving}>{children}</div>;
   return (
     <div className={cx(shell, homeTimelineScope)} lang="fr">
       <PageSky wideContent={wide} />
@@ -71,10 +75,8 @@ export function SkyPage({ title, titleRef, backTo, wide = false, inDialog = fals
               {wide ? <Link to="/" className={cx(brand, leavesOnScroll, focusable)} aria-label={t('home.sky.brandAria')}><Lockup tone="sky" iconSize={33} textSize={20} gap={7} /></Link> : null}
             </div>
           </header>
-          <div className={cx(column, wide && wideColumn, content, arrival)} {...arriving}>
-            {wide && title !== undefined ? <div className={wideTitle}><h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined} className={heading}>{title}</h1></div> : null}
-            {children}
-          </div>
+          {wide && title !== undefined ? <div className={cx(column, wideColumn, arrival)} {...arriving}><div className={wideTitle}><h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined} className={heading}>{title}</h1></div></div> : null}
+          {title === undefined || ends === 'garden' ? words : <Ground>{words}</Ground>}
         </div>
       </Scroller>
     </div>

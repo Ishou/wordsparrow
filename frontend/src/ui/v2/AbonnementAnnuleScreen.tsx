@@ -14,7 +14,7 @@ const lede = css({ margin: '0 0 6px', fontSize: '16px', lineHeight: '24px' });
 
 export function CheckoutCancelScreen() {
   return (
-    <SkyPage title={t('v2.abonnement.annule.title')} backTo="/reglages">
+    <SkyPage title={t('v2.abonnement.annule.title')} ends="garden" backTo="/reglages">
       <div className={card}>
         <p className={status} role="status">{t('v2.abonnement.annule.status')}</p>
         <p className={lede}>{t('v2.abonnement.annule.lede')}</p>

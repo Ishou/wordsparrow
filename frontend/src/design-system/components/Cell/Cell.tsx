@@ -12,7 +12,7 @@ const base = css({
   fontWeight: 'semibold',
   fontSize: '1.95em',
   lineHeight: 1,
-  borderRadius: '8px',
+  borderRadius: 'wsCell',
   userSelect: 'none',
 });
 
@@ -24,7 +24,7 @@ const line = {
   // A seat colour is as light at night as by day, so its ring does not follow the ambience.
   seatRing: css({ boxShadow: 'inset 0 0 0 2px token(colors.ws.seatRing)', _strongContrast: { boxShadow: 'inset 0 0 0 4px token(colors.ws.seatRing)' }, '@media (forced-colors: active)': { outline: '4px solid Highlight', outlineOffset: '-4px' } }),
   // The cursor on a found letter, as solid as on a definition.
-  cursor: css({ boxShadow: 'inset 0 0 0 4px token(colors.ws.action)', _strongContrast: { boxShadow: 'inset 0 0 0 7px token(colors.ws.action)' }, '@media (forced-colors: active)': { outline: '8px double Highlight', outlineOffset: '-8px' } }),
+  cursor: css({ boxShadow: 'inset 0 0 0 4px token(colors.ws.cellAction)', _strongContrast: { boxShadow: 'inset 0 0 0 7px token(colors.ws.cellAction)' }, '@media (forced-colors: active)': { outline: '8px double Highlight', outlineOffset: '-8px' } }),
   seatCursor: css({ boxShadow: 'inset 0 0 0 4px token(colors.ws.seatRing)', _strongContrast: { boxShadow: 'inset 0 0 0 7px token(colors.ws.seatRing)' }, '@media (forced-colors: active)': { outline: '8px double Highlight', outlineOffset: '-8px' } }),
 };
 
@@ -38,7 +38,7 @@ const leafOnSeat = css({ fill: 'ws.onSeat', '@media (forced-colors: active)': { 
 const dot = css({ fill: 'ws.onMarkerSoft', '@media (forced-colors: active)': { fill: 'CanvasText' } });
 const cross = css({ fill: 'none', strokeWidth: '2.6', strokeLinecap: 'round' });
 const crossOnPlain = css({ stroke: 'ws.cellWrongInk', '@media (forced-colors: active)': { stroke: 'CanvasText' } });
-const crossOnActive = css({ stroke: 'ws.onAction', '@media (forced-colors: active)': { stroke: 'HighlightText' } });
+const crossOnActive = css({ stroke: 'ws.onCellAction', '@media (forced-colors: active)': { stroke: 'HighlightText' } });
 
 export type CellState = keyof typeof FACES;
 

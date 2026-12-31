@@ -6,7 +6,7 @@ import { NOOP_ANALYTICS, trackSubscribed } from '@/application/analytics';
 import { t } from '@/ui/i18n';
 import { useAuth } from '@/ui/components/auth';
 import { useSubscriber } from '@/ui/components/billing';
-import { Bird } from '@/ui/page/Bird';
+import { PerchedBird } from '@/ui/page/NoticePage';
 import { button, primary, quiet } from '@/ui/page/pageStyles';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { plainCard } from '@/ui/player/SettingsRow';
@@ -31,9 +31,9 @@ type ConfirmPhase = 'confirming' | 'active' | 'timeout';
 // hasEmail gates the receipt line — pre-W2 sessions may have no email on file (ADR-0082).
 function Welcome({ hasEmail }: { readonly hasEmail: boolean }) {
   return (
-    <SkyPage backTo="/reglages">
-      <div className={cx(card, underSky)}>
-        <Bird width={110} />
+    <SkyPage ends="garden" backTo="/reglages">
+      <div className={underSky}><PerchedBird /></div>
+      <div className={card}>
         <h1 className={title}>{t('v2.abonnement.succes.title')}</h1>
         <p className={text}>{t('v2.abonnement.succes.body')}</p>
         {hasEmail ? <p className={text}>{t('v2.abonnement.succes.receipt')}</p> : null}
@@ -94,7 +94,7 @@ export function CheckoutSuccessScreen() {
 
   const late = phase === 'timeout';
   return (
-    <SkyPage title={t('v2.abonnement.page.title')} backTo="/reglages">
+    <SkyPage title={t('v2.abonnement.page.title')} ends="garden" backTo="/reglages">
       <div className={card}>
         {late ? null : <CircleNotch size={28} weight="bold" aria-hidden="true" className={spin} />}
         <p className={text} role="status">{late ? t('v2.abonnement.succes.timeout') : t('v2.abonnement.succes.confirming')}</p>
@@ -112,7 +112,7 @@ export function AbonnementSuccesScreen() {
   if (gate === 'denied') return <NotFoundScreen />;
   if (!billingClient) {
     return (
-      <SkyPage title={t('v2.abonnement.page.title')} backTo="/reglages">
+      <SkyPage title={t('v2.abonnement.page.title')} ends="garden" backTo="/reglages">
         <p className={cx(card, text)} role="status">{t('v2.abonnement.unavailable')}</p>
       </SkyPage>
     );

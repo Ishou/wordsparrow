@@ -46,7 +46,7 @@ export const Route = createRoute({
           children: organizationJsonLd({
             name: 'WordSparrow',
             url: `${SITE_BASE_URL}/`,
-            logo: `${SITE_BASE_URL}/icon-512.png`,
+            logo: `${SITE_BASE_URL}/icon-512-v2.png`,
           }),
         },
       ],

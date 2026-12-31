@@ -11,9 +11,9 @@ export const lede = css({
 
 export const contentCard = css({
   bg: 'ws.card',
-  borderRadius: '18px',
+  borderRadius: 'wsCardSmall',
   padding: '16px 18px',
-  boxShadow: '0 1px 2px rgba(33,75,64,0.05), 0 10px 22px rgba(33,75,64,0.08)',
+  boxShadow: 'wsReading',
 });
 
 export const sectionHeading = css({

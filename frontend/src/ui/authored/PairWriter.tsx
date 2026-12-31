@@ -11,7 +11,7 @@ import { WordStrip } from './WordStrip';
 const card = cx(plainCard, pastWords, css({ padding: '14px 16px 16px' }));
 // The real field lies unseen over its cells: the keyboard, the paste and the screen reader are the browser's.
 const typed = css({ position: 'absolute', insetInline: 0, top: '-8px', bottom: '-8px', width: '100%', border: 0, padding: 0, fontSize: '16px', opacity: 0, cursor: 'text' });
-const cellsPast = css({ marginInline: '-1px' });
+const cellsPast = css({ marginInline: '-4px', paddingInline: '6px', borderRadius: 'wsRow', bg: 'ws.surfaceSoft' });
 const hint = css({ minHeight: '20px', margin: '4px 0 6px', fontSize: '14px', fontWeight: 'bold', lineHeight: '20px', color: 'ws.textMuted' });
 const clueLine = css({ position: 'relative', marginBottom: '12px' });
 const left = css({ position: 'absolute', right: '12px', top: 0, bottom: 0, display: 'flex', alignItems: 'center', fontSize: '13px', fontWeight: 'bold', color: 'ws.textMuted', pointerEvents: 'none' });

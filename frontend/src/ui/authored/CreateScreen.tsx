@@ -60,8 +60,8 @@ function Opening() {
   return (
     <SkyPage title={t('authored.title')} backTo="/" wide>
       <div className={layout} data-live role="status" aria-busy="true" aria-label={t('common.loading')}>
-        <div className={left}><Skeleton tone="onCard" className={pairPlace} radius={22} /></div>
-        <div className={fill}><Skeleton tone="onCard" className={fillPlace} radius={22} /></div>
+        <div className={left}><Skeleton tone="onCard" className={pairPlace} radius="var(--radii-ws-card)" /></div>
+        <div className={fill}><Skeleton tone="onCard" className={fillPlace} radius="var(--radii-ws-card)" /></div>
       </div>
     </SkyPage>
   );

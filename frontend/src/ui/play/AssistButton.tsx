@@ -10,7 +10,7 @@ import { InfoPopover } from '@/ui/components/primitives/InfoPopover';
 import { focusable } from '@/ui/home/homeStyles';
 
 const slot = css({ display: 'flex', flex: 'none', '@media (min-width: 1024px) and (pointer: fine)': { flexDirection: 'column', alignItems: 'stretch' } });
-const pill = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', minHeight: '44px', padding: '0 15px 0 12px', border: 0, borderRadius: '22px', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', '@media (max-width: 359px)': { padding: '0 11px' }, '@media (min-width: 1024px) and (pointer: fine)': { gap: '7px', minHeight: '48px', padding: '0 18px 0 14px', borderRadius: '16px', fontSize: '16px' } });
+const pill = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', minHeight: '44px', padding: '0 15px 0 12px', border: 0, borderRadius: 'wsTouchPill', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', '@media (max-width: 359px)': { padding: '0 11px' }, '@media (min-width: 1024px) and (pointer: fine)': { gap: '7px', minHeight: '48px', padding: '0 18px 0 14px', borderRadius: '16px', fontSize: '16px' } });
 // As quiet as the round buttons beside it: pressed by mistake, it is gone for half an hour.
 const glass = css({ bg: 'color-mix(in srgb, token(colors.ws.surface) 72%, transparent)', color: 'ws.text', _dark: { bg: 'color-mix(in srgb, token(colors.ws.text) 18%, transparent)' } });
 const solid = css({ bg: 'ws.check', color: 'ws.onCheck' });

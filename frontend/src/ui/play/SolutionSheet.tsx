@@ -9,7 +9,7 @@ import type { SolutionStep } from './useSolution';
 
 const noMargin = css({ '&&': { margin: 0 } });
 const choices = css({ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '10px', marginInline: '-4px' });
-const choice = cx(css({ '--veil': 'token(colors.ws.action)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', minWidth: 0, padding: '16px 8px 14px', textWrap: 'balance', border: 0, borderRadius: '18px', bg: 'ws.surfaceSoft', color: 'ws.text', fontFamily: 'wsUi', fontSize: '14px', fontWeight: 'black', lineHeight: '18px', textAlign: 'center', cursor: 'pointer' }), wordsNotReady);
+const choice = cx(css({ '--veil': 'token(colors.ws.action)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', minWidth: 0, padding: '16px 8px 14px', textWrap: 'balance', border: 0, borderRadius: 'wsCardSmall', bg: 'ws.surfaceSoft', color: 'ws.text', fontFamily: 'wsUi', fontSize: '14px', fontWeight: 'black', lineHeight: '18px', textAlign: 'center', cursor: 'pointer' }), wordsNotReady);
 const picture = css({ width: '56px', height: '56px', '& .off': { fill: 'ws.surface', stroke: 'ws.textMuted' }, '& .on': { fill: 'ws.markerSoft', stroke: 'ws.onMarkerSoft' }, '& .dot': { fill: 'ws.onMarkerSoft' }, '@media (forced-colors: active)': { '& .off': { fill: 'Canvas', stroke: 'CanvasText' }, '& .on': { fill: 'Highlight', stroke: 'CanvasText' } } });
 
 const SHOWS: Record<SolutionPart, (i: number) => boolean> = { letter: (i) => i === 4, word: (i) => i >= 3 && i <= 5, grid: () => true };

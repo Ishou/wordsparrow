@@ -8,12 +8,14 @@ import { SignInSheet } from '@/ui/v2/SignInSheet';
 import { PlayerPortrait } from './PlayerPortrait';
 import { plainCard } from './SettingsRow';
 
-const line = css({ display: 'flex', alignItems: 'center', gap: '16px', color: 'ws.text', fontFamily: 'wsUi' });
+const line = css({ display: 'flex', alignItems: 'center', gap: '16px', color: 'inherit', fontFamily: 'wsUi' });
 // 5 px past the words under it, which start about 2 px in; on a phone the page title stands beside the back button, not above.
 const portrait = css({ marginLeft: '-3px' });
 const nobody = css({ bg: 'ws.surfaceSoft' });
 const name = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '26px', fontWeight: 'semibold', lineHeight: '1.2', overflowWrap: 'anywhere' });
 const detail = css({ margin: 0, fontSize: '14px', fontWeight: 'bold', lineHeight: '19px', color: 'ws.textMuted' });
+// Its words lie on the sky, not on a card.
+const onSky = css({ '&, & p': { color: 'ws.skyText' } });
 const waiting = css({ marginBlock: '4px' });
 const guestCard = css({ padding: '18px' });
 const guestTitle = css({ '&&': { fontSize: '21px' } });
@@ -32,7 +34,7 @@ export interface PlayerNameProps {
 export function PlayerName({ displayName, subscriber, waited, level }: PlayerNameProps) {
   const Heading = `h${level}` as const;
   return (
-    <div className={line}>
+    <div className={cx(line, onSky)}>
       <PlayerPortrait name={displayName} size="card" className={portrait} />
       <div>
         <Heading className={name}>{displayName}</Heading>

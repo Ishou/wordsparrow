@@ -1,5 +1,7 @@
 import { css } from 'styled-system/css';
 
-/** The cells of the small grids drawn on a choice; the clues of the chosen one take the accent. */
-export const cell = css({ fill: 'white', _dark: { fill: 'ws.text' } });
-export const clue = css({ fill: '#4F6E5C', _dark: { fill: '#5E8FA0' }, '[aria-pressed=true] &': { fill: 'ws.action', _dark: { fill: 'ws.action' } } });
+/** The small grids drawn on a choice: their ground, their cells and their clues; the chosen one takes the accent. */
+export const mat = css({ fill: 'ws.drawnMat', '[aria-pressed=true] &': { fill: 'ws.drawnMatChosen' } });
+export const lines = css({ stroke: 'ws.drawnMat', '[aria-pressed=true] &': { stroke: 'ws.drawnMatChosen' } });
+export const cell = css({ fill: 'ws.cell' });
+export const clue = css({ fill: 'ws.clueSurface', '[aria-pressed=true] &': { fill: 'ws.cellAction' } });

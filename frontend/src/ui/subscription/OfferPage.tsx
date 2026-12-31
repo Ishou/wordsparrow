@@ -11,7 +11,7 @@ import { ResultLayout, ResultLine } from '@/ui/page/ResultLayout';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { SignInSheet } from '@/ui/v2/SignInSheet';
 
-const lock = css({ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none', width: '28px', height: '28px', borderRadius: '50%', bg: 'ws.marker', color: 'ws.onMarker' });
+const lock = css({ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none', width: '28px', height: '28px', borderRadius: 'wsControlSmall', bg: 'ws.marker', color: 'ws.onMarker' });
 
 export interface OfferPageProps {
   readonly title: string;

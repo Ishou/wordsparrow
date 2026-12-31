@@ -4,6 +4,7 @@
 
 Accepted. Amends ADR-0072 (palette, shapes), ADR-0086 (player colours) and
 ADR-0088 (night values, theme setting).
+Amended by ADR-0138 (cut paper): colours, sky, type, shapes, bird and scenery.
 
 ## Context
 
@@ -548,7 +549,11 @@ share images, the brand is the name alone. The logo with its bird stays where
 there is no scenery: app icon, browser tab, header of the other pages.
 
 `pnpm og:images` draws the share images and the app icons, the latter from
-`public/favicon.svg`.
+`og/icons/`. The browser tab has its own drawing, `public/favicon-v2.svg`, on a grid of 16.
+
+A new icon takes a new file name (`-v3`): browsers keep an icon by its address. Chrome on Android compares
+the pictures instead: it keeps the installed icon when the new one differs by 11 % or more
+(`WebApkUpdateManager.java`), and takes the new colours all the same. Only installing again shows a new drawing.
 
 ### 15. The sky stands behind every page (29 December 2026)
 

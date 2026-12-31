@@ -11,15 +11,16 @@ const box = css({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  borderRadius: '14px',
+  borderRadius: 'wsCodeBox',
   bg: 'ws.surfaceSoft',
   color: 'ws.text',
   fontFamily: 'wsDisplay',
   fontSize: '26px',
   fontWeight: 'semibold',
-  boxShadow: 'inset 0 0 0 2px color-mix(in srgb, token(colors.ws.textMuted) 63%, token(colors.ws.surfaceSoft))',
+  '@media (max-width: 359px)': { fontSize: '22px' },
+  boxShadow: 'inset 0 0 0 2px token(colors.ws.controlLine)',
   '&[data-active]': { boxShadow: 'inset 0 0 0 3px token(colors.ws.action)' },
-  '&[data-invalid]:not([data-active])': { boxShadow: 'inset 0 0 0 2px token(colors.ws.danger)' },
+  '&[data-invalid]:not([data-active])': { boxShadow: 'inset 0 0 0 2.5px token(colors.ws.danger)' },
 });
 const caret = css({ width: '2px', height: '26px', borderRadius: '1px', bg: 'ws.action' });
 // Text and caret are hidden because the boxes draw them; 16px or more keeps iOS from zooming in.

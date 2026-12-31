@@ -134,10 +134,10 @@ const containerStyles = css({
   fontSize: '16px',
   fontWeight: 'bold',
   lineHeight: '22px',
-  borderRadius: '16px',
+  borderRadius: 'wsMessage',
   animation: 'wsMessageUp token(durations.passage) token(easings.arrive)',
   '&[data-state="closed"]': { animation: 'wsMessageDown token(durations.geste) token(easings.part) forwards' },
-  boxShadow: 'floating',
+  boxShadow: 'wsMessage',
 });
 
 const infoStyles = css({ bg: 'ws.surface', color: 'ws.text' });
@@ -151,7 +151,7 @@ const dismissButtonStyles = css({
   minHeight: '44px',
   paddingInline: '10px',
   border: 0,
-  borderRadius: '12px',
+  borderRadius: 'wsControlSmall',
   bg: 'transparent',
   color: 'inherit',
   fontFamily: 'inherit',

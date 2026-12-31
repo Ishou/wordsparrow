@@ -30,7 +30,7 @@ describe('DefCell', () => {
     rerender(<DefCell clues={['Sud', 'Chien de Léa']} authorClues={[false, true]} validated />);
     expect(colours(container)).toEqual(['ws.clueSurfaceDone', 'ws.authorClueDone']);
     rerender(<DefCell clues={['Sud', 'Chien de Léa']} authorClues={[false, true]} activeClue={1} />);
-    expect(colours(container)).toEqual(['ws.clueSurface', 'ws.action']);
+    expect(colours(container)).toEqual(['ws.clueSurface', 'ws.cellAction']);
   });
 
   it('draws a cut word in two but names it whole', () => {

@@ -21,12 +21,16 @@ const qrCode = (address: string) => renderToStaticMarkup(
   createElement(QrCode.Root, { value: address, encoding: { ecc: 'Q', border: 0 } }, createElement(QrCode.Frame, { className: 'qr', shapeRendering: 'crispEdges' }, createElement(QrCode.Pattern))),
 );
 
-const BIRD = `<svg class="bird" viewBox="-25.8 -18.4 49.6 34"><g transform="translate(0 -1.6) rotate(-8)">
-<path d="M-24.5 -3.5 L-11 -1 L-11 8.6 Z" stroke-width="2" stroke-linejoin="round" fill="${INK}" stroke="${INK}"/>
-<path d="M13 -6.9 L22.6 -2.5 L13 1.9 Z" fill="#E3C65A" stroke="#E3C65A" stroke-width="1.4" stroke-linejoin="round"/>
-<rect x="-14" y="-14.5" width="28" height="28" rx="8" fill="#D45D83"/>
-<path d="M5.4 1.4 C5.4 6 0.6 8.6 -11 8 C-9 2 -5 -3 0.4 -3 C3.6 -3 5.4 -1.2 5.4 1.4 Z" fill="#B5416A"/>
-<circle cx="7.6" cy="-6.4" r="3.3" fill="#fff"/><circle cx="8.2" cy="-6.2" r="1.9" fill="${INK}"/></g></svg>`;
+// Black and white only: a printer without colours turns any other shade into dots.
+const BIRD = `<svg class="bird" viewBox="-94 -72 188 150" stroke="${INK}" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round">
+<path d="M-10 48V70M14 48V70M-10 70H2M14 70H26M-10 70L-16 73M14 70L8 73" fill="none"/><g transform="rotate(-8)">
+<path d="M-46 -6L-84 -22L-76 -4L-86 12L-46 14z" fill="${INK}"/>
+<path d="M-38 -50H38Q50 -50 50 -38V14L14 50H-38Q-50 50 -50 38V-38Q-50 -50 -38 -50z" fill="#fff"/>
+<path d="M50 14L14 50L11 17Q11 11 17 11z" fill="#fff"/>
+<path d="M-41 -4H-4Q1 -4 0 1L-4 18Q-7 31 -20 36L-31 40Q-36 41 -37 36z" fill="${INK}" stroke="none"/>
+<path d="M-32 7L-20 14L-8 7M-31 19L-20 26L-10 19" fill="none" stroke="#fff" stroke-width="4.2"/>
+<path d="M48 -30L84 -9L48 6z" fill="#fff"/><path d="M48 -9H84"/>
+<circle cx="22" cy="-23" r="11.5" fill="${INK}" stroke="none"/><circle cx="26" cy="-27" r="3.8" fill="#fff" stroke="none"/></g></svg>`;
 
 /** The page to print, and the size in points of its smallest clue. Nothing on it gives a letter of the solution. */
 export function sheetPage({ number, puzzle }: Pick<PaperFile, 'number' | 'puzzle'>, place: string): { readonly html: string; readonly smallest: number } {
@@ -41,8 +45,8 @@ export function sheetPage({ number, puzzle }: Pick<PaperFile, 'number' | 'puzzle
 body{width:${WIDTH}mm;height:${HEIGHT}mm;position:relative;background:#fff;color:${INK};font-family:Fredoka;font-weight:500;-webkit-print-color-adjust:exact}
 body>*,aside>*{position:absolute}svg{display:block}.grid{left:${round(left)}mm;top:${round(top)}mm;overflow:visible}
 aside{left:${round(aside)}mm;top:${round(top)}mm;width:${round(column)}mm;height:${grid.height}mm;text-align:center}aside>*{width:100%}
-aside .bird{left:${round((column - 24) / 2 - 0.4)}mm;top:0;width:24mm;height:16.45mm}
-.name{top:19.4mm;font-size:16.2pt;line-height:1;letter-spacing:-.015em;white-space:nowrap}.name b{font-weight:600;color:#D45D83}
+aside .bird{left:${round((column - 22) / 2)}mm;top:0;width:22mm;height:17.55mm}
+.name{top:19.4mm;font-size:16.2pt;line-height:1;letter-spacing:-.015em;white-space:nowrap}.name b{font-weight:600}
 .kind{top:28.6mm;font-size:11pt;line-height:1.3}
 .stuck{bottom:${round(column + 18.5)}mm;line-height:1.2;font-size:16.2pt;white-space:nowrap}.stuck small{display:block;margin-top:1.6mm;font-size:12.5pt;line-height:1.28}
 .code{left:0;bottom:13mm;height:${round(column)}mm}.qr{width:100%;height:100%}

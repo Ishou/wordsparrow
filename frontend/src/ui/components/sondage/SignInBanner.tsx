@@ -47,7 +47,7 @@ const ctaStyles = cx(css({
   borderRadius: '6px',
   textDecoration: 'none',
   cursor: 'pointer',
-  _hover: { bg: 'primary.400' },
+  _hover: { filter: 'brightness(1.1)' },
   _focusVisible: {
     outline: '2px solid token(colors.focusRing)',
     outlineOffset: '2px',

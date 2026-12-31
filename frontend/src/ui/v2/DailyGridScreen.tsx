@@ -20,7 +20,7 @@ const cta = css({
   fontWeight: 'black',
   fontSize: '16px',
   padding: '14px',
-  borderRadius: '14px',
+  borderRadius: 'wsButton',
   _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' },
 });
 const clueList = css({ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '4px' });

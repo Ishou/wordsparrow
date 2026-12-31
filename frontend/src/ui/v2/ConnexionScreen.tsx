@@ -104,7 +104,7 @@ export function ConnexionScreen({ onSignedIn }: ConnexionScreenProps) {
   };
 
   return (
-    <SkyPage title={step === 'email' ? t('v2.connexion.title') : t('v2.connexion.code.title')} backTo="/">
+    <SkyPage title={step === 'email' ? t('v2.connexion.title') : t('v2.connexion.code.title')} ends="garden" backTo="/">
       {step === 'email' ? (
         <form className={card} onSubmit={submitEmail} noValidate>
           <p className={text}>{t('v2.connexion.lede')}</p>

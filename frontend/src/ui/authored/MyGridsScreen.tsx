@@ -19,7 +19,7 @@ import { useMaking } from './useMaking';
 import { useMyGrids } from './useMyGrids';
 
 const list = css({ listStyle: 'none', margin: '0 -3px 16px', padding: 0, display: 'flex', flexDirection: 'column', gap: '12px' });
-const card = css({ display: 'flex', alignItems: 'center', gap: '14px', padding: '12px 14px', borderRadius: '18px', bg: 'ws.surface', color: 'ws.text', textDecoration: 'none', boxShadow: 'wsCard' });
+const card = css({ display: 'flex', alignItems: 'center', gap: '14px', padding: '12px 14px', borderRadius: 'wsCardSmall', bg: 'ws.surface', color: 'ws.text', textDecoration: 'none', boxShadow: 'wsCard' });
 const words = css({ flex: 1, minWidth: 0 });
 const name = css({ fontSize: '16px', fontWeight: 'black', lineHeight: '21px', overflowWrap: 'anywhere', lineClamp: '2' });
 const detail = css({ display: 'block', marginTop: '2px', fontSize: '14px', fontWeight: 'bold', lineHeight: '18px', color: 'ws.textMuted' });
@@ -49,7 +49,7 @@ export function MyGridsScreen({ authoredPuzzles, authoredMakings, authClient }: 
   return (
     <SkyPage title={t('authored.mine.title')} backTo="/creer">
       {status === 'loading' ? (
-        <div className={list} role="status" aria-label={t('common.loading')}>{[0, 1, 2].map((i) => <Skeleton key={i} tone="onCard" height={77} radius={18} />)}</div>
+        <div className={list} role="status" aria-label={t('common.loading')}>{[0, 1, 2].map((i) => <Skeleton key={i} tone="onCard" height={77} radius="var(--radii-ws-card-small)" />)}</div>
       ) : status === 'failed' ? (
         <NoticeCard level={2} title={t('route.play.loadError.title')} text={t('authored.mine.error')} action={{ label: t('common.retry'), onClick: retry }} />
       ) : status === 'guest' ? (

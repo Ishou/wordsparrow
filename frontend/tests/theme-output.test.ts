@@ -29,7 +29,7 @@ describe.skipIf(!existsSync(ASSETS))('theme output (post-build)', () => {
     const css = builtCss();
     const dark = [...css.matchAll(/\[data-theme=["']?dark["']?\]\s*\{([^}]*)\}/g)].map((match) => match[1]).join(';');
 
-    for (const token of ['--colors-bg', '--colors-ws-card', '--colors-ws-jade-ink', '--colors-fg']) {
+    for (const token of ['--colors-ws-ground', '--colors-ws-card', '--colors-ws-text']) {
       expect(dark).toContain(`${token}:`);
     }
   });
