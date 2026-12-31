@@ -1,8 +1,8 @@
 // Copies a finished daily into the file of a paper grid (ADR-0136). Usage: pnpm paper:copy <number> <YYYY-MM-DD>
-import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { uuidv7 } from 'uuidv7';
 import { fileName, MOST_FILES, paperFile } from './paperFile.ts';
 
 const API = 'https://api.wordsparrow.io';
@@ -27,7 +27,7 @@ export async function copyDaily(number: string, date: string, { folder = FOLDER,
     if (!response.ok) throw new Error(`${what} of ${date}: HTTP ${response.status}`);
     return response.json();
   };
-  const file = paperFile(Number(number), await read('daily'), await read('daily/solution'), randomUUID());
+  const file = paperFile(Number(number), await read('daily'), await read('daily/solution'), uuidv7());
   mkdirSync(folder, { recursive: true });
   writeFileSync(path, `${JSON.stringify(file)}\n`, { flag: 'wx' });
   return path;
