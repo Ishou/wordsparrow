@@ -74,7 +74,7 @@ class LongConjugationTest {
         )
 
     private fun GridGenerator.longConjugations(seed: Int): Int =
-        fillFromLibrary(listOf(layout), constraints, Random(seed))!!.placements.count { it.word.isLongConjugation() }
+        fillFromLibrary(listOf(layout), constraints, Random(seed))!!.grid.placements.count { it.word.isLongConjugation() }
 
     @Test
     fun `a library fill leaves long conjugations out when it can do without them`() {

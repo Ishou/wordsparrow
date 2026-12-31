@@ -51,6 +51,8 @@ class CorrectionAwareWordRepository(
 
     override fun surfaceLemmas(): SurfaceLemmas = delegate.surfaceLemmas()
 
+    override fun hardWords(): Set<String> = delegate.hardWords()
+
     private fun correct(words: List<Word>): List<Word> {
         val index = current().index
         return words.mapNotNull(index::applyTo)

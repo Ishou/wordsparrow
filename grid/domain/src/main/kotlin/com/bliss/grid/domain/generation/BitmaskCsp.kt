@@ -25,6 +25,7 @@ internal class BitmaskCsp(
     private val random: Random,
     /** How many first assignments ignore LCV: its best-scored word is nearly always the same, which repeats whole grids on a fixed layout. */
     private val randomOpenings: Int = 0,
+    private val hardWordsApart: Boolean = false,
 ) {
     /** Trail of inverse mutations. */
     private val trail: ArrayDeque<TrailEntry> = ArrayDeque()
@@ -283,6 +284,8 @@ internal class BitmaskCsp(
         assignedCount++
         assignments++
 
+        val easyCrossings = hardWordsApart && lexicon.isHard(slot.length, wi)
+
         // Propagate to crossings via AC-3.
         val queue = ArrayDeque<Int>()
         for (p in 0 until slot.length) {
@@ -295,7 +298,8 @@ internal class BitmaskCsp(
                 }
                 // Filter other's domain to words with `letter` at `opos`.
                 val newMask = other.domain.copyOf()
-                val any = lexicon.filterByLetterInPlace(other.length, opos, letter, newMask)
+                var any = lexicon.filterByLetterInPlace(other.length, opos, letter, newMask)
+                if (easyCrossings) any = lexicon.dropHardWords(other.length, newMask)
                 if (!newMask.contentEquals(other.domain)) {
                     trail += TrailEntry.Dom(osid, other.domain)
                     other.domain = newMask

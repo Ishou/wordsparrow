@@ -140,9 +140,11 @@ class CorrectionAwareWordRepositoryTest {
 
     @Test
     fun `the related-word data of the corpus passes through`() {
-        val corpus = CsvWordRepository(listOf(paris), lemmasBySurface = mapOf("PARIS" to setOf("PARI", "PARIS")))
+        val corpus =
+            CsvWordRepository(listOf(paris), lemmasBySurface = mapOf("PARIS" to setOf("PARI", "PARIS")), hardWords = setOf("PARIS"))
 
         assertThat(CorrectionAwareWordRepository(corpus) { emptyList() }.surfaceLemmas()).isSameInstanceAs(corpus.surfaceLemmas())
+        assertThat(CorrectionAwareWordRepository(corpus) { emptyList() }.hardWords()).isEqualTo(setOf("PARIS"))
     }
 
     @Test

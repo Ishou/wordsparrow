@@ -80,6 +80,7 @@ class PluralTest {
         (1..20).mapTo(HashSet()) { seed ->
             GridGenerator(ListWordRepository(words.toList()))
                 .fillFromLibrary(listOf(twoWords), constraints, Random(seed))!!
+                .grid
                 .placements
                 .count { it.word.isPlural() }
         }

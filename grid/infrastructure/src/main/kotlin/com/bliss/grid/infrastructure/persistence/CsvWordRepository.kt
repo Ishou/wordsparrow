@@ -54,12 +54,15 @@ class CsvWordRepository(
     words: List<Word>,
     // Full folded-lemma set per surface, captured pre-merge (ADR-0100); empty when unsupported.
     lemmasBySurface: Map<String, Set<String>> = emptyMap(),
+    private val hardWords: Set<String> = emptySet(),
 ) : WordRepository {
     private val byLength: Map<Int, List<Word>> = words.groupBy { it.text.length }
 
     private val surfaceLemmasPolicy: SurfaceLemmas = SurfaceLemmas.fromMap(lemmasBySurface)
 
     override fun surfaceLemmas(): SurfaceLemmas = surfaceLemmasPolicy
+
+    override fun hardWords(): Set<String> = hardWords
 
     /**
      * Position-letter index: `byLengthPosLetter[length][position][char] = words containing
@@ -190,6 +193,8 @@ class CsvWordRepository(
         private const val DERIVATIONAL_FAMILY_EDGES_PATH = "/morphology/derivational_family_edges.csv"
 
         private const val RARE_LEMMAS_PATH = "/words/rare-lemmas.txt"
+        private const val HARD_LEMMAS_PATH = "/words/hard-lemmas.txt"
+        private const val NEVER_DAILY_LEMMAS_PATH = "/words/never-daily-lemmas.txt"
         private const val CLUE_GENRES_PATH = "/words/clue-genres.csv"
 
         // (surface, clue as read) -> genre, for clues of the main corpus and of every overlay alike (ADR-0031).
@@ -220,8 +225,11 @@ class CsvWordRepository(
             }
 
         // Compared with accents: folding would make "mité" rare and take "mite" with it.
-        private fun loadRareLemmas(resolver: (String) -> java.io.InputStream?): Set<String> =
-            resolver(RARE_LEMMAS_PATH)
+        private fun loadLemmas(
+            path: String,
+            resolver: (String) -> java.io.InputStream?,
+        ): Set<String> =
+            resolver(path)
                 ?.bufferedReader(StandardCharsets.UTF_8)
                 ?.useLines { lines -> lines.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toHashSet() }
                 .orEmpty()
@@ -284,7 +292,11 @@ class CsvWordRepository(
             // two overlays (e.g. AG in chem + sigle) keeps a clue from each.
             val overlay = loadThemeOverlays(themedOverlayPaths, resolver)
 
-            val rareLemmas = loadRareLemmas(resolver)
+            val rareLemmas = loadLemmas(RARE_LEMMAS_PATH, resolver)
+            val obscureLemmas = loadLemmas(NEVER_DAILY_LEMMAS_PATH, resolver)
+            val hardLemmas = loadLemmas(HARD_LEMMAS_PATH, resolver).let { if (it.isEmpty()) it else it + rareLemmas }
+            val hardWords = HashSet<String>()
+            val easyWords = HashSet<String>()
 
             val stream =
                 resolver(path)
@@ -309,8 +321,11 @@ class CsvWordRepository(
                         // iterate common words first — fewer backtracks when the head matches.
                         val mainWords =
                             parser.records
-                                .mapNotNull { record -> toWordWithFreq(record, path, rareLemmas) }
-                                .sortedByDescending { it.second }
+                                .mapNotNull { record ->
+                                    toWordWithFreq(record, path, rareLemmas, obscureLemmas)?.also { (word, _) ->
+                                        (if (record.hasLemmaIn(hardLemmas)) hardWords else easyWords) += word.text
+                                    }
+                                }.sortedByDescending { it.second }
                                 .map { it.first }
                         // Merge: for each main word, append the overlay's clue (if
                         // any) to the main word's clue list, preserving the main
@@ -354,7 +369,7 @@ class CsvWordRepository(
                         }
                         val multiLemma = lemmasBySurface.filterValues { it.size > 1 }
                         val genres = loadClueGenres(resolver)
-                        CsvWordRepository(byText.values.map { it.withGenres(genres) }, multiLemma)
+                        CsvWordRepository(byText.values.map { it.withGenres(genres) }, multiLemma, hardWords - easyWords)
                     }
                 }
             }
@@ -443,10 +458,20 @@ class CsvWordRepository(
             }
         }
 
+        private fun CSVRecord.isListedIn(lemmas: Set<String>): Boolean =
+            get("word").lowercase() in lemmas || (isMapped(OPTIONAL_LEMMA_HEADER) && get(OPTIONAL_LEMMA_HEADER).lowercase() in lemmas)
+
+        // The surface counts only without a lemma: a form of one word is often the headword of another (ADR-0137).
+        private fun CSVRecord.hasLemmaIn(lemmas: Set<String>): Boolean {
+            val lemma = if (isMapped(OPTIONAL_LEMMA_HEADER)) get(OPTIONAL_LEMMA_HEADER) else ""
+            return lemma.ifBlank { get("word") }.lowercase() in lemmas
+        }
+
         private fun toWordWithFreq(
             record: CSVRecord,
             path: String,
             rareLemmas: Set<String> = emptySet(),
+            obscureLemmas: Set<String> = emptySet(),
         ): Pair<Word, Long>? {
             val text = record.get("word")
             require(text.isNotBlank()) { "CSV $path row ${record.recordNumber}: empty word" }
@@ -487,12 +512,16 @@ class CsvWordRepository(
             // without re-running the overlay pipeline.
             // Untagged abbreviations count towards their theme's cap, or they'd bypass it.
             val theme =
-                if (OPTIONAL_THEME_HEADER in record.parser.headerNames) {
-                    record.get(OPTIONAL_THEME_HEADER).takeIf { it.isNotBlank() }
+                if (record.hasLemmaIn(obscureLemmas)) {
+                    Themes.OBSCURE
                 } else {
-                    null
-                } ?: POS_THEME[pos]
-                    ?: Themes.RARE.takeIf { text.lowercase() in rareLemmas || rawLemma?.lowercase() in rareLemmas }
+                    if (OPTIONAL_THEME_HEADER in record.parser.headerNames) {
+                        record.get(OPTIONAL_THEME_HEADER).takeIf { it.isNotBlank() }
+                    } else {
+                        null
+                    } ?: POS_THEME[pos]
+                        ?: Themes.RARE.takeIf { record.isListedIn(rareLemmas) }
+                }
             return Word(
                 text = letters,
                 definition = clue,

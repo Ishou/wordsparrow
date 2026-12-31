@@ -3,6 +3,8 @@ package com.bliss.grid.application.puzzle
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
+import com.bliss.grid.domain.generation.DEFAULT_THEME_LIMITS
+import com.bliss.grid.domain.generation.Themes
 import org.junit.jupiter.api.Test
 
 class PuzzleConstraintsTest {
@@ -14,6 +16,13 @@ class PuzzleConstraintsTest {
         assertThat(base.anchorCount).isEqualTo(0)
         assertThat(base.lTargetHorizontal).isNull()
         assertThat(base.lTargetVertical).isNull()
+    }
+
+    @Test
+    fun `dailies ban obscure words that grids on demand may hold`() {
+        assertThat(distilledDailyBaseConstraints().themeLimits[Themes.OBSCURE]).isEqualTo(0)
+        assertThat(dailyPuzzleConstraints().themeLimits).isEqualTo(DEFAULT_THEME_LIMITS + (Themes.OBSCURE to 0))
+        assertThat(defaultPuzzleConstraints().themeLimits[Themes.OBSCURE]).isNull()
     }
 
     @Test

@@ -44,6 +44,9 @@ internal class Lexicon(
     /** [allMask] without the words [isLongConjugation] matches. */
     private val plainMask: Array<LongArray>
 
+    /** [allMask] without the hard words of the corpus. */
+    private val easyMask: Array<LongArray>
+
     /** Per-length word count. */
     private val countByLen: IntArray
 
@@ -94,14 +97,9 @@ internal class Lexicon(
                 if (l < 2) LongArray(0) else fullMaskFor(countByLen[l])
             }
 
-        plainMask =
-            Array(maxLen + 1) { l ->
-                allMask[l].copyOf().also { mask ->
-                    words[l].forEachIndexed { i, w ->
-                        if (w.isLongConjugation()) mask[i ushr 6] = mask[i ushr 6] and (1L shl (i and 63)).inv()
-                    }
-                }
-            }
+        plainMask = maskWithout { it.isLongConjugation() }
+        val hardWords = repository.hardWords()
+        easyMask = maskWithout { it.text in hardWords }
 
         usefulLength =
             (maxLen downTo 2)
@@ -109,6 +107,15 @@ internal class Lexicon(
                 ?: (maxLen downTo 2).firstOrNull { countByLen[it] >= 1 }
                 ?: 2
     }
+
+    private fun maskWithout(excluded: (Word) -> Boolean): Array<LongArray> =
+        Array(maxLength + 1) { l ->
+            allMask[l].copyOf().also { mask ->
+                words[l].forEachIndexed { i, w ->
+                    if (excluded(w)) mask[i ushr 6] = mask[i ushr 6] and (1L shl (i and 63)).inv()
+                }
+            }
+        }
 
     /** Number of words at length [l]. */
     fun count(l: Int): Int = if (l in 0..maxLength) countByLen[l] else 0
@@ -121,6 +128,20 @@ internal class Lexicon(
 
     /** Fresh copy of the mask for length [l] with long conjugations left out. */
     fun maskWithoutLongConjugations(l: Int): LongArray = plainMask[l].copyOf()
+
+    fun isHard(
+        l: Int,
+        i: Int,
+    ): Boolean = easyMask[l][i ushr 6] and (1L shl (i and 63)) == 0L
+
+    /** Take the hard words out of [mask], in place. Returns `true` iff any bit remains set. */
+    fun dropHardWords(
+        l: Int,
+        mask: LongArray,
+    ): Boolean {
+        for (i in mask.indices) mask[i] = mask[i] and easyMask[l][i]
+        return mask.any { it != 0L }
+    }
 
     /**
      * Intersect `mask` (live domain for some slot of length [l]) with

@@ -1,6 +1,8 @@
 package com.bliss.grid.application.puzzle
 
+import com.bliss.grid.domain.generation.DEFAULT_THEME_LIMITS
 import com.bliss.grid.domain.generation.GridConstraints
+import com.bliss.grid.domain.generation.Themes
 
 // Mirrors openapi.yaml PuzzleWidth/PuzzleHeight defaults (28/20, max 28); the on-demand GET fallback (daily uses DAILY_* below).
 const val PUZZLE_WIDTH: Int = 28
@@ -34,11 +36,14 @@ fun defaultPuzzleConstraints(): GridConstraints =
         lTargetVertical = PUZZLE_LTARGET_VERTICAL,
     )
 
+private val DAILY_THEME_LIMITS = DEFAULT_THEME_LIMITS + (Themes.OBSCURE to 0)
+
 fun dailyPuzzleConstraints(): GridConstraints =
     GridConstraints(
         width = DAILY_PUZZLE_WIDTH,
         height = DAILY_PUZZLE_HEIGHT,
         minWordLength = PUZZLE_MIN_WORD_LENGTH,
+        themeLimits = DAILY_THEME_LIMITS,
         anchorCount = DAILY_PUZZLE_ANCHOR_COUNT,
         anchorLength = DAILY_PUZZLE_ANCHOR_LENGTH,
         lTargetHorizontal = DAILY_PUZZLE_LTARGET_HORIZONTAL,
@@ -55,4 +60,5 @@ fun distilledDailyBaseConstraints(): GridConstraints =
         width = DAILY_GRID_WIDTH,
         height = DAILY_GRID_HEIGHT,
         minWordLength = PUZZLE_MIN_WORD_LENGTH,
+        themeLimits = DAILY_THEME_LIMITS,
     )

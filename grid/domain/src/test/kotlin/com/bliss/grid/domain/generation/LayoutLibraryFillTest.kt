@@ -25,7 +25,7 @@ class LayoutLibraryFillTest {
 
     @Test
     fun `fills a library layout and keeps its shape`() {
-        val grid = gen.fillFromLibrary(listOf(fillable), constraints, Random(2))
+        val grid = gen.fillFromLibrary(listOf(fillable), constraints, Random(2))?.grid
         assertThat(grid).isNotNull()
         assertThat(GridLayout.of(gen.reconstructLayout(grid!!, 9, 9))).isEqualTo(fillable)
     }

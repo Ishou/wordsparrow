@@ -133,13 +133,20 @@ internal class WordAcceptor(
             clue.readingKey !in usedClues &&
             (clue.genre == null || clue.genre !in usedGenres)
 
-    // A rare word stays rare under a playful clue (ADR-0127).
+    // A rare or obscure word stays so under a playful clue (ADR-0127), and an obscure one is rare too (ADR-0137).
     private fun themesOf(
         word: Word,
         clue: WordClue,
-    ): Set<String> = setOfNotNull(clue.theme, Themes.RARE.takeIf { word.isRare() })
+    ): Set<String> {
+        val obscure = word.isOnly(Themes.OBSCURE)
+        return setOfNotNull(
+            clue.theme,
+            Themes.OBSCURE.takeIf { obscure },
+            Themes.RARE.takeIf { obscure || clue.theme == Themes.OBSCURE || word.isOnly(Themes.RARE) },
+        )
+    }
 
-    private fun Word.isRare(): Boolean = clues.any { it.theme == Themes.RARE } && clues.none { it.theme == null }
+    private fun Word.isOnly(theme: String): Boolean = clues.any { it.theme == theme } && clues.none { it.theme == null }
 
     private fun themeAllowed(theme: String): Boolean {
         val cap = themeLimits[theme] ?: return true

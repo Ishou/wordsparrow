@@ -61,6 +61,9 @@ data class GridConstraints(
     /** Whether plurals are tried after other nouns and adjectives. */
     val pluralsLast: Boolean get() = width * height <= LARGEST_GRID_SPARING_PLURALS
 
+    /** Whether a library fill keeps hard words from crossing one another (ADR-0137). */
+    val hardWordsApart: Boolean get() = width * height <= LARGEST_GRID_SPARING_PLURALS
+
     /** The most plurals a library fill may hold: 4 at 15x12, in proportion elsewhere, rounded up. */
     val maxPlurals: Int get() = if (pluralsLast) (width * height + CELLS_PER_PLURAL - 1) / CELLS_PER_PLURAL else Int.MAX_VALUE
 
