@@ -605,7 +605,7 @@ ADR-0135  frontend/src/ui/home/**                  A started past daily says « 
 ADR-0136  frontend/public/grilles-papier/**        One published past grid per number, solution included; never renumbered or reused, 30 files at most, made by the command only
 ADR-0136  frontend/src/ui/routes/papier*           A paper grid is opened by number, never by a day; no account, and an unknown number offers today's grid
 ADR-0136  frontend/src/ui/home/**                  A paper grid has its own id and name: never a flower of the calendar nor a day to resume
-ADR-0136  frontend/scripts/paper/**                Copies one finished daily from the public API; refuses today, later days and a number already taken (docs/runbooks/paper-grids.md)
+ADR-0136  frontend/scripts/paper/**                Copies one finished daily from the public API; refuses today, later days and a number already taken (docs/runbooks/paper-grids.md); the sheet carries no day and no letter
 ```
 
 ## Adding entries
