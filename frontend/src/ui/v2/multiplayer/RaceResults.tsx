@@ -17,7 +17,7 @@ import { hostStarts } from './hostStarts';
 import { EndRaceSheet, GiveUpSheet, type RaceEnding } from './RaceQuestions';
 import { claimInView, count, crowded, list, mainAction, name, others, row } from './resultStyles';
 
-const noHost = css({ margin: '6px 0 0', textAlign: 'center', color: 'ws.skyText', fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'bold', lineHeight: '22px' });
+const noHost = css({ margin: '6px 0 0', textAlign: 'center', color: 'inherit', fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'bold', lineHeight: '22px' });
 const claim = css({ display: 'flex', flexDirection: 'column', gap: '8px' });
 const place = css({ flex: 'none', width: '14px', fontFamily: 'wsDisplay', fontSize: '19px', fontWeight: 'semibold' });
 const muted = css({ flex: 'none', display: 'flex', alignItems: 'center', gap: '9px', color: 'ws.textMuted', fontSize: '15px', fontWeight: 'bold', fontVariantNumeric: 'tabular-nums' });

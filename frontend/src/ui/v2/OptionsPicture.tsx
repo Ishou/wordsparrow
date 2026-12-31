@@ -9,7 +9,7 @@ const GROUND = 108;
 const LETTER = 30;
 
 const picture = css({ display: 'block', overflow: 'visible', width: '100%', maxHeight: 'var(--picture-max, none)', userSelect: 'none' });
-const caption = css({ fill: 'ws.skyText', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', textAnchor: 'middle' });
+const caption = css({ fill: { base: 'ws.groundText', lg: 'ws.skyText' }, fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', textAnchor: 'middle' });
 const ink = css({ fill: 'ws.onSample', fontFamily: 'wsDisplay', fontSize: '18px', fontWeight: 'semibold', textAnchor: 'middle' });
 const paper = css({ fill: 'ws.sample' });
 const paperEdge = css({ fill: 'ws.sampleEdge' });

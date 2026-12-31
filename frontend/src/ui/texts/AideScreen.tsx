@@ -10,7 +10,7 @@ import { textCard, TextSection } from './TextPage';
 import { TIPS } from './tips';
 
 const stack = css({ display: 'flex', flexDirection: 'column', gap: '18px' });
-const arrows = css({ display: 'flex', flexWrap: 'wrap', columnGap: '20px', rowGap: '8px', marginTop: '10px', '& > span': { display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 'bold' }, '& i': { display: 'flex', padding: '6px', borderRadius: 'wsCell', border: '1.5px solid token(colors.ws.controlLine)', bg: 'ws.cell', boxShadow: 'wsOnCard' }, '& svg': { width: '18px', height: '18px' } });
+const arrows = css({ display: 'flex', flexWrap: 'wrap', columnGap: '20px', rowGap: '8px', marginTop: '10px', '& > span': { display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 'bold' }, '& i': { display: 'flex', padding: '6px', borderRadius: 'wsCell', border: '1.5px solid token(colors.ws.controlLine)', bg: 'ws.cell', color: 'ws.cellInk', boxShadow: 'wsOnCard' }, '& svg': { width: '18px', height: '18px' } });
 const tips = css({ display: 'flex', flexDirection: 'column', gap: '14px', margin: 0, '& > :not(:last-child)': { paddingBottom: '14px', borderBottom: '1px solid token(colors.ws.line)', lg: { paddingBottom: 0, borderBottom: 'none' } }, '& dt': { fontWeight: 'black' }, '& dd': { margin: 0 }, lg: { display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: '32px', rowGap: '18px' } });
 // Measured in the size of its own text: large words go under their keys.
 const keysRoom = css({ containerType: 'inline-size' });
