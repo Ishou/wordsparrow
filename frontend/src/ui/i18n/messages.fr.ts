@@ -130,6 +130,8 @@ export const fr = {
   'play.verify.label.wide': 'Vérifier la grille',
   'play.verify.signIn.title': 'Connecte-toi pour vérifier ta grille',
   'play.verify.signIn.text': 'Un compte gratuit suffit. Tu reviens ensuite sur cette grille, avec tes lettres.',
+  'play.signedOut.title': 'Tu n’es plus connecté',
+  'play.signedOut.text': 'Connecte-toi pour vérifier ta grille. Tu reviens ensuite dessus, avec tes lettres.',
   'play.verify.info':
     'Vérifie les lettres que tu as saisies : les bonnes se verrouillent, les autres sont signalées. Disponible toutes les 30 minutes.',
   'play.verify.info.free': 'Vérifie les lettres que tu as saisies : les bonnes se verrouillent, les autres sont signalées.',

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { answerWith, GUEST, signedIn } from './lib/api';
+import { answerNow, answerWith, GUEST, signedIn } from './lib/api';
 import { ANSWERS, fillCells, settled, tapCell } from './lib/play';
 import { fr } from '../src/ui/i18n/messages.fr';
 
@@ -89,4 +89,23 @@ test('a guest signs in from Vérifier and finds the same grid again, letters kep
   for (const cell of WORD) await expect(slot(back, cell)).toHaveValue(cell.letter);
   await verifyButton(back).click();
   await expect(back.locator('input[aria-readonly="true"]')).toHaveCount(WORD.length);
+});
+
+test('a session that ends is told on « Vérifier », and the player signs in again from there, letters kept', async ({ page }) => {
+  await answerWith(page, signedIn());
+  await gotoPlay(page);
+  await fillCells(page, WORD);
+  await expect(verifyButton(page)).toBeEnabled();
+  await answerNow(page, [...GUEST, { method: 'post', path: '/v1/puzzles/:puzzleId/verify', status: 401, body: { type: 'about:blank', title: 'unauthenticated', status: 401 } }]);
+  await verifyButton(page).click();
+
+  const sheet = page.getByRole('dialog', { name: 'Tu n’es plus connecté' });
+  await expect(sheet).toHaveAccessibleDescription(/avec tes lettres/);
+  await expect(sheet.getByRole('link', { name: 'Continuer avec Google' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  for (const cell of WORD) await expect(slot(page, cell)).toHaveValue(cell.letter);
+  // From now on the page knows them for a guest.
+  await verifyButton(page).click();
+  await expect(page.getByRole('dialog', { name: 'Connecte-toi pour vérifier ta grille' })).toBeVisible();
 });

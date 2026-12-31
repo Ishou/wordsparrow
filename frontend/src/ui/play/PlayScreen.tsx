@@ -139,6 +139,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, gridP
   const isPast = day < useTodayIso();
   const revealRef = useRef<SolutionOptions['onReveal']>(() => {});
   const [signingIn, setSigningIn] = useState(false);
+  const [sessionEnded, setSessionEnded] = useState(false);
   const source = paper ? async () => paper.solution : puzzle.custom
     ? customPuzzles && (() => customPuzzles.fetchSolution(puzzle.id))
     : isDaily && isPast && dailySolutions ? () => dailySolutions.fetchSolution(day) : undefined;
@@ -257,6 +258,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, gridP
       return { cells: answer ? cells.map((c) => ({ row: c.row, column: c.column, correct: letterAt.get(posKey(c.row, c.column)) === c.letter })) : [], secondsUntilNextVerify: 0 };
     },
   } : puzzleSolver), [isFree, mustSignIn, setSigningIn, puzzleSolver]);
+  const auth = useOptionalAuth();
   const verification = useGridVerification(
     checkedPuzzle,
     checker,
@@ -269,9 +271,14 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, gridP
       boardRef.current?.checked();
       say(`${t('play.verify.right', { count: right })}, ${wrong === 0 ? t('play.verify.allRight') : t('play.verify.wrong', { count: wrong })}`);
     },
+    () => {
+      setSessionEnded(true);
+      setSigningIn(true);
+      void auth?.refresh({ preserveStateOnFailure: true });
+    },
   );
   rewrittenRef.current = verification.noteRewritten;
-  const session = useOptionalAuth()?.state;
+  const session = auth?.state;
   // The last player still counts as signed in while the server cannot be reached.
   const isUnsure = session?.status === 'anon' && Boolean(session.lastName);
   // A custom grid is its owner's, so its help needs the account and nothing more.
@@ -580,7 +587,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, gridP
               }}
             />
           ) : null}
-          <SignInSheet open={signingIn} authClient={authClient} onClose={() => setSigningIn(false)} title={t(puzzle.custom ? 'play.solution.signIn.title' : 'play.verify.signIn.title')} description={puzzle.custom ? t('play.solution.signIn.text') : `${t('play.verify.signIn.text')}${isDaily && dailySolutions ? ` ${t('play.solution.promise')}` : ''}`} />
+          <SignInSheet open={signingIn} authClient={authClient} onClose={() => { setSigningIn(false); setSessionEnded(false); }} title={t(sessionEnded ? 'play.signedOut.title' : puzzle.custom ? 'play.solution.signIn.title' : 'play.verify.signIn.title')} description={sessionEnded ? t('play.signedOut.text') : puzzle.custom ? t('play.solution.signIn.text') : `${t('play.verify.signIn.text')}${isDaily && dailySolutions ? ` ${t('play.solution.promise')}` : ''}`} />
           <SolutionSheet
             step={solution.step}
             state={solution.state}
