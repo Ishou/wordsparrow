@@ -21,7 +21,7 @@ import { ResultLayout, ResultLine } from '@/ui/page/ResultLayout';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { plainCard } from '@/ui/player/SettingsRow';
 import { useFinale, type Finish } from './useFinale';
-import { NextGridLink } from './NextGrid';
+import { NextGrid, NextGridLink } from './NextGrid';
 import { useNextDaily } from './useNextDaily';
 import { finishedDay, nextDay, nextDayLabel, nextOpening, shareText } from './winText';
 
@@ -54,6 +54,7 @@ export interface WinScreenProps {
 
 /** What a finished grid shows, once solved and each time it is opened again. */
 export function WinScreen(props: WinScreenProps) {
+  if (props.puzzle.paper) return <PaperWin {...props} number={props.puzzle.paper.number} />;
   if (props.puzzle.authored) return <AuthoredWin {...props} author={props.puzzle.authored.authorName} />;
   return props.puzzle.custom ? <CustomWin {...props} /> : <DailyWin {...props} />;
 }
@@ -75,6 +76,11 @@ function AuthoredWin({ author, ...props }: WinScreenProps & { readonly author: s
       <Link to="/creer" replace state={{ goesOn: true }} className={cx(button, onSky)}>{t('authored.win.make')}</Link>
     </Win>
   );
+}
+
+function PaperWin({ number, ...props }: WinScreenProps & { readonly number: number }) {
+  const { puzzle, puzzleRepository, soloEntriesStore } = props;
+  return <Win {...props} day={t('paper.play.title', { number })}><NextGrid puzzleId={puzzle.id} {...{ puzzleRepository, soloEntriesStore }} /></Win>;
 }
 
 function CustomWin(props: WinScreenProps) {

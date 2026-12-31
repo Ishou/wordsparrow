@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GridSolution, PuzzleRepository, PuzzleSolver } from '@/application';
+import type { CustomPuzzles, GridSolution, PuzzleRepository, PuzzleSolver } from '@/application';
 import type { Puzzle } from '@/domain';
 import { expectAxeClean } from '@/test/a11y';
 import { openPast, puzzle, solution, PAST, press, sheet, letters, choose, show, focusCell } from './fixtures/pastDaily';
@@ -49,14 +49,16 @@ describe('PlayScreen, the solution of a past daily (ADR-0135)', () => {
   it('offers today’s grid beside the solution, as a finished grid does', async () => {
     const summary = (id: string, date: string) => ({ id, date, gridNumber: 1, difficulty: null, totalLetterCells: 3 });
     const today = new Date().toISOString().slice(0, 10);
-    const { container } = await openPast({ puzzleRepository: { listDailySummaries: async () => ({ items: [summary('grid-today', today), summary('grid-1', PAST)], hasMore: false }) } as unknown as PuzzleRepository });
+    const { container, router } = await openPast({ puzzleRepository: { listDailySummaries: async () => ({ items: [summary('grid-today', today), summary('grid-1', PAST)], hasMore: false }) } as unknown as PuzzleRepository });
     expect(screen.queryByRole('link', { name: 'Jouer la grille du jour' })).toBeNull();
     await show();
     const link = await screen.findByRole('link', { name: 'Jouer la grille du jour' });
     expect(link).toHaveAttribute('href', '/play');
     await expectAxeClean(container);
     // The second tap of a double tap on « Voir la solution » lands here.
-    expect(fireEvent.click(link, { detail: 2 })).toBe(false);
+    fireEvent.click(link, { detail: 2 });
+    await act(async () => {});
+    expect(router.state.location.pathname).toBe('/');
     press('Revenir à ma grille');
     expect(screen.queryByRole('link', { name: 'Jouer la grille du jour' })).toBeNull();
   });
@@ -74,6 +76,13 @@ describe('PlayScreen, the solution of a past daily (ADR-0135)', () => {
     expect(lit()).toBeNull();
     press('Revenir à ma grille');
     expect(lit()).not.toBeNull();
+  });
+
+  it('leads nowhere else from the solution of a custom grid', async () => {
+    await openPast({ player: { userId: 'u1', capabilities: [] }, puzzle: { ...puzzle, custom: { confirmWords: false } }, customPuzzles: { fetchSolution: async () => solution } as unknown as CustomPuzzles });
+    await show();
+    expect(screen.queryByRole('link', { name: /grille/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Chargement…' })).toBeNull();
   });
 
   it('counts once per visit, and does not count the grid as finished afterwards', async () => {

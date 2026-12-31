@@ -22,9 +22,11 @@ export interface GridSize {
   readonly custom?: object;
   // Set on a grid made from a player's own words (ADR-0132).
   readonly authored?: object;
+  // Set on the grid of a printed sheet (ADR-0136).
+  readonly paper?: object;
 }
 
-const soloMode = ({ custom, authored }: GridSize) => (authored ? 'authored' : custom ? 'custom' : 'solo');
+const soloMode = ({ custom, authored, paper }: GridSize) => (paper ? 'paper' : authored ? 'authored' : custom ? 'custom' : 'solo');
 
 export function trackSoloGridStarted(analytics: AnalyticsPort, grid: GridSize): void {
   emit(analytics, GRID_STARTED, { gridSize: `${grid.width}x${grid.height}`, mode: soloMode(grid) });

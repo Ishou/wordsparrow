@@ -68,10 +68,10 @@ player objects (ADR-0131 §3). Add none.
 
 | Event | When | Properties |
 |---|---|---|
-| `frontend:grid_started:v1` | First letter or hint in a solo grid that was empty; a resumed grid does not count again. Together: the player's first letter in that game or that race | `gridSize`, `mode` (`"solo"` \| `"custom"` \| `"authored"` \| `"group"` \| `"race"`) |
-| `frontend:grid_resumed:v1` | First letter or hint of a visit in a solo grid that already held letters; opening it without playing does not count | `gridSize`, `mode` (`"solo"` \| `"custom"` \| `"authored"`) |
-| `frontend:grid_finished:v1` | A grid is solved during the visit; reopening a solved grid does not count, nor does one finished with help from the solution (ADR-0135). Together: for each player who wrote in it and is still there. In a race: the player's own grid, whoever has won | `gridSize`, `mode` (`"solo"` \| `"custom"` \| `"authored"` \| `"group"` \| `"race"`); event value = seconds played |
-| `frontend:solution_viewed:v1` | Letters of the solution are given on a past daily or a custom grid, once per visit for each part (ADR-0135, ADR-0128) | `gridSize`, `part` (`"letter"` \| `"word"` \| `"grid"`) |
+| `frontend:grid_started:v1` | First letter or hint in a solo grid that was empty; a resumed grid does not count again. Together: the player's first letter in that game or that race | `gridSize`, `mode` (`"solo"` \| `"custom"` \| `"authored"` \| `"paper"` \| `"group"` \| `"race"`) |
+| `frontend:grid_resumed:v1` | First letter or hint of a visit in a solo grid that already held letters; opening it without playing does not count | `gridSize`, `mode` (`"solo"` \| `"custom"` \| `"authored"` \| `"paper"`) |
+| `frontend:grid_finished:v1` | A grid is solved during the visit; reopening a solved grid does not count, nor does one finished with help from the solution (ADR-0135). Together: for each player who wrote in it and is still there. In a race: the player's own grid, whoever has won | `gridSize`, `mode` (`"solo"` \| `"custom"` \| `"authored"` \| `"paper"` \| `"group"` \| `"race"`); event value = seconds played |
+| `frontend:solution_viewed:v1` | Letters of the solution are given on a past daily, a custom grid or a paper grid, once per visit for each part (ADR-0135, ADR-0128, ADR-0136) | `gridSize`, `part` (`"letter"` \| `"word"` \| `"grid"`) |
 | `frontend:day_played:v1` | First `grid_started` of a day in this browser | `days` (`1` \| `2` \| `3` \| `4+`): days with a start out of the last fourteen, this one included |
 | `frontend:authored_created:v1` | A subscriber's grid from their own words is made | `gridSize` |
 | `frontend:authored_sent:v1` | Its author copied or shared the link | (no properties) |
@@ -84,7 +84,8 @@ player objects (ADR-0131 §3). Add none.
 
 `custom` is a grid a subscriber started at their own size (ADR-0128). `authored`
 is a grid made from a player's own words (ADR-0132), its author's own plays
-included. No event says which grid, which words or whose.
+included. `paper` is the grid of a printed sheet, without its number (ADR-0136). No
+event says which grid, which words or whose.
 
 `group` counts players, not games: three friends on one grid are three starts.
 A reconnection, a reload or a rematch does not count the same game twice for a

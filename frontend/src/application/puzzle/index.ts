@@ -16,6 +16,8 @@ export { VerifyRequestError } from './PuzzleSolver';
 export { CustomPuzzleError } from './CustomPuzzles';
 export type { CustomPuzzleErrorKind, CustomPuzzles, CustomPuzzleSettings, CustomPuzzleSummary } from './CustomPuzzles';
 export type { GridSolution, DailySolutions } from './DailySolutions';
+export { readPaperNumber, solverFrom } from './PaperGrids';
+export type { PaperGrid, PaperGrids } from './PaperGrids';
 export { fetchAllDailySummaries } from './fetchAllDailySummaries';
 export { AuthoredPuzzleError } from './AuthoredPuzzles';
 export { authoredMakings } from './authoredMaking';

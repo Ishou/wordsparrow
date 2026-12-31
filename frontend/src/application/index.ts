@@ -16,7 +16,8 @@ export type {
 export { VerifyRequestError } from './puzzle';
 export { CustomPuzzleError } from './puzzle';
 export type { CustomPuzzleErrorKind, CustomPuzzles, CustomPuzzleSettings, CustomPuzzleSummary } from './puzzle';
-export type { GridSolution, DailySolutions } from './puzzle';
+export type { GridSolution, DailySolutions, PaperGrid, PaperGrids } from './puzzle';
+export { readPaperNumber, solverFrom } from './puzzle';
 export { fetchAllDailySummaries } from './puzzle';
 export type {
   SampleWord,
