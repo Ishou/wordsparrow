@@ -70,7 +70,7 @@ jobs:
             [ "$state" = "/" ] || break
             sleep 15
           done
-          # This log is public: dates and outcomes only.
+          # This log is public: dates, outcomes and timings only. The line of a layout comes before the line of its day.
           kubectl -n wordsparrow logs "job/$JOB" -c worker \
-            | grep -oE 'daily_generat(ed|ion_exhausted) date=[0-9-]+|event=ensure_upcoming_dailies_summary [^"]*|event=edge_purge_[a-z]+' || true
+            | grep -oE 'daily_generat(ed|ion_exhausted) date=[0-9-]+|event=layout_library_(filled|exhausted) [a-z_=0-9 ]+|event=ensure_upcoming_dailies_summary [^"]*|event=edge_purge_[a-z]+' || true
           [ "$state" = "1/" ]
