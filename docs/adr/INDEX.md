@@ -601,6 +601,10 @@ ADR-0135  grid/api/src/main/kotlin/com/bliss/grid/api/routes/PuzzleRoute.kt  No 
 ADR-0135  frontend/src/ui/play/**                  Solution: where letters can be revealed, « Vérifier » compares in the browser, without account or wait; a letter or a word is written, locked and marked, never refused; any help makes the finished grid a bud, without average time or sharing; the whole grid takes a second press, read-only, writes nothing, and offers the next daily as a finished grid does
 ADR-0135  frontend/src/application/progress/**     `revealed` marks the letters taken from the solution, `helped` the grid that had any help, even after a restart; a merge keeps the marks of both sides
 ADR-0135  frontend/src/ui/home/**                  A started past daily says « Solution disponible » on its card; no card for the solution itself
+ADR-0136  frontend/public/grilles-papier/**        One published past grid per number, solution included; never renumbered or reused, 30 files at most, made by the command only
+ADR-0136  frontend/src/ui/routes/papier*           A paper grid is opened by number, never by a day; no account, and an unknown number offers today's grid
+ADR-0136  frontend/src/ui/home/**                  A paper grid has its own id and name: never a flower of the calendar nor a day to resume
+ADR-0136  frontend/scripts/paper/**                Copies one finished daily from the public API; refuses today, later days and a number already taken
 ```
 
 ## Adding entries
