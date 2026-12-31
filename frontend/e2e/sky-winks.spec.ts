@@ -18,7 +18,7 @@ async function open(page: Page, path: string, theme: string): Promise<void> {
       const animation = animate.apply(this, how);
       const { wink } = (this as SVGElement).dataset;
       if (wink) animation.pause();
-      if (wink && this.getBoundingClientRect().width > 0) answered.push(wink);
+      if (wink && this.getBoundingClientRect().width > 0) answered.push(wink === 'body' ? /^\w+/.exec((animation.effect as KeyframeEffect).getKeyframes().at(-1)!.transform as string)![0] : wink);
       return animation;
     };
   }, theme);
@@ -42,7 +42,7 @@ function answered(page: Page): Promise<string[]> {
   });
 }
 
-for (const [theme, moves] of [['matin', ['swells', 'swells']], ['apresMidi', ['turns', 'swells']], ['soir', ['bows']], ['nuit', ['rocks', 'dozes']]] as const) {
+for (const [theme, moves] of [['matin', ['scale']], ['apresMidi', ['rotate']], ['soir', ['translateY']], ['nuit', ['rotate', 'dozes']]] as const) {
   for (const path of ['/', '/reglages']) test(`${path}: a touch is answered once, ${theme}`, async ({ page }) => {
     await open(page, path, theme);
     expect(await touchBody(page, -0.42)).toEqual([]);
@@ -69,7 +69,7 @@ test('once the page has scrolled past the sun, nothing answers in its place', as
   await open(page, '/', 'apresMidi');
   await page.setViewportSize({ width: 390, height: 420 });
   await page.locator('main').evaluate((main) => main.scrollTo(0, 400));
-  await expect.poll(() => page.locator('[data-sky-body]:visible').evaluate((body) => getComputedStyle(body.parentElement!).opacity)).toBe('0');
+  await expect.poll(() => page.locator('[data-sky-body]:visible').evaluate((body) => body.getBoundingClientRect().bottom)).toBeLessThan(0);
   expect(await touchBody(page)).toEqual([]);
 });
 
@@ -100,7 +100,7 @@ test.describe('with a mouse', () => {
     await page.mouse.up();
     expect(await answered(page)).toEqual([]);
     await page.mouse.click(...middle);
-    expect(await answered(page)).toEqual(['turns', 'swells']);
+    expect(await answered(page)).toEqual(['rotate']);
   });
 });
 

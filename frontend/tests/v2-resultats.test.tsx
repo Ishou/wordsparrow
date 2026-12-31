@@ -79,7 +79,7 @@ describe('v2 ResultatsScreen', () => {
     const { container } = await renderResultats({
       lockedPositions: [{ row: 0, column: 1, lockedBy: guestPlayerId }, { row: 0, column: 2, lockedBy: 'gone' as PlayerId }],
     });
-    const cells = [...container.querySelectorAll('g:has(> text)')];
+    const cells = [...container.querySelectorAll('[data-floor] [data-cell]')];
     expect(cells.map((c) => [c.textContent, c.getAttribute('data-seat')])).toEqual([['O', '1'], ['R', null]]);
   });
 

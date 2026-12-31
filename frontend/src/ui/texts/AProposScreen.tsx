@@ -37,6 +37,10 @@ export function AProposScreen() {
         <p>{t('v2.apropos.letters.p1')}</p>
         <p>
           {t('v2.apropos.letters.p2.pre')}
+          <a href="https://fonts.google.com/specimen/Rowdies" target="_blank" rel="noopener noreferrer">
+            Rowdies
+          </a>
+          {', '}
           <a
            
             href="https://fonts.google.com/specimen/Fredoka"

@@ -4,6 +4,7 @@ import { AUTHORED, gridFill, type AuthoredEntry, type GridFill } from '@/domain'
 import { t } from '@/ui/i18n';
 import { button, pastWords, primary } from '@/ui/page/pageStyles';
 import { plainCard } from '@/ui/player/SettingsRow';
+import { SmallGrid } from '@/ui/v2/SmallGrid';
 
 const card = cx(plainCard, pastWords, css({ padding: '16px' }));
 const line = css({ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '14px', lg: { flexDirection: 'column', alignItems: 'stretch', gap: '12px' } });
@@ -11,29 +12,25 @@ const drawing = css({ flex: 'none', width: '100px', height: '90px', marginLeft: 
 const name = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '20px', fontWeight: 'semibold', lineHeight: '24px' });
 const detail = css({ margin: '2px 0 0', fontSize: '15px', fontWeight: 'bold', lineHeight: '20px', color: 'ws.textMuted', lg: { minHeight: '40px' } });
 const unseen = css({ srOnly: true });
-const clueFill = css({ fill: 'ws.thumbClue' });
-const taken = css({ fill: 'ws.thumbLetter' });
-const free = css({ fill: 'ws.thumbEmpty' });
 
-// One cell per letter there is room for, and a clue cell every sixth: the drawing is full when the grid is.
-const SHAPES: Record<GridFill, { readonly columns: number; readonly rows: number }> = {
-  small: { columns: 8, rows: 6 },
-  medium: { columns: 9, rows: 8 },
-  large: { columns: 10, rows: 9 },
+// The drawing is full when the grid is: '.' is a place for letters.
+const SHAPES: Record<GridFill, readonly string[]> = {
+  small: ['#...', '....', '..#.'],
+  medium: ['#....', '.....', '...#.', '.....'],
+  large: ['#...#.', '......', '..#...', '......', '......'],
 };
-const CLUE_EVERY = 6;
-const PITCH = 10;
+const ACROSS = 80;
 
-function Drawing({ size, letters }: { readonly size: GridFill; readonly letters: number }) {
-  const { columns, rows } = SHAPES[size];
+/** `share`: how much of the room is taken, from 0 to 1. */
+function Drawing({ size, share }: { readonly size: GridFill; readonly share: number }) {
+  const shape = SHAPES[size];
+  const columns = shape[0]!.length;
+  const places = [...shape.join('')].filter((kind) => kind === '.').length;
+  let left = share > 0 ? Math.max(1, Math.round(share * places)) : 0;
+  const rows = shape.map((row) => row.replaceAll('.', () => (left-- > 0 ? 'o' : '-')));
   return (
     <svg className={drawing} viewBox="0 0 100 90" aria-hidden="true">
-      <g transform={`translate(${(100 - columns * PITCH) / 2} ${(90 - rows * PITCH) / 2})`}>
-        {Array.from({ length: columns * rows }, (_, i) => {
-          const nth = i - Math.floor(i / CLUE_EVERY) - 1;
-          return <rect key={i} x={(i % columns) * PITCH + 0.6} y={Math.floor(i / columns) * PITCH + 0.6} width="8.8" height="8.8" rx="2" className={i % CLUE_EVERY === 0 ? clueFill : nth < letters ? taken : free} />;
-        })}
-      </g>
+      <g transform={`translate(${(100 - ACROSS) / 2} ${(90 - (ACROSS / columns) * rows.length) / 2})`}><SmallGrid rows={rows} width={ACROSS} /></g>
     </svg>
   );
 }
@@ -55,7 +52,7 @@ export function FillCard({ ready, writing, again = false, onCreate, onMissing, c
   return (
     <div className={card}>
       <div className={line}>
-        <Drawing size={size} letters={letters} />
+        <Drawing size={size} share={Math.min(1, letters / room)} />
         <div>
           <p className={name}>{t(full ? 'authored.fill.full' : `authored.fill.${size}`)}</p>
           <p id="authored-missing" className={detail}>{ready.length === 0 ? t('authored.fill.start') : missing > 0 ? t('authored.fill.missing', { count: missing }) : tight ? t('authored.fill.tight') : t('authored.fill.ready', { count: ready.length })}</p>

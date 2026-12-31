@@ -7,6 +7,7 @@ import { forgetAnimations, recordAnimations } from './fixtures/animations';
 const MIDDLE = [265, 165] as const;
 
 afterEach(() => {
+  delete document.documentElement.dataset.ambiance;
   forgetAnimations();
   vi.restoreAllMocks();
   Reflect.deleteProperty(document, 'elementsFromPoint');
@@ -14,9 +15,10 @@ afterEach(() => {
 
 /** jsdom lays nothing out: the body is a square of 130 px, and `over` lies on the whole of it. */
 function show(over: ReactNode = <p data-over>Mardi</p>, reduced = false) {
+  document.documentElement.dataset.ambiance = 'nuit';
   const played = recordAnimations({ reduced });
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 200, top: 100, width: 130 } as DOMRect);
-  const { container, unmount } = render(<><SkyBody now={new Date('2026-12-29T23:00:00')} className="" />{over}</>);
+  const { container, unmount } = render(<><SkyBody className="" />{over}</>);
   const target = container.querySelector('[data-over]')!;
   Object.assign(document, { elementsFromPoint: () => [target, container] });
   const send = (type: string, [clientX, clientY]: readonly [number, number]) => {

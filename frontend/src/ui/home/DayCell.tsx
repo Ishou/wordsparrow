@@ -5,8 +5,8 @@ import { t } from '@/ui/i18n';
 import type { WeekDay } from './homeModel';
 import { focusable } from './homeStyles';
 
-const cell = css({ position: 'relative', '--veil': 'token(colors.ws.action)', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '44px', height: '44px', padding: 0, border: 0, borderRadius: '50%', bg: 'transparent', '&:is(a, button)': { cursor: 'pointer' }, color: 'ws.text', fontFamily: 'wsUi', fontSize: '14px', fontWeight: 'black', textDecoration: 'none' });
-const roomyCell = css({ lg: { width: '60px', height: '60px', fontSize: '16px' } });
+const cell = css({ position: 'relative', '--veil': 'token(colors.ws.action)', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '44px', minHeight: '44px', padding: '8px 0', border: 0, borderRadius: '50%', bg: 'transparent', '&:is(a, button)': { cursor: 'pointer' }, color: 'ws.text', fontFamily: 'wsUi', fontSize: '14px', fontWeight: 'black', textDecoration: 'none' });
+const roomyCell = css({ lg: { width: '60px', minHeight: '60px', fontSize: '16px' } });
 const disc = css({ position: 'absolute', inset: '3px', borderRadius: '50%', bg: 'var(--day-disc, token(colors.ws.surface))', lg: { bg: 'color-mix(in srgb, token(colors.ws.line) 50%, token(colors.ws.surface))' } });
 const todayRing = css({ boxShadow: 'inset 0 0 0 2.5px token(colors.ws.action)' });
 const ring = css({ position: 'absolute', inset: '2px', borderRadius: '50%' });
@@ -16,15 +16,21 @@ const bud = css({ position: 'absolute', inset: 0, width: '100%', height: '100%',
 // Today's flower opens on a home that has just learnt of it; its number is written on the sky until then.
 const opens = css({ '[data-blooms] &': { animation: 'wsFlowerIn token(durations.eclosion) token(easings.rebond) 160ms backwards' }, _motionReduce: { animation: 'none!' } });
 const inkTurns = css({ '[data-blooms] &': { animation: 'wsInk token(durations.passage) linear 60ms backwards' }, _motionReduce: { animation: 'none!' } });
-const num = css({ position: 'relative' });
-const onFlower = css({ position: 'relative', color: 'ws.onAction' });
+// Unseen inside its shape, the ground of a number still carries it when large text takes it past the edge.
+const num = css({ position: 'relative', bg: 'var(--plate)' });
+const roundedOff = css({ padding: '5px 3px', borderRadius: '6px' });
+const onDisc = cx(roundedOff, css({ '--plate': 'var(--day-disc, token(colors.ws.surface))', lg: { '--plate': 'color-mix(in srgb, token(colors.ws.line) 50%, token(colors.ws.surface))' } }));
+const onRing = cx(roundedOff, css({ '--plate': 'token(colors.ws.surface)' }));
+const onBud = css({ '--plate': 'token(colors.ws.actionSoft)' });
+const onFlower = cx(roundedOff, css({ '--plate': 'token(colors.ws.action)', color: 'ws.onAction' }));
+const PLATES = { solved: onFlower, helped: onBud, started: onRing, none: onDisc } as const;
 const lockedDisc = css({ position: 'absolute', inset: '3px', borderRadius: '50%', bg: 'color-mix(in srgb, token(colors.ws.marker) 45%, token(colors.ws.cell))', _dark: { bg: 'ws.surface' } });
 const lockedNum = css({ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1px', lineHeight: '1', color: 'ws.onMarker', _dark: { color: 'ws.marker' } });
 
 /** A flower of five petals, whose size and colour are its place's. */
 export function Petals({ className }: { readonly className?: string }) {
   return (
-    <svg className={className} viewBox="-21 -21 42 42" aria-hidden="true">
+    <svg className={className} viewBox="-21 -21 42 42" preserveAspectRatio="none" aria-hidden="true">
       {[0, 72, 144, 216, 288].map((a) => <circle key={a} cy="-9.4" r="9.6" transform={`rotate(${a})`} />)}
       <circle r="11" />
     </svg>
@@ -34,7 +40,7 @@ export function Petals({ className }: { readonly className?: string }) {
 /** A closed bud, drawn otherwise than the flower so that colour is not all that tells them apart. */
 function Bud() {
   return (
-    <svg className={bud} viewBox="-21 -21 42 42" aria-hidden="true">
+    <svg className={bud} viewBox="-21 -21 42 42" preserveAspectRatio="none" aria-hidden="true">
       <path d="M0 -20C8 -13.5 13.5 -6.5 13.5 2C13.5 11 8 16 0 16C-8 16 -13.5 11 -13.5 2C-13.5 -6.5 -8 -13.5 0 -20Z" />
       <path data-sepals="" d="M-15 5C-15 14 -9 20 0 20C9 20 15 14 15 5L7.5 13L0 9L-7.5 13Z" />
     </svg>
@@ -79,7 +85,7 @@ export function DayCell({ day, roomy, onLocked }: {
       </button>
     );
   }
-  const face = <><Shape day={day} /><span className={day.status === 'solved' ? cx(onFlower, day.today && inkTurns) : num}>{day.num}</span></>;
+  const face = <><Shape day={day} /><span className={cx(num, PLATES[day.status], day.status === 'solved' && day.today && inkTurns)}>{day.num}</span></>;
   if (!day.available) return <span className={size}>{face}</span>;
   return (
     <Link to="/play" search={day.today ? {} : { date: day.iso }} preload="intent" className={cx(size, focusable)} aria-label={`${named}${stateOf(day)}`}>

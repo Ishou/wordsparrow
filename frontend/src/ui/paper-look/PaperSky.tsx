@@ -7,24 +7,21 @@ const STARS = 'M-32.6-68.6L-28.3-67.5Q-27.4-67.3-27.6-66.4L-28.7-62.1Q-28.9-61.2
 const byNight = { opacity: 'var(--paper-night)' };
 
 /** The square that tells the hour, around its own centre, 26 from middle to side: the sun of the day, or the crescent and its stars. */
-export function PaperSkyShapes() {
+export function PaperSkyShapes({ dozing = false }: { /** Awake for a moment, the moon is whole and closes its eyes: a crescent has no room for a face. */ readonly dozing?: boolean }) {
   return (
     <>
       <path d={HALO} style={{ fill: 'var(--colors-ws-scene-halo)' }} />
-      <g data-wink="swells">
+      <g data-wink="body">
         <g style={{ opacity: 'calc(1 - var(--paper-night))' }}><PaperSheet d={SUN} fill="var(--colors-ws-scene-sun)" edge="var(--colors-ws-scene-sun-edge)" height={0.3} /></g>
         <g style={byNight}><PaperSheet d={MOON} fill="var(--colors-ws-scene-sun)" edge="var(--colors-ws-scene-sun-edge)" height={0.3} /></g>
+        {dozing ? (
+          <g data-wink="dozes" opacity="0">
+            <path d={SUN} style={{ fill: 'var(--colors-ws-scene-sun)' }} />
+            <path d="M-17-2q5 5.5 10 0M7-2q5 5.5 10 0M-4 9q4 3.5 8 0" fill="none" stroke="#14402F" strokeWidth="2.4" strokeLinecap="round" />
+          </g>
+        ) : null}
       </g>
       <path d={STARS} style={{ fill: 'var(--colors-ws-scene-sun)', ...byNight }} />
     </>
-  );
-}
-
-/** The same in a square of its own; the scene gives it the height and the size of the hour. */
-export function PaperSkyBody({ className }: { readonly className?: string }) {
-  return (
-    <svg data-sky-body="" className={className} viewBox="-65 -65 130 130" overflow="visible" aria-hidden="true">
-      <PaperSkyShapes />
-    </svg>
   );
 }

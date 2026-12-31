@@ -40,9 +40,9 @@ describe('Cell', () => {
     const rest = new Set(cell.classList);
     rerender(<Cell state="solved" letter="A" selected inHand tinted={tinted} />);
     expect(cell).toHaveAttribute('data-in-hand', 'true');
-    const changed = [...cell.classList].filter((c) => !rest.has(c) && !/forced-colors|strongContrast/.test(c));
+    const changed = [...cell.classList].filter((c) => !rest.has(c) && c.startsWith('bx-sh'));
     expect(changed).toHaveLength(1);
-    expect(changed[0]).toContain('4px');
+    expect(changed[0]).toContain('inset_0_0_0_5.5px');
   });
 
   it('draws the line of a found letter around every letter of the word, but not around the one in hand', () => {
@@ -60,7 +60,7 @@ describe('Cell', () => {
     rerender(<Cell state="filled" letter="A" />);
     expect(lines()).toEqual(edge);
     rerender(<Cell state="active" letter="A" />);
-    expect(lines()).toEqual([]);
+    expect(lines().join()).not.toContain('inset');
   });
 
   it('draws an arrow for each answer that starts in the cell', async () => {

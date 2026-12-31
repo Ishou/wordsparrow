@@ -82,9 +82,9 @@ export const ROLES = {
   pillGood: tileGreen, onPillGood: onTileGreen, pillMuted: tileSand, onPillMuted: onTileSand,
 
   // Small pictures: a grid on a choice, the letters of an option, a grid in a list.
-  drawnClue: { day: '#17503C', nuit: '#7FC2A3' }, drawnWord: { day: '#F7A3B6' }, drawnEdge: { day: '#5F7A62', nuit: '#9CC4B2' }, drawnMat: { day: '#5DA884' }, drawnMatChosen: { day: '#D98BA0' },
+  drawnClue: { day: '#17503C', nuit: '#7FC2A3' }, drawnEdge: { day: '#5F7A62', nuit: '#9CC4B2' },
   sample: { day: PAPER }, sampleEdge: { day: '#D9CFB4' }, sampleFound: { day: '#CDEBD0' }, sampleFoundEdge: { day: '#2A7A54' }, onSample: { day: INK },
-  thumbClue: { day: '#17543F', nuit: '#7FC2A3' }, thumbLetter: { day: '#D93F6C', nuit: '#FF9DB4' }, thumbEmpty: { day: '#EFE6CC', nuit: '#0F3B33' }, thumbShared: { day: '#9C82D0' },
+  thumbLetter: { day: '#D93F6C', nuit: '#FF9DB4' }, thumbEmpty: { day: '#EFE6CC', nuit: '#0F3B33' }, thumbShared: { day: '#9C82D0' },
 
   // The sun by its height, the moon and the stars: each keeps its hour.
   sunLow: { day: '#E8465A' }, sunLowHalo: { day: '#FF9A9C' }, sunHigh: { day: '#F6C75A' }, sunRays: { day: '#E0A62C' }, sunSetting: { day: '#F4693C' },
@@ -135,16 +135,16 @@ export const ROLES = {
   authorClue: { day: '#7556A8', strong: { day: '#5F4197' } },
   authorClueDone: { day: '#DDD0F2', strong: { day: '#EAE1F8' } },
   authorInk: { day: '#3D2E63' },
-  seat0: { day: '#A5CB7C' },
-  seat1: { day: '#FBE27F' },
-  seat2: { day: '#8FCBEF' },
-  seat3: { day: '#E0B3F2' },
-  seat4: { day: '#FBB887' },
-  seat5: { day: '#BDF6DC' },
-  seat6: { day: '#B0B6C6' },
-  seat7: { day: '#CDBB93' },
+  seat0: { day: '#86C552' },
+  seat1: { day: '#FFE066' },
+  seat2: { day: '#6FBDEB' },
+  seat3: { day: '#E3A0F5' },
+  seat4: { day: '#FF9F6E' },
+  seat5: { day: '#A2F0D2' },
+  seat6: { day: '#C3C6E6' },
+  seat7: { day: '#D9B98A' },
   onSeat: { day: '#214B40', strong: { day: '#0F2A22' } },
-  seatRing: { day: '#A83A60', strong: { day: '#7A2444' } },
+  seatRing: { day: '#A13659', strong: { day: '#7A2444' } },
 
   skyTop: sky, skyMid: sky, skyBottom: sky,
   pageTop, pageBottom,
@@ -182,6 +182,12 @@ export const ROLES = {
   clueLine: { day: '#5FA686', strong: { day: '#FFFFFF' } },
   clueCurrent: { day: '#FFD0DA' },
   onClueCurrent: { day: '#5E0F2E' },
+
+  // The card a finished grid opens into: the sky of its back leaf, the board of its floor and the edge of that floor.
+  popSky: { day: '#F7A6B8', soir: '#F58F78', nuit: '#2C5A66' },
+  popBoard: { day: '#2F8A68', nuit: '#174B3F' },
+  popSlot: { day: '#0F4A37', nuit: '#2A6657' },
+  popLip: { day: '#D9C9A0', nuit: '#0A2A24' },
 
   // The garden: drawings only, but words may cross the sky and its hills.
   sceneHalo: { day: '#CCE7C2', matin: '#FCE2E2', soir: '#F7B0B8', nuit: '#12403A' },

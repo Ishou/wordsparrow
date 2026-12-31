@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Puzzle } from '@/domain';
 import type { Player, PlayerId, Pseudonym, RaceStanding, SessionId } from '@/domain/game';
 import { AnnouncerProvider } from '@/ui/components/a11y/Announcer';
-import { GridPicture } from '@/ui/page/GridPicture';
 import { GiveUpSheet } from '@/ui/v2/multiplayer/RaceQuestions';
 import { RaceResults, type RaceResultsProps } from '@/ui/v2/multiplayer/RaceResults';
 import { expectAxeClean } from '@/test/a11y';
@@ -32,13 +31,12 @@ const puzzle: Puzzle = {
     letter(1, 1), letter(1, 2),
   ],
 };
-const lower = [{ row: 1, column: 1, lockedBy: me }, { row: 1, column: 2, lockedBy: me }];
 
 async function open(standings: readonly RaceStanding[], overrides: Partial<RaceResultsProps> = {}) {
   const props: RaceResultsProps = {
     state: standings.length === 0 || standings.some((s) => s.rank !== null) ? 'COMPLETED' : 'IN_PROGRESS',
     race: { standings, nextStartAt: null }, startedAt, players: NAMES.slice(0, 3).map(playerNamed), currentPlayerId: me, host: playerNamed('Mésange', 0), isHost: false, canStart: true,
-    puzzle, entries: [{ row: 0, column: 1, letter: 'O' }], lockedPositions: lower,
+    puzzle, entries: [{ row: 0, column: 1, letter: 'O' }],
     onFinish: vi.fn(), onGiveUp: vi.fn(), onRematch: vi.fn(), onReturnToSalon: vi.fn(), onHome: vi.fn(), ...overrides,
   };
   let set: (changes: Partial<RaceResultsProps>) => void = () => {};
@@ -141,23 +139,14 @@ describe('RaceResults', () => {
     expect(screen.getAllByRole('button').filter((b) => b.className.includes(' c_ws.onTicket')).map((b) => b.textContent)).toEqual([label]);
   });
 
-  it('has a flower only where every word is found, and everywhere once finished', async () => {
-    const flowers = (root: HTMLElement) => [...root.querySelectorAll('[data-flower]')].map((f) => f.getAttribute('data-row'));
+  it('shows the words of a grid only once finished: an empty board, in bud, until then', async () => {
+    const drawn = (root: HTMLElement) => [root.querySelector('[data-picture]')!.querySelectorAll('[data-cell-state="empty"]').length, root.querySelectorAll('[data-flower]').length];
     const { container, unmount } = await open([won, racer(1, 49)]);
-    expect(flowers(container)).toEqual(['1']);
+    expect(drawn(container)).toEqual([4, 0]);
+    expect(container.querySelector('[data-floor]')).not.toHaveTextContent('O');
     unmount();
-    expect(flowers((await open([won, finisher(1, 2, 401)])).container)).toEqual(['0', '1']);
-  });
-
-  it.each([
-    ['right', ['1,2', '1,3']],
-    ['down', ['2,1', '3,1']],
-    ['right-down', ['1,2', '2,2', '3,2']],
-    ['down-right', ['2,1', '2,2', '2,3']],
-  ] as const)('follows the arrow of a definition to its word: %s', (arrow, word) => {
-    const cells = Array.from({ length: 16 }, (_, i) => (i === 5 ? { kind: 'definition', position: { row: 1, col: 1 }, clues: [{ text: 'Mot', arrow }] } as const : letter(Math.floor(i / 4), i % 4)));
-    const flowered = (found: readonly string[]) => render(<GridPicture puzzle={{ ...puzzle, width: 4, height: 4, cells }} letters={[]} found={new Set(found)} />).container.querySelector('[data-flower]') !== null;
-    expect([word, ...word.map((missing) => word.filter((cell) => cell !== missing))].map(flowered)).toEqual([true, ...word.map(() => false)]);
+    const finished = await open([won, finisher(1, 2, 401)]);
+    expect(drawn(finished.container)).toEqual([3, 1]);
   });
 
   it('shows no grid to who came after the win, only when they leave, in a narrow column', async () => {
@@ -199,7 +188,7 @@ describe('RaceResults', () => {
     expect(heading()).toHaveTextContent('Tu as abandonné');
     expect(rows()).toEqual(['CCam10\u00a0%', 'PPinsonhors ligne5\u00a0%', 'RRouge-gorgea abandonné', 'LToitu as abandonné']);
     expect(document.querySelectorAll('[class*="dashed"]')).toHaveLength(1);
-    expect(document.querySelectorAll('[data-flower]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-flower]')).toHaveLength(0);
     unmount();
     await open([quit(1, 80), won], { players: [] });
     expect(heading()).toHaveTextContent('Mésange a gagné');

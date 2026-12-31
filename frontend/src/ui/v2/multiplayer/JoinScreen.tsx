@@ -20,7 +20,8 @@ const card = cx(plainCard, css({ padding: '20px 18px 18px' }));
 const hint = css({ margin: 0, fontSize: '16px', lineHeight: '24px' });
 const alert = css({ display: 'flex', gap: '9px', margin: '0 0 14px', '& > svg': { flex: 'none', marginTop: '2px' } });
 const paste = css({ marginTop: '12px' });
-const footnote = css({ margin: '16px 3px 0', fontSize: '15px', fontWeight: 'bold', lineHeight: '21px' });
+// On paper of its own: on a short screen it lies over the drawings of the page.
+const footnote = css({ width: 'fit-content', margin: '16px 0 0', padding: '8px', borderRadius: 'wsControlSmall', bg: 'ws.surface', color: 'ws.text', boxShadow: 'wsOnCard', fontSize: '15px', fontWeight: 'bold', lineHeight: '21px' });
 const srOnly = css({ srOnly: true });
 
 const HINT_ID = 'join-hint';

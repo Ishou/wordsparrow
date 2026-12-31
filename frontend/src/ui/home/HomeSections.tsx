@@ -8,15 +8,19 @@ import { useGames, type Games, type GamesDeps } from '@/ui/grids/useGames';
 import { t } from '@/ui/i18n';
 import { LINES, ResumeSection } from '@/ui/resume/ResumeSection';
 import { useResume } from '@/ui/resume/useResume';
+import { GroundEdge } from './GroundEdge';
 import { WeekStrip } from './WeekStrip';
 import type { StartedGrid } from './homeModel';
 import { useClaim, useListedGames, type ListedGames } from './useListedGames';
-import { focusable, fourColumns, raised, sectionHead, sectionLink, sectionTitle, sectionWords, veil } from './homeStyles';
+import { cardOnComputer, focusable, fourColumns, raised, sectionHead, sectionLink, sectionTitle, sectionWords, veil } from './homeStyles';
 import type { HomeModel } from './useHomeModel';
 
 const visitorMain = css({ display: 'flex', flexDirection: 'column', gap: '20px', minWidth: 0, '& > *': { lg: { gridColumn: 'span 2' } } });
 /** On a computer, two halves: the notebook, then the week with what follows it. */
-export const homeRows = css({ lg: { '&:has(> [data-week])': {
+export const homeRows = css({
+  // The first section lies on the ground of the garden itself; on a computer, where they stand side by side, one band is enough.
+  '& > [data-week]:first-child [data-band]': { display: 'none' }, '& > [data-week] ~ [data-modes]': { '--band': 'token(colors.ws.groundDeep)', lg: { '--band': 'token(colors.ws.groundMid)' } },
+  lg: { '& > [data-week] [data-band], & > [data-week]:first-child ~ [data-modes] [data-band]': { display: 'none' }, '& > [data-resume=tall] ~ [data-modes]': { '--edge-top': '58px' }, '&:has(> [data-week])': {
   display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gridTemplateRows: '1fr', columnGap: '22px', '--beside-rows': '1', '&:has(> [data-account])': { '--beside-rows': '2' },
   '& > *': { gridColumn: '1 / -1' },
   '& > [data-resume]': { gridColumn: '1', gridRow: '1 / span var(--beside-rows)' },
@@ -29,7 +33,7 @@ export const homeRows = css({ lg: { '&:has(> [data-week])': {
 const resumeRow = css({ minWidth: 0, display: 'grid' });
 // Nothing was expected there: under all the rest but the small links of the foot.
 const below = css({ minWidth: 0, order: 1 });
-const week = css({ minWidth: 0, display: 'flex', flexDirection: 'column' });
+const week = css({ position: 'relative', minWidth: 0, display: 'flex', flexDirection: 'column' });
 const weekCard = css({ marginInline: '-1px', lg: { flex: 1, display: 'grid', alignItems: 'center', marginInline: 0, bg: 'ws.surface', borderRadius: 'wsCard', padding: '18px 20px 20px', boxShadow: 'wsCard' } });
 const accountRow = css({ display: 'flex' });
 const accountCard = css({ display: 'flex', alignItems: 'center', gap: '14px', width: '100%', padding: '18px 20px', border: 0, borderRadius: 'wsCard', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', textAlign: 'left', cursor: 'pointer', boxShadow: 'wsCard' });
@@ -95,11 +99,12 @@ function Sections({ model, games, listed: listedGames, expectedGames: known, onS
     <>
       {shape === 'none' ? null : <div className={resumeRow} data-resume={shape}>{list}</div>}
       <section className={week} aria-busy={listsLoading || undefined} data-week="">
+        <GroundEdge />
         <div className={sectionHead}>
           <h2 className={sectionTitle}>{t('home.week.title')}</h2>
           <Link to="/grilles" className={sectionLink}>{t('home.week.calendar')}<Caret /></Link>
         </div>
-        <div className={weekCard}><WeekStrip days={model.week} /></div>
+        <div className={cx(weekCard, cardOnComputer)}><WeekStrip days={model.week} /></div>
       </section>
       {onSignIn ? <div className={accountRow} data-account=""><AccountCard onSignIn={onSignIn} /></div> : null}
       {shape === 'none' && lines > 0 && !resume.waiting ? <div className={below}>{list}</div> : null}
@@ -125,7 +130,7 @@ export function VisitorSections({ onSignIn }: { readonly onSignIn: () => void })
   return (
     <div className={cx(visitorMain, fourColumns)}>
       <AccountCard onSignIn={onSignIn} />
-      <div className={howTo}><Link to="/aide" className={cx(sectionWords, veil, raised, howToLink)}>{t('home.howTo')}<Caret /></Link></div>
+      <div className={howTo}><Link to="/aide" className={cx(sectionWords, veil, raised, howToLink, cardOnComputer)}>{t('home.howTo')}<Caret /></Link></div>
     </div>
   );
 }

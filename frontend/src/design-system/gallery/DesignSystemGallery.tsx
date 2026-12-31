@@ -98,12 +98,12 @@ export function DesignSystemGallery() {
           <h1 className={h1}>Composants</h1>
           <p className={lead}>
             La source unique de vérité. Extraits des écrans Jeu, Victoire et Accueil — chaque écran futur réutilise ces
-            composants. Tokens et typographie verrouillés : Fredoka (display), Nunito (UI), Fredoka étroite
+            composants. Tokens et typographie verrouillés : Rowdies (display), Nunito (UI), Fredoka étroite
             (définitions).
           </p>
         </div>
 
-        <Card name="Cell" desc="Lettres en Fredoka · rayon 8px, fin bord bas. Une flèche entre dans la première case de la réponse.">
+        <Card name="Cell" desc="Lettres en Rowdies · rayon 8px, fin bord bas. Une flèche entre dans la première case de la réponse.">
           <div className={jade}>
             <Var label="Empty" w={58}><Cell state="empty" /></Var>
             <Var label="Filled" w={58}><Cell state="filled" letter="A" /></Var>
@@ -165,7 +165,7 @@ export function DesignSystemGallery() {
           </div>
         </Card>
 
-        <Card name="StatCard · StreakPill" desc="Chiffres en Fredoka · pilule translucide.">
+        <Card name="StatCard · StreakPill" desc="Chiffres en Rowdies · pilule translucide.">
           <div className={css({ display: 'flex', flexWrap: 'wrap', gap: '22px', alignItems: 'flex-start', bg: 'ws.jade', borderRadius: '13px', padding: '18px' })}>
             <Var label="StatCard"><StatCard temps="02:14" tempsLabel="Temps" serie="🔥 8" serieLabel="Série" /></Var>
             <Var label="StreakPill · simple / + chrono">

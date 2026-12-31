@@ -3,11 +3,12 @@ import { expect, test, type Page } from '@playwright/test';
 import { PERSONAS } from '../personas/personas';
 import { become } from '../personas/seed';
 import { answerWith, signedIn } from './lib/api';
+import { hardToRead, twiceTheText } from './lib/inkContrast';
 import { PHONE, settled } from './lib/play';
 
-/** What may be written on the sky itself; anything else needs a ground of its own. */
+/** What may be written on the sky of a page; anything else needs a ground of its own. */
 const INKS = ['--colors-ws-sky-text', '--colors-ws-text', '--colors-ws-text-muted'];
-const BRANCH = 'svg[viewBox="0 0 300 330"]';
+const BRANCH = 'svg[data-branch]';
 
 /** Notes every place the branch takes, from the first image on, while every answer is late. */
 async function watched(page: Page): Promise<() => Promise<ReadonlyArray<string>>> {
@@ -19,8 +20,8 @@ async function watched(page: Page): Promise<() => Promise<ReadonlyArray<string>>
       if (!document.querySelector('main#main-content')) return;
       const all = [...document.querySelectorAll(branch)].filter((svg) => svg.checkVisibility());
       const now = all.map((svg) => {
-        const { left, bottom, width } = svg.getBoundingClientRect();
-        return `${Math.round(width)} wide, ${Math.round(left)} from the left, ${Math.round(innerHeight - bottom)} from the bottom`;
+        const { right, top, width } = svg.getBoundingClientRect();
+        return `${Math.round(width)} wide, ${Math.round(innerWidth - right)} from the right, ${Math.round(top)} from the top`;
       }).join(' and ') || 'none';
       if (!seen.includes(now)) seen.push(now);
     };
@@ -34,10 +35,11 @@ async function watched(page: Page): Promise<() => Promise<ReadonlyArray<string>>
   return () => page.evaluate(() => (window as unknown as { seen: string[] }).seen);
 }
 
-for (const [device, use, place] of [
-  ['a phone', PHONE, '215 wide, 0 from the left, 0 from the bottom'],
-  ['a small computer', { viewport: { width: 1280, height: 800 } }, '215 wide, 0 from the left, 0 from the bottom'],
-  ['a large computer', { viewport: { width: 1600, height: 900 } }, '260 wide, 0 from the left, 0 from the bottom'],
+const place = '285 wide, 0 from the right, -104 from the top';
+for (const [device, use] of [
+  ['a phone', PHONE],
+  ['a small computer', { viewport: { width: 1280, height: 800 } }],
+  ['a large computer', { viewport: { width: 1600, height: 900 } }],
 ] as const) {
   test.describe(`on ${device}`, () => {
     test.use(use);
@@ -65,35 +67,21 @@ for (const [device, use, place] of [
   });
 }
 
-test.describe('words over the branch', () => {
+test.describe('words of a page', () => {
   test.use({ viewport: { width: 390, height: 844 } });
   for (const ambience of ['matin', 'apresMidi', 'soir', 'nuit']) {
-    for (const where of ['top', 'end'] as const) {
-      test(`read well, ${ambience}, at the ${where} of a long page`, async ({ page }) => {
+    for (const twice of [false, true]) {
+      test(`read well wherever they lie, ${ambience}${twice ? ', twice as large' : ''}`, async ({ page }) => {
         await become(page, PERSONAS.visitor, ambience);
-        await page.goto('/confidentialite');
-        await settled(page);
-        if (where === 'end') await page.getByRole('main').evaluate((main) => main.scrollTo(0, main.scrollHeight));
-        const inks = await page.getByRole('main').evaluate((main, all) => all.map((name) => {
-          main.style.color = `var(${name})`;
-          const { color } = getComputedStyle(main);
-          return color.match(/[\d.]+/g)!.map(Number);
-        }), INKS);
-        // Only the sky is left: every point of it may have a word on it.
-        await page.getByRole('main').evaluate((main) => { main.style.visibility = 'hidden'; for (const el of main.querySelectorAll<HTMLElement>('*')) el.style.visibility = 'hidden'; });
-        const { width, height } = page.viewportSize()!;
-        const image = (await page.screenshot({ clip: { x: 0, y: height - 330, width: Math.min(width, 260), height: 330 } })).toString('base64');
-        const worst = await page.evaluate(async ({ image, inks }) => {
-          const drawn = await createImageBitmap(await (await fetch(`data:image/png;base64,${image}`)).blob());
-          const canvas = new OffscreenCanvas(drawn.width, drawn.height).getContext('2d')!;
-          canvas.drawImage(drawn, 0, 0);
-          const { data } = canvas.getImageData(0, 0, drawn.width, drawn.height);
-          const light = (rgb: ArrayLike<number>) => [0.2126, 0.7152, 0.0722].reduce((sum, part, i) => { const v = rgb[i]! / 255; return sum + part * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); }, 0);
-          const grounds: number[] = [];
-          for (let i = 0; i < data.length; i += 4) grounds.push(light(data.subarray(i, i + 3)));
-          return inks.map((ink) => grounds.reduce((least, ground) => Math.min(least, (Math.max(light(ink), ground) + 0.05) / (Math.min(light(ink), ground) + 0.05)), 21));
-        }, { image, inks });
-        for (const ratio of worst) expect(ratio).toBeGreaterThanOrEqual(4.5);
+        for (const path of ['/confidentialite', '/connexion', '/reglages', '/nulle-part']) {
+          await page.goto(path);
+          await settled(page);
+          if (twice) await twiceTheText(page);
+          expect(await hardToRead(page), `${path}, top`).toEqual([]);
+          await page.getByRole('main').evaluate((main) => main.scrollTo(0, main.scrollHeight));
+          await settled(page);
+          expect(await hardToRead(page), `${path}, end`).toEqual([]);
+        }
       });
     }
   }

@@ -7,7 +7,7 @@ import type { LobbyId } from '@/domain/game';
 import { gameDetail, gameName } from '@/ui/grids/gamesModel';
 import { RetryButton } from '@/ui/grids/RetryButton';
 import type { Games } from '@/ui/grids/useGames';
-import { sectionHead, sectionTitle, sinks, veil } from '@/ui/home/homeStyles';
+import { cardOnComputer, sectionHead, sectionTitle, sinks, veil } from '@/ui/home/homeStyles';
 import { SeeAllLink, type SeeAllLinkProps } from '@/ui/home/SeeAllLink';
 import { t } from '@/ui/i18n';
 import { useWaited } from '@/ui/lib/useWaited';
@@ -64,7 +64,7 @@ export function ResumeSection({ resume: { entries, waiting, place, steady }, cou
         <h2 ref={title} tabIndex={-1} className={sectionTitle} style={{ outline: 'none' }}>{t(onlyMissed ? 'home.list.catchUp' : 'home.resume.title')}</h2>
         {seeAll ? <SeeAllLink {...seeAll} className={cut || guessed ? s.phoneOnly : undefined} /> : null}
       </div>
-      <div className={s.book}>
+      <div className={cx(s.book, cardOnComputer)}>
         {total === 0 ? <p className={s.empty}>{t('v2.grilles.empty.progress.title')}</p> : (
           <ul ref={rail} onScroll={keep} onFocus={bringWhole} className={cx(s.list, waited && appears)} data-steady={steady === undefined ? undefined : ''} style={{ '--drawn': steady } as CSSProperties}>
             {waiting ? Array.from({ length: expected }, (_, i) => <li key={i} className={s.item} data-beyond={i >= inBook ? '' : undefined}><Waiting lone={total === 1} /></li>) : (
