@@ -27,3 +27,4 @@ export {
   type WordmarkTone,
 } from './components/Lockup/Lockup';
 export { SparrowShapes, type SparrowShapesProps } from './components/Lockup/SparrowShapes';
+export { awayFromLight, castAt, litEdge, PAPER_LIGHT, SHADOWS } from './look/paperLight';

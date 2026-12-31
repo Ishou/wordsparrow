@@ -1,10 +1,12 @@
 import { defineConfig } from '@pandacss/dev';
 import { paperColours } from './src/design-system/look/paperRoles.ts';
+import { paperLightCss } from './src/design-system/look/paperLight.ts';
 
 // Panda CSS (ADR-0002 §3): shapes, type and motion here; every colour in `paperRoles.ts` (ADR-0138).
 export default defineConfig({
   preflight: true,
   globalCss: {
+    ...paperLightCss,
     // Only Android has to take these fields for a search (`PLAIN_FIELD`).
     'input[type=search]': { appearance: 'none', '&::-webkit-search-cancel-button, &::-webkit-search-decoration': { display: 'none' } },
   },
