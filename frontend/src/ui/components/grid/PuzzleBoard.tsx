@@ -43,8 +43,12 @@ const spacer = css({ borderRadius: 'wsCell' });
 
 // Keycap (state visuals) + transparent uncontrolled input on top; cell values in the DOM (ADR-0002 §4).
 const cellWrap = css({ position: 'relative', cursor: 'pointer' });
-// Waiting for the server's verdict on a full word: a seam of dots inside the line of the state, which it never replaces.
-const cellValidating = css({ borderRadius: 'wsCell', outline: '2.5px dotted token(colors.ws.cellSeam)', outlineOffset: '-7px' });
+// Waiting for the server's verdict on a full word: a seam of dots over the face, inside the line of the state, which it never replaces.
+const seam = css({ _after: { content: '""', position: 'absolute', inset: '7px', zIndex: 1, border: '2.5px dotted', pointerEvents: 'none' } });
+const seamInk = {
+  idle: css({ _after: { borderColor: 'ws.cellSeam', '@media (forced-colors: active)': { borderColor: 'CanvasText' } } }),
+  active: css({ _after: { borderColor: 'ws.onCellAction', '@media (forced-colors: active)': { forcedColorAdjust: 'none', borderColor: 'HighlightText' } } }),
+};
 const letterInput = css({
   position: 'absolute',
   inset: 0,
@@ -148,7 +152,7 @@ const LetterSlot = memo(function LetterSlot({
   return (
     // mousedown-preventDefault keeps pan-start on a cell from stealing focus.
     <div
-      className={cx(cellWrap, validating && !validated && cellValidating)}
+      className={cx(cellWrap, validating && !validated && cx(seam, seamInk[state === 'active' ? 'active' : 'idle']))}
       style={tinted ? seatColorVars(seat) : undefined}
       data-row={row}
       data-col={col}
