@@ -102,7 +102,7 @@ export function PaperBranch({ scene, week }: PaperBranchProps) {
       {days.map(({ x, y, r, angle, tone, bud }, i) => {
         const status = week[i] ?? 'none';
         return (
-          <g key={x} data-bloom={status} style={{ '--i': i } as CSSProperties}>
+          <g key={i} data-bloom={status} style={{ '--i': i } as CSSProperties}>
             {status === 'solved'
               ? <PaperBlossom prefix={prefix} x={x} y={y} r={r} angle={angle} tone={tone} />
               : <PaperBud prefix={prefix} x={x} y={y} r={+(r * STAGE_SIZE[status]).toFixed(1)} angle={bud} stage={STAGES[status]} />}
