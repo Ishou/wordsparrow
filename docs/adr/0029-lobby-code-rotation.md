@@ -235,7 +235,7 @@ neither a stranger from a double entry, nor the waiting room from a game or a ra
 4. **A joined connection without a seat is closed.** Each server compares the
    connections it holds with the stored seats each time it sends the lobby. It sends `seatGone`
    to those left without one, then `wrong-code`, then closes, and drops what they still send.
-   The site comes back once, with the identity it has then and without a code, as a reload
+   The site comes back once each time, with the identity it has then and without a code, as a reload
    does. If that is refused, it says that the player is no longer in this game, without a
    reason, and offers the home or a code to type. A site that does not know `seatGone` ignores
    it and stops at `wrong-code`, as it does for a seat lost. The stored seat alone decides, so
