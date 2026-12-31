@@ -19,6 +19,7 @@ const arrow = css({
   strokeLinecap: 'round',
   strokeLinejoin: 'round',
   pointerEvents: 'none',
+  zIndex: 1,
 });
 const place = {
   right: css({ left: 0, top: '36%' }),
@@ -35,12 +36,18 @@ const ink = {
   active: css({ stroke: 'ws.onCellAction', '@media (forced-colors: active)': { stroke: 'HighlightText' } }),
 };
 
+// Where a line passes, a margin of the face sets the arrow off; into the word in hand, it takes the ink of its clue.
+const inkOnWord = css({ '&&': { stroke: 'ws.onClueCurrent', '@media (forced-colors: active)': { stroke: 'CanvasText' } } });
+const halo = css({ stroke: 'var(--face)', strokeWidth: '5.2', '@media (forced-colors: active)': { stroke: 'Canvas' } });
+
 export interface AnswerArrowsProps {
   readonly directions: readonly AnswerDirection[];
   readonly on: keyof typeof ink;
+  /** The line that passes under them: around the word in hand, or inside a wrong letter. */
+  readonly crossing?: 'word' | 'frame';
 }
 
-export function AnswerArrows({ directions, on }: AnswerArrowsProps) {
+export function AnswerArrows({ directions, on, crossing }: AnswerArrowsProps) {
   const bothBent = directions.includes('right-down') && directions.includes('down-right');
   return directions.map((direction) => (
     <svg
@@ -48,8 +55,9 @@ export function AnswerArrows({ directions, on }: AnswerArrowsProps) {
       viewBox="0 0 14 14"
       aria-hidden="true"
       data-arrow={direction}
-      className={cx(arrow, ink[on], bothBent && direction === 'down-right' ? besideOther : place[direction])}
+      className={cx(arrow, ink[on], bothBent && direction === 'down-right' ? besideOther : place[direction], crossing === 'word' && inkOnWord)}
     >
+      {crossing ? <path className={halo} d={PATHS[direction]} /> : null}
       <path d={PATHS[direction]} />
     </svg>
   ));

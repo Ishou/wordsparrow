@@ -102,7 +102,7 @@ export default defineConfig({
         wsCard: { value: '10px' }, wsCardSmall: { value: '10px' }, wsRow: { value: '8px' },
         wsControl: { value: '11px' }, wsControlSmall: { value: '8px' }, wsTicket: { value: '7px' }, wsButton: { value: '11px' }, wsTouchPill: { value: '11px' }, wsPill: { value: '999px' }, wsTrack: { value: '11px' }, wsCodeBox: { value: '9px' },
         wsMenu: { value: '12px' }, wsMenuItem: { value: '8px' }, wsNotice: { value: '10px' }, wsMessage: { value: '9px' },
-        wsCell: { value: '8px' }, wsCellDemo: { value: '9px' }, wsKey: { value: '10px' }, wsLetter: { value: '7px' }, wsLetterSmall: { value: '6px' },
+        wsCell: { value: '6px' }, wsCellDemo: { value: '9px' }, wsKey: { value: '10px' }, wsLetter: { value: '7px' }, wsLetterSmall: { value: '6px' },
         wsPicture: { value: '8px' }, wsPictureLarge: { value: '12px' }, wsIcon: { value: '11px' }, wsIconSmall: { value: '9px' }, wsIconLarge: { value: '12px' }, wsIconSetting: { value: '10px' },
         wsTag: { value: '7px' }, wsTagLarge: { value: '7px' }, wsTagOnSky: { value: '9px' },
       },

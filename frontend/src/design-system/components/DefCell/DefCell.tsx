@@ -3,6 +3,7 @@ import { css, cx } from 'styled-system/css';
 import { CLUE_CELL_PX, CLUE_LINE_HEIGHT, layoutClue } from './clueLayout';
 
 const cell = css({
+  boxShadow: 'calc(var(--paper-side) * 2px) 2px 0 token(colors.ws.cellShade)',
   position: 'relative',
   aspectRatio: '1',
   // Honour the grid track instead of growing to fit two stacked clues.
@@ -16,19 +17,15 @@ const cell = css({
 });
 const part = css({ position: 'relative', flex: '1 1 0', minHeight: 0, display: 'grid', placeItems: 'center', _strongContrast: { boxShadow: 'inset 0 0 0 1.5px token(colors.ws.cellEdge)', _first: { borderTopRadius: 'inherit' }, _last: { borderBottomRadius: 'inherit' } } });
 const divided = css({ borderTop: '1px solid token(colors.ws.clueLine)', '@media (forced-colors: active)': { borderTopColor: 'Canvas' } });
-const waiting = css({ bg: 'ws.clueSurface', color: 'ws.clueText', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'CanvasText', color: 'Canvas' } });
+const waiting = css({ bg: 'ws.clueSurface', boxShadow: 'inset calc(var(--paper-side) * 1px) 1px 0 token(colors.ws.clueSheetEdge)', color: 'ws.clueText', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'CanvasText', color: 'Canvas' } });
 const found = css({ bg: 'ws.clueSurfaceDone', color: 'ws.clueInkDone', '@media (forced-colors: active)': { outline: '1px solid CanvasText', outlineOffset: '-1px' } });
-const authorWaiting = css({ bg: 'ws.authorClue', color: 'ws.clueText', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'CanvasText', color: 'Canvas' } });
-const authorFound = css({ bg: 'ws.authorClueDone', color: 'ws.authorInk', '@media (forced-colors: active)': { outline: '1px solid CanvasText', outlineOffset: '-1px' } });
-const current = css({ bg: 'ws.cellAction', color: 'ws.onCellAction', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'Highlight', color: 'HighlightText' } });
-// The cursor, when the arrow keys stop here: as solid as on a letter, but mostly in the gap around the cell, for the clue fills it to the edge.
-const cursor = css({
-  zIndex: 1,
-  outline: '3px solid token(colors.ws.cellAction)',
-  outlineOffset: '-0.5px',
-  _after: { content: '""', position: 'absolute', inset: 0, borderRadius: 'inherit', border: '1.5px solid token(colors.ws.cellAction)', pointerEvents: 'none' },
-  '@media (forced-colors: active)': { outlineColor: 'Highlight' },
-});
+// The folded corner of an author: small, or it would run under the first letter of a full line.
+const authorWaiting = css({ bgColor: 'ws.authorClue', bgImage: 'linear-gradient(135deg, token(colors.ws.authorClueDone) 50%, transparent 51%)', bgRepeat: 'no-repeat', bgSize: '14cqw 14cqw', color: 'ws.clueText', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bgColor: 'CanvasText', bgImage: 'linear-gradient(135deg, Canvas 50%, transparent 51%)', color: 'Canvas' } });
+const authorFound = css({ bgColor: 'ws.authorClueDone', bgImage: 'linear-gradient(135deg, token(colors.ws.authorClue) 50%, transparent 51%)', bgRepeat: 'no-repeat', bgSize: '14cqw 14cqw', color: 'ws.authorInk', '@media (forced-colors: active)': { bgImage: 'linear-gradient(135deg, CanvasText 50%, transparent 51%)', outline: '1px solid CanvasText', outlineOffset: '-1px' } });
+// Its line stops where the words start.
+const current = css({ '&&': { bg: 'ws.clueCurrent', color: 'ws.onClueCurrent', boxShadow: 'inset 0 0 0 2.5px token(colors.ws.cellAction)', _first: { borderTopRadius: 'inherit' }, _last: { borderBottomRadius: 'inherit' }, _strongContrast: { boxShadow: 'inset 0 0 0 3px token(colors.ws.cellAction)' }, '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'Highlight', color: 'HighlightText' } } });
+// The cursor, when the arrow keys stop here, mostly in the gap around the cell; rose is too close to the greens there, so a pale line inside shows it.
+const cursor = css({ zIndex: 1, outline: '3px solid token(colors.ws.cellAction)', outlineOffset: '-0.5px', _after: { content: '""', position: 'absolute', inset: 0, borderRadius: 'inherit', border: '1.5px solid token(colors.ws.cell)', pointerEvents: 'none' }, _strongContrast: { outlineWidth: '5px' }, '@media (forced-colors: active)': { outlineColor: 'Highlight' } });
 
 // The whole clue for screen readers and touch exploration, as large as the part it names.
 const spoken = css({ position: 'absolute', inset: 0, overflow: 'hidden', opacity: 0, fontSize: '10px' });
