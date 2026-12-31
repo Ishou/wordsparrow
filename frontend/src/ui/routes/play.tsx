@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { createRoute, useNavigate, useRouter } from '@tanstack/react-router';
+import { createRoute, redirect, useNavigate, useRouter } from '@tanstack/react-router';
 import { rememberOpened } from '@/application/session/HomeMemory';
 import { type Puzzle } from '@/domain';
 // Sanctioned app→module bridge (ADR-0072).
@@ -7,6 +7,7 @@ import { PlayScreen } from '@/ui/play/PlayScreen';
 import { gridTitle } from '@/ui/home/homeModel';
 import { NoticePage } from '@/ui/page/NoticePage';
 import { loadClueFont } from '@/ui/components/grid/loadClueFont';
+import { dayLeftOpen, keepOpenedDaily } from '@/ui/play/openedDaily';
 import { PlayWaiting } from '@/ui/play/PlayWaiting';
 import { isoUtcDate } from '@/ui/v2/dailyCalendarModel';
 import { INDEXABLE_ROUTES, SITE_BASE_URL, breadcrumbJsonLd, gameJsonLd, indexableHead } from '@/ui/seo';
@@ -28,10 +29,13 @@ function PlayLoadError() {
 function PlayRouteComponent() {
   const puzzle = Route.useLoaderData() as Puzzle | null;
   const { puzzleRepository, puzzleSolver, customPuzzles, dailySolutions, soloEntriesStore, gridPlaces, soundPlayer, soundStore, displayStore, skipFilledStore, vibration, surveyClient, analytics, progressSyncService, authClient, homeMemory } = Route.useRouteContext();
-  const { date } = Route.useSearch();
+  const { date, grille } = Route.useSearch();
   useEffect(() => {
     if (puzzle && homeMemory) rememberOpened(homeMemory, puzzle, date);
   }, [puzzle, homeMemory, date]);
+  useEffect(() => {
+    if (puzzle && !date && !grille) keepOpenedDaily(puzzle, isoUtcDate(new Date()));
+  }, [puzzle, date, grille]);
   if (!puzzle) return <PlayUnavailable />;
   // Keyed: moving straight to another grid must not carry over the timer, entries or win state.
   return <PlayScreen key={puzzle.id} puzzle={puzzle} date={date} puzzleRepository={puzzleRepository} puzzleSolver={puzzleSolver} customPuzzles={customPuzzles} dailySolutions={dailySolutions} soloEntriesStore={soloEntriesStore} gridPlaces={gridPlaces} soundPlayer={soundPlayer} soundStore={soundStore} displayStore={displayStore} skipFilledStore={skipFilledStore} vibration={vibration} surveyClient={surveyClient} reportSurface={puzzle.custom ? 'solo' : 'daily'} analytics={analytics} progressSyncService={progressSyncService} authClient={authClient} />;
@@ -65,10 +69,19 @@ export const Route = createRoute({
   path: 'play',
   // `?date=YYYY-MM-DD` opens that day's grid, `?grille=<id>` a custom one (ADR-0128); anything else is today's.
   validateSearch: parseSearch,
+  beforeLoad: ({ cause, context, location, search }) => {
+    // Without a new page the address stays: moving it would take the grid, and any sheet over it, off the screen.
+    if (cause !== 'enter') return;
+    const date = search.date || search.grille ? undefined : dayLeftOpen(location.state.openedDaily, context.soloEntriesStore, isoUtcDate(new Date()));
+    if (date) throw redirect({ to: '/play', search: { date }, replace: true });
+  },
   loaderDeps: ({ search }) => parseSearch({ ...search }),
-  loader: async ({ context, deps }): Promise<Puzzle | null> => {
+  loader: async ({ cause, context, deps, location }): Promise<Puzzle | null> => {
     loadClueFont();
-    const puzzle = deps.grille ? await context.puzzleRepository.fetchById(deps.grille) : await context.puzzleRepository.fetchDaily(deps.date);
+    const today = isoUtcDate(new Date());
+    const opened = cause === 'stay' ? location.state.openedDaily?.date : undefined;
+    const date = deps.date ?? (opened === today ? undefined : opened);
+    const puzzle = deps.grille ? await context.puzzleRepository.fetchById(deps.grille) : await context.puzzleRepository.fetchDaily(date);
     // Not awaited: the grid opens on what the device holds, and the account's changes land in it (ADR-0126 §1).
     void context.progressSyncService?.sync().catch(() => {});
     return puzzle;

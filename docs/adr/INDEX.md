@@ -399,6 +399,7 @@ ADR-0114  frontend/src/ui/routes/play.tsx            /play loader calls pullAndM
 ADR-0126  frontend/src/application/progress/**       Local-first: the device answers first, the sync only adds. Merge per cell (latest time wins, locked beats unlocked, erasures and restarts carry a time); must stay commutative, associative, idempotent
 ADR-0126  frontend/src/infrastructure/session/localStorageSolo.ts  One stored value per grid; saving a letter never rewrites the history; finished grids are never dropped to make room
 ADR-0126  frontend/src/ui/routes/play.tsx            The loader waits for the puzzle only, never for the progress sync; account changes land in the open grid in place
+ADR-0126  frontend/src/ui/play/openedDaily.ts       `/play` left open past midnight UTC: the grid stays, a page loaded again finds it if begun and not finished, and signing in returns to its date
 ADR-0126  identity/api/openapi.yaml                  Progress list takes cursor/limit and returns nextCursor/hasMore; no parameters = full set for old clients; 409 on PUT carries the stored entry
 ADR-0126  identity/infrastructure/**                 Progress caps: 32 MiB and 10,000 grids per account, size checked on every write; payload stays opaque
 ADR-0127  grid/infrastructure/src/main/kotlin/com/bliss/grid/infrastructure/persistence/CsvWordRepository.kt  Lemmas listed in the private words/rare-lemmas.txt tag all their forms with the `rare` theme; accents compared as written

@@ -13,7 +13,8 @@ export function useBackDismiss(active: boolean, onDismiss: () => void): void {
 
     let armed = true;
     const sentinelHref = window.location.href;
-    window.history.pushState({ __backDismiss: true }, '', sentinelHref);
+    const { openedDaily } = (window.history.state ?? {}) as { readonly openedDaily?: unknown };
+    window.history.pushState({ ...(openedDaily !== undefined && { openedDaily }), __backDismiss: true }, '', sentinelHref);
 
     const onPopState = () => {
       armed = false; // Back consumed our sentinel — dismiss rather than let navigation proceed.

@@ -5,6 +5,7 @@ import { css, cx } from 'styled-system/css';
 import { focusable } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
 import { button, deep, quiet, textButton } from '@/ui/page/pageStyles';
+import { addressOfThisPage } from '@/ui/play/openedDaily';
 import { Sheet } from '@/ui/page/Sheet';
 import type { AuthClient } from '@/application/auth';
 
@@ -26,15 +27,17 @@ export interface SignInSheetProps {
   readonly finalFocusEl?: () => HTMLElement | null;
 }
 
-// returnTo is computed post-mount so the prerender HTML never bakes a stale URL, and so the sheet returns the player to whichever page opened it.
+// returnTo is computed as the sheet opens, so the sheet returns the player to whichever page opened it.
 export function SignInSheet({ open, authClient, onClose, title, description, backdropTestId, finalFocusEl }: SignInSheetProps) {
   const [returnTo, setReturnTo] = useState('');
   const [returnPath, setReturnPath] = useState('/');
   const [redirecting, setRedirecting] = useState(false);
   useEffect(() => {
-    setReturnTo(window.location.href);
-    setReturnPath(window.location.pathname + window.location.search);
-  }, []);
+    if (!open) return;
+    const path = addressOfThisPage();
+    setReturnTo(window.location.origin + path);
+    setReturnPath(path);
+  }, [open]);
   const href = authClient && returnTo ? authClient.signInUrl('google', returnTo) : '#';
   const disabled = href === '#' || redirecting;
   return (
