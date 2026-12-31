@@ -200,6 +200,13 @@ data class Lobby(
                         .any { it.sessionId == sessionId }
             )
 
+    /** The host frees the seat of [playerId], and [newCode] replaces the one they may know. */
+    fun removing(
+        playerId: PlayerId,
+        newCode: LobbyCode,
+        now: Instant,
+    ): Lobby = copy(players = players - playerId, code = newCode, lastActivityAt = now)
+
     fun playersInJoinOrder(): List<Player> = players.values.sortedWith(JOIN_ORDER)
 
     /** Returns a copy with [lastActivityAt] advanced to [now]. */

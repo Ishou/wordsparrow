@@ -22,6 +22,7 @@ import com.bliss.game.application.ports.Clock
 import com.bliss.game.application.ports.PuzzleFetchException
 import com.bliss.game.application.ports.PuzzleProvider
 import com.bliss.game.application.ports.RaceRepository
+import com.bliss.game.application.usecases.RemovePlayerUseCase
 import com.bliss.game.application.usecases.ReturnToSalonUseCase
 import com.bliss.game.application.usecases.StartRaceUseCase
 import com.bliss.game.application.usecases.UseCaseOutcome
@@ -96,6 +97,11 @@ class LobbyRoomsTest {
             change { it.giveUp(player.playerId, it.puzzleId(), clock.now())!! }
             rooms.changed(lobbyId, RaceEvent.GIVE_UP)
         }
+
+        suspend fun remove(player: Player) =
+            RemovePlayerUseCase(repo, repo, clock).let { remove ->
+                rooms.removalTurn(lobbyId) { remove(lobbyId, alice.sessionId, alice.userId, player.playerId) }
+            }
 
         suspend fun puzzle() = repo.findRace(lobbyId)!!.puzzleId()
     }
@@ -188,6 +194,53 @@ class LobbyRoomsTest {
                     assertThat(socket.closed).isNull()
                 }
             }
+        }
+
+    @Test
+    fun `a removal tells the others who left, the new code and the new standings, in this order`() =
+        racing(alice, bob, carol) {
+            val (alices, bobs) = connect(alice) to connect(bob)
+            connect(carol)
+            remove(bob)
+
+            assertThat(bobs.received().map { it.type }).containsExactly("seatGone", "error")
+            val (left, lobby, race) = alices.received().also { assertThat(it).hasSize(3) }
+            assertThat(left.type).isEqualTo("playerLeft")
+            assertThat(lobby.getValue("code").jsonPrimitive.content).isEqualTo(repo.findById(lobbyId)!!.code.value)
+            assertThat(race.type).isEqualTo("raceState")
+            assertThat(race["race"]!!.jsonObject.getValue("standings").jsonArray).hasSize(2)
+        }
+
+    @Test
+    fun `removing the last one still playing begins the countdown, unless one player is left`() =
+        racing(alice, bob, carol) {
+            val alices = connect(alice)
+            connect(bob)
+            connect(carol)
+            change { it.finishes(alice) }
+            rooms.changed(lobbyId, RaceEvent.FINISH)
+            giveUp(carol)
+            assertThat(alices.received().countsDown()).isEqualTo(false)
+
+            remove(bob)
+            assertThat(alices.received().countsDown()).isEqualTo(true)
+            remove(carol)
+            assertThat(alices.received().countsDown()).isEqualTo(false)
+        }
+
+    @Test
+    fun `a removal on one server holds on the other, which has not heard of it`() =
+        racing {
+            val elsewhere = Fixture(test)
+            val here = LobbyRooms(repo, repo, elsewhere.sessions, startRace, clock, test.backgroundScope)
+            val bobs = elsewhere.connect(bob)
+            here.joined(lobbyId, bobs)
+            remove(bob)
+            assertThat(bobs.received().map { it.type }).containsExactly("lobbyState")
+
+            val carols = elsewhere.connect(null)
+            here.joined(lobbyId, carols)
+            assertThat(bobs.received().map { it.type }).containsExactly("seatGone", "error")
         }
 
     @Test

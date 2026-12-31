@@ -265,6 +265,17 @@ class LobbyTest {
     }
 
     @Test
+    fun `a removal frees one seat, changes the code and touches nothing else`() {
+        val bob = Fixtures.player(sessionB, "Bob").copy(seat = 1)
+        val lobby = lobby().let { it.copy(players = it.players + (bob.playerId to bob)) }
+        val newCode = LobbyCode("Z9Y8X7")
+
+        val after = lobby.removing(bob.playerId, newCode, Fixtures.later)
+        assertThat(after).isEqualTo(lobby.copy(players = lobby.players - bob.playerId, code = newCode, lastActivityAt = Fixtures.later))
+        assertThat(after.removing(bob.playerId, newCode, Fixtures.later)).isEqualTo(after)
+    }
+
+    @Test
     fun `the reserved session owns and reaches no lobby`() {
         val vacated = lobby(ownerSessionId = SessionId.ANON)
         val seated = lobby(players = mapOf(SessionId.ANON to player(SessionId.ANON)))

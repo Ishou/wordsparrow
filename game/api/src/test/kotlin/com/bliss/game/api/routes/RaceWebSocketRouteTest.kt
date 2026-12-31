@@ -302,6 +302,62 @@ class RaceWebSocketRouteTest {
             for (connection in listOf(alices, bobs)) assertThat(connection.frame("lobbyState").text("mode")).isEqualTo("RACE")
         }
 
+    private fun removing(player: String) = """{"type":"removePlayer","playerId":"$player"}"""
+
+    @Test
+    fun `somebody removed is out on every connection, and only the new code lets them in again`() =
+        lobby(LobbyMode.TOGETHER) {
+            val alices = listOf(join(alice), join(alice))
+            val bobs = listOf(join(bob), join(bob))
+            (alices + bobs).forEach { it.settle() }
+            alices.first().send(removing(bob.playerId.value))
+
+            for (connection in bobs) {
+                assertThat(connection.next().type).isEqualTo("seatGone")
+                assertThat(connection.next().text("errorType")).contains("wrong-code")
+                assertThat(connection.closed()).isEqualTo(CloseReason.Codes.NORMAL)
+            }
+            val code = repo.findById(lobbyId)!!.code.value
+            assertThat(code).isNotEqualTo("A2B3C4")
+            for (connection in alices) assertThat(connection.frame("lobbyState").text("code")).isEqualTo(code)
+
+            val back = connect()
+            assertThat("code" in back.next()).isFalse()
+            for (old in listOf(joining(bob), joining(bob).replace(""","code":"A2B3C4"""", ""))) {
+                back.send(old)
+                assertThat(back.next().text("errorType")).contains("wrong-code")
+            }
+            back.send(joining(bob).replace("A2B3C4", code))
+            assertThat(back.frame("lobbyState").text("code")).isEqualTo(code)
+        }
+
+    @Test
+    fun `nobody but the host removes, not even themselves, and the name must be a player's`() =
+        lobby {
+            val (alices, bobs) = join(alice) to join(bob)
+            val before = repo.findById(lobbyId)
+            for ((connection, player, refusal) in listOf(
+                Triple(bobs, alice.playerId.value, "not-owner"),
+                Triple(alices, alice.playerId.value, "invalid-state"),
+                Triple(alices, "bob", "/protocol"),
+                Triple(connect().also { it.next() }, bob.playerId.value, "/protocol"),
+            )) {
+                connection.send(removing(player))
+                assertThat(connection.frame("error").text("errorType")).contains(refusal)
+            }
+            assertThat(repo.findById(lobbyId)).isEqualTo(before)
+        }
+
+    @Test
+    fun `a player who leaves while they are removed is gone once`() =
+        racing { alices, bobs ->
+            bobs.send("""{"type":"leaveLobby"}""")
+            alices.send(removing(bob.playerId.value))
+            alices.settle()
+            assertThat(repo.findRace(lobbyId)!!.grids.keys).isEqualTo(setOf(alice.playerId))
+            assertThat(repo.findById(lobbyId)!!.code.value).isNotEqualTo("A2B3C4")
+        }
+
     @Test
     fun `the host starts the race for everybody`() =
         lobby {
