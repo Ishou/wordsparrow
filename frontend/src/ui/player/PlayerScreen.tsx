@@ -28,6 +28,8 @@ import { VibrationRow } from './VibrationRow';
 import { useSignOut } from './useSignOut';
 
 const page = css({ display: 'flex', flexDirection: 'column', gap: '18px', lg: { gap: '20px' } });
+// The edge of the ground climbs over the gap above it.
+const aboveGround = css({ paddingBottom: '18px' });
 const columns = css({ display: 'flex', flexDirection: 'column', gap: '18px', lg: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', columnGap: '28px', rowGap: '20px', alignItems: 'start' } });
 const links = css({ gridColumn: '1 / -1', '& a': { color: 'inherit' } });
 const side = css({ display: 'flex', flexDirection: 'column', gap: '18px', minWidth: 0, lg: { gap: '20px' } });
@@ -66,7 +68,7 @@ export function PlayerScreen() {
     <SkyPage backTo="/" wide>
       {/* Left out of the prerendered page, which cannot know the player and would show a card of another height first. */}
       <div className={page} data-live>
-        {name ? <div>{loading || !rename ? <PlayerName displayName={name} subscriber={subscriber} waited={waited} level={1} /> : <PseudonymCard displayName={name} subscriber={subscriber} waited={waited} level={1} onSave={rename} />}</div> : null}
+        {name ? <div className={aboveGround}>{loading || !rename ? <PlayerName displayName={name} subscriber={subscriber} waited={waited} level={1} /> : <PseudonymCard displayName={name} subscriber={subscriber} waited={waited} level={1} onSave={rename} />}</div> : null}
         <Ground className={columns}>
           <div className={side}>
             {name ? (
