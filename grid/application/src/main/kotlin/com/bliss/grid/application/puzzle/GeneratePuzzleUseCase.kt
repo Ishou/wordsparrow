@@ -107,7 +107,7 @@ class GeneratePuzzleUseCase(
         val layouts = layoutLibrary.layouts(width, height)
         if (layouts.isEmpty()) return null
         val started = clock.currentTimeMillis()
-        val grid =
+        val filled =
             generator.fillFromLibrary(
                 layouts,
                 defaults.copy(width = width, height = height),
@@ -115,12 +115,18 @@ class GeneratePuzzleUseCase(
                 cooldownPolicy,
             )
         val elapsedMs = clock.currentTimeMillis() - started
-        if (grid == null) {
+        if (filled == null) {
             log.warn("event=layout_library_exhausted width={} height={} elapsed_ms={}", width, height, elapsedMs)
         } else {
-            log.info("event=layout_library_filled width={} height={} elapsed_ms={}", width, height, elapsedMs)
+            log.info(
+                "event=layout_library_filled width={} height={} elapsed_ms={} rules_lifted={}",
+                width,
+                height,
+                elapsedMs,
+                filled.rulesLifted,
+            )
         }
-        return grid
+        return filled?.grid
     }
 
     /** Daily pre-gen path (ADR-0117): a refined library layout, else a layout distilled on the spot. */

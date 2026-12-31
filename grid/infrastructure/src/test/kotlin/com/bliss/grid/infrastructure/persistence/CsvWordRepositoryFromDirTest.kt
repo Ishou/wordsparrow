@@ -66,6 +66,78 @@ class CsvWordRepositoryFromDirTest {
         assertThat(themeByClue["Dévoreuse de laine"]).isEqualTo(null)
     }
 
+    private val homographs =
+        "word,language,length,frequency,difficulty,clue,source,source_license,pos,lemma\n" +
+            "mité,fr,4,0,,Troué par des larves,bliss,CC0-1.0,adj,mité\n" +
+            "mite,fr,4,0,,Dévoreuse de laine,bliss,CC0-1.0,nom,mite\n" +
+            "thénars,fr,7,0,,Saillies de la main,bliss,CC0-1.0,sigle,thénar\n" +
+            "maison,fr,6,0,,Foyer,bliss,CC0-1.0,nom,maison\n"
+
+    @Test
+    fun `an obscure lemma marks its own rows, over any other theme`(
+        @TempDir tmp: Path,
+    ) {
+        val words = Files.createDirectories(tmp.resolve("words"))
+        Files.writeString(words.resolve("words-fr.csv"), homographs)
+        Files.writeString(words.resolve("rare-lemmas.txt"), "mité\nthénar\n")
+        Files.writeString(words.resolve("never-daily-lemmas.txt"), "mité\nthénar\n")
+
+        val repo = CsvWordRepository.frenchFromDir(tmp)
+
+        val themes = repo.findByText("MITE")!!.clues.associate { it.text to it.theme }
+        assertThat(themes).isEqualTo(mapOf("Troué par des larves" to Themes.OBSCURE, "Dévoreuse de laine" to null))
+        assertThat(repo.findByText("THENARS")!!.clues.map { it.theme }).isEqualTo(listOf<String?>(Themes.OBSCURE))
+    }
+
+    @Test
+    fun `a word is hard when every lemma behind it is hard or rare`(
+        @TempDir tmp: Path,
+    ) {
+        val words = Files.createDirectories(tmp.resolve("words"))
+        Files.writeString(words.resolve("words-fr.csv"), homographs)
+        Files.writeString(words.resolve("rare-lemmas.txt"), "thénar\n")
+        assertThat(CsvWordRepository.frenchFromDir(tmp).hardWords()).isEqualTo(emptySet())
+
+        Files.writeString(words.resolve("hard-lemmas.txt"), "mité\n")
+        assertThat(CsvWordRepository.frenchFromDir(tmp).hardWords()).isEqualTo(setOf("THENARS"))
+
+        Files.writeString(words.resolve("hard-lemmas.txt"), "mité\nmite\n")
+        assertThat(CsvWordRepository.frenchFromDir(tmp).hardWords()).isEqualTo(setOf("THENARS", "MITE"))
+    }
+
+    @Test
+    fun `the lists of hard and obscure lemmas look at the surface only when a row has no lemma`(
+        @TempDir tmp: Path,
+    ) {
+        val words = Files.createDirectories(tmp.resolve("words"))
+        Files.writeString(
+            words.resolve("words-fr.csv"),
+            "word,language,length,frequency,difficulty,clue,source,source_license,pos,lemma\n" +
+                "porte,fr,5,0,,Soutient,bliss,CC0-1.0,verbe,porter\n" +
+                "marche,fr,6,0,,Degré,bliss,CC0-1.0,nom,\n",
+        )
+        Files.writeString(words.resolve("hard-lemmas.txt"), "porte\nmarche\n")
+        Files.writeString(words.resolve("never-daily-lemmas.txt"), "porte\nmarche\n")
+
+        val repo = CsvWordRepository.frenchFromDir(tmp)
+
+        assertThat(repo.hardWords()).isEqualTo(setOf("MARCHE"))
+        assertThat(
+            repo
+                .findByText("PORTE")!!
+                .clues
+                .single()
+                .theme,
+        ).isEqualTo(null)
+        assertThat(
+            repo
+                .findByText("MARCHE")!!
+                .clues
+                .single()
+                .theme,
+        ).isEqualTo(Themes.OBSCURE)
+    }
+
     @Test
     fun `reads the optional pos column into Word for fill priority`(
         @TempDir tmp: Path,

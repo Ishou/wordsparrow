@@ -46,6 +46,17 @@ internal class Slot(
 
     /** True when this slot has been bound to a word by the search. */
     val isAssigned: Boolean get() = assigned != null
+
+    /** True when a letter stands between two clue cells: only this slot's own clue leads to it. The top row and left column alternate by design. */
+    fun hasTrappedLetter(
+        width: Int,
+        height: Int,
+    ): Boolean =
+        cells.indices.any { p ->
+            val (row, column) = cells[p].row.value to cells[p].column.value
+            val last = if (axis == SlotAxis.HORIZONTAL) row == height - 1 else column == width - 1
+            crossings[p].isEmpty() && row > 0 && column > 0 && !last
+        }
 }
 
 internal enum class SlotAxis { HORIZONTAL, VERTICAL }

@@ -247,6 +247,28 @@ class WordAcceptorTest {
     }
 
     @Test
+    fun `an obscure word is banned by its own cap under any clue, and counts as rare`() {
+        val wit = WordClue("wit", theme = Themes.PLAYFUL)
+        val obscure = Word("AAA", listOf(WordClue("obscure a", theme = Themes.OBSCURE), wit))
+        val homograph = Word("BBB", listOf(WordClue("obscure b", theme = Themes.OBSCURE), WordClue("plain b")))
+        val daily = WordAcceptor(themeLimits = mapOf(Themes.OBSCURE to 0), cooldownPolicy = ClueCooldownPolicy.Inert)
+        assertThat(daily.accepts(obscure)).isFalse()
+        assertThat(daily.accepts(homograph)).isTrue()
+        assertThat(daily.pickClue(homograph, Random(0))).isEqualTo(WordClue("plain b"))
+
+        val onDemand = WordAcceptor(themeLimits = mapOf(Themes.RARE to 1), cooldownPolicy = ClueCooldownPolicy.Inert)
+        onDemand.recordPlacement(obscure, wit)
+        assertThat(onDemand.accepts(Word("CCC", "rare c", theme = Themes.RARE))).isFalse()
+
+        onDemand.removePlacement(obscure, wit)
+        onDemand.recordPlacement(homograph, homograph.clues.last())
+        assertThat(onDemand.themeUsedView).isEqualTo(emptyMap())
+        onDemand.removePlacement(homograph, homograph.clues.last())
+        onDemand.recordPlacement(homograph, homograph.clues.first())
+        assertThat(onDemand.themeUsedView).isEqualTo(mapOf(Themes.OBSCURE to 1, Themes.RARE to 1))
+    }
+
+    @Test
     fun `without a history playful and plain clues are drawn alike`() {
         val acceptor =
             WordAcceptor(themeLimits = emptyMap(), cooldownPolicy = ClueCooldownPolicy.fromSet(setOf(ClueId("VIE", "Existence"))))

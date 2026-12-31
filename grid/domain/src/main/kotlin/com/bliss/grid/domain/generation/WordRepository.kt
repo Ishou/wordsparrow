@@ -61,4 +61,7 @@ interface WordRepository {
 
     /** Per-surface folded-lemma set recovered from the loader's merge (ADR-0100); defaults to [SurfaceLemmas.Inert]. */
     fun surfaceLemmas(): SurfaceLemmas = SurfaceLemmas.Inert
+
+    /** Folded surfaces a player may well not find without help from the crossings (ADR-0137). */
+    fun hardWords(): Set<String> = emptySet()
 }

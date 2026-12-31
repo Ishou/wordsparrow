@@ -66,4 +66,7 @@ object Themes {
 
     /** Words an average player does not know, listed in the private corpus (ADR-0127). */
     const val RARE: String = "rare"
+
+    /** Rare words that no player can be expected to know, kept out of dailies (ADR-0137). */
+    const val OBSCURE: String = "obscure"
 }

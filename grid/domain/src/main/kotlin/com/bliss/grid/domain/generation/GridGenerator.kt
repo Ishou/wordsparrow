@@ -34,6 +34,12 @@ data class DistilledResult(
     val usedCooldownFallback: Boolean,
 )
 
+/** Result of [GridGenerator.fillFromLibrary]: the grid, and whether it took the last attempt, which lifts the word rules (ADR-0137). */
+data class LibraryResult(
+    val grid: Grid,
+    val rulesLifted: Boolean,
+)
+
 /**
  * Bitmask-CSP grid generator (Phase 1: sequential).
  *
@@ -327,9 +333,9 @@ class GridGenerator(
         constraints: GridConstraints,
         random: Random = Random.Default,
         cooldownPolicy: ClueCooldownPolicy = ClueCooldownPolicy.Inert,
-    ): Grid? {
+    ): LibraryResult? {
         val picked = layouts.shuffled(random).take(LIBRARY_LAYOUT_ATTEMPTS)
-        // The last attempt may use every word, so a corpus or cooldown that cannot do without long conjugations or many plurals still fills.
+        // The last attempt may use every word, so a corpus or cooldown that cannot do without long conjugations, many plurals or hard words that cross still fills.
         val attempts = picked.take(LIBRARY_LAYOUT_ATTEMPTS - 1).map { it to false } + picked.takeLast(1).map { it to true }
         return attempts.firstNotNullOfOrNull { (layout, everyWord) ->
             fillLayout(
@@ -343,7 +349,8 @@ class GridGenerator(
                 longConjugations = everyWord,
                 maxPlurals = if (everyWord) Int.MAX_VALUE else constraints.maxPlurals,
                 pluralsLast = constraints.pluralsLast,
-            )
+                hardWordsApart = constraints.hardWordsApart && !everyWord,
+            )?.let { LibraryResult(it, rulesLifted = everyWord) }
         }
     }
 
@@ -360,6 +367,7 @@ class GridGenerator(
         longConjugations: Boolean = true,
         maxPlurals: Int = Int.MAX_VALUE,
         pluralsLast: Boolean = false,
+        hardWordsApart: Boolean = false,
     ): Grid? {
         val lex = lexicon()
         val w = cells.width
@@ -373,6 +381,7 @@ class GridGenerator(
             attempt++
             val build = SlotRegistry.build(cells, lex, minLen) ?: return null
             if (!longConjugations) build.slots.forEach { it.domain = lex.maskWithoutLongConjugations(it.length) }
+            if (hardWordsApart) build.slots.filter { it.hasTrappedLetter(w, h) }.forEach { lex.dropHardWords(it.length, it.domain) }
             val csp =
                 BitmaskCsp(
                     build.slots,
@@ -381,6 +390,7 @@ class GridGenerator(
                     clock,
                     Random(random.nextLong()),
                     randomOpenings,
+                    hardWordsApart,
                 )
             if (!csp.initialArcConsistency()) continue
             val budget = GenerationKnobs.BASE_BUDGET_BACKTRACKS * luby(attempt)
