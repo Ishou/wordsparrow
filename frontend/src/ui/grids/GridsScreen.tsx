@@ -18,7 +18,7 @@ import { useGridLists, type GridLists, type GridListsDeps } from './useGridLists
 export type GridsView = 'calendrier' | 'en-cours';
 
 const message = css({ margin: '12px 0 0 -0.07em', fontSize: '15px', fontWeight: 'bold', lineHeight: '21px' });
-const byDate = css({ display: 'flex', alignItems: 'center', width: 'fit-content', minHeight: '44px', margin: '12px 0 0', borderRadius: '8px', color: 'inherit', fontSize: '15px', fontWeight: 'bold', textDecoration: 'underline', textUnderlineOffset: '3px', lg: { marginLeft: '2px' } });
+const byDate = css({ display: 'flex', alignItems: 'center', width: 'fit-content', minHeight: '44px', margin: '12px 0 0', borderRadius: 'wsControlSmall', color: 'inherit', fontSize: '15px', fontWeight: 'bold', textDecoration: 'underline', textUnderlineOffset: '3px', lg: { marginLeft: '2px' } });
 
 interface CalendarProps {
   readonly lists: GridLists;

@@ -12,7 +12,7 @@ const card = cx(plainCard, css({ padding: '20px 18px 18px' }));
 const hint = css({ margin: 0, fontSize: '16px', lineHeight: '24px' });
 const field = css({
   display: 'block', width: '100%', height: '58px', margin: '18px 0 16px', padding: 0, border: 0, borderRadius: 'wsCodeBox', bg: 'ws.surfaceSoft', color: 'ws.text', fontFamily: 'wsDisplay', fontSize: '26px', fontWeight: 'semibold', textAlign: 'center', outline: 'none',
-  boxShadow: 'inset 0 0 0 2px color-mix(in srgb, token(colors.ws.textMuted) 63%, token(colors.ws.surfaceSoft))',
+  boxShadow: 'inset 0 0 0 2px token(colors.ws.controlLine)',
   _focus: { boxShadow: 'inset 0 0 0 3px token(colors.ws.action)' },
   '@media (forced-colors: active)': { border: '1px solid CanvasText', _focus: { outline: '3px solid Highlight' } },
 });

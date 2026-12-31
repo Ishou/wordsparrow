@@ -7,7 +7,7 @@ import { plainCard } from '@/ui/player/SettingsRow';
 
 const card = cx(plainCard, pastWords, css({ padding: '16px' }));
 const line = css({ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '14px', lg: { flexDirection: 'column', alignItems: 'stretch', gap: '12px' } });
-const drawing = css({ flex: 'none', width: '100px', height: '90px', marginLeft: '-1px', lg: { width: '100%', height: 'auto' } });
+const drawing = css({ flex: 'none', width: '100px', height: '90px', marginLeft: '-1px', borderRadius: 'wsPicture', bg: 'ws.dayTile', lg: { width: '100%', height: 'auto' } });
 const name = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '20px', fontWeight: 'semibold', lineHeight: '24px' });
 const detail = css({ margin: '2px 0 0', fontSize: '15px', fontWeight: 'bold', lineHeight: '20px', color: 'ws.textMuted', lg: { minHeight: '40px' } });
 const unseen = css({ srOnly: true });

@@ -5,8 +5,10 @@ import { Bird } from './Bird';
 import { button, primary, quiet } from './pageStyles';
 import { SkyPage } from './SkyPage';
 
-const card = cx(plainCard, css({ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', padding: '26px 20px 20px', textAlign: 'center' }));
-const heading = css({ margin: '6px 0 0', outline: 'none', fontFamily: 'wsDisplay', fontSize: '25px', fontWeight: 'semibold', lineHeight: '1.15' });
+const card = cx(plainCard, css({ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', padding: '28px 20px 22px', textAlign: 'center' }));
+// Its feet stand on the edge of the card, 8 of the 48 units of its drawing above the bottom.
+const perch = css({ position: 'relative', zIndex: 1, display: 'flex', justifyContent: 'center', height: '87px', overflow: 'visible', pointerEvents: 'none' });
+const heading = css({ margin: 0, outline: 'none', fontFamily: 'wsDisplay', fontSize: '25px', fontWeight: 'semibold', lineHeight: '1.15' });
 const words = css({ margin: 0, fontSize: '16px', lineHeight: '24px', textWrap: 'balance' });
 const act = css({ marginTop: '8px' });
 // Without a title in the bar, the card would lie over the bottom of the sun.
@@ -27,12 +29,14 @@ export function NoticeCard({ title, text, action, other, level = 1, titleRef }: 
 }) {
   const Heading = level === 1 ? 'h1' : 'h2';
   return (
-    <div className={card}>
-      <Bird width={96} />
-      <Heading ref={titleRef} tabIndex={titleRef ? -1 : undefined} className={heading}>{title}</Heading>
-      {text ? <p className={words}>{text}</p> : null}
-      <button type="button" className={cx(button, primary, act)} onClick={action.onClick}>{action.label}</button>
-      {other ? <button type="button" className={cx(button, quiet)} onClick={other.onClick}>{other.label}</button> : null}
+    <div>
+      <div className={perch}><Bird width={130} /></div>
+      <div className={card}>
+        <Heading ref={titleRef} tabIndex={titleRef ? -1 : undefined} className={heading}>{title}</Heading>
+        {text ? <p className={words}>{text}</p> : null}
+        <button type="button" className={cx(button, primary, act)} onClick={action.onClick}>{action.label}</button>
+        {other ? <button type="button" className={cx(button, quiet)} onClick={other.onClick}>{other.label}</button> : null}
+      </div>
     </div>
   );
 }

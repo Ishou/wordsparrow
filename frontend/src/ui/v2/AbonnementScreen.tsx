@@ -47,10 +47,10 @@ const freeCard = css({ position: 'relative' });
 const planName = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '22px', fontWeight: 'semibold', lineHeight: '27px' });
 const freeName = css({ margin: 0, fontSize: '17px', fontWeight: 'black', lineHeight: '23px' });
 const features = css({ display: 'flex', flexDirection: 'column', gap: '10px', margin: 0, padding: 0, listStyle: 'none', '& li': { display: 'flex', alignItems: 'center', gap: '12px', fontSize: '15.5px', fontWeight: 'bold', lineHeight: '21px', textWrap: 'pretty' } });
-const tick = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '26px', height: '26px', flex: 'none', borderRadius: '50%', bg: 'ws.jade', color: 'ws.jadeInk' });
+const tick = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '26px', height: '26px', flex: 'none', color: 'ws.check' });
 const small = css({ margin: '14px 0 0', fontSize: '14px', fontWeight: 'bold', lineHeight: '20px', color: 'ws.textMuted', textAlign: 'center', textWrap: 'balance' });
 // Its feet on the edge of the card, its beak towards the words.
-const bird = css({ display: 'none', lg: { display: 'flex', position: 'absolute', right: '26px', bottom: 'calc(100% - 12px)', transform: 'scaleX(-1)' } });
+const bird = css({ display: 'none', lg: { display: 'flex', position: 'absolute', right: '26px', bottom: 'calc(100% - 15px)' } });
 const stack = css({ display: 'flex', flexDirection: 'column', gap: '22px' });
 
 function Features({ keys }: { readonly keys: ReadonlyArray<MessageKey> }) {
@@ -115,7 +115,7 @@ export function AbonnementOffer({ client }: { readonly client: BillingClient }) 
           <p className={small}>{t('v2.abonnement.reassure')}</p>
         </div>
         <section className={cx(card, freeCard)} aria-label={t('v2.abonnement.tier.gratuit')}>
-          <span className={bird}><Bird width={92} /></span>
+          <span className={bird}><Bird width={118} mirrored /></span>
           <h2 className={freeName}>{t('v2.abonnement.tier.gratuitTous')}</h2>
           <Features keys={FREE_KEYS} />
         </section>

@@ -3,7 +3,7 @@ import { css, cx } from 'styled-system/css';
 import { breathes } from '@/design-system';
 import { DayCell } from '@/ui/home/DayCell';
 import { dayOf } from '@/ui/home/homeModel';
-import { focusable } from '@/ui/home/homeStyles';
+import { focusable, sinks } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
 import { partsAppear, roundButton } from '@/ui/page/pageStyles';
 import { dayMonthFr, monthGrid, monthOf, type DayInfo } from '@/ui/v2/dailyCalendarModel';
@@ -21,9 +21,9 @@ const PAST = { phone: 'min(100% / 12 - 21px, 50vw - 50% - 8px)', computer: 'calc
 const table = css({ '--beside': '7px', '--under': '3px', '@media (max-width: 389px)': { '--beside': '2px' }, '@media (max-width: 359px)': { '--beside': '0px' }, '--past': PAST.phone, width: 'calc(100% + 2 * var(--past))', marginInline: 'calc(-1 * var(--past))', borderSpacing: 0, tableLayout: 'fixed', '@media (max-width: 347px)': { '--past': '14px' }, '& th': { padding: '0 0 3px', fontSize: '13px', fontWeight: 'black', color: 'ws.text' }, '& td': { padding: '0 0 3px' }, lg: { '--past': PAST.computer, '& td': { paddingBottom: '6px' } } });
 const slot = css({ display: 'flex', alignItems: 'center', justifyContent: 'center' });
 const noGrid = css({ minHeight: '44px', fontSize: '14px', fontWeight: 'bold', color: 'ws.textMuted', lg: { minHeight: '60px', fontSize: '16px' } });
-const offer = css({ '--veil-inset': '0 -8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', minHeight: '44px', padding: 0, border: 0, borderRadius: '10px', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', fontSize: '14px', fontWeight: 'bold', textAlign: 'left', cursor: 'pointer' });
-const tag = css({ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '5px 10px', borderRadius: 'wsTagLarge', bg: 'color-mix(in srgb, token(colors.ws.marker) 45%, token(colors.ws.cell))', color: 'ws.onMarker', fontSize: '13px', fontWeight: 'black', whiteSpace: 'nowrap', _dark: { bg: 'ws.surface', color: 'ws.marker' } });
-const pulse = css({ borderRadius: '50%', width: '38px', height: '38px', margin: '3px', bg: 'ws.surface', opacity: 0.6, '--breath': '0.35', lg: { width: '54px', height: '54px', bg: 'ws.line' } });
+const offer = css({ '--veil': 'token(colors.ws.action)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', minHeight: '54px', marginInline: '-3px', padding: '8px 14px', border: 0, borderRadius: 'wsCard', bg: 'ws.surface', boxShadow: 'wsCard', lg: { bg: 'ws.button', boxShadow: 'wsOnCard' }, color: 'ws.text', fontFamily: 'wsUi', fontSize: '14px', fontWeight: 'bold', textAlign: 'left', cursor: 'pointer' });
+const tag = css({ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '5px 10px', borderRadius: 'wsTagLarge', bg: 'ws.markerSoft', color: 'ws.onMarkerSoft', fontSize: '13px', fontWeight: 'black', whiteSpace: 'nowrap' });
+const pulse = css({ borderRadius: 'wsRow', width: '38px', height: '38px', margin: '3px', bg: 'ws.surface', opacity: 0.6, '--breath': '0.35', lg: { width: '54px', height: '54px', bg: 'ws.line' } });
 const pulseTitle = css({ height: '44px' });
 
 const WEEKDAYS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
@@ -78,7 +78,7 @@ export function MonthCalendar({ month, todayIso, infos, waited, onPrev, onNext, 
         </tbody>
       </table>
       {anyLocked ? (
-        <button type="button" className={cx(offer, focusable)} onClick={onLocked}>
+        <button type="button" className={cx(offer, focusable, sinks)} onClick={onLocked}>
           {t('grids.offer.before', { date: dayMonthFr(firstFreeDay(todayIso)) })}
           <span className={tag}><LockSimple size={14} weight="bold" aria-hidden="true" />{t('grids.offer.tag')}</span>
         </button>

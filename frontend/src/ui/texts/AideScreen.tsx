@@ -10,12 +10,12 @@ import { textCard, TextSection } from './TextPage';
 import { TIPS } from './tips';
 
 const stack = css({ display: 'flex', flexDirection: 'column', gap: '18px' });
-const arrows = css({ display: 'flex', flexWrap: 'wrap', columnGap: '20px', rowGap: '8px', marginTop: '10px', '& > span': { display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 'bold' }, '& i': { display: 'flex', padding: '3px', borderRadius: '7px', border: '1px solid token(colors.ws.line)', bg: 'ws.surfaceSoft' }, '& svg': { width: '18px', height: '18px' } });
-const tips = css({ display: 'flex', flexDirection: 'column', gap: '14px', margin: 0, '& dt': { fontWeight: 'black' }, '& dd': { margin: 0 }, lg: { display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: '32px', rowGap: '18px' } });
+const arrows = css({ display: 'flex', flexWrap: 'wrap', columnGap: '20px', rowGap: '8px', marginTop: '10px', '& > span': { display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 'bold' }, '& i': { display: 'flex', padding: '6px', borderRadius: 'wsCell', border: '1.5px solid token(colors.ws.controlLine)', bg: 'ws.cell', boxShadow: 'wsOnCard' }, '& svg': { width: '18px', height: '18px' } });
+const tips = css({ display: 'flex', flexDirection: 'column', gap: '14px', margin: 0, '& > :not(:last-child)': { paddingBottom: '14px', borderBottom: '1px solid token(colors.ws.line)', lg: { paddingBottom: 0, borderBottom: 'none' } }, '& dt': { fontWeight: 'black' }, '& dd': { margin: 0 }, lg: { display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: '32px', rowGap: '18px' } });
 // Measured in the size of its own text: large words go under their keys.
 const keysRoom = css({ containerType: 'inline-size' });
 const keys = css({ display: 'grid', gridTemplateColumns: 'auto 1fr', '@container (max-width: 12em)': { gridTemplateColumns: '1fr', '& dt': { flexWrap: 'wrap' }, '& dt:not(:first-child)': { marginTop: '10px' } }, alignItems: 'center', columnGap: '18px', rowGap: '10px', margin: 0, '& dt': { display: 'flex', alignItems: 'center', gap: '4px', marginLeft: '-1px' }, '& dd': { margin: 0, fontWeight: 'bold' } });
-const kbd = css({ minWidth: '32px', padding: '3px 9px', borderRadius: '9px', bg: 'ws.surfaceSoft', boxShadow: '0 2px 0 token(colors.ws.line)', fontFamily: 'inherit', fontSize: '14.5px', fontWeight: 'black', textAlign: 'center', whiteSpace: 'nowrap' });
+const kbd = css({ minWidth: '32px', padding: '3px 9px', border: '1.5px solid token(colors.ws.controlLine)', borderRadius: 'wsLetter', bg: 'ws.surfaceSoft', boxShadow: 'wsOnCard', fontFamily: 'inherit', fontSize: '14.5px', fontWeight: 'black', textAlign: 'center', whiteSpace: 'nowrap' });
 
 function Arrow({ arrow, children }: { readonly arrow: ArrowDirection; readonly children: ReactNode }) {
   return <span><i aria-hidden="true"><ArrowIcon arrow={arrow} /></i>{children}</span>;
