@@ -1,0 +1,65 @@
+# ADR-0137: Keep hard words apart
+
+## Status
+Accepted. Extends ADR-0127.
+
+## Context
+Crossings are what make an unknown word findable. ADR-0127 caps the rarest words,
+but a grid holds about three words that many players may not know or not find, and in
+42% of the dailies two of them crossed: each needed the other. A second trap is a
+letter between two clue cells, which no crossing word gives. One daily in two had a
+hard word with such a letter.
+
+A few words are out of reach for nearly everybody. One rare word per grid still let
+one of them into a daily now and then.
+
+## Decision
+Two more judged lists in the private corpus, one accented lemma per line, matched
+against the lemma of each row, or its surface when it has none. So a list touches one meaning and leaves its homographs.
+
+- **`words/never-daily-lemmas.txt`**: its rows carry the `obscure` theme, over any other
+  theme they have. Dailies cap it at 0. Elsewhere such a word counts as rare.
+- **`words/hard-lemmas.txt`**: a surface is hard when every clued row behind it is listed
+  there or in `rare-lemmas.txt`. In a library fill of 400 cells or fewer, two hard words
+  never cross, and a hard word never holds a letter between two clue cells. The
+  edges of the grid are exempt: the top row and the left column alternate clues and letters
+  by design, and a letter of the last row or column has a single clue cell beside it.
+- **A missing file means no rule**, as for `rare-lemmas.txt`.
+
+**What gives way when a grid cannot be filled**, in this order:
+
+1. The layout: three are tried with every rule.
+2. On a fourth, together: hard words apart, the cap on plurals, the ban on long
+   conjugations (ADR-0117).
+3. The layout library: a layout is distilled on the spot, without those three rules.
+4. The clue cooldown (ADR-0117).
+
+`layout_library_filled` says with `rules_lifted` when step 2 was needed. If all four steps
+fail, the worker tries the day again, then reports `daily_generation_exhausted`, as before.
+
+The cap on rare words and the ban on obscure ones never give way in a daily.
+
+## Alternatives
+- **Fewer letters between two clue cells in every layout.** Only 13 of the 49 layouts at
+  15×12 hold five or fewer, and the shapes would repeat.
+- **Rejecting a finished grid that breaks the rule.** The search would start again from
+  nothing. Narrowing the crossing words as soon as a hard word is placed costs nothing
+  measurable.
+- **Listing surfaces.** A list of forms would ban the everyday homograph as well.
+
+## Evidence
+200 dailies at 15×12 with the clue cooldown, same corpus with and without the hard list:
+
+| | Dailies where hard words cross | Hard words per grid | Hard words with a letter between two clue cells, per grid | Median CPU | p95 | Slowest |
+|---|---|---|---|---|---|---|
+| without | 42% | 3.29 | 0.51 | 0.29 s | 1.9 s | 2.5 s |
+| with | 2% | 2.65 | 0.01 | 0.24 s | 1.8 s | 50 s |
+
+All days filled and none broke the cooldown. The slowest day ran out of layouts and
+distilled one. This also happened before the rule, up to 92 s, and the daily job has
+90 minutes. On demand at 11×11, 300 grids filled in both cases, median 0.27 s against 0.24 s.
+
+## Consequences
+- The lists are one reader's judgement. Correcting one is a one-line edit in the corpus.
+- A wrong lemma in the corpus now has a visible effect: it can keep a common word out.
+- Grids above 400 cells keep hard words where they fall.

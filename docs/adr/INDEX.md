@@ -606,6 +606,11 @@ ADR-0136  frontend/public/grilles-papier/**        One published past grid per n
 ADR-0136  frontend/src/ui/routes/papier*           A paper grid is opened by number, never by a day; no account, and an unknown number offers today's grid
 ADR-0136  frontend/src/ui/home/**                  A paper grid has its own id and name: never a flower of the calendar nor a day to resume
 ADR-0136  frontend/scripts/paper/**                Copies one finished daily from the public API; refuses today, later days and a number already taken (docs/runbooks/paper-grids.md); the sheet carries no day and no letter
+ADR-0137  grid/domain/src/main/kotlin/com/bliss/grid/domain/generation/BitmaskCsp.kt  A hard word leaves only easier words on its crossings
+ADR-0137  grid/domain/src/main/kotlin/com/bliss/grid/domain/generation/GridGenerator.kt  Library fills keep hard words apart and off letters between two clue cells; the last layout tried and the distilled fallback do not
+ADR-0137  grid/domain/src/main/kotlin/com/bliss/grid/domain/generation/WordAcceptor.kt  An obscure word stays so under any clue, and counts as rare
+ADR-0137  grid/application/src/main/kotlin/com/bliss/grid/application/puzzle/PuzzleConstraints.kt  Dailies cap the `obscure` theme at 0
+ADR-0137  grid/infrastructure/src/main/kotlin/com/bliss/grid/infrastructure/persistence/CsvWordRepository.kt  Private never-daily-lemmas.txt and hard-lemmas.txt match the lemma of the row, not the surface
 ```
 
 ## Adding entries
