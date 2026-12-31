@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createWebSocketGameClient } from '@/infrastructure';
 import type { ConnectionState, GameEvent } from '@/application/game';
-import type { Letter, LobbyId, Pseudonym, SessionId } from '@/domain/game';
+import type { Letter, LobbyId, PlayerId, Pseudonym, SessionId } from '@/domain/game';
 
 // Mock socket exposing the structural surface the adapter consumes
 // (`onopen`, `onmessage`, `onerror`, `onclose`, `send`, `close`,
@@ -122,8 +122,10 @@ describe('WebSocketGameClient client→server frames', () => {
     expect(JSON.parse(ws.sent[1]!)).toEqual({ type: 'rotateCode' });
   });
 
-  it('passes on that a seat is gone (ADR-0029)', async () => {
+  it('names the player to remove, and passes on that a seat is gone (ADR-0029)', async () => {
     const { client, ws } = await connectAndOpen();
+    client.removePlayer('0190e3b2-1c45-7d2e-9a3f-c0d1e2f3a4b5' as PlayerId);
+    expect(JSON.parse(ws.sent[1]!)).toEqual({ type: 'removePlayer', playerId: '0190e3b2-1c45-7d2e-9a3f-c0d1e2f3a4b5' });
     const heard = vi.fn();
     client.subscribe(heard);
     ws.onmessage?.({ data: JSON.stringify({ type: 'seatGone' }) } as MessageEvent);

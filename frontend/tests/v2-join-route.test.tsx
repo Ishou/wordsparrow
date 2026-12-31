@@ -53,6 +53,7 @@ const stubGameClient: GameClient = {
   cellFocus: () => {},
   leaveLobby: () => {},
   rotateCode: () => {},
+  removePlayer: () => {},
   rematch: () => {},
   returnToSalon: () => {},
   giveUp: () => {},

@@ -1,0 +1,32 @@
+import type { ReactNode } from 'react';
+import { css, cx } from 'styled-system/css';
+import { seatOf, type Player } from '@/domain/game';
+import { t } from '@/ui/i18n';
+import { PlayerFace } from '@/ui/page/PlayerFace';
+import { plainCard } from '@/ui/player/SettingsRow';
+
+export const playersList = cx(plainCard, css({ listStyle: 'none', margin: 0, padding: '4px 18px', '& > :not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' } }));
+export const playerRow = css({ display: 'flex', alignItems: 'center', gap: '13px', minHeight: '64px', padding: '8px 0' });
+export const playerName = css({ display: 'block', fontSize: '16px', fontWeight: 'black', lineHeight: '22px', overflowWrap: 'anywhere' });
+export const playerDetail = css({ display: 'block', margin: 0, fontSize: '14px', fontWeight: 'bold', lineHeight: '19px', color: 'ws.textMuted' });
+export const rowButton = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '44px', height: '44px', flex: 'none', padding: 0, border: 0, borderRadius: '50%', bg: 'ws.surfaceSoft', color: 'ws.text', cursor: 'pointer' });
+const wordsBeside = css({ flex: 1, minWidth: 0 });
+const hostBadge = css({ flex: 'none', padding: '4px 10px', borderRadius: '9px', bg: 'ws.markerSoft', color: 'ws.onMarkerSoft', fontSize: '13.5px', fontWeight: 'black' });
+
+/** One player of a game, and what can be done about them. */
+export function PlayerRow({ player, players, isHost, words, children }: {
+  readonly player: Player;
+  readonly players: readonly Player[];
+  readonly isHost: boolean;
+  readonly words: ReactNode;
+  readonly children?: ReactNode;
+}) {
+  return (
+    <li className={playerRow}>
+      <PlayerFace pseudonym={player.pseudonym} seat={seatOf(players, player)} size={40} />
+      <span className={wordsBeside}>{words}</span>
+      {isHost ? <span className={hostBadge}>{t('v2.multiplayer.host.badge')}</span> : null}
+      {children}
+    </li>
+  );
+}

@@ -4,13 +4,15 @@ import { css, cx } from 'styled-system/css';
 import { notReady, wordsNotReady } from '@/design-system/notReady';
 import type { ConnectionState } from '@/application/game';
 import { hostOf } from '@/ui/components/lobby/lobbyView';
-import { MAX_PLAYERS, MAX_PSEUDONYM_LENGTH, seatOf, type Lobby, type LobbyMode, type PlayerId, type Pseudonym } from '@/domain/game';
+import { MAX_PLAYERS, MAX_PSEUDONYM_LENGTH, seatOf, type Lobby, type LobbyMode, type Player, type PlayerId, type Pseudonym } from '@/domain/game';
 import { focusable, sinks } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
 import { useCanNativeShare, type ShareInviteResult } from '@/ui/lib/shareInvite';
 import { button, errorText, field, pastWords, primary } from '@/ui/page/pageStyles';
 import { PlainField } from '@/ui/page/PlainField';
 import { PlayerFace } from '@/ui/page/PlayerFace';
+import { RemoveButton, RemovePlayerSheet } from './RemovePlayer';
+import { PlayerRow, playerDetail, playerName, playerRow, playersList, rowButton } from './PlayerRow';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { cardTitle, plainCard } from '@/ui/player/SettingsRow';
 import { GridSizePicker } from '@/ui/v2/GridSizePicker';
@@ -32,6 +34,7 @@ export interface SalonScreenProps {
   readonly onSetGridConfig: (width: number, height: number) => void;
   /** The choice of the game shows only when the server gives a mode and the page can change it. */
   readonly onSetMode?: (mode: LobbyMode) => void;
+  readonly onRemovePlayer: (playerId: PlayerId) => void;
   readonly onStart: () => void;
   readonly onRotateCode: () => void;
   // See ShareInviteResult (shareInvite.ts) for the gating rule.
@@ -51,20 +54,14 @@ const cardHead = css({ '--under': '0px', display: 'flex', alignItems: 'center', 
 const headAction = cx(css({ display: 'inline-flex', alignItems: 'center', gap: '7px', minHeight: '44px', padding: 0, border: 0, borderRadius: '10px', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', cursor: 'pointer' }), wordsNotReady);
 const codeRow = css({ '--under': '0px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', margin: '0 -4px 14px 0' });
 const code = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '36px', fontWeight: 'semibold', lineHeight: '44px', letterSpacing: '0.12em' });
-const iconButton = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '44px', height: '44px', flex: 'none', padding: 0, border: 0, borderRadius: '50%', bg: 'ws.surfaceSoft', color: 'ws.text', cursor: 'pointer' });
 const share = cx(css({ bg: 'ws.modeMulti', color: 'white' }), notReady);
 const copied = css({ margin: '10px 0 0', fontSize: '15px', fontWeight: 'bold', textAlign: 'center', _empty: { display: 'none' } });
 const waiting = css({ display: 'flex', alignItems: 'center', gap: '16px' });
 const grow = css({ flex: 1, minWidth: 0 });
 const waitingDrawing = css({ marginTop: '12px' });
 const waitingTitle = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '21px', fontWeight: 'semibold', lineHeight: '1.2', overflowWrap: 'anywhere' });
-const list = cx(plainCard, css({ listStyle: 'none', margin: 0, padding: '4px 18px', '& > :not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' } }));
-const row = css({ display: 'flex', alignItems: 'center', gap: '13px', minHeight: '64px', padding: '8px 0' });
-const words = css({ flex: 1, minWidth: 0 });
-const name = css({ display: 'block', fontSize: '16px', fontWeight: 'black', lineHeight: '22px', overflowWrap: 'anywhere' });
-const detail = css({ display: 'block', margin: 0, fontSize: '14px', fontWeight: 'bold', lineHeight: '19px', color: 'ws.textMuted' });
-const hostBadge = css({ flex: 'none', padding: '4px 10px', borderRadius: '9px', bg: 'ws.markerSoft', color: 'ws.onMarkerSoft', fontSize: '13.5px', fontWeight: 'black' });
 const freeSeat = css({ width: '40px', height: '40px', flex: 'none', borderRadius: '50%', border: '2px dashed token(colors.ws.textMuted)' });
+const focusTarget = css({ outline: 'none' });
 const leave = css({ alignSelf: 'center', minHeight: '44px', padding: '0 10px', border: 0, borderRadius: '12px', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'black', textDecoration: 'underline', textUnderlineOffset: '4px', cursor: 'pointer' });
 
 const SELF_STATE: Record<ConnectionState, () => string> = {
@@ -86,6 +83,7 @@ export function SalonScreen({
   onRename,
   onSetGridConfig,
   onSetMode,
+  onRemovePlayer,
   onStart,
   onRotateCode,
   onCopyShareUrl,
@@ -115,6 +113,11 @@ export function SalonScreen({
     })();
   };
 
+  const [removing, setRemoving] = useState<Player | null>(null);
+  if (removing && !isHost) setRemoving(null);
+  // The button that asked goes with its player.
+  const askedFrom = useRef<HTMLButtonElement>(null);
+  const playersTitle = useRef<HTMLHeadingElement>(null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<string>(me?.pseudonym ?? '');
   const commitRename = () => {
@@ -140,7 +143,7 @@ export function SalonScreen({
       </div>
       <div className={codeRow}>
         <p className={code}>{(codeRevealed && lobby.code) || HIDDEN_CODE}</p>
-        <button type="button" className={cx(iconButton, focusable, sinks)} onClick={() => setCodeRevealed((v) => !v)} disabled={awaited} aria-busy={awaited || undefined} aria-label={codeRevealed ? t('lobby.aria.hideCode') : t('lobby.aria.showCode')}>
+        <button type="button" className={cx(rowButton, focusable, sinks)} onClick={() => setCodeRevealed((v) => !v)} disabled={awaited} aria-busy={awaited || undefined} aria-label={codeRevealed ? t('lobby.aria.hideCode') : t('lobby.aria.showCode')}>
           {codeRevealed ? <EyeSlash size={21} weight="bold" aria-hidden="true" /> : <Eye size={21} weight="bold" aria-hidden="true" />}
         </button>
       </div>
@@ -185,35 +188,35 @@ export function SalonScreen({
             <PlayerFace pseudonym={host?.pseudonym ?? ''} seat={host ? seatOf(lobby.players, host) : 0} size={56} />
             <div className={lobby.mode ? grow : undefined}>
               <h2 className={waitingTitle}>{hostStarts(host, inRace)}</h2>
-              <p className={detail}>{inRace ? t('v2.multiplayer.mode.race.rule') : t('v2.multiplayer.salon.size', { width: lobby.gridConfig.width, height: lobby.gridConfig.height })}</p>
+              <p className={playerDetail}>{inRace ? t('v2.multiplayer.mode.race.rule') : t('v2.multiplayer.salon.size', { width: lobby.gridConfig.width, height: lobby.gridConfig.height })}</p>
               {lobby.mode ? <div className={waitingDrawing}><ModeDrawing mode={lobby.mode} onCard /></div> : null}
             </div>
           </section>
         )}
 
         <section aria-label={t('v2.multiplayer.presence.aria.players')}>
-          <h2 className={cardTitle}>{t('lobby.waitingRoom.playersHeading', { current: lobby.players.length, max: MAX_PLAYERS })}</h2>
-          <ul className={list}>
+          <h2 ref={playersTitle} tabIndex={-1} className={cx(cardTitle, focusTarget)}>{t('lobby.waitingRoom.playersHeading', { current: lobby.players.length, max: MAX_PLAYERS })}</h2>
+          <ul className={playersList}>
             {lobby.players.map((p) => {
               const isSelf = p.playerId === currentPlayerId;
               return (
-                <li key={p.playerId} className={row}>
-                  <PlayerFace pseudonym={p.pseudonym} seat={seatOf(lobby.players, p)} size={40} />
-                  <span className={words}>
-                    {isSelf && editing ? rename : <span className={name}>{p.pseudonym}</span>}
+                <PlayerRow key={p.playerId} player={p} players={lobby.players} isHost={p === host} words={
+                  <>
+                    {isSelf && editing ? rename : <span className={playerName}>{p.pseudonym}</span>}
                     {isSelf && pseudonymError != null ? <span className={errorText} role="alert">{pseudonymError}</span> : null}
-                    {isSelf && editing ? null : <span className={detail}>{isSelf ? SELF_STATE[connectionState]() : t('v2.multiplayer.salon.online')}</span>}
-                  </span>
-                  {p === host ? <span className={hostBadge}>{t('v2.multiplayer.host.badge')}</span> : null}
+                    {isSelf && editing ? null : <span className={playerDetail}>{isSelf ? SELF_STATE[connectionState]() : t('v2.multiplayer.salon.online')}</span>}
+                  </>
+                }>
                   {isSelf && !editing ? (
-                    <button type="button" className={cx(iconButton, focusable, sinks)} aria-label={t('v2.multiplayer.salon.changePseudo')} onClick={() => { setDraft(p.pseudonym); onClearPseudonymError?.(); setEditing(true); }}>
-                      <PencilSimple size={20} weight="bold" aria-hidden="true" />
+                    <button type="button" className={cx(rowButton, focusable, sinks)} aria-label={t('v2.multiplayer.salon.changePseudo')} onClick={() => { setDraft(p.pseudonym); onClearPseudonymError?.(); setEditing(true); }}>
+                      <PencilSimple size={22} weight="bold" aria-hidden="true" />
                     </button>
                   ) : null}
-                </li>
+                  {isHost && !isSelf ? <RemoveButton player={p} onClick={(event) => { askedFrom.current = event.currentTarget; setRemoving(p); }} /> : null}
+                </PlayerRow>
               );
             })}
-            {free > 0 ? <li className={row}><span className={freeSeat} aria-hidden="true" /><span className={detail}>{t('v2.multiplayer.salon.free', { count: free })}</span></li> : null}
+            {free > 0 ? <li className={playerRow}><span className={freeSeat} aria-hidden="true" /><span className={playerDetail}>{t('v2.multiplayer.salon.free', { count: free })}</span></li> : null}
           </ul>
         </section>
 
@@ -229,6 +232,7 @@ export function SalonScreen({
 
         <button type="button" className={cx(leave, focusable)} onClick={onLeave}>{t('v2.multiplayer.leave')}</button>
       </div>
+      <RemovePlayerSheet player={removing} players={lobby.players} onClose={() => setRemoving(null)} onConfirm={(playerId) => { askedFrom.current = null; onRemovePlayer(playerId); }} finalFocusEl={() => (askedFrom.current?.isConnected ? askedFrom.current : playersTitle.current)} />
     </SkyPage>
   );
 }

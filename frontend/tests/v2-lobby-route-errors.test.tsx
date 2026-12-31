@@ -69,6 +69,7 @@ function makeStubGameClient() {
     cellFocus: () => {},
     leaveLobby: () => { calls.leaveLobby += 1; },
     rotateCode: () => {},
+    removePlayer: () => {},
     rematch: () => {},
     returnToSalon: () => {},
     giveUp: () => {},
