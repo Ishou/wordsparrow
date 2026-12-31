@@ -620,6 +620,7 @@ ADR-0137  grid/infrastructure/src/main/resources/layouts/15x12.txt  Prefer new l
 ADR-0137  grid/infrastructure/src/main/kotlin/com/bliss/grid/infrastructure/persistence/CsvWordRepository.kt  Private never-daily-lemmas.txt and hard-lemmas.txt match the lemma of the row, not the surface
 ADR-0138  frontend/src/design-system/look/paperRoles.ts   Every colour of the site, by role, for the four ambiences and the stronger contrast; a new role enters a list of `tests/paper-contrast.test.ts`; the seats keep their hues, in brighter tones, and stay 3:1 with their ring
 ADR-0138  frontend/src/ui/paper-look/**                  Cut paper (amends ADR-0129): one garden from one spot, one light, thickness by distance, one pattern per matter; the bird is the cell and is never framed; no use changes
+ADR-0138  scripts/fonts/title_font.py               §8: cuts Rowdies 400 and 700, and prints the size of the stand-in written in `fonts.css`; run it again with a new version of the font
 ```
 
 ## Adding entries

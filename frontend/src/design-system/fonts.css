@@ -1,14 +1,44 @@
-/* ADR-0072 §3 — v2 type stack; font-display:block + Nunito render-gate prevent FOUT (Fredoka wordmark uses swap). */
+/* ADR-0138 §8 — only the text font (Nunito) holds the first paint; a title waits in a stand-in of its size, so nothing moves when Rowdies lands. */
 
-/* ── Fredoka Variable — display (wsDisplay) ── */
+/* ── Rowdies — titles and letters (wsDisplay), cut by scripts/fonts/title_font.py; two weights: 500 takes the first, 600 the second ── */
 @font-face {
-  font-family: 'Fredoka Variable';
+  font-family: 'Rowdies';
   font-style: normal;
   font-display: swap;
-  font-weight: 300 700;
-  src: url('@fontsource-variable/fredoka/files/fredoka-latin-ext-wght-normal.woff2') format('woff2-variations');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  font-weight: 400;
+  src: url('./fonts/rowdies/rowdies-400.woff2') format('woff2');
 }
+@font-face {
+  font-family: 'Rowdies Stand-in';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2') format('woff2-variations');
+  size-adjust: 108.3%;
+  ascent-override: 92.1%;
+  descent-override: 22.6%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Rowdies';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url('./fonts/rowdies/rowdies-700.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Rowdies Stand-in';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url('@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2') format('woff2-variations');
+  size-adjust: 108%;
+  ascent-override: 92.3%;
+  descent-override: 22.7%;
+  line-gap-override: 0%;
+}
+
+/* ── Fredoka Variable — the clue beside the grid (wsClueAlone); only a page with a grid fetches it ── */
 @font-face {
   font-family: 'Fredoka Variable';
   font-style: normal;

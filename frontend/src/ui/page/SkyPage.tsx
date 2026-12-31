@@ -44,7 +44,7 @@ const wideColumn = css({ lg: { maxWidth: '1088px', paddingInline: '24px' } });
 const wideTitle = css({ srOnly: true, lg: { srOnly: false, '& > h1': { margin: '-10px 0 40px calc(3px - 0.04em)', fontSize: '36px' } } });
 const phoneOnly = css({ lg: { display: 'none' } });
 const brand = css({ display: 'none', lg: { display: 'inline-flex', alignItems: 'center', minHeight: '44px', marginLeft: '-8px', paddingInline: '8px 13px', borderRadius: 'wsTouchPill', textDecoration: 'none' } });
-const heading = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '29px', fontWeight: 'semibold', lineHeight: '1.12', color: 'ws.skyText', outline: 'none' });
+const heading = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '29px', fontWeight: 'semibold', '@media (max-width: 343px)': { fontSize: '26px' }, lineHeight: '1.12', color: 'ws.skyText', outline: 'none' });
 
 /** A page away from the home: a strip of sky, a way back and a title. */
 export function SkyPage({ title, titleRef, backTo, wide = false, inDialog = false, ends = 'ground', children }: {

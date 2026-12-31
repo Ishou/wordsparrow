@@ -200,7 +200,7 @@ export const fr = {
   'play.lockup.horizontal.title': 'Horizontal',
   'play.lockup.horizontal.sub': 'icône + nom · côte à côte',
   'play.lockup.appHeaderHint': '≈ en-tête app',
-  'play.lockup.fontSpec': 'Fredoka 500 jade · 600 sakura · lettre-espacement −0.015em',
+  'play.lockup.fontSpec': 'Rowdies 400 jade · 700 sakura · lettre-espacement −0.015em',
   'play.lockup.vertical.title': 'Vertical',
   'play.lockup.vertical.sub': 'icône au-dessus du nom · empilé',
   'play.lockup.contexts.title': 'Contextes',

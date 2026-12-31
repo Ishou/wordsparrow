@@ -68,8 +68,8 @@ export default defineConfig({
         heading: { value: '"Fraunces Variable", Georgia, "Times New Roman", serif' },
         // Lekton's constant advance lets clue_metrics.py use a pure char-count predicate.
         mono: { value: '"Lekton", ui-monospace, "SFMono-Regular", Menlo, "Cascadia Code", monospace' },
-        // WordSparrow v2 (ADR-0072): Fredoka display and grid letters, Nunito UI, narrow Fredoka clues, Spline Sans Mono figures.
-        wsDisplay: { value: '"Fredoka Variable", "Nunito Variable", system-ui, sans-serif' },
+        // WordSparrow v2 (ADR-0072): Rowdies display and grid letters (ADR-0138), Nunito UI, narrow Fredoka clues, Spline Sans Mono figures.
+        wsDisplay: { value: '"Rowdies", "Rowdies Stand-in", "Nunito Variable", system-ui, sans-serif' },
         wsUi: { value: '"Nunito Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' },
         wsMono: { value: '"Spline Sans Mono", ui-monospace, "SFMono-Regular", Menlo, monospace' },
         wsClue: { value: '"WordSparrow Clue", "Fredoka Variable", "Nunito Variable", system-ui, sans-serif' },

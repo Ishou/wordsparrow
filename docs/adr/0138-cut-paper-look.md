@@ -133,8 +133,8 @@ words at 4.5:1, which leaves no room for more. « Mot signé » in the clue pane
 - For some days the site is half old, half new: rounded shapes and the old scenery under the new colours.
 - Going back means reverting each piece, not one line.
 - The scenery is drawn in more shapes than today: pages grow by some kilobytes, more so if the drawings
-  for a phone and for a computer are both in the page. Rowdies takes 35.6 kB where Fredoka takes 29.7,
-  and has fixed weights only (300, 400, 700).
+  for a phone and for a computer are both in the page. Rowdies has fixed weights only: two
+  are cut for the site (400, 700), 17.6 kB together. A page with a grid also keeps Fredoka, for its clue.
 - The grid is a light surface in a dark page at night, brighter than today.
 - Every drawing is code to maintain by hand, for four ambiences.
 - What answers a touch on the sun has to be drawn again, since it has no rays to turn.

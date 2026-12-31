@@ -107,10 +107,10 @@ import type { Pseudonym, SessionId } from '@/domain/game';
 // v2 (ADR-0072) faces, declared inline with font-display: block — see the file header.
 import '@/design-system/fonts.css';
 import '@/ui/styles/index.css';
-// ADR-0072 §3 — preload above-the-fold v2 faces (Fredoka + Nunito latin) to fill the block window.
-import fredokaLatinUrl from '@fontsource-variable/fredoka/files/fredoka-latin-wght-normal.woff2?url';
+// ADR-0072 §3 — preload above-the-fold v2 faces (Rowdies + Nunito latin) to fill the block window.
+import rowdiesUrl from '@/design-system/fonts/rowdies/rowdies-700.woff2?url';
 import nunitoLatinUrl from '@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2?url';
-for (const href of [fredokaLatinUrl, nunitoLatinUrl]) {
+for (const href of [rowdiesUrl, nunitoLatinUrl]) {
   const link = document.createElement('link');
   link.rel = 'preload';
   link.as = 'font';
@@ -441,7 +441,7 @@ enableMocks()
       if (!container.contains(el)) el.remove();
     });
 
-    // ADR-0072 §3 — gate paint on the UI font (Nunito) only, 800ms cap; Fredoka wordmark swaps in.
+    // ADR-0072 §3 — gate paint on the UI font (Nunito) only, 800ms cap; titles swap in.
     if (typeof document !== 'undefined' && typeof document.fonts?.load === 'function') {
       const ready = document.fonts
         .load('1em "Nunito Variable"')
