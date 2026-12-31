@@ -138,13 +138,104 @@ for (const { grids, first, then } of [
 
   await page.reload();
   await answer('__answerLists');
-  // The next visit knows how many games to wait for, and without any it waits for nothing.
+  // The next visit has the games of this one, and waits for nothing.
   await expect(links).toHaveCount(1);
-  await expect(waiting).toHaveCount(grids === 5 ? 0 : 1);
+  await expect(waiting).toHaveCount(0);
   expect(await places()).toEqual(last);
   await answer('__answerGames');
   await expect(links).toHaveText(/\d+/);
   expect(await places()).toEqual(last);
+});
+
+const FEW = { ...PERSONAS.subscriber, past: [40, 0, 70], custom: [], games: GAMES.slice(0, 2) };
+const JOINED = { ...GAMES[4]!, lastActivityAt: new Date().toISOString() };
+const CHANGES = {
+  'the same games': { games: FEW.games, says: 'Avec Léa et Tom' },
+  'a new game': { games: [JOINED, ...FEW.games], says: 'Avec Léa et Tom' },
+  'a game gone': { games: FEW.games.slice(1), says: 'Partie à 3 introuvable, finie ou quittée' },
+  'a slow server': { games: FEW.games, says: 'Avec Léa et Tom', slowMs: 9_000 },
+  'an unreachable server': { games: null, says: 'Partie à 3', slowMs: 50_000 },
+};
+
+/** Once `e2e.games` is set, the next visit is told who is there and which games there are when `__tell` is called. */
+async function holdNextVisit(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const send = window.fetch;
+    const next = sessionStorage.getItem('e2e.games');
+    const told = new Promise<void>((give) => Object.assign(window, { __tell: give }));
+    window.fetch = async (input, init) => {
+      const asked = input instanceof Request ? input.url : String(input);
+      if (asked.includes('/v1/lobbies/')) return Response.json({ type: 'about:blank', title: 'gone', status: 404 }, { status: 404 });
+      const lobbies = asked.endsWith('/lobbies');
+      if (next === null || !(lobbies || asked.endsWith('/auth/whoami'))) return send(input, init);
+      await told;
+      if (next === 'null') throw new TypeError('unreachable');
+      return lobbies ? Response.json(JSON.parse(next)) : send(input, init);
+    };
+  });
+}
+
+for (const [change, { games, says, slowMs = 0 }] of Object.entries<{ games: ReadonlyArray<unknown> | null; says: string; slowMs?: number }>(CHANGES)) for (const width of change === 'a new game' ? [390, 900, 1280] : [390, 1280]) test(`the list of the last visit shows at once and moves nothing with ${change}, ${width} px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.clock.install();
+  await become(page, FEW, 'apresMidi');
+  await holdNextVisit(page);
+  const cards = page.locator('[data-resume] li:not([aria-hidden]) a[href]');
+  const hrefs = () => cards.evaluateAll((all) => all.map((card) => card.getAttribute('href')));
+  await page.goto('/');
+  await expect(cards.filter({ hasText: 'Avec Léa et Tom' })).toHaveCount(1);
+  await expect(page.getByRole('link', { name: 'Voir les 4' }).first()).toBeAttached();
+  const last = await hrefs();
+  expect(last).toHaveLength(5);
+  await page.evaluate((next) => sessionStorage.setItem('e2e.games', next), JSON.stringify(games));
+
+  expect(await movedWhileLoading(page, async () => {
+    expect(await hrefs()).toEqual(last);
+    await expect(cards.filter({ hasText: 'Partie à 3' })).toHaveCount(1);
+    await expect(page.getByText(/^Voir les \d/)).toHaveCount(0);
+    if (slowMs) await page.clock.fastForward(slowMs);
+    await page.evaluate(() => (window as unknown as { __tell: () => void }).__tell());
+    if (slowMs) await page.clock.fastForward(slowMs);
+    await expect(cards.filter({ hasText: says })).toHaveCount(1);
+    await expect(page.locator('[data-resume] a[href="/grilles/en-cours"]').first()).toHaveText(games ? `Voir les ${games.length + 2}` : 'Voir tout');
+  })).toEqual([]);
+  expect((await hrefs()).slice(0, 5)).toEqual(last);
+  expect((await hrefs()).slice(5)).toEqual(change === 'a new game' ? [`/lobby/${JOINED.id}`] : []);
+
+  if (change !== 'a game gone') return;
+  await cards.filter({ hasText: says }).click();
+  await expect(page.getByRole('heading', { name: 'Partie introuvable' })).toBeVisible();
+  await page.getByRole('button', { name: 'Accueil' }).click();
+  await expect(cards.first()).toBeVisible();
+  expect(await hrefs()).not.toContain(`/lobby/${FEW.games[0]!.id}`);
+});
+
+const LONG = ['Anne-Charlotte Montgolfier-Duval', 'Maximilien de la Tour-Beauregard', 'Barthélemy-Emmanuel Kerguelen'].map((pseudonym) => ({ pseudonym, self: false }));
+const kept = PERSONAS.subscriber.games![0]!;
+const became = (over: object, days = 1) => ({ ...kept, playerCount: 4, players: [{ pseudonym: 'Mésange', self: true }, ...LONG], lastActivityAt: new Date(Date.now() - days * 86_400_000).toISOString(), ...over });
+const OUTCOMES = {
+  'became something else': [
+    became({ state: 'COMPLETED', stillToFinish: false }, 5), became({ state: 'COMPLETED', stillToFinish: true }), became({ stillToFinish: false }), became({ stillToFinish: true }),
+    became({ stillToFinish: true, ownerless: true }), became({ state: 'WAITING' }), became({ state: 'WAITING', ownerless: true }), became({ ownerless: true }), null,
+  ],
+  'were played or finished on another day': [0, 2, 3, 4, 5, 6].flatMap((days) => [became({}, days), became({ state: 'COMPLETED' }, days)]),
+};
+
+for (const [what, outcomes] of Object.entries(OUTCOMES)) for (const width of [360, 375, 390, 540, 768, 1280]) test(`games that ${what}, with friends whose names are long, move nothing, ${width} px`, async ({ page }) => {
+  const id = (i: number) => `${kept.id.slice(0, -2)}${i + 10}`;
+  await page.setViewportSize({ width, height: 900 });
+  await become(page, { ...PERSONAS.subscriber, past: [], custom: [], games: outcomes.map((_, i) => ({ ...kept, id: id(i) })) }, 'apresMidi');
+  await holdNextVisit(page);
+  const lines = page.locator('[data-resume] li:not([aria-hidden]) :is(a, button)');
+  await page.goto('/');
+  await expect(lines.first()).toContainText('Avec Léa et Tom');
+  await page.evaluate((next) => sessionStorage.setItem('e2e.games', next), JSON.stringify(outcomes.flatMap((game, i) => (game ? [{ ...game, id: id(i) }] : []))));
+  expect(await movedWhileLoading(page, async () => {
+    await expect(lines).toHaveCount(outcomes.length);
+    await expect(lines.first()).toContainText('Partie à 3');
+    await page.evaluate(() => (window as unknown as { __tell: () => void }).__tell());
+    await expect(lines.filter({ hasText: 'Avec Anne' }).first()).toBeAttached();
+  })).toEqual([]);
 });
 
 test('the page of all games says that they could not be loaded, and shows them once they can be', async ({ page }) => {

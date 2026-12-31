@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { CaretRight, UserCircle } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
-import { gamesExpected, rememberGames } from '@/application/session/HomeMemory';
+import { gamesExpected } from '@/application/session/HomeMemory';
 import { sortGames } from '@/ui/grids/gamesModel';
 import { useGames, type Games, type GamesDeps } from '@/ui/grids/useGames';
 import { t } from '@/ui/i18n';
@@ -10,6 +10,7 @@ import { LINES, ResumeSection } from '@/ui/resume/ResumeSection';
 import { useResume } from '@/ui/resume/useResume';
 import { WeekStrip } from './WeekStrip';
 import type { StartedGrid } from './homeModel';
+import { useClaim, useListedGames, type ListedGames } from './useListedGames';
 import { focusable, fourColumns, raised, sectionHead, sectionLink, sectionTitle, sectionWords, veil } from './homeStyles';
 import type { HomeModel } from './useHomeModel';
 
@@ -61,25 +62,25 @@ function WithGames({ multiplayer, ...rest }: PlayerSectionsProps & { readonly mu
   const { homeMemory } = multiplayer;
   const games = useGames(multiplayer);
   const [expectedGames] = useState(() => (games.loading ? gamesExpected(homeMemory) : games.list.length));
-  const answered = !games.loading && !games.failed;
-  useEffect(() => {
-    if (answered && homeMemory && games.player !== null) rememberGames(homeMemory, games.player, sortGames(games.list, new Date()).current);
-  }, [answered, games.list, games.player, homeMemory]);
-  return <Sections {...rest} games={games} expectedGames={expectedGames} />;
+  const listed = useListedGames(games, multiplayer);
+  const claim = useClaim(listed, games.claim);
+  // Answered while nobody knows who is there, their number would be a guest's.
+  const failed = games.failed || (listed.last === true && !games.loading);
+  return <Sections {...rest} games={{ ...games, failed, claim }} listed={listed} expectedGames={expectedGames} />;
 }
 
 type Shape = 'none' | 'beside' | 'tall';
 const BESIDE = 3;
 const shapeOf = (lines: number): Shape => (lines === 0 ? 'none' : lines > BESIDE ? 'tall' : 'beside');
 
-function Sections({ model, games, expectedGames: known, onSignIn }: Omit<PlayerSectionsProps, 'multiplayer'> & { readonly games?: Games; readonly expectedGames: number | undefined }) {
+function Sections({ model, games, listed: listedGames, expectedGames: known, onSignIn }: Omit<PlayerSectionsProps, 'multiplayer'> & { readonly games?: Games; readonly listed?: ListedGames; readonly expectedGames: number | undefined }) {
   const expectedGames = known ?? 1;
   const { started, received, catchUp, action, today, listsLoading } = model;
   // The grid the main button opens is not repeated, but counts on the page of all of them.
   const listed = action.kind === 'finish-other' ? started.slice(1) : started;
   const offered = today.status === 'solved' && started.length === 0 ? 1 : 0;
   const missed = catchUp.slice(offered, offered + LINES).map(toPlay);
-  const resume = useResume({ started: [...listed, ...received], startedLoading: listsLoading, missed, fillTo: LINES, games, awaitGames: expectedGames > 0 });
+  const resume = useResume({ started: [...listed, ...received], startedLoading: listsLoading, missed, fillTo: LINES, grids: [...started, ...received, ...catchUp.map(toPlay)], games: listedGames, awaitGames: expectedGames > 0 });
   const begun = listed.length + received.length + expectedGames;
   // The game nobody is sure of does not count here: « Voir les N » would come under the lines, then leave.
   const sure = listed.length + received.length + (known ?? 0);

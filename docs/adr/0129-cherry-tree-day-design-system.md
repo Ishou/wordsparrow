@@ -648,7 +648,7 @@ and « Jouer autrement » take a half each. No empty block is ever drawn, and th
 half of the width in every case. A guest's « Garde tes grilles » comes right after the
 week.
 
-**While it loads** the shape of the last visit is kept, and nothing moves. A player with
+**While it loads**, where the device keeps no list of games, the shape of the last visit is kept, and nothing moves. A player with
 games waits for both sources, 3 s at most for the games: then the grids show, with one
 place held for the games (also on a first visit, when nobody knows whether there are any), where « Impossible de charger tes parties » can be said. The
 number in « Voir les N » is written once both have answered, never before.
@@ -660,6 +660,23 @@ join code, since what is about friends must not outlive their account. The game
 being played brings its own line up to date; one that is left, or no longer exists, goes. The
 list leaves the device with sign-out and « Effacer mes données ». An account's also goes on a visit
 where nobody, or another account, is signed in; a guest's stays until somebody signs in.
+
+They show at once with the grids, then the list corrects itself. « Partie à 3 » stands
+where the names come.
+
+- *Nothing takes nor leaves a place* once that list is drawn. What is no longer to be
+  resumed keeps its line until the page is left, and says so: « Partie à 3, introuvable,
+  finie ou quittée », or what it became. Closing the gap would bring the next line under a finger
+  already on its way. What is new stands after everything else: at the end of the row on a phone,
+  in « Voir les N » alone on a computer, where one more line would shrink the others.
+- *Pressed before the correction*, a game that no longer exists opens « Partie introuvable »,
+  one that was left says why it cannot be joined; both lead back to a home that has forgotten it.
+- *A game without a host*, pressed before the correction, is taken over only once the server has told
+  who is there and that it still has none; until then nothing is sent, for eight seconds at most.
+- *Every line of words holds in the room kept for it*: a card that grew would push the week down.
+- *The placeholders show instead* where nobody was ever known, once a session has had time to
+  end (seven days), and as soon as the server names somebody else.
+- *Without an answer* the list stays, and « Voir tout » says what could not be loaded.
 
 **« Voir les N »** leads to `/grilles/en-cours`, one page for all of it: the same order, a
 menu on each game to invite or leave, finished games under the rest for seven days. N
