@@ -446,7 +446,7 @@ ADR-0129  frontend/src/ui/page/**                        Controls float over a p
 ADR-0129  frontend/src/ui/v2/**                          Design system « une journée dans le cerisier »: roles, shapes, motion, 44 px targets
 ADR-0129  frontend/src/ui/lib/playerColor.ts             Eight fixed player colours, one per seat; pink reserved for the current word (amends ADR-0086)
 ADR-0129  frontend/src/domain/game/types.ts             `seatOf`: a player's seat gives their colour on every screen, letters of a shared grid included
-ADR-0129  frontend/src/ui/components/grid/**             The grid (§10): close view to play, whole view as a map on a phone; spacing, arrows, current clue
+ADR-0129  frontend/src/ui/components/grid/**             The grid (§10): close view to play, whole view as a map on a phone, clues drawn at every size; spacing, arrows, current clue
 ADR-0129  frontend/src/ui/components/grid/playLayout.ts   Cells and gaps (§10) are whole pixels of the screen: take them from `useBoardGeometry`, never a fixed size; a scale at rest goes through `crisp` in camera.ts
 ADR-0129  frontend/src/ui/components/grid/useGridNavigation.ts  The cursor never leaves a word by itself, found or not (§13, amends §12); a locked cell always shows the letter the server knows
 ADR-0129  frontend/src/ui/lib/motion.ts                  Motion of the game (§12): `transform` and `opacity` only, on the tokens, nothing with reduced motion; never delays a letter

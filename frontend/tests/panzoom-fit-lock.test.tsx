@@ -56,7 +56,7 @@ describe('PanZoom, first view', () => {
     // Columns 4 to 8 and row 6, in the middle.
     expect(x).toBe(200 - (4 * 60 + 8 * 60 + 56) / 2);
     expect(y).toBe(250 - (6 * 60 + 28));
-    expect(onViewChange.mock.calls).toEqual([[{ whole: false, single: false, far: false }]]);
+    expect(onViewChange.mock.calls).toEqual([[{ whole: false, single: false }]]);
   });
 
   it('opens whole when its cells are readable that way, with no other view', () => {
@@ -64,7 +64,7 @@ describe('PanZoom, first view', () => {
     const onViewChange = vi.fn();
     const { container } = open({ onViewChange });
     expect(camera(container).scale).toBeCloseTo(66 / 60);
-    expect(onViewChange.mock.calls).toEqual([[{ whole: true, single: true, far: false }]]);
+    expect(onViewChange.mock.calls).toEqual([[{ whole: true, single: true }]]);
   });
 
   it('opens again on a change of room before the player moves anything', () => {
@@ -259,18 +259,38 @@ describe('PanZoom, at rest after a zoom', () => {
   });
 });
 
-describe('PanZoom, clue text', () => {
-  it('is too small on the whole view, where a press comes close to that point', () => {
-    const onViewChange = vi.fn();
-    const { ref, container } = open({ onViewChange });
-    const far = () => onViewChange.mock.lastCall![0].far;
-    expect(far()).toBe(false);
-    expect(ref.current!.approach(10, 10)).toBe(false);
-    act(() => ref.current!.toggle(WORD));
-    expect(far()).toBe(true);
-    act(() => expect(ref.current!.approach(200, 250)).toBe(true));
-    expect(far()).toBe(false);
-    expect(camera(container).scale).toBe(1);
+describe('PanZoom, a press on a cell', () => {
+  const press = (opened: ReturnType<typeof open>) => opened.ref.current!.approach(200, 250);
+
+  it('comes close to that point from the whole grid', () => {
+    const opened = open();
+    act(() => opened.ref.current!.toggle(WORD));
+    act(() => expect(press(opened)).toBe(true));
+    expect(camera(opened.container).scale).toBe(1);
+  });
+
+  it('keeps the size a player chose, however small, short of the whole grid', () => {
+    const opened = open();
+    act(() => opened.ref.current!.toggle(WORD));
+    const whole = camera(opened.container).scale;
+    fireEvent.wheel(stageOf(opened.container), { deltaY: -90, clientX: 120, clientY: 300 });
+    const chosen = camera(opened.container).scale;
+    expect(chosen).toBeGreaterThan(whole);
+    expect(chosen).toBeLessThan(0.7);
+    act(() => expect(press(opened)).toBe(false));
+    expect(camera(opened.container).scale).toBe(chosen);
+  });
+
+  it('comes close when the cells are too small for a finger, whole grid or not', () => {
+    const opened = open({ board: { ...BOARD, columns: 28, rows: 20 } });
+    act(() => opened.ref.current!.toggle(WORD));
+    const whole = camera(opened.container).scale;
+    fireEvent.wheel(stageOf(opened.container), { deltaY: -90, clientX: 120, clientY: 300 });
+    const { scale } = camera(opened.container);
+    expect(scale).toBeGreaterThan(whole * 1.1);
+    expect(scale * BOARD.cell).toBeLessThan(24);
+    act(() => expect(press(opened)).toBe(true));
+    expect(camera(opened.container).scale).toBe(1);
   });
 });
 
@@ -294,7 +314,7 @@ describe('PanZoom, opened again where it was left', () => {
     const onViewChange = vi.fn();
     const { container, ref } = open({ openAt: view, onViewChange });
     expect(camera(container)).toEqual(seen);
-    expect(onViewChange.mock.calls).toEqual([[{ whole: view.whole, single: false, far: view.whole }]]);
+    expect(onViewChange.mock.calls).toEqual([[{ whole: view.whole, single: false }]]);
     act(() => ref.current!.follow(WORD, 'choose'));
     expect(camera(container)).toEqual(seen);
     expect(stageOf(container).style.transition).toBe('none');

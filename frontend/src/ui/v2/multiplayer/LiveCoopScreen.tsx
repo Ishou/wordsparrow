@@ -164,7 +164,7 @@ export function LiveCoopScreen({
       knownGone.current.add(playerId);
     }
   }, [gone, say]);
-  const [view, setView] = useState<BoardView>({ whole: false, single: false, far: false });
+  const [view, setView] = useState<BoardView>({ whole: false, single: false });
 
   const entryAt = useMemo(() => {
     const m = new Map<string, string>();

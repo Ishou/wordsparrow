@@ -39,13 +39,6 @@ describe('DefCell', () => {
     expect(container.textContent).toBe('Connaissance sommaire');
   });
 
-  it('keeps the clue for a screen reader when its text is not drawn', () => {
-    const { container, getByText, getByRole } = render(<DefCell clues={['Sud', 'Porte-clés']} compoundClues={[false, true]} textHidden />);
-    expect(container.querySelector('[data-lines]')).toBeNull();
-    expect(getByText('Sud')).not.toHaveAttribute('aria-hidden');
-    expect(getByRole('group', { name: /porte-clés/i })).toBeInTheDocument();
-  });
-
   it('announces a compound clue in its accessible name, and leaves plain clues alone', async () => {
     const { container, getByRole, queryByRole, rerender } = render(
       <DefCell clues={['Arc-en-ciel']} compoundClues={[true]} />,

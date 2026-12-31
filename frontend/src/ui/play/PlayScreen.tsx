@@ -104,7 +104,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, gridP
   // Pre-emptive blur on hide so reopening the PWA doesn't re-pop the OS keyboard (inputMode="none" is ignored on resume).
   useResumeBlurOnPwa(touchPrimary);
   const isDesktop = useIsDesktop();
-  const [view, setView] = useState<BoardView>({ whole: false, single: false, far: false });
+  const [view, setView] = useState<BoardView>({ whole: false, single: false });
 
   // Persisted letters: seed the uncontrolled inputs and the auto-validation rehydration.
   const initialEntries = useMemo(() => soloEntriesStore.load(puzzle.id), [soloEntriesStore, puzzle.id]);

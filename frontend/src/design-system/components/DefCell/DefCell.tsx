@@ -57,8 +57,6 @@ export interface DefCellProps {
   readonly inHand?: boolean;
   /** Every answer of this cell is found. */
   readonly validated?: boolean;
-  /** Leaves the text out of the drawing, for a grid too small to read; the clue keeps its accessible name. */
-  readonly textHidden?: boolean;
   /** Tap to focus this cell's word; a repeat tap on a cell with two clues goes to the other one (caller decides). */
   readonly onClick?: () => void;
 }
@@ -75,7 +73,7 @@ function Drawing({ text, box }: { readonly text: string; readonly box: 'whole' |
   );
 }
 
-export function DefCell({ clues, compoundClues, authorClues, activeClue, inHand = false, validated = false, textHidden = false, onClick }: DefCellProps) {
+export function DefCell({ clues, compoundClues, authorClues, activeClue, inHand = false, validated = false, onClick }: DefCellProps) {
   const shared = clues.length > 1;
   return (
     <div
@@ -92,11 +90,11 @@ export function DefCell({ clues, compoundClues, authorClues, activeClue, inHand 
           <div
             key={i}
             data-current={i === activeClue || undefined}
-            className={cx(part, i > 0 && !textHidden && divided, i === activeClue ? current : validated ? done : toFind)}
+            className={cx(part, i > 0 && divided, i === activeClue ? current : validated ? done : toFind)}
             {...(compound && { role: 'group', 'aria-label': `${text}, mot composé, trait d’union` })}
           >
             <span className={spoken} aria-hidden={compound || undefined}>{text}</span>
-            {textHidden ? null : <Drawing text={text} box={shared ? 'half' : 'whole'} />}
+            <Drawing text={text} box={shared ? 'half' : 'whole'} />
           </div>
         );
       })}

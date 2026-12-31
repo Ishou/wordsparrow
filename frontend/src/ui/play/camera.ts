@@ -66,9 +66,9 @@ export function wholeScale(frame: Frame, board: Board): number {
 /** A grid readable as a whole has no close view. */
 export const isSingleView = (frame: Frame, board: Board): boolean => wholeScale(frame, board) * board.cell >= board.readable;
 
-const LEAST_READABLE_PX = 40;
-/** Whether the clues are too small for their text; the two sizes keep a pinch around the limit from flickering. */
-export const isFar = (scale: number, { cell }: Board, wasFar: boolean): boolean => scale * cell < (wasFar ? READABLE_CELL_PX : LEAST_READABLE_PX);
+// WCAG 2.5.8: a smaller target is missed by a finger.
+const LEAST_PRESSED_PX = 24;
+export const tooSmallToPress = (scale: number, { cell }: Board): boolean => scale * cell < LEAST_PRESSED_PX;
 
 interface Axis {
   readonly scale: number;

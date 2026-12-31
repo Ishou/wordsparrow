@@ -129,7 +129,6 @@ describe('the view of a player', () => {
     press(5, 5);
     for (const [row, col] of [[5, 5], [8, 3]] as const) {
       act(() => game.current!.whole());
-      expect(document.querySelector('[data-lines]')).toBeNull();
       expect(document.querySelector('[data-defcell]')).toHaveTextContent(/\w/);
       press(row, col);
       expect(place()).toContain('scale(1)');

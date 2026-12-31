@@ -43,7 +43,7 @@ test.describe('on a phone', () => {
     expect(await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen])).toEqual(['scale(1)']);
   });
 
-  test('the button shows the whole grid, without its clues, and comes back', async ({ page }) => {
+  test('the button shows the whole grid, with its clues, and comes back', async ({ page }) => {
     await openGrid(page);
     const near = await place(page);
     await zoomOut(page);
@@ -52,13 +52,10 @@ test.describe('on a phone', () => {
     const last = await boxOf(letterAt(page, 12, 15));
     expect(first.y).toBeGreaterThanOrEqual(view.y);
     expect(last.x + last.width).toBeLessThanOrEqual(view.x + view.width);
-    await expect(page.locator('[data-lines]')).toHaveCount(0);
-    // Still there for a screen reader.
-    await expect(page.getByRole('group', { name: 'Grille' })).toContainText('Rang ou position');
+    await expect(page.locator('[data-lines^="Rang ou"]')).toBeInViewport({ ratio: 1 });
     await zoomIn(page);
     await still(page);
     expect(await place(page)).toBe(near);
-    await expect(page.locator('[data-lines]').first()).toBeVisible();
   });
 
   test('pressing a cell of the whole grid comes close there', async ({ page }) => {
