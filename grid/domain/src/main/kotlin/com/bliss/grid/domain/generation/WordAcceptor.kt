@@ -20,6 +20,8 @@ internal class WordAcceptor(
     private val themeLimits: Map<String, Int>,
     private val cooldownPolicy: ClueCooldownPolicy,
     private val surfaceLemmas: SurfaceLemmas = SurfaceLemmas.Inert,
+    private val maxPlurals: Int = Int.MAX_VALUE,
+    private val pluralsLast: Boolean = false,
 ) {
     private val usedWords: HashSet<String> = HashSet()
 
@@ -28,6 +30,7 @@ internal class WordAcceptor(
     private val themeUsed: HashMap<String, Int> = HashMap()
     private val usedClues: HashSet<String> = HashSet()
     private val usedGenres: HashSet<String> = HashSet()
+    private var plurals = 0
 
     val themeUsedView: Map<String, Int> get() = themeUsed
 
@@ -35,6 +38,7 @@ internal class WordAcceptor(
      * True iff this [word] is structurally available for placement:
      *  - its surface form is not already placed;
      *  - its lemma is not already placed;
+     *  - it is not one plural too many;
      *  - at least one of its clues has theme within the live cap, is
      *    not on cooldown, is not already in the grid and asks for a genre
      *    of answer the grid does not have yet.
@@ -42,8 +46,11 @@ internal class WordAcceptor(
     fun accepts(word: Word): Boolean {
         if (word.text in usedWords) return false
         if (lemmasOf(word).any { it in usedLemmas }) return false
+        if (plurals >= maxPlurals && word.isPlural()) return false
         return hasUsableClue(word)
     }
+
+    fun isLatePlural(word: Word): Boolean = pluralsLast && word.isPlural()
 
     fun isRecentAnswer(word: Word): Boolean = cooldownPolicy.isRecentAnswer(word.text)
 
@@ -82,6 +89,7 @@ internal class WordAcceptor(
         chosenClue: WordClue,
     ) {
         usedWords += word.text
+        if (word.isPlural()) plurals++
         if (chosenClue.readingKey.isNotEmpty()) usedClues += chosenClue.readingKey
         chosenClue.genre?.let { usedGenres += it }
         for (lemma in lemmasOf(word)) {
@@ -99,6 +107,7 @@ internal class WordAcceptor(
         chosenClue: WordClue,
     ) {
         usedWords -= word.text
+        if (word.isPlural()) plurals--
         usedClues -= chosenClue.readingKey
         chosenClue.genre?.let { usedGenres -= it }
         for (lemma in lemmasOf(word)) {

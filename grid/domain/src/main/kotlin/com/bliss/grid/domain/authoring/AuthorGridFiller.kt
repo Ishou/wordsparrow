@@ -29,10 +29,11 @@ internal class AuthorGridFiller(
         random: Random,
         attempts: Int,
     ): Grid? {
-        val themeLimits = GridConstraints(board.width, board.height, SHORTEST_WORD).effectiveThemeLimits
+        val constraints = GridConstraints(board.width, board.height, SHORTEST_WORD)
         for (attempt in 1..attempts) {
             val slots = SlotRegistry.build(board.toCells(), lexicon, SHORTEST_WORD)?.slots ?: return null
-            val acceptor = WordAcceptor(themeLimits, cooldownPolicy, surfaceLemmas)
+            val acceptor =
+                WordAcceptor(constraints.effectiveThemeLimits, cooldownPolicy, surfaceLemmas, pluralsLast = constraints.pluralsLast)
             for (slot in slots) {
                 val owners = if (slot.axis == SlotAxis.HORIZONTAL) board.acrossWord else board.downWord
                 val word = owners[slot.row * board.width + slot.col]?.word

@@ -150,7 +150,8 @@ class GridGenerator(
                 perturbations++
                 continue
             }
-            val acceptor = WordAcceptor(constraints.effectiveThemeLimits, cooldownPolicy, surfaceLemmas)
+            val acceptor =
+                WordAcceptor(constraints.effectiveThemeLimits, cooldownPolicy, surfaceLemmas, pluralsLast = constraints.pluralsLast)
             val csp = BitmaskCsp(build.slots, lex, acceptor, clock, random)
             if (!csp.initialArcConsistency()) {
                 consecFails++
@@ -328,9 +329,9 @@ class GridGenerator(
         cooldownPolicy: ClueCooldownPolicy = ClueCooldownPolicy.Inert,
     ): Grid? {
         val picked = layouts.shuffled(random).take(LIBRARY_LAYOUT_ATTEMPTS)
-        // The last attempt may use every word, so a corpus or cooldown that cannot do without long conjugations still fills.
+        // The last attempt may use every word, so a corpus or cooldown that cannot do without long conjugations or many plurals still fills.
         val attempts = picked.take(LIBRARY_LAYOUT_ATTEMPTS - 1).map { it to false } + picked.takeLast(1).map { it to true }
-        return attempts.firstNotNullOfOrNull { (layout, longConjugations) ->
+        return attempts.firstNotNullOfOrNull { (layout, everyWord) ->
             fillLayout(
                 layout.toCells(),
                 constraints.minWordLength,
@@ -339,7 +340,9 @@ class GridGenerator(
                 themeLimits = constraints.effectiveThemeLimits,
                 cooldownPolicy = cooldownPolicy,
                 randomOpenings = LIBRARY_RANDOM_OPENINGS,
-                longConjugations = longConjugations,
+                longConjugations = everyWord,
+                maxPlurals = if (everyWord) Int.MAX_VALUE else constraints.maxPlurals,
+                pluralsLast = constraints.pluralsLast,
             )
         }
     }
@@ -355,6 +358,8 @@ class GridGenerator(
         cooldownPolicy: ClueCooldownPolicy = ClueCooldownPolicy.Inert,
         randomOpenings: Int = 0,
         longConjugations: Boolean = true,
+        maxPlurals: Int = Int.MAX_VALUE,
+        pluralsLast: Boolean = false,
     ): Grid? {
         val lex = lexicon()
         val w = cells.width
@@ -372,7 +377,7 @@ class GridGenerator(
                 BitmaskCsp(
                     build.slots,
                     lex,
-                    WordAcceptor(themeLimits, cooldownPolicy, surfaceLemmas),
+                    WordAcceptor(themeLimits, cooldownPolicy, surfaceLemmas, maxPlurals, pluralsLast),
                     clock,
                     Random(random.nextLong()),
                     randomOpenings,
