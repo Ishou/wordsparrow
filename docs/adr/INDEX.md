@@ -613,7 +613,7 @@ ADR-0137  grid/domain/src/main/kotlin/com/bliss/grid/domain/generation/GridGener
 ADR-0137  grid/domain/src/main/kotlin/com/bliss/grid/domain/generation/WordAcceptor.kt  An obscure word stays so under any clue, and counts as rare
 ADR-0137  grid/application/src/main/kotlin/com/bliss/grid/application/puzzle/PuzzleConstraints.kt  Dailies cap the `obscure` theme at 0
 ADR-0137  grid/application/src/main/kotlin/com/bliss/grid/application/puzzle/GeneratePuzzleUseCase.kt  2026-12-31 amendment: a daily tries ten layouts, the tenth without the word rules; on demand four
-ADR-0137  grid/infrastructure/src/main/resources/layouts/15x12.txt  Prefer new layouts with at most five letters between two clue cells
+ADR-0137  grid/infrastructure/src/main/resources/layouts/15x12.txt  Prefer new layouts with at most five letters between two clue cells; leave out touching clue cells and staircases
 ADR-0137  grid/infrastructure/src/main/kotlin/com/bliss/grid/infrastructure/persistence/CsvWordRepository.kt  Private never-daily-lemmas.txt and hard-lemmas.txt match the lemma of the row, not the surface
 ```
 
