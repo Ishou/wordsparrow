@@ -12,7 +12,9 @@ import { TIPS } from './tips';
 const stack = css({ display: 'flex', flexDirection: 'column', gap: '18px' });
 const arrows = css({ display: 'flex', flexWrap: 'wrap', columnGap: '20px', rowGap: '8px', marginTop: '10px', '& > span': { display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 'bold' }, '& i': { display: 'flex', padding: '3px', borderRadius: '7px', border: '1px solid token(colors.ws.line)', bg: 'ws.surfaceSoft' }, '& svg': { width: '18px', height: '18px' } });
 const tips = css({ display: 'flex', flexDirection: 'column', gap: '14px', margin: 0, '& dt': { fontWeight: 'black' }, '& dd': { margin: 0 }, lg: { display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: '32px', rowGap: '18px' } });
-const keys = css({ display: 'grid', gridTemplateColumns: 'auto 1fr', alignItems: 'center', columnGap: '18px', rowGap: '10px', margin: 0, '& dt': { display: 'flex', alignItems: 'center', gap: '4px', marginLeft: '-1px' }, '& dd': { margin: 0, fontWeight: 'bold' } });
+// Measured in the size of its own text: large words go under their keys.
+const keysRoom = css({ containerType: 'inline-size' });
+const keys = css({ display: 'grid', gridTemplateColumns: 'auto 1fr', '@container (max-width: 12em)': { gridTemplateColumns: '1fr', '& dt': { flexWrap: 'wrap' }, '& dt:not(:first-child)': { marginTop: '10px' } }, alignItems: 'center', columnGap: '18px', rowGap: '10px', margin: 0, '& dt': { display: 'flex', alignItems: 'center', gap: '4px', marginLeft: '-1px' }, '& dd': { margin: 0, fontWeight: 'bold' } });
 const kbd = css({ minWidth: '32px', padding: '3px 9px', borderRadius: '9px', bg: 'ws.surfaceSoft', boxShadow: '0 2px 0 token(colors.ws.line)', fontFamily: 'inherit', fontSize: '14.5px', fontWeight: 'black', textAlign: 'center', whiteSpace: 'nowrap' });
 
 function Arrow({ arrow, children }: { readonly arrow: ArrowDirection; readonly children: ReactNode }) {
@@ -46,7 +48,7 @@ export function AideScreen() {
         </div>
         <div className={textCard}>
           <TextSection heading={t('v2.aide.keyboard.heading')}>
-            <dl className={keys}>
+            <div className={keysRoom}><dl className={keys}>
               <Key names={['←', '↑', '↓', '→']}>{t('v2.aide.keyboard.move')}</Key>
               <Key names={[t('v2.aide.kbd.espace')]}>{t('v2.aide.keyboard.turn')}</Key>
               <Key names={['Tab', t('v2.aide.kbd.entree')]}>{t('v2.aide.keyboard.next')}</Key>
@@ -54,7 +56,7 @@ export function AideScreen() {
               <Key names={[t('v2.aide.kbd.retour')]}>{t('v2.aide.keyboard.erase')}</Key>
               <Key names={[t('v2.aide.kbd.suppr')]}>{t('v2.aide.keyboard.eraseInPlace')}</Key>
               <Key names={[t('v2.aide.kbd.echap')]}>{t('v2.aide.keyboard.leave')}</Key>
-            </dl>
+            </dl></div>
           </TextSection>
         </div>
         <div className={textCard}>

@@ -23,12 +23,13 @@ const column = css({ position: 'relative', width: '100%', maxWidth: '600px', mar
 // The words come in alone: the sky they stand on is already there.
 const arrival = css({ '&[data-arrives]': { animation: 'wsPageIn token(durations.passage) token(easings.arrive)' } });
 const bar = css({ top: '-10px', paddingTop: 'calc(env(safe-area-inset-top) + 20px)', paddingBottom: '8px' });
-const row = css({ display: 'flex', alignItems: 'center', gap: '12px', minHeight: '44px' });
+const row = css({ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px', minHeight: '44px' });
 const besideBody = css({ paddingRight: '104px' });
 // Its white ground would melt into the card under it: it stands in the margin as soon as there is one, 12 px from the content.
 const back = css({ marginLeft: '-4px', '@media (min-width: 740px)': { marginLeft: '-56px' } });
 const wideBack = css({ marginLeft: '-4px', '@media (min-width: 740px) and (max-width: 1023px), (min-width: 1220px)': { marginLeft: '-56px' } });
-const besideBack = css({ '@media (min-width: 740px)': { marginLeft: 'calc(3px - 0.04em)' } });
+// Under the way back once large text leaves it less than 4.3 times its size, which the usual size never does.
+const besideBack = css({ flex: '1 1 4.3em', minWidth: 0, overflowWrap: 'normal', '@media (min-width: 740px)': { marginLeft: 'calc(3px - 0.04em)' } });
 const underTitle = css({ marginBottom: '32px' });
 const underBack = css({ marginBottom: '6px' });
 const wideColumn = css({ lg: { maxWidth: '1088px', paddingInline: '24px' } });
