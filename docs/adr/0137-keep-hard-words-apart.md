@@ -40,7 +40,7 @@ fail, the worker tries the day again, then reports `daily_generation_exhausted`,
 The cap on rare words and the ban on obscure ones never give way in a daily.
 
 ## Alternatives
-- **Fewer letters between two clue cells in every layout.** Only 13 of the 49 layouts at
+- **Fewer letters between two clue cells in every layout.** Only 13 of the 49 layouts (before the eight added below) at
   15×12 hold five or fewer, and the shapes would repeat.
 - **Rejecting a finished grid that breaks the rule.** The search would start again from
   nothing. Narrowing the crossing words as soon as a hard word is placed costs nothing
@@ -48,16 +48,25 @@ The cap on rare words and the ban on obscure ones never give way in a daily.
 - **Listing surfaces.** A list of forms would ban the everyday homograph as well.
 
 ## Evidence
-200 dailies at 15×12 with the clue cooldown, same corpus with and without the hard list:
+200 dailies at 15×12 with the clue cooldown, same corpus. The last row adds the eight layouts
+below:
 
 | | Dailies where hard words cross | Hard words per grid | Hard words with a letter between two clue cells, per grid | Median CPU | p95 | Slowest |
 |---|---|---|---|---|---|---|
-| without | 42% | 3.29 | 0.51 | 0.29 s | 1.9 s | 2.5 s |
-| with | 2% | 2.65 | 0.01 | 0.24 s | 1.8 s | 50 s |
+| no hard list, 49 layouts | 42% | 3.27 | 0.50 | 0.29 s | 1.9 s | 2.5 s |
+| hard list, 49 layouts | 1.5% | 2.54 | 0.01 | 0.38 s | 1.9 s | 2.9 s |
+| hard list, 57 layouts | 2.5% | 2.48 | 0.03 | 0.30 s | 1.9 s | 2.4 s |
 
-All days filled and none broke the cooldown. The slowest day ran out of layouts and
-distilled one. This also happened before the rule, up to 92 s, and the daily job has
-90 minutes. On demand at 11×11, 300 grids filled in both cases, median 0.27 s against 0.24 s.
+All days filled and none broke the cooldown. About one fill in twenty needed step 2, which is
+where the crossings left come from. An earlier run of the same size had one day at 50 s, when
+no layout filled and one was distilled; that also happened before the rule, up to 92 s. The
+daily job has 90 minutes. On demand at 11×11, 300 grids filled with and without the list,
+median 0.27 s against 0.24 s.
+
+**Eight more layouts at 15×12**, mined and refined with the usual tools (ADR-0117) and kept
+because they hold at most five letters between two clue cells. That makes 21 of 57 instead of
+13 of 49, so a hard word has more places to go. None shares more than 58% of its inner clue
+cells with another layout.
 
 ## Consequences
 - The lists are one reader's judgement. Correcting one is a one-line edit in the corpus.
