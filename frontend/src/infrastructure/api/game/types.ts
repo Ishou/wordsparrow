@@ -452,6 +452,13 @@ export interface components {
             pseudonym: components["schemas"]["Pseudonym"];
             joinedAt: components["schemas"]["Instant"];
             seat?: components["schemas"]["Seat"];
+            /**
+             * @description True when the player has had no connection for 30 s while the lobby
+             *     is WAITING; missing otherwise. The seat stays theirs (ADR-0055
+             *     amendment 2026-12-31). In a started game, `presence` says who is
+             *     connected.
+             */
+            absent?: boolean;
         };
         /**
          * @description The player's place in the lobby, which gives them their colour
