@@ -167,6 +167,7 @@ describe('v2 /join/$code route', () => {
         ),
     });
     expect(await screen.findByText('Code invalide ou partie expirée.')).toBeTruthy();
+    expect(screen.getAllByRole('button').map((action) => action.textContent)).toEqual(['Jouer la grille du jour', 'Entrer un autre code']);
   });
 
   it('rejects a malformed code at parse-time without calling findByCode', async () => {

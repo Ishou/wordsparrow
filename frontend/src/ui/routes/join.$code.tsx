@@ -49,7 +49,7 @@ function V2JoinError({ error }: { readonly error: Error }) {
     // Transient / upstream failure — auto-retry; never claim the code is bad.
     return <LoaderRetry policy={joinLoaderRetryPolicy} silentText={t('route.join.searching')} />;
   }
-  return <NoticePage title={t('route.join.notFound.title')} text={t('route.join.notFound.body')} action={{ label: t('route.join.notFound.cta'), onClick: () => void navigate({ to: '/join' }) }} />;
+  return <NoticePage title={t('route.join.notFound.title')} text={t('route.join.notFound.body')} action={{ label: t('home.play.cta.today'), onClick: () => void navigate({ to: '/play' }) }} other={{ label: t('route.join.notFound.cta'), onClick: () => void navigate({ to: '/join' }) }} />;
 }
 
 export const Route = createRoute({
