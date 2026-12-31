@@ -131,7 +131,7 @@ private fun GameCell.toDto(): GameCellDto =
         is BlockCell -> GameCellDto.Block(position.toDto())
     }
 
-private fun GameDefinitionClue.toDto() = GameDefinitionClueDto(id.toString(), text, arrow.toWire())
+private fun GameDefinitionClue.toDto() = GameDefinitionClueDto(id.toString(), text, arrow.toWire(), separators)
 
 private fun GameClue.toDto() = GameClueDto(id.toString(), direction.toWire(), start.toDto(), length, text)
 

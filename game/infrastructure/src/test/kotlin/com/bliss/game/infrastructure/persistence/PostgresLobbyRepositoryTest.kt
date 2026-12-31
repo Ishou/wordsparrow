@@ -1985,7 +1985,7 @@ class PostgresLobbyRepositoryTest : SeatMovesContract() {
                         Position(2, 0),
                         clues =
                             listOf(
-                                GameDefinitionClue(clueId, "Definition text", GameArrow.RIGHT),
+                                GameDefinitionClue(clueId, "Definition text", GameArrow.RIGHT, separators = listOf(1)),
                             ),
                     ),
                 ),

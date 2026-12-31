@@ -71,6 +71,7 @@ private fun CellDto.Definition.toDomainClue(): GameDefinitionClue =
         id = UUID.fromString(clueId),
         text = text,
         arrow = arrow.toGameArrow(),
+        separators = separators,
     )
 
 private fun CellDto.toDomain(position: Position): GameCell =

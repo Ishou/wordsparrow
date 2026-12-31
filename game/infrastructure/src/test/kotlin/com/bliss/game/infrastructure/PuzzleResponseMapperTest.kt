@@ -12,6 +12,7 @@ import com.bliss.game.domain.LetterCell
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.int
 import io.kotest.property.arbitrary.next
+import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.util.UUID
@@ -52,6 +53,19 @@ class PuzzleResponseMapperTest {
             val mapped = dto.toDomain().cells.single() as DefinitionCell
             assertThat(mapped.clues.single().arrow).isEqualTo(expected)
         }
+    }
+
+    @Test
+    fun `the hyphens of a compound answer reach the clue, and an answer without the field has none`() {
+        val cells =
+            listOf(
+                """{"kind":"definition","position":{"row":0,"column":0},"clueId":"$clueId","text":"a","arrow":"right","separators":[3,5]}""",
+                """{"kind":"definition","position":{"row":0,"column":0},"clueId":"$clueIdB","text":"b","arrow":"down"}""",
+            ).map { Json.decodeFromString<CellDto>(it) }
+
+        val cell = base(cells).toDomain().cells.single() as DefinitionCell
+
+        assertThat(cell.clues.map { it.separators }).containsExactly(listOf(3, 5), emptyList<Int>())
     }
 
     @Test

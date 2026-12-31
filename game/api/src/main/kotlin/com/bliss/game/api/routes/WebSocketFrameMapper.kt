@@ -318,6 +318,7 @@ private fun GameDefinitionClue.toDto(): GameDefinitionClueDto =
         id = id.toString(),
         text = text,
         arrow = arrow.toWire(),
+        separators = separators,
     )
 
 private fun GameClue.toDto(): GameClueDto =
