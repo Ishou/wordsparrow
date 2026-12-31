@@ -9,7 +9,6 @@ const baseCtx: MultiAnnounceContext = {
     ['alice' as PlayerId, 'Alice'],
     ['bob' as PlayerId, 'Bob'],
   ]),
-  readLetterAt: () => '',
 };
 
 describe('multiAnnouncementFor', () => {
@@ -56,37 +55,6 @@ describe('multiAnnouncementFor', () => {
     } as unknown as GameEvent;
     expect(multiAnnouncementFor(event, baseCtx)).toBe('La partie commence');
     expect(multiAnnouncementFor(event, { ...baseCtx, inRace: true })).toBeNull();
-  });
-
-  it('reads letters via readLetterAt and announces "mot validé : WORD"', () => {
-    const letters = new Map([
-      ['0,1', 'C'],
-      ['0,2', 'H'],
-      ['0,3', 'A'],
-      ['0,4', 'T'],
-    ]);
-    const ctx: MultiAnnounceContext = {
-      ...baseCtx,
-      readLetterAt: (row, col) => letters.get(`${row},${col}`) ?? '',
-    };
-    const event = {
-      type: 'wordLocked',
-      positions: [
-        { row: 0, column: 1 }, { row: 0, column: 2 },
-        { row: 0, column: 3 }, { row: 0, column: 4 },
-      ],
-      lockedAt: '2026-05-10T00:00:00Z',
-    } as unknown as GameEvent;
-    expect(multiAnnouncementFor(event, ctx)).toBe('mot validé : CHAT');
-  });
-
-  it('returns null for wordLocked when all positions are empty', () => {
-    const event = {
-      type: 'wordLocked',
-      positions: [{ row: 0, column: 1 }],
-      lockedAt: '2026-05-10T00:00:00Z',
-    } as unknown as GameEvent;
-    expect(multiAnnouncementFor(event, { ...baseCtx, readLetterAt: () => '' })).toBeNull();
   });
 
   it('returns null for unrelated events (cellUpdated, presenceUpdated)', () => {

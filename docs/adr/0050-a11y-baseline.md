@@ -175,6 +175,24 @@ wording of §6 steps 2, 4 and 7. `useGridSpeech.ts` holds all of it.
 Checked in Chromium by reading what the live region receives, with no screen
 reader yet: §6's manual run is still to do.
 
+## Amendment (2026-12-31): who found which word in a shared game
+
+The server locks only the cells that were still free, so its event does not hold
+the words: with the L of SALUT found before, « SAUT » was said, and two crossing
+words came out mixed. `wordsFoundWith` (`orderClues.ts`) finds them again from the
+clues; `useLobbySpeech.ts` says them.
+
+- **Another player's word**: « Camille a trouvé SALUT », whole; two words at once
+  are two words, « Camille a trouvé SALUT et LEA ».
+- **The player's own word** stays « mot validé : SALUT », at once; two are « mots
+  validés : SALUT et LEA ».
+- **In quick succession**: another player's word waits 1.5 seconds, and the words
+  found meanwhile join that one message. The wait runs from the first word, so
+  that a quick group never puts it off for ever. The player's own word does not
+  wait and takes along those that did.
+- **The end of the game** drops what still waits; the last word is on the screen.
+- **In a race**, nothing of the others, whatever is received.
+
 ## Amendment (2026-12-30): the colours of the player's device
 
 With `forced-colors: active` (the contrast themes of Windows), backgrounds and

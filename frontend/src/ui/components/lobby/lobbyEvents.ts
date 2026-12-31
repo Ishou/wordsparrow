@@ -93,9 +93,6 @@ export interface MultiAnnounceContext {
   /** A race says itself when it starts. */
   readonly inRace?: boolean;
   readonly pseudonymByPlayerId: ReadonlyMap<PlayerId, string>;
-  // Reads the player's letter at (row, col) — '' when empty. Defaults
-  // to a DOM query (ADR-0002 §4: cell values live in the DOM).
-  readonly readLetterAt?: (row: number, col: number) => string;
 }
 
 // Map a `GameEvent` to a polite SR announcement, or `null` when no
@@ -105,15 +102,6 @@ export function multiAnnouncementFor(
   event: GameEvent,
   ctx: MultiAnnounceContext,
 ): string | null {
-  const read =
-    ctx.readLetterAt ??
-    ((row, col) => {
-      const input = document.querySelector<HTMLInputElement>(
-        `input[data-cell-kind="letter"][data-row="${row}"][data-col="${col}"]`,
-      );
-      return input?.value ?? '';
-    });
-
   switch (event.type) {
     case 'playerJoined': {
       if (event.playerId === ctx.localPlayerId) return null;
@@ -128,13 +116,6 @@ export function multiAnnouncementFor(
       return event.newOwnerSessionId === null ? t('v2.multiplayer.coop.ownerless') : null;
     case 'gameStarted': {
       return ctx.inRace ? null : t('lobby.sr.gameStarted');
-    }
-    case 'wordLocked': {
-      const word = event.positions
-        .map((p) => read(p.row, p.column))
-        .join('');
-      if (word.length === 0) return null;
-      return t('lobby.sr.wordLocked', { word });
     }
     default:
       return null;

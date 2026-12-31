@@ -88,6 +88,7 @@ ADR-0049  game/api/**/WebSocketRevocationBroadcasterAdapter.kt  2026-12-30 amend
 ADR-0049  game/domain/src/main/kotlin/com/bliss/game/domain/SeatMoves.kt  2026-12-30 amendment: withoutDeleted says which accounts a write newly names, and refuses or unnames the deleted ones
 ADR-0050  frontend/**                              A11y baseline: WCAG AA, axe-core via Playwright
 ADR-0050  frontend/src/ui/components/grid/useGridSpeech.ts  What the grid says: clue, length, letters; each letter and its place; « mot complet », never whether it is right; one polite message, the last one
+ADR-0050  frontend/src/ui/components/lobby/useLobbySpeech.ts  Who found which whole word in a shared game; the others' words gathered for 1.5 s, the player's own at once, nobody else's in a race
 ADR-0050  frontend/src/design-system/components/Cell/**  Forced colours: each state of a cell keeps a line or a fill in the system colours
 ADR-0050  frontend/src/design-system/components/DefCell/**  Forced colours: clue cells filled the other way round, the clue in hand in `Highlight`
 ADR-0050  .github/workflows/frontend-e2e.yml       Browser tests (axe scans included) in Chromium on the built site; no retry; not a required check yet
