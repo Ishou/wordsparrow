@@ -16,11 +16,14 @@ export {
   type BuildHeadInput,
 } from './buildHead';
 export {
+  DAILY_GRIDS_PATH,
   DAILY_PAGES_FROM,
+  dailyGridsHead,
   dailyPageHead,
   dailyPagePath,
   dailyPageTitle,
   fullDateFr,
+  hasDailyPages,
   isPublishedDay,
   shiftIsoDate,
 } from './dailyPages';

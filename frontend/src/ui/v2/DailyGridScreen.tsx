@@ -3,7 +3,7 @@ import { css } from 'styled-system/css';
 import type { Puzzle } from '@/domain';
 import { orderClues, type OrderedClue } from '@/ui/components/grid/orderClues';
 import { t } from '@/ui/i18n';
-import { fullDateFr, isPublishedDay, shiftIsoDate } from '@/ui/seo';
+import { fullDateFr, hasDailyPages, isPublishedDay, shiftIsoDate } from '@/ui/seo';
 import { AppShell } from './AppShell';
 import { BackHeader } from './BackHeader';
 import { contentCard, lede, sectionBody, sectionHeading } from './contentPage';
@@ -24,8 +24,9 @@ const cta = css({
   _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' },
 });
 const clueList = css({ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '4px' });
-const dayNav = css({ display: 'flex', justifyContent: 'space-between', gap: '12px' });
-const dayLink = css({ fontFamily: 'wsUi', fontSize: '14px', fontWeight: 'bold', color: 'ws.jadeInk', textDecoration: 'underline', padding: '6px 0' });
+const dayNav = css({ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: '12px' });
+const allDays = css({ flexBasis: '100%', display: 'flex', justifyContent: 'center' });
+const dayLink = css({ fontFamily: 'wsUi', fontSize: '14px', fontWeight: 'bold', color: 'ws.jadeInk', textDecoration: 'underline', display: 'inline-flex', alignItems: 'center', minHeight: '44px' });
 
 function ClueSection({ heading, clues }: { readonly heading: string; readonly clues: ReadonlyArray<OrderedClue> }) {
   return (
@@ -78,6 +79,7 @@ export function DailyGridScreen({ date, today, puzzle }: DailyGridScreenProps) {
           {isPublishedDay(next, today) ? (
             <Link to="/mots-fleches/$date" params={{ date: next }} className={dayLink}>{t('v2.dailyGrid.next')}</Link>
           ) : null}
+          {hasDailyPages(today) ? <span className={allDays}><Link to="/mots-fleches" activeOptions={{ exact: true }} className={dayLink}>{t('v2.dailyGrids.title')}</Link></span> : null}
         </nav>
       </article>
     </AppShell>

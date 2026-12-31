@@ -586,6 +586,7 @@ ADR-0123  grid/domain/src/main/kotlin/com/bliss/grid/domain/generation/GridConst
 ADR-0123  grid/infrastructure/src/main/kotlin/com/bliss/grid/infrastructure/persistence/CsvWordRepository.kt  Playful clues load from words/themed/playful.csv, letter extracts excepted (2026-12-29 amendment); overlay words keep their part of speech (without it the filler ranks them last)
 ADR-0123  docs/clue-style-guide-v2.md             Authored playful clues: pronoun subject allowed, no `?` needed, up to 35 characters, real idiom behind each
 ADR-0124  frontend/src/ui/seo/dailyPages.ts       One indexable page per daily at /mots-fleches/<date> from DAILY_PAGES_FROM; clues + answer lengths, never answers; other dates noindex
+ADR-0124  frontend/src/ui/routes/mots-fleches.tsx  The list of these pages: prerendered with its links, linked from the foot of the home and from /grilles; noindex and unlinked before DAILY_PAGES_FROM
 ADR-0124  frontend/scripts/dailyPageData.ts       Production build reads dailies from the public grid API and fails (keeps the live deployment) when it cannot
 ADR-0124  .github/workflows/deploy-frontend.yml   Daily scheduled deploy publishes the new grid's page
 ADR-0125  infra/backup-check/**                   Daily backup freshness check + weekly restore into a throwaway cluster; manual unblock Job may delete one stuck Backup record; the restored cluster is owned by its Job and never gets a `backup` section

@@ -107,7 +107,7 @@ export function PlayerScreen() {
             </ul>
           ) : null}
         </div>
-        <div className={wide}><HomeFooterLinks help={false} /></div>
+        <div className={wide}><HomeFooterLinks onHome={false} /></div>
       </div>
     </SkyPage>
   );

@@ -51,6 +51,7 @@ describe('daily grid page', () => {
     expect(screen.getByRole('link', { name: 'Jouer cette grille' })).toHaveAttribute('href', `/play?date=${SECOND}`);
     expect(screen.getByRole('link', { name: 'Grille précédente' })).toHaveAttribute('href', `/mots-fleches/${FIRST}`);
     expect(screen.getByRole('link', { name: 'Grille suivante' })).toHaveAttribute('href', `/mots-fleches/${THIRD}`);
+    expect(screen.getByRole('link', { name: 'Mots fléchés par date' })).toHaveAttribute('href', '/mots-fleches');
     await expectAxeClean(container);
   });
 
@@ -107,5 +108,10 @@ describe('publishedDays', () => {
     const fetchFn = vi.fn().mockImplementation(async () => new Response('', { status: 503 }));
     await expect(publishedDays({ apiUrl: 'https://api.test', today: FIRST, fetchFn, retryDelayMs: 0 })).rejects.toThrow(/api\.test.*HTTP 503/);
     expect(fetchFn).toHaveBeenCalledTimes(3);
+  });
+
+  it('fails the build when the API lists no day, rather than taking every page out of the index', async () => {
+    const fetchFn = vi.fn().mockImplementation(async () => page([], false));
+    await expect(publishedDays({ apiUrl: 'https://api.test', today: FIRST, fetchFn, retryDelayMs: 0 })).rejects.toThrow(/no day/);
   });
 });

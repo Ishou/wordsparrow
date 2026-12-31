@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { createAppRouter } from '@/ui/router';
 import type { AppRouterContext } from '@/ui/routes/__root';
 import {
+  DAILY_GRIDS_PATH,
   INDEXABLE_ROUTES,
   NOINDEX_PRERENDER_ROUTES,
   PARAM_SHELL_ROUTES,
@@ -39,6 +40,7 @@ describe('cold-load shell coverage registry', () => {
       PARAM_SHELL_ROUTES.some((r) => r.routePath === p) ||
       CLIENT_REDIRECT_PATHS.has(p) ||
       PER_VALUE_FILE_PATHS.has(p) ||
+      p === DAILY_GRIDS_PATH ||
       DEV_ONLY_PATHS.has(p);
     const uncovered = registeredPaths().filter((p) => !covered(p));
     expect(uncovered, `routes without cold-load shell coverage: ${uncovered.join(', ')}`).toEqual([]);
@@ -64,7 +66,7 @@ describe('_redirects shell targets', () => {
   });
 
   it('308s the trailing-slash form of every prerendered noindex route', () => {
-    for (const route of NOINDEX_PRERENDER_ROUTES) {
+    for (const route of [...NOINDEX_PRERENDER_ROUTES, { path: DAILY_GRIDS_PATH }]) {
       const p = route.path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       expect(redirects, `missing trailing-slash 308 for ${route.path}`).toMatch(
         new RegExp(`^${p}/\\s+${p}\\s+308$`, 'm'),

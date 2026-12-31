@@ -12,7 +12,7 @@ import {
   type IndexableRoute,
 } from '../src/ui/seo/routeManifest.ts';
 import { OG_IMAGES } from '../src/ui/seo/ogImages.ts';
-import { dailyPagePath } from '../src/ui/seo/dailyPages.ts';
+import { DAILY_GRIDS_PATH, dailyPagePath } from '../src/ui/seo/dailyPages.ts';
 import { publishedDays } from './dailyPageData.ts';
 
 export function renderSitemap(
@@ -63,11 +63,13 @@ async function main(): Promise<void> {
   const days = await publishedDays({ apiUrl: process.env.DAILY_PAGES_API_URL });
   const routes = [
     ...INDEXABLE_ROUTES,
+    ...(days.length > 0 ? [{ path: DAILY_GRIDS_PATH, ogImage: OG_IMAGES.grille }] : []),
     ...days.map((day) => ({ path: dailyPagePath(day), ogImage: OG_IMAGES.grille })),
   ];
   const xml = renderSitemap(routes, fallback, (path) => {
     const day = days.find((d) => dailyPagePath(d) === path);
     if (day) return day;
+    if (path === DAILY_GRIDS_PATH) return days[0]!;
     const file = ROUTE_TO_FILE[path];
     if (!file) return fallback;
     const fromGit = gitLastmod(file);

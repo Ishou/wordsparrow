@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
+  DAILY_GRIDS_PATH,
   INDEXABLE_ROUTES,
   NOINDEX_PRERENDER_ROUTES,
   PARAM_SHELL_ROUTES,
@@ -74,6 +75,18 @@ describe.skipIf(!existsSync(resolve(DIST, 'index.html')))(
       for (const r of INDEXABLE_ROUTES) {
         expect(xml).toContain(`<loc>${SITE_BASE_URL}${r.path}</loc>`);
       }
+    });
+
+    // Empty in a build without the API: the list must then stay out of the index (ADR-0124).
+    it('lists on /mots-fleches exactly the days that have a page', () => {
+      const linksOf = (text: string) => [...new Set([...text.matchAll(/\/mots-fleches\/(\d{4}-\d{2}-\d{2})/g)].map(([, date]) => date))];
+      const hub = readFileSync(resolve(DIST, 'mots-fleches.html'), 'utf8');
+      const xml = readFileSync(resolve(DIST, 'sitemap.xml'), 'utf8');
+      const days = existsSync(resolve(DIST, 'mots-fleches')) ? readdirSync(resolve(DIST, 'mots-fleches')).map((file) => file.replace('.html', '')).sort().reverse() : [];
+      expect(linksOf(hub)).toEqual(days);
+      expect(linksOf(xml)).toEqual(days);
+      expect(hub.includes('noindex')).toBe(days.length === 0);
+      expect(xml.includes(`<loc>${SITE_BASE_URL}${DAILY_GRIDS_PATH}</loc>`)).toBe(days.length > 0);
     });
 
     it('does NOT include excluded routes in sitemap.xml', () => {
@@ -169,6 +182,15 @@ describe.skipIf(!existsSync(resolve(DIST, 'index.html')))(
     it('does NOT embed BreadcrumbList on the homepage (it is the root, not a child)', () => {
       const html = readFileSync(resolve(DIST, 'index.html'), 'utf8');
       expect(html).not.toContain('"@type":"BreadcrumbList"');
+    });
+
+    it('writes each piece of structured data once', () => {
+      const pages = readdirSync(DIST, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.html'));
+      const twice = pages.filter((file) => {
+        const pieces = [...readFileSync(resolve(DIST, file), 'utf8').matchAll(/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/gs)].map(([, json]) => json);
+        return new Set(pieces).size !== pieces.length;
+      });
+      expect(twice).toEqual([]);
     });
 
     it('embeds Game JSON-LD on /play', () => {

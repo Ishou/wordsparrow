@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { INDEXABLE_ROUTES, NOINDEX_PRERENDER_ROUTES, PARAM_SHELL_ROUTES } from '@/ui/seo';
+import { DAILY_GRIDS_PATH, INDEXABLE_ROUTES, NOINDEX_PRERENDER_ROUTES, PARAM_SHELL_ROUTES } from '@/ui/seo';
 import { navigateFallbackDenylist } from './navigationDenylist';
 
 // Every prerendered route (+ its query form + the param shells) must be denied by the SW navigation fallback or a returning user gets the home shell; derived from the seo route source so a new prerendered route that isn't denylisted fails here.
 const PRERENDERED = [
+  DAILY_GRIDS_PATH,
   ...INDEXABLE_ROUTES.map((r) => r.path).filter((p) => p !== '/'),
   ...NOINDEX_PRERENDER_ROUTES.map((r) => r.path),
   ...PARAM_SHELL_ROUTES.map((r) => r.prerenderPath),
