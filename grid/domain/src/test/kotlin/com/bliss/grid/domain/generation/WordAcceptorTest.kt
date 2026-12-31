@@ -228,6 +228,25 @@ class WordAcceptorTest {
     }
 
     @Test
+    fun `a rare word stays rare under its playful clue`() {
+        val limits = mapOf(Themes.RARE to 1, Themes.PLAYFUL to 9)
+        val wit = WordClue("wit", theme = Themes.PLAYFUL)
+        val rare = Word("AAA", listOf(WordClue("rare a", theme = Themes.RARE), wit))
+        val otherRare = Word("BBB", listOf(WordClue("rare b", theme = Themes.RARE), wit.copy(text = "wit b")))
+        val homograph = Word("CCC", listOf(WordClue("rare c", theme = Themes.RARE), WordClue("plain c"), wit.copy(text = "wit c")))
+        val acceptor = WordAcceptor(themeLimits = limits, cooldownPolicy = ClueCooldownPolicy.Inert)
+
+        acceptor.recordPlacement(rare, wit)
+        assertThat(acceptor.themeUsedView).isEqualTo(mapOf(Themes.PLAYFUL to 1, Themes.RARE to 1))
+        assertThat(acceptor.accepts(otherRare)).isFalse()
+        assertThat(acceptor.accepts(homograph)).isTrue()
+
+        acceptor.removePlacement(rare, wit)
+        assertThat(acceptor.themeUsedView).isEqualTo(emptyMap())
+        assertThat(acceptor.accepts(otherRare)).isTrue()
+    }
+
+    @Test
     fun `without a history playful and plain clues are drawn alike`() {
         val acceptor =
             WordAcceptor(themeLimits = emptyMap(), cooldownPolicy = ClueCooldownPolicy.fromSet(setOf(ClueId("VIE", "Existence"))))

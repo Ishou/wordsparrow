@@ -400,6 +400,7 @@ ADR-0126  identity/api/openapi.yaml                  Progress list takes cursor/
 ADR-0126  identity/infrastructure/**                 Progress caps: 32 MiB and 10,000 grids per account, size checked on every write; payload stays opaque
 ADR-0127  grid/infrastructure/src/main/kotlin/com/bliss/grid/infrastructure/persistence/CsvWordRepository.kt  Lemmas listed in the private words/rare-lemmas.txt tag all their forms with the `rare` theme; accents compared as written
 ADR-0127  grid/domain/src/main/kotlin/com/bliss/grid/domain/generation/GridConstraints.kt  At most one rare word per grid (DEFAULT_THEME_LIMITS)
+ADR-0127  grid/domain/src/main/kotlin/com/bliss/grid/domain/generation/WordAcceptor.kt  A rare word counts against the cap whichever clue is shown, on top of any theme of that clue (2026-12-31 amendment)
 ADR-0128  grid/api/src/main/kotlin/com/bliss/grid/api/routes/PuzzleRoute.kt  Custom solo grids: creation needs `grilles:generate`; check-word only for the owner of a custom grid created with confirmation, else 404; an unknown id generates only for a service-token caller
 ADR-0128  grid/api/src/main/kotlin/com/bliss/grid/api/routes/CustomPuzzleRoute.kt  Solution read only by the owner of a custom grid, subscription ended or not (2026-12-30 amendment); one 404 for every other id, `private, no-store`
 ADR-0128  frontend/src/ui/play/**                  Custom grid: check and reveals come from the solution, asked for once the player presses, with no wait
