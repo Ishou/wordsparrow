@@ -1,45 +1,7 @@
 import { defineConfig } from '@pandacss/dev';
 import { paperColours } from './src/design-system/look/paperRoles.ts';
 
-// Panda CSS — ADR-0002 §3 + ADR-0043 (WordSparrow nature/forest visual
-// direction; supersedes ADR-0005 §4 palette).
-//
-// Three-tier color system:
-//
-//   1. **Ramps** (`tokens.colors`): four tonal scales (primary / secondary /
-//      neutral at 50–900; terra sparse at 100–900 — error has narrower usage
-//      than brand ramps).
-//      - `primary`   — mousse (moss-green brand + success).
-//      - `secondary` — miel (honey amber — cursor, in-progress, focus).
-//      - `neutral`   — papier + encre (cream paper bg, forest-deep ink
-//                      text, sand bordure mid-tones). Warm, paper-toned.
-//      - `terra`     — terracotta (error). Distinct hue from secondary,
-//                      so error stops aliasing onto the honey ramp.
-//
-//   2. **Semantic role tokens** (`semanticTokens.colors`): every UI role
-//      maps to a ramp shade here. Components reference these names, not
-//      ramp shades directly — that's the whole indirection point.
-//      Adding a new role is one line below; palette-swapping is changing
-//      this file ONLY.
-//
-//   3. **Components**: reference role tokens (`bg: 'surface'`, `color:
-//      'accent'`) or, when a state derivation needs a specific shade
-//      (`_hover: { bg: 'primary.700' }`), the renamed ramp.
-//
-// Palette-swap workflow (this file is the only edit point for visual
-// re-themes):
-//   1. Re-tune ramps for the new palette (primary / secondary / neutral
-//      / terra). Anchors are the load-bearing stops cited in the ADR;
-//      interpolated stops are best-effort perceptual ramps.
-//   2. Re-map semantic roles to whichever ramp stop carries the right
-//      shade for that role. No component code changes required.
-//
-// Accessibility: WCAG AA contrast is verified at every brand-color
-// usage site via `pnpm a11y` (axe-core through Playwright). ADR-0043's
-// verification matrix calls out the borderline pairs; if axe-core
-// fails one, tune the affected stop in the interpolated ramp range
-// rather than touching anchor hexes. See ADR-0050 for the a11y
-// baseline policy.
+// Panda CSS (ADR-0002 §3): shapes, type and motion here; every colour in `paperRoles.ts` (ADR-0138).
 export default defineConfig({
   preflight: true,
   globalCss: {
@@ -80,89 +42,6 @@ export default defineConfig({
         arrive: { value: 'cubic-bezier(0.32,0.72,0,1)' },
         part: { value: 'cubic-bezier(0.3,0.2,0.9,0.7)' },
         rebond: { value: 'cubic-bezier(0.34,1.45,0.64,1)' },
-      },
-      colors: {
-        // WordSparrow v2 (ADR-0072) `ws.*` colors live in semanticTokens (ADR-0088: light/dark pairs).
-        // Primary ramp — mousse (moss-green brand + success/validation).
-        // ADR-0043 anchors:
-        //   .100 = #dfeacb (mousse pâle — accentBg, validated cell bg)
-        //   .500 = #3f6431 (mousse main — wordmark, CTA, accent text)
-        //                   AA tune: ADR anchor #5a8a4a (~4.5:1 on bg)
-        //                   below AA threshold; darkened to ~6.3:1.
-        //                   Hue unchanged; luminance shift only.
-        //   .700 = #2d4920 (mousse profonde — hover, success text)
-        //                   Proportionally darkened to preserve the
-        //                   .500 → .700 visual separation.
-        primary: {
-          50:  { value: '#f0f5e8' },
-          100: { value: '#dfeacb' },
-          200: { value: '#c5d7a5' },
-          300: { value: '#a8c180' },
-          400: { value: '#6a9358' },
-          500: { value: '#3f6431' },
-          600: { value: '#365528' },
-          700: { value: '#2d4920' },
-          800: { value: '#1f3517' },
-          900: { value: '#13230f' },
-        },
-        // Secondary ramp — miel (honey amber — cursor, in-progress,
-        // focus, clue-cell surface). ADR-0043 anchors:
-        //   .100 = #fbedd0 (miel pâle)
-        //   .500 = #c89456 (miel main — secondaryAccent, focusRing)
-        //   .700 = #7a4e1a (miel profond — secondaryText, clue text)
-        secondary: {
-          50:  { value: '#fef7e6' },
-          100: { value: '#fbedd0' },
-          200: { value: '#f5dca8' },
-          300: { value: '#eac480' },
-          400: { value: '#dba968' },
-          500: { value: '#c89456' },
-          600: { value: '#a87538' },
-          700: { value: '#7a4e1a' },
-          800: { value: '#5a3a14' },
-          900: { value: '#3d270c' },
-        },
-        // Neutral ramp — papier + encre (warm cream paper through
-        // sand bordure to forest-deep ink). The page background is
-        // paper, not hue-less; the warm cream is intentional ("le
-        // papier" anchors the brand). ADR-0043 anchors:
-        //   .50  = #faf6eb (papier crème — bg)
-        //   .100 = #f5efe0 (papier chaud — surfaceElevated)
-        //   .200 = #e0d8c4 (bordure sable — border)
-        //   .300 = #d4ccb8 (trait de grille — gridLine)
-        //   .500 = #5a655a (encre sourde — fgMuted)
-        //                   AA tune: ADR anchor #6a7565 (~4.6:1) was
-        //                   borderline; darkened to ~5.6:1. Hue unchanged.
-        //   .900 = #1f2e25 (forêt profonde — fg, primary text)
-        neutral: {
-          50:  { value: '#faf6eb' },
-          100: { value: '#f5efe0' },
-          200: { value: '#e0d8c4' },
-          300: { value: '#d4ccb8' },
-          400: { value: '#a8a89a' },
-          500: { value: '#5a655a' },
-          600: { value: '#4a5450' },
-          700: { value: '#2f3a35' },
-          800: { value: '#262e2a' },
-          900: { value: '#1f2e25' },
-        },
-        // Terra ramp — terracotta (error). Kept separate from secondary (honey)
-        // — error must not share a hue with cursor/focus signals (ADR-0043).
-        // Sparse stops — .200 added for the pale tinted-button hover (BAD verdict).
-        // Anchors:
-        //   .100 = #f5dccc (terracotta pâle — errorBg)
-        //   .500 = #b85540 (terracotta main — error icon, accent)
-        //   .700 = #9b3f2a (terracotta foncée — errorText; darkened
-        //                   from #b85540 per ADR-0043 Option (a) so
-        //                   errorText-on-errorBg clears AA small text)
-        terra: {
-          100: { value: '#f5dccc' },
-          200: { value: '#eec3ad' },
-          300: { value: '#e2967c' },
-          500: { value: '#b85540' },
-          700: { value: '#9b3f2a' },
-          900: { value: '#5a2417' },
-        },
       },
       spacing: {
         // At the foot and on the right of a letter cell; the board overrides it in whole pixels of the screen.

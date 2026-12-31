@@ -138,7 +138,7 @@ const primaryButtonStyles = cx(css({
   border: '1px solid token(colors.accent)',
   cursor: 'pointer',
   transition: 'background-color 120ms ease-out, opacity 120ms ease-out',
-  _hover: { bg: 'primary.400' },
+  _hover: { filter: 'brightness(1.1)' },
   _focusVisible: { outline: '2px solid token(colors.focusRing)', outlineOffset: '2px' },
 }), notReady);
 
@@ -190,7 +190,7 @@ const suggestedChipStyles = css({
   color: 'onAccent',
   border: '1px solid token(colors.accent)',
   cursor: 'pointer',
-  _hover: { bg: 'primary.400' },
+  _hover: { filter: 'brightness(1.1)' },
   _focusVisible: { outline: '2px solid token(colors.focusRing)', outlineOffset: '2px' },
 });
 
