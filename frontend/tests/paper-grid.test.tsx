@@ -84,6 +84,6 @@ describe('PlayScreen of a paper grid', () => {
     expect(win).toHaveTextContent('Grille papier n° 12');
     expect(win).not.toHaveTextContent('Partager');
     expect(await screen.findByRole('link', { name: 'Jouer la grille du jour' })).toBeInTheDocument();
-    expect(trackEvent).toHaveBeenCalledWith('frontend', 'grid_finished:v1', 'gridSize=4x1;mode=paper', expect.any(Number));
+    await waitFor(() => expect(trackEvent).toHaveBeenCalledWith('frontend', 'grid_finished:v1', 'gridSize=4x1;mode=paper', expect.any(Number)));
   });
 });
