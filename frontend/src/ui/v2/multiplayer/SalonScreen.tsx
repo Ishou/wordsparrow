@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowsClockwise, Copy, Eye, EyeSlash, PencilSimple, ShareNetwork } from '@phosphor-icons/react';
+import { ArrowsClockwise, Copy, Eye, EyeSlash, PencilSimple, ShareNetwork, UserPlus } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import { notReady, wordsNotReady } from '@/design-system/notReady';
 import type { ConnectionState } from '@/application/game';
@@ -53,18 +53,20 @@ const HIDDEN_CODE = '•'.repeat(6);
 const page = css({ display: 'flex', flexDirection: 'column', gap: '20px' });
 const card = cx(plainCard, css({ padding: '18px' }));
 const cardHead = css({ '--under': '0px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: '44px', margin: '-8px 0 0', '& > h2': { margin: 0, fontSize: '15px', fontWeight: 'black' } });
-const headAction = cx(css({ display: 'inline-flex', alignItems: 'center', gap: '7px', minHeight: '44px', padding: 0, border: 0, borderRadius: '10px', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', cursor: 'pointer' }), wordsNotReady);
-const codeRow = css({ '--under': '0px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', margin: '0 -4px 14px 0' });
-const code = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '36px', fontWeight: 'semibold', lineHeight: '44px', letterSpacing: '0.12em' });
-const share = cx(css({ bg: 'ws.modeMulti', color: 'white' }), notReady);
+const headAction = cx(css({ display: 'inline-flex', alignItems: 'center', gap: '7px', minHeight: '44px', padding: 0, border: 0, borderRadius: 'wsControlSmall', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', cursor: 'pointer' }), wordsNotReady);
+const codeRow = css({ '--under': '0px', display: 'flex', alignItems: 'center', gap: '10px', margin: '0 -4px 14px' });
+// Lying in the card: the space after the last letter is taken back, so that the six stand in the middle.
+const code = css({ flex: 1, minWidth: 0, margin: 0, padding: '5px 4px', borderRadius: 'wsControlSmall', bg: 'ws.surfaceSoft', fontFamily: 'wsDisplay', fontSize: '30px', fontWeight: 'semibold', lineHeight: '44px', letterSpacing: '0.12em', textIndent: '0.12em', textAlign: 'center', overflowWrap: 'anywhere', '@media (max-width: 359px)': { fontSize: '25px', letterSpacing: '0.06em', textIndent: '0.06em' } });
+const eye = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '54px', height: '54px', flex: 'none', padding: 0, border: 0, borderRadius: 'wsControlSmall', bg: 'ws.button', color: 'ws.text', cursor: 'pointer', boxShadow: 'wsOnCard' });
+const share = cx(css({ bg: 'ws.modeMulti', color: 'white', boxShadow: 'inset calc(var(--paper-side) * 1px) 1px 0 color-mix(in srgb, token(colors.ws.modeMulti) 60%, white), calc(var(--paper-side) * 3px) 4px 0 token(colors.ws.shade)' }), notReady);
 const copied = css({ margin: '10px 0 0', fontSize: '15px', fontWeight: 'bold', textAlign: 'center', _empty: { display: 'none' } });
 const waiting = css({ display: 'flex', alignItems: 'center', gap: '16px' });
 const grow = css({ flex: 1, minWidth: 0 });
 const waitingDrawing = css({ marginTop: '12px' });
 const waitingTitle = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '21px', fontWeight: 'semibold', lineHeight: '1.2', overflowWrap: 'anywhere' });
-const freeSeat = css({ width: '40px', height: '40px', flex: 'none', borderRadius: '50%', border: '2px dashed token(colors.ws.textMuted)' });
+const freeSeat = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '40px', height: '40px', flex: 'none', borderRadius: '28%', border: '2px dashed token(colors.ws.controlLine)', color: 'ws.textMuted' });
 const focusTarget = css({ outline: 'none' });
-const leave = css({ alignSelf: 'center', minHeight: '44px', padding: '0 10px', border: 0, borderRadius: 'wsControlSmall', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'black', textDecoration: 'underline', textUnderlineOffset: '4px', cursor: 'pointer' });
+const leave = css({ alignSelf: 'center', minHeight: '44px', padding: '0 10px', border: 0, borderRadius: 'wsControlSmall', bg: 'transparent', color: 'inherit', fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'black', textDecoration: 'underline', textUnderlineOffset: '4px', cursor: 'pointer' });
 const inTurns = css({ display: 'grid', '& > *': { gridArea: '1 / 1' } });
 const unsaid = css({ visibility: 'hidden' });
 const srOnly = css({ srOnly: true });
@@ -150,7 +152,7 @@ export function SalonScreen({
       </div>
       <div className={codeRow}>
         <p className={code}>{(codeRevealed && lobby.code) || HIDDEN_CODE}</p>
-        <button type="button" className={cx(rowButton, focusable, sinks)} onClick={() => setCodeRevealed((v) => !v)} disabled={awaited} aria-busy={awaited || undefined} aria-label={codeRevealed ? t('lobby.aria.hideCode') : t('lobby.aria.showCode')}>
+        <button type="button" className={cx(eye, focusable, sinks)} onClick={() => setCodeRevealed((v) => !v)} disabled={awaited} aria-busy={awaited || undefined} aria-label={codeRevealed ? t('lobby.aria.hideCode') : t('lobby.aria.showCode')}>
           {codeRevealed ? <EyeSlash size={21} weight="bold" aria-hidden="true" /> : <Eye size={21} weight="bold" aria-hidden="true" />}
         </button>
       </div>
@@ -233,7 +235,7 @@ export function SalonScreen({
                 </PlayerRow>
               );
             })}
-            {free > 0 ? <li className={playerRow}><span className={freeSeat} aria-hidden="true" /><span className={playerDetail}>{t('v2.multiplayer.salon.free', { count: free })}</span></li> : null}
+            {free > 0 ? <li className={playerRow}><span className={freeSeat} aria-hidden="true"><UserPlus size={19} weight="bold" /></span><span className={playerDetail}>{t('v2.multiplayer.salon.free', { count: free })}</span></li> : null}
           </ul>
         </section>
 
