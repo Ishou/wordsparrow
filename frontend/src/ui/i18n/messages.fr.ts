@@ -1167,8 +1167,6 @@ export const fr = {
   'route.lobby.removed.cta': 'Accueil',
   'route.lobby.removed.code': 'J’ai un code',
   'route.lobby.evicted.title': 'La partie a continué sans toi',
-  'route.lobby.evicted.body':
-    'Ta connexion est restée coupée trop longtemps et ta place a été libérée. Demande un nouveau code pour revenir.',
   'route.lobby.evicted.signedOut': 'Tu n’es plus connecté au compte qui tenait ta place. Demande un nouveau code pour revenir.',
   'route.lobby.evicted.cta': 'Accueil',
   'route.lobby.placeholder.connecting': 'Connexion à la partie…',

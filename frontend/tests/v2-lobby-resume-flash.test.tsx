@@ -316,7 +316,6 @@ describe('v2 /lobby/$lobbyId — claiming an ownerless game (ADR-0098 §6 / ADR-
 describe('v2 /lobby/$lobbyId — a seat lost', () => {
   afterEach(localStorageHome.clear);
   const signedIn = { userId: 'u-1', displayName: 'Lapin 472', capabilities: [] };
-  const CUT = /^Ta connexion est restée coupée trop longtemps/;
   const SIGNED_OUT = 'Tu n’es plus connecté au compte qui tenait ta place. Demande un nouveau code pour revenir.';
 
   const GONE = 'Tu n’es plus dans cette partie';
@@ -333,17 +332,18 @@ describe('v2 /lobby/$lobbyId — a seat lost', () => {
   };
 
   it.each([
-    ['still signed in', signedIn, () => Promise.resolve(signedIn), CUT, GONE],
-    ['signed out meanwhile', signedIn, () => Promise.resolve(null), SIGNED_OUT, SIGNED_OUT],
-    ['who cannot be asked for', signedIn, () => Promise.reject(new Error('offline')), CUT, GONE],
-    ['who never signed in', null, () => Promise.resolve(null), CUT, GONE],
-  ] as const)('gives its reason to a player %s', async (_who, before, after, inSalon, inGame) => {
-    for (const [lobby, words] of [[waitingLobby, inSalon], [inProgressLobby, inGame]] as const) {
+    ['still signed in', signedIn, () => Promise.resolve(signedIn), GONE],
+    ['signed out meanwhile', signedIn, () => Promise.resolve(null), SIGNED_OUT, 'La partie a continué sans toi'],
+    ['who cannot be asked for', signedIn, () => Promise.reject(new Error('offline')), GONE],
+    ['who never signed in', null, () => Promise.resolve(null), GONE],
+  ] as const)('gives its reason to a player %s', async (_who, before, after, words, onceStarted: string = GONE) => {
+    for (const lobby of [waitingLobby, inProgressLobby]) {
       const whoami = vi.fn<AuthClient['whoami']>().mockResolvedValueOnce(before).mockImplementation(after);
       await enter(lobby, before, whoami);
       refuse();
       await waitFor(() => expect(whoami).toHaveBeenCalledTimes(before ? 2 : 1));
-      expect(await screen.findByText(words, { ignore: '[aria-hidden]' })).toBeTruthy();
+      expect(await screen.findByText(words)).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(lobby === waitingLobby ? GONE : onceStarted);
       cleanup();
     }
   });
@@ -383,38 +383,16 @@ describe('v2 /lobby/$lobbyId — a seat lost', () => {
   });
 
   it.each([
-    ['holds its reason until the answer', 0, SIGNED_OUT],
-    ['gives the old reason for good when the answer is too late', 1_600, CUT],
-  ])('in the waiting room, %s', async (_what, lateMs, words) => {
-    let answer!: (nobody: null) => void;
-    const whoami = vi.fn<AuthClient['whoami']>().mockResolvedValueOnce(signedIn).mockReturnValue(new Promise((resolve) => { answer = resolve; }));
-    await enter(waitingLobby, signedIn, whoami);
-    vi.useFakeTimers();
-    try {
-      refuse();
-      const title = screen.getByRole('heading', { name: 'La partie a continué sans toi' });
-      const said = { ignore: '[aria-hidden]' };
-      const region = title.parentElement!.querySelector('[role="status"]')!;
-      expect(title).toHaveFocus();
-      expect(region).toBeInTheDocument();
-      act(() => { vi.advanceTimersByTime(1_400); });
-      expect(screen.queryByText(CUT, said)).toBeNull();
-      act(() => { vi.advanceTimersByTime(lateMs); });
-      if (lateMs) expect(screen.getByText(CUT, said)).toBeTruthy();
-      await act(async () => { answer(null); await Promise.resolve(); });
-      expect(region).toContainElement(screen.getByText(words, said));
-      expect(title).toHaveFocus();
-    } finally { vi.useRealTimers(); }
-  });
-
-  it('during a game, keeps the grid until the reason is known, but not for long', async () => {
+    ['during a game', inProgressLobby, 'Options de la grille'],
+    ['in the waiting room', waitingLobby, 'Lancer la partie'],
+  ])('%s, keeps the page until the reason is known, but not for long', async (_when, lobby, there) => {
     const whoami = vi.fn<AuthClient['whoami']>().mockResolvedValueOnce(signedIn).mockReturnValue(new Promise(() => {}));
-    await enter(inProgressLobby, signedIn, whoami);
+    await enter(lobby, signedIn, whoami);
     vi.useFakeTimers();
     try {
       refuse();
       act(() => { vi.advanceTimersByTime(1_400); });
-      expect(screen.getByRole('button', { name: 'Options de la grille' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: there })).toBeInTheDocument();
       act(() => { vi.advanceTimersByTime(200); });
       expect(screen.getByRole('heading', { name: GONE })).toHaveFocus();
     } finally { vi.useRealTimers(); }

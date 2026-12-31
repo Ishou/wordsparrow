@@ -74,17 +74,14 @@ function useRefusedReturn(refused: boolean) {
     return () => clearTimeout(limit);
   }, [asked, refresh]);
   // An answer that comes late changes nothing: a screen reader has begun to read.
-  return { asking: asked === 'waiting', wasSignedIn: asked !== 'guest', signedOut: asked === 'answered' && auth?.state.status === 'anon' };
+  return { asking: asked === 'waiting', signedOut: asked === 'answered' && auth?.state.status === 'anon' };
 }
 
-// ADR-0018 §5 accepted gap: a rejoin denied after the server's 30s grace freed the seat lands here.
-function V2LobbyEvicted({ asking, wasSignedIn, signedOut }: ReturnType<typeof useRefusedReturn>) {
+function V2LobbySignedOut({ started }: { readonly started: boolean }) {
   const navigate = useNavigate();
   const forget = useForgottenGame();
   useEffect(forget, [forget]);
-  const cut = t('route.lobby.evicted.body');
-  const text = signedOut ? t('route.lobby.evicted.signedOut') : asking ? '' : cut;
-  return <NoticePage interrupts title={t('route.lobby.evicted.title')} text={text} longest={wasSignedIn ? cut : undefined} action={{ label: t('route.lobby.evicted.cta'), onClick: () => void navigate({ to: '/' }) }} />;
+  return <NoticePage interrupts title={t(started ? 'route.lobby.evicted.title' : 'route.lobby.removed.title')} text={t('route.lobby.evicted.signedOut')} action={{ label: t('route.lobby.evicted.cta'), onClick: () => void navigate({ to: '/' }) }} />;
 }
 
 function V2LobbyRemoved() {
@@ -255,9 +252,8 @@ function V2LobbyPage() {
   }, [actions, keepLeft, homeMemory, lobbyId, navigate]);
 
   const refusal = useRefusedReturn(evicted);
-  // Once a game has started, no absence frees a seat: only the host does, or an account signed out.
-  const started = lobby.state !== 'WAITING';
-  const gone = removed || (evicted && started && !refusal.asking && !refusal.signedOut);
+  // No absence frees a seat: only the host does, or an account signed out (ADR-0055).
+  const gone = removed || (evicted && !refusal.asking && !refusal.signedOut);
 
   // Going home costs nothing: a race is left for good only when nothing is left in it for this player, neither a grid nor a host to start the next one.
   const nothingLeft = state === 'COMPLETED' && lobby.ownerless === true && !isHost;
@@ -324,9 +320,9 @@ function V2LobbyPage() {
     return <V2LobbyRemoved />;
   }
 
-  // During a game the grid stays until the reason is known: the page depends on it.
-  if (evicted && !(started && refusal.asking)) {
-    return <V2LobbyEvicted {...refusal} />;
+  // The screen stays until the reason is known: the page depends on it.
+  if (evicted && refusal.signedOut) {
+    return <V2LobbySignedOut started={lobby.state !== 'WAITING'} />;
   }
 
   if (full) {
