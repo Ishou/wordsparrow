@@ -31,7 +31,7 @@ export const errorText = css({ margin: '8px 0 0', fontFamily: 'wsUi', fontSize: 
 /** An error outside any card: red does not read on every part of the sky, so it brings its own ground. */
 export const errorOnSky = css({ margin: 0, padding: '10px 16px', borderRadius: 'wsCard', bg: 'ws.dangerSoft', color: 'ws.danger', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'bold', lineHeight: '20px', textAlign: 'center' });
 export const textButton = cx(veil, css({
-  '--veil': 'token(colors.ws.action)', alignSelf: 'center', minHeight: '44px', padding: '0 10px', border: 0, borderRadius: 'wsControlSmall', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'black', textDecoration: 'underline', textUnderlineOffset: '4px', cursor: 'pointer',
+  '--veil': 'token(colors.ws.action)', alignSelf: 'center', minHeight: '44px', padding: '0 10px', border: 0, borderRadius: 'wsControlSmall', bg: 'transparent', color: 'inherit', fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'black', textDecoration: 'underline', textUnderlineOffset: '4px', cursor: 'pointer',
 }), wordsNotReady);
 export const deep = cx(css({ '--veil': 'token(colors.ws.onJadeInk)', _dark: { '--veil': 'token(colors.ws.action)' }, bg: 'ws.jadeInk', color: 'ws.onJadeInk', boxShadow: 'wsOnCard' }), notReady);
 // A second action straight on the page, outside any card.

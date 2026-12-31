@@ -8,7 +8,7 @@ import { SignInSheet } from '@/ui/v2/SignInSheet';
 import { PlayerPortrait } from './PlayerPortrait';
 import { plainCard } from './SettingsRow';
 
-const line = css({ display: 'flex', alignItems: 'center', gap: '16px', color: 'ws.text', fontFamily: 'wsUi' });
+const line = css({ display: 'flex', alignItems: 'center', gap: '16px', color: 'inherit', fontFamily: 'wsUi' });
 // 5 px past the words under it, which start about 2 px in; on a phone the page title stands beside the back button, not above.
 const portrait = css({ marginLeft: '-3px' });
 const nobody = css({ bg: 'ws.surfaceSoft' });

@@ -33,7 +33,7 @@ export function PaperNumberScreen() {
     } else void navigate({ to: '/papier/$number', params: { number: text } });
   };
   return (
-    <SkyPage title={t('paper.title')} backTo="/">
+    <SkyPage title={t('paper.title')} ends="garden" backTo="/">
       <form className={card} onSubmit={submit} autoComplete="off" noValidate>
         <p id="paper-hint" className={hint}>{t('paper.hint')}</p>
         <PlainField

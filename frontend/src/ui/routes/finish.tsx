@@ -9,7 +9,7 @@ import { Route as AppLayoutRoute } from './app-layout';
 // No grid belongs to this address: a finished grid shows its result on /play.
 function FinishScreen() {
   return (
-    <SkyPage title={t('play.win.aria.dialog')} backTo="/">
+    <SkyPage title={t('play.win.aria.dialog')} ends="garden" backTo="/">
       <Link to="/play" className={cx(button, primary)}>{t('home.play.cta.today')}</Link>
     </SkyPage>
   );

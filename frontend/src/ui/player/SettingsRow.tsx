@@ -5,11 +5,11 @@ import { css, cx } from 'styled-system/css';
 import { wordsNotReady } from '@/design-system/notReady';
 import { focusable, lineVeil } from '@/ui/home/homeStyles';
 
-export const plainCard = css({ borderRadius: 'wsCard', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', boxShadow: 'wsCard' });
+export const plainCard = css({ '--ring': 'token(colors.ws.focus)', borderRadius: 'wsCard', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', boxShadow: 'wsCard' });
 const lines = css({ listStyle: 'none', margin: 0, padding: '6px 18px', '& > :not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' }, '& > li:only-child > *': { '--veil-inset': '-6px -18px', '--veil-radius': 'token(radii.wsCard)' } });
 export const settingsCard = cx(plainCard, lines);
 // Over a card: the card's edge goes 3 px past the title, as on the home.
-export const cardTitle = css({ margin: '0 0 8px calc(3px - 0.07em)', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', lineHeight: '20px', color: 'ws.text' });
+export const cardTitle = css({ margin: '0 0 8px calc(3px - 0.07em)', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', lineHeight: '20px', color: 'inherit' });
 
 const row = css({ display: 'flex', alignItems: 'center', gap: '14px', width: '100%', minHeight: '64px', padding: '8px 0', border: 0, borderRadius: '12px', bg: 'transparent', color: 'inherit', fontFamily: 'inherit', textAlign: 'left', textDecoration: 'none' });
 const pressed = cx(css({ cursor: 'pointer' }), wordsNotReady);

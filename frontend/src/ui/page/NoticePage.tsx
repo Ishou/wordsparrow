@@ -21,6 +21,11 @@ interface Notice {
   readonly other?: Notice['action'];
 }
 
+/** The bird on the edge of the card that follows. */
+export function PerchedBird() {
+  return <div className={perch}><Bird width={130} /></div>;
+}
+
 /** One thing to say, and the way on from there. */
 export function NoticeCard({ title, text, action, other, level = 1, titleRef }: Notice & {
   /** 2 on a page that already has a title. */
@@ -30,7 +35,7 @@ export function NoticeCard({ title, text, action, other, level = 1, titleRef }: 
   const Heading = level === 1 ? 'h1' : 'h2';
   return (
     <div>
-      <div className={perch}><Bird width={130} /></div>
+      <PerchedBird />
       <div className={card}>
         <Heading ref={titleRef} tabIndex={titleRef ? -1 : undefined} className={heading}>{title}</Heading>
         {text ? <p className={words}>{text}</p> : null}
@@ -50,5 +55,5 @@ export function NoticePage({ interrupts = false, ...notice }: Notice & {
   useEffect(() => {
     if (interrupts) title.current?.focus({ preventScroll: true });
   }, [interrupts]);
-  return <SkyPage backTo="/"><div className={underSky}><NoticeCard {...notice} titleRef={interrupts ? title : undefined} /></div></SkyPage>;
+  return <SkyPage backTo="/" ends="garden"><div className={underSky}><NoticeCard {...notice} titleRef={interrupts ? title : undefined} /></div></SkyPage>;
 }
