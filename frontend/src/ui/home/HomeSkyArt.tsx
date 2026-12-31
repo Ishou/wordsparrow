@@ -1,5 +1,6 @@
-import { useId, useState, type CSSProperties } from 'react';
+import { useId, type CSSProperties } from 'react';
 import { css, cx } from 'styled-system/css';
+import { HomeBird } from './HomeBird';
 import { Defs } from './HomeGreetingArt';
 import type { DayStatus } from './homeModel';
 
@@ -19,8 +20,6 @@ const bird = css({
   '[data-blooms] &': { animation: 'wsBirdMoves token(durations.eclosion) token(easings.arrive) backwards' },
   _motionReduce: { animation: 'none!' },
 });
-// On its own layer: ending a hop must not start the flight again.
-const hopping = css({ transformBox: 'fill-box', transformOrigin: 'center', animation: 'wsBirdHops token(durations.eclosion) token(easings.arrive)' });
 
 // Height of each day's flower above the bottom of the card, following the bough.
 const FLOWER_Y = [11, 17.1, 19.6, 17.4, 12.5, 8.8, 9.5];
@@ -34,7 +33,6 @@ export function HomeSkyArt({ week }: { readonly week: ReadonlyArray<DayStatus> }
   const id = useId();
   const p = `${id.replace(/:/g, '')}-`;
   const days = Array.from({ length: 7 }, (_, i) => week[i] ?? 'none');
-  const [hops, setHops] = useState(false);
   const todayDone = days[6] === 'solved';
   return (
     <div className={layer} aria-hidden="true">
@@ -67,9 +65,7 @@ export function HomeSkyArt({ week }: { readonly week: ReadonlyArray<DayStatus> }
         );
       })}
       {todayDone ? <svg className={cx(perch, petal)} style={place(6, 18, 30)} viewBox="0 0 28 28"><use href={`#${p}blp`} /></svg> : null}
-      <svg data-bird onPointerUp={() => setHops(true)} onAnimationEnd={() => setHops(false)} className={cx(perch, bird)} style={todayDone ? place(5.44, 19.1, 40) : place(5.97, 15, 58)} viewBox="0 0 64 64">
-        <g className={hops ? hopping : undefined}><use href={`#${p}bird`} width="64" height="64" /></g>
-      </svg>
+      <HomeBird className={cx(perch, bird)} style={todayDone ? place(5.44, 19.1, 40) : place(5.97, 15, 58)} viewBox="-32 -32 64 64" />
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { SparrowShapes, type SparrowPose } from '@/design-system';
 import { Bird } from '@/ui/page/Bird';
 import { expectSoundDrawing } from './paper-drawing';
 
-const POSES: SparrowPose[] = ['perched', 'searching', 'singing', 'carrying', 'puffed', 'sleeping'];
+const POSES: SparrowPose[] = ['perched', 'searching', 'singing', 'carrying', 'puffed', 'sleeping', 'peeking', 'glancing'];
 
 it.each(POSES)('draws the bird %s the same way twice on a page', async (pose) => {
   await expectSoundDrawing(<SparrowShapes perched tail="#143F30" pose={pose} />);

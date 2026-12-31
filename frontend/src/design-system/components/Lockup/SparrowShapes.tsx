@@ -15,13 +15,16 @@ interface Pose {
   readonly letter?: boolean;
 }
 
+const SITTING = { turn: 6, tail: 16, wing: -8, legs: 'sitting', puffed: true } as const;
 const POSES = {
   perched: { turn: -8, tail: -4 },
   searching: { turn: 24, tail: -26, wing: 6, eye: 'wide', look: [2.4, 2] },
   singing: { turn: -16, tail: -10, wing: 64, farWing: 108, beak: 26, eye: 'happy' },
   carrying: { turn: -10, tail: 8, wing: 88, farWing: 124, look: [2, 2], legs: 'flying', letter: true },
   puffed: { turn: 0, tail: 4, wing: -6, eye: 'happy', puffed: true },
-  sleeping: { turn: 6, tail: 16, wing: -8, eye: 'asleep', legs: 'sitting', puffed: true },
+  sleeping: { ...SITTING, eye: 'asleep' },
+  peeking: { ...SITTING, look: [2.4, 0] },
+  glancing: { ...SITTING, look: [-2.4, 1] },
 } as const satisfies Record<string, Pose>;
 
 export type SparrowPose = keyof typeof POSES;
