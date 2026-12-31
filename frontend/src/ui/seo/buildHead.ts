@@ -91,7 +91,7 @@ export function indexableHeadWithBreadcrumb(path: string): RouteHead & {
         type: 'application/ld+json',
         children: breadcrumbJsonLd([
           { name: fr['seo.breadcrumb.accueil'], item: `${SITE_BASE_URL}/` },
-          { name: route.title, item: `${SITE_BASE_URL}${path}` },
+          { name: route.name, item: `${SITE_BASE_URL}${path}` },
         ]),
       },
     ],
