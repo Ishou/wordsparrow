@@ -14,7 +14,7 @@ const cursor = css({
 });
 const badge = css({
   position: 'absolute', top: '-7px', right: '-7px', display: 'flex', alignItems: 'center', justifyContent: 'center', minWidth: '1.125em', height: '1.125em', padding: '0 0.1875em', borderRadius: 'wsPill',
-  bg: 'var(--player-color)', color: 'var(--player-on)', fontFamily: 'wsUi', fontWeight: 'black', boxShadow: '0 1px 3px rgba(33,75,64,0.3)',
+  bg: 'var(--player-color)', color: 'var(--player-on)', fontFamily: 'wsUi', fontWeight: 'black', boxShadow: '0 1px 3px rgba(20,64,47,0.3)',
 });
 
 const initial = css({ fontSize: '0.6875em' });

@@ -21,7 +21,7 @@ const nav = css({
   justifyContent: 'space-around',
   bg: 'rgba(255,255,255,0.78)',
   backdropFilter: 'blur(14px)',
-  border: '0.5px solid rgba(33,75,64,0.1)',
+  border: '0.5px solid rgba(20,64,47,0.1)',
   paddingBlock: '10px',
   paddingInline: 'sm',
   borderRadius: '16px',

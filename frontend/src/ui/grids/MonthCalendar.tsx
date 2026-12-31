@@ -22,7 +22,7 @@ const table = css({ '--beside': '7px', '--under': '3px', '@media (max-width: 389
 const slot = css({ display: 'flex', alignItems: 'center', justifyContent: 'center' });
 const noGrid = css({ minHeight: '44px', fontSize: '14px', fontWeight: 'bold', color: 'ws.textMuted', lg: { minHeight: '60px', fontSize: '16px' } });
 const offer = css({ '--veil-inset': '0 -8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', minHeight: '44px', padding: 0, border: 0, borderRadius: '10px', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', fontSize: '14px', fontWeight: 'bold', textAlign: 'left', cursor: 'pointer' });
-const tag = css({ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '5px 10px', borderRadius: 'wsTagLarge', bg: 'color-mix(in srgb, token(colors.ws.marker) 45%, white)', color: 'ws.onMarker', fontSize: '13px', fontWeight: 'black', whiteSpace: 'nowrap', _dark: { bg: 'ws.surface', color: 'ws.marker' } });
+const tag = css({ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '5px 10px', borderRadius: 'wsTagLarge', bg: 'color-mix(in srgb, token(colors.ws.marker) 45%, token(colors.ws.cell))', color: 'ws.onMarker', fontSize: '13px', fontWeight: 'black', whiteSpace: 'nowrap', _dark: { bg: 'ws.surface', color: 'ws.marker' } });
 const pulse = css({ borderRadius: '50%', width: '38px', height: '38px', margin: '3px', bg: 'ws.surface', opacity: 0.6, '--breath': '0.35', lg: { width: '54px', height: '54px', bg: 'ws.line' } });
 const pulseTitle = css({ height: '44px' });
 

@@ -15,18 +15,18 @@ const cell = css({
   containerType: 'inline-size',
 });
 const part = css({ position: 'relative', flex: '1 1 0', minHeight: 0, display: 'grid', placeItems: 'center', _strongContrast: { boxShadow: 'inset 0 0 0 1.5px token(colors.ws.cellEdge)', _first: { borderTopRadius: 'inherit' }, _last: { borderBottomRadius: 'inherit' } } });
-const divided = css({ borderTop: '1px solid rgba(255,255,255,0.3)', _strongContrast: { borderTopColor: 'ws.clueText' }, '@media (forced-colors: active)': { borderTopColor: 'Canvas' } });
+const divided = css({ borderTop: '1px solid token(colors.ws.clueLine)', '@media (forced-colors: active)': { borderTopColor: 'Canvas' } });
 const waiting = css({ bg: 'ws.clueSurface', color: 'ws.clueText', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'CanvasText', color: 'Canvas' } });
-const found = css({ bg: 'ws.clueSurfaceDone', color: 'ws.jadeInk', '@media (forced-colors: active)': { outline: '1px solid CanvasText', outlineOffset: '-1px' } });
+const found = css({ bg: 'ws.clueSurfaceDone', color: 'ws.clueInkDone', '@media (forced-colors: active)': { outline: '1px solid CanvasText', outlineOffset: '-1px' } });
 const authorWaiting = css({ bg: 'ws.authorClue', color: 'ws.clueText', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'CanvasText', color: 'Canvas' } });
 const authorFound = css({ bg: 'ws.authorClueDone', color: 'ws.authorInk', '@media (forced-colors: active)': { outline: '1px solid CanvasText', outlineOffset: '-1px' } });
-const current = css({ bg: 'ws.action', color: 'ws.onAction', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'Highlight', color: 'HighlightText' } });
+const current = css({ bg: 'ws.cellAction', color: 'ws.onCellAction', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'Highlight', color: 'HighlightText' } });
 // The cursor, when the arrow keys stop here: as solid as on a letter, but mostly in the gap around the cell, for the clue fills it to the edge.
 const cursor = css({
   zIndex: 1,
-  outline: '3px solid token(colors.ws.action)',
+  outline: '3px solid token(colors.ws.cellAction)',
   outlineOffset: '-0.5px',
-  _after: { content: '""', position: 'absolute', inset: 0, borderRadius: 'inherit', border: '1.5px solid token(colors.ws.action)', pointerEvents: 'none' },
+  _after: { content: '""', position: 'absolute', inset: 0, borderRadius: 'inherit', border: '1.5px solid token(colors.ws.cellAction)', pointerEvents: 'none' },
   '@media (forced-colors: active)': { outlineColor: 'Highlight' },
 });
 

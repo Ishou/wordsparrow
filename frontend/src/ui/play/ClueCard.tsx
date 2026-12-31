@@ -50,7 +50,7 @@ const hyphen = cx(hyphenLook, css({ position: 'absolute', zIndex: 1, top: '50%',
 // The same colours as the cells they stand for; exclusive, since two classes for one property race.
 const written = css({ bg: 'ws.surfaceSoft', color: 'ws.text', '@media (forced-colors: active)': { outline: '1px solid CanvasText', outlineOffset: '-1px' } });
 const inAction = css({ bg: 'ws.action', color: 'ws.onAction', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'Highlight', color: 'HighlightText' } });
-const confirmed = css({ bg: 'ws.cellSolved', color: 'ws.khaki', _dark: { color: 'ws.text' }, '&[data-current]': { outline: '2px solid token(colors.ws.action)', outlineOffset: '-2px' } });
+const confirmed = css({ bg: 'ws.cellSolved', color: 'ws.cellInk', '&[data-current]': { outline: '2px solid token(colors.ws.action)', outlineOffset: '-2px' } });
 const ofSolution = css({ bg: 'ws.markerSoft', color: 'ws.onMarkerSoft', borderColor: 'ws.onMarkerSoft', boxShadow: 'inset 0 -3px token(colors.ws.onMarkerSoft)', '&[data-current]': { outline: '2px solid token(colors.ws.action)', outlineOffset: '-2px' } });
 const found = css({ bg: 'var(--player-color)', color: 'ws.onSeat', '&[data-current]': { outline: '2px solid token(colors.ws.seatRing)', outlineOffset: '-2px' } });
 

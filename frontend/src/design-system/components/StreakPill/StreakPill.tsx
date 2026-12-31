@@ -20,9 +20,9 @@ const pill = css({
   paddingInline: '13px',
   paddingBlock: '7px',
   borderRadius: '999px',
-  boxShadow: '0 1px 3px rgba(33,75,64,0.1)',
+  boxShadow: '0 1px 3px rgba(20,64,47,0.1)',
 });
-const sep = css({ width: '1px', height: '14px', bg: 'rgba(33,75,64,0.18)' });
+const sep = css({ width: '1px', height: '14px', bg: 'rgba(20,64,47,0.18)' });
 
 export function StreakPill({ streak, timer }: StreakPillProps) {
   return (

@@ -19,8 +19,8 @@ const over = css({ position: 'absolute', inset: 0, borderRadius: 'wsCell', point
 // What the cell looked like before, laid over its new face and fading: the colours come in without being repainted.
 const former = (face: keyof typeof cellFace) => cx(over, cellFace[face], face === 'word' ? cellRing : cellEdge);
 // A wrong letter keeps its ink until the pass reaches it.
-const INK = 'var(--colors-ws-text)';
-const ghost = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'wsDisplay', fontWeight: 'semibold', fontSize: '1.95em', lineHeight: 1, color: 'ws.text', zIndex: 1 });
+const INK = 'var(--colors-ws-cell-ink)';
+const ghost = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'wsDisplay', fontWeight: 'semibold', fontSize: '1.95em', lineHeight: 1, color: 'ws.cellInk', zIndex: 1 });
 
 // Over the cells and under the letters, which stay readable; as wide as the cells next to it.
 const bloom = css({ position: 'absolute', width: '96px', height: '96px', marginLeft: '-48px', marginTop: '-48px', zIndex: 1, pointerEvents: 'none', '& svg': { display: 'block' } });

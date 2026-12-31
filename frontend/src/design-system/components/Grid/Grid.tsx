@@ -14,7 +14,7 @@ const byKind = {
   active: css({ bg: 'ws.sakura' }),
   activeWord: css({ bg: 'ws.sakuraBlush' }),
   solved: css({ bg: 'ws.sable' }),
-  empty: css({ bg: 'white', boxShadow: 'inset 0 0 0 1px rgba(33,75,64,0.08)' }),
+  empty: css({ bg: 'white', boxShadow: 'inset 0 0 0 1px rgba(20,64,47,0.08)' }),
 } as const;
 
 export type GridSize = 'full' | 'mini';

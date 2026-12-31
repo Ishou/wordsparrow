@@ -72,10 +72,10 @@ const letterInput = css({
   '&:read-only': { cursor: 'default' },
 });
 // Exclusive classes: two `color` utilities on one element would race on stylesheet order.
-const letterInputIdle = css({ color: 'ws.text' });
-const letterInputOnActive = css({ color: 'ws.onAction', '@media (forced-colors: active)': { forcedColorAdjust: 'none', color: 'HighlightText' } });
+const letterInputIdle = css({ color: 'ws.cellInk' });
+const letterInputOnActive = css({ color: 'ws.onCellAction', '@media (forced-colors: active)': { forcedColorAdjust: 'none', color: 'HighlightText' } });
 const letterInputOnSeat = css({ color: 'ws.onSeat' });
-const letterInputGiven = css({ color: 'ws.onMarkerSoft' });
+const letterInputGiven = css({ color: 'ws.cellInk' });
 const letterInputWrong = css({ color: 'ws.cellWrongInk' });
 // The end of its animation, in useBoardMotion.
 const leaning = css({ transform: 'rotate(-9deg) translateY(1px)' });

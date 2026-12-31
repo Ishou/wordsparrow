@@ -9,10 +9,10 @@ const FORMER_KEY = 'bliss.theme';
 
 // Keeps the system bar in step with the top of the sky; index.html repeats this table and the hours for the first paint.
 const THEME_COLOR: Readonly<Record<DayBucket, string>> = {
-  matin: '#FBE3C4',
-  apresMidi: '#8CC1E8',
-  soir: '#E79C6E',
-  nuit: '#1F3550',
+  matin: '#FBD5DB',
+  apresMidi: '#BFE0B8',
+  soir: '#F39AAB',
+  nuit: '#0E3A33',
 };
 
 export function loadThemePreference(): ThemePreference {

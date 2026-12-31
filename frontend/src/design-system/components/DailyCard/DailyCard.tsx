@@ -18,16 +18,16 @@ const card = css({
   flexDirection: 'column',
   alignItems: 'center',
   gap: '14px',
-  bg: 'white',
+  bg: 'ws.surface',
   borderRadius: '22px',
   padding: '22px',
   width: '100%',
   maxWidth: '420px',
-  boxShadow: '0 1px 2px rgba(33,75,64,0.05), 0 14px 30px rgba(33,75,64,0.1)',
+  boxShadow: '0 1px 2px rgba(20,64,47,0.05), 0 14px 30px rgba(20,64,47,0.1)',
 });
 const teaser = css({ display: 'flex', gap: '4px', marginBottom: '4px' });
 const teaserBox = css({ width: '42px', height: '42px' });
-const eyebrow = css({ fontFamily: 'wsUi', fontSize: '11px', fontWeight: 'bold', letterSpacing: '0.18em', textTransform: 'uppercase', color: '#6B520F' });
+const eyebrow = css({ fontFamily: 'wsUi', fontSize: '11px', fontWeight: 'bold', letterSpacing: '0.18em', textTransform: 'uppercase', color: 'ws.eyebrow' });
 const date = css({ fontFamily: 'wsDisplay', fontSize: '27px', fontWeight: 'semibold', color: 'ws.jadeInk', margin: 0, lineHeight: '1.05' });
 
 export function DailyCard({ date: d, level, ariaLabel, eyebrow: eyebrowText, playLabel, onPlay }: DailyCardProps) {

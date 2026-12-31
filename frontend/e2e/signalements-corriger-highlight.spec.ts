@@ -16,9 +16,9 @@ const REPORT = {
   mine: false,
 };
 
-const SAKURA_BLUSH = 'rgb(247, 222, 231)';
-const SAKURA_DARK = 'rgb(190, 73, 112)';
-const CARD = 'rgb(255, 255, 255)';
+const SAKURA_BLUSH = 'rgb(255, 217, 224)';
+const SAKURA_DARK = 'rgb(194, 47, 93)';
+const CARD = 'rgb(255, 253, 246)';
 const TRANSPARENT = 'rgba(0, 0, 0, 0)';
 
 async function seed(page: Page): Promise<void> {
