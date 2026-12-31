@@ -72,7 +72,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -671,43 +670,6 @@ class LobbyWebSocketRouteTest {
         }
 
     @Test
-    fun `disconnect emits a playerLeft frame to remaining members`() =
-        runWith { harness ->
-            val lobbyId = harness.seedLobby()
-            val code = harness.codeFor(lobbyId)
-            val ownerSawLeft = CompletableDeferred<String>()
-            val ownerJoined = CompletableDeferred<Unit>()
-            coroutineScope {
-                val ownerJob =
-                    async {
-                        harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
-                            receiveText() // initial snapshot
-                            sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
-                            ownerJoined.complete(Unit)
-                            while (!ownerSawLeft.isCompleted) {
-                                val text = receiveText()
-                                if (text.contains("\"type\":\"playerLeft\"") && text.contains(sessionB)) {
-                                    ownerSawLeft.complete(text)
-                                }
-                            }
-                        }
-                    }
-                ownerJoined.await()
-                harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
-                    receiveText() // snapshot
-                    sendText("""{"type":"joinLobby","sessionId":"$sessionB","pseudonym":"$pseudoB","code":"$code"}""")
-                    // Drop without leaveLobby — disconnect alone triggers the playerLeft broadcast
-                    // once the reconnect-grace window elapses (zero in this test).
-                }
-                val text = withTimeout(5_000) { ownerSawLeft.await() }
-                assertThat(text).contains("\"type\":\"playerLeft\"")
-                assertThat(text).contains(sessionB)
-                ownerJob.cancel()
-            }
-        }
-
-    // ADR-0055/0098: a solo owner's explicit Quitter frame relinquishes and empties the lobby -> it is destroyed.
-    @Test
     fun `leaveLobby frame by a solo owner destroys the lobby and broadcasts ownershipChanged`() =
         runWith { harness ->
             val ownerUser = UserId("11111111-1111-1111-1111-111111111111")
@@ -775,51 +737,6 @@ class LobbyWebSocketRouteTest {
             assertThat((lobby!!.seatBySession(SessionId(sessionB)) != null)).isFalse()
             assertThat(lobby.ownerUserId).isEqualTo(ownerUser)
             assertThat(lobby.isOwnerless()).isFalse()
-        }
-
-    // ADR-0098 §2: a disconnect (grace path) only drops presence and KEEPS owner_user_id -- it must never relinquish.
-    @Test
-    fun `owner disconnect keeps owner_user_id and does not relinquish ownership`() =
-        runWith(reconnectGrace = 200.milliseconds) { harness ->
-            val ownerUser = UserId("11111111-1111-1111-1111-111111111111")
-            val lobbyId = harness.seedLobbyOwnedBy(ownerUser)
-            val code = harness.codeFor(lobbyId)
-            val coPlayerSawOwnerLeft = CompletableDeferred<Unit>()
-            val coPlayerJoined = CompletableDeferred<Unit>()
-            coroutineScope {
-                // A co-player stays connected so the lobby survives the owner's departure.
-                val coPlayer =
-                    async {
-                        harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
-                            receiveText() // snapshot
-                            sendText("""{"type":"joinLobby","sessionId":"$sessionB","pseudonym":"$pseudoB","code":"$code"}""")
-                            coPlayerJoined.complete(Unit)
-                            while (!coPlayerSawOwnerLeft.isCompleted) {
-                                val text = receiveText()
-                                if (text.contains("\"type\":\"playerLeft\"") && text.contains(sessionA)) {
-                                    coPlayerSawOwnerLeft.complete(Unit)
-                                }
-                            }
-                        }
-                    }
-                coPlayerJoined.await()
-
-                // Owner connects then drops WITHOUT a leaveLobby frame -- pure disconnect.
-                harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws", request = {
-                    header(HttpHeaders.Cookie, "${CookieNames.SESSION}=owner-cookie")
-                }) {
-                    receiveText() // snapshot
-                    sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
-                }
-                withTimeout(5_000) { coPlayerSawOwnerLeft.await() }
-
-                // Grace fired a presence-drop leaveLobby; owner_user_id must survive (ADR-0066/0098).
-                val lobby = harness.repo.findById(lobbyId)
-                assertThat(lobby).isNotNull()
-                assertThat(lobby!!.ownerUserId).isEqualTo(ownerUser)
-                assertThat(lobby.isOwnerless()).isFalse()
-                coPlayer.cancel()
-            }
         }
 
     @Test
@@ -966,68 +883,45 @@ class LobbyWebSocketRouteTest {
         }
 
     @Test
-    fun `reconnecting within the grace window suppresses the playerLeft broadcast`() =
-        // Refresh / brief network blip: the same sessionId reattaches before
-        // the 30s window elapses. The pending leave must not fire — the slot
-        // is held the whole time from the survivors' point of view.
-        runWith(reconnectGrace = 800.milliseconds) { harness ->
+    fun `a waiting room keeps the seat of a host who is away`() =
+        runWith(reconnectGrace = 100.milliseconds) { harness ->
+            val owner = UserId("11111111-1111-1111-1111-111111111111")
+            val lobbyId = harness.seedLobbyOwnedBy(owner)
+            val code = harness.codeFor(lobbyId)
+            val url = "/v1/lobbies/${lobbyId.value}/ws"
+
+            harness.client.webSocket(url, request = { header(HttpHeaders.Cookie, "${CookieNames.SESSION}=owner-cookie") }) {
+                receiveText() // initial snapshot
+                sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
+                drainUntil("lobbyState")
+            }
+            delay(400)
+            harness.client.webSocket(url) {
+                receiveText() // initial snapshot
+                sendText("""{"type":"joinLobby","sessionId":"$sessionB","pseudonym":"$pseudoB","code":"$code"}""")
+                assertThat(drainUntil("lobbyState")).contains("\"pseudonym\":\"$pseudoA\"")
+            }
+            val lobby = harness.repo.findById(lobbyId)!!
+            assertThat(lobby.players.size).isEqualTo(2)
+            assertThat(lobby.ownerUserId).isEqualTo(owner)
+            assertThat(lobby.code.value).isEqualTo(code)
+        }
+
+    @Test
+    fun `a guest who was away from the waiting room comes back to their seat without the code`() =
+        runWith(reconnectGrace = 100.milliseconds) { harness ->
             val lobbyId = harness.seedLobby()
             val code = harness.codeFor(lobbyId)
-            val observerJoined = CompletableDeferred<Unit>()
-            val firstJoined = CompletableDeferred<Unit>()
-            val secondJoined = CompletableDeferred<Unit>()
-            val observerSawLeft = CompletableDeferred<Unit>()
-            coroutineScope {
-                val observer =
-                    async {
-                        harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
-                            receiveText() // initial snapshot
-                            sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
-                            observerJoined.complete(Unit)
-                            // Drain — fail fast if a playerLeft for sessionB ever lands.
-                            while (true) {
-                                val text =
-                                    withTimeoutOrNull(800) { receiveText() } ?: continue
-                                if (text.contains("\"type\":\"playerLeft\"") && text.contains(sessionB)) {
-                                    observerSawLeft.complete(Unit)
-                                    return@webSocket
-                                }
-                            }
-                        }
-                    }
-                observerJoined.await()
-
-                // Original socket: joins as sessionB, then drops immediately.
-                harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
-                    receiveText() // snapshot
-                    sendText("""{"type":"joinLobby","sessionId":"$sessionB","pseudonym":"$pseudoB","code":"$code"}""")
-                    firstJoined.complete(Unit)
-                }
-                firstJoined.await()
-
-                // Reconnect well inside the grace window with the same sessionId.
-                val reconnectHoldOpen = CompletableDeferred<Unit>()
-                val reconnect =
-                    async {
-                        harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
-                            receiveText() // snapshot
-                            sendText("""{"type":"joinLobby","sessionId":"$sessionB","pseudonym":"$pseudoB","code":"$code"}""")
-                            secondJoined.complete(Unit)
-                            while (!reconnectHoldOpen.isCompleted) {
-                                withTimeoutOrNull(200) { receiveText() }
-                            }
-                        }
-                    }
-                secondJoined.await()
-                // Wait past the grace window plus slack.
-                delay(1_500)
-                val leaked = withTimeoutOrNull(200) { observerSawLeft.await() }
-                if (leaked != null) {
-                    error("server broadcast playerLeft despite same-sessionId reconnect inside grace window")
-                }
-                reconnectHoldOpen.complete(Unit)
-                reconnect.await()
-                observer.cancel()
+            val url = "/v1/lobbies/${lobbyId.value}/ws"
+            harness.client.webSocket(url) {
+                sendText("""{"type":"joinLobby","sessionId":"$sessionB","pseudonym":"$pseudoB","code":"$code"}""")
+                drainUntil("playerJoined")
+            }
+            delay(400)
+            harness.client.webSocket(url) {
+                receiveText() // initial snapshot
+                sendText("""{"type":"joinLobby","sessionId":"$sessionB","pseudonym":"$pseudoB"}""")
+                assertThat(drainUntil("lobbyState")).contains("\"pseudonym\":\"$pseudoB\"")
             }
         }
 
@@ -1120,56 +1014,6 @@ class LobbyWebSocketRouteTest {
                     while (seen.none { it.contains("\"type\":\"presenceUpdated\"") && it.contains(sessionB) }) delay(20)
                 }
                 host.cancel()
-            }
-        }
-
-    @Test
-    fun `disconnect with no reconnect inside the grace window broadcasts playerLeft`() =
-        // Companion to the above: with no reconnect, the grace must fire and
-        // the slot must be freed in the lobby aggregate (so a new joiner sees
-        // the right snapshot).
-        runWith(reconnectGrace = 200.milliseconds) { harness ->
-            val lobbyId = harness.seedLobby()
-            val code = harness.codeFor(lobbyId)
-            val observerSawLeft = CompletableDeferred<Unit>()
-            val observerJoined = CompletableDeferred<Unit>()
-            val firstJoined = CompletableDeferred<Unit>()
-            coroutineScope {
-                val observer =
-                    async {
-                        harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
-                            receiveText() // initial snapshot
-                            sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
-                            observerJoined.complete(Unit)
-                            while (!observerSawLeft.isCompleted) {
-                                val text = receiveText()
-                                if (text.contains("\"type\":\"playerLeft\"") && text.contains(sessionB)) {
-                                    observerSawLeft.complete(Unit)
-                                }
-                            }
-                        }
-                    }
-                observerJoined.await()
-
-                harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
-                    receiveText() // snapshot
-                    sendText("""{"type":"joinLobby","sessionId":"$sessionB","pseudonym":"$pseudoB","code":"$code"}""")
-                    drainUntil("playerJoined")
-                    firstJoined.complete(Unit)
-                }
-                firstJoined.await()
-
-                try {
-                    withTimeout(5_000) { observerSawLeft.await() }
-                } catch (cause: TimeoutCancellationException) {
-                    error("expected playerLeft after grace, none arrived: ${cause.message}")
-                }
-                // After the leave fires, the lobby aggregate must no longer
-                // contain sessionB — otherwise a fresh joiner would still see it.
-                val lobby = harness.repo.findById(lobbyId)
-                assertThat(lobby).isNotNull()
-                assertThat((lobby!!.seatBySession(SessionId(sessionB)) != null)).isFalse()
-                observer.cancel()
             }
         }
 
@@ -1440,26 +1284,6 @@ class LobbyWebSocketRouteTest {
         }
 
     @Test
-    fun `a grace that ends while the server leaves takes no seat`() =
-        runWith(reconnectGrace = 300.milliseconds) { harness ->
-            val lobbyId = harness.seedLobby()
-            harness.client.webSocket("/v1/lobbies/${lobbyId.value}/ws") {
-                sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
-                drainUntil("lobbyState")
-                drainUntil("lobbyState")
-            }
-            withTimeout(5_000) { while (harness.sessionManager.connectedCount(lobbyId) > 0) delay(5) }
-            harness.sessionManager.leave()
-            delay(600)
-            assertThat(
-                harness.repo
-                    .findById(lobbyId)
-                    ?.players
-                    ?.size,
-            ).isEqualTo(1)
-        }
-
-    @Test
     fun `whoever comes over late from the former server shows the others what was written there meanwhile`() =
         runWith(reconnectGrace = 5.seconds) { harness ->
             val lobbyId = harness.seedLobby()
@@ -1595,16 +1419,16 @@ class LobbyWebSocketRouteTest {
                 delay(600)
             }
 
+            grid = SamplePuzzles.solvable()
             val other = harness.seedLobby()
+            harness.startGame(other)
             harness.client.webSocket("/v1/lobbies/${other.value}/ws") {
                 receiveText() // initial snapshot
-                sendText("""{"type":"joinLobby","sessionId":"$sessionA","pseudonym":"$pseudoA"}""")
-                harness.client.webSocket("/v1/lobbies/${other.value}/ws") {
-                    receiveText() // initial snapshot
-                    sendText("""{"type":"joinLobby","sessionId":"$sessionB","pseudonym":"$pseudoB","code":"${harness.codeFor(other)}"}""")
-                    drainUntil("playerJoined")
-                }
-                drainUntil("playerLeft")
+                joinWithProof()
+                sendText("""{"type":"cellUpdate","row":0,"column":3,"letter":"P"}""")
+                sendText("""{"type":"cellUpdate","row":0,"column":4,"letter":"A"}""")
+                drainUntil("gameSolved")
+                drainUntil("gameStarted")
             }
         }
     }
@@ -2018,10 +1842,10 @@ private suspend fun DefaultClientWebSocketSession.receiveUntil(frameType: String
     }
 }
 
-private suspend fun DefaultClientWebSocketSession.drainUntil(frameType: String) {
+private suspend fun DefaultClientWebSocketSession.drainUntil(frameType: String): String {
     while (true) {
         val text = receiveText()
-        if (text.contains("\"type\":\"$frameType\"")) return
+        if (text.contains("\"type\":\"$frameType\"")) return text
     }
 }
 

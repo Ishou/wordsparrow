@@ -220,7 +220,7 @@ sealed class ServerToClientFrame {
         val idle: Boolean,
     ) : ServerToClientFrame()
 
-    /** Peer's WebSocket closed; slot held during grace window. Distinct from [PlayerLeft] — clients grey-out, don't remove. */
+    /** Peer's WebSocket closed; the seat stays. Distinct from [PlayerLeft] — clients grey-out, don't remove. */
     @Serializable
     @SerialName("connectionLost")
     data class ConnectionLost(

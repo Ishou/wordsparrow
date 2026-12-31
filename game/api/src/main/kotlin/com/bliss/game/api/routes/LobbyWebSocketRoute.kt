@@ -94,20 +94,8 @@ internal val REMATCH_AUTO_START_DELAY: Duration = 10.seconds
  *     [UseCaseOutcome.Success] events are mapped to wire frames and
  *     broadcast; [UseCaseOutcome.Failure] sends a single error frame to
  *     the originator only.
- *  5. On close (any reason), unregister and check whether ANY other socket
- *     for the same account is still attached (multi-tab / second device /
- *     quick reload; ADR-0066 (e) grace-by-PlayerId).
- *     If yes — no broadcast: the slot is still held. If no — schedule the
- *     ADR-0018 §5 30s reconnect grace; once it elapses with the player still
- *     absent and the game not started, dispatch [LobbyUseCases.leaveLobby] (which removes the player
- *     from the authoritative lobby state and emits a `playerLeft` event)
- *     and broadcast the resulting frames. Earlier, the route fired a bare
- *     `playerLeft` immediately on every disconnect — which (a) ignored the
- *     30 s reconnect window, (b) did not free the slot server-side
- *     (the `Lobby` aggregate kept the player), and (c) made every other
- *     tab of the same browser look like it had vanished. Symptom captured
- *     in the field: "mobile saw 1 joueur, web saw 3 joueurs" after a
- *     same-browser tab close.
+ *  5. On close (any reason), the seat stays: only a leave, a removal or an
+ *     erasure frees it (ADR-0055 amendment 2026-12-31).
  */
 fun Route.lobbyWebSocketRoute(
     sessionManager: SessionManager,
@@ -215,24 +203,11 @@ fun Route.lobbyWebSocketRoute(
             if (loss != null) {
                 backgroundScope.launch {
                     delay(reconnectGrace)
+                    // They may be back on the server that takes over, which this one cannot see.
                     if (!sessionManager.leaving) races.rooms.absent(lobbyId, racer, loss)
                 }
             }
-            if (boundSessionId != null && !restarting) {
-                // connectionLost fires here; playerLeft is scheduled by the grace coroutine.
-                presenceAggregator?.recordDisconnect(lobbyId, SessionId(boundSessionId))
-                scheduleReconnectGrace(
-                    backgroundScope = backgroundScope,
-                    sessionManager = sessionManager,
-                    rooms = races.rooms,
-                    useCases = useCases,
-                    repo = repo,
-                    lobbyId = lobbyId,
-                    sessionId = boundSessionId,
-                    userId = verifiedUserId,
-                    grace = reconnectGrace,
-                )
-            }
+            if (boundSessionId != null && !restarting) presenceAggregator?.recordDisconnect(lobbyId, SessionId(boundSessionId))
         }
     }
 }
@@ -509,7 +484,7 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
                     sendNotJoined()
                     return memberSessionId
                 }
-            // ADR-0098 §2: the explicit Quitter frame relinquishes ownership when the caller is the owner; a non-owner's seat is just dropped, same as the disconnect-grace path.
+            // ADR-0098 §2: the explicit Quitter frame relinquishes ownership when the caller is the owner; a non-owner's seat is just dropped.
             val relinquished = useCases.relinquishOwnership(lobbyId, SessionId(sid), verifiedUserId)
             val outcome =
                 if (relinquished is UseCaseOutcome.Failure && relinquished.error == UseCaseError.NotOwner) {
@@ -522,13 +497,6 @@ private suspend fun DefaultWebSocketServerSession.handleFrame(
                 races.rooms.announce(lobbyId, ServerToClientFrame.OwnershipChanged(lobbyId.value, null, null))
             }
             if (inRace && outcome is UseCaseOutcome.Success) races.rooms.changed(lobbyId, RaceEvent.DEPARTURE)
-            // Returning null here only prevents a grace timer when the session
-            // was never bound (unregister returns null AND memberSessionId is
-            // null → finally skips scheduleReconnectGrace). For a player who
-            // completed joinLobby, unregister always returns the bound sessionId
-            // so a grace coroutine still fires; the grace-path leaveLobby returns
-            // Failure(PlayerNotInLobby) once the seat is gone, which
-            // scheduleReconnectGrace silently swallows — no double broadcast.
             null
         }
     }
@@ -580,11 +548,6 @@ private suspend fun DefaultWebSocketServerSession.dispatchJoin(
             UseCaseOutcome.Failure(UseCaseError.WrongCode)
         }
     return if (outcome is UseCaseOutcome.Success) {
-        // Bind the socket to the player's sessionId so a subsequent
-        // disconnect can answer "is another tab of this browser still
-        // here?" — a multi-tab close must NOT broadcast `playerLeft`
-        // when the player is still represented by another live socket.
-        // Bound before anything is sent: a connection lost from here on frees the seat after the grace.
         sessionManager.bindSession(lobbyId, session, sid.value, proved)
         val racer = if (sessionManager.isRace(lobbyId)) sessionManager.racerOn(lobbyId, session) else null
         racer?.let { races.enter(it) }
@@ -712,60 +675,6 @@ private suspend fun DefaultWebSocketServerSession.sendInvalidPseudonym(detail: S
             ),
         ),
     )
-}
-
-/** ADR-0018 §5 grace: after [grace], leaveLobby + broadcast `playerLeft` unless a live socket still maps to the account (ADR-0066 (e) grace-by-PlayerId); short-circuits when a sibling socket is already attached. */
-private fun scheduleReconnectGrace(
-    backgroundScope: CoroutineScope,
-    sessionManager: SessionManager,
-    rooms: LobbyRooms,
-    useCases: LobbyUseCases,
-    repo: LobbyRepository,
-    lobbyId: LobbyId,
-    sessionId: String,
-    userId: UserId?,
-    grace: Duration,
-) {
-    if (sessionManager.isPlayerConnected(lobbyId, sessionId, userId)) {
-        // Another device / tab of the same account is still attached — the
-        // seat is held; nothing to broadcast and nothing to schedule.
-        return
-    }
-    backgroundScope.launch {
-        if (grace > Duration.ZERO) delay(grace)
-        // They may be back on the server that takes over, which this one cannot see.
-        if (sessionManager.leaving) return@launch
-        if (sessionManager.isPlayerConnected(lobbyId, sessionId, userId)) {
-            // Reconnected or a sibling device joined inside the window — seat is held.
-            return@launch
-        }
-        try {
-            // Resolve the seat by account when authed (robust to which device closed last), else by this socket's session.
-            val lobby = repo.findById(lobbyId)
-            val seat =
-                if (userId !=
-                    null
-                ) {
-                    lobby?.players?.get(PlayerId.of(userId, SessionId(sessionId)))
-                } else {
-                    lobby?.seatBySession(SessionId(sessionId))
-                }
-            if (seat != null) {
-                val outcome = useCases.leaveLobby(lobbyId, SessionId(sessionId), seat.playerId, onlyWhileWaiting = true)
-                if (outcome is UseCaseOutcome.Success) {
-                    rooms.announce(lobbyId, outcome.result.events)
-                }
-            }
-            // A missing seat (already removed or lobby gone), or one kept by a started game, is the no-op outcome; nothing to broadcast.
-        } catch (cause: Throwable) {
-            log.warn(
-                "ws.reconnect_grace.leave_failed lobbyId={} sessionId={} cause={}",
-                lobbyId.value,
-                sessionId,
-                cause.message,
-            )
-        }
-    }
 }
 
 /** Arms the ADR-0113 auto-restart when [outcome] carries [LobbyEvent.GameSolved]; no-op otherwise. */
