@@ -15,7 +15,7 @@ const large = css({ width: 'calc(100% + 22px)', marginTop: '14px', lg: { marginT
 const small = css({ width: '66%', maxWidth: '300px', marginTop: '20px', lg: { maxWidth: 'none', marginTop: 0 } });
 const rest = css({ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '22px', lg: { gridColumn: '2' } });
 // On a phone the ground starts behind the grid; on a computer the words stand beside it, on the sky, and the ground comes under both.
-const restOnGround = css({ '--ring': { base: 'token(colors.ws.groundFocus)', lg: 'token(colors.ws.focus)' }, color: { base: 'ws.groundText', lg: 'ws.skyText' } });
+const restOnGround = css({ '--ring': { base: 'token(colors.ws.groundFocus)', lg: 'token(colors.ws.focus)' }, color: { base: 'ws.groundText', lg: 'ws.skyText' }, bg: { base: 'ws.ground', lg: 'transparent' } });
 const behindGrid = css({ '&&': { top: 'calc(100% - 12px)' }, lg: { display: 'none' } });
 const underAll = css({ '&&': { top: 'calc(100% + 28px)' }, display: 'none', lg: { display: 'block' } });
 
