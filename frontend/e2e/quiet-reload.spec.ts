@@ -80,6 +80,11 @@ for (const [device, context] of DEVICES) {
     await drag(page, { x: -70, y: -50 });
     await expectTheSame(page);
 
+    // Past the edge of the grid too, where a hand left empty space.
+    for (let times = 0; times < 4; times++) await drag(page, { x: 150, y: 130 });
+    expect((await boxOf(page.locator('[data-defcell]').first())).x - (await boxOf(gridView(page))).x).toBeGreaterThan(100);
+    await expectTheSame(page);
+
     await zoomOut(page);
     await expectTheSame(page);
     await expect(page.getByRole('button', { name: 'Voir la grille de près' })).toBeVisible();

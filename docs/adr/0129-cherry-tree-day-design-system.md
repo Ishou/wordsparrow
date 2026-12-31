@@ -321,6 +321,24 @@ about 3 px: no drawing makes them readable. So the two views have two jobs.
   the smallest size that still showed them. A size chosen between the two views stays,
   unless its cells are under 24 px, too small for a finger. On a computer the grid stays whole, with its clues, for as
   long as the cells are at least 44 px.
+- **A hand slides the grid past its edges** (31 December 2026). A thumb at the foot of a
+  phone does not reach the first rows and columns, so a drag may bring any cell to the
+  middle of the frame, on all four sides, and the grid stays where it was left. Closer, a
+  pinch or a wheel keeps the point under it; further away, it adds no empty space. The
+  whole grid stays centred.
+  - The site adds no empty space: opening, coming close and the whole view keep the grid
+    in its frame, and a change of size keeps at most the space there was;
+    undone, it gives the same view back.
+  - While there is some, a cell written, erased or pressed in view moves nothing, nor does
+    a clue pressed beside it, even with the rest of the word out of view. A word chosen
+    from the panel or with the keyboard is shown with its clue. When the site has to move, it comes back within bounds
+    in the direction it moves only: a row slid down to the thumb stays there along its word.
+  - Rejected: a permanent margin above the first row takes room from every grid and helps
+    neither the first columns nor a hand held another way.
+  - Rejected: a spring that pulls the grid back takes the cell away as the thumb leaves the
+    grid to press it, and adds a movement nobody asked for.
+  - Rejected: a grid that opens lower shows fewer rows to everyone, and the first rows are
+    out of reach again after one drag or one word.
 - **On arrival, ready to write.** The next cell of the clue on show is in hand, along
   its word, on a phone as on a computer, alone or together: a key writes there. It is
   taken once, without moving the view; a dialog open over the grid keeps the focus, and

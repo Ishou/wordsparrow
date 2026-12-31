@@ -2,7 +2,7 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffec
 import { css, cx } from 'styled-system/css';
 import type { GridView } from '@/application/session/GridPlaceStore';
 import { reducedMotion } from '@/ui/lib/motion';
-import { approach, boardSize, bound, CLOSE_SCALE, crisp, follow, frameOn, isSingleView, reopen, showsCell, tooSmallToPress, wholeScale, wholeView, type Board, type Camera, type Frame, type Move, type Word } from './camera';
+import { approach, boardSize, bound, CLOSE_SCALE, crisp, follow, frameOn, gapOf, isSingleView, reach, reopen, showsCell, tooSmallToPress, wholeScale, wholeView, zoomBy, type Board, type Camera, type Frame, type Move, type Word } from './camera';
 
 export interface BoardView {
   /** All the grid is in view. */
@@ -94,6 +94,8 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
   // Where the grid is, or is gliding to.
   const camera = useRef<Camera>({ scale: 1, x: 0, y: 0 });
   const gliding = useRef(false);
+  // Where it was before any change of size, which adds no empty space and may be undone.
+  const left = useRef({ camera: camera.current, gap: { x: 0, y: 0 } });
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinchDist = useRef(0);
   const moved = useRef(0);
@@ -204,6 +206,7 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
       if (!st) return;
       const now = frame();
       camera.current = next;
+      left.current = { camera: next, gap: gapOf(next, now, board) };
       gliding.current = glide && !reducedMotion();
       if (gliding.current) {
         promote();
@@ -237,7 +240,7 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
     // On in the direction of the gesture: a slow one would be undone at each pause.
     const round = backToWhole || scale < from ? Math.floor : scale > from ? Math.ceil : Math.round;
     const next = Math.min(crisp(scale, board, round), crisp(maxScale, board, Math.floor));
-    if (Math.abs(next - scale) > 1e-6) show(approach(camera.current, next, at, now, board));
+    if (Math.abs(next - scale) > 1e-6) show(zoomBy(camera.current, next, at, now, board));
   };
 
   /** Stops a glide where it is, for the finger to take over. */
@@ -252,7 +255,7 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
       scaleChosen.current = true;
       const whole = wholeScale(now, board);
       zoom.current = { from: zoom.current?.from ?? camera.current.scale, at: { x, y }, pastWhole: scale < whole || (zoom.current?.pastWhole ?? false) };
-      show(approach(camera.current, Math.min(maxScale, Math.max(whole, scale)), { x, y }, now, board));
+      show(zoomBy(camera.current, Math.min(maxScale, Math.max(whole, scale)), { x, y }, now, board));
     },
     [board, frame, maxScale, show],
   );
@@ -267,14 +270,16 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
       word.current = openOnRef.current;
       reopening.current = undefined;
     }
+    const resized = (from: Camera, scale: number, now: Frame) => bound(approach(from, scale, { x: now.width / 2, y: now.height / 2 }, now, board, reach), now, board, left.current.gap);
     // Said before the cells change size, for one at the edge of the grid goes far then.
     let sawWord = lastFrame.current && word.current ? showsCell(camera.current, word.current, lastFrame.current, lastBoard.current) : null;
     const k = board.stride / lastBoard.current.stride;
     if (k !== 1 || board.dpr !== lastBoard.current.dpr) {
-      const { scale, x, y } = camera.current;
+      const { scale, x, y } = left.current.camera;
       const now = frame();
       // Another zoom of the browser, or another screen: the same cells stay where the player left them.
-      camera.current = approach({ scale, x: x * k, y: y * k }, crisp(scale, board), { x: now.width / 2, y: now.height / 2 }, now, board);
+      camera.current = resized({ scale, x: x * k, y: y * k }, crisp(scale, board), now);
+      left.current = { ...left.current, camera: camera.current };
     }
     lastBoard.current = board;
     const fit = () => {
@@ -284,11 +289,11 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
       lastFrame.current = now;
       fadeShown.current = '';
       if (reopening.current) {
-        const { camera: left, chosen } = reopen(reopening.current, held, now, board);
+        const { camera: reopened, chosen } = reopen(reopening.current, held, now, board);
         touched.current = true;
         scaleChosen.current = chosen;
         sawWord = null;
-        return show(left);
+        return show(reopened);
       }
       const single = isSingleView(now, board);
       if (view.current && single !== view.current.single) scaleChosen.current = false;
@@ -297,8 +302,11 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
       const inView = before !== null && held !== undefined && (sawWord ?? showsCell(camera.current, held, before, board));
       sawWord = null;
       if (held && (!touched.current || (inView && scale !== camera.current.scale))) return show(frameOn(held, scale, now, board));
-      const kept = approach(camera.current, scale, { x: now.width / 2, y: now.height / 2 }, now, board);
-      show(held && inView ? follow(kept, held, 'write', now, board) : kept);
+      const slid = left.current;
+      const kept = resized(slid.camera, scale, now);
+      const next = held && inView ? follow(kept, held, 'write', now, board) : kept;
+      show(next);
+      if (next === kept && scale === slid.camera.scale) left.current = slid;
     };
     fit();
     if (reopening.current) scrollPage();
@@ -442,7 +450,7 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
       touched.current = true;
       catchGlide();
       const { scale, x, y } = camera.current;
-      show(bound({ scale, x: x + dx, y: y + dy }, frame(), board));
+      show(reach({ scale, x: x + dx, y: y + dy }, frame(), board));
       promote();
       grab(e.pointerId);
     } else if (pts.size === 2) {

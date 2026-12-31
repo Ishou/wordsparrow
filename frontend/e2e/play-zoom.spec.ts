@@ -110,6 +110,32 @@ test.describe('on a phone', () => {
     await expectInHandShown(page);
   });
 
+  test('the first cells slide down to the thumb, and stay there to write', async ({ page }) => {
+    await openGrid(page);
+    const view = await boxOf(gridView(page));
+    for (let times = 0; times < 6; times++) await drag(page, 180, view.height / 2 - 10);
+    const cell = await boxOf(page.locator('[data-defcell]').first());
+    expect(Math.abs(cell.x + cell.width / 2 - view.x - view.width / 2)).toBeLessThanOrEqual(1);
+    expect(Math.abs(cell.y + cell.height / 2 - view.y - view.height / 2)).toBeLessThanOrEqual(1);
+    const slid = await place(page);
+    // Another word in hand first, or the clue pressed next would already be the one on show.
+    await letterAt(page, 1, 2).locator('..').click();
+    await page.locator('[data-defcell]').first().click();
+    await expect(letterAt(page, 2, 1)).toBeFocused();
+    await still(page);
+    expect(await place(page)).toBe(slid);
+    await letterAt(page, 1, 2).locator('..').click();
+    await expect(letterAt(page, 1, 2)).toBeFocused();
+    await key(page, 'B').click();
+    await key(page, 'Effacer').click();
+    await still(page);
+    expect(await place(page)).toBe(slid);
+    await zoomOut(page);
+    await zoomIn(page);
+    await expectInHandShown(page);
+    expect((await boxOf(page.locator('[data-defcell]').first())).y - view.y).toBeLessThan(20);
+  });
+
   test('each clue chosen leads to its word', async ({ page }) => {
     await openGrid(page);
     for (let step = 0; step < 8; step++) {
