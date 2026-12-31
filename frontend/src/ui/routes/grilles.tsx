@@ -16,7 +16,7 @@ function GrillesScreen() {
   const { puzzleRepository, customPuzzles, soloEntriesStore, lobbyClient, getSession, authClient, progressSyncService, homeMemory } = AppLayoutRoute.useRouteContext();
   // Without the multiplayer adapters (flag off), neither the games nor their page are shown.
   const multiplayer = lobbyClient && getSession ? { lobbyClient, getSession, authClient, homeMemory } : undefined;
-  return <GridsScreen view={view} multiplayer={multiplayer} lists={{ puzzleRepository, customPuzzles, soloEntriesStore, progressSyncService }} />;
+  return <GridsScreen view={view} multiplayer={multiplayer} lists={{ puzzleRepository, customPuzzles, soloEntriesStore, progressSyncService, homeMemory }} />;
 }
 
 // Pathless parent owning the screen: moving between the pages changes only the child match, so the lists are neither lost nor fetched again.

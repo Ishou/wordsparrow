@@ -1,5 +1,5 @@
 import type { CustomPuzzleSummary, DailySummary } from '@/application';
-import type { HomeMemory, KeptGames, KeptHome, KeptToday } from '@/application/session/HomeMemory';
+import type { HomeMemory, KeptGames, KeptHome, KeptReceived, KeptToday } from '@/application/session/HomeMemory';
 import { clearPlayed } from './localStoragePlayed';
 import { keepForPlayer } from './localStorageSession';
 
@@ -13,6 +13,7 @@ const isCount = (value: unknown): boolean => typeof value === 'number' && Number
 const isDaily = (value: unknown): value is DailySummary => isObject(value) && typeof value.id === 'string' && isDay(value.date) && isCount(value.totalLetterCells);
 const isCustom = (value: unknown): value is CustomPuzzleSummary =>
   isObject(value) && typeof value.id === 'string' && isCount(value.width) && isCount(value.height) && isCount(value.totalLetterCells) && typeof value.createdAt === 'string' && !Number.isNaN(Date.parse(value.createdAt));
+const isReceived = (value: unknown): value is KeptReceived => isObject(value) && typeof value.id === 'string' && isCount(value.width) && isCount(value.height) && isCount(value.total);
 const isToday = (value: unknown): value is KeptToday => isObject(value) && isDay(value.iso) && typeof value.id === 'string' && isCount(value.total);
 /** An older version kept the height of each row instead of their number. */
 function gamesOf(value: unknown): KeptGames | undefined {
@@ -35,6 +36,7 @@ function read(): KeptHome | null {
       ...(isToday(kept.today) && { today: kept.today }),
       ...(isDay(kept.bloomed) && { bloomed: kept.bloomed }),
       ...(games && { games }),
+      ...(Array.isArray(kept.received) && { received: listOf(kept.received, isReceived) }),
       ...(kept.playedTogether === true && { playedTogether: true }),
     };
   } catch {

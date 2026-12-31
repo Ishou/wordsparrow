@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createRoute } from '@tanstack/react-router';
+import { AuthoredPuzzleError } from '@/application';
+import { forgetReceived, rememberReceived } from '@/application/session/HomeMemory';
 import type { Puzzle } from '@/domain';
 import { GridError } from '@/ui/authored/GridError';
 import { ReceivedScreen } from '@/ui/authored/ReceivedScreen';
@@ -17,6 +19,12 @@ function Received({ puzzle }: { readonly puzzle: Puzzle }) {
   // Someone who comes back to their letters, or to their place, has already met the grid.
   const [playing, setPlaying] = useState(() => jouer || context.soloEntriesStore.load(puzzle.id).length > 0 || !!context.gridPlaces?.read(puzzle.id));
   const [reporting, setReporting] = useState(false);
+  const { homeMemory } = context;
+  useEffect(() => {
+    // `jouer` is how an author opens their own grid, which they find among theirs.
+    if (!playing || jouer || !homeMemory) return;
+    rememberReceived(homeMemory, { id: puzzle.id, width: puzzle.width, height: puzzle.height, total: puzzle.cells.filter(({ kind }) => kind === 'letter').length });
+  }, [playing, jouer, homeMemory, puzzle]);
   if (!playing) return <ReceivedScreen puzzle={puzzle} authoredPuzzles={authoredPuzzles} analytics={context.analytics} onPlay={() => setPlaying(true)} />;
   const { puzzleRepository, puzzleSolver, soloEntriesStore, gridPlaces, soundPlayer, soundStore, displayStore, skipFilledStore, vibration, analytics, progressSyncService, authClient } = context;
   return (
@@ -33,7 +41,10 @@ export const Route = createRoute({
   validateSearch: ({ jouer }: Record<string, unknown>): { jouer?: boolean } => (jouer === true ? { jouer } : {}),
   loader: ({ context, params }): Promise<Puzzle> => {
     loadClueFont();
-    return context.authoredPuzzles!.open(params.puzzleId);
+    return context.authoredPuzzles!.open(params.puzzleId).catch((cause: unknown) => {
+      if (context.homeMemory && cause instanceof AuthoredPuzzleError && cause.kind === 'gone') forgetReceived(context.homeMemory, params.puzzleId);
+      throw cause;
+    });
   },
   component: function ReceivedRoute() {
     const puzzle = Route.useLoaderData();

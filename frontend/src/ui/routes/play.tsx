@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { createRoute, useNavigate, useRouter } from '@tanstack/react-router';
+import { rememberOpened } from '@/application/session/HomeMemory';
 import { type Puzzle } from '@/domain';
 // Sanctioned app→module bridge (ADR-0072).
 import { PlayScreen } from '@/ui/play/PlayScreen';
@@ -25,8 +27,11 @@ function PlayLoadError() {
 
 function PlayRouteComponent() {
   const puzzle = Route.useLoaderData() as Puzzle | null;
-  const { puzzleRepository, puzzleSolver, customPuzzles, dailySolutions, soloEntriesStore, gridPlaces, soundPlayer, soundStore, displayStore, skipFilledStore, vibration, surveyClient, analytics, progressSyncService, authClient } = Route.useRouteContext();
+  const { puzzleRepository, puzzleSolver, customPuzzles, dailySolutions, soloEntriesStore, gridPlaces, soundPlayer, soundStore, displayStore, skipFilledStore, vibration, surveyClient, analytics, progressSyncService, authClient, homeMemory } = Route.useRouteContext();
   const { date } = Route.useSearch();
+  useEffect(() => {
+    if (puzzle && homeMemory) rememberOpened(homeMemory, puzzle, date);
+  }, [puzzle, homeMemory, date]);
   if (!puzzle) return <PlayUnavailable />;
   // Keyed: moving straight to another grid must not carry over the timer, entries or win state.
   return <PlayScreen key={puzzle.id} puzzle={puzzle} date={date} puzzleRepository={puzzleRepository} puzzleSolver={puzzleSolver} customPuzzles={customPuzzles} dailySolutions={dailySolutions} soloEntriesStore={soloEntriesStore} gridPlaces={gridPlaces} soundPlayer={soundPlayer} soundStore={soundStore} displayStore={displayStore} skipFilledStore={skipFilledStore} vibration={vibration} surveyClient={surveyClient} reportSurface={puzzle.custom ? 'solo' : 'daily'} analytics={analytics} progressSyncService={progressSyncService} authClient={authClient} />;
