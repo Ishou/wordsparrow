@@ -22,9 +22,10 @@ const CADENCES: ReadonlyArray<CadenceOption> = [
 
 const selector = css({ display: 'flex', flexDirection: 'column', gap: '12px' });
 // The veil also covers the border, which is there unseen until the plan is chosen.
-const option = css({ '--veil-inset': '-3px', position: 'relative', display: 'flex', alignItems: 'center', gap: '12px', width: '100%', minHeight: '68px', padding: '10px 18px', border: '3px solid transparent', borderRadius: '20px', bg: 'ws.jade', color: 'ws.text', fontFamily: 'wsUi', textAlign: 'left', cursor: 'pointer' });
+const option = css({ '--veil-inset': '-3px', position: 'relative', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px', width: '100%', minHeight: '68px', padding: '10px 18px', border: '3px solid transparent', borderRadius: '20px', bg: 'ws.jade', color: 'ws.text', fontFamily: 'wsUi', textAlign: 'left', cursor: 'pointer' });
 const chosen = css({ borderColor: 'ws.action', bg: 'ws.sakuraBlush' });
-const words = css({ display: 'flex', flex: 1, minWidth: 0, flexDirection: 'column' });
+// The price goes under the words when large text leaves them less than this.
+const words = css({ display: 'flex', flex: '1 1 5em', minWidth: 0, flexDirection: 'column' });
 const label = css({ fontSize: '16.5px', fontWeight: 'black', lineHeight: '22px' });
 const detail = css({ fontSize: '14px', fontWeight: 'bold', lineHeight: '19px', color: 'ws.textMuted' });
 const price = css({ display: 'flex', flex: 'none', alignItems: 'baseline' });

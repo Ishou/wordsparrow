@@ -46,3 +46,27 @@ for (const width of [320, 390]) {
     }
   });
 }
+
+for (const width of [320, 390]) for (const path of ['/grilles', '/connexion', '/abonnement', '/aide']) {
+  test(`${path} keeps its words on the screen, ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await answerWith(page, GUEST);
+    await page.goto(path);
+    await settled(page);
+    const main = page.getByRole('main');
+    await expect(main.getByRole('heading').first()).toBeAttached();
+    await twice(page);
+    const beyond = await main.evaluate((it) => {
+      const words = document.createTreeWalker(it, NodeFilter.SHOW_TEXT);
+      const out: string[] = [];
+      while (words.nextNode()) {
+        const range = document.createRange();
+        range.selectNodeContents(words.currentNode);
+        const { width: drawn, right } = range.getBoundingClientRect();
+        if (drawn > 0 && right > innerWidth) out.push(words.currentNode.textContent!);
+      }
+      return { out, scrolls: it.scrollWidth - it.clientWidth };
+    });
+    expect(beyond).toEqual({ out: [], scrolls: 0 });
+  });
+}
