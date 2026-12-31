@@ -101,6 +101,14 @@ const gameWsTestApi = {
       players: current.players.filter((p) => p.sessionId !== sessionId),
     }));
   },
+  // What the server tells a connection whose player has no seat any more (ADR-0029).
+  sayGone() {
+    for (const c of [...activeWsClients]) {
+      c.send(JSON.stringify({ type: 'seatGone' }));
+      c.send(JSON.stringify({ type: 'error', errorType: 'https://bliss.example/errors/wrong-code', title: 'Code de partie invalide', status: 403 }));
+      setTimeout(() => c.close(1000, 'no seat'), 0);
+    }
+  },
   // A lobby owner is always let back in (ADR-0066 (b)), so only a non-owner can end up evicted.
   giveOwnershipToBot(lobbyId: string) {
     updateLobby(lobbyId, (current) => ({ ...current, ownerSessionId: BOT_SESSION_ID }));

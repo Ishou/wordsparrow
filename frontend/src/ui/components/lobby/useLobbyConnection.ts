@@ -46,6 +46,8 @@ export interface LobbyConnectionArgs {
   readonly dismissToast: () => void;
   readonly announce: (text: string) => void;
   readonly onJoinDenied: (message: string) => void;
+  /** Asks again who is playing, as a reload does. */
+  readonly refreshIdentity?: () => void;
   /** Start of the race whose result this player went to see, away from a grid they may still finish. */
   readonly atResultsOf?: string | null;
 }
@@ -67,6 +69,8 @@ export interface LobbyConnection {
   /** Every seat is taken: this player never got in. */
   readonly full: boolean;
   readonly evicted: boolean;
+  /** This player has no seat any more, and coming back was refused; it wins over `evicted`. */
+  readonly removed: boolean;
   readonly isStarting: boolean;
   readonly isRotating: boolean;
   // Local session identity — renderers mark the local row / gate owner controls without re-reading `getSession`.
@@ -138,10 +142,13 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
     dismissToast,
     announce,
     onJoinDenied,
+    refreshIdentity,
     atResultsOf = null,
   } = args;
 
   // Ref keeps the subscribe handler stable across re-renders.
+  const refreshIdentityRef = useRef(refreshIdentity);
+  refreshIdentityRef.current = refreshIdentity;
   const setPersistedPseudonymRef = useRef(setPersistedPseudonym);
   setPersistedPseudonymRef.current = setPersistedPseudonym;
 
@@ -182,6 +189,9 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
   const [lobbyGone, setLobbyGone] = useState(false);
   const [evicted, setEvicted] = useState(false);
   const [full, setFull] = useState(false);
+  const [removed, setRemoved] = useState(false);
+  // The seat may have moved with the player's account, so the reconnection gets one chance before anything is said.
+  const returnRef = useRef<'unneeded' | 'due' | 'tried'>('unneeded');
   // ADR-0027: gate the WaitingRoom render on a confirmed join so a new
   // joiner whose code the server is about to reject doesn't see the
   // lobby contents (player list with the owner) flash before the
@@ -328,8 +338,16 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
         terminalRef.current = true;
         setFull(true);
       }
+      const refused = isRejoinDenialFrame(event) && joinConfirmedRef.current;
+      if (event.type === 'seatGone' && returnRef.current === 'unneeded') {
+        returnRef.current = 'due';
+        refreshIdentityRef.current?.();
+      } else if ((event.type === 'seatGone' || refused) && returnRef.current === 'tried') {
+        terminalRef.current = true;
+        setRemoved(true);
+      }
       // Post-join denial = evicted while offline (ADR-0018 §5) — honest screen, not a misleading wrong-code bounce.
-      if (isRejoinDenialFrame(event) && joinConfirmedRef.current) {
+      if (refused && returnRef.current === 'unneeded') {
         terminalRef.current = true;
         setEvicted(true);
       }
@@ -394,7 +412,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
           noSeat ||
           (overtakenRef.current && event.errorType === 'https://bliss.example/errors/invalid-state') ||
           isLobbyGoneFrame(event) ||
-          (isRejoinDenialFrame(event) && joinConfirmedRef.current) ||
+          refused ||
           (event.errorType === 'https://bliss.example/errors/protocol' &&
             !joinConfirmedRef.current);
         if (!inlineHandled) {
@@ -431,6 +449,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
       quiet ??= setTimeout(sayLost, QUIET_MS);
     });
     const unsubscribeDrops = gameClient.subscribeDrops(() => {
+      if (returnRef.current === 'due') returnRef.current = 'tried';
       // Whatever was asked for went with the connection.
       setIsStarting(false);
       setIsRotating(false);
@@ -456,10 +475,10 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
 
   // Terminal server verdict (lobby gone / seat lost / no seat left): stop retrying and drop the now-wrong reconnection toast.
   useEffect(() => {
-    if (!lobbyGone && !evicted && !full) return;
+    if (!lobbyGone && !evicted && !full && !removed) return;
     dismissToast();
     gameClient.disconnect();
-  }, [lobbyGone, evicted, full, gameClient, dismissToast]);
+  }, [lobbyGone, evicted, full, removed, gameClient, dismissToast]);
 
   // Bounce the user back to Accueil with an error toast when the WS
   // join was denied (wrong code, pre-join protocol error, etc.). The
@@ -695,6 +714,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
     lobbyGone,
     evicted,
     full,
+    removed,
     isStarting,
     isRotating,
     sessionId,

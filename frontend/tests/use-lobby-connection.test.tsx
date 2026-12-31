@@ -490,6 +490,43 @@ describe('useLobbyConnection error + connection seams', () => {
     expect(showToast).not.toHaveBeenCalled();
   });
 
+  describe('a seat gone (ADR-0029)', () => {
+    const refusal = { type: 'error', errorType: 'https://bliss.example/errors/wrong-code', title: 'Refus' } as const;
+    const sayGone = (gameClient: FakeGameClient) => {
+      gameClient.dispatch({ type: 'seatGone' });
+      gameClient.dispatch(refusal);
+      gameClient.dispatchDrop();
+    };
+    const joined = () => {
+      const gameClient = makeFakeGameClient();
+      const [refreshIdentity, showToast] = [vi.fn(), vi.fn()];
+      const args = makeArgs(gameClient, { refreshIdentity, showToast });
+      const { result } = renderHook(() => useLobbyConnection(args));
+      act(() => gameClient.dispatchConnectionState('connected'));
+      return { gameClient, refreshIdentity, showToast, result };
+    };
+
+    it('lets the reconnection try once as whoever plays now, and says nothing meanwhile', () => {
+      const { gameClient, refreshIdentity, showToast, result } = joined();
+      act(() => sayGone(gameClient));
+      expect(refreshIdentity).toHaveBeenCalledTimes(1);
+      expect(result.current).toMatchObject({ removed: false, evicted: false });
+      expect(gameClient.disconnectCalls.count).toBe(0);
+      expect(showToast).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['the return is refused', (gameClient: FakeGameClient) => gameClient.dispatch(refusal)],
+      ['the seat goes again after the return', sayGone],
+    ])('ends when %s', (_when, then) => {
+      const { gameClient, result } = joined();
+      act(() => sayGone(gameClient));
+      act(() => then(gameClient));
+      expect(result.current).toMatchObject({ removed: true, evicted: false });
+      expect(gameClient.disconnectCalls.count).toBe(1);
+    });
+  });
+
   it('flags evicted on a post-join lobby-full rejoin denial', () => {
     const gameClient = makeFakeGameClient();
     const { result } = renderHook(() => useLobbyConnection(makeArgs(gameClient)));

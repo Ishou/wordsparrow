@@ -122,6 +122,14 @@ describe('WebSocketGameClient client→server frames', () => {
     expect(JSON.parse(ws.sent[1]!)).toEqual({ type: 'rotateCode' });
   });
 
+  it('passes on that a seat is gone (ADR-0029)', async () => {
+    const { client, ws } = await connectAndOpen();
+    const heard = vi.fn();
+    client.subscribe(heard);
+    ws.onmessage?.({ data: JSON.stringify({ type: 'seatGone' }) } as MessageEvent);
+    expect(heard).toHaveBeenCalledWith({ type: 'seatGone' });
+  });
+
   it('rematch and returnToSalon send bare type frames (ADR-0113)', async () => {
     const { client, ws } = await connectAndOpen();
     client.rematch();

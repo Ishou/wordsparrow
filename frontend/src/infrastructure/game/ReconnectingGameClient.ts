@@ -323,6 +323,11 @@ export function createReconnectingGameClient(
       currentPuzzleId = event.puzzle.id;
       return;
     }
+    // As after a reload: whoever lost their seat comes back with who they are, never with the code they once had.
+    if (event.type === 'seatGone') {
+      if (lastConnectArgs) lastConnectArgs = { ...lastConnectArgs, code: undefined };
+      return;
+    }
     // A found cell takes no more letters, so a write there gets no echo.
     if (event.type === 'wordLocked') {
       for (const p of event.positions) unansweredCellWrites.delete(cellKey(p.row, p.column));

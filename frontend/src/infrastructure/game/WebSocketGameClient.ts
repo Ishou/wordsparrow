@@ -45,7 +45,7 @@ const SERVER_EVENT_TYPES = new Set<GameEvent['type']>([
   'lobbyState', 'playerJoined', 'playerLeft', 'playerRenamed',
   'ownershipChanged', 'gameStarted', 'cellUpdated', 'presenceUpdated',
   'typing', 'idle', 'connectionLost', 'cursorBumped',
-  'wordLocked', 'wordRejected', 'gameSolved', 'raceState', 'error',
+  'wordLocked', 'wordRejected', 'gameSolved', 'raceState', 'seatGone', 'error',
 ]);
 
 // Outbound `cellFocus` debounce window. ADR-0018 §"Presence" pins the
