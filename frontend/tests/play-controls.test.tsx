@@ -40,6 +40,13 @@ describe('ClueCard', () => {
     await expectAxeClean(container);
   });
 
+  it.each(DEVICES)('says that the next clue is one to fill when it goes on from a full word, on a %s', async (_, setUp) => {
+    setUp();
+    const { container } = render(<ClueCard {...clueCard(clue, nav(null), vi.fn(), vi.fn())} goesOn />);
+    expect(screen.getByRole('button', { name: 'Définition suivante à remplir' })).toBeEnabled();
+    await expectAxeClean(container);
+  });
+
   it.each(DEVICES)('leads to the cell of a letter, along the word, unless that letter is confirmed, on a %s', (_, setUp) => {
     setUp();
     const grid = nav({ row: 1, col: 0 });

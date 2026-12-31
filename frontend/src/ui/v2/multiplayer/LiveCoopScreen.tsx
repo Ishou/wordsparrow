@@ -143,6 +143,7 @@ export function LiveCoopScreen({
   const { notice, say } = useNotice();
   // The verdict on a word goes to every player; only the one who wrote its last letter is told.
   const writes = useRef(new Map<string, boolean>());
+  const completedByMe = useCallback((word: ReadonlyArray<string>) => [...writes.current].filter(([key]) => word.includes(key)).at(-1)?.[1] ?? false, []);
   const isDesktop = useIsDesktop();
   const inRace = standings !== undefined;
   // The same grid may be played again in the next round.
@@ -293,9 +294,7 @@ export function LiveCoopScreen({
         }
       } else if (event.type === 'wordRejected') {
         noteServerReject(event.positions);
-        const word = new Set(event.positions.map((p) => posKey(p.row, p.column)));
-        const byMe = [...writes.current].filter(([key]) => word.has(key)).at(-1)?.[1];
-        if (byMe) {
+        if (completedByMe(event.positions.map((p) => posKey(p.row, p.column)))) {
           boardRef.current?.leaned(event.positions);
           wordWrong(event.positions.map(({ row, column: col }) => ({ row, col })));
           say(t('play.word.wrong'));
@@ -303,7 +302,7 @@ export function LiveCoopScreen({
       }
     });
     return unsubscribe;
-  }, [subscribeToRemoteCellUpdates, applyRemoteCellUpdate, noteServerReject, puzzle.id, sessionId, say, wordWrong]);
+  }, [subscribeToRemoteCellUpdates, applyRemoteCellUpdate, noteServerReject, puzzle.id, sessionId, say, wordWrong, completedByMe]);
 
   // Peer presence state → typing/idle/lost sets for the roster strip + grid badges.
   const presenceState = usePresenceState(subscribeToRemotePresence, sessionId);
@@ -339,7 +338,10 @@ export function LiveCoopScreen({
   }, [ownerless, announcer]);
 
   const orderedClues = useMemo(() => orderClues(puzzle), [puzzle]);
-  const { clue: displayClue, stepClue } = useClueOnShow(nav, orderedClues, { entryAt, validatedPositions, resumeAt, lettersFollow: inRace });
+  const { clue: displayClue, stepClue, goesOn } = useClueOnShow(nav, orderedClues, {
+    entryAt, validatedPositions, resumeAt, lettersFollow: inRace,
+    completedByMe: (cells) => inRace || completedByMe(cells.map(({ row, col }) => posKey(row, col))),
+  });
   useKeepPlace(gridPlaces, round, () => {
     const seen = boardRef.current?.view();
     return isCompleted || !nav.localCursor || !seen ? null : { ...nav.localCursor, view: seen };
@@ -370,7 +372,7 @@ export function LiveCoopScreen({
       soundStore={soundStore}
       displayStore={displayStore}
       report={{ client: surveyClient, surface: 'multiplayer', puzzleId: puzzle.id }}
-      clue={card && { ...card, foundBy: foundBy(card, players, currentPlayerId) }}
+      clue={card && { ...card, goesOn, foundBy: foundBy(card, players, currentPlayerId) }}
       zoom={view.single ? undefined : { whole: view.whole, onToggle: () => boardRef.current?.toggleZoom() }}
       players={racers ? (isDesktop ? <RaceLanes racers={racers} startedAt={startedAt} /> : <RaceTrack racers={racers} won={won} />) : (
         <PlayerStrip

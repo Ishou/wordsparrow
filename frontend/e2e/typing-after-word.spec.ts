@@ -36,7 +36,7 @@ const DEMO = [...'DEMO'].map((letter, i) => ({ letter, row: 0, column: i + 1 }))
 const demoAt = (page: Page, column: number) => letterAt(page, 1, column + 1);
 
 const devicesPlayed = [
-  { device: 'a phone', use: PHONE, type: async (page: Page, keys: ReadonlyArray<string>) => { for (const k of keys) await key(page, k).tap(); }, next: (page: Page) => key(page, 'Définition suivante').tap(), erase: 'Effacer' },
+  { device: 'a phone', use: PHONE, type: async (page: Page, keys: ReadonlyArray<string>) => { for (const k of keys) await key(page, k).tap(); }, next: (page: Page) => page.getByRole('button', { name: /^Définition suivante/ }).tap(), erase: 'Effacer' },
   { device: 'a computer', use: { viewport: { width: 1280, height: 800 }, hasTouch: false, isMobile: false }, type: async (page: Page, keys: ReadonlyArray<string>) => { for (const k of keys) await page.keyboard.press(k); }, next: (page: Page) => page.keyboard.press('Tab'), erase: 'Backspace' },
 ] as const;
 

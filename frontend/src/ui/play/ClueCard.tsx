@@ -49,7 +49,7 @@ const tile = css({ display: 'flex', alignItems: 'center', justifyContent: 'cente
 const hyphen = cx(hyphenLook, css({ position: 'absolute', zIndex: 1, top: '50%', left: 'calc(var(--apart) / -2)', width: 'var(--hyphen, 0.55em)', height: 'max(3px, 0.2em)', transform: 'translate(-50%, -50%)', _strongContrast: { marginLeft: '-2px' } }));
 // The same colours as the cells they stand for; exclusive, since two classes for one property race.
 const written = css({ bg: 'ws.surfaceSoft', color: 'ws.text', '@media (forced-colors: active)': { outline: '1px solid CanvasText', outlineOffset: '-1px' } });
-const underCursor = css({ bg: 'ws.action', color: 'ws.onAction', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'Highlight', color: 'HighlightText' } });
+const inAction = css({ bg: 'ws.action', color: 'ws.onAction', '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'Highlight', color: 'HighlightText' } });
 const confirmed = css({ bg: 'ws.cellSolved', color: 'ws.khaki', _dark: { color: 'ws.text' }, '&[data-current]': { outline: '2px solid token(colors.ws.action)', outlineOffset: '-2px' } });
 const ofSolution = css({ bg: 'ws.markerSoft', color: 'ws.onMarkerSoft', borderColor: 'ws.onMarkerSoft', boxShadow: 'inset 0 -3px token(colors.ws.onMarkerSoft)', '&[data-current]': { outline: '2px solid token(colors.ws.action)', outlineOffset: '-2px' } });
 const found = css({ bg: 'var(--player-color)', color: 'ws.onSeat', '&[data-current]': { outline: '2px solid token(colors.ws.seatRing)', outlineOffset: '-2px' } });
@@ -94,10 +94,12 @@ export interface ClueCardProps {
   readonly onLetter: (index: number) => void;
   readonly onPrev?: () => void;
   readonly onNext?: () => void;
+  /** The word is full and another one is not: « Suivante » leads there, and takes the colour of what comes next. */
+  readonly goesOn?: boolean;
 }
 
 /** The clue being answered, and the way to the ones around it. */
-export function ClueCard({ clue, letters, locked, given = [], seats, foundBy, author, current, onLetter, onPrev, onNext }: ClueCardProps) {
+export function ClueCard({ clue, letters, locked, given = [], seats, foundBy, author, current, onLetter, onPrev, onNext, goesOn = false }: ClueCardProps) {
   const isDesktop = useIsDesktop();
   const textRef = useRef<HTMLParagraphElement>(null);
   const tilesRef = useRef<HTMLDivElement>(null);
@@ -119,7 +121,7 @@ export function ClueCard({ clue, letters, locked, given = [], seats, foundBy, au
     </button>
   );
   const next = (
-    <button type="button" className={cx(step, quiet, focusable, isDesktop && wideStep)} onClick={onNext} disabled={!onNext} aria-label={t('play.clue.next')}>
+    <button type="button" className={cx(step, goesOn ? inAction : quiet, focusable, isDesktop && wideStep)} onClick={onNext} disabled={!onNext} aria-label={t(goesOn ? 'play.clue.next.toFill' : 'play.clue.next')}>
       {isDesktop ? t('play.clue.next.short') : null}
       <CaretRight size={18} weight="bold" aria-hidden="true" />
     </button>
@@ -129,7 +131,7 @@ export function ClueCard({ clue, letters, locked, given = [], seats, foundBy, au
     <div ref={tilesRef} className={cx(tiles, !isDesktop && letters.length > MANY && manyTiles)} aria-hidden="true">
       {clue.cells.map(({ row, col }, i) => {
         const seat = locked[i] ? seats[i] : undefined;
-        const look = seat !== undefined ? found : given[i] ? ofSolution : locked[i] ? confirmed : i === current ? underCursor : written;
+        const look = seat !== undefined ? found : given[i] ? ofSolution : locked[i] ? confirmed : i === current ? inAction : written;
         return (
           <button key={`${row},${col}`} type="button" tabIndex={-1} className={cx(veil, tile, look)} style={seat !== undefined ? seatColorVars(seat) : undefined} data-current={i === current || undefined} disabled={locked[i]} onMouseDown={(event) => event.preventDefault()} onClick={() => onLetter(i)}>
             {clue.separators?.includes(i) ? <span className={hyphen} data-testid="panel-hyphen" /> : null}

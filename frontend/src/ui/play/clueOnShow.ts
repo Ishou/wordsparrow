@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Position } from '@/domain';
-import { openingClue, type OrderedClue } from '@/ui/components/grid/orderClues';
+import { nextClueToFill, openingClue, type OrderedClue } from '@/ui/components/grid/orderClues';
 import { posKey } from '@/ui/components/grid/playLayout';
 import type { GridNavigation } from '@/ui/components/grid/useGridNavigation';
 
@@ -20,10 +20,12 @@ interface Arrival {
   readonly resumeAt?: GridNavigation['localCursor'];
   /** The player's letters may come after the grid: the cursor then follows them, unless it has moved or written. */
   readonly lettersFollow?: boolean;
+  /** Whether this player completed that full word; every one is theirs when they play alone. */
+  readonly completedByMe?: (cells: ReadonlyArray<Position>) => boolean;
 }
 
-/** The clue on show: the one in hand, or the last one that was; the grid opens with its next cell in hand. */
-export function useClueOnShow(nav: Nav, clues: ReadonlyArray<OrderedClue>, { entryAt, validatedPositions, lastWritten, resumeAt, lettersFollow = false }: Arrival) {
+/** The clue on show: the one in hand, or the last one that was; the grid opens with its next cell in hand. `goesOn`: the player completed its word and another has an empty cell (ADR-0129 §13). */
+export function useClueOnShow(nav: Nav, clues: ReadonlyArray<OrderedClue>, { entryAt, validatedPositions, lastWritten, resumeAt, lettersFollow = false, completedByMe = () => true }: Arrival) {
   const { currentClue } = nav;
   const inHand = currentClue ? clues.findIndex(({ key }) => key === `${currentClue.definition.position.row}:${currentClue.definition.position.col}:${currentClue.clue.arrow}`) : -1;
   const opening = () => {
@@ -63,11 +65,16 @@ export function useClueOnShow(nav: Nav, clues: ReadonlyArray<OrderedClue>, { ent
     if (!touched) open(clues[opening()]);
   });
 
+  const isFilled = ({ row, col }: Position) => nav.getEntryAt(row, col) !== '' || nav.isCellValidated(row, col);
+  const toFill = clue?.cells.every(isFilled) && completedByMe(clue.cells) ? nextClueToFill(clues, shown, isFilled) : undefined;
+
   const stepClue = (dir: 1 | -1) => {
+    const jump = dir === 1 && toFill !== undefined ? clues[toFill] : undefined;
+    if (jump) return nav.goTo(nextCell(nav, jump.cells)!, jump.across ? 'across' : 'down');
     if (nav.localCursor) return nav.cycleClue(dir);
     // A finished grid opens with no cell in hand.
     const next = clues[(shown + dir + clues.length) % clues.length];
     if (next) nav.goTo(nextCell(nav, next.cells) ?? next.cells[0]!, next.across ? 'across' : 'down');
   };
-  return { clue, stepClue };
+  return { clue, stepClue, goesOn: toFill !== undefined };
 }
