@@ -31,7 +31,7 @@ it.each([['nothing yet', null], ['what it waits for', <p key="wait" aria-busy="t
   const root = createRootRoute({ component: () => <SkyPage title="Compte" backTo="/">{held}</SkyPage> });
   const { container } = render(<RouterProvider router={createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/'] }) })} />);
   await screen.findByRole('heading', { name: 'Compte' });
-  const branches = container.querySelectorAll('svg[viewBox="0 0 300 330"]');
+  const branches = container.querySelectorAll('svg[data-branch]');
   expect(branches).toHaveLength(1);
   expect(branches[0]!.closest('main')).toBeNull();
   expect(branches[0]!.closest('[aria-hidden="true"]')).not.toBeNull();

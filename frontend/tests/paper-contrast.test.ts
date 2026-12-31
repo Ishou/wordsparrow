@@ -63,15 +63,16 @@ const PARTS: Pairs = {
   ticket: ['surface', 'surfaceSoft'],
   onAvatar: ['avatar'],
   onTileRose: ['tileRose'], onTileSky: ['tileSky'], onTileGold: ['tileGold'], onTileGreen: ['tileGreen'], onTileSand: ['tileSand'],
-  drawnClue: ['surface', 'surfaceSoft'], drawnEdge: ['surface'], sampleFoundEdge: ['sampleFound'],
-  thumbClue: ['thumbEmpty'], thumbLetter: ['thumbEmpty'],
+  drawnClue: ['surface', 'surfaceSoft', 'thumbEmpty'], drawnEdge: ['surface'], sampleFoundEdge: ['sampleFound'],
+  thumbLetter: ['thumbEmpty'],
   statusOnline: ['surface', 'surfaceSoft'], statusIdle: ['surface', 'surfaceSoft'], statusLost: ['surface', 'surfaceSoft'],
   cellAction: [...FACES, 'clueCurrent'],
-  cellSeam: ['cell'], cellWrongFlap: ['cellWrongInk'],
+  // The dots of a check lie on any face; an arrow into the word in hand takes the ink of its clue.
+  cellSeam: FACES, onClueCurrent: [...FACES, ...SEATS], onSeat: SEATS, cellWrongFlap: ['cellWrongInk'],
   cellSolvedEdge: ['cellSolved'], cellWrongEdge: ['cellWrong'], cellGivenEdge: ['cellGiven', 'markerSoft'],
   leaf: ['cellSolved'],
   arrow: FACES, arrowOnSeat: SEATS, seatRing: SEATS,
-  clueLine: ['clueSurface'],
+  clueLine: ['clueSurface'], cell: ['clueSurface', 'authorClue', 'popBoard', 'popSlot'], authorClueDone: ['authorClue'],
 };
 
 /** Lines that only have to be seen once the player asks for a stronger contrast. */
@@ -80,9 +81,9 @@ const STRONG_PARTS: Pairs = { line: ['surface'], hairline: ['card'], cellEdge: [
 /** Nothing is read from these: what they show is said by a word, a shape or a place. */
 const NOTHING_TO_READ: readonly Name[] = [
   'modeMulti', 'modeCustom', 'or', 'sableHover', 'scrim', 'glass', 'glassSoft', 'glassHover', 'glassBorder', 'skeletonJade', 'skeletonDeep', 'skeletonOnCard',
-  'drawnWord', 'drawnMat', 'drawnMatChosen', 'thumbShared', 'sampleEdge', 'keyEdge', 'clueSheetEdge',
+  'thumbShared', 'sampleEdge', 'keyEdge', 'clueSheetEdge',
   'sunLow', 'sunLowHalo', 'sunHigh', 'sunRays', 'sunSetting', 'moon', 'moonFace', 'star',
-  'ticketEdge', 'ticketDots', 'buttonEdge', 'sheetEdge', 'shade', 'board', 'cellShade', 'sceneSun', 'sceneSunEdge', 'sceneMist', 'sceneHill', 'sceneBank', 'sceneWater', 'sceneSand', 'sceneStone',
+  'popSky', 'popLip', 'ticketEdge', 'ticketDots', 'buttonEdge', 'sheetEdge', 'shade', 'board', 'cellShade', 'sceneSun', 'sceneSunEdge', 'sceneMist', 'sceneHill', 'sceneBank', 'sceneWater', 'sceneSand', 'sceneStone',
   'sceneBark', 'sceneBarkEdge', 'scenePine', 'scenePineEdge', 'sceneRoof', 'sceneWall', 'sceneShade',
 ];
 
@@ -105,6 +106,9 @@ describe.each(AMBIENCES)('%s', (ambience) => {
     test('words read on every ground they lie on', () => expect(tooClose(WORDS, strong ? 7 : 4.5)).toEqual([]));
     test('rings, lines and icons are seen', () => expect(tooClose(PARTS, 3)).toEqual([]));
     test('lines show once asked for', () => expect(strong ? tooClose(STRONG_PARTS, 3) : []).toEqual([]));
+    test('the track of how far a grid is shows on the sky and on a card, by its line or by its own colour', () => {
+      for (const ground of ['skyTop', 'surface'] as const) expect(Math.max(contrast(of('controlLine'), of('cell')), contrast(of('cell'), of(ground)))).toBeGreaterThan(3);
+    });
     test('the white picture of a kind of game is seen on its colour', () => {
       for (const mode of ['modeMulti', 'modeCustom'] as const) expect(contrast('#FFFFFF', of(mode))).toBeGreaterThan(3);
     });

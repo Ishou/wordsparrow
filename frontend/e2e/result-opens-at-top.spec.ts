@@ -77,7 +77,7 @@ for (const [device, use] of [['a phone', PHONE], ['a phone on its side', { ...PH
 test.describe('on small phones', () => {
   test.use(PHONE);
   for (const [name, finish] of RESULTS) {
-    test(`« ${name} » never touches the sun, twice as large included`, async ({ page }) => {
+    test(`« ${name} » has one sun, in its card, and a title clear of the way back, twice as large included`, async ({ page }) => {
       await finish(page);
       await expect(heading(page, name)).toBeVisible();
       for (const size of [1, 2]) {
@@ -87,14 +87,10 @@ test.describe('on small phones', () => {
           for (const width of [320, 360, 390]) {
             await page.setViewportSize({ width, height: 664 });
             await settled(page);
-            const [title, sun] = await heading(page, name).evaluate((el) => {
-              const glow = [...document.querySelectorAll('[data-sky-body] :is(circle, path, line)')].map((part) => part.getBoundingClientRect().bottom);
-              const words = document.createRange();
-              words.selectNodeContents(el);
-              return [el.getBoundingClientRect().top, Math.max(...glow)];
-            });
-            expect(sun).toBeGreaterThan(50);
-            expect(title, `${sky}, ${width}, ×${size}`).toBeGreaterThanOrEqual(sun);
+            await expect(page.locator('[data-sky-body]:visible')).toHaveCount(0);
+            const title = (await heading(page, name).boundingBox())!;
+            const back = (await page.getByRole('link', { name: 'Retour' }).last().boundingBox())!;
+            expect(title.y, `${sky}, ${width}, ×${size}`).toBeGreaterThanOrEqual(back.y + back.height);
           }
         }
       }
@@ -117,5 +113,22 @@ test.describe('without a host any more', () => {
       const [reason, button] = [(await why.boundingBox())!, (await claim.boundingBox())!];
       expect(button.y - reason.y - reason.height).toBeLessThan(20);
     });
+  }
+});
+
+test('the week of a finished grid stays in its card, each day 44 px wide', async ({ page }) => {
+  await RESULTS[0][1](page);
+  await expect(heading(page, SOLO)).toBeVisible();
+  const days = page.locator('section:has(> h2)', { hasText: fr['home.week.title'] }).last().getByRole('listitem');
+  for (const width of [320, 343, 344, 359, 360, 375, 390]) {
+    await page.setViewportSize({ width, height: 664 });
+    await settled(page);
+    const { card, places } = await days.evaluateAll((all) => ({ card: all[0].closest('section')!.getBoundingClientRect().toJSON(), places: all.map((day) => day.lastElementChild!.getBoundingClientRect().toJSON()) }));
+    expect(places).toHaveLength(7);
+    expect(Math.min(...places.map((day) => day.width)), `${width}`).toBeGreaterThanOrEqual(44);
+    expect(places[0].left, `${width}`).toBeGreaterThanOrEqual(card.left);
+    expect(places[6].right, `${width}`).toBeLessThanOrEqual(card.right);
+    expect(card.left).toBeGreaterThanOrEqual(0);
+    expect(card.right).toBeLessThanOrEqual(width);
   }
 });

@@ -455,7 +455,7 @@ keeps the next one waiting: the cursor moves first, the animation follows.
 | « Vérifier » | one diagonal pass: the right letters turn green with a leaf; the wrong ones turn red, lean and carry a cross until they are written again |
 | « Vérifier » at rest | a flower gains its five petals over the 30 minutes, `eclosion`, beside the minutes left; no running seconds |
 | « Vérifier » back | its icon opens once, `eclosion` |
-| Grid finished | the board becomes its picture and goes to its place, `eclosion`; flowers open and the green leaves in rings around the last letter, then the title and the bird, one `fete` in all. A press or a key shows the end at once. Not played for a grid opened again |
+| Grid finished | the board becomes its picture and goes to its place, `eclosion`; flowers open and the green leaves in rings around the last letter, then the title and the bird, one `fete` in all. A press or a key shows the end at once. Not played for a grid opened again. Since 2026-12-31 the title comes first, at once, for it is what is read: only the picture and the bird take their time |
 | Letter of another player | fades in, `passage` |
 | Cursor of another player | a ring of 3 px in the colour of their seat, with their initial, glides from cell to cell, `passage`; their word is no longer tinted |
 | Word of another player | its colour and its leaves fade in along the word, `passage`; all at once while the player is writing. Nothing rises, nothing vibrates; the score of the finder pops, `passage` |

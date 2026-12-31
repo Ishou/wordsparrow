@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { answerWith, GUEST, signedIn } from './lib/api';
+import { atNight } from './lib/display';
 import { openGrid, PHONE, settled } from './lib/play';
 
 const GAME = {
@@ -78,6 +79,25 @@ for (const [screen, use] of [['computer', {}], ['phone', PHONE]] as const) {
       const menu = (await game.locator('xpath=following-sibling::button').boundingBox())!;
       expect((await drawn(game)).button.right).toBeLessThanOrEqual(menu.x);
     });
+  });
+}
+
+for (const night of [false, true]) {
+  test(`stands out from the ground beside the clue of a narrow window, by ${night ? 'night' : 'day'}`, async ({ page }) => {
+    await page.setViewportSize({ width: 640, height: 600 });
+    if (night) await atNight(page);
+    await openGrid(page);
+    const button = page.getByRole('button', { name: /^Voir (toute la grille|la grille de près)$/ });
+    // From a letter, Tab goes to the next word.
+    await page.getByRole('button', { name: /^Définition suivante/ }).focus();
+    await expectRing(page, button);
+    const [ring, ground] = await button.evaluate((el) => {
+      let under = el.parentElement!;
+      while (/, 0\)$/.test(getComputedStyle(under).backgroundColor)) under = under.parentElement!;
+      const light = (colour: string) => [0.2126, 0.7152, 0.0722].reduce((sum, part, i) => { const v = Number(colour.match(/[\d.]+/g)![i]) / 255; return sum + part * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); }, 0);
+      return [light(getComputedStyle(el, '::after').outlineColor), light(getComputedStyle(under).backgroundColor)].sort((a, b) => b - a) as [number, number];
+    });
+    expect((ring + 0.05) / (ground + 0.05)).toBeGreaterThan(3);
   });
 }
 

@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { css, cx } from 'styled-system/css';
 import type { Puzzle } from '@/domain';
-import { isAway, isRaceOver, seatOf, type Instant, type Lobby, type LockedCell, type Player, type PlayerId, type Race, type RaceStanding } from '@/domain/game';
+import { isAway, isRaceOver, seatOf, type Instant, type Lobby, type Player, type PlayerId, type Race, type RaceStanding } from '@/domain/game';
 import { useAnnouncer } from '@/ui/components/a11y/Announcer';
-import { posKey } from '@/ui/components/grid/playLayout';
 import { playTime } from '@/ui/home/homeText';
 import { t } from '@/ui/i18n';
-import { GridPicture } from '@/ui/page/GridPicture';
+import { PopUpGrid } from '@/ui/page/PopUpGrid';
 import { button, onSky, primary } from '@/ui/page/pageStyles';
 import { PlayerFace } from '@/ui/page/PlayerFace';
 import { ResultLayout, ResultLine } from '@/ui/page/ResultLayout';
@@ -41,7 +40,6 @@ export interface RaceResultsProps {
   /** This player's own grid, as they left it. */
   readonly puzzle: Puzzle | null;
   readonly entries: ReadonlyArray<{ readonly row: number; readonly column: number; readonly letter: string }>;
-  readonly lockedPositions: ReadonlyArray<LockedCell>;
   /** How far this device's clock is ahead of the server's. */
   readonly clockOffsetMs?: number;
   readonly onFinish: () => void;
@@ -70,7 +68,7 @@ const secondsTo = (end: number): number => Math.ceil((end - Date.now()) / 1000);
 const endOf = (nextStartAt: Instant, clockOffsetMs: number): number => Math.min(Date.parse(nextStartAt) + clockOffsetMs, Date.now() + NEXT_RACE_MS);
 
 /** The end of a race for this player, while others may still be playing (ADR-0133). */
-export function RaceResults({ state, race, startedAt, players, currentPlayerId, host, isHost, canStart, puzzle, entries, lockedPositions, clockOffsetMs = 0, onFinish, onGiveUp, onRematch, onReturnToSalon, onClaim, onHome }: RaceResultsProps) {
+export function RaceResults({ state, race, startedAt, players, currentPlayerId, host, isHost, canStart, puzzle, entries, clockOffsetMs = 0, onFinish, onGiveUp, onRematch, onReturnToSalon, onClaim, onHome }: RaceResultsProps) {
   const { standings, nextStartAt } = race;
   const title = useRef<HTMLHeadingElement>(null);
   // Back finds the page where it was left.
@@ -142,7 +140,6 @@ export function RaceResults({ state, race, startedAt, players, currentPlayerId, 
   const ranked = [...standings].sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || (nobodyFinished ? 0 : Number(a.gaveUp ?? false) - Number(b.gaveUp ?? false)) || b.percent - a.percent || a.seat - b.seat);
   const late = players.filter((p) => !standings.some((s) => s.playerId === p.playerId));
   const nameOf = (p: { readonly playerId: PlayerId; readonly pseudonym: string }) => (p.playerId === currentPlayerId ? t('v2.multiplayer.salon.you') : p.pseudonym);
-  const found = new Set(lockedPositions.map((c) => posKey(c.row, c.column)));
   return (
     <SkyPage backTo="/" wide={mine !== undefined}>
       <ResultLayout
@@ -157,7 +154,7 @@ export function RaceResults({ state, race, startedAt, players, currentPlayerId, 
               : <div role="timer"><ResultLine>{seconds > 0 ? t('v2.multiplayer.race.nextIn', { seconds }) : '\u00a0'}</ResultLine></div>}
           </>
         }
-        picture={mine && puzzle ? <GridPicture puzzle={puzzle} letters={entries} found={myPlace === null ? found : undefined} /> : null}
+        picture={mine && puzzle ? <PopUpGrid puzzle={puzzle} letters={entries} unfinished={myPlace === null} /> : null}
       >
         <ul className={cx(list, ranked.length + late.length > 4 && crowded)} aria-label={t('v2.multiplayer.presence.aria.players')}>
           {ranked.map((s) => {

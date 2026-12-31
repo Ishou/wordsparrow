@@ -540,7 +540,7 @@ describe('the ways out of a race', () => {
     rows.forEach((row) => expect(row).toBeDisabled());
   });
 
-  it('gives up after a question, and shows the letters of the grid as it was left', async () => {
+  it('gives up after a question, and is shown no word of the grid', async () => {
     const { send, container } = await openLobby(racing(under));
     type('a');
     const question = await choose(/^Abandonner la course/);
@@ -551,7 +551,8 @@ describe('the ways out of a race', () => {
     expect(cells()[0]).toHaveValue('A');
     send(raceState(without(under)));
     expect(screen.getByRole('heading', { level: 1, name: 'Tu as abandonné' })).toBeInTheDocument();
-    expect([...container.querySelectorAll('svg text')].map((letter) => letter.textContent)).toContain('A');
+    expect([...container.querySelectorAll('[data-picture] [data-cell]')].map((cell) => cell.textContent).join('')).toBe('');
+    expect(container.querySelectorAll('[data-picture] [data-cell]').length).toBeGreaterThan(0);
   });
 
   it('gives the cell back to who keeps playing', async () => {

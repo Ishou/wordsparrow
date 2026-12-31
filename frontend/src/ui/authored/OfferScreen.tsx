@@ -2,9 +2,8 @@ import type { AuthoredDrafts, AuthoredPuzzles } from '@/application';
 import type { AuthClient } from '@/application/auth';
 import { isGuestAsFarAsKnown, useOptionalAuth } from '@/ui/components/auth';
 import { t } from '@/ui/i18n';
-import { GridPicture } from '@/ui/page/GridPicture';
+import { ExampleGrid } from '@/ui/page/ExampleGrid';
 import { OfferPage } from '@/ui/subscription/OfferPage';
-import { EXAMPLE } from './example';
 import { MyGridsRow } from './MyGridsRow';
 import { usePlayerId } from './usePlayerId';
 
@@ -23,7 +22,7 @@ export function OfferScreen({ authoredPuzzles, authoredDrafts, authClient }: Off
     <OfferPage
       title={t('authored.title')}
       text={kept > 0 ? t('authored.offer.kept', { count: kept }) : t('authored.offer.text')}
-      picture={<GridPicture {...EXAMPLE} />}
+      picture={<ExampleGrid shows="author" />}
       signIn={{ title: t('authored.title'), description: t('authored.offer.text') }}
       authClient={authClient}
     >

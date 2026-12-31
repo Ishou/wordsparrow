@@ -64,7 +64,7 @@ function embeddedFontLicenses(): Plugin {
         const text = readFileSync(path.join(p.dir, p.licenseFile as string), 'utf8').trimEnd();
         return `\n---\n\nName: ${p.name}\nVersion: ${p.version}\nLicense: ${p.license}\n\n${text}\n`;
       });
-      for (const file of ownNotices) blocks.push(`\n---\n\nName: WordSparrow Clue\nLicense: OFL-1.1\n\n${readFileSync(file, 'utf8').trimEnd()}\n`);
+      for (const file of ownNotices) blocks.push(`\n---\n\nName: ${path.basename(path.dirname(file)) === 'rowdies' ? 'Rowdies' : 'WordSparrow Clue'}\nLicense: OFL-1.1\n\n${readFileSync(file, 'utf8').trimEnd()}\n`);
       const header =
         '\n\n===\n\nEmbedded fonts (referenced from CSS, redistributed as .woff2 in this bundle):\n';
       appendFileSync(LICENSE_OUTPUT_FILE, header + blocks.join(''), 'utf8');

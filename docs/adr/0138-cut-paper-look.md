@@ -70,7 +70,8 @@ The pictures of the ambience setting follow the same table. The moon no longer s
 | Violet | multiplayer, and the clues of a word its author chose | kept |
 | Blue | nothing any more: joining with a code takes the violet of multiplayer | changed |
 
-The eight seats keep their colours, their ink and their ring (§7). Night is pine green, no longer blue. Paper is
+The eight seats keep their hues and their ink, in brighter tones: the two closest, orange and sand, stand further
+apart, and the ring is a little darker to stay at 3:1 on each (§7). Night is pine green, no longer blue. Paper is
 cream, ink is dark green. The values live in `paperRoles.ts`, and screens still ask for a role.
 
 ### 7. New roles
@@ -98,6 +99,14 @@ Each state has a shape as well as a colour:
 | From the solution or a hint | pollen | ochre line, diamond |
 | Wrong | pale vermilion | a line inside the cell, a folded corner with a cross |
 | Clue in hand | pale rose | rose line, dark words |
+
+### 9 bis. The picture of a finished grid
+
+The picture is a part of the grid played, never the whole in small: at most six columns by five rows, with
+the cells, clues and arrows of the board. The part is always the same for a grid, around two whole words
+that cross. A word cut by its edge stays empty. After a group game each letter has the colour of its
+finder, and the part shows as many finders as it can. A race not finished shows an empty board, for a
+picture tells no word of a grid still to play. « Revoir la grille » opens the whole grid.
 
 ### 10. Contrast floors
 
@@ -132,8 +141,8 @@ words at 4.5:1, which leaves no room for more. « Mot signé » in the clue pane
 - For some days the site is half old, half new: rounded shapes and the old scenery under the new colours.
 - Going back means reverting each piece, not one line.
 - The scenery is drawn in more shapes than today: pages grow by some kilobytes, more so if the drawings
-  for a phone and for a computer are both in the page. Rowdies takes 35.6 kB where Fredoka takes 29.7,
-  and has fixed weights only (300, 400, 700).
+  for a phone and for a computer are both in the page. Rowdies has fixed weights only: two
+  are cut for the site (400, 700), 17.6 kB together. A page with a grid also keeps Fredoka, for its clue.
 - The grid is a light surface in a dark page at night, brighter than today.
 - Every drawing is code to maintain by hand, for four ambiences.
 - What answers a touch on the sun has to be drawn again, since it has no rays to turn.

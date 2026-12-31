@@ -23,14 +23,14 @@ describe('DefCell', () => {
   });
 
   it('tells the words of an author apart, waiting or found, and leaves the clue being answered as it is', async () => {
-    const colours = (container: HTMLElement) => [...container.querySelector('[data-defcell]')!.children].map((part) => /bg_(ws\.\S+)/.exec(part.className)?.[1]);
+    const colours = (container: HTMLElement) => [...container.querySelector('[data-defcell]')!.children].map((part) => /bg(?:-c)?_(ws\.\S+)/.exec(part.className)?.[1]);
     const { container, rerender } = render(<DefCell clues={['Sud', 'Chien de Léa']} authorClues={[false, true]} />);
     expect(colours(container)).toEqual(['ws.clueSurface', 'ws.authorClue']);
     await expectAxeClean(container);
     rerender(<DefCell clues={['Sud', 'Chien de Léa']} authorClues={[false, true]} validated />);
     expect(colours(container)).toEqual(['ws.clueSurfaceDone', 'ws.authorClueDone']);
     rerender(<DefCell clues={['Sud', 'Chien de Léa']} authorClues={[false, true]} activeClue={1} />);
-    expect(colours(container)).toEqual(['ws.clueSurface', 'ws.cellAction']);
+    expect(colours(container)).toEqual(['ws.clueSurface', 'ws.clueCurrent']);
   });
 
   it('draws a cut word in two but names it whole', () => {
