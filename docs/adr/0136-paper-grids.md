@@ -36,6 +36,10 @@ An unknown number gets a clear sentence, a way to correct it, and today's grid.
 once from a published past daily. Nothing on the server reads or rewrites it.
 A number is never used for another grid: sheets already printed carry it.
 
+The words are those of the daily, but clues may be rewritten in the file before
+printing, for people who have never seen the site. A report on a rewritten clue
+arrives without its word, since the daily does not have that clue.
+
 The browser fetches the file when the grid is opened. It is not in the code nor
 in the offline precache, so other pages do not grow. Opening a paper grid takes
 the network; the letters written stay on the device in between.
