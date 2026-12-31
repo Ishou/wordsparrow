@@ -4,6 +4,7 @@
 
 Accepted. Amends ADR-0072 (palette, shapes), ADR-0086 (player colours) and
 ADR-0088 (night values, theme setting).
+Amended by ADR-0138 (cut paper): colours, sky, type, shapes, bird and scenery.
 
 ## Context
 
