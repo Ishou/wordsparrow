@@ -24,8 +24,10 @@
 |-------------|---------------------------------------------|--------------------------------------------------------------------------------|-----------------------------------------------------------------|
 | `grid/`     | `domain/` `application/` `infrastructure/` `api/` `worker/` | Kotlin 2.3.21 + Ktor on JDK 21; Postgres via CNPG + Flyway                     | `grid/api/openapi.yaml`                                         |
 | `game/`     | `domain/` `application/` `infrastructure/` `api/`           | Kotlin/JVM + Ktor REST + WebSocket (ADR-0018)                                  | `game/api/openapi.yaml` + `game/api/asyncapi.yaml` (ADR-0019)   |
+| `identity/` | `domain/` `application/` `infrastructure/` `api/`           | Kotlin/JVM + Ktor; Postgres via CNPG + Flyway; NATS (ADR-0044, ADR-0049)       | `identity/api/openapi.yaml`                                     |
+| `survey/`   | `domain/` `application/` `infrastructure/` `api/` `worker/` | Kotlin/JVM + Ktor; Postgres via CNPG + Flyway; NATS (ADR-0056)                 | `survey/api/openapi.yaml`                                       |
 | `billing/`  | `domain/` `application/` `infrastructure/` `api/` `worker/` | Kotlin/JVM + Ktor; Postgres via CNPG + Flyway; Mollie adapter (ADR-0078)       | `billing/api/openapi.yaml` + `billing/api/asyncapi.yaml`         |
-| `frontend/` | `domain/` `application/` `infrastructure/` `ui/`            | Vite + React 19 + TS + Panda CSS + Ark UI + TanStack Router + OTel (ADR-0002)  | consumes both; types generated from the YAMLs                   |
+| `frontend/` | `domain/` `application/` `infrastructure/` `ui/`            | Vite + React 19 + TS + Panda CSS + Ark UI + TanStack Router + OTel (ADR-0002)  | consumes all; types generated from the OpenAPI YAMLs            |
 
 Hexagonal: `domain/` depends on nothing; `application/` defines ports;
 `infrastructure/` implements adapters; `api/` is the HTTP/WS edge. No
@@ -33,7 +35,7 @@ vendor SDK imports in `domain/` or `application/`. Cross-context imports
 are forbidden — communicate via merged schemas or domain events.
 
 Architecture tests enforce this in CI:
-- JVM: **Konsist** (`*ArchitectureTest.kt` under each module's `test/`).
+- JVM: **Konsist** (`*ArchitectureTest.kt` under `<ctx>/<layer>/src/test/`).
 - TS: `eslint-plugin-boundaries` (`frontend/eslint.config.js`).
 
 ## Commands
@@ -43,12 +45,12 @@ Architecture tests enforce this in CI:
 ```sh
 make cluster-up         # create k3d cluster (idempotent)
 make cluster-bootstrap  # install ingress-nginx, cert-manager, CNPG
-make deploy-local       # build grid-api, import into k3d, helm install
+make deploy-local       # build grid-api + survey-api, import into k3d, helm install
 make dev                # API hot reload + Vite HMR (FORCE=1 kills strays on 7777/7778/5173)
 make cluster-status     # kubectl get nodes,pods -A
 ```
 
-### JVM (`grid/`, `game/`) — from repo root
+### JVM (every context but `frontend/`) — from repo root
 
 ```sh
 ./gradlew build --parallel --build-cache      # all contexts, what CI runs
@@ -77,7 +79,8 @@ The schema is the contract; do not hand-edit generated types.
 2. After it merges, producer and consumer PRs land in parallel.
 3. Frontend regenerates types via `pnpm api:check`; the
    `openapi-typescript-drift` gate fails any PR whose
-   `frontend/src/infrastructure/api/{grid,game}/types.ts` is out of sync.
+   `frontend/src/infrastructure/api/{grid,game,identity,survey}/types.ts` is
+   out of sync; for `billing`, only `pnpm api:check` tells.
 
 ## CI gates (must be green to merge)
 
@@ -99,7 +102,7 @@ Never bypass: no `--no-verify`, no `--no-gpg-sign`, no force-push to
   {`feat`, `fix`, `chore`, `refactor`, `test`, `docs`}. Enforced by
   `branch-name.yml`. **This supersedes ADR-0001 §2's
   `claude/<context>-...` form.** Bot exemptions: `dependabot/`,
-  `renovate/`, `chore/claude-`.
+  `renovate/`.
 - **Commit:** conventional, with bounded-context scope (and layer when
   it sharpens the message):
   - `feat(grid-application): score puzzles by interlock density`
@@ -122,7 +125,8 @@ Never bypass: no `--no-verify`, no `--no-gpg-sign`, no force-push to
   Pages project serves a 301 redirect until its 2026-08-04 deletion.
 - **API + worker** → self-managed k3s on Hetzner (ADR-0009) via
   `.github/workflows/deploy-api-k8s.yml`. Helm charts in
-  `infra/platform/charts/`. Provisioning is OpenTofu in `terraform/`
+  `<ctx>/api/deploy/chart/` (database: `db-chart/` beside it, but for `grid/`) and, for
+  what the contexts share, `infra/*/`. Provisioning is OpenTofu in `terraform/`
   (ADR-0010, ADR-0011).
 - **Daily-puzzle pre-generation** is a k8s CronJob (ADR-0042).
   **Words/clues batch worker** is ADR-0013.
