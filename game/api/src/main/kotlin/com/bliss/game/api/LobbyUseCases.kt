@@ -26,7 +26,7 @@ data class LobbyUseCases(
     val updateCell: UpdateCellUseCase,
     val leaveLobby: LeaveLobbyUseCase,
     val rotateCode: RotateLobbyCodeUseCase,
-    // Explicit "Quitter la partie" relinquishes ownership -> ownerless (ADR-0098 §2); distinct from the disconnect-grace leaveLobby.
+    // Explicit "Quitter la partie" relinquishes ownership -> ownerless (ADR-0098 §2).
     val relinquishOwnership: RelinquishOwnershipUseCase,
     // COMPLETED -> IN_PROGRESS same-room replay and COMPLETED -> WAITING return-to-salon (ADR-0113).
     val rematch: RematchUseCase,
