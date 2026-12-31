@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type CSSProperties } from 'react';
 import { css } from 'styled-system/css';
 import type { DefinitionCell, Puzzle } from '@/domain';
 import { posKey, stacked } from '@/ui/components/grid/playLayout';
@@ -97,7 +97,7 @@ export function GridPicture({ puzzle, letters, seatAt, own, fresh = false, found
       {seatAt ? null : (
         <>
           <Defs p={id} />
-          <g data-bird=""><use href={`#${id}bird`} width={BIRD} height={BIRD} transform={`translate(${width - 22} -33) scale(-1 1)`} /></g>
+          <g data-bird=""><use href={`#${id}bird`} width={BIRD} height={BIRD} transform={`translate(${width - 22} -33) scale(-1 1)`} style={{ '--paper-mirror': -1 } as CSSProperties} /></g>
         </>
       )}
     </svg>
