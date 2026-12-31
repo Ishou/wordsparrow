@@ -27,6 +27,13 @@ mariadb:
     storageClass: hcloud-volumes
   # envFromSecret intentionally empty — see matomo.envFromSecret above.
 
+backup:
+  enabled: true
+  # The Postgres backups' bucket (ADR-0010 §1).
+  bucket: "bliss-cnpg-backups"
+  endpoint: "https://fsn1.your-objectstorage.com"
+  region: "fsn1"
+
 ingress:
   host: "analytics.wordsparrow.io"
   tlsSecretName: "matomo-tls"

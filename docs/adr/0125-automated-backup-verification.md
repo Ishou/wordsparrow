@@ -66,3 +66,37 @@ is reported too.
   one at a time.
 - This does not cover losing the Hetzner account, which holds both the cluster
   and the bucket (ADR-0010).
+
+## Amendment 2026-12-31: the Matomo database
+
+Matomo keeps its data in MariaDB (ADR-0025), which CNPG does not back up. A
+CronJob of the `infra/matomo` chart, `matomo-backup`, does it every night:
+
+1. dump the database and restore the dump into a private MariaDB in the same
+   container; it must hold as many tables as the source, and a site;
+2. store the dump in the Postgres backups' bucket, under `matomo/`, and compare
+   the stored copy with it;
+3. delete every version of the dumps older than 30 days, and fail from the first
+   night if the bucket locks objects for longer than that.
+
+Matomo deletes visits after 365 days, so that a visit leaves the last dump within
+the 13 months of ADR-0025.
+
+It logs the same `backup-check` lines, so the existing alert covers it. An
+eviction, a pod killed for its memory or the time limit logs nothing: the daily
+freshness check, which fails when the job is missing or has not succeeded for two
+days, reports it on the second morning.
+
+**Threat model.** The job runs in the `wordsparrow` namespace, where the bucket
+key already is, and gets there a copy of the Matomo database password. The other
+way round, the key that opens every Postgres backup would sit in the namespace of
+a public PHP application. The job has no Kubernetes token, and its
+prefix is fixed in the script, so that no setting reaches the Postgres backups.
+A dump holds the visits, without full IP addresses, and Matomo's admin accounts:
+logins, email addresses, password hashes. It is as protected as the Postgres
+backups.
+
+**Considered.** A volume snapshot stays with the same provider's disks and is not
+known to restore. Copying the bucket key into the `matomo` namespace is refused
+above. Matomo's own volume is not backed up: the runbook,
+[`matomo-restore.md`](../runbooks/matomo-restore.md), recreates it.

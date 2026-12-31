@@ -61,6 +61,28 @@ mariadb:
   #     --from-literal=MARIADB_DATABASE=matomo
   envFromSecret: ""
 
+# Daily dump of the database to object storage (ADR-0125). Off by default; prod turns it on.
+backup:
+  enabled: false
+  # Where the bucket key already is; the job runs there and reaches MariaDB across namespaces.
+  namespace: wordsparrow
+  credentialsSecret: cnpg-backup-creds
+  # Before the backup freshness check of 05:23 UTC.
+  schedule: "41 3 * * *"
+  timeoutSeconds: 1800
+  bucket: ""
+  endpoint: ""
+  region: ""
+  # Adds to the 365 days of the visits, 13 months in all: docs/privacy/retention-schedule.md.
+  retentionDays: 30
+  # Room for the dump and its restored copy.
+  workSize: 5Gi
+  # alpine/k8s 1.31.4: shell, aws and jq.
+  uploadImage: "alpine/k8s@sha256:9c4976d47656d78cf53a92b0203fc54ac45eae18a2b45001ac221c27da4c8036"
+  resources:
+    requests: {cpu: 50m, memory: 256Mi}
+    limits: {cpu: 500m, memory: 512Mi}
+
 ingress:
   enabled: true
   className: nginx

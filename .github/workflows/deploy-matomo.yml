@@ -43,7 +43,7 @@ jobs:
           printf '%s' "$KUBECONFIG_DATA" > ~/.kube/config
           chmod 600 ~/.kube/config
 
-      # No backup exists, so a deploy must never move the database engine: it keeps the image that runs.
+      # A deploy never moves the database engine, which is a manual step after a backup: it keeps the image that runs.
       - name: Read the running database image
         id: database
         run: |

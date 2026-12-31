@@ -584,6 +584,8 @@ ADR-0124  .github/workflows/deploy-frontend.yml   Daily scheduled deploy publish
 ADR-0125  infra/backup-check/**                   Daily backup freshness check + weekly restore into a throwaway cluster; manual unblock Job may delete one stuck Backup record; the restored cluster is owned by its Job and never gets a `backup` section
 ADR-0125  .github/workflows/deploy-backup-check.yml  Chart deploy; manual input runs one restore check on demand
 ADR-0125  .github/workflows/unblock-backup.yml     Manual run of the in-cluster Job that deletes one stuck Backup record
+ADR-0125  infra/matomo/files/**                    Nightly MariaDB dump, restored before it is sent; 30 days in the Postgres backups' bucket under `matomo/` (2026-12-31 amendment)
+ADR-0125  infra/matomo/templates/backup.yaml       The job runs in `wordsparrow`: the bucket key never enters the `matomo` namespace (2026-12-31 amendment)
 ADR-0134  game/api/deploy/chart/templates/deployment.yaml  Replacement by overlap: RollingUpdate maxSurge 1 / maxUnavailable 0, replicas stays 1, no preStop pause
 ADR-0134  game/api/**/SessionManager.kt            A server told to stop closes with 1012, refuses new sockets with 503 and declares nobody absent
 ADR-0134  game/api/**/LobbyRooms.kt                A game active until one minute after this server's first connection comes from the former one: 30 s for its players to return; until then each arrival shows the lobby to everybody

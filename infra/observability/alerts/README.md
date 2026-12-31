@@ -18,7 +18,7 @@ The external workflow (`apply-signoz-alerts.yml`) and `apply.sh` have been remov
 | [`files/nats-consumer-lag-critical.json`](./files/nats-consumer-lag-critical.json) | `jetstream_consumer_num_pending` (max by consumer + stream)              | `> 1000`  | 1m     | critical |
 | [`files/nats-dlq-non-empty.json`](./files/nats-dlq-non-empty.json)                 | `jetstream_stream_total_messages{stream_name="WORDSPARROW_USER_EVENTS_DLQ"}` | `> 0`     | 1m     | warning  |
 | [`files/frontend-error-burst.json`](./files/frontend-error-burst.json)             | traces builder: `count()` of `window.error` + `window.unhandledrejection` spans on `service.name=frontend` | `> 5` (in_total) | 5m | warning |
-| [`files/backup-check-failed.json`](./files/backup-check-failed.json)               | logs: `count()` of `backup-check failed`                                  | `> 0` (in_total) | 1h | critical |
+| [`files/backup-check-failed.json`](./files/backup-check-failed.json)               | logs: `count()` of `backup-check failed`, Matomo included                                  | `> 0` (in_total) | 1h | critical |
 | [`files/backup-check-silent.json`](./files/backup-check-silent.json)               | logs: `count()` of `backup-check ok kind=freshness`                            | `< 1` (in_total) or absent | 26h    | critical |
 | [`files/daily-puzzles-stale.json`](./files/daily-puzzles-stale.json)               | logs: `count()` of clean `ensure_upcoming_dailies_summary`                | `< 1` (in_total) or absent | 26h | warning |
 | [`files/identity-email-budget-exhausted.json`](./files/identity-email-budget-exhausted.json) | logs: `count()` of `otp_*budget_exhausted`                      | `> 0` (in_total) | 1h | warning |

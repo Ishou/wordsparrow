@@ -3,6 +3,9 @@ freshness:
   schedule: "23 5 * * *"
   maxAgeHours: 26
   maxRestoreAgeDays: 9
+  # Backup jobs of other charts in this namespace; each proves its own backup.
+  otherJobs:
+    - {cronjob: matomo-backup, maxAgeDays: 2}
 
 # Weekly, two hours apart so that one restore runs at a time. Each query returns `t` when the restored data is usable.
 restore:
