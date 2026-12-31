@@ -69,6 +69,16 @@ for (const [device, use] of Object.entries({ phone: PHONE, 'narrow window': { vi
       await expect(page).toHaveURL(/\/aide$/);
     });
 
+    test('the sheet to sign in that takes the place of the choices stays, and one Back closes it', async ({ page }) => {
+      await openChoices(page, [...signedIn(), create({ status: 401, body: { type: 'about:blank', title: 'unauthenticated', status: 401 } })]);
+      await newGame(page).click();
+      const sheet = page.getByRole('dialog', { name: 'Connecte-toi pour créer une partie' });
+      await expect(sheet).toBeVisible();
+      await page.waitForTimeout(500);
+      await expect(sheet).toBeVisible();
+      await backFindsHomeOnce(page);
+    });
+
     test('Escape closes the choices and gives the focus back to the card', async ({ page }) => {
       await openChoices(page, signedIn());
       await expect(newGame(page)).toBeFocused();

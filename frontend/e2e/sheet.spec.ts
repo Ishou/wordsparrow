@@ -209,3 +209,49 @@ test('a question takes the focus, keeps it, and gives it back', async ({ page })
   await expect(question).toBeHidden();
   await expect(remove).toBeFocused();
 });
+
+test.describe('Back, with the sheet to sign in open', () => {
+  test.use(PHONE);
+
+  test('closes it and stays on the page, then leaves', async ({ page }) => {
+    await page.goto('/aide');
+    await openSheet(page);
+    await page.goBack();
+    await expect(sheetOf(page)).toBeHidden();
+    await expect(page).toHaveURL(/\/compte$/);
+    await expect(opener(page)).toBeFocused();
+    await opener(page).click();
+    await arrived(page);
+    await page.keyboard.press('Escape');
+    await expect(sheetOf(page)).toBeHidden();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/aide$/);
+  });
+
+  test('leaves at once, when the page was loaded again with it open', async ({ page }) => {
+    await page.goto('/aide');
+    await openSheet(page);
+    await page.reload();
+    await settled(page);
+    await expect(opener(page)).toBeVisible();
+    await expect(sheetOf(page)).toBeHidden();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/aide$/);
+  });
+
+  for (const [name, path] of [['Recevoir un code par e-mail', '/connexion'], ['Confidentialité', '/confidentialite']] as const) {
+    test(`finds the page again, once, from « ${name} »`, async ({ page }) => {
+      await page.goto('/aide');
+      await openSheet(page);
+      await sheetOf(page).getByRole('link', { name }).click();
+      await expect(page).toHaveURL(new RegExp(path));
+      await expect(sheetOf(page)).toBeHidden();
+      await page.goBack();
+      await expect(page).toHaveURL(/\/compte$/);
+      await expect(opener(page)).toBeVisible();
+      await expect(sheetOf(page)).toBeHidden();
+      await page.goBack();
+      await expect(page).toHaveURL(/\/aide$/);
+    });
+  }
+});
