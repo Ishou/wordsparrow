@@ -21,6 +21,7 @@
 /sur-mesure/         /sur-mesure         308
 /creer/              /creer              308
 /mes-grilles/        /mes-grilles        308
+/papier/             /papier             308
 /join/               /join               308
 /aide/               /aide               308
 /mots-fleches/:date/ /mots-fleches/:date 308
@@ -54,3 +55,4 @@
 /join/*              /join-shell         200
 /mes-grilles/*       /mes-grilles-shell  200
 /pour-toi/*          /pour-toi-shell     200
+/papier/*            /papier-shell       200
