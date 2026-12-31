@@ -3,7 +3,7 @@ import { css } from 'styled-system/css';
 // `--n` whole cards and a bit of the next, whatever the width of the window: the scroller of the page is the container.
 export const GAP = 12;
 export const section = css({ minWidth: 0, display: 'flex', flexDirection: 'column' });
-export const book = css({ lg: { flex: 1, position: 'relative', display: 'flex', flexDirection: 'column', padding: '6px 20px', borderRadius: '22px', bg: 'ws.surface', boxShadow: 'wsCard' } });
+export const book = css({ lg: { flex: 1, position: 'relative', display: 'flex', flexDirection: 'column', padding: '6px 20px', borderRadius: 'wsCard', bg: 'ws.surface', boxShadow: 'wsCard' } });
 export const list = css({
   '--n': '1', '--peek': '0.45', '--pad': 'calc((100cqw - min(100cqw, 604px)) / 2 + 19px)', '--card': 'calc((100cqw - var(--pad) - var(--n) * 12px) / (var(--n) + var(--peek)))',
   // Room for « 63 %, aujourd’hui » on one line: a fourth line of words would push the page down.
@@ -22,19 +22,19 @@ export const item = css({
 export const phoneOnly = css({ lg: { display: 'none!' } });
 export const srOnly = css({ srOnly: true });
 const base = css.raw({
-  '--veil': 'token(colors.ws.action)', boxSizing: 'border-box', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '10px', padding: '8px 8px 14px', border: 0, borderRadius: '22px',
+  '--veil': 'token(colors.ws.action)', boxSizing: 'border-box', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '10px', padding: '8px 8px 14px', border: 0, borderRadius: 'wsCard',
   bg: 'ws.surface', color: 'ws.text', boxShadow: 'wsCard', fontFamily: 'wsUi', textAlign: 'left', textDecoration: 'none',
   '&:is(button)': { cursor: 'pointer' },
-  lg: { '--veil-inset': '3px -10px', '--veil-radius': '14px', borderRadius: '14px', flexDirection: 'row', alignItems: 'center', gap: '14px', padding: 0, bg: 'transparent', boxShadow: 'none', '&:active:not(:disabled)': { scale: '1' } },
+  lg: { '--veil-inset': '3px -10px', '--veil-radius': 'token(radii.wsRow)', borderRadius: 'wsRow', flexDirection: 'row', alignItems: 'center', gap: '14px', padding: 0, bg: 'transparent', boxShadow: 'none', '&:active:not(:disabled)': { scale: '1' } },
 });
 export const card = css(base);
 // Alone, it lies down: as wide as the page, it would be a large empty square.
 export const alone = css(base, { flexDirection: 'row', alignItems: 'center', gap: '14px', padding: '8px' });
-const artBase = css.raw({ flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', height: '116px', borderRadius: '16px', lg: { width: '48px', height: '48px', bg: 'transparent' } });
+const artBase = css.raw({ flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', height: '116px', borderRadius: 'wsPictureLarge', lg: { width: '48px', height: '48px', bg: 'transparent' } });
 export const art = css(artBase);
 export const artAlone = css(artBase, { width: '116px' });
 export const rose = css({ bg: 'color-mix(in srgb, token(colors.ws.actionSoft) 55%, token(colors.ws.surface))' });
-export const violet = css({ bg: 'color-mix(in srgb, #B79CF0 26%, token(colors.ws.surface))' });
+export const violet = css({ bg: 'color-mix(in srgb, token(colors.ws.thumbShared) 26%, token(colors.ws.surface))' });
 /** Paler; the words say why. */
 export const gone = css({ '& > span': { opacity: 0.35, filter: 'grayscale(1)' } });
 export const picture = css({ flex: 'none', width: '84px', height: '84px', '& > svg': { width: '100%', height: '100%', display: 'block' }, lg: { scale: '0.5714' } });

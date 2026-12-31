@@ -26,15 +26,15 @@ const row = css({ display: 'flex', alignItems: 'center', gap: '4px' });
 const box = css({ position: 'relative', width: '42px', fontSize: '13px' });
 // The clue is a standalone word (not a uniform grid), so the def cell reads at 1.5× the letters.
 const defBox = css({ position: 'relative', width: '63px', fontSize: '19.5px' });
-const glow = css({ borderRadius: '9px', zIndex: 1, animation: 'wsSolveGlow 0.5s ease-out both' });
+const glow = css({ borderRadius: 'wsCellDemo', zIndex: 1, animation: 'wsSolveGlow 0.5s ease-out both' });
 const shake = css({ animation: 'wsShake 0.4s ease-in-out both' });
-const validatingPulse = css({ borderRadius: '9px', outline: '2px solid', outlineOffset: '-2px', animation: 'wsValidating 1.1s ease-in-out infinite' });
+const validatingPulse = css({ borderRadius: 'wsCellDemo', outline: '2px solid', outlineOffset: '-2px', animation: 'wsValidating 1.1s ease-in-out infinite' });
 const input = css({
   position: 'absolute',
   inset: 0,
   width: '100%',
   height: '100%',
-  borderRadius: '9px',
+  borderRadius: 'wsCellDemo',
   border: 'none',
   outline: 'none',
   background: 'transparent',
@@ -80,7 +80,7 @@ const skipBtn = css({
   fontWeight: 'semibold',
   color: 'ws.khaki',
   padding: '2px 8px',
-  borderRadius: '999px',
+  borderRadius: 'wsPill',
   transition: 'color 120ms',
   _hover: { color: 'ws.jadeInk' },
   _active: { color: 'ws.jadeInk' },
@@ -89,7 +89,7 @@ const skipBtn = css({
 const kbDock = css({ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 1100, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', padding: '6px 14px calc(8px + env(safe-area-inset-bottom))' });
 const kbInner = css({ width: '100%', maxWidth: '440px' });
 // Dismiss handle sits on the dock, above the keys (where a keyboard's collapse affordance belongs).
-const kbCollapse = css({ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '46px', height: '24px', border: 'none', borderRadius: '999px', background: 'ws.glass', backdropFilter: 'blur(10px)', boxShadow: '0 2px 12px rgba(33,75,64,0.14)', color: 'ws.jadeInk', cursor: 'pointer', _active: { opacity: 0.85 }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' } });
+const kbCollapse = css({ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '46px', height: '24px', border: 'none', borderRadius: 'wsPill', background: 'ws.glass', backdropFilter: 'blur(10px)', boxShadow: 'wsGlass', color: 'ws.jadeInk', cursor: 'pointer', _active: { opacity: 0.85 }, _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' } });
 
 // Fisher–Yates: each batch is walked in order, so every word shows once before any repeat.
 function shuffle(words: ReadonlyArray<SampleWord>): SampleWord[] {
@@ -330,10 +330,10 @@ export function MiniGame({ onStreak, wordsRepository, onKeyboardToggle, soundPla
     return (
       <div className={wrap} role="status" aria-busy="true" aria-label={t('home.miniGame.aria.loading')}>
         <div className={row}>
-          <Skeleton tone="deep" width={63} height={63} radius={9} />
-          <Skeleton tone="onCard" width={42} height={42} radius={9} />
-          <Skeleton tone="onCard" width={42} height={42} radius={9} />
-          <Skeleton tone="onCard" width={42} height={42} radius={9} />
+          <Skeleton tone="deep" width={63} height={63} radius="var(--radii-ws-cell-demo)" />
+          <Skeleton tone="onCard" width={42} height={42} radius="var(--radii-ws-cell-demo)" />
+          <Skeleton tone="onCard" width={42} height={42} radius="var(--radii-ws-cell-demo)" />
+          <Skeleton tone="onCard" width={42} height={42} radius="var(--radii-ws-cell-demo)" />
         </div>
         <div className={skipRow} />
       </div>

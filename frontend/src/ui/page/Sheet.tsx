@@ -12,21 +12,21 @@ const scrim = css({
 });
 const positioner = css({ position: 'fixed', inset: 0, zIndex: 1001, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', lg: { alignItems: 'center', padding: '24px' } });
 const sheet = css({
-  position: 'relative', display: 'flex', flexDirection: 'column', width: '100%', maxWidth: '520px', maxHeight: 'calc(100% - env(safe-area-inset-top))', borderRadius: '28px 28px 0 0', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', outline: 'none',
+  position: 'relative', display: 'flex', flexDirection: 'column', width: '100%', maxWidth: '520px', maxHeight: 'calc(100% - env(safe-area-inset-top))', borderRadius: 'token(radii.wsSheet) token(radii.wsSheet) 0 0', bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', outline: 'none',
   transform: 'translateY(var(--pull, 0px))', transition: 'transform {durations.passage} {easings.arrive}',
   animation: 'wsSheetUp token(durations.passage) token(easings.arrive)',
   '&[data-state="closed"]': { transition: 'none', animation: 'wsSheetDown token(durations.passage) token(easings.part) forwards' },
   // Keeps the page hidden under a sheet pulled upwards.
   _after: { content: '""', position: 'absolute', top: '100%', insetInline: 0, height: '40px', bg: 'inherit' },
   lg: {
-    maxWidth: '440px', maxHeight: '100%', borderRadius: '28px', overflow: 'hidden', _after: { display: 'none' },
+    maxWidth: '440px', maxHeight: '100%', borderRadius: 'wsSheet', overflow: 'hidden', _after: { display: 'none' },
     animation: 'wsFade token(durations.passage) token(easings.arrive)',
     '&[data-state="closed"]': { animation: 'wsFadeOut token(durations.geste) token(easings.part) forwards' },
   },
 });
 // `none` keeps the browser from taking the gesture for a scroll.
 const head = css({ flex: 'none', padding: '12px 22px 8px', touchAction: 'none', userSelect: 'none', cursor: 'grab', _active: { cursor: 'grabbing' }, lg: { padding: '26px 26px 8px', touchAction: 'auto', userSelect: 'auto', cursor: 'auto' } });
-const grab = css({ display: 'block', width: '42px', height: '5px', margin: '0 auto 20px', borderRadius: '999px', bg: 'ws.line', lg: { display: 'none' } });
+const grab = css({ display: 'block', width: '42px', height: '5px', margin: '0 auto 20px', borderRadius: 'wsPill', bg: 'ws.line', lg: { display: 'none' } });
 const heading = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '23px', fontWeight: 'semibold', lineHeight: '28px' });
 const body = css({ flex: '0 1 auto', minHeight: 0, overflowY: 'auto', scrollPaddingBlock: '12px', overscrollBehavior: 'contain', padding: '0 22px calc(env(safe-area-inset-bottom) + 24px)', lg: { padding: '0 26px 26px' } });
 const text = css({ margin: 0, fontSize: '16px', lineHeight: '24px' });

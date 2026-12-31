@@ -1,9 +1,9 @@
 import { css } from 'styled-system/css';
 
 const thumb = css({ flex: 'none' });
-const clueFill = css({ fill: '#4F6E5C', _dark: { fill: '#7FA08E' } });
-const letterFill = css({ fill: '#E586A4' });
-const emptyFill = css({ fill: '#F2EDDA', _dark: { fill: '#46557E' } });
+const clueFill = css({ fill: 'ws.thumbClue' });
+const letterFill = css({ fill: 'ws.thumbLetter' });
+const emptyFill = css({ fill: 'ws.thumbEmpty' });
 
 const CLUES = [0, 2, 4, 10, 13, 17, 20];
 const LETTERS = Array.from({ length: 25 }, (_, i) => i).filter((i) => !CLUES.includes(i));

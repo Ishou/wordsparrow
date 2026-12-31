@@ -4,7 +4,11 @@ import { answers } from '@/ui/home/homeStyles';
 import { useKeptScroll } from '@/ui/lib/pageMoves';
 
 // No band behind the controls: it would cut the page in two. The page dissolves under them, and each gets its own ground.
-const ground = { bg: 'ws.surface', boxShadow: '0 6px 18px -6px rgba(33,75,64,0.35), 0 0 0 1px rgba(33,75,64,0.06)', _dark: { bg: '#3F4C74', boxShadow: '0 6px 18px -6px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.10)' } } as const;
+const ground = {
+  bg: 'ws.surfaceFloating', boxShadow: 'wsFloating',
+  // Said for the night too: without it, the ground a button has on the sky would win.
+  _dark: { bg: 'ws.surfaceFloating' },
+} as const;
 
 /** What stays in view while a page scrolls; only its links take the pointer. */
 export const floatingBar = css({

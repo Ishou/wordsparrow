@@ -14,10 +14,10 @@ const FOUR = '@container (min-width: 60em)';
 const ARROWS = '@container (min-width: 74em)';
 const list = css({ display: 'grid', gridAutoRows: '1fr', gap: '10px', [TILES]: { gridAutoFlow: 'column', gridAutoColumns: 'minmax(0, 1fr)' }, lg: { gridAutoFlow: 'row', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '16px', [FOUR]: { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' } } });
 const card = css({
-  position: 'relative', flex: 1, minWidth: 0, alignItems: 'center', gap: '14px', padding: '10px 16px 10px 12px', border: 0, borderRadius: '18px',
+  position: 'relative', flex: 1, minWidth: 0, alignItems: 'center', gap: '14px', padding: '10px 16px 10px 12px', border: 0, borderRadius: 'wsCardSmall',
   bg: 'ws.surface', color: 'ws.text', fontFamily: 'wsUi', textAlign: 'left', textDecoration: 'none', cursor: 'pointer', boxShadow: 'wsCard', '&[aria-busy=true]': { cursor: 'progress' },
   [TILES]: { flexDirection: 'column', gap: '10px', padding: '16px 4px 14px', textAlign: 'center' },
-  lg: { flexDirection: 'row', gap: '12px', padding: '18px 14px 18px 16px', borderRadius: '22px', textAlign: 'left' },
+  lg: { flexDirection: 'row', gap: '12px', padding: '18px 14px 18px 16px', borderRadius: 'wsCard', textAlign: 'left' },
 });
 const everywhere = css({ display: 'flex' });
 // Where « Rejoins un ami » is a card of its own, the card before it creates at once and says so; elsewhere it opens the choice of both.
@@ -27,7 +27,7 @@ const AT_JOIN = `@media ${JOIN_SHOWN}`;
 const joinCard = css({ display: 'none', [AT_JOIN]: { display: 'flex' } });
 const chooses = css({ [AT_JOIN]: { display: 'none' } });
 const creates = css({ display: 'none', [AT_JOIN]: { display: 'inline' } });
-const tile = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '46px', height: '46px', flex: 'none', borderRadius: '15px', '& > svg': { width: '25px', height: '25px' }, '@media (max-width: 359px)': { width: '38px', height: '38px', borderRadius: '13px', [TILES]: { width: '52px', height: '52px', borderRadius: '17px' } }, [TILES]: { width: '52px', height: '52px', borderRadius: '17px', '& > svg': { width: '29px', height: '29px' } }, lg: { width: '46px', height: '46px', borderRadius: '15px', '& > svg': { width: '25px', height: '25px' } } });
+const tile = css({ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '46px', height: '46px', flex: 'none', borderRadius: 'wsIcon', '& > svg': { width: '25px', height: '25px' }, '@media (max-width: 359px)': { width: '38px', height: '38px', borderRadius: 'wsIconSmall', [TILES]: { width: '52px', height: '52px', borderRadius: 'wsIconLarge' } }, [TILES]: { width: '52px', height: '52px', borderRadius: 'wsIconLarge', '& > svg': { width: '29px', height: '29px' } }, lg: { width: '46px', height: '46px', borderRadius: 'wsIcon', '& > svg': { width: '25px', height: '25px' } } });
 // On a tile the first word stands alone, so that the lines of the three are level.
 const name = css({ flex: 1, minWidth: 0, fontSize: '14px', fontWeight: 'black', lineHeight: '1.15', '@media (max-width: 359px)': { fontSize: '13px' }, [TILES]: { flex: 'none', width: 'min-content' }, lg: { flex: 1, width: 'auto', fontSize: '16px', lineHeight: '1.375' } });
 const oneLine = css({ [TILES]: { whiteSpace: 'nowrap' } });

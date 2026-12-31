@@ -19,8 +19,8 @@ export function HomeBackdrop({ now, scrolled }: { readonly now: Date; readonly s
       <div className={backdrop} />
       <div className={cx(far, farAway)} data-scrolled={scrolled}>
         <svg className={cx(starfield, nightOnly)}>
-          <g className={onPhone}>{PHONE_STARS.map(([x, y, r]) => <circle key={y} cx={x} cy={y} r={r} fill="#E9E2BD" />)}</g>
-          <g className={onWide}>{WIDE_STARS.map(([x, y, r]) => <circle key={y} cx={x} cy={y} r={r} fill="#E9E2BD" />)}</g>
+          <g className={onPhone}>{PHONE_STARS.map(([x, y, r]) => <circle key={y} cx={x} cy={y} r={r} fill="var(--colors-ws-star)" />)}</g>
+          <g className={onWide}>{WIDE_STARS.map(([x, y, r]) => <circle key={y} cx={x} cy={y} r={r} fill="var(--colors-ws-star)" />)}</g>
         </svg>
         <SkyBody now={now} className={body} />
       </div>
