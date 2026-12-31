@@ -7,7 +7,7 @@ const cell = css({
   aspectRatio: '1',
   // Honour the grid track instead of growing to fit two stacked clues.
   minHeight: 0,
-  borderRadius: '8px',
+  borderRadius: 'wsCell',
   overflow: 'hidden',
   display: 'flex',
   flexDirection: 'column',

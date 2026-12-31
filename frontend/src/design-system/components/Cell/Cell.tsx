@@ -12,7 +12,7 @@ const base = css({
   fontWeight: 'semibold',
   fontSize: '1.95em',
   lineHeight: 1,
-  borderRadius: '8px',
+  borderRadius: 'wsCell',
   userSelect: 'none',
 });
 

@@ -11,7 +11,7 @@ const base = css({
   fontSize: '17px',
   paddingInline: 'lg',
   paddingBlock: '14px',
-  borderRadius: '14px',
+  borderRadius: 'wsButton',
   cursor: 'pointer',
   transition: 'box-shadow 120ms ease-out, opacity 120ms ease-out, transform 120ms ease-out',
   _focusVisible: { outline: '3px solid token(colors.ws.sakuraRose)', outlineOffset: '2px' },

@@ -15,7 +15,7 @@ const WRONG_LEAN = 'rotate(-9deg) translateY(1px)';
 // Under this many letters, a word unfolds at the pace of a longer one instead of dragging.
 const PACE_OF = 8;
 
-const over = css({ position: 'absolute', inset: 0, borderRadius: '8px', pointerEvents: 'none' });
+const over = css({ position: 'absolute', inset: 0, borderRadius: 'wsCell', pointerEvents: 'none' });
 // What the cell looked like before, laid over its new face and fading: the colours come in without being repainted.
 const former = (face: keyof typeof cellFace) => cx(over, cellFace[face], face === 'word' ? cellRing : cellEdge);
 // A wrong letter keeps its ink until the pass reaches it.

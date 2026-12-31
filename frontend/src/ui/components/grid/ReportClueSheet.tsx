@@ -38,7 +38,7 @@ const reasonLabelKey = {
 const fieldset = css({ '--under': '0px', border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column' });
 const legend = css({ padding: 0, marginBottom: '6px', fontSize: '15px', fontWeight: 'black' });
 const reasonRow = cx(veil, css({
-  '--veil': 'token(colors.ws.action)', display: 'flex', alignItems: 'center', gap: '12px', minHeight: '44px', marginInline: '-12px', paddingInline: '12px', borderRadius: '14px', cursor: 'pointer', fontSize: '16px', lineHeight: '20px',
+  '--veil': 'token(colors.ws.action)', display: 'flex', alignItems: 'center', gap: '12px', minHeight: '44px', marginInline: '-12px', paddingInline: '12px', borderRadius: 'wsRow', cursor: 'pointer', fontSize: '16px', lineHeight: '20px',
   '&:has(input:focus-visible)': { outline: '3px solid token(colors.ws.focus)', outlineOffset: '-2px' },
   '&:has(input:checked)': { bg: 'ws.surfaceSoft', fontWeight: 'bold' },
 }));

@@ -6,7 +6,7 @@ import { t } from '@/ui/i18n';
 import { button, deep } from '@/ui/page/pageStyles';
 
 const box = css({ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '10px', color: 'ws.text', fontFamily: 'wsUi', '@media (max-height: 640px)': { gap: '6px', '& > ul': { paddingBlock: '4px' }, '& a, & button': { minHeight: '46px' } } });
-const samples = css({ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', columnGap: '18px', rowGap: '6px', margin: 0, padding: '10px 14px', listStyle: 'none', borderRadius: '18px', bg: 'ws.surface', fontSize: '15px', fontWeight: 'bold', lineHeight: '20px', '& > li': { display: 'flex', alignItems: 'center', gap: '8px' } });
+const samples = css({ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', columnGap: '18px', rowGap: '6px', margin: 0, padding: '10px 14px', listStyle: 'none', borderRadius: 'wsCardSmall', bg: 'ws.surface', fontSize: '15px', fontWeight: 'bold', lineHeight: '20px', '& > li': { display: 'flex', alignItems: 'center', gap: '8px' } });
 const sample = css({ width: '26px', flex: 'none', fontSize: '11px' });
 
 /** In place of the keys while the solution shows: whose letter is whose, the way back, and the way on. */

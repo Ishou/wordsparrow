@@ -37,12 +37,12 @@ const NONE: ReadonlySet<string> = new Set();
 const boardWrap = css({ position: 'relative', width: 'max-content' });
 const srOnly = css({ srOnly: true });
 const boardGrid = css({ display: 'grid', position: 'relative', zIndex: 1 });
-const spacer = css({ borderRadius: '8px' });
+const spacer = css({ borderRadius: 'wsCell' });
 
 // Keycap (state visuals) + transparent uncontrolled input on top; cell values in the DOM (ADR-0002 §4).
 const cellWrap = css({ position: 'relative', cursor: 'pointer' });
 // Discreet "checking with the server" ring on a completed word awaiting its verdict; outline (not box-shadow) so it never clobbers the cell's state ring.
-const cellValidating = css({ borderRadius: '8px', outline: '2px solid', outlineOffset: '-2px', outlineColor: 'rgba(79,110,92,0.5)', animation: 'wsValidating 1.1s ease-in-out infinite', _motionReduce: { animation: 'none' } });
+const cellValidating = css({ borderRadius: 'wsCell', outline: '2px solid', outlineOffset: '-2px', outlineColor: 'rgba(79,110,92,0.5)', animation: 'wsValidating 1.1s ease-in-out infinite', _motionReduce: { animation: 'none' } });
 const letterInput = css({
   position: 'absolute',
   inset: 0,
@@ -61,7 +61,7 @@ const letterInput = css({
   fontWeight: 'semibold',
   fontSize: '1.95em',
   caretColor: 'transparent',
-  borderRadius: '8px',
+  borderRadius: 'wsCell',
   // Above the flower of two words found at once.
   zIndex: 2,
   cursor: 'pointer',
