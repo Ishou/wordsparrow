@@ -130,8 +130,7 @@ sealed interface LobbyEvent {
     ) : LobbyEvent
 
     /**
-     * Graceful disconnect signal — peer's WebSocket closed but the slot is held during the
-     * server's grace window before any `playerLeft` follows. Distinct from [PlayerLeft]: clients
+     * Graceful disconnect signal — peer's WebSocket closed but the seat stays. Distinct from [PlayerLeft]: clients
      * grey-out the roster pill on this event without removing the slot. Wire mapping:
      * `connectionLost` AsyncAPI message.
      */
