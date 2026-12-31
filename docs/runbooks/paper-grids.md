@@ -21,6 +21,10 @@ The command prints the path of the file it wrote. It refuses today's grid and
 later ones, a number already taken, and a thirty-first grid. It reads the public
 API only and needs no secret.
 
+A clue may be rewritten in the file (`text` of its cell) before printing, never
+its word nor its letters. A report on a rewritten clue arrives without its word.
+Do not rewrite after printing: the sheet and the site would differ.
+
 ## 3. Put it online before printing
 
 Open a pull request with the new file alone, merge it, and wait for the deploy.
