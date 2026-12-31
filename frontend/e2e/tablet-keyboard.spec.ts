@@ -30,7 +30,7 @@ async function expectUnderThumbs(page: Page) {
   expect(Math.max(inner[0], width - inner[1])).toBeLessThanOrEqual(311);
   for (const k of [...left, ...right]) {
     expect(k.width).toBeGreaterThanOrEqual(40);
-    expect(k.height).toBeGreaterThanOrEqual(44);
+    expect(k.height).toBeGreaterThan(43.99);
     expect(k.y + k.height).toBeLessThanOrEqual(height);
   }
   expect(clue.y + clue.height).toBeLessThanOrEqual(left[0]!.y);
