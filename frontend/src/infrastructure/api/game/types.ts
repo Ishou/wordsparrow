@@ -568,6 +568,21 @@ export interface components {
             /** @example Capitale de la France */
             text: string;
             arrow: components["schemas"]["GameArrow"];
+            /**
+             * @description Offsets into this clue's answer letter cells at which a hyphen
+             *     precedes the cell, for hyphenated compound answers
+             *     (e.g. ARC-EN-CIEL → [3, 5]). Empty for a plain word, and for a
+             *     game created before the field existed. Each value is
+             *     1..(answer length - 1), strictly increasing. The hyphen is not a
+             *     fillable cell and does not affect answer length or validation.
+             *     Optional so that older servers stay compatible; clients treat
+             *     absence as empty. Mirrors `game/api/asyncapi.yaml`; keep in sync.
+             * @example [
+             *       3,
+             *       5
+             *     ]
+             */
+            separators?: number[];
         };
         /** @description Unfillable decorative cell. */
         GameBlockCell: {

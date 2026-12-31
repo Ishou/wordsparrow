@@ -411,6 +411,16 @@ components:
         id:    { type: string, format: uuid }
         text:  { type: string, minLength: 1, maxLength: 500, example: Capitale de la France }
         arrow: { $ref: '#/components/schemas/GameArrow' }
+        separators:
+          type: array
+          items: { type: integer, minimum: 1 }
+          description: |
+            Offsets into this clue's answer letter cells at which a hyphen
+            precedes the cell (e.g. ARC-EN-CIEL → [3, 5]). Empty for a plain
+            word, and for a game created before the field existed. Optional so
+            that older servers stay compatible; clients treat absence as empty.
+            Mirrors `game/api/openapi.yaml`; keep in sync.
+          example: [3, 5]
     GameBlockCell:
       type: object
       required: [kind, position]
