@@ -15,16 +15,16 @@ import { GameMenu, type GameAction } from './GameMenu';
 const bar = css({ position: 'relative', zIndex: 3, flex: 'none', display: 'flex', alignItems: 'center', gap: '10px', width: '100%', padding: '8px 10px', color: 'ws.skyText', '@media (max-width: 359px)': { '--beside': '6px', gap: '6px', paddingInline: '8px' }, lg: { padding: '14px 48px' } });
 const brand = css({ display: 'inline-flex', alignItems: 'center', minHeight: '44px', marginLeft: '-8px', marginRight: 'auto', paddingInline: '8px 13px', borderRadius: 'wsTouchPill', textDecoration: 'none' });
 const game = css({ containerType: 'inline-size', position: 'relative', flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '3px' });
-const heading = css({ margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'wsDisplay', fontSize: '18px', fontWeight: 'semibold', lineHeight: '22px' });
+const heading = css({ margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'wsDisplay', fontSize: '16.5px', fontWeight: 'semibold', lineHeight: '22px' });
 // « Mer. 24 » rather than « Merc… » where the buttons leave no room for the day; with a month, the weekday goes last of all.
 const DAY = /^(\p{L}{3})\p{L}+ (\d+(?:er)?)$/u;
 const DATE = /^(\p{L}{3})\p{L}+ (\d+(?:er)?) (\p{L}+)$/u;
 const SHEET = / n° \d+$/u;
-const whole = css({ '@container (max-width: 107.98px)': { srOnly: true } });
-const brief = css({ display: 'none', '@container (max-width: 107.98px)': { display: 'inline' } });
-const wholeDate = css({ '@container (max-width: 197.98px)': { srOnly: true } });
-const shortDate = css({ display: 'none', '@container (min-width: 114px) and (max-width: 197.98px)': { display: 'inline' } });
-const briefDate = css({ display: 'none', fontSize: '16px', '@container (max-width: 113.98px)': { display: 'inline' } });
+const whole = css({ '@container (max-width: 111.98px)': { srOnly: true } });
+const brief = css({ display: 'none', '@container (max-width: 111.98px)': { display: 'inline' } });
+const wholeDate = css({ '@container (max-width: 203.98px)': { srOnly: true } });
+const shortDate = css({ display: 'none', '@container (min-width: 118px) and (max-width: 203.98px)': { display: 'inline' } });
+const briefDate = css({ display: 'none', fontSize: '14px', '@container (max-width: 117.98px)': { display: 'inline' } });
 const shortMonth = (month: string): string => month.replace(/^(janv|févr|avr|juil|sept|oct|nov|déc)\p{L}+$/u, '$1.');
 
 function DayName({ title }: { readonly title: string }) {

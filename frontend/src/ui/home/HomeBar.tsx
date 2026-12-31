@@ -9,7 +9,7 @@ import { column, focusable, sinks } from './homeStyles';
 
 const bar = css({ top: '-14px', flex: 'none', paddingTop: 'calc(env(safe-area-inset-top) + 22px)', color: 'ws.skyText' });
 const row = css({ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' });
-const brand = css({ display: 'inline-flex', alignItems: 'center', minHeight: '44px', marginLeft: '-12px', paddingInline: '10px 14px', textDecoration: 'none', borderRadius: 'wsTouchPill' });
+const brand = css({ display: 'inline-flex', minWidth: 0, alignItems: 'center', minHeight: '44px', marginLeft: '-12px', paddingInline: '10px 14px', textDecoration: 'none', borderRadius: 'wsTouchPill' });
 const account = css({ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: '12px', minHeight: '44px', color: 'inherit', textDecoration: 'none', fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'black', borderRadius: 'wsTouchPill' });
 // Blossom may hang behind it.
 const named = css({ lg: { paddingLeft: '18px', bg: 'ws.surface', color: 'ws.text', boxShadow: 'wsFloating' } });
@@ -24,7 +24,7 @@ export function HomeBar({ playerName, scrolled = false }: { readonly playerName?
       <SkySheet />
       <div className={cx(column, row)}>
         <Link to="/" className={cx(brand, floatingItem, focusable)} aria-label={t('home.sky.brandAria')}>
-          <Wordmark tone="sky" size={22} />
+          <Wordmark tone="sky" size={20} />
         </Link>
         <Link to="/reglages" className={cx(account, playerName !== undefined && named, floatingItem, focusable, sinks)} aria-label={playerName ? t('home.sky.accountNamed', { name: playerName }) : t('home.sky.account')}>
           {playerName ? (
