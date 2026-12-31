@@ -115,7 +115,7 @@ where `VITE_MATOMO_PLACES_SITE_ID` is set. An address carries `?de=<place>`: 1 t
 | Matomo field | Value |
 |---|---|
 | Category | `place` |
-| Action | the place; `partage` (link shared after a win) and `invitation` (first page under `/join/`) are reserved |
+| Action | the place; `partage` (link shared after a win), `invitation` (first page under `/join/`) and `papier` (typed address of a paper grid) are reserved. The last two count neither a reload, nor going back, nor a page opened from the site or after signing in |
 | Name | `arrived`, then `started` on the first `grid_started`, then `finished` on the next `grid_finished`; once each per load of the site |
 
 Read totals of events, and nothing under ten arrivals. **Never list the names of

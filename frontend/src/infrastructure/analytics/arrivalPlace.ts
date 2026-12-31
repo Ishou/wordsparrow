@@ -6,8 +6,10 @@ const INVITATION = 'invitation';
 // The address typed from a sheet; its QR code names the place itself (ADR-0136).
 const SHEET = 'papier';
 export const SHARED_WIN = 'partage';
-// A page typed or scanned has no referrer; one reloaded, or opened from the site or after signing in, is no arrival.
-const isTyped = () => document.referrer === '' && (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'navigate';
+// Where a page of the site comes from without anybody arriving: another of its pages, or signing in, which ends at the provider's.
+const WITHIN = [window.location.origin, 'https://accounts.google.com', 'https://appleid.apple.com'];
+// Neither a reload nor going back.
+const isNewVisit = () => !['reload', 'back_forward'].includes((performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type ?? '');
 const isPlace = (part: string) => part === 'de' || part.startsWith('de=');
 
 /** Where the shared link was, read once: the address bar loses it at once, and nothing stores it (ADR-0131 §5). */
@@ -22,8 +24,8 @@ export function takeArrivalPlace(): string | null {
   }
   const place = taken?.slice('de='.length) ?? '';
   if (PLACE.test(place)) return place;
-  if (/^\/papier(\/|$)/.test(pathname)) return isTyped() ? SHEET : null;
-  return pathname.startsWith('/join/') ? INVITATION : null;
+  if (/^\/papier(\/|$)/.test(pathname)) return isNewVisit() && document.referrer === '' ? SHEET : null;
+  return pathname.startsWith('/join/') && isNewVisit() && !WITHIN.some((origin) => document.referrer.startsWith(`${origin}/`)) ? INVITATION : null;
 }
 
 /** Without matomo.js, which would tie the place to a visit. */

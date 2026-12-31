@@ -49,9 +49,33 @@ describe('takeArrivalPlace', () => {
   });
 
   it('calls a first page under /join/ an invitation, unless its address names a place', () => {
+    loadedBy('navigate');
     expect(arriveAt('/join/VALUE')).toBe('invitation');
     expect(arriveAt('/join/VALUE?de=essai')).toBe('essai');
     expect(arriveAt('/join')).toBeNull();
+  });
+
+  it.each(['', 'https://chat.example/', 'android-app://com.chat.example/', 'https://mail.google.com/'])('counts an invitation opened from a conversation (referrer « %s »)', (referrer) => {
+    loadedBy('navigate', referrer);
+    expect(arriveAt('/join/VALUE')).toBe('invitation');
+  });
+
+  it('counts an arrival when the browser says nothing of it, or drew the page ahead of time', () => {
+    vi.stubGlobal('performance', { getEntriesByType: () => [] });
+    expect(arriveAt('/join/VALUE')).toBe('invitation');
+    expect(arriveAt('/papier')).toBe('papier');
+    loadedBy('prerender');
+    expect(arriveAt('/join/VALUE')).toBe('invitation');
+  });
+
+  it.each(['reload', 'back_forward'])('counts an invitation once, not again when its page is loaded by %s', (type) => {
+    loadedBy(type, 'https://chat.example/');
+    expect(arriveAt('/join/VALUE')).toBeNull();
+  });
+
+  it.each([`${window.location.origin}/`, 'https://accounts.google.com/', 'https://appleid.apple.com/'])('takes the page of an invitation opened from the site or after signing in (%s) for no arrival', (referrer) => {
+    loadedBy('navigate', referrer);
+    expect(arriveAt('/join/VALUE')).toBeNull();
   });
 
   it('counts the address typed from a sheet apart from the places named by its QR code', () => {

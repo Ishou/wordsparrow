@@ -483,7 +483,7 @@ ADR-0130  game/api/src/main/kotlin/com/bliss/game/api/routes/LobbyWebSocketRoute
 ADR-0130  game/application/src/main/kotlin/com/bliss/game/application/usecases/LobbyGarbageCollector.kt   Sweeps the hashes of sessions without a seat, 30 days after they were first seen
 ADR-0130  game/infrastructure/**/persistence/PostgresSessionSecretRepository.kt   session_secrets: hash only; forgotten 30 days after first seen once the session holds no seat
 ADR-0130  frontend/src/infrastructure/session/localStorageSession.ts   Secret kept and cleared together with the session id; sent to game-api only
-ADR-0131  frontend/src/**/analytics/**             Route templates, never an address; the opposition switch and Do Not Track stop everything; places in a second Matomo site without a visitor
+ADR-0131  frontend/src/**/analytics/**             Route templates, never an address; the opposition switch and Do Not Track stop everything; places in a second Matomo site without a visitor; a reload never counts a place again
 ADR-0131  frontend/src/ui/texts/ConfidentialiteScreen.tsx  Holds the switch; says what is measured before it ships
 ADR-0131  docs/analytics/event-taxonomy.md         Audience events leave from the browser only; place names are never listed in the repository
 ADR-0132  grid/api/openapi.yaml                      Player-made grids: POST/GET/DELETE /v1/puzzles/authored, POST /v1/puzzles/{id}/report; creation needs `grilles:generate`, playing needs only the link; 410 once removed; the maintainer lists reported grids only, but reads or removes any by id; the grid names the author's clues by id, worked out at read time from letters and clue, never the words
