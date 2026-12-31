@@ -147,6 +147,33 @@ class LobbiesRouteTest {
         }
 
     @Test
+    fun `GET says which players of a waiting room are absent`() =
+        testApplicationWithVerifier(
+            verifier = stubVerifier(WhoAmI(UserId("11111111-1111-1111-1111-111111111111"), Pseudonym(ownerPseudonym))),
+        ) { client, repo ->
+            val created =
+                client.post("/v1/lobbies") {
+                    cookie(name = "__Secure-ws_session", value = "stub-cookie")
+                    jsonBody(CreateLobbyRequestDto(ownerSessionId, ownerPseudonym))
+                }
+            val id = LobbyId(JSON.decodeFromString<LobbyResponseDto>(created.bodyAsText()).id)
+
+            suspend fun hostIsAbsent() =
+                JSON
+                    .decodeFromString<LobbyResponseDto>(client.get("/v1/lobbies/${id.value}").bodyAsText())
+                    .players
+                    .single()
+                    .absent
+
+            suspend fun hostArrived(at: Instant) =
+                repo.mutate(id) { lobby -> lobby.copy(players = lobby.players.mapValues { it.value.copy(joinedAt = at) }) }
+            hostArrived(Instant.now())
+            assertThat(hostIsAbsent()).isFalse()
+            hostArrived(Instant.now().minusSeconds(60))
+            assertThat(hostIsAbsent()).isTrue()
+        }
+
+    @Test
     fun `GET on a non-existent lobbyId returns 404 with RFC 7807 problem json`() =
         testApplication {
             application { module() }
@@ -794,7 +821,7 @@ class LobbiesRouteTest {
                     sessionManager = sessionManager,
                     cookieVerifier = verifier,
                     coordinator = InMemoryLobbyWriteCoordinator(),
-                    rooms = testRaces(repo, sessionManager).rooms,
+                    rooms = testRaces(repo, sessionManager, openedLongAgo = true).rooms,
                 )
             }
         }

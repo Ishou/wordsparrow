@@ -31,6 +31,7 @@ import com.bliss.game.domain.LetterCell
 import com.bliss.game.domain.Lobby
 import com.bliss.game.domain.LobbyLifecycleState
 import com.bliss.game.domain.Player
+import com.bliss.game.domain.PlayerId
 import com.bliss.game.domain.Position
 import java.time.Instant
 
@@ -45,9 +46,10 @@ internal fun Lobby.toLobbyStateFrame(
     presence: Map<String, PresencePosition> = emptyMap(),
     race: RaceDto? = null,
     seated: Boolean = false,
+    absent: Set<PlayerId> = emptySet(),
 ): ServerToClientFrame.LobbyState =
     ServerToClientFrame.LobbyState(
-        players = players.values.sortedBy { it.joinedAt }.map { it.toDto() },
+        players = players.values.sortedBy { it.joinedAt }.map { it.toDto(it.playerId in absent) },
         ownerSessionId = ownerSessionId.value,
         state = state.name,
         gridConfig = gridConfig.toDto(),
@@ -234,13 +236,14 @@ internal fun protocolErrorFrame(
         status = status,
     )
 
-private fun Player.toDto(): PlayerDto =
+private fun Player.toDto(absent: Boolean): PlayerDto =
     PlayerDto(
         playerId = playerId.value,
         sessionId = sessionId.value,
         pseudonym = pseudonym.value,
         joinedAt = joinedAt.toIsoString(),
         seat = seat,
+        absent = absent,
     )
 
 private fun GridConfig.toDto(): GridConfigDto = GridConfigDto(width = width, height = height)
