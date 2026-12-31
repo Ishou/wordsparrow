@@ -81,7 +81,9 @@ function Sections({ model, games, expectedGames: known, onSignIn }: Omit<PlayerS
   const missed = catchUp.slice(offered, offered + LINES).map(toPlay);
   const resume = useResume({ started: [...listed, ...received], startedLoading: listsLoading, missed, fillTo: LINES, games, awaitGames: expectedGames > 0 });
   const begun = listed.length + received.length + expectedGames;
-  const lines = resume.waiting ? (listsLoading ? LINES : Math.min(begun > LINES ? LINES + 1 : LINES, begun + missed.length)) : resume.entries.length + (resume.place === null ? 0 : 1);
+  // The game nobody is sure of does not count here: « Voir les N » would come under the lines, then leave.
+  const sure = listed.length + received.length + (known ?? 0);
+  const lines = resume.waiting ? (listsLoading ? LINES : Math.min(sure > LINES ? LINES + 1 : LINES, begun + missed.length)) : resume.entries.length + (resume.place === null ? 0 : 1);
   // Taken from the first frame and held: nothing the player is about to press may move.
   const [shape] = useState(() => shapeOf(lines));
   const gamesMissing = games !== undefined && (games.loading || games.failed);

@@ -95,33 +95,56 @@ for (const width of [390, 1280]) test(`the games come back by themselves after t
   }))).toEqual([]);
 });
 
-test('« Voir les N » waits where it will stand on a computer, and nowhere on a first visit', async ({ page }) => {
+for (const { grids, first, then } of [
+  { grids: 20, first: 'under the lines as soon as the grids are known', then: 'the same place' },
+  { grids: 5, first: 'nowhere while a game could still come', then: 'beside the title' },
+]) test(`« Voir les N » never moves on a computer, ${grids} grids: ${first}, then ${then}`, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await become(page, { ...PERSONAS.subscriber, past: Array.from({ length: 20 }, () => 40) }, 'apresMidi');
+  await become(page, { ...PERSONAS.subscriber, past: Array.from({ length: grids }, () => 40), custom: [], ...(grids === 5 && { games: [] }) }, 'apresMidi');
   await page.addInitScript(() => {
     const send = window.fetch;
-    const answer = new Promise<void>((give) => Object.assign(window, { __answerGames: give }));
+    const held = (name: string) => new Promise<void>((give) => Object.assign(window, { [name]: give }));
+    const [lists, games] = [held('__answerLists'), held('__answerGames')];
     window.fetch = async (input, init) => {
-      if ((input instanceof Request ? input.url : String(input)).endsWith('/lobbies')) await answer;
+      const asked = input instanceof Request ? input.url : String(input);
+      if (asked.includes('/puzzles/daily/list')) await lists;
+      if (asked.endsWith('/lobbies')) await games;
       return send(input, init);
     };
   });
+  const answer = (name: '__answerLists' | '__answerGames') => page.evaluate((given) => (window as unknown as Record<string, () => void>)[given]!(), name);
   const links = page.locator('[data-resume] a[href="/grilles/en-cours"]:visible');
   const places = () => links.evaluateAll((all) => all.map((link) => { const { right, bottom } = link.getBoundingClientRect(); return [Math.round(right), Math.round(bottom)]; }));
-  const answered = async () => {
-    await page.evaluate(() => (window as unknown as { __answerGames: () => void }).__answerGames());
-    await expect(links).toHaveText(/\d+/);
-    return places();
-  };
+  const waiting = page.locator('[data-resume] [aria-busy="true"]');
+  const week = page.locator('[data-week]');
+  // Three seconds without the games, and the grids show alone: however slow the machine, that time stands still here.
+  await page.clock.install();
+  const stop = async () => page.clock.pauseAt(await page.evaluate(() => Date.now() + 2_000));
+
   await page.goto('/');
-  await expect(page.locator('[data-resume] [aria-busy="true"]')).toBeVisible();
+  await expect(week).toHaveAttribute('aria-busy', 'true');
+  await expect(waiting).toBeVisible();
   expect(await places()).toEqual([]);
-  const last = await answered();
+  await stop();
+  await answer('__answerLists');
+  await expect(week).not.toHaveAttribute('aria-busy');
+  await expect(waiting).toBeVisible();
+  const early = await places();
+  expect(early).toHaveLength(grids === 5 ? 0 : 1);
+  await answer('__answerGames');
+  await expect(links).toHaveText(/\d+/);
+  const last = await places();
+  if (early.length > 0) expect(last).toEqual(early);
+
   await page.reload();
-  await expect(page.locator('[data-resume] [aria-busy="true"]')).toBeVisible();
-  const waiting = await places();
-  expect(waiting).toEqual(last);
-  expect(await answered()).toEqual(waiting);
+  await answer('__answerLists');
+  // The next visit knows how many games to wait for, and without any it waits for nothing.
+  await expect(links).toHaveCount(1);
+  await expect(waiting).toHaveCount(grids === 5 ? 0 : 1);
+  expect(await places()).toEqual(last);
+  await answer('__answerGames');
+  await expect(links).toHaveText(/\d+/);
+  expect(await places()).toEqual(last);
 });
 
 test('the page of all games says that they could not be loaded, and shows them once they can be', async ({ page }) => {
