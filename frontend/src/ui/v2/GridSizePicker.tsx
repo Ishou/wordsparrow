@@ -22,11 +22,11 @@ const name = css({ fontFamily: 'wsDisplay', fontSize: '17px', fontWeight: 'semib
 // The larger the grid, the more cells, and the words under it give the true size.
 const DRAWN: Readonly<Record<number, readonly string[]>> = {
   5: ['#.', 'oo'],
-  7: ['#..', 'ooo', '..#'],
-  9: ['#...', 'oooo', '....', '..#.'],
-  11: ['#....', 'ooooo', '.....', '...#.', '.....'],
-  15: ['#...#.', 'oooooo', '......', '..#...', '......'],
-  28: ['#...#..', 'ooooooo', '.......', '..#....', '.......'],
+  7: ['#oo', '...', '...'],
+  9: ['#ooo', '....', '..#.'],
+  11: ['#ooo', '....', '.#..', '....'],
+  15: ['#oooo', '.....', '..#..', '.....'],
+  28: ['#ooooo', '......', '...#..', '......'],
 };
 
 export function DrawnSize({ width: columns, size }: { readonly width: number; readonly size: number }) {
