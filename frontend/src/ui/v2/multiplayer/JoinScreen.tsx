@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { ClipboardText } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import { LOBBY_CODE_PATTERN, readPastedLobbyCode } from '@/domain/game/lobbyCode';
@@ -8,6 +8,13 @@ import { button, errorText, primary, quiet } from '@/ui/page/pageStyles';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { plainCard } from '@/ui/player/SettingsRow';
 import { JoinCodeField } from './JoinCodeField';
+
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    /** Set when a game was opened without its code. */
+    needsCode?: boolean;
+  }
+}
 
 const card = cx(plainCard, css({ padding: '20px 18px 18px' }));
 const hint = css({ margin: 0, fontSize: '16px', lineHeight: '24px' });
@@ -22,6 +29,7 @@ const ERROR_ID = 'join-error';
 /** Where a player types or pastes a game code; `/join/$code` then finds the game. */
 export function JoinScreen() {
   const navigate = useNavigate();
+  const needsCode = useRouterState({ select: ({ location }) => location.state.needsCode === true });
   const inputRef = useRef<HTMLInputElement>(null);
   const [code, setCode] = useState('');
   const [error, setError] = useState<MessageKey | null>(null);
@@ -68,7 +76,7 @@ export function JoinScreen() {
   return (
     <SkyPage title={t('join.title')} backTo="/">
       <form className={card} onSubmit={onSubmit} autoComplete="off">
-        <p id={HINT_ID} className={hint}>{t('join.hint')}</p>
+        <p id={HINT_ID} className={hint} role={needsCode ? 'alert' : undefined}>{t(needsCode ? 'join.needed' : 'join.hint')}</p>
         <JoinCodeField
           value={code}
           onChange={changeCode}

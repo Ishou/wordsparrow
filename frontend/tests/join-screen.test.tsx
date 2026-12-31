@@ -10,13 +10,14 @@ function stubClipboard(readText?: () => Promise<string>) {
   vi.stubGlobal('navigator', Object.create(navigator, { clipboard: { value: readText && { readText } } }));
 }
 
-async function open() {
+async function open(state?: { needsCode: boolean }) {
   const root = createRootRoute();
   const at = (path: string, component: () => React.ReactNode) => createRoute({ getParentRoute: () => root, path, component });
   const router = createRouter({
     routeTree: root.addChildren([at('/', () => null), at('/join', JoinScreen), at('/join/$code', () => null)]),
     history: createMemoryHistory({ initialEntries: ['/join'] }),
   });
+  if (state) await router.navigate({ to: '/join', state, replace: true } as never);
   const view = render(<RouterProvider router={router as never} />);
   const field = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Code de la partie' });
   const submit = screen.getByRole<HTMLButtonElement>('button', { name: 'Rejoindre la partie' });
@@ -38,6 +39,16 @@ describe('JoinScreen', () => {
     expect(submit.disabled).toBe(false);
     fireEvent.click(submit);
     await waitFor(() => expect(router.state.location.pathname).toBe('/join/K7PXA2'));
+  });
+
+  it('says for good that a game opened without its code needs it', async () => {
+    const { field, container } = await open({ needsCode: true });
+    const words = 'Il faut le code de cette partie pour y entrer. Demande-le à l’hôte.';
+    expect(screen.getByRole('alert')).toHaveTextContent(words);
+    expect(screen.queryByText('Entre le code de la partie, ou colle le lien reçu.')).toBeNull();
+    type(field, 'K7');
+    expect(field).toHaveAccessibleDescription(words);
+    await expectAxeClean(container);
   });
 
   it('shows the code in clear without looking like a password', async () => {
