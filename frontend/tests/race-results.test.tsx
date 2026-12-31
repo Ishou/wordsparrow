@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Puzzle } from '@/domain';
 import type { Player, PlayerId, Pseudonym, RaceStanding, SessionId } from '@/domain/game';
 import { AnnouncerProvider } from '@/ui/components/a11y/Announcer';
-import { GridPicture } from '@/ui/page/GridPicture';
+import { PopUpGrid } from '@/ui/page/PopUpGrid';
 import { GiveUpSheet } from '@/ui/v2/multiplayer/RaceQuestions';
 import { RaceResults, type RaceResultsProps } from '@/ui/v2/multiplayer/RaceResults';
 import { expectAxeClean } from '@/test/a11y';
@@ -156,7 +156,7 @@ describe('RaceResults', () => {
     ['down-right', ['2,1', '2,2', '2,3']],
   ] as const)('follows the arrow of a definition to its word: %s', (arrow, word) => {
     const cells = Array.from({ length: 16 }, (_, i) => (i === 5 ? { kind: 'definition', position: { row: 1, col: 1 }, clues: [{ text: 'Mot', arrow }] } as const : letter(Math.floor(i / 4), i % 4)));
-    const flowered = (found: readonly string[]) => render(<GridPicture puzzle={{ ...puzzle, width: 4, height: 4, cells }} letters={[]} found={new Set(found)} />).container.querySelector('[data-flower]') !== null;
+    const flowered = (found: readonly string[]) => render(<PopUpGrid puzzle={{ ...puzzle, width: 4, height: 4, cells }} letters={[]} found={new Set(found)} />).container.querySelector('[data-flower]') !== null;
     expect([word, ...word.map((missing) => word.filter((cell) => cell !== missing))].map(flowered)).toEqual([true, ...word.map(() => false)]);
   });
 

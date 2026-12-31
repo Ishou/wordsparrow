@@ -6,7 +6,7 @@ import { useAnnouncer } from '@/ui/components/a11y/Announcer';
 import { posKey } from '@/ui/components/grid/playLayout';
 import { playTime } from '@/ui/home/homeText';
 import { t } from '@/ui/i18n';
-import { GridPicture } from '@/ui/page/GridPicture';
+import { PopUpGrid } from '@/ui/page/PopUpGrid';
 import { button, onSky, primary } from '@/ui/page/pageStyles';
 import { PlayerFace } from '@/ui/page/PlayerFace';
 import { ResultLayout, ResultLine } from '@/ui/page/ResultLayout';
@@ -157,7 +157,7 @@ export function RaceResults({ state, race, startedAt, players, currentPlayerId, 
               : <div role="timer"><ResultLine>{seconds > 0 ? t('v2.multiplayer.race.nextIn', { seconds }) : '\u00a0'}</ResultLine></div>}
           </>
         }
-        picture={mine && puzzle ? <GridPicture puzzle={puzzle} letters={entries} found={myPlace === null ? found : undefined} /> : null}
+        picture={mine && puzzle ? <PopUpGrid puzzle={puzzle} letters={entries} found={myPlace === null ? found : undefined} /> : null}
       >
         <ul className={cx(list, ranked.length + late.length > 4 && crowded)} aria-label={t('v2.multiplayer.presence.aria.players')}>
           {ranked.map((s) => {

@@ -16,7 +16,7 @@ const small = css({ width: '66%', maxWidth: '300px', marginTop: '20px', lg: { ma
 const rest = css({ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '22px', lg: { gridColumn: '2' } });
 // On a phone the ground starts behind the grid; on a computer the words stand beside it, on the sky, and the ground comes under both.
 const restOnGround = css({ '--ring': { base: 'token(colors.ws.groundFocus)', lg: 'token(colors.ws.focus)' }, color: { base: 'ws.groundText', lg: 'ws.skyText' } });
-const behindGrid = css({ '&&': { top: '24px' }, lg: { display: 'none' } });
+const behindGrid = css({ '&&': { top: 'calc(100% - 12px)' }, lg: { display: 'none' } });
 const underAll = css({ '&&': { top: 'calc(100% + 28px)' }, display: 'none', lg: { display: 'block' } });
 
 /** The end of a game: a title and its facts, the grid, then what comes next. */

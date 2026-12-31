@@ -15,7 +15,7 @@ import { Petals } from '@/ui/home/DayCell';
 import { WeekStrip } from '@/ui/home/WeekStrip';
 import { t } from '@/ui/i18n';
 import { shareOrCopyInviteUrl } from '@/ui/lib/shareInvite';
-import { GridPicture } from '@/ui/page/GridPicture';
+import { PopUpGrid } from '@/ui/page/PopUpGrid';
 import { button, onSky, primary, textButton } from '@/ui/page/pageStyles';
 import { ResultLayout, ResultLine } from '@/ui/page/ResultLayout';
 import { SkyPage } from '@/ui/page/SkyPage';
@@ -145,7 +145,7 @@ function Win({ puzzle, seconds, finish: justNow, helped = false, vibration, solo
           <ResultLayout
             title={t(helped ? 'play.win.headline.helped' : 'play.win.headline')}
             facts={day === null && time === null ? null : <ResultLine>{day}{time === null ? null : t(day === null ? 'play.win.time' : 'play.win.inTime', { time })}</ResultLine>}
-            picture={<GridPicture puzzle={puzzle} letters={letters} fresh={finish !== undefined} inBud={helped} />}
+            picture={<PopUpGrid puzzle={puzzle} letters={letters} fresh={finish !== undefined} inBud={helped} />}
             prominent
           >
             {children}
