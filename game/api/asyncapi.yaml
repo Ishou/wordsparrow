@@ -28,8 +28,9 @@ info:
     The server rebroadcasts `cellUpdated` with its own `writtenAt` so all
     clients converge on identical state regardless of latency.
 
-    Reconnect: a client may close and reopen the WebSocket within ~30s while
-    keeping its slot — the server identifies the player by `sessionId`.
+    Reconnect: a client may close and reopen the WebSocket at any time and find
+    its seat again: only a leave, a removal or an erasure frees it (ADR-0055
+    amendment 2026-12-31).
     A server that is being replaced closes every socket with code 1012
     (Service Restart) and answers 503 to new handshakes: the client comes back
     with its usual back-off, and sends again the `cellUpdate` frames it had no
@@ -50,10 +51,9 @@ info:
       WAITING/COMPLETED transitions like `presenceUpdated`).
       `typing`/`idle` are boolean state-edge events the server emits on
       each transition so a single message shape covers both directions.
-      `connectionLost` is distinct from `playerLeft`: a graceful
-      disconnect with a server-side grace window — clients SHOULD
-      grey-out the roster pill for ~2s and only remove the slot if
-      `playerLeft` follows. `cursorBumped` is the server-authoritative
+      `connectionLost` is distinct from `playerLeft`: the player keeps
+      their seat — clients SHOULD grey-out the roster pill and only
+      remove the slot if `playerLeft` follows. `cursorBumped` is the server-authoritative
       cursor relocation when an answer that contained a peer's cursor
       is validated; clients apply it unconditionally (last-write-wins).
 
@@ -83,6 +83,10 @@ info:
     `removePlayer`, which always changes the code. A joined connection whose player
     has no seat any more gets `seatGone`, then `error` with `wrong-code`, then a
     close; a client that does not know `seatGone` stops at the second.
+
+    Added in ADR-0055 (amendment 2026-12-31): in a WAITING lobby, `Player.absent`
+    marks a player without a connection for 30 s. A `lobbyState` goes to everybody
+    when a player becomes absent and when they come back.
   contact: { name: Bliss maintainers, url: https://github.com/Ishou/bliss, email: noreply@bliss.example }
   license: { name: FSL-1.1-MIT, url: https://github.com/Ishou/bliss/blob/main/LICENSE }
 
@@ -142,7 +146,7 @@ channels:
       operationId: serverToClient
       summary: Frames broadcast by the server to subscribed players.
       description: |
-        `lobbyState` fires once on join and on reconnect; the rest are
+        `lobbyState` fires on join, on reconnect and as its payload says; the rest are
         incremental deltas. Clients SHOULD treat any unknown `type` as
         forward-compatible no-ops, not errors.
       tags:
@@ -195,7 +199,7 @@ components:
     PresenceUpdated: { name: presenceUpdated, title: Peer presence update,              summary: Broadcast of a peer's `cellFocus`; ephemeral cursor position.,                                     payload: { $ref: '#/components/schemas/PresenceUpdatedPayload' }, description: 'Ephemeral; carries no domain meaning and is not persisted. Cleared on `WAITING`/`COMPLETED` transitions, but not when a race is won.' }
     Typing:         { name: typing,         title: Peer typing state edge,             summary: Server-emitted boolean transition — peer started or stopped receiving keystrokes.,                payload: { $ref: '#/components/schemas/TypingPayload' },          description: "Ephemeral. Server tracks each session's last `cellUpdate` and emits the rising edge (typing=true) on the first keystroke after a quiet gap, the falling edge (typing=false) after ~1.5s of input idle. Rate-limited server-side; clients SHOULD treat it as a hint, not a guarantee." }
     Idle:           { name: idle,           title: Peer idle state edge,               summary: Server-emitted boolean transition — peer crossed the 30s no-input threshold or returned to activity.,  payload: { $ref: '#/components/schemas/IdlePayload' },            description: "Ephemeral. Server timer per session; emits the rising edge (idle=true) after ~30s of no `cellFocus`/`cellUpdate`, the falling edge (idle=false) on the next activity. Independent of `connectionLost`." }
-    ConnectionLost: { name: connectionLost, title: Peer disconnected (graceful),       summary: Peer's WebSocket closed; the slot is held during a server-side grace window before a playerLeft follows.,        payload: { $ref: '#/components/schemas/ConnectionLostPayload' },  description: 'Ephemeral. Distinct from `playerLeft` — clients SHOULD grey-out the roster pill on this event and only remove the slot when (or if) `playerLeft` arrives. If the same `sessionId` reconnects within the grace window, the server emits `presenceUpdated` (or no event) instead of `playerLeft`.' }
+    ConnectionLost: { name: connectionLost, title: Peer disconnected (graceful),       summary: Peer's WebSocket closed; the seat stays theirs.,        payload: { $ref: '#/components/schemas/ConnectionLostPayload' },  description: 'Ephemeral. Distinct from `playerLeft` — clients SHOULD grey-out the roster pill on this event and only remove the slot if `playerLeft` arrives. When the same `sessionId` reconnects, the server emits `presenceUpdated`.' }
     CursorBumped:   { name: cursorBumped,   title: Server-authoritative cursor relocation, summary: Peer's cursor was on a now-validated answer; server moves it to the next clue.,                  payload: { $ref: '#/components/schemas/CursorBumpedPayload' },    description: Ephemeral. Emitted when an answer-validation flow locks cells that contained a peer's cursor; clients apply unconditionally (last-write-wins) and re-render the named session's cursor at the bumped position. }
     WordLocked:     { name: wordLocked,     title: Word validated and locked,          summary: Server-authoritative lock for cells whose containing word was just completed correctly., payload: { $ref: '#/components/schemas/WordLockedPayload' },      description: "Emitted when the last letter of a word is filled and every cell in that word matches the canonical solution. Locked positions are server-enforced — subsequent `cellUpdate` frames targeting any of them are silently ignored (no `cellUpdated` rebroadcast). Locks are monotonically additive within a game session and are surfaced on snapshot via `lobbyState.game.lockedPositions`. Incorrect completions emit no event (intentional: wrong answers are indistinguishable from in-progress ones)." }
     WordRejected:   { name: wordRejected,   title: Word completed but incorrect,       summary: Server-authoritative signal that a just-completed word does not match the solution., payload: { $ref: '#/components/schemas/WordRejectedPayload' },  description: "Mirror of `wordLocked` for the negative verdict (ADR-0085). Emitted when the last letter of a word is filled and the word does NOT match the canonical solution, so clients can render immediate wrong-answer feedback (a shake) synchronously — the same round-trip that `wordLocked` uses for the positive case, replacing the client-side timeout guess. Ephemeral: it changes no lobby state and is NOT surfaced on `lobbyState`. Carries only the positions the player just filled (never a letter or the solution); it leaks nothing beyond what filled-but-not-locked already implies. Supersedes ADR-0076 §9's 'no wrong-word event' for the co-op path only." }
@@ -317,6 +321,14 @@ components:
         pseudonym: { $ref: '#/components/schemas/Pseudonym' }
         joinedAt:  { $ref: '#/components/schemas/Instant' }
         seat:      { $ref: '#/components/schemas/Seat' }
+        absent:
+          type: boolean
+          description: |
+            True when the player has had no connection for 30 s while the lobby
+            is WAITING; missing otherwise. The seat stays theirs (ADR-0055
+            amendment 2026-12-31). In a started game, `game.presence` says who
+            is connected. Mirrors `Player.absent` in `game/api/openapi.yaml`;
+            keep in sync.
     Seat:
       type: integer
       minimum: 0
@@ -675,7 +687,7 @@ components:
     LobbyStatePayload:
       type: object
       required: [type, players, ownerSessionId, state, gridConfig, game]
-      description: Snapshot fired on join, on reconnect, and on owner-driven lobby field changes (`setGridConfig`, `setMode`, `rotateCode` and `removePlayer` per ADR-0029).
+      description: Snapshot fired on join, on reconnect, on owner-driven lobby field changes (`setGridConfig`, `setMode`, `rotateCode` and `removePlayer` per ADR-0029), and when a player of a WAITING lobby becomes absent or comes back.
       properties:
         type:           { type: string, enum: [lobbyState] }
         players:        { type: array, maxItems: 8, items: { $ref: '#/components/schemas/Player' } }
@@ -829,15 +841,13 @@ components:
       type: object
       required: [type, sessionId]
       description: |
-        Graceful disconnect signal. Distinct from `playerLeft`: the slot
-        is held during a server-side grace window (currently ~30s) while
-        the lobby is WAITING, and until an explicit leave once the game
-        has started (ADR-0055 amendment 2026-12-28).
+        Disconnect signal. Distinct from `playerLeft`: the seat stays
+        theirs until a leave, a removal or an erasure (ADR-0055
+        amendments 2026-12-28 and 2026-12-31).
         Clients SHOULD grey-out the roster pill on receipt and remove
-        the slot only when (or if) `playerLeft` follows. If the same
-        `sessionId` reconnects within the grace window, the server may
-        emit a fresh `presenceUpdated` instead of `playerLeft`; clients
-        SHOULD restore the pill on activity for that session.
+        the slot only if `playerLeft` follows. When the same `sessionId`
+        reconnects, the server may emit a fresh `presenceUpdated`;
+        clients SHOULD restore the pill on activity for that session.
       properties:
         type:      { type: string, enum: [connectionLost] }
         sessionId: { $ref: '#/components/schemas/SessionId' }

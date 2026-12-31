@@ -852,6 +852,13 @@ components:
           $ref: '#/components/schemas/Instant'
         seat:
           $ref: '#/components/schemas/Seat'
+        absent:
+          type: boolean
+          description: |
+            True when the player has had no connection for 30 s while the lobby
+            is WAITING; missing otherwise. The seat stays theirs (ADR-0055
+            amendment 2026-12-31). In a started game, `presence` says who is
+            connected.
 
     Seat:
       type: integer
