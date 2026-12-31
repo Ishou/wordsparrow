@@ -446,7 +446,10 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
   const stopRef = useRef(stop);
   stopRef.current = stop;
 
+  // The cell whose letter completed the word in hand, until the cursor leaves it (ADR-0129 §13).
+  const completedRef = useRef<{ readonly cell: Position; readonly direction: Direction } | null>(null);
   const focusCell = useCallback((p: Position) => {
+    completedRef.current = null;
     setStop(null);
     // A dialog over the grid keeps the focus.
     if (!document.activeElement?.closest(DIALOG)) {
@@ -585,6 +588,7 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
       // so lastClickedRef still holds the old cell. Clear it so the next tap on
       // this cell is treated as a first click (starting-clue preference), not a toggle.
       if (!same(lastClickedRef.current, p)) lastClickedRef.current = null;
+      if (completedRef.current && !same(completedRef.current.cell, p)) completedRef.current = null;
     }
     if (leftRef.current) sayWordRef.current();
     leftRef.current = false;
@@ -750,6 +754,23 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
     return next === null ? null : cells[next]!.position;
   }, [lookup]);
 
+  const hasCompleted = useCallback((p: Position, dir: Direction) => completedRef.current?.direction === dir && same(completedRef.current.cell, p), []);
+
+  // Right after the letter that completed a word, the next letter of that word typed anyway goes over the one written there.
+  const stepsOver = useCallback((p: Position, dir: Direction, letter: string): Position | null => {
+    if (!hasCompleted(p, dir)) return null;
+    const next = cellAfter(p, dir);
+    return next && cellValuesRef.current.get(key(next)) === letter ? next : null;
+  }, [cellAfter, hasCompleted]);
+
+  const goOn = useCallback((from: Position, dir: Direction, wasEmpty: boolean) => {
+    const completes = (skipFilledOnAdvanceRef.current?.() ?? false) && (wasEmpty || hasCompleted(from, dir))
+      && (lookup.clueAt(from.row, from.col, dir)?.cells.every(({ position }) => cellValuesRef.current.get(key(position))) ?? false);
+    const next = completes ? from : cellAfter(from, dir) ?? from;
+    if (!same(next, stateRef.current.focused)) focusCell(next);
+    if (completes) completedRef.current = { cell: from, direction: dir };
+  }, [cellAfter, focusCell, hasCompleted, lookup]);
+
   const enterLetter = useCallback(
     (char: string) => {
       if (isInputLockedRef.current?.()) return;
@@ -760,8 +781,10 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
       setStop(null);
       // On a found letter, the same letter steps over it; another one belongs to the next open cell of the word.
       const passesOver = isCellValidatedRef.current?.(at.row, at.col) && refs.current.get(key(at))?.value !== letter;
-      const f = passesOver ? cellAfter(at, dir) : at;
+      const over = stepsOver(at, dir, letter);
+      const f = over ?? (passesOver ? cellAfter(at, dir) : at);
       if (!f) return;
+      const wasEmpty = !cellValuesRef.current.get(key(f));
       const el = refs.current.get(key(f));
       // Locked cells never mutate; touch read-only must still accept the on-screen keyboard, so gate on validation, not el.readOnly.
       if (el && !isCellValidatedRef.current?.(f.row, f.col)) {
@@ -775,10 +798,9 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
         onCellFilledRef.current?.(f, dir);
       }
       speech.letter(letter, f, lookup.clueAt(f.row, f.col, dir));
-      const next = cellAfter(f, dir) ?? f;
-      if (!same(next, at)) focusCell(next);
+      goOn(f, dir, wasEmpty);
     },
-    [bumpEntries, cellAfter, focusCell, lookup, speech],
+    [bumpEntries, cellAfter, goOn, lookup, speech, stepsOver],
   );
 
   const cycleClue = useCallback(
@@ -1029,7 +1051,6 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
         return;
       }
       const letter = stripDiacritics(data);
-      target.value = letter;
       // Identify the destination cell from the input event's target —
       // the element that actually received the keystroke — rather than
       // from React's `focused` state. Focus state can lag during a fast
@@ -1037,9 +1058,12 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
       // committed yet by the time the next input event fires), and the
       // target is the authoritative source for "which cell was typed
       // into".
-      const p = posOf(target);
-      if (!p) return;
+      const at = posOf(target);
+      if (!at) return;
       const { direction: dir } = stateRef.current;
+      const over = stepsOver(at, dir, letter);
+      const p = over ?? at;
+      target.value = over ? cellValuesRef.current.get(key(at)) ?? '' : letter;
       const prevLetter = cellValuesRef.current.get(key(p)) ?? '';
       if (prevLetter !== letter) {
         cellValuesRef.current.set(key(p), letter);
@@ -1049,10 +1073,9 @@ export function useGridNavigation(puzzle: Puzzle, options?: UseGridNavigationOpt
       // Fill seam for per-word callers; fired on every keystroke that lands a letter, even a same-letter re-type.
       onCellFilledRef.current?.(p, dir);
       speech.letter(letter, p, lookup.clueAt(p.row, p.col, dir));
-      const next = cellAfter(p, dir);
-      if (next) focusCell(next);
+      goOn(p, dir, prevLetter === '');
     },
-    [bumpEntries, cellAfter, focusCell, lookup, speech],
+    [bumpEntries, goOn, lookup, speech, stepsOver],
   );
 
   const highlightFor = useCallback(
