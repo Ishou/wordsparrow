@@ -73,6 +73,9 @@ for (const [path, widths] of [['/', [320, 360, 390, 768, 1280]], ['/grilles/en-c
 test('what was just played is first on the way back, before any server has answered', async ({ page, isMobile }) => {
   test.skip(isMobile, 'the notebook is on a computer');
   const CUSTOM = '0190e3a4-7a2c-7c9e-8f11-000000000009';
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await become(page, { ...BUSY, custom: [{ id: CUSTOM, width: 11, height: 11, confirmWords: false, totalLetterCells: 90, createdAt: '2026-01-02T10:00:00Z' }] }, 'apresMidi');
+  // After the persona: its answers would otherwise come before the ones held here.
   await page.addInitScript((id) => {
     const w = window as unknown as { hold?: boolean };
     const send = window.fetch;
@@ -86,8 +89,6 @@ test('what was just played is first on the way back, before any server has answe
     };
     localStorage.setItem(`bliss.solo.grid.0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6b.${id}`, JSON.stringify({ e: [0, 1, 'A'], k: [], s: 9 }));
   }, CUSTOM);
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await become(page, { ...BUSY, custom: [{ id: CUSTOM, width: 11, height: 11, confirmWords: false, totalLetterCells: 90, createdAt: '2026-01-02T10:00:00Z' }] }, 'apresMidi');
   await page.goto('/');
   await expect(cards(page)).toHaveCount(4);
   await settled(page);
