@@ -46,7 +46,7 @@ export interface HomeScreenProps {
   readonly puzzleRepository: PuzzleRepository;
   readonly soloEntriesStore: SoloEntriesStore;
   readonly customPuzzles?: CustomPuzzles;
-  // Present only when the multiplayer flag is on (ADR-0018 §10).
+  // Without them, playing together is not offered.
   readonly lobbyClient?: LobbyClient;
   readonly getSession?: () => HomeSession;
   readonly progressSyncService?: ProgressSyncService;

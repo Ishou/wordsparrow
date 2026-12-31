@@ -4,8 +4,6 @@ import { css } from 'styled-system/css';
 import type { AuthClient } from '@/application/auth';
 import { t } from '@/ui/i18n';
 
-const emailAuthEnabled = import.meta.env.VITE_FEATURE_EMAIL_AUTH === 'true';
-
 // Real anchor — Phase 5 §User flows. A `<button>` + `window.location.assign`
 // loses the navigation semantics the browser needs to follow the 302 chain
 // and accept the Set-Cookie at the identity-api callback.
@@ -83,11 +81,9 @@ export function SignInButton({ authClient }: SignInButtonProps) {
       >
         {t('auth.signIn.google')}
       </a>
-      {emailAuthEnabled ? (
-        <Link to="/connexion" search={{ returnTo: returnPath }} className={emailLinkStyles}>
-          {t('auth.signIn.emailLink')}
-        </Link>
-      ) : null}
+      <Link to="/connexion" search={{ returnTo: returnPath }} className={emailLinkStyles}>
+        {t('auth.signIn.emailLink')}
+      </Link>
       <a href="/confidentialite" className={disclosureLinkStyles}>
         {t('auth.signIn.privacy')}
       </a>

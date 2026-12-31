@@ -24,7 +24,7 @@ const DEV_ONLY_PATHS = new Set(['/design-system', '/lockup']);
 const PER_VALUE_FILE_PATHS = new Set(['/mots-fleches/$date']);
 
 function registeredPaths(): ReadonlyArray<string> {
-  const router = createAppRouter({ context: {} as AppRouterContext, multiplayer: true, emailAuth: true });
+  const router = createAppRouter({ context: {} as AppRouterContext });
   const paths = Object.values(router.routesById as Record<string, { fullPath?: string }>)
     .map((r) => r.fullPath)
     .filter((p): p is string => typeof p === 'string' && p.length > 0)

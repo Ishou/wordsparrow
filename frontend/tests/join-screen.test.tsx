@@ -2,8 +2,6 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { expectAxeClean } from '@/test/a11y';
-import { createAppRouter } from '@/ui/router';
-import type { AppRouterContext } from '@/ui/routes/__root';
 import { JoinScreen } from '@/ui/v2/multiplayer/JoinScreen';
 
 function stubClipboard(readText?: () => Promise<string>) {
@@ -121,12 +119,5 @@ describe('JoinScreen', () => {
     await expectAxeClean(container);
     paste(field, 'rien');
     await expectAxeClean(container);
-  });
-
-  it('exists only with multiplayer', () => {
-    const paths = (multiplayer: boolean) =>
-      Object.values(createAppRouter({ context: {} as AppRouterContext, multiplayer, emailAuth: false }).routesById as Record<string, { fullPath?: string }>).map((r) => r.fullPath);
-    expect(paths(true)).toContain('/join');
-    expect(paths(false)).not.toContain('/join');
   });
 });

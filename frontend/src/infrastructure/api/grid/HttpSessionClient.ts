@@ -22,8 +22,7 @@ export interface CreateHttpSessionClientOptions {
   readonly gridBaseUrl: string;
   /**
    * Base URL of the game-api. When undefined the multiplayer fan-out is
-   * skipped — useful for environments where the multiplayer flag is off and
-   * game-api isn't reachable. The grid-api call still runs.
+   * skipped. The grid-api call still runs.
    */
   readonly gameBaseUrl?: string;
   /** Sent to game-api only: grid-api has no use for it. */

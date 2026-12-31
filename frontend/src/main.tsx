@@ -238,14 +238,11 @@ enableMocks()
     //
     // The HTTP adapter fans the erasure call out to BOTH grid-api and
     // game-api so the RGPD "Effacer mes données" surface covers the
-    // multiplayer cascade (ADR-0039) in addition to grid hints. When
-    // multiplayer is disabled the game-api base URL is left undefined and
-    // the adapter degrades to a grid-only call.
-    const multiplayerForErase = import.meta.env.VITE_FEATURE_MULTIPLAYER === 'true';
+    // multiplayer cascade (ADR-0039) in addition to grid hints.
     const sessionClient: SessionClient = {
       ...createHttpSessionClient({
         gridBaseUrl: gridApiBaseUrl,
-        gameBaseUrl: multiplayerForErase ? import.meta.env.VITE_GAME_API_BASE_URL : undefined,
+        gameBaseUrl: import.meta.env.VITE_GAME_API_BASE_URL,
         getSessionSecret: getOrCreateSessionSecret,
       }),
       getSessionId: getOrCreateSessionId,
@@ -302,11 +299,6 @@ enableMocks()
     const matomo = readMatomoConfigFromEnv();
     const tracker = createMatomoTracker(matomo, audienceAllowed);
     const audienceChoice = createAudienceChoice(() => tracker.stop());
-    // ADR-0018 §10 — multiplayer ships dark. The lobby route, its
-    // adapters, and the session accessor are only instantiated when
-    // the runtime flag is on. Production flips this to `'true'` after
-    // the game-api Helm chart is live and the smoke tests pass; the
-    // flag expires no later than 2026-08-02 per .env.
     // Identity-api adapter. Defaults to the production host so the
     // bundle works even if the env var is unset; preview / dev override
     // via .env.preview / .env.development.local.
@@ -332,7 +324,6 @@ enableMocks()
       (puzzleId) => progressSyncService.schedulePush(puzzleId),
     );
 
-    const multiplayer = import.meta.env.VITE_FEATURE_MULTIPLAYER === 'true';
     // Survey-api adapter (ADR-0056).
     const surveyApiBaseUrl =
       import.meta.env.VITE_SURVEY_API_BASE_URL ?? 'https://survey.wordsparrow.io';
@@ -348,54 +339,49 @@ enableMocks()
     const audience = countDaysPlayed(tracker, { store: localStorageDaysPlayed, today: localDay, allowed: () => matomo !== null && audienceAllowed() });
     const analytics = countPlace(audience, arrivalPlace, createPlaceSender(places, audienceAllowed));
     const baseContext = { gridPlaces: sessionStorageGridPlace, authoredPuzzles, authoredDrafts: localStorageAuthored, authoredMakings: authoredMakings({ puzzles: authoredPuzzles, drafts: localStorageAuthored, analytics }), authClient, getPseudonym, surveyClient, correctionClient, surveyAnonStore: surveyAnonRatedStore, analytics, audienceChoice, winSharePlace: places ? SHARED_WIN : undefined, progressSyncService, homeMemory: localStorageHome, billingClient, themeStore, soundStore, skipFilledStore, reducedMotionStore: localStorageReducedMotion, displayStore: localStorageDisplay, vibration: createVibration(), soundPlayer };
-    const context = multiplayer
-      ? (() => {
-          const gameApiBaseUrl = import.meta.env.VITE_GAME_API_BASE_URL;
-          const lobbyClient = createHttpLobbyClient({
-            baseUrl: gameApiBaseUrl,
-            getSessionSecret: getOrCreateSessionSecret,
-          });
-          // WebSocket URL derives from the same host: swap http(s) for
-          // ws(s) so a single env var configures both adapters.
-          const wsBaseUrl = gameApiBaseUrl.replace(/^http/, 'ws');
-          // Backoff-driven reconnect wrapper over the bare WS adapter — same `GameClient` port, retried indefinitely while the tab is open.
-          const gameClient = createReconnectingGameClient({
-            inner: createWebSocketGameClient({ wsBaseUrl, getSessionSecret: getOrCreateSessionSecret }),
-            // A JVM restart outlasts any finite budget; the delay cap (10 s ± jitter) bounds server load.
-            maxAttempts: Number.POSITIVE_INFINITY,
-          });
-          // `getSession` is a thin closure over the localStorage helpers
-          // so routes don't pull `infrastructure/` into `ui/` directly.
-          // Branding is asserted at this single seam. `setPersistedPseudonym`
-          // is the write-side counterpart used by the lobby route's
-          // `onRename` callback so a chosen pseudonym survives reload.
-          const getSession = () => ({
-            sessionId: sessionId as SessionId,
-            pseudonym: getPseudonym() as Pseudonym,
-          });
-          const setPersistedPseudonym = (pseudonym: Pseudonym) => {
-            setPseudonym(pseudonym);
-          };
-          return {
-            ...baseContext,
-            puzzleRepository,
-            puzzleSolver,
-            customPuzzles,
-            dailySolutions,
-            paperGrids,
-            wordsRepository,
-            sessionClient,
-            soloEntriesStore,
-            lobbyClient,
-            gameClient,
-            getSession,
-            setPseudonym: setPersistedPseudonym,
-            lobbyJoinCodeStash: sessionStorageLobbyJoinCodeStash,
-          };
-        })()
-      : { ...baseContext, puzzleRepository, puzzleSolver, customPuzzles, dailySolutions, paperGrids, wordsRepository, sessionClient, soloEntriesStore };
-    const emailAuth = import.meta.env.VITE_FEATURE_EMAIL_AUTH === 'true';
-    const router = createAppRouter({ context, multiplayer, emailAuth });
+    const gameApiBaseUrl = import.meta.env.VITE_GAME_API_BASE_URL;
+    const lobbyClient = createHttpLobbyClient({
+      baseUrl: gameApiBaseUrl,
+      getSessionSecret: getOrCreateSessionSecret,
+    });
+    // WebSocket URL derives from the same host: swap http(s) for
+    // ws(s) so a single env var configures both adapters.
+    const wsBaseUrl = gameApiBaseUrl.replace(/^http/, 'ws');
+    // Backoff-driven reconnect wrapper over the bare WS adapter — same `GameClient` port, retried indefinitely while the tab is open.
+    const gameClient = createReconnectingGameClient({
+      inner: createWebSocketGameClient({ wsBaseUrl, getSessionSecret: getOrCreateSessionSecret }),
+      // A JVM restart outlasts any finite budget; the delay cap (10 s ± jitter) bounds server load.
+      maxAttempts: Number.POSITIVE_INFINITY,
+    });
+    // `getSession` is a thin closure over the localStorage helpers
+    // so routes don't pull `infrastructure/` into `ui/` directly.
+    // Branding is asserted at this single seam. `setPersistedPseudonym`
+    // is the write-side counterpart used by the lobby route's
+    // `onRename` callback so a chosen pseudonym survives reload.
+    const getSession = () => ({
+      sessionId: sessionId as SessionId,
+      pseudonym: getPseudonym() as Pseudonym,
+    });
+    const setPersistedPseudonym = (pseudonym: Pseudonym) => {
+      setPseudonym(pseudonym);
+    };
+    const context = {
+      ...baseContext,
+      puzzleRepository,
+      puzzleSolver,
+      customPuzzles,
+      dailySolutions,
+      paperGrids,
+      wordsRepository,
+      sessionClient,
+      soloEntriesStore,
+      lobbyClient,
+      gameClient,
+      getSession,
+      setPseudonym: setPersistedPseudonym,
+      lobbyJoinCodeStash: sessionStorageLobbyJoinCodeStash,
+    };
+    const router = createAppRouter({ context });
     namePagesWith((pathname) => pageTemplate(router, pathname));
 
     // Only the first screen of a page may be one the player was already on.
@@ -413,16 +399,7 @@ enableMocks()
     });
 
     // On sign-in: rebind lobby seats only; solo progress reconciles via the sync engine's setAccount/sync (ADR-0126 §4).
-    const rebindLobby =
-      multiplayer && 'lobbyClient' in context
-        ? (anonSessionId: string) =>
-            context.lobbyClient.rebindLobbySessions(anonSessionId as SessionId)
-        : undefined;
-    const onAuthed = rebindLobby
-      ? async (anonSessionId: string) => {
-          await rebindLobby(anonSessionId);
-        }
-      : undefined;
+    const onAuthed = (anonSessionId: string) => lobbyClient.rebindLobbySessions(anonSessionId as SessionId);
 
     // ADR-0088: re-assert the pre-paint theme (covers SPA-restored sessions).
     applyThemePreference(loadThemePreference());

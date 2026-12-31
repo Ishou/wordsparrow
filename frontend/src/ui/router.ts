@@ -43,18 +43,13 @@ import {
 
 // Composition root supplies `context`. Keeping `createAppRouter` a
 // factory means `ui/` never instantiates `infrastructure/` directly
-// (ADR-0002 §7). The `multiplayer` flag (ADR-0018 §10) gates the lobby
-// route so it stays unreachable in environments where game-api is not
-// yet deployed. v2 is the production app at root (ADR-0074); contribuer is registered again as a maintainer-gated surface (ADR-0079).
+// (ADR-0002 §7). v2 is the production app at root (ADR-0074); contribuer is registered again as a maintainer-gated surface (ADR-0079).
 export interface CreateAppRouterOptions {
   readonly context: AppRouterContext;
-  readonly multiplayer: boolean;
-  // Email-OTP flag (ADR-0091) gates the /connexion route so it stays unreachable while dark.
-  readonly emailAuth: boolean;
 }
 
-export function createAppRouter({ context, multiplayer, emailAuth }: CreateAppRouterOptions) {
-  // Multiplayer-flag-gated lobby/join need the game-api adapter (ADR-0018 §10); design-system + lockup stay dev-only (ADR-0072).
+export function createAppRouter({ context }: CreateAppRouterOptions) {
+  // design-system + lockup stay dev-only (ADR-0072).
   const appChildren = [
     IndexRoute,
     PlayRoute,
@@ -84,8 +79,10 @@ export function createAppRouter({ context, multiplayer, emailAuth }: CreateAppRo
     GrilleRedirectRoute,
     MenuRedirectRoute,
     PrivacyRedirectRoute,
-    ...(multiplayer ? [LobbyRoute, JoinCodeEntryRoute, JoinRoute] : []),
-    ...(emailAuth ? [ConnexionRoute] : []),
+    LobbyRoute,
+    JoinCodeEntryRoute,
+    JoinRoute,
+    ConnexionRoute,
     ...(import.meta.env.DEV ? [DesignSystemRoute, LockupRoute] : []),
   ];
   // Contribuer parents RootRoute (v1 ContentPage shell owns its own chrome; reparenting would break the lazy-route ids).

@@ -170,7 +170,7 @@ async function openChoices(): Promise<void> {
 const pressCreate = () => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Crée une partie/ }));
 
 describe('v2 home co-op entry', () => {
-  it('hides the co-op button when the multiplayer flag is off', async () => {
+  it('hides the co-op button without the multiplayer adapters', async () => {
     renderHome({ multiplayer: false });
     await screen.findByRole('heading', { level: 1 });
     expect(screen.queryByRole('button', { name: /à plusieurs/i })).toBeNull();

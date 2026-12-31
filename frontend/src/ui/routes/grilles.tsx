@@ -14,7 +14,7 @@ function viewOf(pathname: string): GridsView {
 function GrillesScreen() {
   const view = useLocation({ select: (location) => viewOf(location.pathname) });
   const { puzzleRepository, customPuzzles, soloEntriesStore, lobbyClient, getSession, authClient, progressSyncService, homeMemory } = AppLayoutRoute.useRouteContext();
-  // Without the multiplayer adapters (flag off), neither the games nor their page are shown.
+  // Without the multiplayer adapters, neither the games nor their page are shown.
   const multiplayer = lobbyClient && getSession ? { lobbyClient, getSession, authClient, homeMemory } : undefined;
   return <GridsScreen view={view} multiplayer={multiplayer} lists={{ puzzleRepository, customPuzzles, soloEntriesStore, progressSyncService, homeMemory }} />;
 }

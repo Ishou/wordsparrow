@@ -33,10 +33,9 @@ import { t } from '@/ui/i18n';
 // imports (ADR-0002 §7).
 //
 // Multiplayer adapters (`lobbyClient`, `gameClient`, `getSession`,
-// `setPseudonym`) are optional: they are only present when the runtime
-// feature flag (ADR-0018 §10) enables the lobby route. Routes that
-// consume them are only registered when the flag is on, so they may
-// safely assert non-null at the call site.
+// `setPseudonym`) are optional so that a screen can be tested without
+// them. `main.tsx` always wires them: the lobby routes may safely
+// assert non-null at the call site.
 //
 // `setPseudonym` is the write-side counterpart to `getSession`'s
 // pseudonym field — exposed here so `ui/routes/` can persist a rename

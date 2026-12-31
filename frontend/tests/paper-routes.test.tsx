@@ -22,7 +22,7 @@ async function visit(path: string, answer = known, given: Partial<AppRouterConte
   const open = vi.fn(answer);
   const context = { paperGrids: { open }, soloEntriesStore: createInMemorySoloEntriesStore(), puzzleRepository: { listDailySummaries: async () => ({ items: [], hasMore: false }) }, ...given } as unknown as AppRouterContext;
   window.history.replaceState({}, '', path);
-  const router = createAppRouter({ context, multiplayer: false, emailAuth: false });
+  const router = createAppRouter({ context });
   const { container, unmount } = render(<AuthProvider authClient={{ whoami: vi.fn().mockResolvedValue(null) } as never} getPseudonym={() => 'Lapin 1'}><ToastProvider><RouterProvider router={router} /></ToastProvider></AuthProvider>);
   await waitFor(() => expect(router.state.status).toBe('idle'));
   return { open, router, container, unmount };

@@ -76,7 +76,7 @@ function Face({ hue, icon: ModeIcon, title, titleAtJoin, creating, weight = 'fil
 }
 
 export interface ModeCardsProps {
-  /** Absent when multiplayer is off: its card is not shown. */
+  /** Without it, its card is not shown. */
   readonly onTogether?: () => void;
   /** What the same card does where « Rejoins un ami » stands beside it. */
   readonly onCreate?: () => void;

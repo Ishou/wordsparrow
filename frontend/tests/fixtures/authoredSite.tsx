@@ -30,7 +30,7 @@ export async function open(path: string, api: Partial<AuthoredPuzzles> = {}, who
   const authoredMakings = makingsOf({ puzzles: authoredPuzzles as AuthoredPuzzles, drafts: localStorageAuthored, analytics: NOOP_ANALYTICS });
   const context = { authoredPuzzles, authoredDrafts: localStorageAuthored, authoredMakings, soloEntriesStore: createInMemorySoloEntriesStore() } as unknown as AppRouterContext;
   window.history.replaceState({}, '', path);
-  const router = createAppRouter({ context, multiplayer: false, emailAuth: false });
+  const router = createAppRouter({ context });
   render(<AuthProvider authClient={{ whoami } as never} getPseudonym={() => 'Lapin 1'} signInMemory={{ load: () => lastName, remember: () => {} } as never}><ToastProvider><RouterProvider router={router} /></ToastProvider></AuthProvider>);
   return router;
 }

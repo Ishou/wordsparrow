@@ -29,7 +29,7 @@ describe('the link to a grid made for a friend', () => {
       puzzleSolver: { validate: async () => ({ solved: false }) },
     } as unknown as AppRouterContext;
     window.history.replaceState({}, '', '/pour-toi/a');
-    const router = createAppRouter({ context, multiplayer: false, emailAuth: false });
+    const router = createAppRouter({ context });
     render(<AuthProvider authClient={{ whoami: vi.fn().mockResolvedValue(null) } as never} getPseudonym={() => 'Lapin 1'}><ToastProvider><RouterProvider router={router} /></ToastProvider></AuthProvider>);
     fireEvent.click(await screen.findByRole('button', { name: 'Jouer' }));
     expect(await screen.findByRole('heading', { name: 'Signée Camille' })).toBeInTheDocument();
@@ -49,7 +49,7 @@ describe('the link to a grid made for a friend', () => {
       homeMemory: { load: () => kept as KeptHome, remember: (part: Partial<KeptHome>) => { kept = { ...kept, ...part }; } },
     } as unknown as AppRouterContext;
     window.history.replaceState({}, '', '/pour-toi/a');
-    const router = createAppRouter({ context, multiplayer: false, emailAuth: false });
+    const router = createAppRouter({ context });
     render(<AuthProvider authClient={{ whoami: vi.fn().mockResolvedValue(null) } as never} getPseudonym={() => 'Lapin 1'}><ToastProvider><RouterProvider router={router} /></ToastProvider></AuthProvider>);
     const play = await screen.findByRole('button', { name: 'Jouer' });
     expect(kept.received).toBeUndefined();

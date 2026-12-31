@@ -81,11 +81,10 @@ describe('SignInSheet', () => {
     await waitFor(() => expect(google.getAttribute('aria-disabled')).toBeNull());
   });
 
-  // Email-OTP is dark (VITE_FEATURE_EMAIL_AUTH=false); the link appears with the flag, not before.
-  it('omits the email sign-in link while the flag is off', async () => {
+  it('leads to a code by e-mail, and from there back to the page it was opened from', async () => {
     renderSheetAt('/play?id=abc');
-    await screen.findByRole('dialog');
-    expect(screen.queryByRole('link', { name: /e-mail/i })).toBeNull();
+    const email = await screen.findByRole('link', { name: /e-mail/i });
+    await waitFor(() => expect(decodeURIComponent(email.getAttribute('href') ?? '')).toBe('/connexion?returnTo=/play?id=abc'));
   });
 
   it('is axe-clean when open (ADR-0050)', async () => {

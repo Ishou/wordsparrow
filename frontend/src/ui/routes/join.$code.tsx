@@ -20,7 +20,7 @@ function V2JoinRedirect() {
   const lobby = Route.useLoaderData() as Lobby & { readonly id: LobbyId };
   const { code } = Route.useParams();
   const ctx = Route.useRouteContext();
-  // Registered only under the multiplayer flag, so the stash adapter is present (same posture as the prod join route).
+  // The composition root always wires the stash adapter.
   const lobbyJoinCodeStash = ctx.lobbyJoinCodeStash!;
   const navigate = useNavigate();
 

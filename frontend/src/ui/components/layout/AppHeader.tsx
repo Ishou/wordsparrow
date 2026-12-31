@@ -218,8 +218,8 @@ export function AppHeader({ activeNavId }: AppHeaderProps = {}) {
   const { authClient, lobbyClient, getPseudonym } = useRouteContext({ from: '__root__' });
   // Pre-logout hook calls `unbindLobbySessions` so authed lobby seats revert
   // to the anon pseudonym before the session cookie clears. Only wired when
-  // both adapters are present in context (multiplayer flag on + AuthProvider
-  // mounted by main.tsx).
+  // both adapters are present in context (AuthProvider mounted by
+  // main.tsx).
   const onBeforeLogout =
     lobbyClient && getPseudonym
       ? async () => {
