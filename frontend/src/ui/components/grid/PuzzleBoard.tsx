@@ -7,7 +7,6 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
-  useState,
   type CSSProperties,
   type FocusEvent,
   type FormEvent,
@@ -184,14 +183,13 @@ const LetterSlot = memo(function LetterSlot({
   );
 });
 
-const ClueSlot = memo(function ClueSlot({ row, col, clues, currentArrow, stoppedOn, solved, textHidden, on }: {
+const ClueSlot = memo(function ClueSlot({ row, col, clues, currentArrow, stoppedOn, solved, on }: {
   readonly row: number;
   readonly col: number;
   readonly clues: readonly DefinitionClue[];
   readonly currentArrow: ArrowDirection | null;
   readonly stoppedOn?: boolean;
   readonly solved?: boolean;
-  readonly textHidden: boolean;
   readonly on: CellEvents;
 }) {
   const sorted = stacked(clues);
@@ -203,7 +201,6 @@ const ClueSlot = memo(function ClueSlot({ row, col, clues, currentArrow, stopped
       activeClue={currentArrow === null ? undefined : sorted.findIndex((c) => c.arrow === currentArrow)}
       inHand={stoppedOn}
       validated={solved}
-      textHidden={textHidden}
       onClick={() => on.define({ row, col })}
     />
   );
@@ -368,7 +365,6 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
   const letter = cursor ?? (inHand && (inHand.across ? { row: inHand.line, col: inHand.at } : { row: inHand.at, col: inHand.line })) ?? puzzle.cells.find(({ kind }) => kind === 'letter')?.position;
   const tabStop = letter && posKey(letter.row, letter.col);
 
-  const [far, setFar] = useState(false);
   const wrote = useRef(false);
   // The cell last pressed, until the cursor gets there.
   const pressed = useRef<string | null>(null);
@@ -477,10 +473,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
       padX={padX}
       maxScale={maxScale}
       edgeFade={edgeFade}
-      onViewChange={(view) => {
-        setFar(view.far);
-        onViewChange?.(view);
-      }}
+      onViewChange={onViewChange}
     >
       <div ref={boardRef} className={boardWrap} role="group" aria-label={t('grid.aria.label')} aria-describedby={keysId} onClickCapture={onPress}>
         <span id={keysId} className={srOnly}>{t('grid.aria.keys')}</span>
@@ -499,7 +492,6 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
                   clues={cell.clues}
                   currentArrow={nav.highlightFor({ row, col }).currentArrow}
                   solved={solvedDefCells?.has(posKey(row, col))}
-                  textHidden={far}
                   on={on}
                 />
               );

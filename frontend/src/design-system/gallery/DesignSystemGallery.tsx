@@ -124,7 +124,6 @@ export function DesignSystemGallery() {
             <Var label="Found" w={58}><DefCell clues={['Pays de Casablanca']} validated /></Var>
             <Var label="Author" w={58}><DefCell clues={['Chien de Léa', 'Note']} authorClues={[true, false]} /></Var>
             <Var label="Author, found" w={58}><DefCell clues={['Chien de Léa']} authorClues={[true]} validated /></Var>
-            <Var label="No text" w={58}><DefCell clues={['Note', 'Cours']} textHidden /></Var>
           </div>
         </Card>
 

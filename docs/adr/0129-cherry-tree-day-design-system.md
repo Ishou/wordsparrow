@@ -316,8 +316,10 @@ about 3 px: no drawing makes them readable. So the two views have two jobs.
 - **Close view, to play.** Cells of 56 px. The grid opens on it and follows the
   word being written; a player who moves the grid is not pulled back until they
   write or choose another word. With reduced motion it jumps instead of gliding.
-- **Whole view, a map.** Clue cells carry no text. Pressing a cell goes back to
-  the close view there. On a computer the grid stays whole, with its clues, for as
+- **Whole view, a map.** Pressing a cell goes back to the close view there. Clues are
+  drawn at every size (31 December 2026): hidden under 40 px, they made players look for
+  the smallest size that still showed them. A size chosen between the two views stays,
+  unless its cells are under 24 px, too small for a finger. On a computer the grid stays whole, with its clues, for as
   long as the cells are at least 44 px.
 - **On arrival, ready to write.** The next cell of the clue on show is in hand, along
   its word, on a phone as on a computer, alone or together: a key writes there. It is

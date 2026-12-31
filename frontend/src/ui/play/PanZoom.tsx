@@ -2,15 +2,13 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffec
 import { css, cx } from 'styled-system/css';
 import type { GridView } from '@/application/session/GridPlaceStore';
 import { reducedMotion } from '@/ui/lib/motion';
-import { approach, boardSize, bound, CLOSE_SCALE, crisp, follow, frameOn, isFar, isSingleView, READABLE_CELL_PX, reopen, showsCell, wholeScale, wholeView, type Board, type Camera, type Frame, type Move, type Word } from './camera';
+import { approach, boardSize, bound, CLOSE_SCALE, crisp, follow, frameOn, isSingleView, reopen, showsCell, tooSmallToPress, wholeScale, wholeView, type Board, type Camera, type Frame, type Move, type Word } from './camera';
 
 export interface BoardView {
   /** All the grid is in view. */
   readonly whole: boolean;
   /** The whole grid is readable as it is, so there is no close view to go to. */
   readonly single: boolean;
-  /** The clues are too small to read. */
-  readonly far: boolean;
 }
 
 export interface PanZoomHandle {
@@ -218,9 +216,8 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
       drawFade(now);
       const whole = next.scale <= wholeScale(now, board) * ALMOST_WHOLE;
       const single = isSingleView(now, board);
-      const far = isFar(next.scale, board, view.current?.far ?? false);
-      if (whole === view.current?.whole && single === view.current.single && far === view.current.far) return;
-      view.current = { whole, single, far };
+      if (whole === view.current?.whole && single === view.current.single) return;
+      view.current = { whole, single };
       onViewChangeRef.current?.(view.current);
     },
     [board, drawFade, frame, promote, settle],
@@ -393,7 +390,9 @@ export const PanZoom = forwardRef<PanZoomHandle, PanZoomProps>(function PanZoom(
       scrollPage,
       approach: (clientX, clientY) => {
         const vp = vpRef.current;
-        if (!vp || !view.current || !(view.current.far || (view.current.whole && !view.current.single && board.readable > READABLE_CELL_PX))) return false;
+        if (!vp || !view.current) return false;
+        const { whole, single } = view.current;
+        if (!(whole && !single) && !tooSmallToPress(camera.current.scale, board)) return false;
         const { left, top } = vp.getBoundingClientRect();
         reopening.current = undefined;
         touched.current = true;
