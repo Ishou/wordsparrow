@@ -114,19 +114,19 @@ every day. The next amendment does it.
 
 ## Amendment (2026-12-31): a daily does not repeat a recent shape
 
-A daily draws, in this order, from:
-
-1. the layouts with at most five trapped letters (between two clue cells) whose shape no
-   daily within 20 days before or after shows;
-2. any layout with such an unseen shape;
-3. every layout.
+A daily leaves out every shape that a daily within 20 days before or after shows. Among the others, the layouts with
+at most five trapped letters (between two clue cells) are tried first, and the rest complete the ten attempts,
+so no word rule is lifted before nine unseen shapes were tried. When every shape was seen, it draws from all of them.
 
 The shapes are read from the clue cells of the stored grids already loaded for the clue cooldown, so nothing new
 is stored. On demand still draws from every layout.
 
 The real job on 200 days in a row, stored in memory: all filled, the word rules never lifted, no
 shape back before 21 days, 3.9 trapped letters per grid instead of 6.1. Median fill 0.7 s, p95 3.0 s, slowest
-7.7 s. Remade 40 days in the middle, with neighbors on both sides: no shape back within 20 days either, the rules
-lifted on 2 days, because fewer layouts are left to try.
+7.7 s.
+
+A day remade between two full sides has only three to six layouts of the first kind left. Without the others to complete
+them, the rules were lifted on 5 of 160 such days; with them, on none, and no shape came back within 20 days.
+In another run of 40, one day filled no layout at all and was distilled in 149 s without the clue cooldown.
 
 The library must keep more than 20 layouts with few trapped letters; a test asks for 30.

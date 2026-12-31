@@ -35,6 +35,8 @@ data class GridLayout(
         }
     }
 
+    val hasFewTrappedLetters: Boolean get() = trappedLetters <= MAX_TRAPPED_LETTERS
+
     internal fun toCells(): CellArray =
         CellArray(width, height).also { cells ->
             rows.forEachIndexed { r, row -> row.forEachIndexed { c, char -> if (char == BLACK) cells.set(r, c, CellArray.BLACK) } }
@@ -63,11 +65,8 @@ data class GridLayout(
     }
 }
 
-/** What a daily draws from: shapes not in [recent] with few trapped letters, else any shape not in [recent], else every layout (ADR-0137). */
-fun List<GridLayout>.forDaily(recent: Set<GridLayout>): List<GridLayout> {
-    val unseen = filter { it !in recent }
-    return unseen.filter { it.trappedLetters <= MAX_TRAPPED_LETTERS }.ifEmpty { unseen }.ifEmpty { this }
-}
+/** What a daily draws from: every shape not in [recent], else every layout (ADR-0137). */
+fun List<GridLayout>.forDaily(recent: Set<GridLayout>): List<GridLayout> = filter { it !in recent }.ifEmpty { this }
 
 /** Port: layouts mined offline (ADR-0117), empty when none are stored for that size. */
 fun interface LayoutLibrary {

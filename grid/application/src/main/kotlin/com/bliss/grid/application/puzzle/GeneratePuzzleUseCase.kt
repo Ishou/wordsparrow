@@ -100,16 +100,16 @@ class GeneratePuzzleUseCase(
         return LongWordCoverage.bestByCoverage(grids, defaults.minWordLength)
     }
 
-    // ADR-0117 library path; null sends the request to the dense generator.
+    // ADR-0117 library path; null sends the request to the dense generator. Only a daily has [recentLayouts] to leave out (ADR-0137).
     private fun fromLibrary(
         width: Int,
         height: Int,
         cooldownPolicy: ClueCooldownPolicy,
         random: Random = Random(clock.nanoTime()),
-        layoutAttempts: Int = LIBRARY_LAYOUT_ATTEMPTS,
-        choose: (List<GridLayout>) -> List<GridLayout> = { it },
+        recentLayouts: Set<GridLayout>? = null,
     ): Grid? {
-        val layouts = choose(layoutLibrary.layouts(width, height))
+        val daily = recentLayouts != null
+        val layouts = layoutLibrary.layouts(width, height).forDaily(recentLayouts.orEmpty())
         if (layouts.isEmpty()) return null
         val started = clock.currentTimeMillis()
         val filled =
@@ -118,7 +118,8 @@ class GeneratePuzzleUseCase(
                 defaults.copy(width = width, height = height),
                 random,
                 cooldownPolicy,
-                layoutAttempts,
+                layoutAttempts = if (daily) DAILY_LAYOUT_ATTEMPTS else LIBRARY_LAYOUT_ATTEMPTS,
+                fewTrappedFirst = daily,
             )
         val elapsedMs = clock.currentTimeMillis() - started
         if (filled == null) {
@@ -148,8 +149,7 @@ class GeneratePuzzleUseCase(
                 width = width ?: defaults.width,
                 height = height ?: defaults.height,
             )
-        fromLibrary(constraints.width, constraints.height, cooldownPolicy, random, DAILY_LAYOUT_ATTEMPTS) { it.forDaily(recentLayouts) }
-            ?.let { return it }
+        fromLibrary(constraints.width, constraints.height, cooldownPolicy, random, recentLayouts)?.let { return it }
         val result = generator.generateDistilled(constraints, random, bestOfN = bestOfN.coerceAtLeast(1), cooldownPolicy = cooldownPolicy)
         if (result?.usedCooldownFallback == true) {
             log.warn(

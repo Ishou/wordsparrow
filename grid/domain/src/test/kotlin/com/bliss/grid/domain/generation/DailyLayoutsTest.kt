@@ -37,18 +37,15 @@ class DailyLayoutsTest {
     }
 
     @Test
-    fun `a daily draws from the layouts with at most five trapped letters`() {
-        val few = trapping(clueCells = 6)
-        val many = trapping(clueCells = 7)
-        assertThat(listOf(few.trappedLetters, many.trappedLetters)).isEqualTo(listOf(5, 6))
-        assertThat(listOf(many, few).forDaily(recent = emptySet())).isEqualTo(listOf(few))
+    fun `few trapped letters means five at most`() {
+        assertThat((5..8).map { trapping(it).trappedLetters to trapping(it).hasFewTrappedLetters })
+            .isEqualTo(listOf(4 to true, 5 to true, 6 to false, 7 to false))
     }
 
     @Test
-    fun `a daily leaves recent shapes out, and gives up few trapped letters before it repeats one`() {
+    fun `a daily leaves recent shapes out, and takes every layout when none is left`() {
         val layouts = (2..8).map(::trapping)
-        assertThat(layouts.forDaily(recent = setOf(layouts[0], layouts[2]))).isEqualTo(listOf(layouts[1], layouts[3], layouts[4]))
-        assertThat(layouts.forDaily(recent = layouts.take(5).toSet())).isEqualTo(layouts.drop(5))
+        assertThat(layouts.forDaily(recent = layouts.take(3).toSet())).isEqualTo(layouts.drop(3))
         assertThat(layouts.forDaily(recent = layouts.toSet())).isEqualTo(layouts)
     }
 
