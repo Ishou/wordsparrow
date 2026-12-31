@@ -49,5 +49,32 @@ for (const { night, ...viewport } of [{ width: 390, height: 844, night: true }, 
       await expect(starts).toBeVisible();
       expect(await places(page)).toEqual(before);
     });
+
+    test('the host starts a shared game without who is away, but not a race alone', async ({ page }) => {
+      await waitingWithRobot(page);
+      await page.getByRole('button', { name: 'Course chacun sa grille' }).click();
+      const start = page.getByRole('button', { name: 'Lancer la course' });
+      await expect(start).toBeEnabled();
+      await start.focus();
+      await settled(page);
+      const before = await places(page);
+      await othersAway(page, true);
+      const waits = page.getByRole('button', { name: 'En attente d’un autre joueur' });
+      await expect(waits).toBeDisabled();
+      await expect(waits).toBeFocused();
+      await expect(page.getByRole('status').filter({ hasText: 'En attente d’un autre joueur' })).toHaveCount(1);
+      await page.keyboard.press('Enter');
+      await expect(waits).toBeFocused();
+      await settled(page);
+      expect(await places(page)).toEqual(before);
+      await runAxe(page, 'waiting room, race without the others');
+      await othersAway(page, false);
+      await expect(start).toBeEnabled();
+      await expect(start).toBeFocused();
+      await othersAway(page, true);
+      await page.getByRole('button', { name: 'Ensemble une seule grille' }).click();
+      await page.getByRole('button', { name: 'Lancer la partie' }).click();
+      await expect(page.locator('input[data-cell-kind="letter"]').first()).toBeVisible();
+    });
   });
 }

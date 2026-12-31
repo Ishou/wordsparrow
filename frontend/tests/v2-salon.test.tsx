@@ -109,6 +109,7 @@ function renderSalon(overrides: Partial<SalonScreenProps> = {}) {
     connectionState: 'connected',
     pseudonymError: null,
     isStarting: false,
+    canStart: true,
     isRotating: false,
     onRename: vi.fn(),
     onSetGridConfig: vi.fn(),
@@ -329,7 +330,7 @@ describe('v2 SalonScreen', () => {
   it('disables Jouer and flips the label while starting', async () => {
     await renderSalonReady({ isStarting: true });
     const jouer = screen.getByRole('button', { name: 'Démarrage…' });
-    expect((jouer as HTMLButtonElement).disabled).toBe(true);
+    expect(jouer).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('renders no in-page connection banner — connection status is toast-owned', async () => {
@@ -358,6 +359,18 @@ describe('v2 SalonScreen', () => {
       const { container } = await renderSalonReady({ lobby: race, onSetMode: vi.fn() });
       expect(screen.getByRole('button', { name: /^Course/, pressed: true })).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Lancer la course' })).toBeTruthy();
+      await expectAxeClean(container);
+    });
+
+    it('keeps the start button shut while nobody else is there, and says so on it', async () => {
+      const { props, container } = await renderSalonReady({ lobby: race, canStart: false });
+      const start = screen.getByRole<HTMLButtonElement>('button', { name: 'En attente d’un autre joueur' });
+      expect(start).toHaveAttribute('aria-disabled', 'true');
+      start.focus();
+      expect(start).toHaveFocus();
+      fireEvent.click(start);
+      expect(props.onStart).not.toHaveBeenCalled();
+      expect(screen.getAllByRole('status').map((said) => said.textContent)).toContain('En attente d’un autre joueur');
       await expectAxeClean(container);
     });
 

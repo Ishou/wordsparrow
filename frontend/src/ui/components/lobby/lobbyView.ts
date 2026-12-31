@@ -95,13 +95,12 @@ export function withOwnershipOf(current: LobbyView, { ownerSessionId, ownerless 
   return { ...current, lobby: { ...lobby, ownerless, ownerUserId: undefined } };
 }
 
-/** A race starts with two players there (ADR-0133). The standings tell only the absence of those who still race: a cut connection tells it of the others. */
-export function mayStartRace(players: readonly Player[], race: Race | undefined, peers: ReadonlyMap<SessionId, { readonly connectionLost: boolean }>): boolean {
-  const there = players.filter(({ playerId, sessionId }) => {
-    const mine = standingOf(race, playerId);
-    return !(mine && isAway(mine)) && !peers.get(sessionId)?.connectionLost;
+/** A race starts with this player and another one there (ADR-0133). The waiting room tells who is absent. The standings tell only the absence of those who still race: a cut connection tells it of the others. */
+export function mayStartRace(players: readonly Player[], me: PlayerId, race: Race | undefined, peers: ReadonlyMap<SessionId, { readonly connectionLost: boolean }>): boolean {
+  return race?.nextStartAt != null || players.some(({ playerId, sessionId, absent }) => {
+    const theirs = standingOf(race, playerId);
+    return playerId !== me && !absent && !(theirs && isAway(theirs)) && !peers.get(sessionId)?.connectionLost;
   });
-  return race?.nextStartAt != null || there.length >= 2;
 }
 
 /** In a race, the time is this player's own, found again after a reload; null while they have not finished. */

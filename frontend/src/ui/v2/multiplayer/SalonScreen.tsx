@@ -29,6 +29,8 @@ export interface SalonScreenProps {
   readonly connectionState: ConnectionState;
   readonly pseudonymError: string | null;
   readonly isStarting: boolean;
+  /** Without it, the start button says who is missing. */
+  readonly canStart: boolean;
   readonly isRotating: boolean;
   readonly onRename: (pseudonym: Pseudonym) => void;
   readonly onSetGridConfig: (width: number, height: number) => void;
@@ -65,6 +67,7 @@ const focusTarget = css({ outline: 'none' });
 const leave = css({ alignSelf: 'center', minHeight: '44px', padding: '0 10px', border: 0, borderRadius: '12px', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'black', textDecoration: 'underline', textUnderlineOffset: '4px', cursor: 'pointer' });
 const inTurns = css({ display: 'grid', '& > *': { gridArea: '1 / 1' } });
 const unsaid = css({ visibility: 'hidden' });
+const srOnly = css({ srOnly: true });
 
 const SELF_STATE: Record<ConnectionState, () => string> = {
   connected: () => t('v2.multiplayer.salon.you'),
@@ -81,6 +84,7 @@ export function SalonScreen({
   connectionState,
   pseudonymError,
   isStarting,
+  canStart,
   isRotating,
   onRename,
   onSetGridConfig,
@@ -239,7 +243,9 @@ export function SalonScreen({
               <h2 className={cardTitle}>{t('v2.custom.size')}</h2>
               <div className={card}><GridSizePicker value={lobby.gridConfig} onChange={(size) => onSetGridConfig(size.width, size.height)} /></div>
             </section>
-            <button type="button" className={cx(button, primary)} onClick={onStart} disabled={isStarting} aria-busy={isStarting || undefined}>{isStarting ? t('lobby.waitingRoom.starting') : t(inRace ? 'v2.multiplayer.salon.startRace' : 'v2.multiplayer.salon.start')}</button>
+            {/* Not `disabled`, which would take the focus away when a friend goes. */}
+            <button type="button" className={cx(button, primary)} onClick={canStart && !isStarting ? onStart : undefined} aria-disabled={isStarting || !canStart || undefined} aria-busy={isStarting || undefined}>{isStarting ? t('lobby.waitingRoom.starting') : t(!canStart ? 'v2.multiplayer.race.waitsForOne' : inRace ? 'v2.multiplayer.salon.startRace' : 'v2.multiplayer.salon.start')}</button>
+            <p role="status" className={srOnly}>{canStart ? '' : t('v2.multiplayer.race.waitsForOne')}</p>
           </>
         ) : invitation}
 
