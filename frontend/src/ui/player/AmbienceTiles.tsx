@@ -9,11 +9,12 @@ import { mark, option } from './pictureTiles';
 
 const block = css({ padding: '8px 0 16px' });
 const heading = css({ margin: '0 0 12px', fontSize: '16px', fontWeight: 'black' });
-const tiles = css({ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '12px 10px' });
+// Four in a row, fewer once the text is large: their width follows the size of the names.
+const tiles = css({ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(max(4.3em, 25% - 8px), 1fr))', fontSize: '12.5px', gap: '12px 10px' });
 const hourOption = css({ gridColumn: '1 / -1', fontSize: '15px', '& input:checked ~ [data-frame]': { bg: 'transparent' } });
 const hourFrame = css({ display: 'flex', alignItems: 'center', gap: '12px', padding: '6px', borderRadius: '16px!', bg: 'ws.surfaceSoft' });
 const strip = css({ display: 'flex', flex: 'none', width: '116px', height: '40px', borderRadius: '11px', overflow: 'hidden', '& svg': { flex: 1, minWidth: 0 } });
-const skyOption = css({ fontSize: '12.5px', textAlign: 'center', whiteSpace: 'nowrap' });
+const skyOption = css({ textAlign: 'center', whiteSpace: 'nowrap' });
 const skyFrame = css({ height: '52px', marginBottom: '5px', '& > svg': { display: 'block', width: '100%', height: '100%', borderRadius: '14px' } });
 
 const SKIES: Readonly<Record<DayBucket, ReadonlyArray<readonly [string, string]>>> = {

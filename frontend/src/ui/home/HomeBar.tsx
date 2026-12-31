@@ -9,9 +9,9 @@ import { backdrop, column, focusable, sinks } from './homeStyles';
 const bar = css({ top: '-14px', flex: 'none', paddingTop: 'calc(env(safe-area-inset-top) + 22px)', color: 'ws.skyText' });
 // The same sky once more over the content: words vanish into it instead of passing behind the buttons.
 const sameSky = css({ position: 'absolute', insetInline: 0, top: 0, bottom: '-18px', zIndex: -1, overflow: 'hidden', opacity: 0, transition: 'opacity 160ms', _motionReduce: { transition: 'none' }, maskImage: 'linear-gradient(#000 55%, transparent)', '[data-scrolled=true] > &': { opacity: 1 }, '& > div': { top: '14px', height: '1160px' } });
-const row = css({ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' });
+const row = css({ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' });
 const brand = css({ display: 'inline-flex', alignItems: 'center', minHeight: '44px', marginLeft: '-12px', paddingInline: '10px 14px', textDecoration: 'none', borderRadius: '22px' });
-const account = css({ display: 'inline-flex', alignItems: 'center', gap: '12px', minHeight: '44px', color: 'inherit', textDecoration: 'none', fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'black', borderRadius: '22px' });
+const account = css({ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: '12px', minHeight: '44px', color: 'inherit', textDecoration: 'none', fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'black', borderRadius: '22px' });
 const named = css({ lg: { paddingLeft: '18px' } });
 const accountName = css({ display: 'none', lg: { display: 'inline', maxWidth: '280px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } });
 const avatar = css({ boxShadow: '0 0 0 3px rgba(255,255,255,0.55)' });
