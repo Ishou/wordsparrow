@@ -104,7 +104,7 @@ export const Route = createRoute({
           type: 'application/ld+json',
           children: breadcrumbJsonLd([
             { name: t('seo.breadcrumb.accueil'), item: `${SITE_BASE_URL}/` },
-            { name: r.title, item: `${SITE_BASE_URL}/play` },
+            { name: r.name, item: `${SITE_BASE_URL}/play` },
           ]),
         },
         {

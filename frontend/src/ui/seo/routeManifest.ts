@@ -15,6 +15,8 @@ export const SITE_BASE_URL = 'https://wordsparrow.io';
 export interface IndexableRoute {
   readonly path: string;
   readonly title: string;
+  /** What a breadcrumb calls it. */
+  readonly name: string;
   readonly description: string;
   readonly ogImage: OgImage;
 }
@@ -23,48 +25,56 @@ export const INDEXABLE_ROUTES: ReadonlyArray<IndexableRoute> = [
   {
     path: '/',
     title: fr['seo.route.home.title'],
+    name: fr['seo.breadcrumb.accueil'],
     description: fr['seo.route.home.description'],
     ogImage: OG_IMAGES.home,
   },
   {
     path: '/play',
     title: fr['seo.route.play.title'],
+    name: fr['seo.breadcrumb.play'],
     description: fr['seo.route.play.description'],
     ogImage: OG_IMAGES.grille,
   },
   {
     path: '/grilles',
     title: fr['seo.route.grilles.title'],
+    name: fr['seo.breadcrumb.grilles'],
     description: fr['seo.route.grilles.description'],
     ogImage: OG_IMAGES.home,
   },
   {
     path: '/aide',
     title: fr['seo.route.aide.title'],
+    name: fr['v2.aide.title'],
     description: fr['seo.route.aide.description'],
     ogImage: OG_IMAGES.aide,
   },
   {
     path: '/mentions-legales',
     title: fr['seo.route.mentionsLegales.title'],
+    name: fr['v2.mentions.title'],
     description: fr['seo.route.mentionsLegales.description'],
     ogImage: OG_IMAGES.mentionsLegales,
   },
   {
     path: '/confidentialite',
     title: fr['seo.route.confidentialite.title'],
+    name: fr['v2.confidentialite.title'],
     description: fr['seo.route.confidentialite.description'],
     ogImage: OG_IMAGES.confidentialite,
   },
   {
     path: '/conditions-abonnement',
     title: fr['seo.route.conditionsAbonnement.title'],
+    name: fr['seo.breadcrumb.conditionsAbonnement'],
     description: fr['seo.route.conditionsAbonnement.description'],
     ogImage: OG_IMAGES.conditionsAbonnement,
   },
   {
     path: '/a-propos',
     title: fr['seo.route.aPropos.title'],
+    name: fr['v2.apropos.title'],
     description: fr['seo.route.aPropos.description'],
     ogImage: OG_IMAGES.aPropos,
   },

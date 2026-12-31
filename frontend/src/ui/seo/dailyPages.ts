@@ -57,8 +57,8 @@ export function dailyPageHead(
         type: 'application/ld+json',
         children: breadcrumbJsonLd([
           { name: fr['seo.breadcrumb.accueil'], item: `${SITE_BASE_URL}/` },
-          { name: fr['seo.route.grilles.title'], item: `${SITE_BASE_URL}/grilles` },
-          { name: title, item: url },
+          { name: fr['seo.breadcrumb.grilles'], item: `${SITE_BASE_URL}/grilles` },
+          { name: fill(fr['v2.dailyGrid.title'], date), item: url },
         ]),
       },
       { type: 'application/ld+json', children: gameJsonLd({ name: title, description, url }) },

@@ -126,7 +126,8 @@ places in this repository.**
 Tracked automatically by the frontend tracker via TanStack Router on
 every route change. The URL sent is the route template (`/join/$code`,
 `/lobby/$lobbyId`, `/mots-fleches/$date`), without query parameters. A
-path that matches no route is sent as `/404`.
+path that matches no route is sent as `/404`. The title of the tab goes with it:
+the reports by title split when a title changes, those by URL do not.
 
 ## Versioning workflow
 
