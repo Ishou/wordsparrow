@@ -156,7 +156,7 @@ describe.skipIf(!existsSync(resolve(DIST, 'index.html')))(
       const html = readFileSync(resolve(DIST, 'index.html'), 'utf8');
       expect(html).toContain('"@type":"Organization"');
       expect(html).toContain('"name":"WordSparrow"');
-      expect(html).toContain('"logo":"https://wordsparrow.io/icon-512.png"');
+      expect(html).toContain('"logo":"https://wordsparrow.io/icon-512-v2.png"');
     });
 
     it('does NOT embed Organization JSON-LD on non-homepage routes', () => {

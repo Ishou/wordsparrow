@@ -92,14 +92,14 @@ describe('organizationJsonLd', () => {
     const json = organizationJsonLd({
       name: 'WordSparrow',
       url: 'https://wordsparrow.io/',
-      logo: 'https://wordsparrow.io/icon-512.png',
+      logo: 'https://wordsparrow.io/icon-512-v2.png',
     });
     const parsed = JSON.parse(json);
     expect(parsed['@context']).toBe('https://schema.org');
     expect(parsed['@type']).toBe('Organization');
     expect(parsed.name).toBe('WordSparrow');
     expect(parsed.url).toBe('https://wordsparrow.io/');
-    expect(parsed.logo).toBe('https://wordsparrow.io/icon-512.png');
+    expect(parsed.logo).toBe('https://wordsparrow.io/icon-512-v2.png');
   });
 
   it('reflects the input fields verbatim', () => {
@@ -118,7 +118,7 @@ describe('organizationJsonLd', () => {
     const json = organizationJsonLd({
       name: 'WordSparrow',
       url: 'https://wordsparrow.io/',
-      logo: 'https://wordsparrow.io/icon-512.png',
+      logo: 'https://wordsparrow.io/icon-512-v2.png',
     });
     const reparsed = JSON.stringify(JSON.parse(json));
     expect(reparsed).toBe(json);

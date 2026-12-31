@@ -121,10 +121,8 @@ export default defineConfig({
       injectRegister: false,
       manifest: false,
       includeAssets: [
-        'favicon.svg',
-        'icon-180.png',
-        'icon-192.png',
-        'icon-512.png',
+        'favicon-v2.svg',
+        'icon-*.png',
         'manifest.webmanifest',
       ],
       injectManifest: {
