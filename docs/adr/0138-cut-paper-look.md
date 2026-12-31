@@ -100,6 +100,14 @@ Each state has a shape as well as a colour:
 | Wrong | pale vermilion | a line inside the cell, a folded corner with a cross |
 | Clue in hand | pale rose | rose line, dark words |
 
+### 9 bis. The picture of a finished grid
+
+The picture is a part of the grid played, never the whole in small: at most six columns by five rows, with
+the cells, clues and arrows of the board. The part is always the same for a grid, around two whole words
+that cross. A word cut by its edge stays empty. After a group game each letter has the colour of its
+finder, and the part shows as many finders as it can. A race not finished shows an empty board, for a
+picture tells no word of a grid still to play. « Revoir la grille » opens the whole grid.
+
 ### 10. Contrast floors
 
 | What | Usual | « Contraste renforcé » |

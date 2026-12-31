@@ -1,9 +1,9 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import type { Puzzle } from '@/domain';
+import type { Cell, Puzzle } from '@/domain';
 import { PopUpGrid } from '@/ui/page/PopUpGrid';
 import { placeOfPart } from '@/ui/play/useFinale';
-import { CELL, cellCentre, partOf, popUpLayout } from '@/ui/page/popUp';
+import { CELL, cellCentre, partOf, popUpLayout, startOf } from '@/ui/page/popUp';
 import { FRENCH, LETTERS } from './frenchGrid';
 
 describe('the card a finished grid opens into', () => {
@@ -49,7 +49,6 @@ describe('the card a finished grid opens into', () => {
     expect(container.querySelectorAll('[data-floor] [data-arrow]')).toHaveLength(container.querySelectorAll('[data-defcell] > div').length);
   });
 
-  const [first] = [...partOf(FRENCH).chosen];
   it('writes whole words alone, the two that cross apart from the others, and each clue as on the board', () => {
     const { container } = render(<PopUpGrid puzzle={FRENCH} letters={LETTERS} />);
     const { chosen, written } = partOf(FRENCH);
@@ -59,10 +58,43 @@ describe('the card a finished grid opens into', () => {
     expect(container.querySelectorAll('[data-defcell]')).toHaveLength(30 - container.querySelectorAll('[data-cell]').length);
   });
 
-  it('gives the two words the colours of their finders', () => {
-    const { container } = render(<PopUpGrid puzzle={FRENCH} letters={LETTERS} seatAt={new Map([[first!, 2]])} />);
-    expect(container.querySelectorAll('[data-seat="2"]')).toHaveLength(1);
+  it('gives each letter of a group the colour of its finder, and shows as many finders as it can', () => {
+    const seatAt = new Map(LETTERS.map(({ row, column }) => [`${row},${column}`, Math.floor(row / 2) + (column > 4 ? 4 : 0)]));
+    const { written } = partOf(FRENCH, seatAt);
+    const { container } = render(<PopUpGrid puzzle={FRENCH} letters={LETTERS} seatAt={seatAt} />);
+    expect([...container.querySelectorAll('[data-seat]')].map((cell) => Number(cell.getAttribute('data-seat'))).sort()).toEqual([...written].map((key) => seatAt.get(key)).sort());
+    const finders = (part: ReadonlySet<string>) => new Set([...part].map((key) => seatAt.get(key))).size;
+    expect(finders(written)).toBeGreaterThanOrEqual(finders(partOf(FRENCH).written));
     expect(container.querySelectorAll('[data-cell-state="activeWord"]')).toHaveLength(0);
+  });
+
+  it.each([
+    ['right', { row: 2, col: 4 }],
+    ['down', { row: 3, col: 3 }],
+    ['right-down', { row: 2, col: 4 }],
+    ['down-right', { row: 3, col: 3 }],
+  ] as const)('finds the first cell of a word from its arrow: %s', (arrow, start) => {
+    expect(startOf({ row: 2, col: 3 }, arrow)).toEqual(start);
+  });
+
+  it('leaves the room of a clue that points out of view to the other one, in the colour of its author', () => {
+    // Two words cross in the first five rows, so the sixth, where the first clue goes down, is out of view.
+    const puzzle: Puzzle = {
+      ...FRENCH, width: 6, height: 6,
+      cells: Array.from({ length: 36 }, (_, i): Cell => {
+        const position = { row: Math.floor(i / 6), col: i % 6 };
+        if (position.row === 4 && position.col === 3) return { kind: 'definition', position, clues: [{ text: 'Vers le bas', arrow: 'down' }, { text: 'Vers la droite', arrow: 'right', byAuthor: true }] };
+        if (position.row === 0 && position.col === 0) return { kind: 'definition', position, clues: [{ text: 'Mot', arrow: 'right' }, { text: 'Autre', arrow: 'right-down' }] };
+        if (position.row === 5 && position.col === 1) return { kind: 'block', position };
+        return { kind: 'letter', position, entry: '' };
+      }),
+    };
+    expect(partOf(puzzle)).toMatchObject({ row: 0, rows: 5 });
+    const { container } = render(<PopUpGrid puzzle={puzzle} letters={[]} />);
+    const parts = [...container.querySelectorAll('[data-defcell]')[1]!.children];
+    expect(parts).toHaveLength(1);
+    expect(parts[0]).toHaveTextContent('Vers la droite');
+    expect(parts[0]).toHaveClass('bg-c_ws.authorClue');
   });
 
   it('is in bud everywhere when the grid was finished with help', () => {

@@ -44,7 +44,7 @@ function CardBird({ glad }: { readonly glad: boolean }) {
 export interface PopUpGridProps {
   readonly puzzle: Puzzle;
   readonly letters: ReadonlyArray<{ readonly row: number; readonly column: number; readonly letter: string }>;
-  /** Seat of the player who found each letter, keyed as on the board: the two words that stand out take their colours. */
+  /** Seat of the player who found each letter, keyed as on the board: every letter takes the colour of its finder. */
   readonly seatAt?: ReadonlyMap<string, number>;
   /** Just finished: its cells start in the green they were played in (see useFinale). */
   readonly fresh?: boolean;
@@ -57,7 +57,7 @@ export interface PopUpGridProps {
 /** A finished grid, opened like a card: a part of its board lies on the floor, the garden stands behind. Decoration: the words around it carry the facts. */
 export function PopUpGrid({ puzzle, letters, seatAt, fresh = false, unfinished = false, inBud = false }: PopUpGridProps) {
   const id = useDrawingId();
-  const part = useMemo(() => partOf(puzzle), [puzzle]);
+  const part = useMemo(() => partOf(puzzle, seatAt), [puzzle, seatAt]);
   const { board, eye, width, fold, height, seen } = popUpLayout(part.columns, part.rows);
   const cellAt = new Map(puzzle.cells.map((cell) => [posKey(cell.position.row, cell.position.col), cell]));
   const letterAt = new Map(letters.map((l) => [posKey(l.row, l.column), l.letter]));
@@ -114,12 +114,12 @@ export function PopUpGrid({ puzzle, letters, seatAt, fresh = false, unfinished =
             return <DefCell key={key} inPicture clues={clues.map(({ text }) => text)} authorClues={clues.map(({ byAuthor }) => byAuthor ?? false)} />;
           }
           if (cell?.kind !== 'letter') return <span key={key} />;
-          const chosen = !unfinished && part.chosen.has(key);
-          const seat = chosen ? seatAt?.get(key) : undefined;
-          const letter = !unfinished && part.written.has(key) ? letterAt.get(key) : undefined;
+          const written = !unfinished && part.written.has(key);
+          const seat = written ? seatAt?.get(key) : undefined;
+          const letter = written ? letterAt.get(key) : undefined;
           return (
             <div key={key} data-cell="" data-seat={seat} className={place} style={seat === undefined ? undefined : seatColorVars(seat)}>
-              <Cell state={seat !== undefined ? 'solved' : letter === undefined ? 'empty' : chosen && !seatAt ? 'activeWord' : 'filled'} tinted letter={letter} arrows={arrowsAt.get(key)} />
+              <Cell state={seat !== undefined ? 'solved' : letter === undefined ? 'empty' : !seatAt && part.chosen.has(key) ? 'activeWord' : 'filled'} tinted letter={letter} arrows={arrowsAt.get(key)} />
               {fresh ? <div data-green="" data-row={row} data-col={col} className={green}><Cell state="solved" letter={letterAt.get(key)} arrows={arrowsAt.get(key)} /></div> : null}
             </div>
           );

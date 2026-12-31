@@ -54,8 +54,8 @@ export interface GridPart {
 
 const apart = (a: Position, b: Position) => Math.hypot(a.row - b.row, a.col - b.col);
 
-/** Always the same one for a grid: two whole words that cross, clues whose words are in view, then as many letters as can be. */
-export function partOf(puzzle: Puzzle): GridPart {
+/** Always the same one for a grid: two whole words that cross, clues whose words are in view, then as many letters as can be; after a group game, by as many players as can be. */
+export function partOf(puzzle: Puzzle, seatAt?: ReadonlyMap<string, number>): GridPart {
   const [columns, rows] = [Math.min(COLUMNS, puzzle.width), Math.min(ROWS, puzzle.height)];
   const words = orderClues(puzzle).filter(({ cells }) => cells.length > 1);
   let best: { readonly part: Omit<GridPart, 'flowers'>; readonly score: number } | undefined;
@@ -74,7 +74,8 @@ export function partOf(puzzle: Puzzle): GridPart {
       const written = new Set(whole.flatMap(({ cells }) => cells.map((c) => posKey(c.row, c.col))));
       const arrows = puzzle.cells.flatMap((cell) => (cell.kind === 'definition' && sees(cell.position) ? [cell.clues.map(({ arrow }) => sees(startOf(cell.position, arrow)))] : []));
       const astray = arrows.flat().filter((seen) => !seen).length + 10 * arrows.filter((some) => !some.includes(true)).length;
-      const score = (pair.length > 0 ? 100 : 0) + 2 * length(pair) + written.size - 4 * astray;
+      const finders = new Set([...written].flatMap((key) => seatAt?.get(key) ?? []));
+      const score = (pair.length > 0 ? 100 : 0) + 2 * length(pair) + written.size + (seatAt ? 2 * written.size + 6 * finders.size : 0) - 4 * astray;
       if (best && score <= best.score) continue;
       const alone = pair.length > 0 ? pair : clued.slice(0, 1);
       best = { score, part: { col, row, columns, rows, written, chosen: new Set(alone.flatMap(({ cells }) => cells.map((c) => posKey(c.row, c.col)))) } };
