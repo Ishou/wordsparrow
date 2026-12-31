@@ -63,6 +63,8 @@ const waitingTitle = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '21px',
 const freeSeat = css({ width: '40px', height: '40px', flex: 'none', borderRadius: '50%', border: '2px dashed token(colors.ws.textMuted)' });
 const focusTarget = css({ outline: 'none' });
 const leave = css({ alignSelf: 'center', minHeight: '44px', padding: '0 10px', border: 0, borderRadius: '12px', bg: 'transparent', color: 'ws.text', fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'black', textDecoration: 'underline', textUnderlineOffset: '4px', cursor: 'pointer' });
+const inTurns = css({ display: 'grid', '& > *': { gridArea: '1 / 1' } });
+const unsaid = css({ visibility: 'hidden' });
 
 const SELF_STATE: Record<ConnectionState, () => string> = {
   connected: () => t('v2.multiplayer.salon.you'),
@@ -94,6 +96,7 @@ export function SalonScreen({
   const title = useTitleAfterClaim(onClaim !== undefined);
   const inRace = lobby.mode === 'RACE';
   const host = hostOf(lobby);
+  const hostAway = host?.absent === true;
   const free = MAX_PLAYERS - lobby.players.length;
   const me = lobby.players.find((p) => p.playerId === currentPlayerId);
   // The icon and the label always say what the click does.
@@ -187,8 +190,18 @@ export function SalonScreen({
           <section className={cx(card, waiting)}>
             <PlayerFace pseudonym={host?.pseudonym ?? ''} seat={host ? seatOf(lobby.players, host) : 0} size={56} />
             <div className={lobby.mode ? grow : undefined}>
-              <h2 className={waitingTitle}>{hostStarts(host, inRace)}</h2>
-              <p className={playerDetail}>{inRace ? t('v2.multiplayer.mode.race.rule') : t('v2.multiplayer.salon.size', { width: lobby.gridConfig.width, height: lobby.gridConfig.height })}</p>
+              {/* Both keep their place, so that the page stays still when the host goes and comes back. */}
+              <div className={inTurns} role="status">
+                {[
+                  { now: !hostAway, title: hostStarts(host, inRace), text: inRace ? t('v2.multiplayer.mode.race.rule') : t('v2.multiplayer.salon.size', { width: lobby.gridConfig.width, height: lobby.gridConfig.height }) },
+                  { now: hostAway, title: t('v2.multiplayer.salon.hostAway'), text: t(inRace ? 'v2.multiplayer.salon.hostAwayRace' : 'v2.multiplayer.salon.hostAwayGame') },
+                ].map(({ now, title, text }, i) => (
+                  <div key={i} className={now ? undefined : unsaid} aria-hidden={!now || undefined}>
+                    <h2 className={waitingTitle}>{title}</h2>
+                    <p className={playerDetail}>{text}</p>
+                  </div>
+                ))}
+              </div>
               {lobby.mode ? <div className={waitingDrawing}><ModeDrawing mode={lobby.mode} onCard /></div> : null}
             </div>
           </section>
@@ -204,7 +217,7 @@ export function SalonScreen({
                   <>
                     {isSelf && editing ? rename : <span className={playerName}>{p.pseudonym}</span>}
                     {isSelf && pseudonymError != null ? <span className={errorText} role="alert">{pseudonymError}</span> : null}
-                    {isSelf && editing ? null : <span className={playerDetail}>{isSelf ? SELF_STATE[connectionState]() : t('v2.multiplayer.salon.online')}</span>}
+                    {isSelf && editing ? null : <span className={playerDetail}>{isSelf ? SELF_STATE[connectionState]() : t(p.absent ? 'v2.multiplayer.salon.away' : 'v2.multiplayer.salon.online')}</span>}
                   </>
                 }>
                   {isSelf && !editing ? (

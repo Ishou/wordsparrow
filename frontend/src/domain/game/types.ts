@@ -64,6 +64,8 @@ export interface Player {
   readonly joinedAt: Instant;
   // Place in the lobby, hence the colour; absent from an older server.
   readonly seat?: number;
+  // Without a connection for a while in the waiting room, where the seat stays theirs (ADR-0055).
+  readonly absent?: boolean;
 }
 
 /** A player's seat, or their position in the list when the server does not say. */
