@@ -66,7 +66,7 @@ export interface LobbyConnection {
   readonly joinConfirmed: boolean;
   // True once the server said the lobby no longer exists (404 protocol frame on rejoin) — the route renders the introuvable screen.
   readonly lobbyGone: boolean;
-  // Rejoin denied after we HAD a seat (ADR-0018 §5 grace elapsed) — routes to the honest evicted screen.
+  // Rejoin denied after we HAD a seat (an account signed out, or the host removed the player) — routes to the page that says so.
   /** Every seat is taken: this player never got in. */
   readonly full: boolean;
   readonly evicted: boolean;
@@ -121,7 +121,7 @@ const isLobbyGoneFrame = (event: GameEvent): boolean =>
   event.errorType === 'https://bliss.example/errors/protocol' &&
   event.status === 404;
 
-// Post-join, these denials mean the ADR-0018 §5 grace elapsed and the freed seat is no longer re-enterable.
+// Post-join, these denials mean that the seat is gone.
 const isRejoinDenialFrame = (event: GameEvent): boolean =>
   event.type === 'error' &&
   (event.errorType === 'https://bliss.example/errors/wrong-code' ||
@@ -347,7 +347,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
         terminalRef.current = true;
         setRemoved(true);
       }
-      // Post-join denial = evicted while offline (ADR-0018 §5) — honest screen, not a misleading wrong-code bounce.
+      // Refused after having had a seat: a page that says so, not a request for the code.
       if (refused && returnRef.current === 'unneeded') {
         terminalRef.current = true;
         setEvicted(true);

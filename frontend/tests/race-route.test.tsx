@@ -604,8 +604,8 @@ describe('a seat the server refuses', () => {
 
   it.each([
     ['lobby-full', 'to a newcomer', { ...waiting, players: [waiting.players[1]!], ownerSessionId: 'lea' }, 'La partie est complète'],
-    ['lobby-full', 'to who had one', waiting, 'La partie a continué sans toi'],
-    ['wrong-code', 'to who had one', waiting, 'La partie a continué sans toi'],
+    ['lobby-full', 'to who had one', waiting, 'Tu n’es plus dans cette partie'],
+    ['wrong-code', 'to who had one', waiting, 'Tu n’es plus dans cette partie'],
   ])('%s, %s: the page that says so takes the focus', async (type, _whom, lobby, title) => {
     const { send } = await openLobby(lobby);
     send(error(type));
