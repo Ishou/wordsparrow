@@ -29,6 +29,9 @@ import {
 export type { LobbyView } from './lobbyView';
 
 // Seams injected so the hook is testable without infrastructure imports.
+/** `other-browser`: the seat asks for a proof that another browser holds (ADR-0133 §7). */
+export type JoinDenial = 'needs-code' | 'other-browser' | 'failed';
+
 export interface LobbyConnectionArgs {
   readonly lobbyId: LobbyId;
   readonly initialLobby: Lobby;
@@ -45,7 +48,7 @@ export interface LobbyConnectionArgs {
   readonly showToast: (toast: ToastOptions) => void;
   readonly dismissToast: () => void;
   readonly announce: (text: string) => void;
-  readonly onJoinDenied: (message: string, needsCode: boolean) => void;
+  readonly onJoinDenied: (why: JoinDenial) => void;
   /** Asks again who is playing, as a reload does. */
   readonly refreshIdentity?: () => void;
   /** Start of the race whose result this player went to see, away from a grid they may still finish. */
@@ -59,9 +62,7 @@ export interface LobbyConnection {
   /** In a grid, what the screen says of the connection itself: a toast would lie over the keys. */
   readonly connectionNotice: 'lost' | 'restored' | null;
   readonly pseudonymError: string | null;
-  readonly joinDenied: string | null;
-  /** Set with `joinDenied` when a race asked this browser to prove who is playing (ADR-0133 §7). */
-  readonly joinDeniedCase: 'race-identity' | 'needs-code' | null;
+  readonly joinDenied: JoinDenial | null;
   readonly joinConfirmed: boolean;
   // True once the server said the lobby no longer exists (404 protocol frame on rejoin) — the route renders the introuvable screen.
   readonly lobbyGone: boolean;
@@ -182,8 +183,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
   // mount the WaitingRoom — the un-authorised user lands on a
   // read-only-snapshot view with this banner asking the organiser
   // for the code. Already-joined sessions never raise this.
-  const [joinDenied, setJoinDenied] = useState<string | null>(null);
-  const [joinDeniedCase, setJoinDeniedCase] = useState<LobbyConnection['joinDeniedCase']>(null);
+  const [joinDenied, setJoinDenied] = useState<JoinDenial | null>(null);
   const inRace = view.lobby.mode === 'RACE';
   const inRaceRef = useRef(inRace);
   inRaceRef.current = inRace;
@@ -323,10 +323,8 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
         (event.errorType === 'https://bliss.example/errors/wrong-code' ||
           event.errorType === 'https://bliss.example/errors/session-secret-mismatch') &&
         !joinConfirmedRef.current) {
-        // Pre-join denial: bounce home via the joinDenied effect so the lobby never reaches a non-member's DOM.
-        const needsCode = event.errorType.endsWith('/wrong-code');
-        if (needsCode) setJoinDeniedCase('needs-code');
-        setJoinDenied(t(needsCode ? 'lobby.error.joinDenied' : 'lobby.error.otherBrowser'));
+        // Pre-join denial: leave via the joinDenied effect so the lobby never reaches a non-member's DOM.
+        setJoinDenied(event.errorType.endsWith('/wrong-code') ? 'needs-code' : 'other-browser');
         lobbyJoinCodeStash.clear(lobbyId);
       }
       // Every seat of a race asks for proof, one already held included; trying again would get the same answer.
@@ -334,8 +332,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
         event.errorType === 'https://bliss.example/errors/session-secret-mismatch';
       if (raceIdentityRefused) {
         terminalRef.current = true;
-        setJoinDeniedCase('race-identity');
-        setJoinDenied(t('lobby.error.otherBrowser'));
+        setJoinDenied('other-browser');
       }
       const noSeat = event.type === 'error' && event.errorType === 'https://bliss.example/errors/lobby-full' && !joinConfirmedRef.current;
       if (noSeat) {
@@ -373,7 +370,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
         event.errorType === 'https://bliss.example/errors/protocol' &&
         !isLobbyGoneFrame(event) &&
         !joinConfirmedRef.current) {
-        setJoinDenied(t('lobby.error.cannotJoin'));
+        setJoinDenied('failed');
         lobbyJoinCodeStash.clear(lobbyId);
       }
       // First `playerJoined` for our own sessionId confirms the WS join
@@ -489,9 +486,8 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
   // redirect plus the gated render ensures the lobby content never
   // reaches a non-member's DOM.
   useEffect(() => {
-    if (joinDenied == null) return;
-    onJoinDenied(joinDenied, joinDeniedCase === 'needs-code');
-  }, [joinDenied, joinDeniedCase, onJoinDenied]);
+    if (joinDenied != null) onJoinDenied(joinDenied);
+  }, [joinDenied, onJoinDenied]);
 
   const { sessionId } = getSession();
   const lobby = view.lobby;
@@ -717,7 +713,6 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
     connectionNotice,
     pseudonymError,
     joinDenied,
-    joinDeniedCase,
     joinConfirmed,
     lobbyGone,
     evicted,

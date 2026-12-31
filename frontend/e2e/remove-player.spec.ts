@@ -130,7 +130,10 @@ for (const { night, ...viewport } of [{ width: 390, height: 844, night: true }, 
         window.dispatchEvent(new PopStateEvent('popstate'));
       });
       await page.waitForURL('**/join');
-      await expect(page.getByText('Code invalide ou partie privée', { exact: false })).toBeVisible();
+      const words = page.getByRole('alert').filter({ hasText: 'Il faut le code de cette partie pour y entrer.' });
+      await expect(words).toBeVisible();
+      await page.reload();
+      await expect(words).toBeVisible();
     });
 
     test('a seat that has only changed hands is found again without a word', async ({ page }) => {

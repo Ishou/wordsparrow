@@ -11,7 +11,7 @@ import { createLoaderRetryPolicy } from '@/ui/lib/loaderRetryPolicy';
 import { NoticePage } from '@/ui/page/NoticePage';
 import { LoaderRetry } from '@/ui/v2/LoaderRetry';
 import { useOptionalAuth } from '@/ui/components/auth';
-import { useLobbyConnection, type LobbyConnection } from '@/ui/components/lobby/useLobbyConnection';
+import { useLobbyConnection, type JoinDenial, type LobbyConnection } from '@/ui/components/lobby/useLobbyConnection';
 import { hostOf, isHostOf, mayStartRace, ownState, standingOf, withLocalPlayer } from '@/ui/components/lobby/lobbyView';
 import { useCountdownTicker } from '@/ui/components/grid';
 import { usePresenceState } from '@/ui/components/grid/usePresenceState';
@@ -130,10 +130,14 @@ function V2LobbyPage() {
   const forget = useForgottenGame();
   const readLobby = useCallback(() => lobbyClient.getLobby(lobbyId as LobbyId), [lobbyClient, lobbyId]);
   const onJoinDenied = useCallback(
-    (message: string, needsCode: boolean) => {
-      showToast({ text: message, tone: 'error' });
+    (why: JoinDenial) => {
       forget();
-      void navigate({ to: needsCode ? '/join' : '/', replace: true });
+      if (why === 'needs-code') {
+        void navigate({ to: '/join', replace: true, state: { needsCode: true } });
+        return;
+      }
+      showToast({ text: t(why === 'failed' ? 'lobby.error.cannotJoin' : 'lobby.error.otherBrowser'), tone: 'error' });
+      void navigate({ to: '/', replace: true });
     },
     [showToast, forget, navigate],
   );

@@ -455,9 +455,10 @@ describe('useLobbyConnection error + connection seams', () => {
   });
 
   it.each([
-    ['wrong-code', 'Code invalide ou partie privée. Demande le code à l’organisateur.', true],
-    ['session-secret-mismatch', 'Ta place dans cette partie est dans un autre navigateur. Reviens avec celui-là.', false],
-  ])('routes a pre-join %s error to onJoinDenied', (error, words, needsCode) => {
+    ['wrong-code', 'needs-code'],
+    ['session-secret-mismatch', 'other-browser'],
+    ['protocol', 'failed'],
+  ])('routes a pre-join %s error to onJoinDenied', (error, why) => {
     const gameClient = makeFakeGameClient();
     const onJoinDenied = vi.fn();
     const lobbyWithoutSelf: Lobby = {
@@ -469,7 +470,7 @@ describe('useLobbyConnection error + connection seams', () => {
     act(() => {
       gameClient.dispatch({ type: 'error', errorType: `https://bliss.example/errors/${error}`, title: 'Refusé', detail: 'Code invalide' });
     });
-    expect(onJoinDenied).toHaveBeenCalledWith(words, needsCode);
+    expect(onJoinDenied).toHaveBeenCalledWith(why);
   });
 
   it('flags evicted (not joinDenied) on a post-join wrong-code rejoin denial', () => {
@@ -781,7 +782,7 @@ describe('useLobbyConnection error + connection seams', () => {
     const args = makeArgs(gameClient, { initialLobby: { ...baseLobby, mode } });
     const { result } = renderHook(() => useLobbyConnection(args));
     act(() => gameClient.dispatch({ type: 'error', errorType: 'https://bliss.example/errors/session-secret-mismatch', title: 'Refus', status: 403 }));
-    expect(result.current.joinDeniedCase).toBe(mode === 'RACE' ? 'race-identity' : null);
+    expect(result.current.joinDenied).toBe(mode === 'RACE' ? 'other-browser' : null);
     expect(args.onJoinDenied).toHaveBeenCalledTimes(mode === 'RACE' ? 1 : 0);
     expect(args.showToast).toHaveBeenCalledTimes(mode === 'RACE' ? 0 : 1);
   });
