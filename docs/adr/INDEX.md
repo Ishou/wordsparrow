@@ -469,6 +469,7 @@ ADR-0129  frontend/src/ui/play/PlayLayout.tsx               On a phone on its si
 ADR-0129  frontend/src/ui/play/PanZoom.tsx                  On a computer the grid keeps three cells of height and the page scrolls to the cell in hand (§10); never under a finger
 ADR-0129  frontend/src/ui/play/camera.ts                    A hand slides any cell to the middle (§10): `reach` for a hand, `bound` for every move of the site, which never adds empty space
 ADR-0129  frontend/src/ui/play/clueOnShow.ts                A grid opens with the next cell of the clue on show in hand (§10), alone or together: taken once, never on a finished grid
+ADR-0129  frontend/src/ui/play/clueOnShow.ts                « Suivante » in the action colour (§13): only while the player's own word is full and another has an empty cell; Tab and « Précédente » keep their order
 ADR-0129  frontend/src/design-system/components/Lockup/**   One bird for the logo and the mascot (§14); one bird per view: the name alone where the bird is in the scenery
 ADR-0129  frontend/public/favicon.svg                       Same drawing as `SparrowShapes` (§14); then run `pnpm og:images` for the app icons
 ADR-0130  game/application/src/main/kotlin/com/bliss/game/application/usecases/SessionSecrets.kt   First secret of a guest session is remembered as SHA-256, then required (amends ADR-0018 §6, §7)

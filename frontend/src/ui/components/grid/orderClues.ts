@@ -59,6 +59,11 @@ export function orderClues(puzzle: Puzzle): OrderedClue[] {
   return list;
 }
 
+/** Index of the first clue after `from` with a letter to write, back to the start after the last one; none on a full grid. */
+export function nextClueToFill(clues: ReadonlyArray<OrderedClue>, from: number, isFilled: (cell: Position) => boolean): number | undefined {
+  return clues.map((_, i) => (from + 1 + i) % clues.length).find((i) => !clues[i]!.cells.every(isFilled));
+}
+
 /** Index of the clue a grid opens on: the word last written in, or the next one with a letter to find; on a full grid, the first one not confirmed. */
 export function openingClue(clues: ReadonlyArray<OrderedClue>, isFilled: (cell: Position) => boolean, lastWritten?: Position, isLocked = isFilled): number {
   const written = (i: number) => clues[i]!.cells.filter(isFilled).length;

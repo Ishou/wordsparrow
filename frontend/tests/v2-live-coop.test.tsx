@@ -399,6 +399,25 @@ describe('v2 LiveCoopScreen', () => {
       expect(letterInput(1, 1)).toHaveFocus();
     });
 
+    it('« Suivante » lights for the word this player completed, found or not, never for one another player completed', () => {
+      const { cellStream, rerenderScreen } = start();
+      const lit = () => screen.queryByRole('button', { name: 'Définition suivante à remplir' });
+      const theirs = (row: number, column: number) => cellStream.dispatch({ type: 'cellUpdated', sessionId: peerId, row, column, letter: 'L' } as GameEvent);
+      press('A');
+      theirs(0, 2);
+      expect(lit()).toBeNull();
+      act(() => rerenderScreen(lock(cellsOf(0), peerPlayerId)));
+      expect(lit()).toBeNull();
+      act(() => rerenderScreen({ puzzle: twoWords }));
+      press('B');
+      expect(lit()).not.toBeNull();
+      act(() => rerenderScreen(lock(cellsOf(0))));
+      expect(lit()).not.toBeNull();
+      theirs(1, 1);
+      theirs(1, 2);
+      expect(lit()).toBeNull();
+    });
+
     it('shows the letter the server kept when another one was typed as it locked', () => {
       const { cellStream, rerenderScreen } = start();
       press('AB');

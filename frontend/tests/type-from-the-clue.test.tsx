@@ -58,6 +58,8 @@ const press = (...names: string[]) => names.forEach((name) => {
   fireEvent.click(button, { detail: 1 });
 });
 
+const type = (letters: string) => [...letters].forEach((key) => fireEvent.keyDown(document.activeElement!, { key }));
+
 async function open(screenOf: ReactNode) {
   const root = createRootRoute();
   const route = createRoute({ getParentRoute: () => root, path: '/', component: () => <AnnouncerProvider>{screenOf}</AnnouncerProvider> });
@@ -182,7 +184,7 @@ describe.each(SCREENS)('On a phone, right after arriving — %s', (_, screenOf) 
     await act(async () => confirmFirstWord());
     press('B', 'Effacer');
     expect([column(0), column(1)]).toEqual(['XXA', '']);
-    press('Définition suivante', 'B');
+    press('Définition suivante à remplir', 'B');
     expect([column(0), column(1)]).toEqual(['XXA', 'B']);
   });
 
@@ -201,5 +203,56 @@ describe.each(SCREENS)('On a phone, right after arriving — %s', (_, screenOf) 
     press('Effacer');
     expect(column(0)).toBe('');
     expect(inHand().cell).toBe('1,0');
+  });
+});
+
+describe.each([['a phone', true], ['a computer', false]] as const)('« Suivante » from a full word, on %s', (_, touch) => {
+  device(touch);
+  const word = (col: number) => [1, 2, 3].map((row) => ({ row, column: col, letter: 'X' }));
+  const lit = () => screen.queryByRole('button', { name: 'Définition suivante à remplir' });
+
+  describe.each(SCREENS)('%s', (__, screenOf) => {
+    it('leads to the next word with an empty cell, over a full one', async () => {
+      await open(screenOf([...word(1), { row: 1, column: 2, letter: 'X' }, { row: 1, column: 0, letter: 'X' }, { row: 2, column: 0, letter: 'X' }]));
+      expect(inHand().cell).toBe('3,0');
+      expect(lit()).toBeNull();
+      type('Y');
+      expect(lit()).not.toBeNull();
+      press('Définition suivante à remplir');
+      expect(inHand().cell).toBe('2,2');
+      expect(lit()).toBeNull();
+    });
+
+    it('is back to its order as soon as a letter is erased', async () => {
+      await open(screenOf([]));
+      type('XXX');
+      expect(lit()).not.toBeNull();
+      fireEvent.keyDown(document.activeElement!, { key: 'Backspace' });
+      expect(lit()).toBeNull();
+    });
+
+    it('keeps the order of the keyboard and of « Précédente »', async () => {
+      await open(screenOf([...word(1), { row: 1, column: 0, letter: 'X' }, { row: 2, column: 0, letter: 'X' }]));
+      type('X');
+      expect(lit()).not.toBeNull();
+      fireEvent.keyDown(document.activeElement!, { key: 'Tab' });
+      expect(inHand().cell).toBe('1,1');
+      press('Définition précédente', 'Définition précédente');
+      expect(inHand().cell).toBe('1,2');
+    });
+
+    it('is as usual on a full grid', async () => {
+      await open(screenOf(full));
+      expect(lit()).toBeNull();
+      press('Définition suivante');
+      expect(inHand().cell).toBe('1,1');
+    });
+  });
+
+  it.each(SCREENS)('stays lit once the word is found, %s', async (__, screenOf) => {
+    await open(screenOf([]));
+    type('XXX');
+    await act(async () => confirmFirstWord());
+    expect(lit()).not.toBeNull();
   });
 });

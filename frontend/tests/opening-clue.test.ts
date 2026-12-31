@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Puzzle } from '@/domain';
-import { openingClue, orderClues } from '@/ui/components/grid/orderClues';
+import { nextClueToFill, openingClue, orderClues } from '@/ui/components/grid/orderClues';
 
 // Three words of three letters, one under the other: rows 0 to 2, columns 1 to 3.
 const puzzle = {
@@ -40,5 +40,26 @@ describe('the clue a grid opens on', () => {
 
   it('is the first one not confirmed on a full grid', () => {
     expect(openingClue(clues, () => true, undefined, filled('0,1', '0,2', '0,3', '1,1'))).toBe(1);
+  });
+});
+
+describe('the next clue to fill', () => {
+  const first = ['0,1', '0,2', '0,3'];
+  const second = ['1,1', '1,2', '1,3'];
+  const third = ['2,1', '2,2', '2,3'];
+
+  it('passes over the full words, not over one with a single letter left', () => {
+    expect(nextClueToFill(clues, 0, filled(...first))).toBe(1);
+    expect(nextClueToFill(clues, 0, filled(...first, ...second))).toBe(2);
+    expect(nextClueToFill(clues, 0, filled(...first, '1,1', '1,2'))).toBe(1);
+  });
+
+  it('goes back to the start after the last clue', () => {
+    expect(nextClueToFill(clues, 2, filled(...third))).toBe(0);
+    expect(nextClueToFill(clues, 1, filled(...second, ...third))).toBe(0);
+  });
+
+  it('is none on a full grid', () => {
+    expect(nextClueToFill(clues, 1, () => true)).toBeUndefined();
   });
 });

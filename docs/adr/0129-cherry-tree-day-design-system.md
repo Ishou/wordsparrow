@@ -501,6 +501,27 @@ colour, the view does not move, and the player chooses what comes next.
 Rejected: holding the letters typed during the check to write them in the next word,
 which only made sense with the jump, and a setting to jump or not.
 
+**« Suivante » shows the way on (31 December 2026).** Since nothing else happens after a full
+word, a newcomer waits. While the word in hand is full, « Suivante » in the clue panel takes
+`ws.action`, and leads to the next word with an empty cell, from the last clue back to the first.
+
+- *Colour only*: no motion, no fade, nothing said aloud, and it goes with the first letter erased.
+  The name of the button becomes « Définition suivante à remplir », so that a screen reader hears
+  where it leads.
+- *It tells nothing about the word*: a right, a wrong and an unchecked one light it alike. It stays lit
+  once the word is confirmed, since the next step is the same and a colour that left with the green
+  would look like a verdict.
+- *With no empty cell left* in another word, « Suivante » has its usual colour, name and order, which
+  serves to read the grid again. So it does while a solution is read.
+- *In a shared game*, only for the word whose last letter this player wrote: a word completed by
+  another player, or whose author is no longer known after a reload, lights nothing (§12). In a race every
+  letter is the player's own.
+- « Précédente », Tab, Shift+Tab and Enter keep the order above, full words included: that is how a player
+  comes back to a word to correct it.
+
+Rejected: a line of words in the panel, which moves the grid or takes room for good, and going on
+by itself, which is the jump this section removed.
+
 ### 14. The bird is a grid cell (29 December 2026)
 
 The logo was a square bird and the mascot a round one: two characters. They are

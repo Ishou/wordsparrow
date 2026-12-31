@@ -95,7 +95,7 @@ describe('PlayScreen — a word just completed', () => {
 
   it.each(['Tab', 'Définition suivante'])('leaves the player to go on by « %s », over the words already found', async (way) => {
     const { answer } = await openWaiting();
-    const go = () => (way === 'Tab' ? press(['Tab']) : fireEvent.click(screen.getByRole('button', { name: way })));
+    const go = () => (way === 'Tab' ? press(['Tab']) : fireEvent.click(screen.getByRole('button', { name: /^Définition suivante/ })));
     press([...'ABC']);
     await answer(true);
     go();

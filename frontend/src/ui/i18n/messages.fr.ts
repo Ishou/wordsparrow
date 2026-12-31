@@ -107,6 +107,7 @@ export const fr = {
   'play.clue': 'Définition',
   'play.clue.previous': 'Définition précédente',
   'play.clue.next': 'Définition suivante',
+  'play.clue.next.toFill': 'Définition suivante à remplir',
   'play.clue.previous.short': 'Précédente',
   'play.clue.next.short': 'Suivante',
   'play.clue.across_one': 'horizontal, {{count}} lettre',

@@ -347,7 +347,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, gridP
 
   // The store keeps the letters in the order they were written.
   const lastEntry = initialEntries[initialEntries.length - 1];
-  const { clue: displayClue, stepClue } = useClueOnShow(nav, orderedClues, { entryAt, validatedPositions, lastWritten: lastEntry && { row: lastEntry.row, col: lastEntry.column }, resumeAt });
+  const { clue: displayClue, stepClue, goesOn } = useClueOnShow(nav, orderedClues, { entryAt, validatedPositions, lastWritten: lastEntry && { row: lastEntry.row, col: lastEntry.column }, resumeAt });
 
   const reading = useSolutionReading({ puzzle, shown, own: nav, revealed, clues: orderedClues, clueOfOwn: displayClue });
   const [solutionView, setSolutionView] = useState<BoardView>(view);
@@ -497,7 +497,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, gridP
       clue={shown ? reading.clue && {
         ...clueCard(reading.clue, { ...reading.nav, isCellValidated: nav.isCellValidated }, () => reading.nav.cycleClue(-1), () => reading.nav.cycleClue(1)),
         given: reading.clue.cells.map(({ row, col }) => reading.given.has(posKey(row, col))),
-      } : displayClue && { ...clueCard(displayClue, nav, () => stepClue(-1), () => stepClue(1)), given: displayClue.cells.map(({ row, col }) => revealed.has(posKey(row, col))), author: displayClue.byAuthor ? puzzle.authored?.authorName : undefined }}
+      } : displayClue && { ...clueCard(displayClue, nav, () => stepClue(-1), () => stepClue(1)), goesOn, given: displayClue.cells.map(({ row, col }) => revealed.has(posKey(row, col))), author: displayClue.byAuthor ? puzzle.authored?.authorName : undefined }}
       assist={assist}
       zoom={boardView.single ? undefined : { whole: boardView.whole, onToggle: () => (shown ? solutionBoardRef : boardRef).current?.toggleZoom() }}
       messages={
