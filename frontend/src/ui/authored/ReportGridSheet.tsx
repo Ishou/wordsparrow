@@ -16,7 +16,7 @@ const choice = cx(veil, css({
   '&:has(input:checked)': { bg: 'ws.surfaceSoft', fontWeight: 'bold' },
 }));
 const radio = css({ flex: 'none', width: '20px', height: '20px', margin: 0, accentColor: 'token(colors.ws.action)', outline: 'none' });
-const actions = cx(rowPastWords, css({ display: 'flex', gap: '10px' }));
+const actions = cx(rowPastWords, css({ display: 'flex', flexWrap: 'wrap', gap: '10px', '& > button': { flex: '1 1 7em', width: 'auto' } }));
 
 /** Tells the site about a grid another player made; no account and nothing to write. */
 export function ReportGridSheet({ puzzleId, authoredPuzzles, open, onClose }: { readonly puzzleId: string; readonly authoredPuzzles?: AuthoredPuzzles; readonly open: boolean; readonly onClose: () => void }) {

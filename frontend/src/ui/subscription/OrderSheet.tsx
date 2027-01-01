@@ -11,7 +11,8 @@ const RECAP: Readonly<Record<Cadence, { readonly price: string; readonly periodK
   annuel: { price: '20 € TTC', periodKey: 'v2.abonnement.recap.annuel.period', everyKey: 'v2.abonnement.recap.annuel.every', renewalKey: 'v2.abonnement.recap.annuel.renewal' },
 };
 
-const lines = css({ display: 'grid', gridTemplateColumns: 'auto 1fr', margin: 0, borderTop: '1px solid token(colors.ws.line)', fontSize: '15px', lineHeight: '20px', '& > *': { paddingBlock: '8px', borderBottom: '1px solid token(colors.ws.line)' }, '& dt': { paddingRight: '16px', fontWeight: 'bold', color: 'ws.textMuted' }, '& dd': { margin: 0, fontWeight: 'black', textAlign: 'right' } });
+// In very large text the value goes under its name, rather than out of the sheet.
+const lines = css({ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(max(9em, 40%), 1fr))', margin: 0, borderTop: '1px solid token(colors.ws.line)', fontSize: '15px', lineHeight: '20px', '& > *': { paddingBlock: '8px', borderBottom: '1px solid token(colors.ws.line)' }, '& dt': { paddingRight: '16px', fontWeight: 'bold', color: 'ws.textMuted' }, '& dd': { margin: 0, fontWeight: 'black', textAlign: 'right' } });
 const consent = css({ display: 'flex', alignItems: 'flex-start', gap: '12px', padding: '6px 0', fontSize: '15px', lineHeight: '21px', cursor: 'pointer', textWrap: 'pretty', '& a': { color: 'inherit', fontWeight: 'black', textDecoration: 'underline', textUnderlineOffset: '3px' } });
 // Drawn here, for the browser's own box stays white at night.
 const box = css({
