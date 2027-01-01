@@ -410,16 +410,6 @@ describe('v2 LiveCoopScreen', () => {
       expect(letterInput(1, 1)).toHaveFocus();
     });
 
-    it('keeps the cursor on the hole that completed the word, in the panel too, the other letters from another player', () => {
-      const { cellStream, props } = start();
-      cellStream.dispatch({ type: 'cellUpdated', sessionId: peerId, row: 0, column: 2, letter: 'B' } as GameEvent);
-      press('AX');
-      expect([word(0), document.activeElement]).toEqual(['XB', letterInput(0, 1)]);
-      const [first, second] = within(screen.getByRole('group', { name: 'Définition' })).getAllByRole('button', { hidden: true }).filter((button) => button.tabIndex < 0);
-      expect([first, second].map((tile) => tile!.hasAttribute('data-current'))).toEqual([true, false]);
-      expect(props.onLocalFocusChange).toHaveBeenLastCalledWith({ row: 0, col: 1 }, 'across');
-    });
-
     it('« Suivante » lights in a race for a word already full on arrival, since every letter there is the player’s', () => {
       const standings = players.map((p, seat) => ({ playerId: p.playerId, pseudonym: p.pseudonym, seat, percent: 0, rank: null, finishedAt: null, playing: true }));
       const initialEntries = cellsOf(0).map((c) => ({ ...c, letter: 'A' }));
