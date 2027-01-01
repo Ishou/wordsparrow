@@ -76,6 +76,13 @@ export function AProposScreen() {
           </a>
           {t('v2.apropos.letters.p3.post')}
         </p>
+        <p>
+          {t('v2.apropos.letters.p4.pre')}
+          <a href="https://fonts.google.com/specimen/Rubik" target="_blank" rel="noopener noreferrer">
+            Rubik
+          </a>
+          {t('v2.apropos.letters.p4.post')}
+        </p>
       </TextSection>
 
       <TextSection heading={t('v2.apropos.langue.heading')}>

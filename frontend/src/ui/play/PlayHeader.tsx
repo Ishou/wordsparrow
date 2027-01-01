@@ -56,7 +56,7 @@ export function PlayBar({ onBack, children }: { readonly onBack: () => void; rea
         <ArrowLeft size={21} weight="bold" aria-hidden="true" />
       </button>
       {isDesktop ? <SkyBody className={wideSky} /> : null}
-      {isDesktop ? <Link to="/" className={cx(brand, focusable)} aria-label={t('home.sky.brandAria')}><Lockup tone="sky" iconSize={33} textSize={20} gap={7} /></Link> : null}
+      {isDesktop ? <Link to="/" className={cx(brand, focusable)} aria-label={t('home.sky.brandAria')}><Lockup /></Link> : null}
       {children}
     </header>
   );

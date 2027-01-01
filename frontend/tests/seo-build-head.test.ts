@@ -44,7 +44,7 @@ describe('buildHead', () => {
     const head = buildHead(baseInput);
     expect(head.meta).toContainEqual({
       property: 'og:image',
-      content: 'https://wordsparrow.io/og-home-v4.png',
+      content: 'https://wordsparrow.io/og-home-v5.png',
     });
   });
 
@@ -64,7 +64,7 @@ describe('buildHead', () => {
     expect(head.meta).toContainEqual({ name: 'twitter:description', content: baseInput.description });
     expect(head.meta).toContainEqual({
       name: 'twitter:image',
-      content: 'https://wordsparrow.io/og-home-v4.png',
+      content: 'https://wordsparrow.io/og-home-v5.png',
     });
   });
 
@@ -86,20 +86,20 @@ describe('buildHead', () => {
     });
     expect(head.meta).toContainEqual({
       property: 'og:image',
-      content: 'https://wordsparrow.io/og-aide-v4.png',
+      content: 'https://wordsparrow.io/og-aide-v5.png',
     });
     expect(head.meta).toContainEqual({
       name: 'twitter:image',
-      content: 'https://wordsparrow.io/og-aide-v4.png',
+      content: 'https://wordsparrow.io/og-aide-v5.png',
     });
     // The default must NOT leak in when a per-route image is supplied.
     expect(head.meta).not.toContainEqual({
       property: 'og:image',
-      content: 'https://wordsparrow.io/og-home-v4.png',
+      content: 'https://wordsparrow.io/og-home-v5.png',
     });
     expect(head.meta).not.toContainEqual({
       name: 'twitter:image',
-      content: 'https://wordsparrow.io/og-home-v4.png',
+      content: 'https://wordsparrow.io/og-home-v5.png',
     });
   });
 });

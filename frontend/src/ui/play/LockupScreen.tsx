@@ -1,5 +1,7 @@
+import type { CSSProperties } from 'react';
 import { css } from 'styled-system/css';
-import { Lockup, SparrowMark, Wordmark } from '@/design-system';
+import { Lockup, NAME_LARGE, SparrowMark, Wordmark } from '@/design-system';
+import { colourOf, ROLES, type Ambience } from '@/design-system/look/paperRoles';
 import { t } from '@/ui/i18n';
 
 // App Lockup design screen: bird mark + bichrome wordmark, horizontal / vertical.
@@ -26,6 +28,10 @@ const darkPanel = css({ borderRadius: '14px', bgImage: 'linear-gradient(160deg,#
 const contextCard = css({ bg: 'white', borderRadius: '18px', padding: '24px', boxShadow: '0 1px 2px rgba(33,75,64,0.04), 0 8px 22px rgba(33,75,64,0.07)' });
 const contextLabel = css({ fontFamily: 'wsMono', fontSize: '10px', letterSpacing: '0.18em', textTransform: 'uppercase', color: 'ws.khaki', opacity: 0.55, marginBottom: '16px' });
 
+// The panels keep their colour whatever the hour of the page, and so does the name on them.
+const nameAt = (hour: Ambience) => Object.fromEntries((['skyText', 'skyAccent', 'skyTextFeather', 'skyAccentFeather'] as const).map((role) => [`--colors-ws-${role.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`, colourOf(ROLES[role], hour)])) as CSSProperties;
+const [DAY, NIGHT] = [nameAt('apresMidi'), nameAt('nuit')];
+
 function Stars() {
   const star = (filled: boolean) => (
     <div style={{ width: 11, height: 11, background: filled ? '#D45D83' : '#E8E2C6', clipPath: 'polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)' }} />
@@ -40,7 +46,7 @@ function Stars() {
 
 export function LockupScreen() {
   return (
-    <div className={page} lang="fr">
+    <div className={page} style={DAY} lang="fr">
       <div className={inner}>
         {/* MASTHEAD */}
         <div style={{ marginBottom: 36 }}>
@@ -50,7 +56,7 @@ export function LockupScreen() {
           </div>
           <h1 className={h1}>{t('play.lockup.title')}</h1>
           <p className={lede}>
-            {t('play.lockup.lede.pre')}<Wordmark size={16} tone="jade" />{t('play.lockup.lede.post')}
+            {t('play.lockup.lede.pre')}<span lang="en">WordSparrow</span>{t('play.lockup.lede.post')}
           </p>
         </div>
 
@@ -62,14 +68,14 @@ export function LockupScreen() {
         <div className={card}>
           <div className={two} style={{ marginBottom: 22 }}>
             <div className={jadePanel} style={{ padding: '44px 32px' }}>
-              <Lockup orientation="horizontal" tone="jade" iconSize={64} textSize={46} />
+              <Lockup iconSize={64} nameSize={34} drawing={NAME_LARGE} gap={18} />
             </div>
-            <div className={darkPanel} style={{ padding: '44px 32px' }}>
-              <Lockup orientation="horizontal" tone="dark" iconSize={64} textSize={46} />
+            <div className={darkPanel} style={{ ...NIGHT, padding: '44px 32px' }}>
+              <Lockup iconSize={64} nameSize={34} drawing={NAME_LARGE} gap={18} />
             </div>
           </div>
           <div className={jadePanel} style={{ borderRadius: 12, padding: '14px 20px', justifyContent: 'space-between' }}>
-            <Lockup orientation="horizontal" tone="jade" iconSize={34} textSize={22} gap={10} />
+            <Lockup iconSize={34} nameSize={16} gap={10} />
             <span className={mono} style={{ fontSize: 10, color: '#214B40', opacity: 0.5 }}>{t('play.lockup.appHeaderHint')}</span>
           </div>
           <div className={mono} style={{ fontSize: 10, letterSpacing: '0.16em', textTransform: 'uppercase', color: '#4C4824', opacity: 0.55, marginTop: 16 }}>
@@ -85,10 +91,10 @@ export function LockupScreen() {
         <div className={card}>
           <div className={two}>
             <div className={jadePanel} style={{ padding: '52px 24px' }}>
-              <Lockup orientation="vertical" tone="jade" iconSize={82} textSize={40} />
+              <Lockup orientation="vertical" iconSize={82} nameSize={29} drawing={NAME_LARGE} gap={18} />
             </div>
-            <div className={darkPanel} style={{ padding: '52px 24px' }}>
-              <Lockup orientation="vertical" tone="dark" iconSize={82} textSize={40} />
+            <div className={darkPanel} style={{ ...NIGHT, padding: '52px 24px' }}>
+              <Lockup orientation="vertical" iconSize={82} nameSize={29} drawing={NAME_LARGE} gap={18} />
             </div>
           </div>
         </div>
@@ -116,8 +122,8 @@ export function LockupScreen() {
                   </div>
                 </div>
               </div>
-              <div style={{ background: 'linear-gradient(160deg,#2A5A4C,#1C4338)', padding: '12px 18px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Lockup orientation="horizontal" tone="dark" iconSize={34} textSize={21} gap={10} />
+              <div style={{ ...NIGHT, background: 'linear-gradient(160deg,#2A5A4C,#1C4338)', padding: '12px 18px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Lockup iconSize={34} nameSize={15} gap={10} />
                 <div style={{ width: 20, height: 2, background: 'rgba(205,233,218,0.55)', borderRadius: 2, boxShadow: '0 4px 0 rgba(205,233,218,0.55),0 8px 0 rgba(205,233,218,0.55)' }} />
               </div>
               <div style={{ background: 'linear-gradient(180deg,#C4E5D3 0%,#BBE0CD 100%)', padding: '20px 18px', display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -132,10 +138,10 @@ export function LockupScreen() {
           {/* Splash */}
           <div className={contextCard}>
             <div className={contextLabel}>{t('play.lockup.splash.label')}</div>
-            <div style={{ borderRadius: 20, background: 'linear-gradient(165deg,#2A5A4C,#1C4338)', padding: '48px 20px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 20, boxShadow: '0 4px 18px rgba(33,75,64,0.22)' }}>
-              <SparrowMark size={110} tone="dark" />
+            <div style={{ ...NIGHT, borderRadius: 20, background: 'linear-gradient(165deg,#2A5A4C,#1C4338)', padding: '48px 20px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 20, boxShadow: '0 4px 18px rgba(33,75,64,0.22)' }}>
+              <SparrowMark size={110} />
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-                <Wordmark size={36} tone="dark" />
+                <Wordmark size={26} drawing={NAME_LARGE} />
                 <span style={{ fontFamily: "'Nunito Variable', system-ui, sans-serif", fontSize: 13, color: '#CDE9DA', opacity: 0.75, letterSpacing: '0.04em' }}>{t('play.lockup.splash.tagline')}</span>
               </div>
             </div>
@@ -147,7 +153,7 @@ export function LockupScreen() {
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16, paddingBottom: 18, borderBottom: '1px solid rgba(33,75,64,0.10)' }}>
               <img src="/icon-192-v2.png" width={54} height={54} alt="" style={{ borderRadius: 13 }} />
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4, paddingTop: 2 }}>
-                <Wordmark size={20} tone="jade" />
+                <Wordmark size={14} />
                 <span style={{ fontFamily: "'Nunito Variable', system-ui, sans-serif", fontSize: 12, color: '#4C4824', opacity: 0.7 }}>{t('play.lockup.appStore.tagline')}</span>
                 <Stars />
               </div>

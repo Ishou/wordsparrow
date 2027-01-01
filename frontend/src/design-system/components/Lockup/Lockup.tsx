@@ -1,55 +1,60 @@
-import type { CSSProperties } from 'react';
+import { useId, type CSSProperties } from 'react';
 import { css } from 'styled-system/css';
+import { NAME_SMALL, type NameDrawing } from './nameSmall';
 import { SparrowShapes } from './SparrowShapes';
-
-// WordSparrow brand lockup: the sparrow and the bichrome wordmark.
 
 export interface SparrowMarkProps {
   readonly size?: number;
-  readonly tone?: WordmarkTone;
 }
 
-export function SparrowMark({ size = 64, tone = 'jade' }: SparrowMarkProps) {
+export function SparrowMark({ size = 64 }: SparrowMarkProps) {
   return (
     <svg width={size} height={size} viewBox="-27.5 -28 52 52" style={{ flex: 'none' }} aria-hidden="true">
-      <SparrowShapes tail={TONE[tone].word} />
+      <SparrowShapes tail="var(--colors-ws-sky-text)" />
     </svg>
   );
 }
 
-export type WordmarkTone = 'jade' | 'dark' | 'sky';
-const TONE: Record<WordmarkTone, { word: string; sparrow: string; weight: number }> = {
-  jade: { word: 'var(--colors-ws-jade-ink)', sparrow: 'var(--colors-ws-nav-accent)', weight: 500 },
-  dark: { word: '#FBF6E9', sparrow: '#F3A9C2', weight: 500 },
-  sky: { word: 'var(--colors-ws-sky-text)', sparrow: 'var(--colors-ws-sky-accent)', weight: 600 },
-};
-// With the text twice as large on a narrow phone, « Sparrow » goes under « Word ».
-const wordmark = css({ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'baseline', fontFamily: 'wsDisplay', lineHeight: '1', letterSpacing: '-0.015em', whiteSpace: 'nowrap' });
+// The box stops at the baseline, so that the capitals are what gets centred: the « p » hangs out of it.
+const name = css({ flex: 'none', display: 'block', overflow: 'visible' });
+const FORCED = '@media (forced-colors: active)';
+const word = css({ fill: 'ws.skyText', [FORCED]: { fill: 'currentColor' } });
+const sparrow = css({ fill: 'ws.skyAccent', [FORCED]: { fill: 'currentColor' } });
+const plainWhenAsked = { _strongContrast: { display: 'none' }, [FORCED]: { display: 'none' } } as const;
+const wordFeathers = css({ fill: 'ws.skyTextFeather', ...plainWhenAsked });
+const sparrowFeathers = css({ fill: 'ws.skyAccentFeather', ...plainWhenAsked });
 
 export interface WordmarkProps {
+  /** Height of the capitals, in px: the name is 9.6 times as wide. */
   readonly size?: number;
-  readonly tone?: WordmarkTone;
+  readonly drawing?: NameDrawing;
 }
 
-export function Wordmark({ size = 46, tone = 'jade' }: WordmarkProps) {
-  const t = TONE[tone];
+/** The name as a drawing, for the sky and the page; whoever shows it says it. */
+export function Wordmark({ size = 15, drawing = NAME_SMALL }: WordmarkProps) {
+  const id = useId();
   return (
-    <span className={wordmark} style={{ fontSize: size }}>
-      <span style={{ color: t.word, fontWeight: t.weight }}>Word</span>
-      <span style={{ color: t.sparrow, fontWeight: 600 }}>Sparrow</span>
-    </span>
+    <svg className={name} width={Math.round((drawing.width * size) / 70) / 10} height={size} viewBox={`0 -700 ${drawing.width} 700`} aria-hidden="true" data-name="">
+      <path id={`${id}w`} className={word} d={drawing.word} />
+      <path id={`${id}s`} className={sparrow} d={drawing.sparrow} />
+      <path className={sparrow} d={drawing.arrow} />
+      <clipPath id={`${id}W`}><use href={`#${id}w`} /></clipPath>
+      <clipPath id={`${id}S`}><use href={`#${id}s`} /></clipPath>
+      <path className={wordFeathers} clipPath={`url(#${id}W)`} d={drawing.wordFeathers} />
+      <path className={sparrowFeathers} clipPath={`url(#${id}S)`} d={drawing.sparrowFeathers} />
+    </svg>
   );
 }
 
 export interface LockupProps {
   readonly orientation?: 'horizontal' | 'vertical';
-  readonly tone?: WordmarkTone;
   readonly iconSize?: number;
-  readonly textSize?: number;
+  readonly nameSize?: number;
+  readonly drawing?: NameDrawing;
   readonly gap?: number;
 }
 
-export function Lockup({ orientation = 'horizontal', tone = 'jade', iconSize = 64, textSize = 46, gap = 18 }: LockupProps) {
+export function Lockup({ orientation = 'horizontal', iconSize = 33, nameSize, drawing, gap = 7 }: LockupProps) {
   const wrap: CSSProperties = {
     display: 'inline-flex',
     flexDirection: orientation === 'vertical' ? 'column' : 'row',
@@ -57,9 +62,9 @@ export function Lockup({ orientation = 'horizontal', tone = 'jade', iconSize = 6
     gap,
   };
   return (
-    <span style={wrap} role="img" aria-label="WordSparrow">
-      <SparrowMark size={iconSize} tone={tone} />
-      <Wordmark size={textSize} tone={tone} />
+    <span style={wrap} role="img" aria-label="WordSparrow" lang="en">
+      <SparrowMark size={iconSize} />
+      <Wordmark size={nameSize} drawing={drawing} />
     </span>
   );
 }

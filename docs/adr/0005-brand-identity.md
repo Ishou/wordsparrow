@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted. Superseded in part by ADR-0043 (§4 palette and §5 typography; §3a definition-cell rules and §6–7 remain active).
+Accepted. Superseded in part by ADR-0043 (§4 palette and §5 typography) and by ADR-0138 (§6 type-only
+wordmark, as of its 2027-01-01 amendment); §3a definition-cell rules and §7 remain active.
 
 ## Context
 

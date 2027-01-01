@@ -46,7 +46,7 @@ export function DesktopAppBar({ active, trailing, streak }: DesktopAppBarProps) 
     <header className={bar}>
       <div className={barInner}>
       <Link to="/" className={brand} aria-label={t('v2.nav.brandAria')}>
-        <Lockup orientation="horizontal" tone="jade" iconSize={28} textSize={20} gap={9} />
+        <Lockup iconSize={28} gap={9} />
       </Link>
       <nav className={nav} aria-label={t('v2.nav.aria')}>
         <Link

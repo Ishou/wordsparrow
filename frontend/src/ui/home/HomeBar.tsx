@@ -24,7 +24,7 @@ export function HomeBar({ playerName, scrolled = false }: { readonly playerName?
       <SkySheet />
       <div className={cx(column, row)}>
         <Link to="/" className={cx(brand, floatingItem, focusable)} aria-label={t('home.sky.brandAria')}>
-          <Wordmark tone="sky" size={20} />
+          <Wordmark />
         </Link>
         <Link to="/reglages" className={cx(account, playerName !== undefined && named, floatingItem, focusable, sinks)} aria-label={playerName ? t('home.sky.accountNamed', { name: playerName }) : t('home.sky.account')}>
           {playerName ? (

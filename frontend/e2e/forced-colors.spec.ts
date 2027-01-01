@@ -43,3 +43,12 @@ test('a clue found and the progress still show on a phone', async ({ browser }) 
   await expect(page.getByRole('progressbar')).toHaveCSS('outline-style', 'solid');
   await page.context().close();
 });
+
+for (const asked of [{ forcedColors: 'active' }, { contrast: 'more' }] as const) test(`the name is of plain paper, ${Object.keys(asked)[0]}`, async ({ page }) => {
+  await page.emulateMedia(asked);
+  await page.goto('/');
+  const name = page.getByRole('link', { name: 'WordSparrow, accueil' }).locator('[data-name]');
+  await expect(name.locator('> path').first()).toBeVisible();
+  for (const feathers of await name.locator('[clip-path]').all()) await expect(feathers).toBeHidden();
+  if ('forcedColors' in asked) expect(await name.locator('> path').first().evaluate((letters) => getComputedStyle(letters).fill === getComputedStyle(letters.closest('a')!).color)).toBe(true);
+});

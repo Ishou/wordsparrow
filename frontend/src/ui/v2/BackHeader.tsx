@@ -37,7 +37,7 @@ export function BackHeader({ to = '/' }: BackHeaderProps = {}) {
         Retour
       </BackLink>
       <span className={spacer} />
-      <Lockup orientation="horizontal" tone="jade" iconSize={24} textSize={17} gap={7} />
+      <Lockup iconSize={24} nameSize={13} />
     </div>
   );
 }

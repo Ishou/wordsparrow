@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouterState, useRouteContext } from '@tanstack/react-router';
 import { css, cx } from 'styled-system/css';
-import { Lockup } from '@/ui/components/brand';
+import { Lockup } from '@/design-system';
 import { HeaderAuthSlot } from '@/ui/components/auth';
 import { OverflowMenu } from '@/ui/components/primitives';
 import { HamburgerIcon } from '@/ui/components/icons';
@@ -246,13 +246,7 @@ export function AppHeader({ activeNavId }: AppHeaderProps = {}) {
             },
           })}
         >
-          {/* Mobile uses the smaller wordmark per the brief. */}
-          <span className={css({ display: { base: 'inline-flex', md: 'none' } })}>
-            <Lockup size="mobile" />
-          </span>
-          <span className={css({ display: { base: 'none', md: 'inline-flex' } })}>
-            <Lockup size="desktop" />
-          </span>
+          <Lockup iconSize={24} nameSize={13} />
         </Link>
         <span className={alphaBadgeStyles} role="img" aria-label={t('appHeader.aria.versionAlpha')}>
           Alpha

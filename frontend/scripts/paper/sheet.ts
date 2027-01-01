@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QrCode } from '@ark-ui/react/qr-code';
+import { NAME_LARGE } from '../../src/design-system/components/Lockup/nameLarge.ts';
 import type { PaperFile } from './paperFile.ts';
 import { INK, onDots, round, sheetGrid } from './sheetGrid.ts';
 
@@ -32,6 +33,8 @@ const BIRD = `<svg class="bird" viewBox="-94 -72 188 150" stroke="${INK}" stroke
 <path d="M48 -30L84 -9L48 6z" fill="#fff"/><path d="M48 -9H84"/>
 <circle cx="22" cy="-23" r="11.5" fill="${INK}" stroke="none"/><circle cx="26" cy="-27" r="3.8" fill="#fff" stroke="none"/></g></svg>`;
 
+const NAME = `<svg class="name" viewBox="0 -700 ${NAME_LARGE.width} 700" role="img" aria-label="WordSparrow" lang="en" fill="${INK}"><path d="${NAME_LARGE.word}${NAME_LARGE.sparrow}${NAME_LARGE.arrow}"/></svg>`;
+
 /** The page to print, and the size in points of its smallest clue. Nothing on it gives a letter of the solution. */
 export function sheetPage({ number, puzzle }: Pick<PaperFile, 'number' | 'puzzle'>, place: string): { readonly html: string; readonly smallest: number } {
   const grid = sheetGrid(puzzle);
@@ -46,12 +49,12 @@ body{width:${WIDTH}mm;height:${HEIGHT}mm;position:relative;background:#fff;color
 body>*,aside>*{position:absolute}svg{display:block}.grid{left:${round(left)}mm;top:${round(top)}mm;overflow:visible}
 aside{left:${round(aside)}mm;top:${round(top)}mm;width:${round(column)}mm;height:${grid.height}mm;text-align:center}aside>*{width:100%}
 aside .bird{left:${round((column - 22) / 2)}mm;top:0;width:22mm;height:17.55mm}
-.name{top:19.4mm;font-size:16.2pt;line-height:1;letter-spacing:-.015em;white-space:nowrap}.name b{font-weight:600}
+.name{top:20.4mm;overflow:visible}
 .kind{top:28.6mm;font-size:11pt;line-height:1.3}
 .stuck{bottom:${round(column + 18.5)}mm;line-height:1.2;font-size:16.2pt;white-space:nowrap}.stuck small{display:block;margin-top:1.6mm;font-size:12.5pt;line-height:1.28}
 .code{left:0;bottom:13mm;height:${round(column)}mm}.qr{width:100%;height:100%}
 .address{bottom:0;font-size:9.2pt;line-height:1.3;white-space:nowrap}.address b{display:block;font-size:14pt;font-weight:600;line-height:1.35}
-</style>${grid.svg}<aside>${BIRD}<p class="name">Word<b>Sparrow</b></p>
+</style>${grid.svg}<aside>${BIRD}${NAME}
 <p class="kind">Une nouvelle grille<br>chaque jour,<br>sans compte</p>
 <p class="stuck">Tu bloques&nbsp;?<small>Révèle une lettre,<br>un mot ou toute<br>la grille.</small></p>
 <div class="code">${qrCode(sheetAddress(number, place))}</div>

@@ -4,6 +4,8 @@
 
 Accepted. Amends ADR-0129 §2 to §5, §7, §10, §11 and §14 to §16: colours, sky, type, shapes, the look of
 the grid, the bird and the scenery. A screen not redrawn yet keeps the drawings of ADR-0129 (§11 below).
+The 2027-01-01 amendment to §8 supersedes ADR-0005 §6 (type-only wordmark) and the wordmark half of
+ADR-0043 §4 (bicolor Fraunces wordmark) — the sparrow icon spec in ADR-0043 §4 is untouched.
 
 ## Context
 
@@ -86,6 +88,12 @@ cream, ink is dark green. The values live in `paperRoles.ts`, and screens still 
 
 Rowdies for titles and grid letters, in place of Fredoka; it is under the OFL. Nunito stays for the interface,
 and so does the clue font of §11, with its widths and its computed lines.
+
+Amendment (2027-01-01): the name is a drawing, no longer text. Its letters, from the outlines of Rubik Black
+(OFL), are cut in the arrow feathers of the wing (§2), in two close tones, both 3:1 on the sky and the page; the
+holes of the « o » are cells and the second « r » is the arrow of a clue, of plain paper. There is a small
+drawing up to about 200 px wide and a large one from about 250 px. The stronger contrast, the colours of the
+device and the printed sheet take the letters without feathers. The name alone never brings a second bird.
 
 ### 9. The states of a cell
 
