@@ -219,7 +219,7 @@ them and never writes its own.
 | `geste` | 120 ms | the answer to a finger or a pointer, a window going away |
 | `passage` | 220 ms | a sheet, a window or a page coming or going |
 | `eclosion` | 420 ms | a flower opens |
-| `fete` | 1.6 s | once, a finished grid, or a touch on the sun, the moon or the house of the garden |
+| `fete` | 1.6 s | once, a finished grid, or a touch on the sun, the moon, the house or the stream of the garden |
 
 | Easing | For |
 |---|---|

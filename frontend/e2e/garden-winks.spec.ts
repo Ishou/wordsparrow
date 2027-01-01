@@ -1,16 +1,16 @@
-// The house of the garden answers a touch, and never takes a press from the page (ADR-0129 « Motion »).
+// The house and the stream of the garden answer a touch, and never take a press from the page (ADR-0129 « Motion »).
 import { expect, test, type Page } from '@playwright/test';
 
 import { answerWith, GUEST } from './lib/api';
 import { boxOf, PHONE, settled } from './lib/play';
 
-async function open(page: Page, luck = 0.9): Promise<void> {
+async function open(page: Page): Promise<void> {
   await answerWith(page, GUEST);
-  await page.addInitScript((value) => { localStorage.setItem('wordsparrow.theme', 'nuit'); Math.random = () => value; }, luck);
+  await page.addInitScript(() => { localStorage.setItem('wordsparrow.theme', 'nuit'); });
   await page.goto('/');
   await settled(page);
 }
-async function touch(page: Page, spot: 'house'): Promise<void> {
+async function touch(page: Page, spot: 'house' | 'stream'): Promise<void> {
   const { x, y, width, height } = await boxOf(page.locator(`[data-spot=${spot}]:visible`).first());
   await page.mouse.click(x + width / 2, y + height / 2);
 }
@@ -19,9 +19,9 @@ const sizeOf = (page: Page) => page.evaluate(() => [document.documentElement.scr
 for (const [where, use] of [['phone', PHONE], ['computer', { viewport: { width: 1280, height: 800 } }]] as const) {
   test.describe(where, () => {
     test.use(use);
-    for (const [spot, luck, part] of [['house', 0.9, 'parent']] as const) {
+    for (const [spot, part] of [['house', 'parent'], ['stream', 'boat']] as const) {
       test(`a touch on the ${spot} shows the ${part}, which goes away by itself`, async ({ page }) => {
-        await open(page, luck);
+        await open(page);
         const size = await sizeOf(page);
         const moving = page.locator('[data-move]');
         await expect(moving).toHaveCount(0);
