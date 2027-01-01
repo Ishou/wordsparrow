@@ -56,6 +56,8 @@ data class GameDefinitionClue(
     val id: UUID,
     val text: String,
     val arrow: GameArrow,
+    /** Offsets into the answer before which a hyphen stands (ADR-0096); empty too in a game stored without them. */
+    val separators: List<Int> = emptyList(),
 ) {
     init {
         require(text.isNotBlank()) { "GameDefinitionClue text must not be blank" }

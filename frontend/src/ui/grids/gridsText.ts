@@ -5,10 +5,12 @@ const DAY_MS = 86_400_000;
 
 const atMidnight = (iso: string): Date => new Date(`${iso}T00:00:00Z`);
 
-/** "Samedi 26 décembre", with the year once it is not this one. */
+const RECENT_MS = 300 * DAY_MS;
+
+/** "Samedi 26 décembre", with the year once the same date may soon come round again. */
 export function fullDay(iso: string, todayIso: string): string {
-  const year = iso.slice(0, 4);
-  return year === todayIso.slice(0, 4) ? longDateFr(iso) : `${longDateFr(iso)} ${year}`;
+  const old = atMidnight(todayIso).getTime() - atMidnight(iso).getTime() > RECENT_MS;
+  return old ? `${longDateFr(iso)} ${iso.slice(0, 4)}` : longDateFr(iso);
 }
 
 /** "Décembre", with the year once it is not this one. */

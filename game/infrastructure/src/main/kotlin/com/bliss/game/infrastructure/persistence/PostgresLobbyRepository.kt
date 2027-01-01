@@ -1210,7 +1210,7 @@ private data class LockedCellPayload(
 }
 
 @Serializable
-private data class PuzzlePayload(
+internal data class PuzzlePayload(
     val id: String,
     val title: String,
     val language: String,
@@ -1250,7 +1250,7 @@ private data class PuzzlePayload(
 @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 @Serializable
 @JsonClassDiscriminator("kind")
-private sealed class CellPayload {
+internal sealed class CellPayload {
     abstract fun toDomain(): GameCell
 
     @Serializable
@@ -1283,6 +1283,7 @@ private sealed class CellPayload {
                             id = UUID.fromString(it.id),
                             text = it.text,
                             arrow = GameArrow.valueOf(it.arrow),
+                            separators = it.separators,
                         )
                     },
             )
@@ -1316,6 +1317,7 @@ private sealed class CellPayload {
                                     id = it.id.toString(),
                                     text = it.text,
                                     arrow = it.arrow.name,
+                                    separators = it.separators,
                                 )
                             },
                     )
@@ -1329,14 +1331,16 @@ private sealed class CellPayload {
 }
 
 @Serializable
-private data class DefinitionCluePayload(
+internal data class DefinitionCluePayload(
     val id: String,
     val text: String,
     val arrow: String,
+    // Payloads stored before ADR-0096 reached shared games have none.
+    val separators: List<Int> = emptyList(),
 )
 
 @Serializable
-private data class CluePayload(
+internal data class CluePayload(
     val id: String,
     val direction: String,
     val startRow: Int,
