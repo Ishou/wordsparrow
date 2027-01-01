@@ -114,6 +114,8 @@ export interface GameDefinitionCellClue {
   readonly id: string;
   readonly text: string;
   readonly arrow: GameArrowDirection;
+  // Offsets where a hyphen precedes the answer cell; an older server sends none.
+  readonly separators?: readonly number[];
 }
 
 export interface GameDefinitionCell {
