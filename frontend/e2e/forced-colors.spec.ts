@@ -36,8 +36,10 @@ test('a clue found and the progress still show on a phone', async ({ browser }) 
   await page.evaluate(({ id, all }) => localStorage.setItem(`bliss.solo.grid.${localStorage.getItem('bliss.session.id')}.${id}`, JSON.stringify({ e: all.flatMap(({ row, col, letter }) => [row, col, letter]), k: all.flatMap(({ row, col }) => [row, col]), s: 60 })), { id: GRID_ID, all: found });
   await openGrid(page);
   await tapCell(wordStart(page));
-  const clues = await page.locator('[data-defcell] > :not([data-current])').evaluateAll((all) => all.map((clue) => getComputedStyle(clue).backgroundColor));
+  const clues = await page.locator('[data-defcell] > div:not([data-current])').evaluateAll((all) => all.map((clue) => getComputedStyle(clue).backgroundColor));
   expect(new Set(clues).size).toBe(2);
+  await expect(page.locator('[data-blossom]').first()).toBeVisible();
+  await expect(page.locator('[data-leaf]').first()).toBeVisible();
   const [track, done] = await page.getByRole('progressbar').evaluate((el) => [el, el.firstElementChild!].map((part) => getComputedStyle(part).backgroundColor));
   expect(done).not.toBe(track);
   await expect(page.getByRole('progressbar')).toHaveCSS('outline-style', 'solid');

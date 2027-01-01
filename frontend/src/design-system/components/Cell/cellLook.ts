@@ -2,11 +2,11 @@ import { css } from 'styled-system/css';
 
 /** The face of a letter cell: its colour, and the colour and width of the line that tells its state. */
 export const cellFace = {
-  plain: css({ '--face': 'token(colors.ws.cell)', '--edge': 'token(colors.ws.cellEdge)', '--rim': { base: '0px', _strongContrast: '2px' }, bg: 'var(--face)', color: 'ws.cellInk' }),
+  plain: css({ '--face': 'token(colors.ws.cell)', '--edge': 'token(colors.ws.cellEdge)', '--rim': '2px', bg: 'var(--face)', color: 'ws.cellInk' }),
   word: css({ '--face': 'token(colors.ws.cellWord)', bg: 'var(--face)', color: 'ws.cellInk' }),
-  active: css({ '--face': 'token(colors.ws.cellAction)', bg: 'var(--face)', color: 'ws.onCellAction', boxShadow: 'var(--cast, calc(var(--paper-side) * 2px) 2px 0 token(colors.ws.cellShade))', _strongContrast: { boxShadow: 'inset 0 0 0 2px token(colors.ws.cellInk), inset 0 0 0 4px token(colors.ws.onCellAction), var(--cast, calc(var(--paper-side) * 2px) 2px 0 token(colors.ws.cellShade))' }, '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'Highlight', color: 'HighlightText' } }),
+  active: css({ '--face': 'token(colors.ws.cellAction)', bg: 'var(--face)', color: 'ws.onCellAction', boxShadow: 'inset 0 0 0 2px token(colors.ws.cellActionEdge), var(--cast, calc(var(--paper-side) * 2px) 2px 0 token(colors.ws.cellShade))', _strongContrast: { boxShadow: 'inset 0 0 0 2px token(colors.ws.cellInk), inset 0 0 0 4px token(colors.ws.onCellAction), var(--cast, calc(var(--paper-side) * 2px) 2px 0 token(colors.ws.cellShade))' }, '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'Highlight', color: 'HighlightText' } }),
   solved: css({ '--face': 'token(colors.ws.cellSolved)', '--edge': 'token(colors.ws.cellSolvedEdge)', '--rim': { base: '2px', _strongContrast: '3px' }, bg: 'var(--face)', color: 'ws.cellInk' }),
-  wrong: css({ '--face': 'token(colors.ws.cellWrong)', '--edge': 'token(colors.ws.cellEdge)', '--rim': { base: '0px', _strongContrast: '2px' }, bg: 'var(--face)', color: 'ws.cellInk' }),
+  wrong: css({ '--face': 'token(colors.ws.cellWrong)', '--edge': 'token(colors.ws.cellEdge)', '--rim': '2px', bg: 'var(--face)', color: 'ws.cellInk' }),
   given: css({ '--face': 'token(colors.ws.cellGiven)', '--edge': 'token(colors.ws.cellGivenEdge)', '--rim': { base: '2px', _strongContrast: '3px' }, bg: 'var(--face)', color: 'ws.cellInk' }),
   seat: css({ '--face': 'var(--player-color)', '--edge': { base: 'color-mix(in srgb, var(--player-color) 34%, token(colors.ws.onSeat))', _strongContrast: 'token(colors.ws.onSeat)' }, '--rim': { base: '2px', _strongContrast: '3px' }, bg: 'var(--face)', color: 'ws.onSeat' }),
 };

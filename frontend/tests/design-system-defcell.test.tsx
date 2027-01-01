@@ -33,6 +33,22 @@ describe('DefCell', () => {
     expect(colours(container)).toEqual(['ws.clueSurface', 'ws.clueCurrent']);
   });
 
+  it('turns a found clue into a flower, and back into words while it is in hand', async () => {
+    const { container, rerender } = render(<DefCell clues={['Arbre', 'Note']} blooms />);
+    const flower = () => container.querySelector('[data-blossom]');
+    expect(flower()).toBeNull();
+    rerender(<DefCell clues={['Arbre', 'Note']} blooms validated />);
+    expect(flower()).not.toBeNull();
+    expect(container.textContent).toBe('ArbreNote');
+    await expectAxeClean(container);
+    rerender(<DefCell clues={['Arbre', 'Note']} blooms validated activeClue={0} />);
+    expect(flower()).toBeNull();
+    rerender(<DefCell clues={['Arbre', 'Note']} blooms validated inHand />);
+    expect(flower()).toBeNull();
+    rerender(<DefCell clues={['Arbre', 'Note']} validated />);
+    expect(flower()).toBeNull();
+  });
+
   it('draws a cut word in two but names it whole', () => {
     const { container } = render(<DefCell clues={['Connaissance sommaire']} />);
     expect(container.querySelector('[data-lines]')).toHaveAttribute('data-lines', 'Connais-\nsance\nsommaire');

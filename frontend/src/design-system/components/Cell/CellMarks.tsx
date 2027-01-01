@@ -1,7 +1,8 @@
 import { css, cx } from 'styled-system/css';
 
 const corner = css({ position: 'absolute', top: '7%', right: '7%', width: '21%', height: '21%', pointerEvents: 'none', '[data-in-hand] > &': { top: '14%', right: '14%' }, _strongContrast: { width: '27%', height: '27%', '[data-in-hand] > &': { top: '18%', right: '18%', width: '21%', height: '21%' } } });
-const leaf = css({ transformOrigin: '10% 95%', '--leaf': 'token(colors.ws.leaf)', '@media (forced-colors: active)': { '--leaf': 'CanvasText' } });
+// Only where the shades of two faces are not enough: the clue already flowers once its word is found.
+const leaf = css({ display: 'none', _strongContrast: { display: 'block' }, transformOrigin: '10% 95%', '--leaf': 'token(colors.ws.leaf)', '@media (forced-colors: active)': { display: 'block', '--leaf': 'CanvasText' } });
 const seatLeaf = css({ '&&': { '--leaf': 'token(colors.ws.onSeat)', '@media (forced-colors: active)': { '--leaf': 'CanvasText' } } });
 const blade = css({ fill: 'var(--leaf)' });
 const vein = css({ fill: 'none', stroke: 'var(--face)', strokeWidth: '1.1', strokeLinecap: 'round', '@media (forced-colors: active)': { stroke: 'Canvas' } });

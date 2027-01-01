@@ -101,12 +101,23 @@ Each state has a shape as well as a colour:
 
 | State | Colour | Shape |
 |---|---|---|
-| Cursor | solid rose | raised |
+| Cursor | solid rose | a darker rose line |
 | Word in hand | pale rose | rose line all around; a found letter keeps its own colour under it |
-| Right | pale green | green line, leaf |
+| Waiting, empty or written | paper | green line |
+| Right | pale green | the same green line; a leaf with the stronger contrast or the colours of the device |
 | From the solution or a hint | pollen | ochre line, diamond |
 | Wrong | pale vermilion | a line inside the cell, a folded corner with a cross |
 | Clue in hand | pale rose | rose line, dark words |
+| Clue found | no cell | a cherry flower on the board |
+
+Amendment (2027-01-01): every cell at rest has the same shape, a line of 2 px and the same shade, clue cells included; a
+state changes the colour of the cell, never its outline. Before, the line was the sign of a found letter, and cells with and
+without it looked cut differently.
+
+A clue whose words are all found gives way to a flower, violet when its author chose the word. It is not green: the
+found letters, the clues to answer and the found clues no longer share one hue. The clue is never lost: it comes back in its
+cell while its word is in hand, or under a mouse, and screen readers always have it. A word with a revealed letter gives
+no flower, and its clue stays written on pale green. The solution of a grid keeps every clue in words.
 
 ### 9 bis. The picture of a finished grid
 

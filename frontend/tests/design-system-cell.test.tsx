@@ -45,7 +45,7 @@ describe('Cell', () => {
     expect(changed[0]).toContain('inset_0_0_0_5.5px');
   });
 
-  it('draws the line of a found letter around every letter of the word, but not around the one in hand', () => {
+  it('draws the line of a found letter around every letter of the word, and a thin one of its own around the one in hand', () => {
     const { container, rerender } = render(<Cell state="solved" letter="A" />);
     const cell = container.firstElementChild!;
     const lines = () => [...cell.classList].filter((c) => c.startsWith('bx-sh'));
@@ -60,7 +60,7 @@ describe('Cell', () => {
     rerender(<Cell state="filled" letter="A" />);
     expect(lines()).toEqual(edge);
     rerender(<Cell state="active" letter="A" />);
-    expect(lines().join()).not.toContain('inset');
+    expect(lines().join()).toContain('inset_0_0_0_2px_token(colors.ws.cellActionEdge)');
   });
 
   it('draws an arrow for each answer that starts in the cell', async () => {
