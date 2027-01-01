@@ -17,6 +17,8 @@ export interface Timing {
   /** What comes in slows down, unless said otherwise. */
   readonly easing?: Easing;
   readonly delayMs?: number;
+  /** So many times the duration, for a little scene or for what drifts. */
+  readonly times?: number;
 }
 
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -58,13 +60,13 @@ function curve(easing: Easing): string {
 const running = new WeakMap<Element, Map<string, Animation>>();
 
 /** Plays once and leaves nothing behind; the same `name` on the same element starts over. */
-export function play(element: Element | null | undefined, name: string, frames: ReadonlyArray<Frame>, { duration, easing = 'arrive', delayMs = 0 }: Timing): Animation | null {
+export function play(element: Element | null | undefined, name: string, frames: ReadonlyArray<Frame>, { duration, easing = 'arrive', delayMs = 0, times = 1 }: Timing): Animation | null {
   const length = ms(duration);
   if (!length || !element?.animate) return null;
   const names = running.get(element) ?? new Map<string, Animation>();
   running.set(element, names);
   names.get(name)?.cancel();
-  const animation = element.animate(frames.map((frame) => ({ ...frame, easing: curve(frame.easing ?? easing) })), { duration: length, delay: delayMs, fill: 'backwards' });
+  const animation = element.animate(frames.map((frame) => ({ ...frame, easing: curve(frame.easing ?? easing) })), { duration: length * times, delay: delayMs, fill: 'backwards' });
   names.set(name, animation);
   return animation;
 }

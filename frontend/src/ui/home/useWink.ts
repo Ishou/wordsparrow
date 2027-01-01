@@ -1,5 +1,6 @@
 import { useEffect, useState, type RefObject } from 'react';
 import { play, reducedMotion, type Frame } from '@/ui/lib/motion';
+import { inTheOpen, useTouched } from '@/ui/lib/useTouched';
 
 type Hour = 'matin' | 'apresMidi' | 'soir' | 'nuit';
 // How the sun or the moon answers, by the hour: the square swells, turns by a quarter, bows or rocks.
@@ -13,43 +14,17 @@ const DOZES: ReadonlyArray<Frame> = [{ opacity: 0 }, { opacity: 1, offset: 0.2 }
 const hourShown = (): Hour => { const { ambiance = '' } = document.documentElement.dataset; return ambiance in BODY ? (ambiance as Hour) : 'apresMidi'; };
 // Radius of the drawing over the width of its square: the halo of the moon, the smallest of the four.
 const REACH = 42 / 130;
-// A finger that moved further was selecting, scrolling or moving a grid.
-const STILL_PX = 10;
-const CONTROL = 'a, button, input, select, textarea, label, summary, [role]:not([role=presentation])';
 
-/** Whether a press lands on the body where nothing but the sky lies: it stands behind the page, which receives every press. */
+/** Within the halo, and only where something may move. */
 function touches(body: Element, { clientX, clientY }: PointerEvent): boolean {
   const { left, top, width } = body.getBoundingClientRect();
-  if (Math.hypot(clientX - left - width / 2, clientY - top - width / 2) >= width * REACH) return false;
-  if (body.checkVisibility?.({ opacityProperty: true }) === false) return false;
-  const above = document.elementsFromPoint(clientX, clientY);
-  const under = above.findIndex((element) => element.contains(body));
-  // Nothing is found where the body has scrolled out of the window; an open dialog, or a sky that is changing, leaves the press to the root.
-  if (under < 0 || above[0] === document.documentElement) return false;
-  return above.slice(0, under)
-    .every((element) => !element.closest(CONTROL) && getComputedStyle(element).backgroundColor === 'rgba(0, 0, 0, 0)');
+  return !reducedMotion() && Math.hypot(clientX - left - width / 2, clientY - top - width / 2) < width * REACH && inTheOpen(body, clientX, clientY);
 }
 
-/** A surprise, never a control: listens without taking the press; the hour while the body answers. */
+/** The hour while the body answers a touch. */
 export function useWink(ref: RefObject<SVGSVGElement | null>): Hour | null {
   const [winking, setWinking] = useState<Hour | null>(null);
-  useEffect(() => {
-    let down: PointerEvent | null = null;
-    // Judged as it comes down: by the time it is released, the press may have closed the dialog over the sky.
-    const onPointerDown = (event: PointerEvent) => {
-      down = event.button === 0 && ref.current && !reducedMotion() && touches(ref.current, event) ? event : null;
-    };
-    const onPointerUp = ({ clientX, clientY }: PointerEvent) => {
-      if (down && Math.hypot(clientX - down.clientX, clientY - down.clientY) <= STILL_PX) setWinking((answering) => answering ?? hourShown());
-      down = null;
-    };
-    document.addEventListener('pointerdown', onPointerDown, { capture: true, passive: true });
-    document.addEventListener('pointerup', onPointerUp, { passive: true });
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown, { capture: true });
-      document.removeEventListener('pointerup', onPointerUp);
-    };
-  }, [ref]);
+  useTouched(ref, touches, () => setWinking((answering) => answering ?? hourShown()));
   useEffect(() => {
     if (!winking) return;
     const parts = [...(ref.current?.querySelectorAll<SVGElement>('[data-wink]') ?? [])];
