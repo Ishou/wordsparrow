@@ -40,7 +40,7 @@ ADR-0003  frontend/src/infrastructure/api/**/types.ts  Generated; never hand-edi
 ADR-0007  */api/src/**/config/*.kt                 Runtime config from env vars; fail-fast at boot
 # ADR-0007: §4 DNS-only / no-orange-cloud posture amended by ADR-0089 — narrowed to WS hosts (game); api+auth are Cloudflare-proxied
 ADR-0009  */api/deploy/**                          Self-managed k3s on Hetzner; each context keeps its helm charts beside its api
-ADR-0009  infra/platform/**                         Self-managed k3s on Hetzner; the umbrella chart of the cluster add-ons
+ADR-0009  infra/platform/**                        Self-managed k3s on Hetzner; the umbrella chart of the cluster add-ons
 ADR-0009  .github/workflows/deploy-api-k8s.yml     Deploy pattern: configure-in-cluster, not push-from-CI
 ADR-0010  terraform/**                             OpenTofu remote state on Hetzner
 ADR-0011  terraform/k8s/**                         k8s subtree provisioned by OpenTofu
