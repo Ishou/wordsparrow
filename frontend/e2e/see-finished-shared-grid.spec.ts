@@ -10,7 +10,7 @@ const cell = (page: Page, col: number) => page.locator(`input[data-cell-kind="le
 /** Speaks for the server, whose state follows. */
 const tell = (page: Page, event: 'gameSolved' | 'gameStarted') => page.evaluate((type) => {
   const lobby = __gameWsTest__.getLobby(location.pathname.split('/').pop()!);
-  const game = { ...lobby.game, entries: [], startedAt: new Date().toISOString() } as never as { puzzle: unknown };
+  const game = { ...lobby.game, entries: [], lockedPositions: [], startedAt: new Date().toISOString() } as never as { puzzle: unknown };
   const said = type === 'gameSolved' ? { type, durationMs: 60_000, finalEntries: lobby.game.entries } : { type, ...game };
   Object.assign(lobby, type === 'gameSolved' ? { state: 'COMPLETED' } : { state: 'IN_PROGRESS', game });
   (window as unknown as { __socket__: WebSocket }).__socket__.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(said) }));
