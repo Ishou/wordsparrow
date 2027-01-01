@@ -459,6 +459,7 @@ ADR-0129  frontend/src/ui/components/grid/playLayout.ts   Cells and gaps (§10) 
 ADR-0129  frontend/src/ui/components/grid/useGridNavigation.ts  The cursor never leaves a word by itself, found or not (§13, amends §12); it stays on the cell whose letter completes a word; a locked cell always shows the letter the server knows
 ADR-0129  frontend/src/ui/lib/motion.ts                  Motion of the game (§12): `transform` and `opacity` only, on the tokens, nothing with reduced motion; never delays a letter
 ADR-0129  frontend/src/ui/v2/multiplayer/**               What another player does (§12) shows quietly: it fades in, never rises nor vibrates, and waits while the player writes
+ADR-0129  frontend/src/ui/v2/multiplayer/CoopPresenceLayer.tsx  Another player: a ring, their initial and a small point towards their next letter; never their whole word tinted
 ADR-0129  frontend/src/ui/play/useFinale.ts              A finished grid (§12): the title at once, then one `fete`, once, skipped by any press or key; never for a grid opened again
 ADR-0129  frontend/src/ui/components/grid/AssistCooldown.tsx  « Vérifier » at rest (§12): a flower grows with the time left, which is also written
 ADR-0129  frontend/src/ui/play/GameMenu.tsx               « Comment on joue » is first in the menu of a grid (§12) and leads to the help page, as on the home and on a received grid
