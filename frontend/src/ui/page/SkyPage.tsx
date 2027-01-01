@@ -87,7 +87,7 @@ export function SkyPage({ title, titleRef, backTo, wide = false, inDialog = fals
                 </BackLink>
               )}
               {title === undefined ? null : wide ? <span className={cx(heading, besideBack, phoneOnly, leavesOnScroll)} aria-hidden="true"><span className={onItsSky}>{title}</span></span> : <h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined} className={cx(heading, besideBack, leavesOnScroll)}><span className={onItsSky}>{title}</span></h1>}
-              {wide ? <Link to="/" className={cx(brand, leavesOnScroll, focusable)} aria-label={t('home.sky.brandAria')}><Lockup /></Link> : null}
+              {wide && backTo !== undefined ? <Link to="/" className={cx(brand, leavesOnScroll, focusable)} aria-label={t('home.sky.brandAria')}><Lockup /></Link> : null}
             </div>
           </header>
           {wide && title !== undefined ? <div className={cx(column, wideColumn, arrival)} {...arriving}><div className={wideTitle}><h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined} className={heading}>{title}</h1></div></div> : null}
