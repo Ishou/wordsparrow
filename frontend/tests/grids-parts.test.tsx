@@ -18,9 +18,10 @@ async function show(node: ReactNode) {
 }
 
 describe('grid names', () => {
-  it('adds the year only when it is another one', () => {
+  it('adds the year only to a date that may be taken for a coming one', () => {
     expect(fullDay('2026-12-26', TODAY)).toBe('Samedi 26 décembre');
-    expect(fullDay('2026-12-26', '2027-01-02')).toBe('Samedi 26 décembre 2026');
+    expect(fullDay('2026-12-26', '2027-01-02')).toBe('Samedi 26 décembre');
+    expect(fullDay('2026-02-28', '2027-01-02')).toBe('Samedi 28 février 2026');
     expect(monthName('2026-12', TODAY)).toBe('Décembre');
     expect(monthName('2025-12', TODAY)).toBe('Décembre 2025');
   });
