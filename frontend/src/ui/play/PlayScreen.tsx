@@ -14,7 +14,6 @@ import type { DisplayStore } from '@/application/session/DisplayStore';
 import type { SoundStore } from '@/application/session/SoundStore';
 import type { Vibration } from '@/application/session/Vibration';
 import type { SkipFilledStore } from '@/application/session/SkipFilledStore';
-import { Button } from '@/design-system';
 import { t } from '@/ui/i18n';
 import { useGridNavigation } from '@/ui/components/grid/useGridNavigation';
 import { orderClues } from '@/ui/components/grid/orderClues';
@@ -55,6 +54,8 @@ import { PlayClockLabel, usePlayClock, useTicking } from './PlayClock';
 import { useGoBack } from '@/ui/lib/useBackNavigation';
 import { useIsDesktop } from '@/ui/lib/useIsDesktop';
 import { gridTitle, percent } from '@/ui/home/homeModel';
+import { focusable } from '@/ui/home/homeStyles';
+import { button, onSky } from '@/ui/page/pageStyles';
 
 // On a computer the arrows and shadows of the last cells need a little room past the page's margin.
 const viewportFill = css({ flex: '1', minHeight: 0, minWidth: 0, '@media (pointer: fine) and (max-width: 1023.98px)': { minHeight: '188px', _largeText: { minHeight: '212px' } }, '@media (min-width: 1024px) and (pointer: fine)': { marginInline: '-8px' }, _lying: { gridColumn: 1, gridRow: '1 / 3' }, _largeText: { _lyingTablet: { gridColumn: 1, gridRow: 1 } }, _thumbKeys: { _lyingTablet: { gridColumn: 2, gridRow: '1 / 3' } } });
@@ -65,10 +66,6 @@ const HIDDEN = { visibility: 'hidden' } as const;
 const NEVER = () => false;
 // The letter arrives once the sheet no longer lies over the grid.
 const AFTER_SHEET_MS = 260;
-// Post-win: bottom bar becomes a single re-entry to the celebration.
-// In a small window of a computer it may lie over the grid.
-const resultsBtn = css({ width: '100%', gap: '9px', '@media (pointer: fine) and (max-width: 1023.98px)': { '&&': { bg: 'ws.surface' } } });
-
 
 export interface PlayScreenProps {
   readonly puzzle: Puzzle;
@@ -522,10 +519,10 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, gridP
       keys={shown || (won && !finishRef.current) ? undefined : { onLetter: nav.enterLetter, onBackspace: () => nav.eraseLetter() }}
       results={
         won ? (
-          <Button variant="secondary" className={resultsBtn} onClick={() => setWinDismissed(false)}>
-            <Trophy aria-hidden="true" weight="fill" />
+          <button type="button" className={cx(button, onSky, focusable)} onClick={() => setWinDismissed(false)}>
+            <Trophy size={20} aria-hidden="true" weight="fill" />
             {t('play.results.cta')}
-          </Button>
+          </button>
         ) : shown ? <SolutionKey onBack={solution.back} next={isDaily || puzzle.paper ? <NextGrid puzzleId={puzzle.id} puzzleRepository={puzzleRepository} soloEntriesStore={soloEntriesStore} /> : null} /> : null
       }
       board={
