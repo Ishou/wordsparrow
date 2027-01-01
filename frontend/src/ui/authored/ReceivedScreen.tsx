@@ -16,15 +16,13 @@ const quietRow = css({ display: 'flex', flexWrap: 'wrap', justifyContent: 'cente
 // A link is a line of text: its words would stand above those of the button beside it.
 const tall = css({ display: 'flex', alignItems: 'center' });
 
-const NOBODYS: ReadonlySet<string> = new Set();
-
 /** What opens from the link: who made the grid, and one button to play it. */
 export function ReceivedScreen({ puzzle, authoredPuzzles, analytics = NOOP_ANALYTICS, onPlay }: { readonly puzzle: Puzzle; readonly authoredPuzzles?: AuthoredPuzzles; readonly analytics?: AnalyticsPort; readonly onPlay: () => void }) {
   const [reporting, setReporting] = useState(false);
   useEffect(() => trackAuthoredOpened(analytics), [analytics]);
   return (
     <SkyPage backTo="/" wide>
-      <ResultLayout title={t('authored.received.title', { author: puzzle.authored?.authorName ?? '' })} facts={<ResultLine>{puzzle.width} × {puzzle.height}</ResultLine>} picture={<GridPicture puzzle={puzzle} letters={[]} own={NOBODYS} />} prominent>
+      <ResultLayout title={t('authored.received.title', { author: puzzle.authored?.authorName ?? '' })} facts={<ResultLine>{puzzle.width} × {puzzle.height}</ResultLine>} picture={<GridPicture puzzle={puzzle} />} prominent>
         <button type="button" className={cx(button, primary)} onClick={onPlay}>{t('authored.received.play')}</button>
         <div className={quietRow}>
           <Link to="/aide" className={cx(textButton, focusable, tall)}>{t('home.howTo')}</Link>

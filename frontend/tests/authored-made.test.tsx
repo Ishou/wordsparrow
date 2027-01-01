@@ -70,10 +70,10 @@ describe('the author’s letters in the drawing of their grid', () => {
   const twice: Puzzle = { ...puzzle, height: 2, cells: [...puzzle.cells, ...puzzle.cells.map((cell) => ({ ...cell, position: { ...cell.position, row: 1 } }))] };
 
   it('stand where the clue leads', () => {
-    expect(ownLetters(puzzle, entries).letters).toEqual([{ row: 0, column: 1, letter: 'R' }, { row: 0, column: 2, letter: 'E' }]);
+    expect(ownLetters(puzzle, entries)).toEqual([{ row: 0, column: 1, letter: 'R' }, { row: 0, column: 2, letter: 'E' }]);
   });
 
   it('are left out when a word of the site has the same clue and the same length', () => {
-    expect(ownLetters(twice, entries).letters).toEqual([]);
+    expect(ownLetters(twice, entries)).toEqual([]);
   });
 });

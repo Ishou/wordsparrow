@@ -44,7 +44,7 @@ export function MadeGridScreen({ puzzle, entries, authoredPuzzles, authoredDraft
   const [signingIn, setSigningIn] = useState(false);
   const { show } = useToast();
   const canShare = useCanNativeShare();
-  const drawing = useMemo(() => ownLetters(puzzle, entries), [puzzle, entries]);
+  const letters = useMemo(() => ownLetters(puzzle, entries), [puzzle, entries]);
   const [inTheWay, setInTheWay] = useState(0);
   const [copied, setCopied] = useState(false);
   const [removing, setRemoving] = useState<'asked' | 'busy' | 'failed' | null>(null);
@@ -100,7 +100,7 @@ export function MadeGridScreen({ puzzle, entries, authoredPuzzles, authoredDraft
       <ResultLayout
         title={t('authored.made.title')}
         facts={<ResultLine>{t('authored.made.words', { count: entries.length })}, {puzzle.width} × {puzzle.height}</ResultLine>}
-        picture={<GridPicture puzzle={puzzle} {...drawing} />}
+        picture={<GridPicture puzzle={puzzle} letters={letters} />}
         prominent
       >
         <button type="button" className={cx(button, primary)} onClick={send}>

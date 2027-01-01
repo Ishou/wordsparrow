@@ -99,9 +99,21 @@ describe('the words of the author', () => {
   });
 
   it('keep their colour in the picture, on their half of a shared cell only', () => {
-    const { container } = render(<GridPicture puzzle={wide} letters={[]} own={new Set()} />);
-    const halves = [...container.querySelectorAll('[data-clue]')].map((part) => part.getAttribute('data-clue'));
-    expect(halves).toEqual(['author', 'site']);
+    const { container } = render(<GridPicture puzzle={wide} />);
+    const halves = [...container.querySelector('[data-defcell]')!.children].map((half) => half.classList.contains('bg-c_ws.authorClue'));
+    expect(halves).toEqual([true, false]);
+  });
+
+  it('stand out empty for who receives the grid, and written for their author when they are seen whole', () => {
+    const seen = (letters?: { row: number; column: number; letter: string }[]) => {
+      const { container, unmount } = render(<GridPicture puzzle={puzzle} letters={letters} />);
+      const words = [...container.querySelectorAll('[data-cell-state="activeWord"]')].map((face) => face.textContent);
+      unmount();
+      return words;
+    };
+    expect(seen()).toEqual(['', '']);
+    expect(seen([{ row: 0, column: 1, letter: 'R' }, { row: 0, column: 2, letter: 'E' }])).toEqual(['R', 'E']);
+    expect(seen([{ row: 0, column: 1, letter: 'R' }])).toEqual([]);
   });
 });
 
