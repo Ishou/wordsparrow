@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PaperFile } from '../scripts/paper/paperFile';
 import { sheetAddress, sheetPage } from '../scripts/paper/sheet';
-import { COLUMNS, DOT, ROWS } from '../scripts/paper/sheetGrid';
+import { COLUMNS, DOT, INK, ROWS } from '../scripts/paper/sheetGrid';
 
 type Cell = PaperFile['puzzle']['cells'][number];
 const CLUES: Readonly<Record<string, ReadonlyArray<readonly [text: string, arrow: string]>>> = {
@@ -25,6 +25,13 @@ describe('the sheet of a paper grid (ADR-0136)', () => {
     const code = (page: string) => /<div class="code">.*?<\/div>/s.exec(page)![0];
     expect(code(html)).toMatch(/<path d="M/);
     expect(code(sheetPage({ number: 13, puzzle }, 'essai').html)).not.toBe(code(html));
+  });
+
+  it('writes the name as the site draws it, in the one ink of a printer without colours', () => {
+    const name = /<svg class="name".*?<\/svg>/s.exec(html)![0];
+    expect(name).toContain('aria-label="WordSparrow" lang="en"');
+    expect([...name.matchAll(/fill="([^"]+)"/g)].map(([, colour]) => colour)).toEqual([INK]);
+    expect(name.match(/<path/g)).toHaveLength(1);
   });
 
   it('draws every line of the grid one dot wide, from a whole dot', () => {
