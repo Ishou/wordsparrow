@@ -27,4 +27,5 @@ export {
 } from './components/Lockup/Lockup';
 export { NAME_LARGE } from './components/Lockup/nameLarge';
 export { SparrowShapes, type SparrowPose, type SparrowShapesProps } from './components/Lockup/SparrowShapes';
+export { BLOSSOM } from './look/blossom';
 export { awayFromLight, castAt, litEdge, PAPER_LIGHT, SHADOWS } from './look/paperLight';

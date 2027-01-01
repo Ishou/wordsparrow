@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
+import { useMemo, type Ref } from 'react';
 import { css, cx } from 'styled-system/css';
+import { BLOSSOM } from '../../look/blossom';
 import { CLUE_CELL_PX, CLUE_LINE_HEIGHT, layoutClue } from './clueLayout';
 
 const cell = css({
@@ -26,6 +27,14 @@ const authorFound = css({ bgColor: 'ws.authorClueDone', bgImage: 'linear-gradien
 const current = css({ '&&': { bg: 'ws.clueCurrent', color: 'ws.onClueCurrent', boxShadow: 'inset 0 0 0 2.5px token(colors.ws.cellAction)', _first: { borderTopRadius: 'inherit' }, _last: { borderBottomRadius: 'inherit' }, _strongContrast: { boxShadow: 'inset 0 0 0 3px token(colors.ws.cellAction)' }, '@media (forced-colors: active)': { forcedColorAdjust: 'none', bg: 'Highlight', color: 'HighlightText' } } });
 // The cursor, when the arrow keys stop here, mostly in the gap around the cell; rose is too close to the greens there, so a pale line inside shows it.
 const cursor = css({ zIndex: 1, outline: '3px solid token(colors.ws.cellAction)', outlineOffset: '-0.5px', _after: { content: '""', position: 'absolute', inset: 0, borderRadius: 'inherit', border: '1.5px solid token(colors.ws.cell)', pointerEvents: 'none' }, _strongContrast: { outlineWidth: '5px' }, '@media (forced-colors: active)': { outlineColor: 'Highlight' } });
+
+// A found clue gives way to a flower lying on the board; a mouse over it reads the clue again.
+const blooming = css({ boxShadow: 'none', '& > div': { opacity: 0 }, '@media (hover: hover)': { '&:hover > div': { opacity: 1 }, '&:hover > svg': { opacity: 0 } } });
+const blossom = css({ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' });
+const petals = css({ fill: '#FFC4D0' });
+const folds = css({ fill: '#F7A6B9' });
+const authorPetals = css({ fill: 'ws.authorClueDone' });
+const authorFolds = css({ fill: '#BBA6E2' });
 
 // The whole clue for screen readers and touch exploration, as large as the part it names.
 const spoken = css({ position: 'absolute', inset: 0, overflow: 'hidden', opacity: 0, fontSize: '10px' });
@@ -66,6 +75,11 @@ export interface DefCellProps {
   readonly inHand?: boolean;
   /** Every answer of this cell is found. */
   readonly validated?: boolean;
+  /** Once found, a flower takes the place of the clue until it is in hand again. */
+  readonly blooms?: boolean;
+  /** Turns the flower, so that two of them never look printed. */
+  readonly angle?: number;
+  readonly flowerRef?: Ref<SVGSVGElement>;
   /** In a picture of a grid: lines stand for a clue too small to be read. */
   readonly inPicture?: boolean;
   /** Tap to focus this cell's word; a repeat tap on a cell with two clues goes to the other one (caller decides). */
@@ -94,14 +108,28 @@ function Sketch({ text, box }: { readonly text: string; readonly box: 'whole' | 
   );
 }
 
-export function DefCell({ clues, compoundClues, authorClues, activeClue, inHand = false, validated = false, inPicture = false, onClick }: DefCellProps) {
+function Blossom({ byAuthor, angle, ref }: { readonly byAuthor: boolean; readonly angle: number; readonly ref?: Ref<SVGSVGElement> }) {
+  return (
+    <svg ref={ref} viewBox="-12.5 -12.5 25 25" aria-hidden="true" data-blossom="" className={blossom}>
+      <g transform={`rotate(${angle})`}>
+        <path className={byAuthor ? authorPetals : petals} d={BLOSSOM.petals} />
+        <path className={byAuthor ? authorFolds : folds} d={BLOSSOM.folds} />
+        <path fill="#FFC233" d={BLOSSOM.heart} />
+        <path stroke="#8E1D45" strokeWidth="0.8" strokeLinecap="round" d={BLOSSOM.stamens} />
+      </g>
+    </svg>
+  );
+}
+
+export function DefCell({ clues, compoundClues, authorClues, activeClue, inHand = false, validated = false, blooms = false, angle = 0, flowerRef, inPicture = false, onClick }: DefCellProps) {
   const shared = clues.length > 1;
+  const inFlower = validated && blooms && activeClue === undefined && !inHand;
   const Clue = inPicture ? Sketch : Drawing;
   return (
     <div
       data-defcell={shared ? 'split' : 'single'}
       data-in-hand={inHand || undefined}
-      className={cx(cell, inHand && cursor)}
+      className={cx(cell, inHand && cursor, inFlower && blooming)}
       onClick={onClick}
       onMouseDown={onClick && ((e) => e.preventDefault())}
     >
@@ -120,6 +148,7 @@ export function DefCell({ clues, compoundClues, authorClues, activeClue, inHand 
           </div>
         );
       })}
+      {inFlower ? <Blossom byAuthor={authorClues?.includes(true) ?? false} angle={angle} ref={flowerRef} /> : null}
     </div>
   );
 }

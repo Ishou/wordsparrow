@@ -335,7 +335,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, gridP
   const orderedClues = useMemo(() => orderClues(puzzle), [puzzle]);
 
   // Definition cells whose every clue word is fully solved → lit "done" surface.
-  const solvedDefCells = useMemo(() => {
+  const { solvedDefCells, bloomedDefCells } = useMemo(() => {
     const wordsByDef = new Map<string, Position[][]>();
     for (const c of orderedClues) {
       const [dr, dc] = c.key.split(':');
@@ -345,11 +345,15 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, gridP
       else wordsByDef.set(defKey, [c.cells]);
     }
     const done = new Set<string>();
+    const bloomed = new Set<string>();
     for (const [defKey, words] of wordsByDef) {
-      if (words.every((w) => w.every((p) => validatedPositions.has(posKey(p.row, p.col))))) done.add(defKey);
+      if (words.every((w) => w.every((p) => validatedPositions.has(posKey(p.row, p.col))))) {
+        done.add(defKey);
+        if (!words.some((w) => w.some((p) => revealed.has(posKey(p.row, p.col))))) bloomed.add(defKey);
+      }
     }
-    return done;
-  }, [orderedClues, validatedPositions]);
+    return { solvedDefCells: done, bloomedDefCells: bloomed };
+  }, [orderedClues, validatedPositions, revealed]);
 
   // The store keeps the letters in the order they were written.
   const lastEntry = initialEntries[initialEntries.length - 1];
@@ -539,6 +543,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, gridP
               givenPositions={revealed}
               entryAt={entryAt}
               solvedDefCells={solvedDefCells}
+              bloomedDefCells={bloomedDefCells}
               {...boardLook}
               onViewChange={setView}
               clueKey={displayClue?.key}

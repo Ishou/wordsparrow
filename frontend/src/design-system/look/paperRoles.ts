@@ -120,8 +120,8 @@ export const ROLES = {
 
   // The grid keeps its light paper at night: the letters are what is looked at.
   cell: { day: PAPER, nuit: '#FBF3DD', strong: { nuit: PAPER } },
-  cellEdge: { day: '#D9CFB4', strong: { day: INK, nuit: INK } },
-  cellSolved: { day: '#CDEBD0' },
+  cellEdge: { day: '#2A7A54', strong: { day: INK, nuit: INK } },
+  cellSolved: { day: '#B9E2C0' },
   cellSolvedEdge: { day: '#2A7A54', strong: { day: INK } },
   cellWrong: { day: '#FFDCCB' },
   cellWrongEdge: { day: '#B4482B', strong: { day: '#7E2010' } },
@@ -174,6 +174,7 @@ export const ROLES = {
   cellInk: { day: INK },
   cellWord: { day: '#FFE4EA' },
   cellAction: { day: ROSE, strong: { day: '#8E1D45' } },
+  cellActionEdge: { day: '#8E1D45' },
   onCellAction: { day: '#FFFFFF' },
   cellGiven: { day: '#FFE29A' },
   cellGivenEdge: { day: '#96610A', strong: { day: '#4A3300' } },

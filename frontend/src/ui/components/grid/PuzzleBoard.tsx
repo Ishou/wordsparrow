@@ -1,6 +1,7 @@
 import {
   forwardRef,
   memo,
+  useCallback,
   useEffect,
   useId,
   useImperativeHandle,
@@ -29,6 +30,7 @@ import { PanZoom, type BoardView, type PanZoomHandle } from '@/ui/play/PanZoom';
 import type { Word } from '@/ui/play/camera';
 import { nextCell } from '@/ui/play/clueOnShow';
 import { SeparatorOverlay } from './SeparatorOverlay';
+import { play } from '@/ui/lib/motion';
 import { useBoardGeometry } from './useBoardGeometry';
 import { useBoardMotion, type BoardMotion } from './useBoardMotion';
 
@@ -183,16 +185,26 @@ const LetterSlot = memo(function LetterSlot({
   );
 });
 
-const ClueSlot = memo(function ClueSlot({ row, col, clues, currentArrow, stoppedOn, solved, on }: {
+const ClueSlot = memo(function ClueSlot({ row, col, clues, currentArrow, stoppedOn, solved, blooms, mayOpen, on }: {
   readonly row: number;
   readonly col: number;
   readonly clues: readonly DefinitionClue[];
   readonly currentArrow: ArrowDirection | null;
   readonly stoppedOn?: boolean;
   readonly solved?: boolean;
+  readonly blooms?: boolean;
+  // False while the grid is being put back as it was.
+  readonly mayOpen: () => boolean;
   readonly on: CellEvents;
 }) {
   const sorted = stacked(clues);
+  const flower = useRef<SVGSVGElement>(null);
+  const inFlower = blooms === true && currentArrow === null && !stoppedOn;
+  const wasInFlower = useRef(inFlower);
+  useLayoutEffect(() => {
+    if (inFlower && !wasInFlower.current && mayOpen()) play(flower.current, 'open', [{ transform: 'scale(0) rotate(-40deg)' }, { transform: 'none' }], { duration: 'passage' });
+    wasInFlower.current = inFlower;
+  }, [inFlower, mayOpen]);
   return (
     <DefCell
       clues={sorted.map((c) => c.text)}
@@ -201,6 +213,9 @@ const ClueSlot = memo(function ClueSlot({ row, col, clues, currentArrow, stopped
       activeClue={currentArrow === null ? undefined : sorted.findIndex((c) => c.arrow === currentArrow)}
       inHand={stoppedOn}
       validated={solved}
+      blooms={blooms}
+      angle={(row * 31 + col * 17) % 72}
+      flowerRef={flower}
       onClick={() => on.define({ row, col })}
     />
   );
@@ -247,6 +262,8 @@ export interface PuzzleBoardProps {
   readonly entryAt: ReadonlyMap<string, string>;
   // Definition cells whose every clue word is fully solved → lit "done" surface (solo only).
   readonly solvedDefCells?: ReadonlySet<string>;
+  // Those whose words the player found alone: their clue turns into a flower.
+  readonly bloomedDefCells?: ReadonlySet<string>;
   // Letters « Vérifier » found wrong, until they are written again (solo only).
   readonly wrongPositions?: ReadonlySet<string>;
   // Letters that came from the solution (ADR-0135).
@@ -281,6 +298,7 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
     validatingPositions,
     entryAt,
     solvedDefCells,
+    bloomedDefCells,
     wrongPositions = NONE,
     givenPositions = NONE,
     readOnly = false,
@@ -330,6 +348,9 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
   const prevValidatedRef = useRef<ReadonlySet<string>>(validatedPositions);
   const solvedRef = useRef<(added: ReadonlySet<string>) => void>(() => {});
   const checking = useRef(false);
+  const guardRef = useRef(celebrateGuard);
+  useLayoutEffect(() => { guardRef.current = celebrateGuard; });
+  const mayOpen = useCallback(() => guardRef.current?.() !== false, []);
   const prevWrongRef = useRef(wrongPositions);
   solvedRef.current = (added) => {
     // Hydration restore (solo resume / pre-user-action): absorb the cells silently.
@@ -496,6 +517,8 @@ export const PuzzleBoard = forwardRef<PuzzleBoardHandle, PuzzleBoardProps>(funct
                   clues={cell.clues}
                   currentArrow={nav.highlightFor({ row, col }).currentArrow}
                   solved={solvedDefCells?.has(posKey(row, col))}
+                  blooms={bloomedDefCells?.has(posKey(row, col))}
+                  mayOpen={mayOpen}
                   on={on}
                 />
               );
