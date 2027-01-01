@@ -10,7 +10,7 @@ import { BackLink } from '@/ui/v2/BackLink';
 import { SkipLink } from '@/ui/v2/SkipLink';
 import { floatingBar, floatingItem, leavesOnScroll, useScrolled } from './floating';
 import { Ground } from './Ground';
-import { GroundFoot, PageFoot } from './PageGround';
+import { GroundFoot, PageFoot, type GardenFrom } from './PageGround';
 import { PageSky } from './PageSky';
 import { SkySheet } from './SkySheet';
 import { roundButton } from './pageStyles';
@@ -49,7 +49,7 @@ const brand = css({ display: 'none', lg: { display: 'inline-flex', alignItems: '
 const heading = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '29px', fontWeight: 'semibold', '@media (max-width: 343px)': { fontSize: '26px' }, lineHeight: '1.12', color: 'ws.skyText', outline: 'none' });
 
 /** A page away from the home: a strip of sky, a way back and a title. */
-export function SkyPage({ title, titleRef, backTo, wide = false, inDialog = false, ends = 'ground', children }: {
+export function SkyPage({ title, titleRef, backTo, wide = false, inDialog = false, ends = 'ground', gardenFrom = 'any', children }: {
   /** Absent where the page's own content holds the title. */
   readonly title?: string;
   /** For a title that takes the focus. */
@@ -61,6 +61,8 @@ export function SkyPage({ title, titleRef, backTo, wide = false, inDialog = fals
   readonly backTo: LinkProps['to'];
   /** Under the title, the ground of the page, and the garden at the bottom of a phone where the page is always short; a short page, all in one card, keeps the sky down to the garden at its foot. */
   readonly ends?: 'ground' | 'groundThenGarden' | 'garden';
+  /** The height of screen from which there is room for the garden both while the page waits and once its content is there: otherwise it would come or go with it. */
+  readonly gardenFrom?: GardenFrom;
   readonly children: ReactNode;
 }) {
   const { scroller: main, scrolled, onScroll } = useScrolled();
@@ -86,7 +88,7 @@ export function SkyPage({ title, titleRef, backTo, wide = false, inDialog = fals
           </header>
           {wide && title !== undefined ? <div className={cx(column, wideColumn, arrival)} {...arriving}><div className={wideTitle}><h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined} className={heading}>{title}</h1></div></div> : null}
           {title === undefined || ends === 'garden' ? words : <Ground>{words}</Ground>}
-          {ends === 'garden' ? <PageFoot /> : ends === 'groundThenGarden' ? <GroundFoot /> : null}
+          {ends === 'garden' ? <PageFoot /> : ends === 'groundThenGarden' ? <GroundFoot from={gardenFrom} /> : null}
         </div>
       </Scroller>
     </div>

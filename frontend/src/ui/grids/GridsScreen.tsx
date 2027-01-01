@@ -34,7 +34,7 @@ function CalendarView({ lists, month, onBrowse }: CalendarProps) {
   const waiting = !known && archiveLoading;
   const waited = useWaited(waiting);
   return (
-    <SkyPage title={t('grids.title')} ends="groundThenGarden" backTo="/">
+    <SkyPage title={t('grids.title')} ends="groundThenGarden" gardenFrom="50em" backTo="/">
       {waiting ? <MonthCalendarLoading /> : (
         <MonthCalendar
           month={month}

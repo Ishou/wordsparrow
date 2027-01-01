@@ -41,10 +41,14 @@ export function PageFoot() {
 
 // What is left of the screen under the words; it grows and shrinks with them, and draws nothing itself.
 const rest = css({ position: 'relative', visibility: 'hidden', flex: '1 1 0', minHeight: 0, containerType: 'size', pointerEvents: 'none', lg: { display: 'none' } });
-// Whole or not at all, and only on a screen tall enough for what a page waits for to leave it its place.
-const inRest = css({ display: 'none', '@media (min-height: 800px)': { '@container (min-height: 165px)': { display: 'block', visibility: 'visible', position: 'absolute', insetInline: 0, bottom: 0 } } });
+// Whole or not at all: the wider the phone, the taller the drawing.
+const inRest = css({ display: 'none' });
+const shown = { '@container (min-height: 200px) or ((min-height: 165px) and (max-width: 400px))': { display: 'block', visibility: 'visible', position: 'absolute', insetInline: 0, bottom: 0 } } as const;
+const fromHeight = { any: css(shown), '45em': css({ '@media (min-height: 45em)': shown }), '50em': css({ '@media (min-height: 50em)': shown }) };
 
-/** The same garden on a phone, at the bottom of the screen, under a page known to be short before its content is there. */
-export function GroundFoot() {
-  return <div className={rest} data-foot="" aria-hidden="true"><div className={inRest}><Garden view="phone" className={phoneGarden} /><Garden view="wide" className={wideGarden} /></div></div>;
+export type GardenFrom = keyof typeof fromHeight;
+
+/** The same garden on a phone, at the bottom of the screen, under a page known to be short before its content is there. `from`: see `SkyPage`. */
+export function GroundFoot({ from }: { readonly from: GardenFrom }) {
+  return <div className={rest} data-foot="" aria-hidden="true"><div className={cx(inRest, fromHeight[from])}><Garden view="phone" className={phoneGarden} /><Garden view="wide" className={wideGarden} /></div></div>;
 }

@@ -46,7 +46,7 @@ const radioInput = css({ flex: 'none', width: '20px', height: '20px', margin: 0,
 const noteField = css({ minHeight: '84px', paddingBlock: '12px', resize: 'vertical', lineHeight: '24px' });
 const notice = css({ margin: 0, fontSize: '14px', lineHeight: '20px', color: 'ws.textMuted' });
 const noticeLink = cx(focusRing, css({ color: 'ws.text', fontWeight: 'black', textDecoration: 'underline', borderRadius: '6px' }));
-const actions = cx(rowPastWords, css({ display: 'flex', gap: '10px' }));
+const actions = cx(rowPastWords, css({ display: 'flex', flexWrap: 'wrap', gap: '10px', '& > button': { flex: '1 1 7em', width: 'auto' } }));
 
 export interface ReportClueSheetProps {
   readonly surveyClient?: SurveyClient | null;

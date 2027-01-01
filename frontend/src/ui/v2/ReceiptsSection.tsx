@@ -13,8 +13,8 @@ import { useBillingGate } from './useBillingGate';
 
 const card = cx(plainCard, css({ padding: '4px 18px' }));
 const list = css({ listStyle: 'none', margin: 0, padding: 0, '& > :not(:last-child)': { borderBottom: '1px solid token(colors.ws.line)' } });
-const row = css({ display: 'flex', alignItems: 'center', gap: '12px', minHeight: '52px' });
-const dateText = css({ flex: 1, minWidth: 0, fontSize: '15.5px', fontWeight: 'bold' });
+const row = css({ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px', minHeight: '52px' });
+const dateText = css({ flex: '1 1 6em', minWidth: 0, fontSize: '15.5px', fontWeight: 'bold' });
 const amountText = css({ flex: 'none', fontSize: '15.5px', fontWeight: 'black', fontVariantNumeric: 'tabular-nums' });
 const more = cx(css({ width: '100%', minHeight: '52px', padding: 0, border: 0, borderTop: '1px solid token(colors.ws.line)', bg: 'transparent', color: 'inherit', fontFamily: 'inherit', fontSize: '15.5px', fontWeight: 'black', cursor: 'pointer' }), wordsNotReady);
 const srOnly = css({ srOnly: true });
