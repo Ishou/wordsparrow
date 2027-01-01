@@ -219,13 +219,13 @@ them and never writes its own.
 | `geste` | 120 ms | the answer to a finger or a pointer, a window going away |
 | `passage` | 220 ms | a sheet, a window or a page coming or going |
 | `eclosion` | 420 ms | a flower opens |
-| `fete` | 1.6 s | once, a finished grid, or a touch on the sun or the moon |
+| `fete` | 1.6 s | once, a finished grid, or a touch on the sun, the moon or the house of the garden |
 
 | Easing | For |
 |---|---|
 | `arrive` | what comes in: fast, then settles |
 | `part` | what goes away: slow, then fast |
-| `rebond` | a flower and the bird, nothing else |
+| `rebond` | a flower, the bird and its family at the door, nothing else |
 
 - What goes away never takes longer than what comes in.
 - `prefers-reduced-motion` is set in the tokens and nowhere else: each duration
