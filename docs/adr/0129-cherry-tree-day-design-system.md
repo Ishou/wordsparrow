@@ -457,7 +457,7 @@ keeps the next one waiting: the cursor moves first, the animation follows.
 | « Vérifier » back | its icon opens once, `eclosion` |
 | Grid finished | the board becomes its picture and goes to its place, `eclosion`; flowers open and the green leaves in rings around the last letter, then the title and the bird, one `fete` in all. A press or a key shows the end at once. Not played for a grid opened again. Since 2026-12-31 the title comes first, at once, for it is what is read: only the picture and the bird take their time |
 | Letter of another player | fades in, `passage` |
-| Cursor of another player | a ring of 3 px in the colour of their seat, with their initial, glides from cell to cell, `passage`; their word is no longer tinted |
+| Cursor of another player | a ring of 3 px in the colour of their seat, with their initial and a small point towards their next letter, glides from cell to cell, `passage`; their word is no longer tinted |
 | Word of another player | its colour and its leaves fade in along the word, `passage`; all at once while the player is writing. Nothing rises, nothing vibrates; the score of the finder pops, `passage` |
 | Another word | its pink unfolds in reading order, and the clue comes from the side of the word just left, `geste` |
 

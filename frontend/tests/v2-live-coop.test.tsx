@@ -615,7 +615,7 @@ describe('v2 CoopPresenceLayer', () => {
     const { container } = render(
       <CoopPresenceLayer subscribeToRemotePresence={stream.subscribe} currentSessionId={selfId} playersBySessionId={playersBySessionId} validatedPositions={validated} />,
     );
-    const go = (sessionId: SessionId, column: number | null) => act(() => stream.dispatch({ type: 'presenceUpdated', sessionId, row: column === null ? null : 0, column, direction: column === null ? null : 'across' } as GameEvent));
+    const go = (sessionId: SessionId, column: number | null, direction: 'across' | 'down' = 'across') => act(() => stream.dispatch({ type: 'presenceUpdated', sessionId, row: column === null ? null : 0, column, direction: column === null ? null : direction } as GameEvent));
     return { go, cursors: () => [...container.querySelectorAll<HTMLElement>('[data-cursor]')] };
   }
 
@@ -626,6 +626,15 @@ describe('v2 CoopPresenceLayer', () => {
     expect(cursors()).toEqual([]);
     go(peerId, 1);
     expect(cursors().map((c) => [c.textContent, c.style.transform])).toEqual([['A', 'translate(58px, 0px)']]);
+  });
+
+  it('points the way the other player writes, and follows a turn', () => {
+    const { go, cursors } = open();
+    const headings = () => cursors().map((c) => c.querySelector('[data-heading]')?.getAttribute('data-heading'));
+    go(peerId, 1);
+    expect(headings()).toEqual(['across']);
+    go(peerId, 1, 'down');
+    expect(headings()).toEqual(['down']);
   });
 
   it('moves the same cursor from cell to cell, so that it can glide', () => {
