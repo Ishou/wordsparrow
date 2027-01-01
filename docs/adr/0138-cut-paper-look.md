@@ -4,6 +4,8 @@
 
 Accepted. Amends ADR-0129 §2 to §5, §7, §10, §11 and §14 to §16: colours, sky, type, shapes, the look of
 the grid, the bird and the scenery. A screen not redrawn yet keeps the drawings of ADR-0129 (§11 below).
+The 2027-01-01 amendment to §8 supersedes ADR-0005 §6 (type-only wordmark) and the wordmark half of
+ADR-0043 §4 (bicolor Fraunces wordmark) — the sparrow icon spec in ADR-0043 §4 is untouched.
 
 ## Context
 
