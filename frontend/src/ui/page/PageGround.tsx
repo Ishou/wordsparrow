@@ -39,12 +39,12 @@ export function PageFoot() {
   return <div className={foot} aria-hidden="true"><Garden view="phone" className={phoneGarden} /><Garden view="wide" className={wideGarden} /></div>;
 }
 
-// What is left of the screen under a short page, and nothing at all under a long one.
-const rest = css({ position: 'relative', flex: '1 1 0', minHeight: 0, containerType: 'size', pointerEvents: 'none', lg: { display: 'none' } });
-// It sinks where there is less room than its height, rather than rise behind the words above.
-const inRest = css({ display: 'none', '@container (min-height: 110px)': { display: 'block', position: 'absolute', insetInline: 0, bottom: 'min(0px, 100cqh - 165px)' } });
+// What is left of the screen under the words; it grows and shrinks with them, and draws nothing itself.
+const rest = css({ position: 'relative', visibility: 'hidden', flex: '1 1 0', minHeight: 0, containerType: 'size', pointerEvents: 'none', lg: { display: 'none' } });
+// Whole or not at all, and only on a screen tall enough for what a page waits for to leave it its place.
+const inRest = css({ display: 'none', '@media (min-height: 800px)': { '@container (min-height: 165px)': { display: 'block', visibility: 'visible', position: 'absolute', insetInline: 0, bottom: 0 } } });
 
-/** The same garden on a phone, at the bottom of the screen, when the ground of a page is almost empty. */
+/** The same garden on a phone, at the bottom of the screen, under a page known to be short before its content is there. */
 export function GroundFoot() {
   return <div className={rest} data-foot="" aria-hidden="true"><div className={inRest}><Garden view="phone" className={phoneGarden} /><Garden view="wide" className={wideGarden} /></div></div>;
 }

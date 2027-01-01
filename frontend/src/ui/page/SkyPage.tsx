@@ -59,8 +59,8 @@ export function SkyPage({ title, titleRef, backTo, wide = false, inDialog = fals
   /** The screen under it already holds the page's landmark. */
   readonly inDialog?: boolean;
   readonly backTo: LinkProps['to'];
-  /** Under the title, the ground of the page; a short page, all in one card, keeps the sky down to the garden at its foot. */
-  readonly ends?: 'ground' | 'garden';
+  /** Under the title, the ground of the page, and the garden at the bottom of a phone where the page is always short; a short page, all in one card, keeps the sky down to the garden at its foot. */
+  readonly ends?: 'ground' | 'groundThenGarden' | 'garden';
   readonly children: ReactNode;
 }) {
   const { scroller: main, scrolled, onScroll } = useScrolled();
@@ -86,7 +86,7 @@ export function SkyPage({ title, titleRef, backTo, wide = false, inDialog = fals
           </header>
           {wide && title !== undefined ? <div className={cx(column, wideColumn, arrival)} {...arriving}><div className={wideTitle}><h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined} className={heading}>{title}</h1></div></div> : null}
           {title === undefined || ends === 'garden' ? words : <Ground>{words}</Ground>}
-          {ends === 'garden' ? <PageFoot /> : <GroundFoot />}
+          {ends === 'garden' ? <PageFoot /> : ends === 'groundThenGarden' ? <GroundFoot /> : null}
         </div>
       </Scroller>
     </div>
