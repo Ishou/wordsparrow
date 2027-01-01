@@ -347,8 +347,10 @@ ADR-0096  grid/domain/src/main/kotlin/com/bliss/grid/domain/model/Word.kt  Word.
 ADR-0096  grid/infrastructure/src/main/kotlin/com/bliss/grid/infrastructure/persistence/CsvWordRepository.kt  Ingest folds interior hyphens into separator offsets (was: drop non-A-Z); other non-A-Z chars still drop
 ADR-0096  grid/api/openapi.yaml  DefinitionCell.separators (offsets, default []); Clue unchanged
 ADR-0096  frontend/src/ui/components/grid/PuzzleBoard.tsx  Hyphen overlay drawn in the inter-cell GAP along the arrow axis
-ADR-0096  game/api/openapi.yaml  GameDefinitionClue.separators (optional; absent = empty, no implementation yet — see ADR-0096 workstream part 1/3)
+ADR-0096  game/api/openapi.yaml  GameDefinitionClue.separators (optional; absent = empty)
 ADR-0096  game/api/asyncapi.yaml  GameDefinitionClue.separators; mirrors game/api/openapi.yaml
+ADR-0096  game/domain/src/main/kotlin/com/bliss/game/domain/GameCell.kt  A shared game keeps the separators of the grid it copies
+ADR-0096  game/infrastructure/src/main/kotlin/com/bliss/game/infrastructure/persistence/PostgresLobbyRepository.kt  Separators stored with the clue; absent in older games = empty
 ADR-0097  grid/infrastructure/src/main/kotlin/com/bliss/grid/infrastructure/persistence/CsvWordRepository.kt  Corpus read path is Hetzner Object Storage via fromStream(), not the classpath CSV (supersedes ADR-0013 §8); startup fetch + cached-file fallback
 ADR-0097  grid/infrastructure/src/main/resources/words/words-fr.csv  Corpus + themed overlays leave the public repo/image; source of truth is the private wordsparrow-clue-data repo, runtime copy is a private Hetzner bucket
 ADR-0097  terraform/**  Private Hetzner Object Storage bucket + scoped read-only/write keys (OpenTofu); key inventoried in docs/secrets.md

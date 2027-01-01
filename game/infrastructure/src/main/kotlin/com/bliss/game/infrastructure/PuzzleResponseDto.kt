@@ -51,6 +51,7 @@ internal sealed class CellDto {
         val clueId: String,
         val text: String,
         val arrow: String,
+        val separators: List<Int> = emptyList(),
     ) : CellDto()
 
     @Serializable

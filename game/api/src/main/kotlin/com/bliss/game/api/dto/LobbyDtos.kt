@@ -136,6 +136,7 @@ data class GameDefinitionClueDto(
     val id: String,
     val text: String,
     val arrow: String,
+    val separators: List<Int> = emptyList(),
 )
 
 @Serializable
