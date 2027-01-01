@@ -355,15 +355,15 @@ describe('a finished game whose host has left for good', () => {
   const names = () => screen.getAllByRole('button').map((b) => b.textContent);
 
   it.each([
-    ['a race', racing(iWon, 'COMPLETED'), ['Rejouer la course', 'Revenir au salon', 'Retour à l’accueil']],
-    ['a shared game', together, ['Rejouer ensemble', 'Revenir au salon', 'Retour à l’accueil']],
+    ['a race', racing(iWon, 'COMPLETED'), ['Revoir la grille', 'Rejouer la course', 'Revenir au salon', 'Retour à l’accueil']],
+    ['a shared game', together, ['Revoir la grille', 'Rejouer ensemble', 'Revenir au salon', 'Retour à l’accueil']],
   ])('is taken over from its result, then started again: %s', async (_what, lobby, mine) => {
     const { send } = await openLobby({ ...lobby, ownerSessionId: 'lea' });
-    expect(names()).toEqual(['Retour à l’accueil']);
+    expect(names()).toEqual(['Revoir la grille', 'Retour à l’accueil']);
     send(taken(null));
     expect(spoken()).toBe('Cette partie n’a plus d’hôte');
     expect(screen.getAllByText('Cette partie n’a plus d’hôte').length).toBe(2);
-    expect(names()).toEqual(['Reprendre la partie', 'Retour à l’accueil']);
+    expect(names()).toEqual(['Revoir la grille', 'Reprendre la partie', 'Retour à l’accueil']);
     expect(screen.queryByText(/dans \d+ s/)).toBeNull();
     expect(screen.queryByText('Hôte')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Reprendre la partie' }));
@@ -644,5 +644,98 @@ describe('a player the host removes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Je retire Lea' }));
     expect(sent).toContainEqual(['removePlayer', 'lea']);
     expect(properties[tracked.indexOf('player_removed:v1')]).toBe(`where=${where}`);
+  });
+});
+
+describe('looking at the finished grid again', () => {
+  const pressed = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  const entries = ['O', 'U', 'I'].map((of, i) => ({ row: 0, column: i + 1, letter: of, sessionId: 'lea', writtenAt: inMs(0) }));
+  const lockedPositions = entries.map(({ row, column }) => ({ row, column, lockedBy: 'lea' }));
+  const solved = { entries, lockedPositions, completedAt: inMs(0) };
+  const shared = { ...racing(under, 'COMPLETED'), mode: 'TOGETHER', game: { ...racing(under).game, ...solved, race: undefined } };
+  const raced = { ...racing(iWon, 'COMPLETED'), game: { ...racing(iWon).game, ...solved } };
+  const other = { ...puzzle, id: 'p2', cells: [{ ...puzzle.cells[0], clues: [{ text: 'Suivante', arrow: 'right' }] }, ...puzzle.cells.slice(1)] };
+  const next = { ...started, puzzle: other, startedAt: inMs(3000) } as unknown as GameEvent;
+  const shows = (clue: string) => expect(screen.queryAllByText(clue).length).toBeGreaterThan(0);
+
+  it.each([['together', shared, 'var(--colors-ws-seat1)', '01:00'], ['in a race', raced, '', '02:00']])('shows all of it as it was left, and sends nothing: %s', async (_how, lobby, tint, time) => {
+    const { container, send } = await openLobby(lobby);
+    pressed('Revoir la grille');
+    sent = [];
+    expect(cells().map(({ value }) => value)).toEqual(['O', 'U', 'I']);
+    expect(cells()[0]!.parentElement!.style.getPropertyValue('--player-color')).toBe(tint);
+    shows('Affirmation');
+    expect(screen.getByRole('timer', { name: `Temps ${time}` })).toBeInTheDocument();
+    await wait(2000);
+    expect(screen.getByRole('timer', { name: `Temps ${time}` })).toBeInTheDocument();
+    fireEvent.pointerDown(cells()[1]!);
+    act(() => cells()[1]!.focus());
+    type('x');
+    send({ type: 'presenceUpdated', sessionId: 'lea', row: 0, column: 2, direction: 'across', updatedAt: inMs(0) } as unknown as GameEvent);
+    expect(cells().map(({ value }) => value)).toEqual(['O', 'U', 'I']);
+    expect(container.querySelectorAll('[data-cursor]')).toHaveLength(0);
+    expect(screen.queryByRole('img', { name: /en ligne/ })).toBeNull();
+    expect(sent).toEqual([]);
+    pressed('Retour');
+    expect(cells()).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Revoir la grille' })).toHaveFocus();
+  });
+
+  it('keeps it on screen when the next game starts, until the player joins it', async () => {
+    const { send } = await openLobby(shared);
+    pressed('Revoir la grille');
+    await wait(500);
+    expect(screen.queryByText('La partie suivante a commencé')).toBeNull();
+    send(next);
+    await wait(500);
+    expect(cells().map(({ value }) => value)).toEqual(['O', 'U', 'I']);
+    expect(screen.getByText('La partie suivante a commencé')).toHaveAttribute('role', 'status');
+    send({ type: 'wordLocked', positions: [1, 2, 3].map((column) => ({ row: 0, column })), lockedBy: 'lea' } as unknown as GameEvent);
+    await wait(2000);
+    expect(spoken()).toBe('');
+    pressed('La rejoindre');
+    shows('Suivante');
+    expect(cells()[0]).toHaveValue('');
+    expect(wins).toBe(0);
+  });
+
+  it('keeps it on screen through the start of the next race, which the way back leads to as well', async () => {
+    const { send } = await openLobby(raced);
+    pressed('Revoir la grille');
+    send(next, raceState(under));
+    await wait(100);
+    expect(screen.getByText('La course suivante est lancée')).toBeInTheDocument();
+    expect(spoken() + spoken('assertive')).toBe('');
+    pressed('Retour');
+    expect(screen.getByText('3')).toBeInTheDocument();
+    await wait(3100);
+    shows('Suivante');
+  });
+
+  it('keeps it on screen when the others are back in the room', async () => {
+    const { send } = await openLobby(shared);
+    pressed('Revoir la grille');
+    send({ type: 'lobbyState', ...waiting, mode: 'TOGETHER' } as unknown as GameEvent);
+    expect(cells()).toHaveLength(3);
+    expect(screen.getByText('Retour au salon')).toBeInTheDocument();
+    pressed('Y aller');
+    expect(cells()).toHaveLength(0);
+    shows('Lancer la partie');
+  });
+
+  it('gives way to the end of the lobby', async () => {
+    const { send } = await openLobby(shared);
+    pressed('Revoir la grille');
+    send({ type: 'error', errorType: 'https://bliss.example/errors/protocol', status: 404, title: '', detail: '' } as unknown as GameEvent);
+    expect(cells()).toHaveLength(0);
+  });
+
+  it('shows a cut of the connection over it, as the results do', async () => {
+    const { send } = await openLobby(shared);
+    pressed('Revoir la grille');
+    send(next);
+    connection('reconnecting');
+    await wait(5100);
+    expect(screen.getByTestId('toast')).toHaveTextContent('Connexion perdue');
   });
 });

@@ -510,6 +510,7 @@ ADR-0133  game/api/**/LobbyRooms.kt             Races: while the host is away, t
 ADR-0133  game/api/**/routes/LobbyWebSocketRoute.kt  Races: letters, locks and end go to their player only; the 10 s to the next race begin once nobody present is still playing (§5)
 ADR-0133  game/infrastructure/**/persistence/**   `race_grids` follows sign-in, sign-out and renaming; a finisher who leaves keeps their row until the next race; deletion and erasure remove it (§5, §7)
 ADR-0133  frontend/src/ui/v2/multiplayer/**       Races: the choice of mode shows only when the server sends `mode`; the host sees who is still playing before starting again
+ADR-0133  frontend/src/ui/v2/multiplayer/RaceResults.tsx  Races: only a player who finished can see their grid again (2027-01-01 amendment)
 ADR-0133  game/domain/**/Race.kt                  Races: giving up is final; a race without a winner stays IN_PROGRESS, COMPLETED still means won (2026-12-29 amendment)
 ADR-0133  game/application/**/usecases/**         Races: the host ends a race at any time, naming its puzzle before the win (2026-12-29 amendment)
 ADR-0106  terraform/k8s/providers/hetzner/server.tf              `fip_holder = count.index == 0` gates the DNAT + `bliss.io/fip-holder` label to worker[0]. (The "non-holders must alias NO FIP" rule is amended by ADR-0112: each non-holder now aliases its OWN assigned egress FIP — safe because the black hole only happened when the SHARED ingress FIP was aliased on a non-assigned node. DNAT/label stay holder-only.)
@@ -556,6 +557,7 @@ ADR-0113  game/application/**/usecases/*                  RematchUseCase + Retur
 ADR-0113  game/api/asyncapi.yaml                          Adds owner-only rematch + returnToSalon command frames; reuses gameStarted / lobbyState broadcasts (no new server->client event)
 ADR-0113  game/api/**/routes/LobbyWebSocketRoute*         Wires the two commands; scheduleRematch on the gameSolved path (backgroundScope + delay, only with somebody present, re-check state + completedAt, mirrors scheduleReconnectGrace)
 ADR-0113  frontend/src/**/multiplayer/ResultatsScreen*    10s "Nouvelle partie dans N" countdown (completedAt+delay); host Rejouer maintenant / Annuler; all keep Accueil
+ADR-0113  frontend/src/ui/v2/multiplayer/FinishedGrid.tsx  "Revoir la grille", right under the picture: a client-only copy of the finished game stays on screen when the next one starts, until the player joins (2027-01-01 amendment)
 ADR-0115  survey/api/openapi.yaml                        `mine` self-report flag on SignalementSummary; GET /v1/signalements/historique (flat, 200-cap, contribuer-gated)
 ADR-0115  survey/**/*Signalement*                         Amends ADR-0103: self-flag derived from reporter_id at read time (RGPD-safe); historique is a triaged-only, ungrouped, capped maintainer view
 ADR-0116  survey/api/openapi.yaml                        POST /v1/signalements/{reportId}/undo — reopen a triaged report (revertToPending, clears triaged_at/by)

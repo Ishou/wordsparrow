@@ -236,3 +236,11 @@ What follows from the rules above:
 - Until someone wins, the race counts as an active game of its host (ADR-0098).
 - No new frame for the others: `raceState` says it all. Nothing is measured.
 - Storage: one column added to `race_grids`, which the previous version ignores.
+
+## Amendment 2027-01-01 — seeing a finished race grid again
+
+A player who finished their own grid can open it again from the result (ADR-0113,
+amendment of the same day), and it stays on screen through the 3 seconds and the
+start of the next race. A player who gave up or has not finished never gets this
+action: it would show them nothing but their own unfinished letters, and the
+solution is never shown.

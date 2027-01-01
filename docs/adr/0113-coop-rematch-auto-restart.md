@@ -207,3 +207,22 @@ not. Otherwise the lobby stays `COMPLETED` and counts for no active game (ADR-00
 A host who comes back finds the results, with "Rejouer ensemble" and "Revenir au
 salon". A friend who comes back without the host finds the results too, and waits
 for the host: only the host starts a game.
+
+## Amendment 2027-01-01: the finished grid can be seen again
+
+The win screen of §4 shows a picture of the grid, with a few of its cells, and the
+next game took even that away after 10 seconds. Every player now finds "Revoir la
+grille" there, in the words of the win screen played alone, right under the picture. It opens
+the whole finished board as the game screen showed it: the letters in the colour of
+their finder, the clues, the zoom and the time of the game.
+
+- **Kept on the client.** The page keeps a copy of the finished game while its grid
+  is open. Nothing is sent, and neither the server nor a schema changes. A reload
+  gives the current state of the lobby.
+- **The next game waits for the player.** `gameStarted` and `lobbyState(WAITING)`
+  no longer change the screen while the grid is open. A line says what happened,
+  with one action to join. The way back leads to the same place: the results, or
+  where the others now are. A removed player or a lobby that is gone still leads to
+  the page that says so.
+- **Cost accepted.** The others start without a player who is still looking. The
+  game counts that player as present, as it does one who has not written yet.

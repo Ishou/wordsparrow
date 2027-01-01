@@ -54,6 +54,8 @@ export interface LobbyConnectionArgs {
   readonly refreshIdentity?: () => void;
   /** Start of the race whose result this player went to see, away from a grid they may still finish. */
   readonly atResultsOf?: string | null;
+  /** The finished grid is on screen: what the others play meanwhile is not told. */
+  readonly lookingBack?: boolean;
 }
 
 // Returned by useLobbyConnection; consumed by both the prod route and v2 routes.
@@ -128,6 +130,8 @@ const isRejoinDenialFrame = (event: GameEvent): boolean =>
   (event.errorType === 'https://bliss.example/errors/wrong-code' ||
     event.errorType === 'https://bliss.example/errors/lobby-full');
 
+const saidNowhere = () => {};
+
 const RESTORED_MS = 3_000;
 // A server being replaced is back before most players have stopped typing, and nothing they type is lost.
 const QUIET_MS = 5_000;
@@ -148,6 +152,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
     onJoinDenied,
     refreshIdentity,
     atResultsOf = null,
+    lookingBack = false,
   } = args;
 
   // Ref keeps the subscribe handler stable across re-renders.
@@ -243,7 +248,9 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
   // One toast per LOST transition (ADR-0050 one-shot rule) — the retry loop's reconnecting/connecting churn stays silent.
   const connectionLostRef = useRef(false);
   const inGridRef = useRef(false);
-  const inGrid = ownState(view.lobby, currentPlayerId) === 'IN_PROGRESS' && (atResultsOf === null || atResultsOf !== view.lobby.game?.startedAt);
+  const lookingBackRef = useRef(lookingBack);
+  lookingBackRef.current = lookingBack;
+  const inGrid = !lookingBack && ownState(view.lobby, currentPlayerId) === 'IN_PROGRESS' && (atResultsOf === null || atResultsOf !== view.lobby.game?.startedAt);
   inGridRef.current = inGrid;
   // Terminal server verdict received — the teardown disconnect must not re-trigger the lost-toast.
   const terminalRef = useRef(false);
@@ -504,7 +511,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
     const ctx: MultiAnnounceContext = { localPlayerId: currentPlayerId, inRace, pseudonymByPlayerId };
     const unsubscribe = gameClient.subscribe((event) => {
       const text = multiAnnouncementFor(event, ctx);
-      if (text != null) announce(text);
+      if (text != null && !(event.type === 'gameStarted' && lookingBackRef.current)) announce(text);
     });
     return unsubscribe;
   }, [gameClient, currentPlayerId, inRace, pseudonymByPlayerId, announce]);
@@ -642,7 +649,7 @@ export function useLobbyConnection(args: LobbyConnectionArgs): LobbyConnection {
     () => (gamePuzzle ? gamePuzzleToPuzzle(gamePuzzle) : null),
     [gamePuzzle],
   );
-  useLobbySpeech(gameClient, { localPlayerId: currentPlayerId, inRace, pseudonymByPlayerId, puzzle: gridPuzzle, lockedPositions: lobby.game?.lockedPositions, announce });
+  useLobbySpeech(gameClient, { localPlayerId: currentPlayerId, inRace, pseudonymByPlayerId, puzzle: gridPuzzle, lockedPositions: lobby.game?.lockedPositions, announce: lookingBack ? saidNowhere : announce });
   // Stable reference for `Grid.initialEntries`: only re-computed when the
   // domain `entries` array reference changes (i.e. on `lobbyState` after
   // reconnect or on the loader's REST snapshot). The reducer leaves

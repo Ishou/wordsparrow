@@ -7,13 +7,15 @@ import { posKey } from '@/ui/components/grid/playLayout';
 import { playTime } from '@/ui/home/homeText';
 import { t } from '@/ui/i18n';
 import { PopUpGrid } from '@/ui/page/PopUpGrid';
-import { button, onSky, primary } from '@/ui/page/pageStyles';
+import { button, onSky, primary, textButton } from '@/ui/page/pageStyles';
+import { focusable } from '@/ui/home/homeStyles';
 import { PlayerFace } from '@/ui/page/PlayerFace';
 import { ResultLayout, ResultLine } from '@/ui/page/ResultLayout';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { ClaimCard } from './ClaimCard';
 import { hostStarts } from './hostStarts';
-import { claimInView, count, crowded, list, mainAction, name, others, row } from './resultStyles';
+import { LookAgain } from './LookAgain';
+import { claimInView, count, crowded, list, mainAction, name, others, row, wayHome } from './resultStyles';
 import { useTitleAfterClaim } from './useTitleAfterClaim';
 
 const hostBadge = css({ flex: 'none', padding: '4px 10px', borderRadius: 'wsTag', bg: 'ws.markerSoft', color: 'ws.onMarkerSoft', fontSize: '13.5px', fontWeight: 'black' });
@@ -35,11 +37,15 @@ export interface ResultatsScreenProps {
   readonly onCancelRematch: () => void;
   /** Given while the game has no host and this player may become it. */
   readonly onClaim?: () => Promise<void>;
+  /** Shows the finished grid itself; absent when it is not known. */
+  readonly onLook?: () => void;
+  /** Back from that grid. */
+  readonly returned?: boolean;
   readonly onHome: () => void;
 }
 
 /** The end of a shared game: the grid in everyone's colours and the letters each one found (ADR-0102). */
-export function ResultatsScreen({ durationMs, puzzle, entries, players, currentPlayerId, host, lockedPositions, secondsUntilRematch, isHost, onRematchNow, onCancelRematch, onClaim, onHome }: ResultatsScreenProps) {
+export function ResultatsScreen({ durationMs, puzzle, entries, players, currentPlayerId, host, lockedPositions, secondsUntilRematch, isHost, onRematchNow, onCancelRematch, onClaim, onLook, returned = false, onHome }: ResultatsScreenProps) {
   // ADR-0066 (e): score is account-scoped — tally + lookup key on `playerId`.
   const scores = useMemo(() => tallyValidatedLetters(lockedPositions), [lockedPositions]);
   const lettersOf = (p: Player) => scores.get(p.playerId) ?? 0;
@@ -74,6 +80,7 @@ export function ResultatsScreen({ durationMs, puzzle, entries, players, currentP
         }
         picture={puzzle ? <PopUpGrid puzzle={puzzle} letters={entries} seatAt={seatAt} /> : null}
       >
+        {onLook ? <LookAgain onLook={onLook} returned={returned} /> : null}
         <ul className={cx(list, players.length > 4 && crowded)} aria-label={t('v2.multiplayer.presence.aria.players')}>
           {ranked.map((p) => (
             <li key={p.playerId} className={row}>
@@ -88,8 +95,8 @@ export function ResultatsScreen({ durationMs, puzzle, entries, players, currentP
         {isHost ? <div className={mainAction}><button type="button" className={cx(button, primary)} onClick={onRematchNow}>{t('v2.multiplayer.resultats.rematchNow')}</button></div> : null}
         <div className={others}>
           {isHost ? <button type="button" className={cx(button, onSky)} onClick={onCancelRematch}>{t('v2.multiplayer.resultats.cancelRematch')}</button> : null}
-          <button type="button" className={cx(button, onSky)} onClick={onHome}>{t('v2.multiplayer.resultats.home')}</button>
         </div>
+        <div className={wayHome}><button type="button" className={cx(textButton, focusable)} onClick={onHome}>{t('v2.multiplayer.resultats.home')}</button></div>
       </ResultLayout>
     </SkyPage>
   );

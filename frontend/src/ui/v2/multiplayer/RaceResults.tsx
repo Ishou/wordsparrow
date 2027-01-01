@@ -6,15 +6,17 @@ import { useAnnouncer } from '@/ui/components/a11y/Announcer';
 import { playTime } from '@/ui/home/homeText';
 import { t } from '@/ui/i18n';
 import { PopUpGrid } from '@/ui/page/PopUpGrid';
-import { button, onSky, primary } from '@/ui/page/pageStyles';
+import { button, onSky, primary, textButton } from '@/ui/page/pageStyles';
+import { focusable } from '@/ui/home/homeStyles';
 import { PlayerFace } from '@/ui/page/PlayerFace';
 import { ResultLayout, ResultLine } from '@/ui/page/ResultLayout';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { ClaimButton } from './ClaimButton';
 import { ClaimCard } from './ClaimCard';
 import { hostStarts } from './hostStarts';
+import { LookAgain } from './LookAgain';
 import { EndRaceSheet, GiveUpSheet, type RaceEnding } from './RaceQuestions';
-import { claimInView, count, crowded, list, mainAction, name, others, row } from './resultStyles';
+import { claimInView, count, crowded, list, mainAction, name, others, row, wayHome } from './resultStyles';
 
 const noHost = css({ margin: '6px 0 0', textAlign: 'center', color: 'inherit', fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'bold', lineHeight: '22px' });
 const claim = css({ display: 'flex', flexDirection: 'column', gap: '8px' });
@@ -48,6 +50,10 @@ export interface RaceResultsProps {
   readonly onReturnToSalon: () => void;
   /** Given while the game has no host and this player may become it. */
   readonly onClaim?: () => Promise<void>;
+  /** Shows the finished grid itself, to a player who finished it. */
+  readonly onLook?: () => void;
+  /** Back from that grid. */
+  readonly returned?: boolean;
   readonly onHome: () => void;
 }
 
@@ -68,11 +74,12 @@ const secondsTo = (end: number): number => Math.ceil((end - Date.now()) / 1000);
 const endOf = (nextStartAt: Instant, clockOffsetMs: number): number => Math.min(Date.parse(nextStartAt) + clockOffsetMs, Date.now() + NEXT_RACE_MS);
 
 /** The end of a race for this player, while others may still be playing (ADR-0133). */
-export function RaceResults({ state, race, startedAt, players, currentPlayerId, host, isHost, canStart, puzzle, entries, clockOffsetMs = 0, onFinish, onGiveUp, onRematch, onReturnToSalon, onClaim, onHome }: RaceResultsProps) {
+export function RaceResults({ state, race, startedAt, players, currentPlayerId, host, isHost, canStart, puzzle, entries, clockOffsetMs = 0, onFinish, onGiveUp, onRematch, onReturnToSalon, onClaim, onLook, returned = false, onHome }: RaceResultsProps) {
   const { standings, nextStartAt } = race;
   const title = useRef<HTMLHeadingElement>(null);
   // Back finds the page where it was left.
-  useEffect(() => title.current?.focus({ preventScroll: true }), []);
+  const cameBack = useRef(returned).current;
+  useEffect(() => { if (!cameBack) title.current?.focus({ preventScroll: true }); }, [cameBack]);
 
   const [seconds, setSeconds] = useState<number | null>(null);
   useEffect(() => {
@@ -120,7 +127,7 @@ export function RaceResults({ state, race, startedAt, players, currentPlayerId, 
 
   // One message at a time: a second one said at once would erase the first.
   const { say } = useAnnouncer();
-  const told = useRef<{ readonly place: number | null; readonly next: Instant | null; readonly heading: string; readonly gaveUp: boolean; readonly waits: string | null }>({ place: null, next: null, heading, gaveUp, waits: null });
+  const told = useRef<{ readonly place: number | null; readonly next: Instant | null; readonly heading: string; readonly gaveUp: boolean; readonly waits: string | null }>(cameBack ? { place: myPlace, next: nextStartAt, heading, gaveUp, waits } : { place: null, next: null, heading, gaveUp, waits: null });
   useEffect(() => {
     const { place: toldPlace, next, heading: toldHeading, gaveUp: toldGaveUp, waits: toldWaits } = told.current;
     told.current = { place: myPlace, next: nextStartAt, heading, gaveUp, waits };
@@ -156,6 +163,7 @@ export function RaceResults({ state, race, startedAt, players, currentPlayerId, 
         }
         picture={mine && puzzle ? <PopUpGrid puzzle={puzzle} letters={entries} unfinished={myPlace === null} /> : null}
       >
+        {onLook && myPlace !== null ? <LookAgain onLook={onLook} returned={returned} /> : null}
         <ul className={cx(list, ranked.length + late.length > 4 && crowded)} aria-label={t('v2.multiplayer.presence.aria.players')}>
           {ranked.map((s) => {
             const offline = isAway(s);
@@ -200,8 +208,8 @@ export function RaceResults({ state, race, startedAt, players, currentPlayerId, 
           {isHost && !over && canStart ? <button type="button" className={cx(button, onSky)} onClick={ask('skip')}>{t('v2.multiplayer.race.skip')}</button> : null}
           {isHost ? <button type="button" className={cx(button, onSky)} onClick={over ? onReturnToSalon : ask('salon')}>{t('v2.multiplayer.resultats.cancelRematch')}</button> : null}
           {unfinished ? <button type="button" className={cx(button, onSky)} onClick={ask('giveUp')}>{t('v2.multiplayer.race.giveUp')}</button> : null}
-          <button type="button" className={cx(button, onSky)} onClick={onHome}>{t('v2.multiplayer.resultats.home')}</button>
         </div>
+        <div className={wayHome}><button type="button" className={cx(textButton, focusable)} onClick={onHome}>{t('v2.multiplayer.resultats.home')}</button></div>
       </ResultLayout>
       <GiveUpSheet {...question} open={asking === 'giveUp' && unfinished} onConfirm={confirm(onGiveUp)} />
       <EndRaceSheet {...question} ending={asking === 'giveUp' ? null : asking} onConfirm={confirm(asking === 'salon' ? onReturnToSalon : onRematch)} />
