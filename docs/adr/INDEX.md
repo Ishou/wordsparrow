@@ -471,7 +471,7 @@ ADR-0129  frontend/src/infrastructure/session/localStorageVibration.ts  The play
 ADR-0129  frontend/src/ui/components/grid/useGridNavigation.ts  Arrow keys (§10): stop on a definition with a word left, unless the only one leaves straight ahead; pass over what is found, never a dead end
 ADR-0129  frontend/src/ui/components/grid/leaveGrid.ts  Leaving the grid with a keyboard (§10): one Tab stop, last on the page; Escape goes to « Retour », Escape again comes back to the letter
 ADR-0129  frontend/src/ui/components/grid/useGridVerification.ts  A letter « Vérifier » found wrong (§12): leaning, with a cross, until it is written again; never told by its colour alone
-ADR-0129  frontend/src/design-system/components/Cell/**     A confirmed cell carries a leaf (§12): never told by its colour alone. Each letter of the current word has a 2 px outline, 4 px on a found letter where the cursor is (§10)
+ADR-0129  frontend/src/design-system/components/Cell/**     A confirmed cell carries a leaf (§12) only with the stronger contrast or the colours of the device; every cell at rest has the same line (ADR-0138 §9). Each letter of the current word has a 2 px outline, 4 px on a found letter where the cursor is (§10)
 ADR-0129  frontend/src/design-system/components/Cell/cellLook.ts  Edge of a letter cell (§10), at its foot and on its right, written once: `cellFace`, `cellEdge`, `cellRing` for the current word, and `onCellFace` to centre the letter inside it
 ADR-0129  frontend/src/design-system/components/DefCell/**  Clue text (§10): four sizes, when a word may be broken; the arrow leaves the clue cell for the answer's first cell
 ADR-0129  frontend/src/design-system/components/DefCell/**  The clue of a word its author chose (§10) is violet, found or not, pink while answered; the clue panel says whose word it is
@@ -631,6 +631,7 @@ ADR-0137  grid/infrastructure/src/main/kotlin/com/bliss/grid/infrastructure/pers
 ADR-0138  frontend/src/design-system/look/paperRoles.ts   Every colour of the site, by role, for the four ambiences and the stronger contrast; a new role enters a list of `tests/paper-contrast.test.ts`; the seats keep their hues, in brighter tones, and stay 3:1 with their ring
 ADR-0138  frontend/src/ui/paper-look/**                  Cut paper (amends ADR-0129): one garden from one spot, one light, thickness by distance, one pattern per matter; the bird is the cell and is never framed; no use changes
 ADR-0138  frontend/src/ui/page/popUp.ts                   §9 bis: the picture of a finished grid is a part of it, the same each time; an unfinished race shows an empty board
+ADR-0138  frontend/src/ui/components/grid/foundClues.ts   §9: a clue cell whose words are all found becomes a flower, unless a letter was revealed; alone or together
 ADR-0138  frontend/src/design-system/components/Lockup/name*.ts   §8: the name as a drawing, in arrow feathers, small and large; plain letters for the stronger contrast, forced colours and print; never typed in a font
 ADR-0138  scripts/fonts/title_font.py               §8: cuts Rowdies 400 and 700, and prints the size of the stand-in written in `fonts.css`; run it again with a new version of the font
 ```

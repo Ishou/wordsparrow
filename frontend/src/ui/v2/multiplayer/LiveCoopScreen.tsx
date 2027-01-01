@@ -14,6 +14,7 @@ import type { SkipFilledStore } from '@/application/session/SkipFilledStore';
 import type { SurveyClient } from '@/application/survey';
 import { t } from '@/ui/i18n';
 import { useGridNavigation, type GridNavigation } from '@/ui/components/grid/useGridNavigation';
+import { foundClues } from '@/ui/components/grid/foundClues';
 import { orderClues } from '@/ui/components/grid/orderClues';
 import { posKey } from '@/ui/components/grid/playLayout';
 import { PuzzleBoard, type PuzzleBoardHandle } from '@/ui/components/grid/PuzzleBoard';
@@ -341,6 +342,7 @@ export function LiveCoopScreen({
   }, [ownerless, announcer]);
 
   const orderedClues = useMemo(() => orderClues(puzzle), [puzzle]);
+  const clueCells = useMemo(() => foundClues(orderedClues, validatedPositions), [orderedClues, validatedPositions]);
   const { clue: displayClue, stepClue, goesOn } = useClueOnShow(nav, orderedClues, {
     entryAt, validatedPositions, resumeAt, lettersFollow: inRace,
     completedByMe: (cells) => inRace || completedByMe(cells.map(({ row, col }) => posKey(row, col))),
@@ -410,6 +412,8 @@ export function LiveCoopScreen({
           puzzle={puzzle}
           nav={nav}
           validatedPositions={validatedPositions}
+          solvedDefCells={clueCells.solved}
+          bloomedDefCells={clueCells.bloomed}
           vibration={vibration}
           seatAt={seatAt}
           validatingPositions={validating}

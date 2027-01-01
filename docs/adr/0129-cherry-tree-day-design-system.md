@@ -296,7 +296,8 @@ grid.
 
 - Touch targets are at least 44 px; for a switch, the whole row.
 - State never relies on colour alone: a finished day is a flower, a started one
-  a ring, a confirmed letter carries a leaf, a wrong one a cross.
+  a ring, a found clue a flower, a wrong letter a cross. A confirmed letter carries
+  a leaf with the stronger contrast or the colours of the device (amended 2027-01-01).
 - In a multiplayer grid a found letter shows its author by colour; the clue panel
   names the author when the word is selected.
 - On a touch screen, what can be pressed answers around its shape too (`touchRoom`),
@@ -466,8 +467,9 @@ keeps the next one waiting: the cursor moves first, the animation follows.
   device that cannot vibrate.
 - Only `transform` and `opacity` move. A cell that changes colour takes its new
   face at once, under its former one, which fades.
-- A confirmed cell carries a leaf for as long as the grid is open: its colour is
-  not the only sign.
+- Once all the words of a clue cell are found, a flower opens in its place, `passage`,
+  as the player goes to another word (ADR-0138 §9). The leaf of a confirmed cell shows only with the
+  stronger contrast or the colours of the device (amended 2027-01-01).
 - `src/ui/lib/motion.ts` plays them on the tokens. With reduced motion it plays
   nothing.
 

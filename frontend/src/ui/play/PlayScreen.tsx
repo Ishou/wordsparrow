@@ -16,6 +16,7 @@ import type { Vibration } from '@/application/session/Vibration';
 import type { SkipFilledStore } from '@/application/session/SkipFilledStore';
 import { t } from '@/ui/i18n';
 import { useGridNavigation } from '@/ui/components/grid/useGridNavigation';
+import { foundClues } from '@/ui/components/grid/foundClues';
 import { orderClues } from '@/ui/components/grid/orderClues';
 import { posKey } from '@/ui/components/grid/playLayout';
 import type { BoardView } from './PanZoom';
@@ -334,26 +335,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, gridP
   // Clues ordered across-then-down; drives the clue card.
   const orderedClues = useMemo(() => orderClues(puzzle), [puzzle]);
 
-  // Definition cells whose every clue word is fully solved → lit "done" surface.
-  const { solvedDefCells, bloomedDefCells } = useMemo(() => {
-    const wordsByDef = new Map<string, Position[][]>();
-    for (const c of orderedClues) {
-      const [dr, dc] = c.key.split(':');
-      const defKey = `${dr},${dc}`;
-      const arr = wordsByDef.get(defKey);
-      if (arr) arr.push(c.cells);
-      else wordsByDef.set(defKey, [c.cells]);
-    }
-    const done = new Set<string>();
-    const bloomed = new Set<string>();
-    for (const [defKey, words] of wordsByDef) {
-      if (words.every((w) => w.every((p) => validatedPositions.has(posKey(p.row, p.col))))) {
-        done.add(defKey);
-        if (!words.some((w) => w.some((p) => revealed.has(posKey(p.row, p.col))))) bloomed.add(defKey);
-      }
-    }
-    return { solvedDefCells: done, bloomedDefCells: bloomed };
-  }, [orderedClues, validatedPositions, revealed]);
+  const clueCells = useMemo(() => foundClues(orderedClues, validatedPositions, revealed), [orderedClues, validatedPositions, revealed]);
 
   // The store keeps the letters in the order they were written.
   const lastEntry = initialEntries[initialEntries.length - 1];
@@ -542,8 +524,8 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, gridP
               wrongPositions={verification.wrongPositions}
               givenPositions={revealed}
               entryAt={entryAt}
-              solvedDefCells={solvedDefCells}
-              bloomedDefCells={bloomedDefCells}
+              solvedDefCells={clueCells.solved}
+              bloomedDefCells={clueCells.bloomed}
               {...boardLook}
               onViewChange={setView}
               clueKey={displayClue?.key}
@@ -561,7 +543,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, gridP
                 givenPositions={reading.given}
                 readOnly
                 entryAt={reading.letterAt}
-                solvedDefCells={solvedDefCells}
+                solvedDefCells={clueCells.solved}
                 {...boardLook}
                 onViewChange={setSolutionView}
                 clueKey={reading.clue?.key}
