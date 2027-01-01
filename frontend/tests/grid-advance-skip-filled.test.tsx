@@ -1,4 +1,4 @@
-import { fireEvent, render } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import type { Cell, Puzzle } from '@/domain';
 import { GridBoard, click, inputAt, typeChar } from './fixtures/gridBoard';
@@ -45,6 +45,17 @@ describe('typing-advance skip-filled', () => {
     expect(document.activeElement).toBe(inputAt(container, 1, 2));
   });
 
+  it('skip on: falls back to the immediate next cell when all cells ahead are filled', () => {
+    const { container } = render(<GridBoard puzzle={PUZZLE} skipFilledOnAdvance={() => true} />);
+    const start = inputAt(container, 1, 1)!;
+    prefill(container, 1, 2, 'x', start);
+    prefill(container, 1, 3, 'y', start);
+    prefill(container, 1, 4, 'z', start);
+    typeChar(start, 'a');
+    // No empty cell ahead → fall back to the immediate next (1,2).
+    expect(document.activeElement).toBe(inputAt(container, 1, 2));
+  });
+
   it('skip on: Android insertText path also skips filled cells', () => {
     const { container } = render(<GridBoard puzzle={PUZZLE} skipFilledOnAdvance={() => true} />);
     const start = inputAt(container, 1, 1)!;
@@ -53,93 +64,18 @@ describe('typing-advance skip-filled', () => {
     start.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: 'a', bubbles: true }));
     expect(document.activeElement).toBe(inputAt(container, 1, 3));
   });
-});
 
-describe.each([
-  ['across', PUZZLE],
-  ['down', { ...PUZZLE, width: PUZZLE.height, height: PUZZLE.width, cells: PUZZLE.cells.map(({ position: { row, col }, ...cell }) => ({ ...cell, position: { row: col, col: row }, ...(cell.kind === 'definition' ? { clues: cell.clues.map((clue) => ({ ...clue, arrow: clue.arrow === 'right' ? 'down' : 'right' })) } : {}) })) as unknown as Puzzle['cells'] }],
-] as const)('the letter that completes a word, %s', (direction, puzzle) => {
-  const at = (root: HTMLElement, i: number) => (direction === 'across' ? inputAt(root, 1, i) : inputAt(root, i, 1))!;
-  const spelled = (root: HTMLElement) => [1, 2, 3, 4].map((i) => at(root, i).value || '_').join('');
-  const byKey = (letters: string) => [...letters].forEach((letter) => typeChar(document.activeElement as HTMLInputElement, letter));
-  const byInput = (letters: string) => [...letters].forEach((letter) => {
-    const input = document.activeElement as HTMLInputElement;
-    input.value += letter;
-    input.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: letter, bubbles: true }));
-  });
-  /** A full word, SEUL, then a hole on its second letter, in hand. */
-  const withHole = (skip = true) => {
-    const { container } = render(<GridBoard puzzle={puzzle} skipFilledOnAdvance={() => skip} />);
-    click(at(container, 1));
-    byKey('SEUL');
-    expect(spelled(container)).toBe('SEUL');
-    click(at(container, 2));
-    fireEvent.keyDown(at(container, 2), { key: 'Delete' });
-    expect(spelled(container)).toBe('S_UL');
-    return container;
-  };
-
-  it.each([['typed', byKey], ['from the keyboard of the phone', byInput]] as const)('keeps the cursor, and one too many replaces only itself, %s', (_, type) => {
-    const root = withHole();
-    type('e');
-    expect([spelled(root), document.activeElement]).toEqual(['SEUL', at(root, 2)]);
-    type('zi');
-    expect([spelled(root), document.activeElement]).toEqual(['SIUL', at(root, 2)]);
-  });
-
-  it.each([['typed', byKey], ['from the keyboard of the phone', byInput]] as const)('lets the rest of the word be written over itself, %s', (_, type) => {
-    const root = withHole();
-    type('eul');
-    expect([spelled(root), document.activeElement]).toEqual(['SEUL', at(root, 4)]);
-  });
-
-  it.each([['typed', byKey], ['from the keyboard of the phone', byInput]] as const)('takes another word typed over it from the cell just filled, %s', (_, type) => {
-    const root = withHole();
-    type('e');
-    click(at(root, 1));
-    fireEvent.keyDown(at(root, 1), { key: 'Delete' });
-    type('s');
-    expect([spelled(root), document.activeElement]).toEqual(['SEUL', at(root, 1)]);
-    type('beau');
-    expect([spelled(root), document.activeElement]).toEqual(['BEAU', at(root, 4)]);
-  });
-
-  it('keeps a slip when the letter typed next is the one that follows, as in a double', () => {
-    const root = withHole();
-    byKey('ku');
-    expect([spelled(root), document.activeElement]).toEqual(['SKUL', at(root, 4)]);
-  });
-
-  it('erases it, steps back, and fills it again', () => {
-    const root = withHole();
-    byKey('e');
-    fireEvent.keyDown(document.activeElement!, { key: 'Backspace' });
-    expect([spelled(root), document.activeElement]).toEqual(['S_UL', at(root, 1)]);
-    byKey('se');
-    expect([spelled(root), document.activeElement]).toEqual(['SEUL', at(root, 2)]);
-  });
-
-  it('leaves a full word to be written again from its start, and forgets the cell once left', () => {
-    const root = withHole();
-    byKey('e');
-    click(at(root, 1));
-    byKey('n');
-    expect(document.activeElement).toBe(at(root, 2));
-    byKey('o');
-    expect([spelled(root), document.activeElement]).toEqual(['NOUL', at(root, 3)]);
-  });
-
-  it('goes on to the next cell for a player who does not skip the filled ones', () => {
-    const root = withHole(false);
-    byKey('e');
-    expect(document.activeElement).toBe(at(root, 3));
-  });
-
-  it('takes no pasted word', () => {
-    const root = withHole();
-    const input = at(root, 2);
-    input.value = 'EUL';
-    input.dispatchEvent(new InputEvent('input', { inputType: 'insertFromPaste', bubbles: true }));
-    expect([spelled(root), document.activeElement]).toEqual(['S_UL', input]);
+  it('skip on: a word whose end is already there is completed, then corrected, cell after cell', () => {
+    const { container } = render(<GridBoard puzzle={PUZZLE} skipFilledOnAdvance={() => true} />);
+    const start = inputAt(container, 1, 1)!;
+    const typeAll = (letters: string) => [...letters].forEach((letter) => typeChar(document.activeElement as HTMLInputElement, letter));
+    const word = () => [1, 2, 3, 4].map((col) => inputAt(container, 1, col)!.value).join('');
+    prefill(container, 1, 3, 'u', start);
+    prefill(container, 1, 4, 'l', start);
+    typeAll('se');
+    expect([word(), document.activeElement]).toEqual(['SEUL', inputAt(container, 1, 3)]);
+    click(start);
+    typeAll('beau');
+    expect([word(), document.activeElement]).toEqual(['BEAU', inputAt(container, 1, 4)]);
   });
 });

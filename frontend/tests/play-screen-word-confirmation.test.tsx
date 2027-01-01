@@ -117,20 +117,20 @@ describe('PlayScreen — a word just completed', () => {
     expect(screen.queryByText('Pas encore ce mot-là')).toBeNull();
   });
 
-  it('keeps the cursor on the hole it was completed by, and comes back right after a letter too many', async () => {
+  it('comes back right after a letter too many, typed past the hole it was completed by', async () => {
     const { answer } = await openWaiting();
     press(['A']);
     act(() => cell(0, 3).focus());
     press(['C']);
     act(() => cell(0, 2).focus());
     press(['B', 'X']);
-    expect([row(0), cell(0, 2)]).toEqual(['AXC', document.activeElement]);
+    expect([row(0), cell(0, 3)]).toEqual(['ABX', document.activeElement]);
     await answer(true);
     expect([row(0), lockedCount()]).toEqual(['ABC', 3]);
-    expect(cell(0, 2)).toHaveFocus();
-    press(['C', 'X']);
+    expect(cell(0, 3)).toHaveFocus();
+    press(['X']);
     expect([row(0), row(1)]).toEqual(['ABC', '']);
-    expect(cell(0, 2)).toHaveFocus();
+    expect(cell(0, 3)).toHaveFocus();
   });
 
   it('comes back right when one of its letters was erased before the answer', async () => {

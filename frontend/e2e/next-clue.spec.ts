@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { runAxe } from './lib/axeRun';
 import { atNight, choose, looks } from './lib/display';
-import { ANSWERS, boxOf, clueCard, gridView, inHand, letterAt, openGrid, PHONE, still, tapCell, wordStart } from './lib/play';
+import { ANSWERS, boxOf, clueCard, inHand, openGrid, PHONE, tapCell, wordStart } from './lib/play';
 
 const NEXT = 'button[aria-label^="Définition suivante"]';
 const next = (page: Page) => page.locator(NEXT);
@@ -46,31 +46,6 @@ for (const [device, use] of [['a phone', PHONE], ['a computer', { viewport: { wi
       await expect(clueCard(page).locator('p').first()).not.toHaveText(word!);
       await expect(inHand(page)).toHaveValue('');
       await expect(lit(page)).toHaveCount(0);
-    });
-
-    test('a letter that fills the last hole of a word moves neither the cursor nor the view, here and in the panel', async ({ page }) => {
-      await openGrid(page);
-      await tapCell(wordStart(page));
-      await fillWord(page);
-      const hole = letterAt(page, 12, 12);
-      const letter = await hole.inputValue();
-      await tapCell(hole);
-      if (!(await clueCard(page).textContent())!.includes('Adverbe de lieu')) await tapCell(hole);
-      await page.keyboard.press('Delete');
-      await expect(hole).toHaveValue('');
-      await still(page);
-      const view = () => gridView(page).evaluate((el) => (el.firstElementChild as HTMLElement).style.transform);
-      const place = await view();
-      for (const typed of [letter, 'Z', letter]) {
-        await page.keyboard.press(typed);
-        await expect(hole).toHaveValue(typed);
-        await expect(hole).toBeFocused();
-        await expect(clueCard(page).locator('button[data-current]')).toHaveText(typed);
-        // Longer than a glide of the view.
-        await page.waitForTimeout(600);
-        expect(await view()).toBe(place);
-      }
-      await expect(lit(page)).toBeVisible();
     });
   });
 }

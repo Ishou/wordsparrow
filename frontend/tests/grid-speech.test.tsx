@@ -31,7 +31,7 @@ function open({ saidElsewhere = false } = {}) {
     const [puzzle, setPuzzle] = useState(PUZZLE);
     game.find = () => setFound(new Set([1, 2, 3, 4].map((col) => posKey(1, col))));
     game.receiveAgain = () => setPuzzle(structuredClone(PUZZLE));
-    const nav = useGridNavigation(puzzle, { isCellValidated: (row, col) => found.has(posKey(row, col)), foundWordsSaidElsewhere: saidElsewhere, skipFilledOnAdvance: () => true });
+    const nav = useGridNavigation(puzzle, { isCellValidated: (row, col) => found.has(posKey(row, col)), foundWordsSaidElsewhere: saidElsewhere });
     game.nav = nav;
     return <><PuzzleBoard puzzle={puzzle} nav={nav} validatedPositions={found} entryAt={new Map()} /><button type="button">Retour</button></>;
   }
@@ -98,19 +98,6 @@ describe('what the grid says', () => {
     for (const letter of 'ABC') { press(letter); pause(200); }
     press('D');
     expect(await said()).toEqual(['D, lettre 4 sur 4, mot complet']);
-  });
-
-  it('says the letter that fills a hole, then the one that replaces it, at the same place', async () => {
-    open();
-    act(() => cell(1, 3).focus());
-    press('C', 'D');
-    act(() => cell(1, 1).focus());
-    press('A');
-    await said();
-    press('B');
-    expect(await said()).toEqual(['B, lettre 2 sur 4, mot complet']);
-    press('X');
-    expect(await said()).toEqual(['X, lettre 2 sur 4, mot complet']);
   });
 
   it('gives only the last word passed over', async () => {

@@ -505,13 +505,9 @@ colour, the view does not move, and the player chooses what comes next.
 - While a word is being checked, a letter typed at its end replaces the last one, as
   in a grid that confirms nothing. If the word was right, its letters come back when
   it locks: a cell is never locked with another letter than the one the server knows.
-- A letter that fills the last empty cell of its word keeps the cursor on that cell, wherever it is in the
-  word (31 December 2026): one letter too many then replaces only itself, as at the end of a word.
-  A letter equal to the one in the next cell goes over it instead, and typing advances as usual from
-  there: the rest of the word typed all the same changes nothing, and another word can be typed over. A
-  slip on the first letter of a double therefore stays when the right letter follows, since it is also the
-  next one. A full word written again from its start still advances cell by cell. A player who turned
-  « Sauter les cases remplies » off goes to the next cell every time, as asked.
+- Inside a word, a typed letter always moves the cursor on: to the next empty cell, or to the next open one
+  when every cell ahead is written. The letter that completes a word does not stop it (1 January 2027):
+  held there, a player who corrects the word writes all its letters in one cell.
 
 Rejected: holding the letters typed during the check to write them in the next word,
 which only made sense with the jump, and a setting to jump or not.
