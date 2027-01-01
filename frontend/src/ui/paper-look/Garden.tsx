@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { castAt, litEdge } from '@/design-system';
 import { CARD_GARDEN } from './cardGarden';
 import { GARDENS, type GardenPaint, type GardenPiece } from './gardenShapes';
@@ -55,10 +55,12 @@ export interface GardenProps {
   readonly view: keyof typeof GARDENS | 'card';
   readonly className?: string;
   readonly style?: CSSProperties;
+  /** What lives in it, before the irises and the near ground. */
+  readonly children?: ReactNode;
 }
 
 /** The garden under the sky, down to the crest of the ground the page goes on with; still, so that it is painted once. */
-export function Garden({ view, className, style }: GardenProps) {
+export function Garden({ view, className, style, children }: GardenProps) {
   const prefix = useDrawingId();
   const { viewBox, hemp, waves, irises, pieces, ground } = view === 'card' ? CARD_GARDEN : GARDENS[view];
   return (
@@ -68,6 +70,7 @@ export function Garden({ view, className, style }: GardenProps) {
         <PaperPattern id={`${prefix}waves`} name="waves" size={waves} />
       </defs>
       {pieces.map(([paint, d, how]) => <Piece key={d} paint={paint} d={d} prefix={prefix} {...how} />)}
+      {children}
       {irises ? <Irises transform={irises} /> : null}
       {ground ? <Piece paint="ground" d={ground} prefix={prefix} cast={0.6} rim /> : null}
     </svg>

@@ -1,6 +1,6 @@
 import { css, cx } from 'styled-system/css';
 import { litEdge } from '@/design-system';
-import { Garden } from '@/ui/paper-look/Garden';
+import { LivingGarden } from '@/ui/paper-look/LivingGarden';
 
 const ground = css({ position: 'absolute', pointerEvents: 'none', bg: 'ws.ground' });
 // Over the edge of the ground, so that the hills rise from it whatever the height of the title above.
@@ -36,7 +36,7 @@ const wideGarden = css({ display: 'none', '@media (min-width: 480px)': { display
 
 /** The garden at the foot of a short page. */
 export function PageFoot() {
-  return <div className={foot} aria-hidden="true"><Garden view="phone" className={phoneGarden} /><Garden view="wide" className={wideGarden} /></div>;
+  return <div className={foot} aria-hidden="true"><LivingGarden view="phone" className={phoneGarden} /><LivingGarden view="wide" className={wideGarden} /></div>;
 }
 
 // What is left of the screen under the words; it grows and shrinks with them, and draws nothing itself.
@@ -50,5 +50,5 @@ export type GardenFrom = keyof typeof fromHeight;
 
 /** The same garden on a phone, at the bottom of the screen, under a page known to be short before its content is there. `from`: see `SkyPage`. */
 export function GroundFoot({ from }: { readonly from: GardenFrom }) {
-  return <div className={rest} data-foot="" aria-hidden="true"><div className={cx(inRest, fromHeight[from])}><Garden view="phone" className={phoneGarden} /><Garden view="wide" className={wideGarden} /></div></div>;
+  return <div className={rest} data-foot="" aria-hidden="true"><div className={cx(inRest, fromHeight[from])}><LivingGarden view="phone" className={phoneGarden} /><LivingGarden view="wide" className={wideGarden} /></div></div>;
 }

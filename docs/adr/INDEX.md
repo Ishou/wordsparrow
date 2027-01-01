@@ -441,6 +441,7 @@ ADR-0129  frontend/src/ui/page/Bough.tsx                   The branch in flower,
 ADR-0129  frontend/src/ui/home/homeStyles.ts             The moving sky stays cheap without a graphics card: opaque, by whole pixels, the page on its own layer (`wholeSky`, `homeTimeline`)
 ADR-0129  frontend/src/ui/home/homeMoments.ts            The home's flourish, once a day (decided in index.html), and today's flower opening; never on the way back, never in the way of a press
 ADR-0129  frontend/src/ui/home/useWink.ts                The sun and the moon answer a touch once: a surprise, never a control nor a hint; the press stays with the page, nothing with reduced motion
+ADR-0129  frontend/src/ui/paper-look/useAnswer.ts         The house answers a touch away from any control; nothing is drawn before nor left after, and with reduced motion a still picture shows for a moment
 ADR-0129  frontend/src/ui/home/homeStyles.ts             What can be pressed takes `focusable` (veil on hover, focus ring around the veil); nothing moves under the pointer, and what has its own ground takes `sinks` when pressed
 ADR-0129  frontend/src/ui/player/PlayerScreen.tsx           The page « Toi » (§16): who, settings, account, help, legal links, in one order for every width; nothing pushes the settings down once drawn
 ADR-0129  frontend/src/ui/lib/changeSky.ts               Picking an ambience goes through `changeSky`: one body sets, the other rises, and a press meanwhile still counts

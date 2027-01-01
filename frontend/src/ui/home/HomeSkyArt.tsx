@@ -1,5 +1,5 @@
 import { css } from 'styled-system/css';
-import { Garden } from '@/ui/paper-look/Garden';
+import { LivingGarden } from '@/ui/paper-look/LivingGarden';
 import { PaperBranch } from '@/ui/paper-look/PaperBranch';
 import { PaperPetal } from '@/ui/paper-look/PaperFlowers';
 import { Heavens } from './Heavens';
@@ -67,8 +67,8 @@ export function HomeSkyArt({ week, highSky }: { readonly week: ReadonlyArray<Day
     <div className={layer} aria-hidden="true">
       <Heavens />
       <SkyBody className={body} high={highSky} />
-      <Garden view="phone" className={phoneGarden} />
-      <Garden view="wide" className={wideGarden} />
+      <LivingGarden view="phone" className={phoneGarden} />
+      <LivingGarden view="wide" className={wideGarden} />
       <div className={tree}>
         <svg data-branch="" className={onPhone} viewBox="0 0 390 300"><PaperBranch scene="phone" week={week} /></svg>
         <svg data-branch="" className={onComputer} viewBox="0 0 1280 330"><PaperBranch scene="computer" week={week} /></svg>
