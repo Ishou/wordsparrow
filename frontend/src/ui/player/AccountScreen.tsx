@@ -67,7 +67,7 @@ export function AccountScreen() {
   // Who was here last, as this browser remembers it: a guest, someone signed in, or nobody yet.
   const lastName = state.status === 'loading' ? state.lastName : undefined;
   return (
-    <SkyPage title={t('v2.compte.title')} ends="groundThenGarden" backTo="/reglages">
+    <SkyPage title={t('v2.compte.title')} ends="groundThenGarden" gardenFrom="45em" backTo="/reglages">
       {typeof lastName === 'string' ? <Account /> : state.status === 'loading' && lastName === undefined ? (
         <div className={side} data-live role="status" aria-busy="true" aria-label={t('v2.reglages.account.loading')}>
           <Skeleton tone="onCard" height={239} radius="var(--radii-ws-card)" />
