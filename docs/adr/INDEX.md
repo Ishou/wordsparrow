@@ -39,7 +39,8 @@ ADR-0003  */api/asyncapi.yaml                      Same as openapi but for event
 ADR-0003  frontend/src/infrastructure/api/**/types.ts  Generated; never hand-edit (drift gate)
 ADR-0007  */api/src/**/config/*.kt                 Runtime config from env vars; fail-fast at boot
 # ADR-0007: §4 DNS-only / no-orange-cloud posture amended by ADR-0089 — narrowed to WS hosts (game); api+auth are Cloudflare-proxied
-ADR-0009  infra/platform/charts/**                 Self-managed k3s on Hetzner; helm chart layout
+ADR-0009  */api/deploy/**                          Self-managed k3s on Hetzner; each context keeps its helm charts beside its api
+ADR-0009  infra/platform/**                        Self-managed k3s on Hetzner; the umbrella chart of the cluster add-ons
 ADR-0009  .github/workflows/deploy-api-k8s.yml     Deploy pattern: configure-in-cluster, not push-from-CI
 ADR-0010  terraform/**                             OpenTofu remote state on Hetzner
 ADR-0011  terraform/k8s/**                         k8s subtree provisioned by OpenTofu
@@ -239,7 +240,7 @@ ADR-0078  billing/api/openapi.yaml                   Edges: POST /checkout-sessi
 ADR-0078  billing/api/asyncapi.yaml                  EntitlementChanged on wordsparrow.user.entitlement-changed; event-driven cache, server-side enforcement (mirrors ADR-0060)
 ADR-0078  billing/**/usecases/HandleUserDeleted.kt   Deletion-cancellation invariant: pending_cancellation → durable JetStream consumer → idempotent cancel → never lose externalRef before confirmed cancel
 ADR-0078  billing/worker/**                          Reconciliation CronJob: cancels at the provider only what our own row or a user.deleted event records as ended, reports the rest as billing_mismatch (2026-12-29 amendment)
-ADR-0078  infra/platform/charts/billing/**           Billing chart: Deployment + CronJob + NetworkPolicy-guarded NATS subject + provider API-key/webhook-secret as k8s Secrets
+ADR-0078  billing/api/deploy/**                      Billing chart: Deployment + CronJob + NetworkPolicy-guarded NATS subject + provider API-key/webhook-secret as k8s Secrets
 # ADR-0078: no card data (PCI SAQ A) — hosted checkout only; provider is system-of-record for PII/invoices; our projection is opaque refs + entitlement, erasable on GDPR deletion (statutory retention lives at the provider). EURL-is-merchant ⇒ direct PSP, not Merchant-of-Record. Deferred: pricing/offer, Play/Apple adapters
 # ADR-0078: amendment 2026-06-29 (rollout phasing) — ships dark in provider TEST mode (Mollie test_ key), subscription flow gated to a maintainer user-id allowlist (BILLING_ALLOWED_USER_IDS, mirrors ADR-0060); promotion to GA = swap to live key + lift allowlist, both reversible flag/secret flips, no code change. No new binding paths — gate + config land under billing/** above
 # ADR-0078: amendment 2026-06-30 (capabilities move to identity) — billing knows only userId+subscriptions, NEVER capabilities: emits SubscriptionChanged(userId,tier,status) (renamed from EntitlementChanged) on wordsparrow.user.subscription-changed; GET /v1/entitlement → GET /v1/subscription; Capability/capabilitiesFor removed from billing/domain. Test-phase gate becomes the billing:subscribe capability (identity-granted, maintainer in test) checked at billing's endpoint edge — supersedes the user-id allowlist / role gate. Identity owns capabilities (see ADR-0060 2026-06-30). No new binding paths — changes land under billing/** above
