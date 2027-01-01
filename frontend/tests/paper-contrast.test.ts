@@ -82,7 +82,7 @@ const STRONG_PARTS: Pairs = { line: ['surface'], hairline: ['card'] };
 /** Nothing is read from these: what they show is said by a word, a shape or a place. */
 const NOTHING_TO_READ: readonly Name[] = [
   'modeMulti', 'modeCustom', 'or', 'sableHover', 'scrim', 'glass', 'glassSoft', 'glassHover', 'glassBorder', 'skeletonJade', 'skeletonDeep', 'skeletonOnCard',
-  'thumbShared', 'sampleEdge', 'keyEdge', 'clueSheetEdge',
+  'thumbShared', 'sampleEdge', 'keyEdge',
   'sunLow', 'sunLowHalo', 'sunHigh', 'sunRays', 'sunSetting', 'moon', 'moonFace', 'star',
   'popSky', 'popLip', 'ticketEdge', 'ticketDots', 'buttonEdge', 'sheetEdge', 'shade', 'board', 'cellShade', 'cellActionEdge', 'sceneSun', 'sceneSunEdge', 'sceneMist', 'sceneHill', 'sceneBank', 'sceneWater', 'sceneSand', 'sceneStone',
   'sceneBark', 'sceneBarkEdge', 'scenePine', 'scenePineEdge', 'sceneRoof', 'sceneWall', 'sceneShade',

@@ -181,7 +181,6 @@ export const ROLES = {
   clueInkDone: { day: '#0F3A2B' },
   cellSeam: { day: '#2F6B52', strong: { day: INK } },
   cellWrongFlap: { day: '#FFF1E8' },
-  clueSheetEdge: { day: '#3F8A6C', strong: { day: '#0F3A2B' } },
   clueLine: { day: '#5FA686', strong: { day: '#FFFFFF' } },
   clueCurrent: { day: '#FFD0DA' },
   onClueCurrent: { day: '#5E0F2E' },
