@@ -14,9 +14,8 @@ afterEach(() => {
 });
 
 /** jsdom lays nothing out: the spot is a box of 200 × 100 px at (200, 100), and `over` lies on the whole of it. */
-function show(spot: 'house', { over = <p data-over>Mardi</p>, reduced = false, luck = 0.9 }: { over?: ReactNode; reduced?: boolean; luck?: number } = {}) {
+function show(spot: 'house' | 'stream', { over = <p data-over>Mardi</p>, reduced = false }: { over?: ReactNode; reduced?: boolean } = {}) {
   const played = recordAnimations({ reduced });
-  vi.spyOn(Math, 'random').mockReturnValue(luck);
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     return ((this as SVGElement).dataset.spot === spot ? { left: 200, top: 100, width: 200, height: 100 } : { left: -9, top: -9, width: 0, height: 0 }) as DOMRect;
   });
@@ -33,9 +32,10 @@ function show(spot: 'house', { over = <p data-over>Mardi</p>, reduced = false, l
 
 describe('a touch on the garden', () => {
   it.each([
-    { what: 'the family comes out of the house', spot: 'house', luck: 0.9, parts: ['glow', 'left', 'right', 'parent', 'elder', 'younger'] },
-  ] as const)('$what, once at a time, and leaves nothing behind', async ({ spot, luck, parts }) => {
-    const { container, played, press, moving } = show(spot, { luck });
+    { what: 'the family comes out of the house', spot: 'house', parts: ['glow', 'left', 'right', 'parent', 'elder', 'younger'] },
+    { what: 'the bird drifts by on the stream', spot: 'stream', parts: ['boat', 'rock'] },
+  ] as const)('$what, once at a time, and leaves nothing behind', async ({ spot, parts }) => {
+    const { container, played, press, moving } = show(spot);
     const before = container.innerHTML;
     press();
     expect(moving()).toEqual(parts);
@@ -45,7 +45,7 @@ describe('a touch on the garden', () => {
     expect(container.innerHTML).toBe(before);
   });
 
-  it.each(['house'] as const)('shows a still picture of the %s with less motion, then puts it away', (spot) => {
+  it.each(['house', 'stream'] as const)('shows a still picture of the %s with less motion, then puts it away', (spot) => {
     vi.useFakeTimers();
     const { container, played, press, moving } = show(spot, { reduced: true });
     const before = container.innerHTML;

@@ -55,7 +55,7 @@ export interface GardenProps {
   readonly view: keyof typeof GARDENS | 'card';
   readonly className?: string;
   readonly style?: CSSProperties;
-  /** What lives in it, before the irises and the near ground. */
+  /** What lives in it, between the irises and the near ground. */
   readonly children?: ReactNode;
 }
 
@@ -70,8 +70,8 @@ export function Garden({ view, className, style, children }: GardenProps) {
         <PaperPattern id={`${prefix}waves`} name="waves" size={waves} />
       </defs>
       {pieces.map(([paint, d, how]) => <Piece key={d} paint={paint} d={d} prefix={prefix} {...how} />)}
-      {children}
       {irises ? <Irises transform={irises} /> : null}
+      {children}
       {ground ? <Piece paint="ground" d={ground} prefix={prefix} cast={0.6} rim /> : null}
     </svg>
   );
