@@ -355,15 +355,15 @@ describe('a finished game whose host has left for good', () => {
   const names = () => screen.getAllByRole('button').map((b) => b.textContent);
 
   it.each([
-    ['a race', racing(iWon, 'COMPLETED'), ['Rejouer la course', 'Revenir au salon', 'Retour à l’accueil', 'Revoir la grille']],
-    ['a shared game', together, ['Rejouer ensemble', 'Revenir au salon', 'Retour à l’accueil', 'Revoir la grille']],
+    ['a race', racing(iWon, 'COMPLETED'), ['Revoir la grille', 'Rejouer la course', 'Revenir au salon', 'Retour à l’accueil']],
+    ['a shared game', together, ['Revoir la grille', 'Rejouer ensemble', 'Revenir au salon', 'Retour à l’accueil']],
   ])('is taken over from its result, then started again: %s', async (_what, lobby, mine) => {
     const { send } = await openLobby({ ...lobby, ownerSessionId: 'lea' });
-    expect(names()).toEqual(['Retour à l’accueil', 'Revoir la grille']);
+    expect(names()).toEqual(['Revoir la grille', 'Retour à l’accueil']);
     send(taken(null));
     expect(spoken()).toBe('Cette partie n’a plus d’hôte');
     expect(screen.getAllByText('Cette partie n’a plus d’hôte').length).toBe(2);
-    expect(names()).toEqual(['Reprendre la partie', 'Retour à l’accueil', 'Revoir la grille']);
+    expect(names()).toEqual(['Revoir la grille', 'Reprendre la partie', 'Retour à l’accueil']);
     expect(screen.queryByText(/dans \d+ s/)).toBeNull();
     expect(screen.queryByText('Hôte')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Reprendre la partie' }));

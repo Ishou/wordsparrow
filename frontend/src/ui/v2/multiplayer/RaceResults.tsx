@@ -6,7 +6,8 @@ import { useAnnouncer } from '@/ui/components/a11y/Announcer';
 import { playTime } from '@/ui/home/homeText';
 import { t } from '@/ui/i18n';
 import { PopUpGrid } from '@/ui/page/PopUpGrid';
-import { button, onSky, primary } from '@/ui/page/pageStyles';
+import { button, onSky, primary, textButton } from '@/ui/page/pageStyles';
+import { focusable } from '@/ui/home/homeStyles';
 import { PlayerFace } from '@/ui/page/PlayerFace';
 import { ResultLayout, ResultLine } from '@/ui/page/ResultLayout';
 import { SkyPage } from '@/ui/page/SkyPage';
@@ -15,7 +16,7 @@ import { ClaimCard } from './ClaimCard';
 import { hostStarts } from './hostStarts';
 import { LookAgain } from './LookAgain';
 import { EndRaceSheet, GiveUpSheet, type RaceEnding } from './RaceQuestions';
-import { claimInView, count, crowded, list, mainAction, name, others, row } from './resultStyles';
+import { claimInView, count, crowded, list, mainAction, name, others, row, wayHome } from './resultStyles';
 
 const noHost = css({ margin: '6px 0 0', textAlign: 'center', color: 'inherit', fontFamily: 'wsUi', fontSize: '16px', fontWeight: 'bold', lineHeight: '22px' });
 const claim = css({ display: 'flex', flexDirection: 'column', gap: '8px' });
@@ -162,6 +163,7 @@ export function RaceResults({ state, race, startedAt, players, currentPlayerId, 
         }
         picture={mine && puzzle ? <PopUpGrid puzzle={puzzle} letters={entries} unfinished={myPlace === null} /> : null}
       >
+        {onLook && myPlace !== null ? <LookAgain onLook={onLook} returned={returned} /> : null}
         <ul className={cx(list, ranked.length + late.length > 4 && crowded)} aria-label={t('v2.multiplayer.presence.aria.players')}>
           {ranked.map((s) => {
             const offline = isAway(s);
@@ -206,9 +208,8 @@ export function RaceResults({ state, race, startedAt, players, currentPlayerId, 
           {isHost && !over && canStart ? <button type="button" className={cx(button, onSky)} onClick={ask('skip')}>{t('v2.multiplayer.race.skip')}</button> : null}
           {isHost ? <button type="button" className={cx(button, onSky)} onClick={over ? onReturnToSalon : ask('salon')}>{t('v2.multiplayer.resultats.cancelRematch')}</button> : null}
           {unfinished ? <button type="button" className={cx(button, onSky)} onClick={ask('giveUp')}>{t('v2.multiplayer.race.giveUp')}</button> : null}
-          <button type="button" className={cx(button, onSky)} onClick={onHome}>{t('v2.multiplayer.resultats.home')}</button>
         </div>
-        {onLook && myPlace !== null ? <LookAgain onLook={onLook} returned={returned} /> : null}
+        <div className={wayHome}><button type="button" className={cx(textButton, focusable)} onClick={onHome}>{t('v2.multiplayer.resultats.home')}</button></div>
       </ResultLayout>
       <GiveUpSheet {...question} open={asking === 'giveUp' && unfinished} onConfirm={confirm(onGiveUp)} />
       <EndRaceSheet {...question} ending={asking === 'giveUp' ? null : asking} onConfirm={confirm(asking === 'salon' ? onReturnToSalon : onRematch)} />

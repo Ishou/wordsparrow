@@ -212,7 +212,7 @@ for the host: only the host starts a game.
 
 The win screen of §4 shows a picture of the grid, with a few of its cells, and the
 next game took even that away after 10 seconds. Every player now finds "Revoir la
-grille" there, in the words and the place of the win screen played alone. It opens
+grille" there, in the words of the win screen played alone, right under the picture. It opens
 the whole finished board as the game screen showed it: the letters in the colour of
 their finder, the clues, the zoom and the time of the game.
 
