@@ -13,6 +13,7 @@ import { ResultLayout, ResultLine } from '@/ui/page/ResultLayout';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { ClaimCard } from './ClaimCard';
 import { hostStarts } from './hostStarts';
+import { LookAgain } from './LookAgain';
 import { claimInView, count, crowded, list, mainAction, name, others, row } from './resultStyles';
 import { useTitleAfterClaim } from './useTitleAfterClaim';
 
@@ -35,11 +36,15 @@ export interface ResultatsScreenProps {
   readonly onCancelRematch: () => void;
   /** Given while the game has no host and this player may become it. */
   readonly onClaim?: () => Promise<void>;
+  /** Shows the finished grid itself; absent when it is not known. */
+  readonly onLook?: () => void;
+  /** Back from that grid. */
+  readonly returned?: boolean;
   readonly onHome: () => void;
 }
 
 /** The end of a shared game: the grid in everyone's colours and the letters each one found (ADR-0102). */
-export function ResultatsScreen({ durationMs, puzzle, entries, players, currentPlayerId, host, lockedPositions, secondsUntilRematch, isHost, onRematchNow, onCancelRematch, onClaim, onHome }: ResultatsScreenProps) {
+export function ResultatsScreen({ durationMs, puzzle, entries, players, currentPlayerId, host, lockedPositions, secondsUntilRematch, isHost, onRematchNow, onCancelRematch, onClaim, onLook, returned = false, onHome }: ResultatsScreenProps) {
   // ADR-0066 (e): score is account-scoped — tally + lookup key on `playerId`.
   const scores = useMemo(() => tallyValidatedLetters(lockedPositions), [lockedPositions]);
   const lettersOf = (p: Player) => scores.get(p.playerId) ?? 0;
@@ -90,6 +95,7 @@ export function ResultatsScreen({ durationMs, puzzle, entries, players, currentP
           {isHost ? <button type="button" className={cx(button, onSky)} onClick={onCancelRematch}>{t('v2.multiplayer.resultats.cancelRematch')}</button> : null}
           <button type="button" className={cx(button, onSky)} onClick={onHome}>{t('v2.multiplayer.resultats.home')}</button>
         </div>
+        {onLook ? <LookAgain onLook={onLook} returned={returned} /> : null}
       </ResultLayout>
     </SkyPage>
   );

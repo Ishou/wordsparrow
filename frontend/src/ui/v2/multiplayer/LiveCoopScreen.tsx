@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { css, cx } from 'styled-system/css';
 import { wordsNotReady } from '@/design-system/notReady';
 import { touchRoom } from '@/design-system/touchRoom';
@@ -87,6 +87,8 @@ export interface LiveCoopScreenProps {
   readonly subscribeToRemoteCellUpdates: (handler: (event: GameEvent) => void) => Unsubscribe;
   readonly subscribeToRemotePresence: (handler: (event: GameEvent) => void) => Unsubscribe;
   readonly onLeave: () => void;
+  /** In place of the keys of a finished grid. */
+  readonly results?: ReactNode;
   /** Absent once the game is full. */
   readonly onInvite?: () => void;
   /** Given to the host alone. */
@@ -127,6 +129,7 @@ export function LiveCoopScreen({
   subscribeToRemoteCellUpdates,
   subscribeToRemotePresence,
   onLeave,
+  results,
   onInvite,
   onRemovePlayer,
   ownerless = false,
@@ -324,7 +327,7 @@ export function LiveCoopScreen({
 
   // ADR-0050: announce completion once (join/leave + mot validé already announced inside useLobbyConnection).
   const announcer = useAnnouncer();
-  const announcedSolvedRef = useRef(false);
+  const announcedSolvedRef = useRef(isCompleted);
   useEffect(() => {
     if (isCompleted && !announcedSolvedRef.current) {
       announcedSolvedRef.current = true;
@@ -365,7 +368,7 @@ export function LiveCoopScreen({
       title={racers ? t('v2.multiplayer.race.title') : playingWith(players.filter((p) => p.playerId !== currentPlayerId).map((p) => p.pseudonym))}
       progress={racers ? undefined : percent(validatedPositions.size, letterCount)}
       onResults={won && onResults ? () => onResults(gridNow()) : undefined}
-      time={<LiveTimer startedAt={startedAt} aheadMs={clockAheadMs} frozenAtMs={frozenAtMs} />}
+      time={isCompleted && frozenAtMs === undefined ? null : <LiveTimer startedAt={startedAt} aheadMs={clockAheadMs} frozenAtMs={frozenAtMs} />}
       onBack={onLeave}
       onInvite={onInvite}
       actions={[...playersActions, ...actions]}
@@ -374,7 +377,7 @@ export function LiveCoopScreen({
       report={{ client: surveyClient, surface: 'multiplayer', puzzleId: puzzle.id }}
       clue={card && { ...card, goesOn, foundBy: foundBy(card, players, currentPlayerId) }}
       zoom={view.single ? undefined : { whole: view.whole, onToggle: () => boardRef.current?.toggleZoom() }}
-      players={racers ? (isDesktop ? <RaceLanes racers={racers} startedAt={startedAt} /> : <RaceTrack racers={racers} won={won} />) : (
+      players={racers ? (isCompleted ? null : isDesktop ? <RaceLanes racers={racers} startedAt={startedAt} /> : <RaceTrack racers={racers} won={won} />) : (
         <PlayerStrip
           players={players}
           currentPlayerId={currentPlayerId}
@@ -382,10 +385,12 @@ export function LiveCoopScreen({
           idleSessionIds={idleSessionIds}
           disconnectingSessionIds={disconnectingSessionIds}
           scoresByPlayerId={scoresByPlayerId}
+          past={isCompleted}
         />
       )}
       messages={connectionNotice && !isCompleted ? <p className={messageInfo} data-testid="connection-notice">{t(connectionNotice === 'lost' ? 'play.connection.lost' : 'lobby.toast.reconnected')}</p> : null}
       notice={notice}
+      results={results}
       keys={isCompleted ? undefined : { onLetter: nav.enterLetter, onBackspace: () => nav.eraseLetter() }}
       over={<>
         {sheets}

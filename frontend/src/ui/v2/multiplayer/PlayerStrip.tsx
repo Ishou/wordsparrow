@@ -57,6 +57,8 @@ export interface PlayerStripProps {
   readonly idleSessionIds: ReadonlySet<SessionId>;
   readonly disconnectingSessionIds: ReadonlySet<SessionId>;
   readonly scoresByPlayerId?: ReadonlyMap<PlayerId, number>;
+  /** Of a finished game: who is there now says nothing of it. */
+  readonly past?: boolean;
 }
 
 function statusFor(
@@ -90,6 +92,7 @@ export function PlayerStrip({
   idleSessionIds,
   disconnectingSessionIds,
   scoresByPlayerId,
+  past = false,
 }: PlayerStripProps) {
   const crowd = players.length > 3;
   const isDesktop = useIsDesktop();
@@ -116,11 +119,11 @@ export function PlayerStrip({
             >
               <Score value={score} />
             </span>
-            <span
+            {past ? null : <span
               className={cx(dot, status.cls, look.dot)}
               role="img"
               aria-label={t('v2.multiplayer.presence.aria.status', { name: p.pseudonym, status: status.label })}
-            />
+            />}
           </li>
         );
       })}

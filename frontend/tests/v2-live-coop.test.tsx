@@ -300,6 +300,17 @@ describe('v2 LiveCoopScreen', () => {
     expect(screen.queryByRole('button', { name: 'Effacer' })).toBeNull();
   });
 
+  it('says that the grid is solved when it gets solved, not when it is opened again', async () => {
+    const region = () => document.querySelector('[aria-live="polite"]')?.textContent;
+    const { rerenderScreen, unmount } = renderScreen();
+    rerenderScreen({ isCompleted: true, frozenAtMs: 90_000 });
+    await waitFor(() => expect(region()).toBe('Grille résolue !'));
+    unmount();
+    renderScreen({ isCompleted: true, frozenAtMs: 90_000 });
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    expect(region()).not.toContain('résolue');
+  });
+
   it('marks a server-locked cell as solved', () => {
     renderScreen({ lockedPositions: [{ row: 0, column: 1, lockedBy: peerPlayerId }] });
     expect(letterInput(0, 1).readOnly).toBe(true);

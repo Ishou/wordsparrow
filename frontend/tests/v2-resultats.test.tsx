@@ -119,8 +119,19 @@ describe('v2 ResultatsScreen', () => {
     expect(guest.props.onHome).toHaveBeenCalledOnce();
   });
 
+  it('lets every player look at the grid again, and finds them on that button when they come back', async () => {
+    const { props, unmount } = await renderResultats({ onLook: vi.fn() });
+    const look = screen.getByRole('button', { name: 'Revoir la grille' });
+    expect(look).not.toHaveFocus();
+    fireEvent.click(look);
+    expect(props.onLook).toHaveBeenCalledOnce();
+    unmount();
+    await renderResultats({ isHost: true, onLook: vi.fn(), returned: true });
+    expect(screen.getByRole('button', { name: 'Revoir la grille' })).toHaveFocus();
+  });
+
   it('is axe-clean (ADR-0050)', async () => {
-    const { container } = await renderResultats({ isHost: true });
+    const { container } = await renderResultats({ isHost: true, onLook: vi.fn() });
     await expectAxeClean(container);
   });
 });

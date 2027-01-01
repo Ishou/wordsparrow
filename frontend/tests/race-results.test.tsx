@@ -70,6 +70,27 @@ describe('RaceResults', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'La course est gagnée' })).toBeInTheDocument();
   });
 
+  it('opens the grid again for a player who finished it, never for one who did not', async () => {
+    const onLook = vi.fn();
+    for (const standing of [racer(1, 49), racer(1, 49, { playing: false, gaveUp: true })]) {
+      const { unmount } = await open([won, standing], { onLook });
+      expect(screen.queryByRole('button', { name: 'Revoir la grille' })).toBeNull();
+      unmount();
+    }
+    await open([won, finisher(1, 2, 401)], { onLook });
+    fireEvent.click(screen.getByRole('button', { name: 'Revoir la grille' }));
+    expect(onLook).toHaveBeenCalledOnce();
+  });
+
+  it('says nothing again to who comes back from their grid, and finds them on its button', async () => {
+    const { unmount } = await open([won, finisher(1, 2, 401)], { onLook: vi.fn() });
+    expect(said()).toContain('Tu finis 2e.');
+    unmount();
+    await open([won, finisher(1, 2, 401)], { onLook: vi.fn(), returned: true });
+    expect(said()).toBe('');
+    expect(screen.getByRole('button', { name: 'Revoir la grille' })).toHaveFocus();
+  });
+
   it('lists who finished by place with their time, then the others by share, then who came after the win', async () => {
     await open([racer(2, 49), racer(4, 71, { playing: false }), finisher(1, 2, 401), won], { players: [0, 1, 2, 3].map((i) => playerNamed(NAMES[i]!, i)) });
     expect(rows()).toEqual(['1MMésange6 min 12', '2LToi6 min 41', 'PPinsonhors ligne71\u00a0%', 'CCam49\u00a0%', 'RRouge-gorgeprochaine course']);

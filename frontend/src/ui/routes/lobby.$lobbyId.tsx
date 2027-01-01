@@ -22,6 +22,7 @@ import { playingWith } from '@/ui/grids/gamesModel';
 import { PlayWaiting } from '@/ui/play/PlayWaiting';
 import { SalonScreen } from '@/ui/v2/multiplayer/SalonScreen';
 import { loadClueFont } from '@/ui/components/grid/loadClueFont';
+import { FinishedGrid, type GridSeenAgain } from '@/ui/v2/multiplayer/FinishedGrid';
 import { LiveCoopScreen, type GridLeft } from '@/ui/v2/multiplayer/LiveCoopScreen';
 import { dropGame } from '@/ui/grids/lastGames';
 import { useKeptGame } from '@/ui/grids/useKeptGame';
@@ -40,6 +41,9 @@ const REMATCH_AUTO_START_SECONDS = 10;
 
 // Before the first `raceState`, which is there long before zero.
 const NOBODY_YET = [] as const;
+
+// The server writes the same instant with more or fewer decimals.
+const isSameGame = (a: string | null, b: string | undefined) => a !== null && b !== undefined && Date.parse(a) === Date.parse(b);
 
 /** The home the player goes back to must not offer it again. */
 function useForgottenGame() {
@@ -155,6 +159,10 @@ function V2LobbyPage() {
   // The letters written since the last snapshot are known to the grid alone, which goes away while the result shows.
   const [gridLeft, setGridLeft] = useState<GridLeft & { readonly startedAt: Instant; readonly snapshot: LobbyConnection['initialEntries']; readonly atResults: boolean } | null>(null);
 
+  // Kept apart from the lobby, whose next game replaces this one.
+  const [seenAgain, setSeenAgain] = useState<GridSeenAgain | null>(null);
+  const [cameBackTo, setCameBackTo] = useState<string | null>(null);
+
   const {
     view,
     connectionState,
@@ -188,6 +196,7 @@ function V2LobbyPage() {
     onJoinDenied,
     refreshIdentity,
     atResultsOf: gridLeft?.atResults ? gridLeft.startedAt : null,
+    lookingBack: seenAgain !== null,
   });
 
   const lobby = view.lobby;
@@ -208,7 +217,7 @@ function V2LobbyPage() {
   const isHost = isHostOf(lobby, sessionId, currentPlayerId);
   const host = hostOf({ ...lobby, players: rosterPlayers });
   const skippedBy = view.raceSkipped && host && !isHost ? t('v2.multiplayer.race.hostSkips', { name: host.pseudonym }) : null;
-  const secondsToStart = useRaceStart(inRace && state === 'IN_PROGRESS' && game ? Date.parse(game.startedAt) + (view.clockOffsetMs ?? 0) : null, skippedBy);
+  const secondsToStart = useRaceStart(!seenAgain && inRace && state === 'IN_PROGRESS' && game ? Date.parse(game.startedAt) + (view.clockOffsetMs ?? 0) : null, skippedBy);
   const raceUnderWay = inRace && game !== null && secondsToStart === 0;
   const [racedBefore, setRacedBefore] = useState(false);
   useEffect(() => {
@@ -228,7 +237,7 @@ function V2LobbyPage() {
   }, [guestPlays, homeMemory]);
 
   // Coop win cue on the live IN_PROGRESS→COMPLETED transition (the screen unmounts into Résultats).
-  useCoopWinCue(inRace && standingOf(game?.race, currentPlayerId)?.rank == null ? 'IN_PROGRESS' : state, ctx.soundPlayer);
+  useCoopWinCue(seenAgain ? 'COMPLETED' : inRace && standingOf(game?.race, currentPlayerId)?.rank == null ? 'IN_PROGRESS' : state, ctx.soundPlayer);
 
   const kept = useKeptGame({ lobbyClient, homeMemory, lobbyId: lobbyId as LobbyId, lobby, players: rosterPlayers, currentPlayerId, isHost, seated: joinConfirmed && !evicted && !full && !removed && !lobbyGone, subscribe: actions.subscribeToRemoteCellUpdates });
 
@@ -335,6 +344,22 @@ function V2LobbyPage() {
     return <PlayWaiting text={t('route.lobby.placeholder.connecting')} title={title} titleAlone={inRace} />;
   }
 
+  if (seenAgain) {
+    const followed = lobby.state === 'WAITING' ? 'salon' : !isSameGame(seenAgain.startedAt, game?.startedAt) ? (inRace ? 'race' : 'game') : null;
+    return (
+      <FinishedGrid
+        grid={seenAgain}
+        followed={followed}
+        sessionId={sessionId}
+        currentPlayerId={currentPlayerId}
+        onBack={() => { setCameBackTo(seenAgain.startedAt); setSeenAgain(null); }}
+        soundStore={ctx.soundStore}
+        displayStore={ctx.displayStore}
+        surveyClient={ctx.surveyClient}
+      />
+    );
+  }
+
   if (lobby.state === 'WAITING') {
     return (
       <>
@@ -362,6 +387,11 @@ function V2LobbyPage() {
       </>
     );
   }
+
+  const look = game && gridPuzzle ? {
+    returned: isSameGame(cameBackTo, game.startedAt),
+    onLook: () => setSeenAgain({ puzzle: gridPuzzle, startedAt: game.startedAt, frozenAtMs: view.durationMs ?? undefined, entries: ownEntries, lockedPositions: game.lockedPositions ?? [], players: rosterPlayers, standings: inRace ? (game.race?.standings ?? NOBODY_YET) : undefined }),
+  } : undefined;
 
   if (secondsToStart > 0) {
     return <RaceStart seconds={secondsToStart} again={racedBefore} why={skippedBy} players={rosterPlayers} currentPlayerId={currentPlayerId} />;
@@ -437,6 +467,7 @@ function V2LobbyPage() {
           onRematch={actions.rematch}
           onReturnToSalon={actions.returnToSalon}
           onClaim={onClaim}
+          {...look}
           onHome={handleHomeFromRace}
         />
         {signIn}
@@ -461,6 +492,7 @@ function V2LobbyPage() {
           onRematchNow={actions.rematch}
           onCancelRematch={actions.returnToSalon}
           onClaim={onClaim}
+          {...look}
           onHome={handleLeave}
         />
         {signIn}
