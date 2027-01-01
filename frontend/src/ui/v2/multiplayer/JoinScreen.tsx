@@ -13,6 +13,8 @@ declare module '@tanstack/react-router' {
   interface HistoryState {
     /** Set when a game was opened without its code. */
     needsCode?: boolean;
+    /** Set when the player has just typed the code: they have already asked to come in. */
+    codeTyped?: boolean;
   }
 }
 
@@ -71,7 +73,7 @@ export function JoinScreen() {
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (ready) void navigate({ to: '/join/$code', params: { code } });
+    if (ready) void navigate({ to: '/join/$code', params: { code }, state: { codeTyped: true } });
   };
 
   return (

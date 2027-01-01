@@ -199,3 +199,37 @@ unaffected by this change.
   out-of-scope list of the join-by-code wave.
 - The MSW preview mode mirrors the server's code validation so review
   deploys exercise the wire path end-to-end without a real backend.
+
+## Amendment 2027-01-01 — the link asks before it takes a seat
+
+### Problem
+
+`/join/$code` went straight to the lobby, and the lobby takes a seat as soon as it
+opens. Since a waiting room keeps its seats (ADR-0055, 2026-12-31), whatever opens the
+link leaves a player behind: a page opened then closed, or a program that runs the page
+to check the link.
+
+### Decision
+
+1. `/join/$code` shows who is in the game and a button, « Rejoindre la partie ». The
+   code is stashed and the lobby opened when it is pressed. This replaces the
+   immediate redirect of decision 5.
+2. Two players go straight in: one who already has a seat, and one who has just typed
+   the code on `/join`.
+3. The address keeps the code until the button is pressed, so a player who moves from
+   the browser of another app to their own keeps a link that works. It is then
+   replaced, as before.
+
+### Alternatives considered
+
+- **Free the seats of absent guests again.** It would take the seat of a player who
+  puts the phone down before the start.
+- **Recognise programs by their name.** The list is never complete, and says nothing
+  of a page that somebody opened and left.
+
+### Consequences
+
+- An invited player presses once more.
+- A friend who joins from two browsers without an account still counts twice; the host
+  can remove one (ADR-0029).
+- No change of contract: the screen reads what `findByCode` already returned.
