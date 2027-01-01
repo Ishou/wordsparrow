@@ -57,15 +57,16 @@ test('it follows the device until the player chooses, from the menu of the grid,
   await page.emulateMedia({ contrast: 'more' });
   await openGrid(page);
   const cell = '[data-cell-state="empty"]';
-  expect((await looks(page, cell)).line).toBe(2);
+  const strong = async () => (await looks(page, cell)).lineOnGround > 7;
+  expect(await strong()).toBe(true);
   const box = await page.locator(cell).first().boundingBox();
   await page.getByRole('button', { name: 'Options de la grille' }).click();
   await page.getByText('Contraste renforcé').click();
-  await expect.poll(async () => (await looks(page, cell)).line).toBe(0);
+  await expect.poll(strong).toBe(false);
   expect(await page.locator(cell).first().boundingBox()).toEqual(box);
   await page.reload();
   await settled(page);
-  expect((await looks(page, cell)).line).toBe(0);
+  expect(await strong()).toBe(false);
 });
 
 test('the settings pass the same checks', async ({ page }) => {
