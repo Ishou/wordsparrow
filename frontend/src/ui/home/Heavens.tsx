@@ -3,8 +3,7 @@ import { PaperCloud, PaperStars, type Star, type Strip } from '@/ui/paper-look/P
 import { nightOnly } from './SkyBody';
 
 const COMPUTER = '@media (min-width: 64rem)';
-// Measured from the top right corner on a phone, and from the middle of the page on anything wider, like the sun and the moon.
-// The last two stars stand where a narrow phone has its title.
+// From the top right corner on a phone, from the middle of the page beyond; the last two stars stand where a narrow phone has its title.
 const phone = css({ '@media (max-width: 374px)': { '& > :first-child > :nth-child(n + 4)': { display: 'none' } }, position: 'absolute', right: 0, top: 0, width: '390px', height: '120px', overflow: 'visible', '@media (min-width: 480px)': { right: 'auto', left: 'calc(50% - 188px)' }, [COMPUTER]: { display: 'none' } });
 const wide = css({ display: 'none', [COMPUTER]: { display: 'block', position: 'absolute', left: '50%', top: 0, width: '1px', height: '1px', overflow: 'visible' } });
 const hours = {

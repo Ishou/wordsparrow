@@ -225,7 +225,7 @@ them and never writes its own.
 |---|---|
 | `arrive` | what comes in: fast, then settles |
 | `part` | what goes away: slow, then fast |
-| `rebond` | a flower and the bird, nothing else |
+| `rebond` | a flower, the bird and its family at the door, nothing else |
 
 - What goes away never takes longer than what comes in.
 - `prefers-reduced-motion` is set in the tokens and nowhere else: each duration
