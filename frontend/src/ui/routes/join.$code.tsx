@@ -1,7 +1,7 @@
 // Multiplayer-gated `/join/$code` share-link landing (ADR-0018 §10).
 
-import { createRoute, useNavigate } from '@tanstack/react-router';
-import { useEffect } from 'react';
+import { createRoute, useNavigate, useRouterState } from '@tanstack/react-router';
+import { useCallback, useEffect } from 'react';
 import { LobbyClientError } from '@/application/game';
 import type { Lobby, LobbyId } from '@/domain/game';
 import { LOBBY_CODE_PATTERN } from '@/domain/game/lobbyCode';
@@ -9,6 +9,8 @@ import { createLoaderRetryPolicy } from '@/ui/lib/loaderRetryPolicy';
 import { NoticePage } from '@/ui/page/NoticePage';
 import { LoaderRetry } from '@/ui/v2/LoaderRetry';
 import { PlayWaiting } from '@/ui/play/PlayWaiting';
+import { isGuestAsFarAsKnown, useOptionalAuth } from '@/ui/components/auth';
+import { InvitationScreen } from '@/ui/v2/multiplayer/InvitationScreen';
 import { noindexHead } from '@/ui/seo';
 import { t } from '@/ui/i18n';
 import { Route as AppLayoutRoute } from './app-layout';
@@ -16,22 +18,33 @@ import { Route as AppLayoutRoute } from './app-layout';
 // Survives the errorComponent's remount-per-attempt so the ladder progresses.
 export const joinLoaderRetryPolicy = createLoaderRetryPolicy();
 
-function V2JoinRedirect() {
+function V2JoinPage() {
   const lobby = Route.useLoaderData() as Lobby & { readonly id: LobbyId };
   const { code } = Route.useParams();
   const ctx = Route.useRouteContext();
   // The composition root always wires the stash adapter.
   const lobbyJoinCodeStash = ctx.lobbyJoinCodeStash!;
   const navigate = useNavigate();
+  const typed = useRouterState({ select: ({ location }) => location.state.codeTyped === true });
+  const auth = useOptionalAuth()?.state;
+  const me: string = auth?.status === 'authed' ? auth.whoami.userId : ctx.getSession!().sessionId;
+  const mayEnter = typed || lobby.players.some(({ playerId }) => playerId === me);
 
-  // One-shot after paint: stash the code so the lobby route's WS-open consumes it, then replace the URL.
-  useEffect(() => {
-    joinLoaderRetryPolicy.reset();
+  // The lobby route takes a seat as soon as it opens, with the code left here.
+  const enter = useCallback(() => {
     lobbyJoinCodeStash.stash(lobby.id, code);
     void navigate({ to: '/lobby/$lobbyId', params: { lobbyId: lobby.id }, replace: true });
   }, [code, lobby.id, lobbyJoinCodeStash, navigate]);
 
-  return <PlayWaiting text={t('route.join.connecting')} />;
+  useEffect(() => {
+    joinLoaderRetryPolicy.reset();
+    if (mayEnter) enter();
+  }, [mayEnter, enter]);
+
+  if (mayEnter) return <PlayWaiting text={t('route.join.connecting')} />;
+  // Whoever signed in before may already have a seat here.
+  if (auth?.status === 'loading' && !isGuestAsFarAsKnown(auth)) return <PlayWaiting text={t('route.join.searching')} />;
+  return <InvitationScreen players={lobby.players} inRace={lobby.mode === 'RACE'} onJoin={enter} />;
 }
 
 // Tags the parse-time malformed-code reject so the boundary maps it without reading `error.message` (lint-forbidden).
@@ -65,7 +78,7 @@ export const Route = createRoute({
   },
   loader: ({ context, params }): Promise<Lobby & { readonly id: LobbyId }> =>
     context.lobbyClient!.findByCode(params.code),
-  component: V2JoinRedirect,
+  component: V2JoinPage,
   errorComponent: V2JoinError,
   pendingComponent: () => <PlayWaiting text={t('route.join.searching')} />,
   head: () => noindexHead(t('seo.shell.join.title'), t('seo.shell.join.description')),

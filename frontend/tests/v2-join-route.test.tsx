@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { RouterProvider, createMemoryHistory, createRouter } from '@tanstack/react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { expectAxeClean } from '@/test/a11y';
@@ -146,8 +146,34 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const camille = { ...lobby.players[0]!, playerId: 'p-camille' as PlayerId, sessionId: 's-camille' as SessionId, pseudonym: 'Camille' as Pseudonym };
+const gameOfCamille = { ...lobby, ownerSessionId: camille.sessionId, players: [camille] };
+const invited = { findByCode: vi.fn().mockResolvedValue(gameOfCamille), getLobby: vi.fn().mockResolvedValue(gameOfCamille) };
+
 describe('v2 /join/$code route', () => {
-  it('resolves the code, stashes it, and redirects to the lobby', async () => {
+  it('takes no seat until the invited player asks for one', async () => {
+    invited.findByCode.mockResolvedValue(gameOfCamille);
+    invited.getLobby.mockResolvedValue(gameOfCamille);
+    const { container, lobbyClient, stash, router } = renderJoin('/join/A2B3C4', invited);
+    expect(await screen.findByText('Avec Camille')).toBeTruthy();
+    await expectAxeClean(container);
+    expect(router.state.location.pathname).toBe('/join/A2B3C4');
+    expect(stash.read(lobbyId)).toBeNull();
+    expect(lobbyClient.getLobby).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Rejoindre la partie' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/lobby/${lobbyId}`));
+    expect(stash.read(lobbyId)).toBe('A2B3C4');
+  });
+
+  it('lets in at once who has just typed the code', async () => {
+    invited.findByCode.mockResolvedValue(gameOfCamille);
+    invited.getLobby.mockResolvedValue(gameOfCamille);
+    const { router } = renderJoin('/', invited);
+    await router.navigate({ to: '/join/$code', params: { code: 'A2B3C4' }, state: { codeTyped: true } });
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/lobby/${lobbyId}`));
+  });
+
+  it('takes a player who already has a seat straight back to the game', async () => {
     const { lobbyClient, stash, router } = renderJoin('/join/A2B3C4');
     await waitFor(() => {
       expect(lobbyClient.findByCode).toHaveBeenCalledWith('A2B3C4');

@@ -93,6 +93,7 @@ ADR-0050  frontend/src/ui/components/lobby/useLobbySpeech.ts  Who found which wh
 ADR-0050  frontend/src/design-system/components/Cell/**  Forced colours: each state of a cell keeps a line or a fill in the system colours
 ADR-0050  frontend/src/design-system/components/DefCell/**  Forced colours: clue cells filled the other way round, the clue in hand in `Highlight`
 ADR-0050  .github/workflows/frontend-e2e.yml       Browser tests (axe scans included) in Chromium on the built site; no retry; not a required check yet
+ADR-0051  frontend/src/ui/routes/join.$code.tsx    The link of a game shows who is in it and takes a seat only when the button is pressed; straight in for a seated player or a code just typed (2027-01-01 amendment)
 ADR-0053  frontend/src/**/prerender/**             Build-time SEO prerender
 ADR-0053  frontend/src/sw.ts                       SW navigateFallbackDenylist for post-Workbox flat prerendered routes (moved from vite.config.ts by ADR-0026 2026-07-11 injectManifest amendment)
 ADR-0054  frontend/src/ui/**                       Page-shell primitive
