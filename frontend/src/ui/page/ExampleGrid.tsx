@@ -15,7 +15,11 @@ const isAuthors = (row: number, column: number) => row === 4 || column === 4;
 const seatAt = (row: number, column: number) => (row === 2 ? 0 : row === 3 && column > 3 ? 4 : row === 4 ? 1 : column === 4 ? 2 : 3);
 
 /** Few large cells with words that cross: what an own grid, or one filled by several, looks like. Decoration: the words around it carry the facts. */
-export function ExampleGrid({ shows }: { readonly shows: 'author' | 'seats' }) {
+export function ExampleGrid({ shows, players = 8 }: {
+  readonly shows: 'author' | 'seats';
+  /** Only the colours of that many seats. */
+  readonly players?: number;
+}) {
   const seats = shows === 'seats';
   return (
     <FlatBoard columns={COLUMNS} bird={seats ? 'none' : 'stands'}>
@@ -25,7 +29,7 @@ export function ExampleGrid({ shows }: { readonly shows: 'author' | 'seats' }) {
         if (clue) return <DefCell key={key} clues={[clue.text]} authorClues={[!seats && clue.byAuthor === true]} />;
         const written = kind !== '.' && (seats || isAuthors(row, column));
         const state = !written ? 'empty' : seats ? 'solved' : 'activeWord';
-        return <div key={key} style={seats && written ? seatColorVars(seatAt(row, column)) : undefined}><Cell state={state} tinted={seats} letter={written ? kind : undefined} arrows={STARTS[key] ? [STARTS[key]] : []} /></div>;
+        return <div key={key} style={seats && written ? seatColorVars(seatAt(row, column) % players) : undefined}><Cell state={state} tinted={seats} letter={written ? kind : undefined} arrows={STARTS[key] ? [STARTS[key]] : []} /></div>;
       }))}
     </FlatBoard>
   );

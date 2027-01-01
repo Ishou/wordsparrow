@@ -157,6 +157,9 @@ describe('v2 /join/$code route', () => {
     const { container, lobbyClient, stash, router } = renderJoin('/join/A2B3C4', invited);
     expect(await screen.findByText('Avec Camille')).toBeTruthy();
     await expectAxeClean(container);
+    // Nothing to go back to: the name says where the link led.
+    expect(screen.getByRole('link', { name: /WordSparrow/ }).getAttribute('href')).toBe('/');
+    expect(screen.queryByRole('link', { name: 'Retour' })).toBeNull();
     expect(router.state.location.pathname).toBe('/join/A2B3C4');
     expect(stash.read(lobbyId)).toBeNull();
     expect(lobbyClient.getLobby).not.toHaveBeenCalled();

@@ -3,7 +3,7 @@ import type { Player } from '@/domain/game';
 import { seatOf } from '@/domain/game';
 import { playingWith } from '@/ui/grids/gamesModel';
 import { t } from '@/ui/i18n';
-import { PerchedBird } from '@/ui/page/NoticePage';
+import { ExampleGrid } from '@/ui/page/ExampleGrid';
 import { button, primary } from '@/ui/page/pageStyles';
 import { PlayerFace } from '@/ui/page/PlayerFace';
 import { SkyPage } from '@/ui/page/SkyPage';
@@ -11,7 +11,9 @@ import { plainCard } from '@/ui/player/SettingsRow';
 
 // Without a title in the bar, the card would lie over the bottom of the sun.
 const underSky = css({ marginTop: '26px' });
-const card = cx(plainCard, css({ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', padding: '28px 20px 22px', textAlign: 'center' }));
+const card = cx(plainCard, css({ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', padding: '22px 20px', textAlign: 'center' }));
+// Without it on a short screen, where the button would leave the page.
+const picture = css({ '--picture-max': '220px', width: '100%', marginBottom: '8px', '@media (max-height: 619px)': { display: 'none' } });
 const heading = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '25px', fontWeight: 'semibold', lineHeight: '1.15' });
 const faces = css({ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '8px', marginTop: '4px' });
 const who = css({ margin: 0, fontSize: '18px', fontWeight: 'black', lineHeight: '24px', overflowWrap: 'anywhere', textWrap: 'balance' });
@@ -21,10 +23,10 @@ const act = css({ marginTop: '8px' });
 /** What the link of a game opens: a seat is taken only by who asks for it. */
 export function InvitationScreen({ players, inRace, onJoin }: { readonly players: ReadonlyArray<Player>; readonly inRace: boolean; readonly onJoin: () => void }) {
   return (
-    <SkyPage backTo="/" ends="garden">
+    <SkyPage ends="garden">
       <div className={underSky}>
-        <PerchedBird />
         <div className={card}>
+          <div className={picture}><ExampleGrid shows="seats" players={inRace ? 1 : Math.max(1, players.length)} /></div>
           <h1 className={heading}>{t('route.join.invited.title')}</h1>
           {players.length > 0 ? (
             <>
