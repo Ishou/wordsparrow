@@ -1,5 +1,5 @@
 import { css } from 'styled-system/css';
-import { Cell, DefCell, Wordmark, type AnswerDirection, type CellState } from '@/design-system';
+import { Cell, DefCell, NAME_LARGE, Wordmark, type AnswerDirection, type CellState } from '@/design-system';
 import { OG_IMAGES, type OgImageName } from '@/ui/seo/ogImages';
 import { Bird } from '@/ui/page/Bird';
 import garden from './garden.svg';
@@ -9,8 +9,8 @@ const BIRD = 118;
 
 const card = css({ position: 'fixed', top: 0, left: 0, width: '1200px', height: '630px', overflow: 'hidden', color: 'ws.skyText' });
 const scene = css({ position: 'absolute', inset: 0 });
-const words = css({ position: 'absolute', left: '72px', top: '58px', width: '540px' });
-const title = css({ margin: '18px 0 0 -2px', fontFamily: 'wsDisplay', fontSize: '66px', fontWeight: 'bold', lineHeight: '1.06', textWrap: 'balance' });
+const words = css({ position: 'absolute', left: '72px', top: '63px', width: '540px' });
+const title = css({ margin: '23px 0 0 -2px', fontFamily: 'wsDisplay', fontSize: '66px', fontWeight: 'bold', lineHeight: '1.06', textWrap: 'balance' });
 const line = css({ margin: '14px 0 0', fontFamily: 'wsUi', fontSize: '32px', fontWeight: 'black', lineHeight: '1.25' });
 const board = css({ position: 'absolute', right: '48px', top: '162px', display: 'grid', gap: '4px', padding: '8px', borderRadius: '14px', bg: 'ws.popBoard', boxShadow: 'wsCard' });
 // In the bird's drawing the feet end at 40 of 48: they stand on the edge of the board.
@@ -58,7 +58,7 @@ export function OgCard({ name }: { readonly name: OgImageName }) {
       <img src={garden} alt="" className={scene} />
       {BOARDS[name] ? <Board name={name} /> : <span className={bank}><Bird width={250} /></span>}
       <div className={words}>
-        <Wordmark tone="sky" size={40} />
+        <Wordmark size={30} drawing={NAME_LARGE} />
         <h1 className={title}>{heading}</h1>
         {detail ? <p className={line}>{detail}</p> : null}
       </div>

@@ -60,6 +60,7 @@ const PARTS: Pairs = {
   sakura: ['surface', 'card'],
   controlLine: ['surface', 'surfaceSoft'],
   skyAction: [...SKY, ...PAGE],
+  skyTextFeather: ['skyTop', 'skyMid', 'skyBottom', ...PAGE], skyAccentFeather: ['skyTop', 'skyMid', 'skyBottom', ...PAGE],
   ticket: ['surface', 'surfaceSoft'],
   onAvatar: ['avatar'],
   onTileRose: ['tileRose'], onTileSky: ['tileSky'], onTileGold: ['tileGold'], onTileGreen: ['tileGreen'], onTileSand: ['tileSand'],

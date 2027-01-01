@@ -151,6 +151,8 @@ export const ROLES = {
   heroTop: pageTop, heroBottom: pageBottom, heroFlat: pageBottom,
   skyText: { day: '#12392B', soir: '#2F0A20', nuit: '#FFF6E0' },
   skyAccent: { day: '#A3224E', soir: '#7E0F3A', nuit: '#FF9DB4', strong: { day: '#7E0F3A', matin: '#7E0F3A', soir: '#4E0622', nuit: '#FFD0DA' } },
+  skyTextFeather: { day: '#256A4D', soir: '#661D42', nuit: '#C4DBBB' },
+  skyAccentFeather: { day: '#CB3763', soir: '#A62553', nuit: '#FFCBD6' },
   skyAction: { day: ROSE, soir: '#7E1A40', nuit: '#FFF6E0', strong: { day: '#8E1D45', soir: '#6E1236' } },
   onSkyAction: { day: '#FFFFFF', nuit: '#A3224E', strong: { nuit: '#7E0F3A' } },
 
