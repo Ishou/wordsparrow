@@ -3,7 +3,7 @@
 import { createRoute, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useCallback, useEffect } from 'react';
 import { LobbyClientError } from '@/application/game';
-import type { Lobby, LobbyId } from '@/domain/game';
+import type { Lobby, LobbyId, Pseudonym } from '@/domain/game';
 import { LOBBY_CODE_PATTERN } from '@/domain/game/lobbyCode';
 import { createLoaderRetryPolicy } from '@/ui/lib/loaderRetryPolicy';
 import { NoticePage } from '@/ui/page/NoticePage';
@@ -44,7 +44,10 @@ function V2JoinPage() {
   if (mayEnter) return <PlayWaiting text={t('route.join.connecting')} />;
   // Whoever signed in before may already have a seat here.
   if (auth?.status === 'loading' && !isGuestAsFarAsKnown(auth)) return <PlayWaiting text={t('route.join.searching')} />;
-  return <InvitationScreen players={lobby.players} inRace={lobby.mode === 'RACE'} onJoin={enter} />;
+  return <InvitationScreen players={lobby.players} inRace={lobby.mode === 'RACE'} guestName={auth?.status === 'authed' ? undefined : ctx.getSession!().pseudonym} onJoin={(name) => {
+    if (name) ctx.setPseudonym?.(name as Pseudonym);
+    enter();
+  }} />;
 }
 
 // Tags the parse-time malformed-code reject so the boundary maps it without reading `error.message` (lint-forbidden).
