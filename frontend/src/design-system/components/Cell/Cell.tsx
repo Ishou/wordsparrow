@@ -24,8 +24,8 @@ const deviceCursor = css({ '@media (forced-colors: active)': { outline: '8px dou
 // A seat colour is as light at night as by day, so its ring does not follow the ambience; under the cursor a found letter is as solid as a definition.
 const lines = {
   seatRing: css({ boxShadow: 'inset 0 0 0 3px token(colors.ws.seatRing), calc(var(--paper-side) * 2px) 2px 0 token(colors.ws.cellShade)', _strongContrast: { boxShadow: 'inset 0 0 0 5px token(colors.ws.seatRing), calc(var(--paper-side) * 2px) 2px 0 token(colors.ws.cellShade)' } }),
-  cursor: css({ zIndex: 1, boxShadow: 'inset 0 0 0 5.5px token(colors.ws.cellAction), calc(var(--paper-side) * -1px) -2px 0 token(colors.ws.cellAction), calc(var(--paper-side) * 4px) 5px 0 token(colors.ws.cellShade)', _strongContrast: { boxShadow: 'inset 0 0 0 8px token(colors.ws.cellAction), calc(var(--paper-side) * 4px) 5px 0 token(colors.ws.cellShade)' } }),
-  seatCursor: css({ zIndex: 1, boxShadow: 'inset 0 0 0 5.5px token(colors.ws.seatRing), calc(var(--paper-side) * -1px) -2px 0 token(colors.ws.seatRing), calc(var(--paper-side) * 4px) 5px 0 token(colors.ws.cellShade)', _strongContrast: { boxShadow: 'inset 0 0 0 8px token(colors.ws.seatRing), calc(var(--paper-side) * 4px) 5px 0 token(colors.ws.cellShade)' } }),
+  cursor: css({ boxShadow: 'inset 0 0 0 5.5px token(colors.ws.cellAction), calc(var(--paper-side) * 2px) 2px 0 token(colors.ws.cellShade)', _strongContrast: { boxShadow: 'inset 0 0 0 8px token(colors.ws.cellAction), calc(var(--paper-side) * 2px) 2px 0 token(colors.ws.cellShade)' } }),
+  seatCursor: css({ boxShadow: 'inset 0 0 0 5.5px token(colors.ws.seatRing), calc(var(--paper-side) * 2px) 2px 0 token(colors.ws.cellShade)', _strongContrast: { boxShadow: 'inset 0 0 0 8px token(colors.ws.seatRing), calc(var(--paper-side) * 2px) 2px 0 token(colors.ws.cellShade)' } }),
 };
 const line = {
   edge: cx(cellEdge, deviceEdge),
