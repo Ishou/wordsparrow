@@ -459,7 +459,7 @@ ADR-0129  frontend/src/ui/components/grid/playLayout.ts   Cells and gaps (§10) 
 ADR-0129  frontend/src/ui/components/grid/useGridNavigation.ts  The cursor never leaves a word by itself, found or not (§13, amends §12); it stays on the cell whose letter completes a word; a locked cell always shows the letter the server knows
 ADR-0129  frontend/src/ui/lib/motion.ts                  Motion of the game (§12): `transform` and `opacity` only, on the tokens, nothing with reduced motion; never delays a letter
 ADR-0129  frontend/src/ui/v2/multiplayer/**               What another player does (§12) shows quietly: it fades in, never rises nor vibrates, and waits while the player writes
-ADR-0129  frontend/src/ui/play/useFinale.ts              A finished grid (§12): one `fete`, once, skipped by any press or key; never for a grid opened again
+ADR-0129  frontend/src/ui/play/useFinale.ts              A finished grid (§12): the title at once, then one `fete`, once, skipped by any press or key; never for a grid opened again
 ADR-0129  frontend/src/ui/components/grid/AssistCooldown.tsx  « Vérifier » at rest (§12): a flower grows with the time left, which is also written
 ADR-0129  frontend/src/ui/play/GameMenu.tsx               « Comment on joue » is first in the menu of a grid (§12) and leads to the help page, as on the home and on a received grid
 ADR-0129  frontend/src/ui/play/AssistButton.tsx           « Vérifier » at rest (§12): the time left is text only; the tips live on the help page, never on a second mark in the header
@@ -622,8 +622,10 @@ ADR-0137  grid/domain/src/main/kotlin/com/bliss/grid/domain/generation/GridLayou
 ADR-0137  grid/application/src/main/kotlin/com/bliss/grid/application/puzzle/EnsureUpcomingDailiesUseCase.kt  Recent shapes come from the grids read for the clue cooldown; nothing new is stored
 ADR-0137  grid/infrastructure/src/main/resources/layouts/15x12.txt  Prefer new layouts with at most five letters between two clue cells; leave out touching clue cells and staircases
 ADR-0137  grid/infrastructure/src/main/kotlin/com/bliss/grid/infrastructure/persistence/CsvWordRepository.kt  Private never-daily-lemmas.txt and hard-lemmas.txt match the lemma of the row, not the surface
-ADR-0138  frontend/src/design-system/look/paperRoles.ts   Every colour of the site, by role, for the four ambiences and the stronger contrast; a new role enters a list of `tests/paper-contrast.test.ts`
+ADR-0138  frontend/src/design-system/look/paperRoles.ts   Every colour of the site, by role, for the four ambiences and the stronger contrast; a new role enters a list of `tests/paper-contrast.test.ts`; the seats keep their hues, in brighter tones, and stay 3:1 with their ring
 ADR-0138  frontend/src/ui/paper-look/**                  Cut paper (amends ADR-0129): one garden from one spot, one light, thickness by distance, one pattern per matter; the bird is the cell and is never framed; no use changes
+ADR-0138  frontend/src/ui/page/popUp.ts                   §9 bis: the picture of a finished grid is a part of it, the same each time; an unfinished race shows an empty board
+ADR-0138  scripts/fonts/title_font.py               §8: cuts Rowdies 400 and 700, and prints the size of the stand-in written in `fonts.css`; run it again with a new version of the font
 ```
 
 ## Adding entries
