@@ -111,7 +111,7 @@ function Options({ customPuzzles }: Pick<CustomGridScreenProps, 'customPuzzles'>
   };
 
   return (
-    <SkyPage title={t('v2.custom.title')} backTo="/">
+    <SkyPage title={t('v2.custom.title')} ends="groundThenGarden" backTo="/">
       <section className={section}>
         <h2 className={cardTitle}>{t('v2.custom.size')}</h2>
         <div className={card}>

@@ -33,7 +33,7 @@ export function OfferPage({ title, text, picture, signIn, authClient, actions, c
   const unsure = auth?.state.status === 'anon' && Boolean(auth.state.lastName);
   const [signingIn, setSigningIn] = useState(false);
   return (
-    <SkyPage backTo="/" wide>
+    <SkyPage ends="groundThenGarden" backTo="/" wide>
       <ResultLayout title={title} facts={<ResultLine>{text}</ResultLine>} picture={picture}>
         {actions ? actions(() => setSigningIn(true)) : unsure ? <CheckAgain check={auth.refresh} /> : (
           <>

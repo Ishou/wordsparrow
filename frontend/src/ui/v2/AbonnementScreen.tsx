@@ -139,7 +139,7 @@ export function AbonnementScreen() {
   if (auth?.state.status === 'loading' && !(billingClient && isGuestAsFarAsKnown(auth.state))) return <GateLoadingScreen />;
   if (billingClient && !subscribed) return <SkyPage wide backTo="/reglages"><AbonnementOffer client={billingClient} /></SkyPage>;
   return (
-    <SkyPage title={t('v2.abonnement.page.title')} backTo="/reglages">
+    <SkyPage title={t('v2.abonnement.page.title')} ends="groundThenGarden" backTo="/reglages">
       {billingClient ? (
         <div className={stack}>
           <AbonnementSection client={billingClient} bare />

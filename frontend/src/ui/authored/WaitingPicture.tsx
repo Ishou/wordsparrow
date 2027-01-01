@@ -1,17 +1,19 @@
-import { css, cx } from 'styled-system/css';
+import { css } from 'styled-system/css';
 import { breathes } from '@/design-system';
+import { FlatBoard } from '@/ui/page/FlatBoard';
 
-const CELL = 24;
-const PITCH = 25;
-const PERCH = 24;
-const picture = css({ display: 'block', width: '100%', maxHeight: 'var(--picture-max, none)' });
-const blank = css({ fill: 'ws.skeletonDeep' });
+const COLUMNS = 6;
+const CELLS = 30;
+const blank = css({ aspectRatio: '1', borderRadius: '1.6cqw', bg: 'ws.skeletonDeep' });
+// The letters of the clues, asked for now: they would otherwise come after the grid, and its clues with them.
+const clueLetters = css({ position: 'absolute', visibility: 'hidden', fontFamily: 'wsClue', fontWeight: 'medium' });
 
 /** The place of a grid that is on its way, cell for cell where `GridPicture` will draw it. */
-export function WaitingPicture({ columns, rows }: { readonly columns: number; readonly rows: number }) {
+export function WaitingPicture() {
   return (
-    <svg className={cx(picture, breathes)} viewBox={`0 ${-PERCH} ${columns * PITCH - 1} ${rows * PITCH + PERCH}`} aria-hidden="true">
-      {Array.from({ length: columns * rows }, (_, i) => <rect key={i} className={blank} x={(i % columns) * PITCH} y={Math.floor(i / columns) * PITCH} width={CELL} height={CELL} rx="3.5" />)}
-    </svg>
+    <FlatBoard columns={COLUMNS} bird="awaited" className={breathes}>
+      {Array.from({ length: CELLS }, (_, i) => <span key={i} className={blank} />)}
+      <span className={clueLetters}>a</span>
+    </FlatBoard>
   );
 }

@@ -10,13 +10,13 @@ import { BackLink } from '@/ui/v2/BackLink';
 import { SkipLink } from '@/ui/v2/SkipLink';
 import { floatingBar, floatingItem, leavesOnScroll, useScrolled } from './floating';
 import { Ground } from './Ground';
-import { PageFoot } from './PageGround';
+import { GroundFoot, PageFoot } from './PageGround';
 import { PageSky } from './PageSky';
 import { SkySheet } from './SkySheet';
 import { roundButton } from './pageStyles';
 
 // A finished grid has the sun, the tree and the bird in its own card: the sky of the page keeps none.
-const shell = css({ '&:has([data-floor]) :is([data-sky-body], [data-branch])': { display: 'none' }, position: 'relative', overflow: 'hidden', height: '100%', minHeight: 0, bg: 'ws.skyTop', fontFamily: 'wsUi', color: 'ws.text' });
+const shell = css({ '&:has([data-floor]) :is([data-sky-body], [data-branch], [data-foot])': { display: 'none' }, position: 'relative', overflow: 'hidden', height: '100%', minHeight: 0, bg: 'ws.skyTop', fontFamily: 'wsUi', color: 'ws.text' });
 // The page's only scroller: the document itself never scrolls.
 const scroller = css({ position: 'relative', height: '100%', overflowX: 'hidden', overflowY: 'auto', outline: 'none', scrollPaddingTop: 'calc(env(safe-area-inset-top) + 84px)', scrollPaddingBottom: '12px' });
 const page = css({
@@ -59,8 +59,8 @@ export function SkyPage({ title, titleRef, backTo, wide = false, inDialog = fals
   /** The screen under it already holds the page's landmark. */
   readonly inDialog?: boolean;
   readonly backTo: LinkProps['to'];
-  /** Under the title, the ground of the page; a short page, all in one card, keeps the sky down to the garden at its foot. */
-  readonly ends?: 'ground' | 'garden';
+  /** Under the title, the ground of the page, and the garden at the bottom of a phone where the page is always short; a short page, all in one card, keeps the sky down to the garden at its foot. */
+  readonly ends?: 'ground' | 'groundThenGarden' | 'garden';
   readonly children: ReactNode;
 }) {
   const { scroller: main, scrolled, onScroll } = useScrolled();
@@ -86,7 +86,7 @@ export function SkyPage({ title, titleRef, backTo, wide = false, inDialog = fals
           </header>
           {wide && title !== undefined ? <div className={cx(column, wideColumn, arrival)} {...arriving}><div className={wideTitle}><h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined} className={heading}>{title}</h1></div></div> : null}
           {title === undefined || ends === 'garden' ? words : <Ground>{words}</Ground>}
-          {ends === 'garden' ? <PageFoot /> : null}
+          {ends === 'garden' ? <PageFoot /> : ends === 'groundThenGarden' ? <GroundFoot /> : null}
         </div>
       </Scroller>
     </div>

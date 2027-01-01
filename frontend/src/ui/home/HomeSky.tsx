@@ -12,8 +12,8 @@ const content = css({ position: 'relative', pointerEvents: 'none', '& > *': { wi
 const greeting = css({ margin: '14px 0 2px -0.07em', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'black', lineHeight: '20px', lg: { marginTop: '26px', marginBottom: '4px', fontSize: '18px', lineHeight: '25px' } });
 // It takes the focus only from a section that goes away.
 const focusTarget = css({ outline: 'none' });
-// Text twice as large breaks its lines before it reaches the bird.
-const clearOfBird = css({ hyphens: 'auto', maxWidth: '244px', '@media (min-width: 375px)': { maxWidth: '265px' }, '@media (min-width: 480px)': { maxWidth: 'none' } });
+// Text twice as large breaks its lines before it reaches the bird, the sun or the moon.
+const clearOfBird = css({ hyphens: 'auto', maxWidth: '244px', '@media (min-width: 375px)': { maxWidth: '250px' }, '@media (min-width: 604px)': { maxWidth: '310px' }, lg: { maxWidth: '420px' } });
 const title = css({ margin: '0 0 16px -0.04em', fontFamily: 'wsDisplay', fontSize: '30px', fontWeight: 'semibold', lineHeight: '1.12', whiteSpace: 'pre-line', lg: { marginBottom: '22px', fontSize: '44px', lineHeight: '1.08' } });
 const intro = css({ margin: '29px 0 7px -0.04em', fontFamily: 'wsDisplay', fontSize: '27px', fontWeight: 'semibold', lineHeight: '1.12', whiteSpace: 'pre-line', lg: { marginTop: '26px', marginBottom: '10px', fontSize: '44px', lineHeight: '1.08' } });
 const lead = css({ margin: '0 0 17px', fontFamily: 'wsUi', fontSize: '15px', fontWeight: 'bold', lineHeight: '20px', lg: { fontSize: '18px', lineHeight: '25px', marginBottom: '16px' } });
