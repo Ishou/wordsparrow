@@ -84,7 +84,7 @@ const makeInMemoryStash = () => {
   };
 };
 
-function renderJoin(initialEntry: string, lobbyClientOverrides: Partial<LobbyClient> = {}) {
+function renderJoin(initialEntry: string, lobbyClientOverrides: Partial<LobbyClient> = {}, authClient: AuthClient = stubAuthClient) {
   const lobbyClient: LobbyClient = {
     createLobby: vi.fn().mockResolvedValue(lobby),
     getLobby: vi.fn().mockResolvedValue(lobby),
@@ -99,6 +99,7 @@ function renderJoin(initialEntry: string, lobbyClientOverrides: Partial<LobbyCli
     ...lobbyClientOverrides,
   };
   const stash = makeInMemoryStash();
+  const setPseudonym = vi.fn();
   const puzzleRepository: PuzzleRepository = {
     fetchById: () => Promise.resolve(null as never),
     fetchDaily: () => Promise.resolve(null),
@@ -122,7 +123,7 @@ function renderJoin(initialEntry: string, lobbyClientOverrides: Partial<LobbyCli
       lobbyClient,
       gameClient: stubGameClient,
       getSession: () => ({ sessionId, pseudonym }),
-      setPseudonym: () => {},
+      setPseudonym,
       lobbyJoinCodeStash: stash,
     },
   });
@@ -130,8 +131,9 @@ function renderJoin(initialEntry: string, lobbyClientOverrides: Partial<LobbyCli
     router,
     lobbyClient,
     stash,
+    setPseudonym,
     ...render(
-      <AuthProvider authClient={stubAuthClient} getPseudonym={() => pseudonym}>
+      <AuthProvider authClient={authClient} getPseudonym={() => pseudonym}>
         <RouterProvider router={router} />
       </AuthProvider>,
     ),
@@ -157,12 +159,34 @@ describe('v2 /join/$code route', () => {
     const { container, lobbyClient, stash, router } = renderJoin('/join/A2B3C4', invited);
     expect(await screen.findByText('Avec Camille')).toBeTruthy();
     await expectAxeClean(container);
+    // Nothing to go back to: the name says where the link led.
+    expect(screen.getByRole('link', { name: /WordSparrow/ }).getAttribute('href')).toBe('/');
+    expect(screen.queryByRole('link', { name: 'Retour' })).toBeNull();
     expect(router.state.location.pathname).toBe('/join/A2B3C4');
     expect(stash.read(lobbyId)).toBeNull();
     expect(lobbyClient.getLobby).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Rejoindre la partie' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/lobby/${lobbyId}`));
     expect(stash.read(lobbyId)).toBe('A2B3C4');
+  });
+
+  it.each([['Léa', ['Léa']], ['  Léa  ', ['Léa']], ['   ', []], ['Joueur 1234', []]])('lets a guest play under the name « %s »', async (typed, kept) => {
+    invited.findByCode.mockResolvedValue(gameOfCamille);
+    invited.getLobby.mockResolvedValue(gameOfCamille);
+    const { setPseudonym, router } = renderJoin('/join/A2B3C4', invited);
+    const name = await screen.findByLabelText<HTMLInputElement>('Ton pseudo');
+    expect(name.value).toBe('Joueur 1234');
+    fireEvent.change(name, { target: { value: typed } });
+    fireEvent.click(screen.getByRole('button', { name: 'Rejoindre la partie' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/lobby/${lobbyId}`));
+    expect(setPseudonym.mock.calls.flat()).toEqual(kept);
+  });
+
+  it('asks no name of a player who has an account', async () => {
+    invited.findByCode.mockResolvedValue(gameOfCamille);
+    renderJoin('/join/A2B3C4', invited, { ...stubAuthClient, whoami: () => Promise.resolve({ userId: 'u-1', displayName: 'Mésange', capabilities: [] } as never) });
+    await screen.findByText('Avec Camille');
+    await waitFor(() => expect(screen.queryByLabelText('Ton pseudo')).toBeNull());
   });
 
   it('lets in at once who has just typed the code', async () => {

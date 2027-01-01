@@ -2,7 +2,7 @@ import type { ReactNode, Ref } from 'react';
 import { Link, type LinkProps } from '@tanstack/react-router';
 import { ArrowLeft } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
-import { Lockup } from '@/design-system';
+import { Lockup, Wordmark } from '@/design-system';
 import { focusable, scrolls } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
 import { useArrives } from '@/ui/lib/pageMoves';
@@ -46,6 +46,7 @@ const wideColumn = css({ lg: { maxWidth: '1088px', paddingInline: '24px' } });
 const wideTitle = css({ srOnly: true, lg: { srOnly: false, '& > h1': { margin: '-10px 0 40px calc(3px - 0.04em)', fontSize: '36px' } } });
 const phoneOnly = css({ lg: { display: 'none' } });
 const brand = css({ display: 'none', lg: { display: 'inline-flex', alignItems: 'center', minHeight: '44px', marginLeft: '-8px', paddingInline: '8px 13px', borderRadius: 'wsTouchPill', textDecoration: 'none' } });
+const name = css({ display: 'inline-flex', alignItems: 'center', minHeight: '44px', marginLeft: '-10px', paddingInline: '10px', borderRadius: 'wsTouchPill' });
 const heading = css({ margin: 0, fontFamily: 'wsDisplay', fontSize: '29px', fontWeight: 'semibold', '@media (max-width: 343px)': { fontSize: '26px' }, lineHeight: '1.12', color: 'ws.skyText', outline: 'none' });
 
 /** A page away from the home: a strip of sky, a way back and a title. */
@@ -58,7 +59,8 @@ export function SkyPage({ title, titleRef, backTo, wide = false, inDialog = fals
   readonly wide?: boolean;
   /** The screen under it already holds the page's landmark. */
   readonly inDialog?: boolean;
-  readonly backTo: LinkProps['to'];
+  /** Absent where a link from outside leads: the name of the site takes its place. */
+  readonly backTo?: LinkProps['to'];
   /** Under the title, the ground of the page, and the garden at the bottom of a phone where the page is always short; a short page, all in one card, keeps the sky down to the garden at its foot. */
   readonly ends?: 'ground' | 'groundThenGarden' | 'garden';
   /** The height of screen from which there is room for the garden both while the page waits and once its content is there: otherwise it would come or go with it. */
@@ -79,11 +81,13 @@ export function SkyPage({ title, titleRef, backTo, wide = false, inDialog = fals
           <header className={cx(floatingBar, bar, title === undefined ? underBack : ends === 'garden' ? underTitle : underSky, title !== undefined && wide && wideUnderSky)} data-scrolled={scrolled}>
             <SkySheet />
             <div className={cx(column, wide && wideColumn, row, besideBody, arrival)} {...arriving}>
-              <BackLink to={backTo} className={cx(roundButton, wide ? wideBack : back, floatingItem, focusable)}>
-                <ArrowLeft size={21} weight="bold" role="img" aria-label={t('common.back')} />
-              </BackLink>
+              {backTo === undefined ? <Link to="/" className={cx(name, leavesOnScroll, focusable)} aria-label={t('home.sky.brandAria')}><Wordmark /></Link> : (
+                <BackLink to={backTo} className={cx(roundButton, wide ? wideBack : back, floatingItem, focusable)}>
+                  <ArrowLeft size={21} weight="bold" role="img" aria-label={t('common.back')} />
+                </BackLink>
+              )}
               {title === undefined ? null : wide ? <span className={cx(heading, besideBack, phoneOnly, leavesOnScroll)} aria-hidden="true"><span className={onItsSky}>{title}</span></span> : <h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined} className={cx(heading, besideBack, leavesOnScroll)}><span className={onItsSky}>{title}</span></h1>}
-              {wide ? <Link to="/" className={cx(brand, leavesOnScroll, focusable)} aria-label={t('home.sky.brandAria')}><Lockup /></Link> : null}
+              {wide && backTo !== undefined ? <Link to="/" className={cx(brand, leavesOnScroll, focusable)} aria-label={t('home.sky.brandAria')}><Lockup /></Link> : null}
             </div>
           </header>
           {wide && title !== undefined ? <div className={cx(column, wideColumn, arrival)} {...arriving}><div className={wideTitle}><h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined} className={heading}>{title}</h1></div></div> : null}
