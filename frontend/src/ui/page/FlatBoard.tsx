@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { css, cx } from 'styled-system/css';
 import { BirdShapes } from './Bird';
 
-const place = css({ position: 'relative', width: 'min(100%, calc(var(--picture-max, 100dvh) * 1.1))', marginInline: 'auto', containerType: 'inline-size', userSelect: 'none' });
+// With the bird, as tall as the screen leaves it and no more: a scrollbar that comes or goes would move the page.
+const place = css({ position: 'relative', width: 'min(100%, calc(var(--picture-max, 100dvh) * 1.04))', marginInline: 'auto', containerType: 'inline-size', userSelect: 'none' });
 const board = css({ display: 'grid', gap: '0.9cqw', padding: '1.5cqw', borderRadius: '2.4cqw', bg: 'ws.popBoard', fontSize: '4.3cqw', boxShadow: 'wsCard' });
 const underBird = css({ paddingTop: '12cqw' });
 const standing = css({ position: 'absolute', zIndex: 1, top: 0, right: '5cqw', width: '17cqw', overflow: 'visible' });
