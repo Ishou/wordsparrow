@@ -397,6 +397,7 @@ ADR-0103  frontend/src/**/signalement*              Report sheet + /signalements
 ADR-0103  survey/**/usecases/ForgetHandledSignalementsUseCase.kt  Amendment 2026-12-30: a decision erases the note; the report goes one year after triaged_at; a pending one is never touched; counts only in the logs
 ADR-0103  survey/api/deploy/chart/templates/cronjob-retire.yaml  Amendment 2026-12-30: the hourly CronJob also runs --forget-handled-reports, in a container of its own
 ADR-0103  survey/**/db/migration/*player_reports*   player_reports table + dedup index; wordText optional, dedup keyed on (reporter, clue, puzzle) since V13
+ADR-0103  frontend/src/ui/moderation/*                    /signalements: one card per clue and word; a decision is sent for each group of the server behind it, and can be sent again
 ADR-0104  .github/workflows/tofu-k8s.yml            Gated CI apply for terraform/k8s: workflow_dispatch plan/apply, apply behind prod-infra environment approval; secrets env-injected, non-secret vars from repo Variables
 ADR-0104  terraform/k8s/**                          Provisioned either manually (ADR-0011) or via the gated tofu-k8s workflow; state/HCLOUD_TOKEN never leave Actions on the CI path
 ADR-0114  frontend/src/application/progress/**       Solo progress is keyed by puzzleId alone (no grid fingerprint): pullAndMergeOne(puzzleId) pulls, semantically merges (ADR-0075), pushes back — no content-based discard. Supersedes ADR-0105

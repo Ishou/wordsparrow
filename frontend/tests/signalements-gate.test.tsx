@@ -84,22 +84,24 @@ function historyItem(over: Partial<SignalementHistoryItem> = {}): SignalementHis
   };
 }
 
-function stubSurveyClient(): SurveyClient {
+function stubSurveyClient(over: Partial<SurveyClient> = {}): SurveyClient {
   return {
     listSignalements: vi.fn().mockResolvedValue([summary()]),
     decideSignalement: vi.fn().mockResolvedValue(undefined),
     listHandledSignalements: vi.fn().mockResolvedValue([historyItem()]),
+    ...over,
   } as unknown as SurveyClient;
 }
 
-function renderGate(authClient: AuthClient, initialPath = '/signalements'): ReactNode {
+function renderGate(authClient: AuthClient, initialPath = '/signalements', surveyClient = stubSurveyClient()): ReactNode {
   const router = createRouter({
     routeTree: RootRoute.addChildren([GatedSignalementsRoute, GatedHistoriqueRoute]),
     history: createMemoryHistory({ initialEntries: [initialPath] }),
     context: {
       authClient,
       getPseudonym: () => 'Lapin 1',
-      surveyClient: stubSurveyClient(),
+      surveyClient,
+      correctionClient: { previewCorrection: vi.fn().mockResolvedValue({ affectedDailies: 1, affectedSolo: 0 }) },
       puzzleRepository: {
         fetchById: vi.fn(),
         fetchDaily: vi.fn(),
@@ -134,15 +136,16 @@ function renderGate(authClient: AuthClient, initialPath = '/signalements'): Reac
 }
 
 describe('/signalements capability gate (no flash of the page identity)', () => {
-  it('renders the v2 queue with resolved word, surface, puzzle context and actions for an authorized maintainer', async () => {
+  it('shows an authorized maintainer what is reported, where, and how to settle it', async () => {
     render(renderGate(authClientFor(MAINTAINER)));
 
-    expect(await screen.findByRole('heading', { name: 'Signalements' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Signalements' })).toBeInTheDocument();
     expect(await screen.findByText('CHAT')).toBeInTheDocument();
     expect(screen.getByText(/Grille du jour/)).toBeInTheDocument();
-    expect(screen.getByText(/réf\. 0190e3a4/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Marquer comme traité les signalements sur CHAT/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Rejeter les signalements sur CHAT/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Classer CHAT' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Corriger CHAT' }));
+    expect((await screen.findByRole('link', { name: 'Ouvrir la grille' })).getAttribute('href')).toBe('/play?grille=0190e3a4-7a2c-7c9e-8f1a-0000000000ab');
   });
 
   it('never reveals the signalements heading while the gate is loading', async () => {
@@ -156,35 +159,53 @@ describe('/signalements capability gate (no flash of the page identity)', () => 
     release();
   });
 
-  it('renders the 404 (never the signalements heading) for an unauthorized user', async () => {
-    render(renderGate(authClientFor(PLAYER)));
+  it('renders the 404 (never the signalements heading) for an unauthorized user, and asks for no report', async () => {
+    const surveyClient = stubSurveyClient();
+    render(renderGate(authClientFor(PLAYER), '/signalements', surveyClient));
 
     await waitFor(() => expect(screen.getByText("Cette page s’est envolée")).toBeInTheDocument());
     expect(screen.queryByRole('heading', { name: 'Signalements' })).toBeNull();
+    expect(surveyClient.listSignalements).not.toHaveBeenCalled();
   });
 
-  it('switches to the Historique tab, swapping the queue for the handled-report history, and back', async () => {
+  it('goes to the history, which shows what is settled and not what waits, and back', async () => {
     render(renderGate(authClientFor(MAINTAINER)));
 
     expect(await screen.findByText('CHAT')).toBeInTheDocument();
     expect(screen.queryByText('CHIEN')).toBeNull();
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Historique' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Historique' }));
 
     expect(await screen.findByText('CHIEN')).toBeInTheDocument();
     expect(screen.queryByText('CHAT')).toBeNull();
 
-    fireEvent.click(screen.getByRole('tab', { name: 'À traiter' }));
+    fireEvent.click(screen.getAllByRole('link', { name: 'Retour' })[0]!);
 
     expect(await screen.findByText('CHAT')).toBeInTheDocument();
     expect(screen.queryByText('CHIEN')).toBeNull();
   });
 
-  it('deep-links straight to the Historique tab (F5 stays put) via /signalements/historique', async () => {
+  it('deep-links straight to the history (F5 stays put) via /signalements/historique', async () => {
     render(renderGate(authClientFor(MAINTAINER), '/signalements/historique'));
 
     expect(await screen.findByText('CHIEN')).toBeInTheDocument();
     expect(screen.queryByText('CHAT')).toBeNull();
-    expect(screen.getByRole('tab', { name: 'Historique' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('heading', { level: 1, name: 'Historique' })).toBeInTheDocument();
+  });
+
+  it('says when nothing waits, and leaves a way to the history', async () => {
+    render(renderGate(authClientFor(MAINTAINER), '/signalements', stubSurveyClient({ listSignalements: vi.fn().mockResolvedValue([]) })));
+
+    expect(await screen.findByRole('heading', { name: 'Rien à traiter' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Historique' })).toBeInTheDocument();
+  });
+
+  it('offers to try again when the reports cannot be read', async () => {
+    const listSignalements = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue([summary()]);
+    render(renderGate(authClientFor(MAINTAINER), '/signalements', stubSurveyClient({ listSignalements })));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Impossible à charger.');
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
+    expect(await screen.findByText('CHAT')).toBeInTheDocument();
   });
 });
