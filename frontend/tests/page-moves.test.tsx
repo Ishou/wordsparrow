@@ -20,11 +20,15 @@ async function open() {
   const router = createRouter({ routeTree: root.addChildren([page('/', 'Toi'), page('/aide', 'Aide'), createRoute({ getParentRoute: () => root, path: '/finish', component: Game })]), history: createMemoryHistory({ initialEntries: ['/'] }) });
   watchPages(router as never);
   render(<RouterProvider router={router as never} />);
-  await screen.findByRole('heading', { name: 'Toi' });
-  const goes = async (move: () => unknown, title: string) => {
-    await act(async () => { await move(); });
+  // A height is kept only once the move to its page has ended, which can be after its title shows.
+  const shows = async (title: string) => {
     await screen.findByRole('heading', { name: title });
     await waitFor(() => expect(router.state.resolvedLocation).toBe(router.state.location));
+  };
+  await shows('Toi');
+  const goes = async (move: () => unknown, title: string) => {
+    await act(async () => { await move(); });
+    await shows(title);
   };
   return { router, goes };
 }
