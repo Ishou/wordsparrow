@@ -4,12 +4,16 @@ export type CorrectionKind = 'replace' | 'forbid_clue' | 'blocklist_word';
 
 export type BackfillStatus = 'pending' | 'running' | 'done' | 'failed';
 
-export interface ReplaceCorrectionInput {
+/** Whose clue it is: the word, or a grid that shows the clue while the word is not known. Many words share a clue (ADR-0108). */
+export type ClueOwner =
+  | { readonly wordText: string; readonly puzzleId?: never }
+  | { readonly puzzleId: string; readonly wordText?: never };
+
+export type ReplaceCorrectionInput = ClueOwner & {
   readonly kind: 'replace';
   readonly oldClueText: string;
-  readonly wordText?: string;
   readonly newClueText: string;
-}
+};
 
 export interface ForbidClueCorrectionInput {
   readonly kind: 'forbid_clue';
@@ -65,7 +69,7 @@ export interface CorrectionClient {
   getCorrectionProgress(correctionId: string): Promise<CorrectionProgress>;
   blocklistWord(input: BlocklistWordInput): Promise<CorrectionAccepted>;
   previewBlocklist(word: string): Promise<BlocklistPreview>;
-  previewCorrection(oldClueText: string, wordText?: string): Promise<CorrectionPreview>;
-  reverseCorrection(oldClueText: string, wordText?: string): Promise<ReversedKind>;
+  previewCorrection(oldClueText: string, owner: ClueOwner): Promise<CorrectionPreview>;
+  reverseCorrection(oldClueText: string, owner: ClueOwner): Promise<ReversedKind>;
   listWordClues(word: string): Promise<ReadonlyArray<WordClue>>;
 }

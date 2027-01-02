@@ -5,6 +5,7 @@ export type {
   BlocklistPreview,
   CorrectionPreview,
   ReversedKind,
+  ClueOwner,
   BlocklistWordInput,
   CorrectionAccepted,
   CorrectionClient,
@@ -16,7 +17,7 @@ export type {
   WordClue,
 } from './types';
 
-export { LastClueForbidden, SurveyUndoFailed } from './errors';
+export { ClueWithoutOneWord, LastClueForbidden, SurveyUndoFailed } from './errors';
 
 export type { ReopenSignalementDeps, ReopenSignalementInput } from './reopenSignalement';
 export { reopenSignalement } from './reopenSignalement';

@@ -29,7 +29,7 @@ const onClose = vi.fn();
 afterEach(() => { onDone.mockReset(); onClose.mockReset(); });
 
 async function openSheet(word?: string) {
-  render(<ClueSheet open clue={CLUE} word={word} correctionClient={correctionClient} onDone={onDone} onClose={onClose} finalFocusEl={() => null} />);
+  render(<ClueSheet open clue={CLUE} owner={word ? { wordText: word } : { puzzleId: 'p1' }} correctionClient={correctionClient} onDone={onDone} onClose={onClose} finalFocusEl={() => null} />);
   const sheet = within(await screen.findByRole('dialog'));
   await sheet.findByText('Dans 4 grilles');
   return sheet;
@@ -71,9 +71,20 @@ describe('the sheet of a clue', () => {
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Enregistrer']);
     fireEvent.change(field(), { target: { value: 'Il miaule' } });
     press('Enregistrer');
-    await waitFor(() => expect(sent).toEqual([{ kind: 'replace', oldClueText: CLUE, newClueText: 'Il miaule' }]));
+    await waitFor(() => expect(sent).toEqual([{ kind: 'replace', oldClueText: CLUE, newClueText: 'Il miaule', puzzleId: 'p1' }]));
+    expect(asked.some((url) => url.endsWith('&puzzleId=p1'))).toBe(true);
     expect(asked.filter((url) => /word/i.test(url))).toEqual([]);
     server.events.removeAllListeners();
+  });
+
+  it('says at once that two words of the grid have the clue, and saves nothing', async () => {
+    server.use(http.get(`${GRID}/v1/corrections/preview`, () => HttpResponse.json({ type: 'https://bliss.example/errors/clue-on-several-words', title: 'x', status: 409 }, { status: 409 })));
+    render(<ClueSheet open clue={CLUE} owner={{ puzzleId: 'p1' }} correctionClient={correctionClient} onDone={onDone} onClose={onClose} finalFocusEl={() => null} />);
+    expect(await screen.findByText('Deux mots de la grille ont cette définition. Trouve d’abord le bon.')).toBeInTheDocument();
+    fireEvent.change(field(), { target: { value: 'Il miaule' } });
+    expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    expect(sent).toEqual([]);
   });
 
   it('keeps what was written when saving fails', async () => {

@@ -65,14 +65,14 @@ export function ClueCard({ reported, surveyClient, correctionClient }: { readonl
         {failed ? <span role="alert" className={unseen}>{t('reports.failed')}</span> : null}
         {state === 'open' || state === 'busy' ? (
           <div className={footRow}>
-            {correctionClient ? <button type="button" className={cx(small, deep)} onClick={() => setOpen(true)} aria-label={t('reports.correct.what', { what })}>{t('reports.correct')}</button> : null}
+            {correctionClient && reported.owner ? <button type="button" className={cx(small, deep)} onClick={() => setOpen(true)} aria-label={t('reports.correct.what', { what })}>{t('reports.correct')}</button> : null}
             <button type="button" className={cx(small, quiet)} onClick={file} disabled={state === 'busy'} aria-label={t(failed === 'file' ? 'reports.retry.what' : 'reports.file.what', { what })}>{t(failed === 'file' ? 'reports.retry' : 'reports.file')}</button>
           </div>
         ) : state === 'filed' ? <Settled action={{ label: t(failed ? 'reports.retry' : 'reports.cancel'), onClick: () => void undo() }}>{t('reports.done.filed')}</Settled>
           : failed === 'decision' ? <Settled key="retry" action={{ label: t('reports.retry'), onClick: () => void close() }}>{t('reports.done.notFiled', { done: t(DONE[state]) })}</Settled>
             : <Settled>{[t(DONE[state]), patched].filter(Boolean).join(', ')}</Settled>}
       </div>
-      {correctionClient ? <ClueSheet clue={reported.clue} word={reported.word} puzzleId={reported.puzzleId} correctionClient={correctionClient} open={open} onClose={() => setOpen(false)} onDone={done} finalFocusEl={() => inCard(self.current)} /> : null}
+      {correctionClient && reported.owner ? <ClueSheet clue={reported.clue} owner={reported.owner} gridToOpen={reported.gridToOpen} correctionClient={correctionClient} open={open} onClose={() => setOpen(false)} onDone={done} finalFocusEl={() => inCard(self.current)} /> : null}
     </article>
   );
 }

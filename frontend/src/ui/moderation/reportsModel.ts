@@ -1,3 +1,4 @@
+import type { ClueOwner } from '@/application/correction';
 import type { ReportReason, ReportSurface, SignalementDecision, SignalementHistoryItem, SignalementSummary } from '@/application/survey';
 import { t, type MessageKey } from '@/ui/i18n';
 
@@ -18,14 +19,21 @@ export interface ReportedClue {
   readonly reasons: ReadonlyArray<{ readonly reason: ReportReason; readonly count: number }>;
   readonly notes: readonly string[];
   readonly where: string | null;
-  /** The grid to open, when it is one of the day. */
-  readonly puzzleId?: string;
+  /** Absent when neither the word nor the grid is known: no correction could stay on one word. */
+  readonly owner?: ClueOwner;
+  /** Only a grid of the day opens by its link. */
+  readonly gridToOpen?: string;
   readonly latestAt: string;
   readonly mine: boolean;
   readonly harm: boolean;
 }
 
-const keyOf = ({ wordText, clueText }: { readonly wordText: string | null; readonly clueText: string }) => JSON.stringify([wordText, clueText]);
+interface Reported { readonly wordText: string | null; readonly clueText: string; readonly puzzleId: string | null }
+
+// Without the word, the same clue in two grids may be that of two words.
+const keyOf = ({ wordText, clueText, puzzleId }: Reported) => JSON.stringify([wordText, clueText, wordText ? null : puzzleId]);
+const ownerOf = ({ wordText, puzzleId }: Reported): ClueOwner | undefined => (wordText ? { wordText } : puzzleId ? { puzzleId } : undefined);
+
 
 function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, T[]> {
   const groups = new Map<string, T[]>();
@@ -41,7 +49,7 @@ export function byClue(items: readonly SignalementSummary[]): ReportedClue[] {
     return {
       key, word: latest.wordText ?? undefined, clue: latest.clueText, reportIds: group.map(({ reportId }) => reportId), count: reasons.reduce((sum, { count }) => sum + count, 0),
       reasons: reasons.sort((a, b) => b.count - a.count), notes: group.flatMap(({ latestNote }) => latestNote ?? []),
-      where: latest.surface && t(SURFACE[latest.surface]), puzzleId: latest.surface === 'daily' ? latest.puzzleId ?? undefined : undefined,
+      where: latest.surface && t(SURFACE[latest.surface]), owner: ownerOf(latest), gridToOpen: latest.surface === 'daily' ? latest.puzzleId ?? undefined : undefined,
       latestAt: latest.latestAt, mine: group.some(({ mine }) => mine), harm: group.some(({ reason }) => HARM.has(reason)),
     };
   });
@@ -53,6 +61,7 @@ export interface HandledClue {
   readonly key: string;
   readonly word?: string;
   readonly clue: string;
+  readonly owner?: ClueOwner;
   readonly reasons: readonly ReportReason[];
   readonly decision: SignalementDecision;
   readonly triagedAt: string;
@@ -73,7 +82,7 @@ export function handledByClue(newestFirst: readonly SignalementHistoryItem[]): H
       handled[at] = { ...same, reasons: [...new Set([...same.reasons, item.reason])], reportIds: [...same.reportIds, item.reportId] };
     } else {
       latest.set(key, handled.length);
-      handled.push({ key: item.reportId, word: item.wordText ?? undefined, clue: item.clueText, reasons: [item.reason], decision: item.decision, triagedAt: item.triagedAt, reportIds: [item.reportId] });
+      handled.push({ key: item.reportId, word: item.wordText ?? undefined, clue: item.clueText, owner: ownerOf(item), reasons: [item.reason], decision: item.decision, triagedAt: item.triagedAt, reportIds: [item.reportId] });
     }
   }
   return handled;

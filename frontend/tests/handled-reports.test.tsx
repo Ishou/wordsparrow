@@ -54,8 +54,21 @@ describe('the history of reports', () => {
     expect(reverseCorrection).not.toHaveBeenCalled();
     confirm();
     expect(await screen.findByText('Rouvert')).toBeInTheDocument();
-    expect(reverseCorrection).toHaveBeenCalledWith('Animal qui miaule', 'CHAT');
+    expect(reverseCorrection).toHaveBeenCalledWith('Animal qui miaule', { wordText: 'CHAT' });
     expect(undoSignalement.mock.calls).toEqual([['r1'], ['r2']]);
+  });
+
+  it.each([
+    ['in its grid when the word is unknown', 'p1', [['Animal qui miaule', { puzzleId: 'p1' }]]],
+    ['not at all when the grid is unknown too', null, []],
+  ])('cancels the correction %s', async (_, puzzleId, reversed) => {
+    const { undoSignalement, reverseCorrection } = await open([handled({ wordText: null, puzzleId })]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Rouvrir Animal qui miaule' }));
+    await screen.findByRole('alertdialog', { name: 'Rouvrir ce signalement ?' });
+    confirm();
+    expect(await screen.findByText('Rouvert')).toBeInTheDocument();
+    expect(reverseCorrection.mock.calls).toEqual(reversed);
+    expect(undoSignalement.mock.calls).toEqual([['r1']]);
   });
 
   it('changes nothing when cancelled', async () => {

@@ -24,7 +24,7 @@ function HandledCard({ handled, surveyClient, correctionClient }: { readonly han
     setFailure(null);
     const [first, ...others] = handled.reportIds;
     try {
-      if (acted && correctionClient) await reopenSignalement({ correctionClient, surveyClient }, { reportId: first!, oldClueText: handled.clue, wordText: handled.word });
+      if (acted && correctionClient) await reopenSignalement({ correctionClient, surveyClient }, { reportId: first!, oldClueText: handled.clue, owner: handled.owner });
       else await surveyClient.undoSignalement(first!);
       await Promise.all(others.map((id) => surveyClient.undoSignalement(id)));
       setState('reopened');
@@ -46,7 +46,7 @@ function HandledCard({ handled, surveyClient, correctionClient }: { readonly han
           {state === 'reopened' ? <Settled>{t('reports.done.reopened')}</Settled> : <div className={footRow}><button type="button" className={cx(small, quiet)} onClick={() => { setFailure(null); setAsking(true); }} aria-label={t('reports.reopen.what', { what: handled.word ?? handled.clue })}>{t('reports.reopen')}</button></div>}
         </div>
       )}
-      <Sheet open={asking} onClose={close} role="alertdialog" title={t('reports.reopen.title')} description={t(acted ? 'reports.reopen.acted' : 'reports.reopen.filed')} finalFocusEl={() => inCard(self.current)}>
+      <Sheet open={asking} onClose={close} role="alertdialog" title={t('reports.reopen.title')} description={t(acted && handled.owner ? 'reports.reopen.acted' : 'reports.reopen.filed')} finalFocusEl={() => inCard(self.current)}>
         {failure ? <p className={errorText} role="alert">{failure}</p> : null}
         <div className={footRow}>
           <button type="button" className={cx(button, quiet)} onClick={close} disabled={state === 'busy'}>{t('reports.cancel')}</button>
