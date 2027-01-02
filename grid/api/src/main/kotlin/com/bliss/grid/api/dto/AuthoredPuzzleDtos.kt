@@ -30,6 +30,18 @@ data class AuthoredPuzzleSummaryDto(
     val totalLetterCells: Int,
     val entries: List<AuthorEntryDto>,
     val createdAt: String,
+    val name: String? = null,
+)
+
+@Serializable
+data class NameAuthoredPuzzleRequest(
+    val name: String,
+)
+
+/** The name as stored; absent when the grid has none. */
+@Serializable
+data class AuthoredPuzzleNameDto(
+    val name: String? = null,
 )
 
 /** A word and its clue as the author typed them. */

@@ -2,9 +2,11 @@ package com.bliss.grid.api.routes
 
 import com.bliss.grid.api.dto.AuthorEntryDto
 import com.bliss.grid.api.dto.AuthoredEntryErrorDto
+import com.bliss.grid.api.dto.AuthoredPuzzleNameDto
 import com.bliss.grid.api.dto.AuthoredPuzzleSummaryDto
 import com.bliss.grid.api.dto.CreateAuthoredPuzzleRequest
 import com.bliss.grid.api.dto.ListAuthoredPuzzlesResponseDto
+import com.bliss.grid.api.dto.NameAuthoredPuzzleRequest
 import com.bliss.grid.api.mapper.GridToPuzzleMapper
 import com.bliss.grid.application.auth.CookieVerifier
 import com.bliss.grid.application.puzzle.AuthoredPuzzle
@@ -14,6 +16,7 @@ import com.bliss.grid.application.puzzle.CreateAuthoredPuzzleUseCase
 import com.bliss.grid.application.puzzle.PagePosition
 import com.bliss.grid.domain.authoring.AuthorEntriesError
 import com.bliss.grid.domain.authoring.AuthorEntryInput
+import com.bliss.grid.domain.authoring.AuthoredGridName
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
@@ -23,6 +26,7 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
+import io.ktor.server.routing.put
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Clock
@@ -32,6 +36,7 @@ import java.util.UUID
 private const val INVALID_ENTRIES_TYPE: String = "https://bliss.example/errors/invalid-authored-entries"
 private const val WORDS_DO_NOT_FIT_TYPE: String = "https://bliss.example/errors/authored-words-do-not-fit"
 private const val DAILY_QUOTA_REACHED_TYPE: String = "https://bliss.example/errors/authored-daily-quota-reached"
+private const val NAME_TOO_LONG_TYPE: String = "https://bliss.example/errors/authored-name-too-long"
 
 /** An author's own grids (ADR-0132 §2): creating needs the capability, the rest only a session, so they survive the subscription. */
 fun Route.authoredPuzzles(
@@ -74,11 +79,31 @@ fun Route.authoredPuzzles(
                         totalLetterCells = it.totalLetterCells,
                         entries = it.entries.map { entry -> AuthorEntryDto(entry.word, entry.clue) },
                         createdAt = DateTimeFormatter.ISO_INSTANT.format(it.createdAt),
+                        name = it.name,
                     )
                 },
                 page.nextCursor,
             ),
         )
+    }
+
+    put("/v1/puzzles/authored/{puzzleId}/name") {
+        val caller = call.requireSession(cookieVerifier) ?: return@put
+        val puzzleId = call.puzzleIdOrProblem() ?: return@put
+        val body = call.receiveOrProblem<NameAuthoredPuzzleRequest>() ?: return@put
+        val name =
+            when (val parsed = AuthoredGridName.parse(body.name)) {
+                is AuthoredGridName.Parsed.Accepted -> parsed.name
+                AuthoredGridName.Parsed.TooLong ->
+                    return@put call.respondProblem(
+                        status = HttpStatusCode.BadRequest,
+                        title = "Nom trop long",
+                        type = NAME_TOO_LONG_TYPE,
+                        detail = "Le nom d'une grille tient en ${AuthoredGridName.MAX_LENGTH} caractères.",
+                    )
+            }
+        val renamed = withContext(Dispatchers.IO) { authoredPuzzles.rename(puzzleId, caller.userId, name) }
+        if (renamed) call.respond(AuthoredPuzzleNameDto(name?.value)) else call.respondPuzzleNotFound()
     }
 
     delete("/v1/puzzles/authored/{puzzleId}") {

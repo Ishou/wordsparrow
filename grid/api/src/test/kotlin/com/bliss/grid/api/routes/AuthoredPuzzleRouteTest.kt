@@ -43,6 +43,7 @@ import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
@@ -285,6 +286,70 @@ class AuthoredPuzzleRouteTest {
         }
     }
 
+    @Test
+    fun `the author names their grid without a subscription, and whoever has the link reads it`() =
+        play(who = author) {
+            assertThat(client.get("/v1/puzzles/$id").bodyAsText()).doesNotContain(NAME)
+
+            for ((sent, stored) in listOf("  Pour ❤️\u202E Léa " to "Pour ❤️ Léa", "Pour Léo" to "Pour Léo")) {
+                val response = rename(sent)
+                assertThat(response.status).isEqualTo(HttpStatusCode.OK)
+                assertThat(response.bodyAsText()).isEqualTo("""{"name":"$stored"}""")
+                assertThat(list().bodyAsText()).contains(""""name":"$stored"""")
+                assertThat(client.get("/v1/puzzles/$id").bodyAsText()).contains(""""name":"$stored"""")
+            }
+
+            assertThat(rename(" ").bodyAsText()).isEqualTo("{}")
+            assertThat(list().bodyAsText()).doesNotContain(NAME)
+            assertThat(client.get("/v1/puzzles/$id").bodyAsText()).doesNotContain(NAME)
+        }
+
+    @Test
+    fun `a name too long or a body without one changes nothing`() =
+        play(who = author) {
+            rename("Léa")
+
+            val tooLong = rename("🎂".repeat(41))
+            assertThat(tooLong.status).isEqualTo(HttpStatusCode.BadRequest)
+            assertThat(tooLong.bodyAsText()).contains("authored-name-too-long")
+            for (body in listOf("", "{}", """{"name":null}""", "x")) {
+                val response = putName(id, body)
+                assertThat(response.status).isEqualTo(HttpStatusCode.BadRequest)
+                assertThat(response.bodyAsText()).contains("invalid-request-body")
+            }
+            assertThat(list().bodyAsText()).contains(""""name":"Léa"""")
+        }
+
+    @Test
+    fun `naming the grid of someone else, an erased one or an unknown one is the same 404`() {
+        val answers = mutableListOf<String>()
+        play(who = stranger) { answers += listOf(rename("Léa"), putName(UUID.randomUUID(), """{"name":"Léa"}""")).map { it.answer() } }
+        play(who = null) { assertThat(rename("Léa").status).isEqualTo(HttpStatusCode.Unauthorized) }
+        play(who = author) {
+            assertThat(list().bodyAsText()).doesNotContain(NAME)
+            erase()
+            answers += rename("Léa").answer()
+        }
+
+        assertThat(answers.toSet().size).isEqualTo(1)
+        assertThat(answers.first()).contains("404")
+    }
+
+    /** Without the address asked for, which the answer repeats. */
+    private suspend fun HttpResponse.answer(): String = "$status ${bodyAsText().replace(Regex("\"instance\":\"[^\"]*\""), "")}"
+
+    private suspend fun ApplicationTestBuilder.rename(name: String) = putName(id, """{"name":"$name"}""")
+
+    private suspend fun ApplicationTestBuilder.putName(
+        puzzleId: UUID,
+        body: String,
+    ): HttpResponse =
+        client.put("/v1/puzzles/authored/$puzzleId/name") {
+            cookie("__Secure-ws_session", "c")
+            header(HttpHeaders.ContentType, "application/json")
+            setBody(body)
+        }
+
     private suspend fun ApplicationTestBuilder.list(query: String = "") =
         client.get("/v1/puzzles/authored$query") { cookie("__Secure-ws_session", "c") }
 
@@ -297,6 +362,7 @@ class AuthoredPuzzleRouteTest {
                 .let { Grid.fromPlacements(width = 7, height = 4, placements = it) }
         const val PARTY_ENTRIES =
             """{"entries":[{"word":"Dragon","clue":"Crache du feu"},{"word":"Léa","clue":"La fêtée"},{"word":"judo","clue":"Sport"}]}"""
+        const val NAME = """"name":"""
         const val SERVICE_TOKEN = "service"
         const val CELLS = """{"row":0,"column":1,"letter":"O"},{"row":0,"column":2,"letter":"R"}"""
     }

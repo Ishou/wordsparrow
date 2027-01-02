@@ -80,6 +80,7 @@ fun Route.puzzleModeration(
                 authorName = puzzle.authorName,
                 entries = puzzle.entries.map { AuthorEntryDto(it.word, it.clue) },
                 createdAt = DateTimeFormatter.ISO_INSTANT.format(puzzle.createdAt),
+                name = puzzle.name,
             ),
         )
     }

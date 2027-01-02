@@ -132,6 +132,7 @@ fun Application.module() {
         allowMethod(HttpMethod.Post)
         // (ADR-0025 §5). Methods stay explicit — credentialed CORS forbids wildcard methods.
         allowMethod(HttpMethod.Delete)
+        allowMethod(HttpMethod.Put)
 
         // Explicit header allowlist reverting ADR-0034's wildcard — the deliberate defense-in-depth narrowing ADR-0077 requires now that /hints is credentialed.
         allowHeader(HttpHeaders.ContentType) // hint/validate POSTs send application/json
