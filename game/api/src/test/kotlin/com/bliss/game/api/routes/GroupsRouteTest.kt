@@ -146,11 +146,33 @@ class GroupsRouteTest {
     fun `no answer carries an account id or a session id`() =
         served {
             join(bob, created().code)
+            ask(bob, "PUT", "small-daily/2027-01-02/finish", "{}")
 
             val seen = ask(bob, "GET", "groups").bodyAsText()
 
             assertThat(seen).contains("Anne")
             listOf(anneId, bobSession.value, "seenOn", "joinedAt").forEach { assertThat(seen).doesNotContain(it) }
+        }
+
+    @Test
+    fun `a time shows once the reader has finished too`() =
+        served {
+            join(bob, created().code)
+            assertThat(ask(anne, "PUT", "small-daily/2027-01-02/finish", """{"seconds":312}""").status.value).isEqualTo(204)
+
+            val before = ask(bob, "GET", "groups").bodyAsText()
+            assertThat(before).doesNotContain("seconds")
+            assertThat(only(bob).days.map { it.date to it.finished.size }).isEqualTo(listOf("2027-01-02" to 1, "2027-01-01" to 0))
+
+            ask(bob, "PUT", "small-daily/2027-01-02/finish", "{}")
+            assertThat(
+                only(bob)
+                    .days
+                    .first()
+                    .finished
+                    .map { it.seconds },
+            ).isEqualTo(listOf(312, null))
+            assertThat(only(anne).let { it.minisFinished to it.daysInARow }).isEqualTo(2 to 1)
         }
 
     @Test
@@ -207,9 +229,10 @@ class GroupsRouteTest {
     }
 
     @Test
-    fun `nothing is remembered of a guest who reads or mistypes a code`() =
+    fun `nothing is remembered of a guest who reads, finishes or mistypes a code`() =
         served {
             assertThat(ask(bob, "GET", "groups").bodyAsText()).isEqualTo("[]")
+            assertThat(ask(bob, "PUT", "small-daily/2027-01-02/finish", "{}").status.value).isEqualTo(204)
             assertThat(join(bob, "K7MPQ2XRTH").problem()).isEqualTo("404 group-not-found")
 
             assertThat(secretStore.find(bobSession)).isNull()
@@ -229,5 +252,42 @@ class GroupsRouteTest {
             assertThat(join(chloe, group.code).problem()).isEqualTo("404 group-not-found")
             assertThat(ask(anne, "DELETE", "$members/${group.yourMemberId}").status.value).isEqualTo(204)
             assertThat(ask(anne, "GET", "groups").bodyAsText()).isEqualTo("[]")
+        }
+
+    @Test
+    fun `a stranger, a member and the creator may not do the same`() =
+        served {
+            val group = created()
+            join(chloe, group.code)
+            val path = "groups/${group.groupId}"
+            val stranger = Cookie("max")
+
+            assertThat(ask(stranger, "POST", "$path/code").problem()).isEqualTo("404 group-not-found")
+            assertThat(ask(chloe, "POST", "$path/code").problem()).isEqualTo("403 group-forbidden")
+            assertThat(ask(chloe, "PATCH", path, """{"name":"X"}""").problem()).isEqualTo("403 group-forbidden")
+            assertThat(ask(chloe, "DELETE", "$path/members/${group.yourMemberId}").problem()).isEqualTo("403 group-forbidden")
+            assertThat(ask(anne, "POST", "$path/code").status.value).isEqualTo(204)
+            assertThat(ask(stranger, "PATCH", path, """{"name":"X"}""").problem()).isEqualTo("404 group-not-found")
+            assertThat(ask(anne, "PATCH", path, """{"name":"Groupe"}""").status.value).isEqualTo(204)
+            assertThat(only(chloe).name).isEqualTo("Groupe")
+        }
+
+    @Test
+    fun `what cannot be read is refused without being quoted`() =
+        served {
+            val code = created().code
+            val refused =
+                listOf(
+                    ask(anne, "POST", "groups", """{"name":"\u200B"}"""),
+                    ask(anne, "POST", "groups", "{"),
+                    ask(anne, "PATCH", "groups/secret", """{"name":"Nous"}"""),
+                    ask(bob, "POST", "groups/join", """{"code":"$code"}"""),
+                    ask(bob, "POST", "groups/join", """{"code":"secret","pseudonym":"Bob"}"""),
+                    ask(anne, "PUT", "small-daily/2027-02-30/finish", "{}"),
+                    ask(anne, "PUT", "small-daily/2027-01-02/finish", """{"seconds":0}"""),
+                )
+
+            refused.forEach { assertThat(it.problem()).isEqualTo("400 invalid-group-request") }
+            assertThat(ask(anne, "PUT", "small-daily/2026-12-31/finish", "{}").problem()).isEqualTo("400 small-daily-closed")
         }
 }

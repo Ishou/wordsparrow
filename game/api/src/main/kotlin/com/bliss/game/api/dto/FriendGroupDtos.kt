@@ -29,6 +29,11 @@ data class JoinGroupRequestDto(
 )
 
 @Serializable
+data class SmallDailyFinishDto(
+    val seconds: Int? = null,
+)
+
+@Serializable
 data class GroupDto(
     val groupId: String,
     val name: String,

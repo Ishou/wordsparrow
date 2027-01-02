@@ -7,6 +7,7 @@ import com.bliss.game.api.dto.GroupNameDto
 import com.bliss.game.api.dto.JoinGroupRequestDto
 import com.bliss.game.api.dto.ProblemDetails
 import com.bliss.game.api.dto.ReadGroupInvitationRequestDto
+import com.bliss.game.api.dto.SmallDailyFinishDto
 import com.bliss.game.api.mapper.toDto
 import com.bliss.game.application.auth.CookieVerifier
 import com.bliss.game.application.auth.IdentityUnavailableException
@@ -17,6 +18,7 @@ import com.bliss.game.application.usecases.FriendGroupUseCases
 import com.bliss.game.application.usecases.GroupError
 import com.bliss.game.application.usecases.GroupOutcome
 import com.bliss.game.application.usecases.SessionSecrets
+import com.bliss.game.domain.FinishTime
 import com.bliss.game.domain.GroupCode
 import com.bliss.game.domain.GroupId
 import com.bliss.game.domain.GroupMemberId
@@ -36,9 +38,13 @@ import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
+import io.ktor.server.routing.patch
 import io.ktor.server.routing.post
+import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import kotlinx.serialization.json.Json
+import java.time.DateTimeException
+import java.time.LocalDate
 import java.util.UUID
 
 /** Groups of friends (ADR-0140). An account answers through its cookie, a guest through the id and the secret of their session. */
@@ -48,6 +54,8 @@ fun Route.groups(
     secrets: SessionSecrets,
 ) {
     suspend fun ApplicationCall.signedIn(): WhoAmI? = verifier.verifyOrThrow(request.cookies[CookieNames.SESSION])
+
+    suspend fun ApplicationCall.account(): WhoAmI = signedIn() ?: throw Refusal(GroupProblem.UNKNOWN_CALLER)
 
     suspend fun ApplicationCall.signedInStill(): WhoAmI? = verifier.verifyFreshOrThrow(request.cookies[CookieNames.SESSION])
 
@@ -107,11 +115,34 @@ fun Route.groups(
                 respond(group ?: throw Refusal(GroupProblem.NOT_FOUND))
             }
         }
+        patch("{groupId}") {
+            call.answering {
+                val account = account()
+                val name = reading { GroupName.of(receive<GroupNameDto>().name) }
+                groups.rename(account.player(), groupId(), name).orRefuse()
+                respond(HttpStatusCode.NoContent)
+            }
+        }
+        post("{groupId}/code") {
+            call.answering {
+                groups.changeCode(account().player(), groupId()).orRefuse()
+                respond(HttpStatusCode.NoContent)
+            }
+        }
         delete("{groupId}/members/{memberId}") {
             call.answering {
                 groups.remove(player(), groupId(), GroupMemberId(uuid("memberId"))).orRefuse()
                 respond(HttpStatusCode.NoContent)
             }
+        }
+    }
+    put("/v1/small-daily/{date}/finish") {
+        call.answering {
+            val player = player()
+            val day = reading { LocalDate.parse(parameters["date"].orEmpty()) }
+            val time = reading { receive<SmallDailyFinishDto>().seconds?.let(::FinishTime) }
+            groups.finish(player, day, time).orRefuse()
+            respond(HttpStatusCode.NoContent)
         }
     }
 }
@@ -163,6 +194,8 @@ private inline fun <T> reading(read: () -> T): T =
     try {
         read()
     } catch (_: IllegalArgumentException) {
+        throw Refusal(GroupProblem.INVALID)
+    } catch (_: DateTimeException) {
         throw Refusal(GroupProblem.INVALID)
     } catch (_: BadRequestException) {
         throw Refusal(GroupProblem.INVALID)
