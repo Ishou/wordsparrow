@@ -179,7 +179,7 @@ describe('/signalements capability gate (no flash of the page identity)', () => 
     expect(await screen.findByText('CHIEN')).toBeInTheDocument();
     expect(screen.queryByText('CHAT')).toBeNull();
 
-    fireEvent.click(screen.getAllByRole('link', { name: 'Retour' })[0]!);
+    fireEvent.click(screen.getByRole('link', { name: 'Retour' }));
 
     expect(await screen.findByText('CHAT')).toBeInTheDocument();
     expect(screen.queryByText('CHIEN')).toBeNull();

@@ -1,4 +1,4 @@
-import type { ReportReason, ReportSurface, SignalementSummary } from '@/application/survey';
+import type { ReportReason, ReportSurface, SignalementDecision, SignalementHistoryItem, SignalementSummary } from '@/application/survey';
 import { t, type MessageKey } from '@/ui/i18n';
 
 export const REASON = {
@@ -46,4 +46,35 @@ export function byClue(items: readonly SignalementSummary[]): ReportedClue[] {
     };
   });
   return clues.sort((a, b) => Number(b.harm) - Number(a.harm));
+}
+
+/** One decision of the maintainer about a clue. */
+export interface HandledClue {
+  readonly key: string;
+  readonly word?: string;
+  readonly clue: string;
+  readonly reasons: readonly ReportReason[];
+  readonly decision: SignalementDecision;
+  readonly triagedAt: string;
+  readonly reportIds: readonly string[];
+}
+
+// One decision of the page reaches the server as one call per group, a moment apart.
+const SAME_DECISION_MS = 60_000;
+
+export function handledByClue(newestFirst: readonly SignalementHistoryItem[]): HandledClue[] {
+  const handled: HandledClue[] = [];
+  const latest = new Map<string, number>();
+  for (const item of newestFirst) {
+    const key = `${item.decision}${keyOf(item)}`;
+    const at = latest.get(key);
+    const same = at === undefined ? undefined : handled[at];
+    if (at !== undefined && same && Date.parse(same.triagedAt) - Date.parse(item.triagedAt) < SAME_DECISION_MS) {
+      handled[at] = { ...same, reasons: [...new Set([...same.reasons, item.reason])], reportIds: [...same.reportIds, item.reportId] };
+    } else {
+      latest.set(key, handled.length);
+      handled.push({ key: item.reportId, word: item.wordText ?? undefined, clue: item.clueText, reasons: [item.reason], decision: item.decision, triagedAt: item.triagedAt, reportIds: [item.reportId] });
+    }
+  }
+  return handled;
 }
