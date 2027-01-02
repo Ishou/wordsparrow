@@ -67,7 +67,7 @@ it('changes the clue on show at once, and keeps the letters and the cursor', asy
   expect(cell.value).toBe('O');
   expect(validate.mock.calls).toHaveLength(checks);
   expect(client.submitCorrection).toHaveBeenCalledWith({ kind: 'replace', oldClueText: 'Félin domestiques', newClueText: 'Félin domestique', puzzleId: 'grid-1' });
-  expect(screen.getByText('Définition corrigée')).toBeInTheDocument();
+  expect(screen.getByText('Corrigée, en ligne d’ici 10 min')).toBeInTheDocument();
 });
 
 it('never shows nor sends a word that is not found yet', async () => {
