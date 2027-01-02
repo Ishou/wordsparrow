@@ -24,10 +24,12 @@ test('the places kept on a computer are as high as the cards that come', async (
   await become(page, { ...PERSONAS.subscriber, past: [40, 60, 20] }, 'apresMidi');
   await page.addInitScript(() => {
     const send = window.fetch;
-    window.fetch = async (...request) => { await new Promise((next) => setTimeout(next, 700)); return send(...request); };
+    const answer = new Promise<void>((next) => { window.addEventListener('answer', () => next(), { once: true }); });
+    window.fetch = async (...request) => { await answer; return send(...request); };
   });
   await page.goto('/grilles/en-cours');
   const height = async (of: Locator) => Math.round((await of.boundingBox())!.height);
   const kept = await height(page.locator('[aria-busy="true"] > span').first());
+  await page.evaluate(() => { window.dispatchEvent(new Event('answer')); });
   expect(await height(page.getByRole('main').getByRole('listitem').getByRole('link').first())).toBe(kept);
 });
