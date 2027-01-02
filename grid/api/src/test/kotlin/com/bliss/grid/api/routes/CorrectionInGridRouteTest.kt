@@ -250,6 +250,21 @@ class CorrectionInGridRouteTest {
         }
 
     @Test
+    fun `a correction with neither word nor grid is refused, since it would touch every word with this clue`() =
+        testApplication {
+            mount()
+
+            val sent = send("/v1/corrections", """{"kind":"replace","oldClueText":"se mange","newClueText":"sort du four"}""")
+            val counted = client.get("/v1/corrections/preview?oldClueText=se%20mange") { cookie("__Secure-ws_session", "session") }
+
+            for (answer in listOf(sent, counted)) {
+                assertThat(answer.status).isEqualTo(HttpStatusCode.BadRequest)
+                assertThat(answer.bodyAsText()).contains("invalid-correction")
+            }
+            assertThat(corrections.active()).isEmpty()
+        }
+
+    @Test
     fun `without the capability the grid is not even read`() =
         testApplication {
             mount(capabilities = emptySet())

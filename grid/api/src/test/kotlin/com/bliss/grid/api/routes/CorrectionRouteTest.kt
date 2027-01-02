@@ -84,7 +84,10 @@ class CorrectionRouteTest {
         testApplication {
             mount(capabilities = emptySet())
             val response =
-                submit(client, """{"kind":"replace","oldClueText":"Capitale de la Fance","newClueText":"Capitale de la France"}""")
+                submit(
+                    client,
+                    """{"kind":"replace","oldClueText":"Capitale de la Fance","wordText":"PARIS","newClueText":"Capitale de la France"}""",
+                )
             assertThat(response.status).isEqualTo(HttpStatusCode.Forbidden)
             assertThat(response.bodyAsText()).contains("capability-required")
         }
@@ -140,7 +143,10 @@ class CorrectionRouteTest {
         testApplication {
             mount(capabilities = setOf("admin:signalements"))
             val recorded =
-                submit(client, """{"kind":"replace","oldClueText":"Capitale de la Fance","newClueText":"Capitale de la France"}""")
+                submit(
+                    client,
+                    """{"kind":"replace","oldClueText":"Capitale de la Fance","wordText":"PARIS","newClueText":"Capitale de la France"}""",
+                )
             val correctionId =
                 Json
                     .parseToJsonElement(recorded.bodyAsText())
