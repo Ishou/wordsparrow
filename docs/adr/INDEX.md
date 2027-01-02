@@ -652,6 +652,15 @@ ADR-0139  grid/worker/src/main/kotlin/com/bliss/grid/worker/Main.kt  The nightly
 ADR-0139  grid/api/src/main/kotlin/com/bliss/grid/api/routes/SmallDailyRoute.kt  Small daily: the date is checked before any grid is read; `public, no-cache`, never `s-maxage`
 ADR-0139  infra/observability/alerts/files/small-dailies-stale.json  Reads `ensure_small_dailies_summary`; the two dailies never share a summary event
 ADR-0139  frontend/src/infrastructure/pwa/swCache.ts  The small daily asked without a date needs the day in its cache key, like the large one
+ADR-0140  game/api/openapi.yaml                       Groups of friends: one list with everything; times only for a day the reader has finished; code and session id never in an address; one 404 for unknown and not yours
+ADR-0140  game/domain/**/FriendGroup*.kt              Groups: 20 members, 10 per player; removing a member changes the code in the same write; no creator rather than one who did not ask
+ADR-0140  game/application/**/usecases/*Group*.kt     Groups: a finished day is today or yesterday in UTC, kept with each membership; the first time stays; a player without a group leaves nothing
+ADR-0140  game/application/**/usecases/LobbyGarbageCollector.kt  Groups: finished days go after the next one, members after 12 months without a visit, groups with their last member
+ADR-0140  game/infrastructure/**/persistence/**       Groups: the secret of a guest who is a member is never forgotten; a deleted account gets no membership
+ADR-0140  game/infrastructure/**/events/UserEventSubscribers.kt  Groups: a deleted account leaves them, a renamed one is renamed there
+ADR-0140  game/api/**/routes/GroupsRoute.kt           Groups: proof by cookie, or by session id and secret, both required; no name, code or session id in a log
+ADR-0140  game/api/**/routes/LobbyRebindRoute.kt      Groups: signing in moves a guest's memberships to the account; signing out moves nothing; after the user lock is released, since a group takes its own connection
+ADR-0140  frontend/src/ui/**                          Groups: never say that somebody is absent, late or has missed a day; no order by time
 ```
 
 ## Adding entries
