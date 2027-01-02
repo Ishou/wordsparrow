@@ -39,6 +39,17 @@ the site adds follow every rule of a generated grid.
 Drafts stay in the author's browser. Nothing is sent before they ask for the
 grid. A stored grid never changes: correcting a typo makes a new grid.
 
+**Amendment 2027-01-02.** The words, the clues and the cells never change, but a
+grid can carry a name, like « Les 60 ans de Maman ». It is given once the grid is
+made, so that one path serves to name, rename and unname, for older grids too.
+Without a name nothing changes, and nothing asks for one. A grid made again from
+the same words starts without a name.
+
+A name holds at most 40 code points. Accents are composed, spaces reduced to one,
+emoji accepted. Characters that are invisible or change the writing direction are
+dropped, except those that hold an emoji together, and so are accents piled up on
+one letter. Nothing left means no name.
+
 ### 2. It is a kind of puzzle of its own
 
 `POST /v1/puzzles/authored` requires a session holding `grilles:generate`. The
@@ -46,6 +57,9 @@ server mints the id and stores, beside the grid, the owner and their display nam
 at that moment. `GET /v1/puzzles/authored` lists the caller's own and
 `DELETE /v1/puzzles/authored/{id}` erases one; both ask for a session only, so
 they survive the end of the subscription.
+
+**Amendment 2027-01-02.** `PUT /v1/puzzles/authored/{id}/name` asks for a session
+only, like the deletion. An erased or removed grid cannot be named: 404.
 
 ### 3. The link is the key
 
@@ -64,6 +78,9 @@ out at each read by comparing the letters and the clue of each placed word with
 the stored entries: a clue alone is not enough, as the site may give the same one
 to another word. Grids already stored are covered without a migration.
 
+**Amendment 2027-01-02.** The answer also carries the name of the grid. The page
+of the link shows it before playing, always with the author's display name.
+
 ### 4. Anyone can report, the maintainer can remove
 
 `POST /v1/puzzles/{id}/report` takes a reason and no free text, without an
@@ -78,6 +95,9 @@ author ends the same way.
 **Amendment 2026-12-29.** The maintainer can also read and remove a grid by its
 id without a report in the application: a complaint can arrive by e-mail. Only
 reported grids are listed, so there is no way to browse the others.
+
+**Amendment 2027-01-02.** The maintainer reads the name with the words and clues.
+A name that breaks the rules removes the whole grid.
 
 ### 5. Corpus maintenance leaves these grids alone
 
@@ -97,6 +117,10 @@ so a grid being built at that moment can be stored after a first erasure. grid
 therefore erases twice, custom grids included: when the event arrives, then again
 once it is two minutes old. A failed erasure is tried again within the same five
 deliveries, further apart each time.
+
+**Amendment 2027-01-02.** The name of a grid is part of its text: it is erased with
+it, never kept on an erased grid, and never reaches the corpus or a log. The
+audience measure learns whether a grid that is sent has a name, never the name.
 
 ## Threat model
 
@@ -125,6 +149,16 @@ are not counted. A third waits up to 10 seconds for a place, then gets a 503
 One generation at a time per account holds on each server, not across replicas.
 What bounds an account across them is the limit of 20 stored grids per day,
 counted in the database. Open reports keep one line per grid and reason.
+
+**Amendment 2027-01-02.** The name of a grid adds:
+
+| Attack | Control |
+|---|---|
+| Name another author's grid, or learn that it exists | Owner compared with the session, same 404 as an unknown id |
+| Script, hidden text or reversed writing in a name | Length-bounded, such characters dropped by the server, rendered as text |
+| Pass a grid off as the site's, or someone else's, through its name | The page always names its author beside it |
+| Change a name once the maintainer has read it | The maintainer reads the current one, and the grid can be reported again |
+| Leave a name behind an erased grid | The database refuses a name on an erased row |
 
 **Accepted.** A link can be passed on by whoever receives it. Offensive text is
 visible to them until it is removed: there is no filter, because it would refuse
