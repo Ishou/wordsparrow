@@ -7,6 +7,7 @@ import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
 import com.bliss.grid.domain.correction.ClueCorrection
+import com.bliss.grid.domain.model.Grid
 import org.junit.jupiter.api.Test
 import java.util.UUID
 
@@ -45,7 +46,10 @@ class ReverseCorrectionUseCaseTest {
             return rows
                 .filterNot { it.reverted }
                 .filter { row ->
-                    (row.correction.oldClueText == oldClueText && (folded == null || row.correction.wordText?.uppercase() == folded)) ||
+                    (
+                        row.correction.oldClueText == oldClueText &&
+                            (folded == null || row.correction.wordText == null || row.correction.wordText?.uppercase() == folded)
+                    ) ||
                         (
                             row.correction.kind == ClueCorrection.Kind.BLOCKLIST_WORD &&
                                 folded != null &&
@@ -79,12 +83,17 @@ class ReverseCorrectionUseCaseTest {
         }
     }
 
+    private fun reverse(
+        repo: FakeCorrections,
+        grid: Grid = painAndAile("note", "autre"),
+    ) = ReverseCorrectionUseCase(repo, FindClueWordUseCase(storing(grid)) { repo.active() })
+
     @Test
     fun `reverses a replace by recording a compensating replace and deactivating the original`() {
         val repo = FakeCorrections()
         repo.record(ClueCorrection(ClueCorrection.Kind.REPLACE, oldClueText = "old", newClueText = "new", wordText = "CHAT"), by)
 
-        val kind = ReverseCorrectionUseCase(repo).execute("old", "CHAT", by)
+        val kind = reverse(repo).execute("old", "CHAT", by)
 
         assertThat(kind).isEqualTo(ClueCorrection.Kind.REPLACE)
         val active = repo.active()
@@ -98,7 +107,7 @@ class ReverseCorrectionUseCaseTest {
         val repo = FakeCorrections()
         repo.record(ClueCorrection(ClueCorrection.Kind.FORBID_CLUE, oldClueText = "old", wordText = "CHAT"), by)
 
-        val kind = ReverseCorrectionUseCase(repo).execute("old", "CHAT", by)
+        val kind = reverse(repo).execute("old", "CHAT", by)
 
         assertThat(kind).isEqualTo(ClueCorrection.Kind.FORBID_CLUE)
         assertThat(repo.active()).isEmpty()
@@ -110,7 +119,7 @@ class ReverseCorrectionUseCaseTest {
         repo.record(ClueCorrection(ClueCorrection.Kind.REPLACE, oldClueText = "old", newClueText = "new chat", wordText = "CHAT"), by)
         repo.record(ClueCorrection(ClueCorrection.Kind.REPLACE, oldClueText = "old", newClueText = "new chien", wordText = "CHIEN"), by)
 
-        ReverseCorrectionUseCase(repo).execute("old", "chat", by)
+        reverse(repo).execute("old", "chat", by)
 
         val active = repo.active()
         assertThat(active).hasSize(2)
@@ -125,7 +134,7 @@ class ReverseCorrectionUseCaseTest {
         val repo = FakeCorrections()
         repo.record(ClueCorrection(ClueCorrection.Kind.BLOCKLIST_WORD, wordText = "CHAT"), by)
 
-        val kind = ReverseCorrectionUseCase(repo).execute("the reported clue", "chat", by)
+        val kind = reverse(repo).execute("the reported clue", "chat", by)
 
         assertThat(kind).isEqualTo(ClueCorrection.Kind.BLOCKLIST_WORD)
         assertThat(repo.active()).isEmpty()
@@ -135,9 +144,38 @@ class ReverseCorrectionUseCaseTest {
     fun `no matching active correction returns null and changes nothing`() {
         val repo = FakeCorrections()
 
-        val kind = ReverseCorrectionUseCase(repo).execute("nothing here", null, by)
+        val kind = reverse(repo).execute("nothing here", null, by)
 
         assertThat(kind).isNull()
         assertThat(repo.active()).isEmpty()
+    }
+
+    @Test
+    fun `the grid of the report stands for its word, and another word keeps its correction`() {
+        val repo = FakeCorrections()
+        repo.record(replace("nte", "note", "PAIN"), by)
+        repo.record(replace("nte", "son", "DO"), by)
+
+        val kind = reverse(repo).execute("nte", null, by, PUZZLE_ID)
+
+        assertThat(kind).isEqualTo(ClueCorrection.Kind.REPLACE)
+        assertThat(repo.active()).containsExactlyInAnyOrder(replace("nte", "son", "DO"), replace("note", "nte", "PAIN"))
+    }
+
+    @Test
+    fun `an older correction recorded without a word is still reversed from the grid`() {
+        val repo = FakeCorrections()
+        repo.record(replace("nte", "note", null), by)
+
+        assertThat(reverse(repo).execute("nte", null, by, PUZZLE_ID)).isEqualTo(ClueCorrection.Kind.REPLACE)
+    }
+
+    @Test
+    fun `nothing is reversed when the grid cannot tell the word`() {
+        val repo = FakeCorrections()
+        repo.record(replace("nte", "son", "DO"), by)
+
+        assertThat(reverse(repo).execute("nte", null, by, PUZZLE_ID)).isNull()
+        assertThat(repo.active()).hasSize(1)
     }
 }

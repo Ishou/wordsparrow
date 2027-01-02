@@ -176,6 +176,14 @@ class ClueCorrectionsTest {
     }
 
     @Test
+    fun `the current text of a clue follows the corrections of its word alone`() {
+        val history = ClueCorrections(listOf(replace("A", "B").copy(wordText = "OR"), replace("B", "C").copy(wordText = "OR")))
+
+        assertThat(history.currentText("A", "OR")).isEqualTo("C")
+        assertThat(history.currentText("A", "FER")).isEqualTo("A")
+    }
+
+    @Test
     fun `a corrected word keeps its lemma, separators and part of speech`() {
         val subject = Word(text = "PORTESCLES", clues = listOf(WordClue("A")), lemma = "PORTECLES", separators = listOf(6), pos = "nom")
 

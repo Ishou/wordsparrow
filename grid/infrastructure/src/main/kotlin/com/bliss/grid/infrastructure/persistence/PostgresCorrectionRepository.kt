@@ -375,11 +375,11 @@ class PostgresCorrectionRepository(
 
         private const val MARK_EXPORTED_SQL = "UPDATE clue_corrections SET exported_at = now() WHERE correction_id = ?"
 
-        // Reversible corrections (ADR-0116): replace/forbid by old_clue_text, optionally narrowed by folded word_text; blocklist by folded word_text alone; newest first.
+        // Reversible corrections (ADR-0116): replace/forbid by old_clue_text, optionally narrowed by folded word_text (a row without one holds for every word); blocklist by folded word_text alone; newest first.
         private const val FIND_REVERSIBLE_SQL =
             "SELECT correction_id, kind, old_clue_text, new_clue_text, word_text FROM clue_corrections " +
                 "WHERE reverted_at IS NULL " +
-                "AND ((old_clue_text = ? AND (? IS NULL OR upper(word_text) = ?)) " +
+                "AND ((old_clue_text = ? AND (? IS NULL OR word_text IS NULL OR upper(word_text) = ?)) " +
                 "OR (kind = 'blocklist_word' AND upper(word_text) = ?)) " +
                 "ORDER BY created_at DESC, correction_id DESC"
 

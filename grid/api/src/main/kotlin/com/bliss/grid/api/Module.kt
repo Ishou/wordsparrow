@@ -21,6 +21,7 @@ import com.bliss.grid.application.auth.CookieVerifier
 import com.bliss.grid.application.correction.BlocklistPreviewQuery
 import com.bliss.grid.application.correction.CorrectionPreviewQuery
 import com.bliss.grid.application.correction.CorrectionRepository
+import com.bliss.grid.application.correction.FindClueWordUseCase
 import com.bliss.grid.application.correction.ListWordCluesUseCase
 import com.bliss.grid.application.correction.RecordCorrectionUseCase
 import com.bliss.grid.application.correction.ReverseCorrectionUseCase
@@ -228,7 +229,6 @@ fun Application.module() {
         GeneratePuzzleUseCase(wordRepository, defaultPuzzleConstraints(), bestOfN = bestOfN, layoutLibrary = ResourceLayoutLibrary())
     // Base corpus (not the overlay): the last-clue guard folds the in-txn active corrections itself (ADR-0108 §2).
     val recordCorrection = RecordCorrectionUseCase(correctionRepository, corpusRepository)
-    val reverseCorrection = ReverseCorrectionUseCase(correctionRepository)
     // Base corpus: the picker shows every clue the word carries, including the reported one (ADR-0108 amendment).
     val listWordClues = ListWordCluesUseCase(corpusRepository)
     // Blocklist impact preview (ADR-0110 §4): counts affected stored grids; in-memory returns zeros without a DB.
@@ -375,6 +375,8 @@ fun Application.module() {
     val validatePuzzle = ValidatePuzzleUseCase(findPuzzle)
     val validateWord = ValidateWordUseCase(puzzleRepository)
     val resolveWord = ResolveWordUseCase(puzzleRepository)
+    val findClueWord = FindClueWordUseCase(puzzleRepository) { correctionRepository.active() }
+    val reverseCorrection = ReverseCorrectionUseCase(correctionRepository, findClueWord)
     val verifyGrid = VerifyGridUseCase(findPuzzle, verifyUsageRepository, clock = clock)
     val puzzleIds = Generators.timeBasedEpochGenerator()
     val generationSlots = GenerationSlots()
