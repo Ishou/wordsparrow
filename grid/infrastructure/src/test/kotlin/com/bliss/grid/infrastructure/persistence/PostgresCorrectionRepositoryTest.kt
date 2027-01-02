@@ -221,6 +221,15 @@ class PostgresCorrectionRepositoryTest {
     }
 
     @Test
+    fun `a reverse narrowed to a word also finds a correction recorded without one, never another word's`() {
+        val old = ClueCorrection(ClueCorrection.Kind.REPLACE, oldClueText = "old", newClueText = "new")
+        repository.record(old, maintainer)
+        repository.record(old.copy(wordText = "CHIEN"), maintainer)
+
+        assertThat(repository.findReversible("old", "chat").map { it.wordText }).containsExactly(null)
+    }
+
+    @Test
     fun `two concurrent reverses of the same blocklist correction let exactly one win`() {
         repository.record(ClueCorrection(ClueCorrection.Kind.BLOCKLIST_WORD, wordText = "CHAT"), maintainer)
         val barrier = CyclicBarrier(2)

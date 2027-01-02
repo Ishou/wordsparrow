@@ -39,6 +39,12 @@ class ClueCorrections(
         return Word(text = word.text, clues = clues, lemma = word.lemma, separators = word.separators, pos = word.pos)
     }
 
+    /** What [clueText] of [word] reads today, or null when it is forbidden. */
+    fun currentText(
+        clueText: String,
+        word: String,
+    ): String? = correct(WordClue(clueText), word)?.text
+
     // Only newer corrections may follow the one just applied, so a replace and its reversal end on the latest and never loop.
     private fun correct(
         clue: WordClue,
