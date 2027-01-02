@@ -6,9 +6,13 @@ const { viewport, deviceScaleFactor, isMobile, hasTouch } = devices['iPhone 13']
 /** A phone without its browser, so that every project runs it on its own engine. */
 export const PHONE = { viewport, deviceScaleFactor, isMobile, hasTouch };
 
-export async function settled(page: Page): Promise<void> {
-  // The built site shows a prerendered page first, and drops the clicks and keys it gets before React replaces it.
+/** The page React drew is there. The built site shows a prerendered one first, which drops clicks and keys, then leaves. */
+export async function drawn(page: Page): Promise<void> {
   await page.waitForFunction(() => Object.keys(document.querySelector('#root > *') ?? {}).some((key) => key.startsWith('__reactFiber$')));
+}
+
+export async function settled(page: Page): Promise<void> {
+  await drawn(page);
   await page.evaluate(async () => {
     await document.fonts.ready;
     // Text is half transparent until its entrance ends; scroll-driven and endless animations never finish.

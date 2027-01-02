@@ -6,7 +6,7 @@ import { GUEST } from './lib/api';
 import { checked, EXAMPLE, openAs } from './lib/authored';
 import { runAxe } from './lib/axeRun';
 import { atNight, choose } from './lib/display';
-import { boxOf, clueCard, gridView, PHONE, settled } from './lib/play';
+import { boxOf, clueCard, drawn, gridView, PHONE, settled } from './lib/play';
 
 const REMOVED = '0190e3a4-7a2c-7c9e-8f13-00000000dead';
 
@@ -66,13 +66,18 @@ test.describe('the player who gets the link', () => {
       await page.setViewportSize({ width, height: 844 });
       if (width === 390) await atNight(page);
       await openAs(page, [...GUEST, { path: `/v1/puzzles/${EXAMPLE}`, body: signed('Camille', name), lateMs: 2000 }], `/pour-toi/${EXAMPLE}`);
-      const picture = () => page.locator('[data-after]').evaluate((after) => after.previousElementSibling!.getBoundingClientRect().top);
+      const picture = () => page.locator('[data-after]').evaluate((after) => {
+        const { top, height } = after.previousElementSibling!.getBoundingClientRect();
+        return { title: document.querySelector('h1')?.textContent, drawn: height > 0, top };
+      });
       await expect(page.getByRole('heading', { name: 'Quelqu’un t’a fait une grille' })).toBeVisible();
+      await drawn(page);
       await page.evaluate(() => document.fonts.ready);
       const waiting = await picture();
+      expect(waiting).toMatchObject({ title: 'Quelqu’un t’a fait une grille', drawn: true });
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
       await checked(page, `received grid with a name, ${width} px`, page.getByText('Camille t’a fait une grille'));
-      expect(await picture()).toBe(waiting);
+      expect(await picture()).toEqual({ ...waiting, title: name });
       expect(await page.title()).not.toContain(name);
     });
   }
