@@ -7,7 +7,9 @@
 # is a meaningful wire value.
 #
 # `LobbyId` deviates from the UUID v7 default: it is an 8-char base58 nanoid
-# per ADR-0020 (URL-friendly share links). All other identifiers stay UUID v7.
+# per ADR-0020 (URL-friendly share links). `GroupId` and `GroupMemberId`
+# deviate too: random UUIDs, not v7, per ADR-0140 §6 (a v7 would reveal when
+# the group was made). All other identifiers stay UUID v7.
 #
 # v0.1.0 surface: lobby create + read. The realtime surface (joinLobby,
 # cellUpdate, etc.) lives in `game/api/asyncapi.yaml`. Persistence beyond
