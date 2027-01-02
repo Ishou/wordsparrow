@@ -52,14 +52,17 @@ value class AuthoredGridName private constructor(
             return when {
                 Character.isWhitespace(point) -> true
                 point == EMOJI_STYLE -> before != null && Character.isEmoji(before)
-                point == JOINER ->
-                    before != null && endsEmoji(points, index - 1) &&
-                        points.getOrNull(index + 1)?.let(Character::isExtendedPictographic) == true
+                point == JOINER -> index > 0 && endsEmoji(points, index - 1) && startsEmoji(points, index + 1)
                 // An emoji newer than this JVM is unassigned, yet its place was reserved.
                 Character.isExtendedPictographic(point) -> true
                 else -> Character.getType(point).toByte() !in HIDDEN_TYPES && BLANKS.none { point in it }
             }
         }
+
+        private fun startsEmoji(
+            points: IntArray,
+            index: Int,
+        ): Boolean = points.getOrNull(index)?.let(Character::isExtendedPictographic) == true
 
         private fun endsEmoji(
             points: IntArray,
