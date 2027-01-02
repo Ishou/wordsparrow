@@ -90,12 +90,12 @@ data class FriendGroup(
         day: LocalDate,
     ): FriendGroup = change(player) { it.copy(seenOn = maxOf(it.seenOn, day)) }
 
-    /** The first time of a day stays. */
+    /** The first time of a day stays. Finishing counts as being seen that day (ADR-0140 retention). */
     fun finishedBy(
         player: GroupPlayer,
         day: LocalDate,
         time: FinishTime?,
-    ): FriendGroup = change(player) { it.copy(finishes = mapOf(day to time) + it.finishes) }
+    ): FriendGroup = change(player) { it.copy(seenOn = maxOf(it.seenOn, day), finishes = mapOf(day to time) + it.finishes) }
 
     fun signedIn(
         guest: GroupPlayer.Guest,

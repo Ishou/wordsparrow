@@ -186,4 +186,12 @@ class FriendGroupTest {
         assertThat(group.withoutUnseenSince(today.plusDays(1))?.names()).isEqualTo(listOf("Bob"))
         assertThat(group.withoutUnseenSince(today.plusDays(11))).isNull()
     }
+
+    @Test
+    fun `finishing a grid counts as being seen that day, even without opening the group`() {
+        val finishedOnly = group.finishedBy(anne, today.plusDays(10), FinishTime(200))
+
+        assertThat(finishedOnly.memberOf(anne)?.seenOn).isEqualTo(today.plusDays(10))
+        assertThat(finishedOnly.withoutUnseenSince(today.plusDays(10))?.names()).isEqualTo(listOf("Anne"))
+    }
 }
