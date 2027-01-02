@@ -265,6 +265,9 @@ export interface paths {
          *        letters and words are anonymised; the lobby and its owner are
          *        unchanged.
          *
+         *     The session also leaves its groups, and its finished days go with it
+         *     (ADR-0140).
+         *
          *     In a lobby the session has left, its letters and words are
          *     anonymised as well, and a lobby without an owner no longer names
          *     it as last host.
@@ -332,6 +335,7 @@ export interface paths {
          * @description Cookie-authed. Updates every lobby seat where `sessionId == anonSessionId`
          *     AND `userId` is null: sets `userId` to the authenticated user and
          *     refreshes the seat pseudonym from the user's current displayName.
+         *     The guest's places in groups of friends pass to the account too (ADR-0140).
          *     Idempotent — re-running with the same body is a no-op.
          */
         post: operations["rebindLobbySessions"];
@@ -359,6 +363,136 @@ export interface paths {
          */
         post: operations["unbindLobbySessions"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's groups.
+         * @description Complete: a group is not read anywhere else. Ordered by the time the
+         *     caller joined. Empty array when there is none, never 404. Signing in may
+         *     bring a caller above the 10 groups that close creating and joining.
+         */
+        get: operations["listGroups"];
+        put?: never;
+        /**
+         * Create a group, with the caller as its creator.
+         * @description Accounts only. The name is tidied before it is stored.
+         */
+        post: operations["createGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read what a code opens, before joining.
+         * @description Names the group and nobody in it. A POST, so that the code stays out of
+         *     addresses and logs. Needs no session.
+         */
+        post: operations["readGroupInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join the group that a code opens.
+         * @description Joining twice keeps one membership, and takes the guest's current name.
+         *     An account joins under its display name, whatever the body says.
+         */
+        post: operations["joinGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Rename a group.
+         * @description For its creator.
+         */
+        patch: operations["renameGroup"];
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change the code of a group.
+         * @description For its creator. The former code opens nothing any more; members stay.
+         */
+        post: operations["changeGroupCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/members/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Leave a group, or remove one of its members.
+         * @description Anyone may remove themselves. The creator may remove anybody, which also
+         *     changes the code, even if that member is already gone. The last member to
+         *     leave ends the group.
+         */
+        delete: operations["removeGroupMember"];
         options?: never;
         head?: never;
         patch?: never;
@@ -987,6 +1121,62 @@ export interface components {
             anonymisedEntries: number;
         };
         /**
+         * Format: uuid
+         * @description Random, not v7, which would say when the group was made.
+         * @example 5b0f0e0a-3c55-4a0e-9c1d-2f8f4d1f6a7b
+         */
+        GroupId: string;
+        /**
+         * Format: uuid
+         * @description Random, and of this group alone: neither the account id nor the session
+         *     id, which no answer about a group carries.
+         * @example c1d7a7c4-0f0e-4d8e-8a39-6b8f0d2e9f11
+         */
+        GroupMemberId: string;
+        /**
+         * @description Same letters and digits as the code of a lobby, but longer.
+         * @example K7MPQ2XRTH
+         */
+        GroupCode: string;
+        GroupName: {
+            /**
+             * @description At most 40 code points once tidied: accents composed, spaces reduced to
+             *     one, invisible characters dropped. Refused when nothing is left.
+             * @example Les cousins
+             */
+            name: string;
+        };
+        ReadGroupInvitationRequest: {
+            code: components["schemas"]["GroupCode"];
+        };
+        GroupInvitation: {
+            /** @example Les cousins */
+            name: string;
+            /** @description True when the group has 20 members. */
+            full: boolean;
+        };
+        JoinGroupRequest: {
+            code: components["schemas"]["GroupCode"];
+            /** @description Name of a guest, for whom it is required. Ignored for an account. */
+            pseudonym?: components["schemas"]["Pseudonym"];
+        };
+        /** @description A group as one member sees it. */
+        Group: {
+            groupId: components["schemas"]["GroupId"];
+            /** @example Les cousins */
+            name: string;
+            code: components["schemas"]["GroupCode"];
+            yourMemberId: components["schemas"]["GroupMemberId"];
+            /** @description In the order they joined. */
+            members: components["schemas"]["GroupMember"][];
+        };
+        GroupMember: {
+            memberId: components["schemas"]["GroupMemberId"];
+            pseudonym: components["schemas"]["Pseudonym"];
+            /** @description True for one member at most. */
+            creator: boolean;
+        };
+        /**
          * @description RFC 7807 error envelope (ADR-0003 §6). Additional members per
          *     RFC 7807 §3.2 may appear; clients tolerate them.
          */
@@ -1019,6 +1209,79 @@ export interface components {
     };
     responses: {
         /**
+         * @description Malformed id, code, name or session. RFC 7807; `type` is
+         *     `https://bliss.example/errors/invalid-group-request`.
+         */
+        GroupRequestInvalid: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description Neither a valid cookie nor, where a guest is allowed, a session with its
+         *     secret. RFC 7807; `type` is `https://bliss.example/errors/auth-required`.
+         */
+        GroupCallerUnknown: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description The caller is a member but not the creator. RFC 7807; `type` is
+         *     `https://bliss.example/errors/group-forbidden`.
+         */
+        NotGroupCreator: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description No such group or code, or a group of which the caller is not a member: the
+         *     answer is the same. RFC 7807; `type` is
+         *     `https://bliss.example/errors/group-not-found`.
+         */
+        GroupNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description The caller is in 10 groups already. RFC 7807; `type` is
+         *     `https://bliss.example/errors/too-many-groups`.
+         */
+        TooManyGroups: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description Nobody can tell whose cookie it is for now. RFC 7807; `type` is
+         *     `https://bliss.example/errors/identity-unavailable`.
+         */
+        IdentityUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
          * @description The session has a secret and the request carries another one, or none.
          *     RFC 7807; `type` is
          *     `https://bliss.example/errors/session-secret-mismatch`.
@@ -1048,6 +1311,10 @@ export interface components {
          *     returned. Optional while clients adopt it.
          */
         SessionSecretHeader: components["schemas"]["SessionSecret"];
+        /** @description Random id of the group. */
+        GroupIdPath: components["schemas"]["GroupId"];
+        /** @description Id of a member, as the group gives it. */
+        GroupMemberIdPath: components["schemas"]["GroupMemberId"];
     };
     requestBodies: never;
     headers: never;
@@ -1735,6 +2002,222 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    listGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's groups. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Group"][];
+                };
+            };
+            400: components["responses"]["GroupRequestInvalid"];
+            401: components["responses"]["GroupCallerUnknown"];
+            403: components["responses"]["SessionSecretMismatch"];
+            503: components["responses"]["IdentityUnavailable"];
+        };
+    };
+    createGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupName"];
+            };
+        };
+        responses: {
+            /** @description The new group. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Group"];
+                };
+            };
+            400: components["responses"]["GroupRequestInvalid"];
+            401: components["responses"]["GroupCallerUnknown"];
+            409: components["responses"]["TooManyGroups"];
+            503: components["responses"]["IdentityUnavailable"];
+        };
+    };
+    readGroupInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadGroupInvitationRequest"];
+            };
+        };
+        responses: {
+            /** @description The group that the code opens. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupInvitation"];
+                };
+            };
+            400: components["responses"]["GroupRequestInvalid"];
+            404: components["responses"]["GroupNotFound"];
+        };
+    };
+    joinGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinGroupRequest"];
+            };
+        };
+        responses: {
+            /** @description The group, as its new member sees it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Group"];
+                };
+            };
+            400: components["responses"]["GroupRequestInvalid"];
+            401: components["responses"]["GroupCallerUnknown"];
+            403: components["responses"]["SessionSecretMismatch"];
+            404: components["responses"]["GroupNotFound"];
+            /**
+             * @description The group is full, or the caller is in 10 groups already. RFC 7807;
+             *     `type` is `https://bliss.example/errors/group-full` or
+             *     `https://bliss.example/errors/too-many-groups`.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["IdentityUnavailable"];
+        };
+    };
+    renameGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Random id of the group. */
+                groupId: components["parameters"]["GroupIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupName"];
+            };
+        };
+        responses: {
+            /** @description Renamed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["GroupRequestInvalid"];
+            401: components["responses"]["GroupCallerUnknown"];
+            403: components["responses"]["NotGroupCreator"];
+            404: components["responses"]["GroupNotFound"];
+            503: components["responses"]["IdentityUnavailable"];
+        };
+    };
+    changeGroupCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Random id of the group. */
+                groupId: components["parameters"]["GroupIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Changed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["GroupRequestInvalid"];
+            401: components["responses"]["GroupCallerUnknown"];
+            403: components["responses"]["NotGroupCreator"];
+            404: components["responses"]["GroupNotFound"];
+            503: components["responses"]["IdentityUnavailable"];
+        };
+    };
+    removeGroupMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Random id of the group. */
+                groupId: components["parameters"]["GroupIdPath"];
+                /** @description Id of a member, as the group gives it. */
+                memberId: components["parameters"]["GroupMemberIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description That member is not in the group any more. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["GroupRequestInvalid"];
+            401: components["responses"]["GroupCallerUnknown"];
+            /**
+             * @description Not the creator, or not the secret of this session. RFC 7807; `type`
+             *     is `https://bliss.example/errors/group-forbidden` or
+             *     `https://bliss.example/errors/session-secret-mismatch`.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["GroupNotFound"];
+            503: components["responses"]["IdentityUnavailable"];
         };
     };
 }

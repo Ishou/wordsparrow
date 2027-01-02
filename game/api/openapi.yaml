@@ -7,7 +7,9 @@
 # is a meaningful wire value.
 #
 # `LobbyId` deviates from the UUID v7 default: it is an 8-char base58 nanoid
-# per ADR-0020 (URL-friendly share links). All other identifiers stay UUID v7.
+# per ADR-0020 (URL-friendly share links). `GroupId` and `GroupMemberId`
+# deviate too: random UUIDs, not v7, per ADR-0140 §6 (a v7 would reveal when
+# the group was made). All other identifiers stay UUID v7.
 #
 # v0.1.0 surface: lobby create + read. The realtime surface (joinLobby,
 # cellUpdate, etc.) lives in `game/api/asyncapi.yaml`. Persistence beyond
@@ -41,6 +43,11 @@ servers:
     description: Local dev (Ktor `embeddedServer`). Paired with grid-api's 7777 in `make dev`; prod chart pins PORT=8081 explicitly per ADR-0007 §3.
 
 tags:
+  - name: groups
+    description: |
+      Lasting groups of friends (ADR-0140). The caller is an account, through
+      `sessionCookie`, or a guest, through `X-Session-Id` and
+      `X-Session-Secret`, both required. The cookie wins when it is valid (§6).
   - name: lobbies
     description: Pre-game lobby create and read.
   - name: sessions
@@ -528,6 +535,9 @@ paths:
            letters and words are anonymised; the lobby and its owner are
            unchanged.
 
+        The session also leaves its groups, and its finished days go with it
+        (ADR-0140).
+
         In a lobby the session has left, its letters and words are
         anonymised as well, and a lobby without an owner no longer names
         it as last host.
@@ -613,6 +623,7 @@ paths:
         Cookie-authed. Updates every lobby seat where `sessionId == anonSessionId`
         AND `userId` is null: sets `userId` to the authenticated user and
         refreshes the seat pseudonym from the user's current displayName.
+        The guest's places in groups of friends pass to the account too (ADR-0140).
         Idempotent — re-running with the same body is a no-op.
       tags: [lobbies]
       security:
@@ -688,8 +699,218 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
 
+  /v1/groups:
+    get:
+      operationId: listGroups
+      summary: List the caller's groups.
+      description: |
+        Complete: a group is not read anywhere else. Ordered by the time the
+        caller joined. Empty array when there is none, never 404. Signing in may
+        bring a caller above the 10 groups that close creating and joining.
+      tags: [groups]
+      security:
+        - sessionCookie: []
+        - guestSession: []
+          guestSecret: []
+      responses:
+        '200':
+          description: The caller's groups.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Group'
+        '400': { $ref: '#/components/responses/GroupRequestInvalid' }
+        '401': { $ref: '#/components/responses/GroupCallerUnknown' }
+        '403': { $ref: '#/components/responses/SessionSecretMismatch' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+
+    post:
+      operationId: createGroup
+      summary: Create a group, with the caller as its creator.
+      description: |
+        Accounts only. The name is tidied before it is stored.
+      tags: [groups]
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupName'
+      responses:
+        '201':
+          description: The new group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
+        '400': { $ref: '#/components/responses/GroupRequestInvalid' }
+        '401': { $ref: '#/components/responses/GroupCallerUnknown' }
+        '409': { $ref: '#/components/responses/TooManyGroups' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+
+  /v1/groups/invitation:
+    post:
+      operationId: readGroupInvitation
+      summary: Read what a code opens, before joining.
+      description: |
+        Names the group and nobody in it. A POST, so that the code stays out of
+        addresses and logs. Needs no session.
+      tags: [groups]
+      security:
+        - {}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReadGroupInvitationRequest'
+      responses:
+        '200':
+          description: The group that the code opens.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupInvitation'
+        '400': { $ref: '#/components/responses/GroupRequestInvalid' }
+        '404': { $ref: '#/components/responses/GroupNotFound' }
+
+  /v1/groups/join:
+    post:
+      operationId: joinGroup
+      summary: Join the group that a code opens.
+      description: |
+        Joining twice keeps one membership, and takes the guest's current name.
+        An account joins under its display name, whatever the body says.
+      tags: [groups]
+      security:
+        - sessionCookie: []
+        - guestSession: []
+          guestSecret: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinGroupRequest'
+      responses:
+        '200':
+          description: The group, as its new member sees it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
+        '400': { $ref: '#/components/responses/GroupRequestInvalid' }
+        '401': { $ref: '#/components/responses/GroupCallerUnknown' }
+        '403': { $ref: '#/components/responses/SessionSecretMismatch' }
+        '404': { $ref: '#/components/responses/GroupNotFound' }
+        '409':
+          description: |
+            The group is full, or the caller is in 10 groups already. RFC 7807;
+            `type` is `https://bliss.example/errors/group-full` or
+            `https://bliss.example/errors/too-many-groups`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+
+  /v1/groups/{groupId}:
+    patch:
+      operationId: renameGroup
+      summary: Rename a group.
+      description: |
+        For its creator.
+      tags: [groups]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/GroupIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupName'
+      responses:
+        '204':
+          description: Renamed.
+        '400': { $ref: '#/components/responses/GroupRequestInvalid' }
+        '401': { $ref: '#/components/responses/GroupCallerUnknown' }
+        '403': { $ref: '#/components/responses/NotGroupCreator' }
+        '404': { $ref: '#/components/responses/GroupNotFound' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+
+  /v1/groups/{groupId}/code:
+    post:
+      operationId: changeGroupCode
+      summary: Change the code of a group.
+      description: |
+        For its creator. The former code opens nothing any more; members stay.
+      tags: [groups]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/GroupIdPath'
+      responses:
+        '204':
+          description: Changed.
+        '400': { $ref: '#/components/responses/GroupRequestInvalid' }
+        '401': { $ref: '#/components/responses/GroupCallerUnknown' }
+        '403': { $ref: '#/components/responses/NotGroupCreator' }
+        '404': { $ref: '#/components/responses/GroupNotFound' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+
+  /v1/groups/{groupId}/members/{memberId}:
+    delete:
+      operationId: removeGroupMember
+      summary: Leave a group, or remove one of its members.
+      description: |
+        Anyone may remove themselves. The creator may remove anybody, which also
+        changes the code, even if that member is already gone. The last member to
+        leave ends the group.
+      tags: [groups]
+      security:
+        - sessionCookie: []
+        - guestSession: []
+          guestSecret: []
+      parameters:
+        - $ref: '#/components/parameters/GroupIdPath'
+        - $ref: '#/components/parameters/GroupMemberIdPath'
+      responses:
+        '204':
+          description: That member is not in the group any more.
+        '400': { $ref: '#/components/responses/GroupRequestInvalid' }
+        '401': { $ref: '#/components/responses/GroupCallerUnknown' }
+        '403':
+          description: |
+            Not the creator, or not the secret of this session. RFC 7807; `type`
+            is `https://bliss.example/errors/group-forbidden` or
+            `https://bliss.example/errors/session-secret-mismatch`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404': { $ref: '#/components/responses/GroupNotFound' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+
 components:
   securitySchemes:
+    guestSession:
+      type: apiKey
+      in: header
+      name: X-Session-Id
+      description: Session id of a guest (`SessionId`), proved by `guestSecret`.
+    guestSecret:
+      type: apiKey
+      in: header
+      name: X-Session-Secret
+      description: |
+        Secret of that session (`SessionSecret`). Required here, and remembered
+        as a hash on joining (ADR-0130).
     sessionCookie:
       type: apiKey
       in: cookie
@@ -731,7 +952,78 @@ components:
       schema:
         $ref: '#/components/schemas/SessionSecret'
 
+    GroupIdPath:
+      name: groupId
+      in: path
+      required: true
+      description: Random id of the group.
+      schema:
+        $ref: '#/components/schemas/GroupId'
+
+    GroupMemberIdPath:
+      name: memberId
+      in: path
+      required: true
+      description: Id of a member, as the group gives it.
+      schema:
+        $ref: '#/components/schemas/GroupMemberId'
+
   responses:
+    GroupRequestInvalid:
+      description: |
+        Malformed id, code, name or session. RFC 7807; `type` is
+        `https://bliss.example/errors/invalid-group-request`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
+    GroupCallerUnknown:
+      description: |
+        Neither a valid cookie nor, where a guest is allowed, a session with its
+        secret. RFC 7807; `type` is `https://bliss.example/errors/auth-required`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
+    NotGroupCreator:
+      description: |
+        The caller is a member but not the creator. RFC 7807; `type` is
+        `https://bliss.example/errors/group-forbidden`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
+    GroupNotFound:
+      description: |
+        No such group or code, or a group of which the caller is not a member: the
+        answer is the same. RFC 7807; `type` is
+        `https://bliss.example/errors/group-not-found`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
+    TooManyGroups:
+      description: |
+        The caller is in 10 groups already. RFC 7807; `type` is
+        `https://bliss.example/errors/too-many-groups`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
+    IdentityUnavailable:
+      description: |
+        Nobody can tell whose cookie it is for now. RFC 7807; `type` is
+        `https://bliss.example/errors/identity-unavailable`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
     SessionSecretMismatch:
       description: |
         The session has a secret and the request carries another one, or none.
@@ -1547,6 +1839,103 @@ components:
             was dropped (letters retained, `writtenBySessionId` cleared)
             so surviving lobbies stay coherent for the remaining players.
           example: 7
+
+    GroupId:
+      type: string
+      format: uuid
+      description: Random, not v7, which would say when the group was made.
+      example: 5b0f0e0a-3c55-4a0e-9c1d-2f8f4d1f6a7b
+
+    GroupMemberId:
+      type: string
+      format: uuid
+      description: |
+        Random, and of this group alone: neither the account id nor the session
+        id, which no answer about a group carries.
+      example: c1d7a7c4-0f0e-4d8e-8a39-6b8f0d2e9f11
+
+    GroupCode:
+      type: string
+      minLength: 10
+      maxLength: 10
+      pattern: '^[A-HJKM-NP-Z2-9]{10}$'
+      description: Same letters and digits as the code of a lobby, but longer.
+      example: K7MPQ2XRTH
+
+    GroupName:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: |
+            At most 40 code points once tidied: accents composed, spaces reduced to
+            one, invisible characters dropped. Refused when nothing is left.
+          example: Les cousins
+
+    ReadGroupInvitationRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          $ref: '#/components/schemas/GroupCode'
+
+    GroupInvitation:
+      type: object
+      required: [name, full]
+      properties:
+        name:
+          type: string
+          example: Les cousins
+        full:
+          type: boolean
+          description: True when the group has 20 members.
+
+    JoinGroupRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          $ref: '#/components/schemas/GroupCode'
+        pseudonym:
+          $ref: '#/components/schemas/Pseudonym'
+          description: Name of a guest, for whom it is required. Ignored for an account.
+
+    Group:
+      type: object
+      description: A group as one member sees it.
+      required: [groupId, name, code, yourMemberId, members]
+      properties:
+        groupId:
+          $ref: '#/components/schemas/GroupId'
+        name:
+          type: string
+          example: Les cousins
+        code:
+          $ref: '#/components/schemas/GroupCode'
+        yourMemberId:
+          $ref: '#/components/schemas/GroupMemberId'
+        members:
+          type: array
+          minItems: 1
+          maxItems: 20
+          description: In the order they joined.
+          items:
+            $ref: '#/components/schemas/GroupMember'
+
+    GroupMember:
+      type: object
+      required: [memberId, pseudonym, creator]
+      properties:
+        memberId:
+          $ref: '#/components/schemas/GroupMemberId'
+        pseudonym:
+          $ref: '#/components/schemas/Pseudonym'
+        creator:
+          type: boolean
+          description: True for one member at most.
 
     Problem:
       type: object

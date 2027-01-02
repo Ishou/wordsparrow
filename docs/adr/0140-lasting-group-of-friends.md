@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted
+Accepted (amended 2027-01-02: a valid cookie wins over a guest's headers when a
+browser sends both)
 
 ## Context
 
@@ -101,7 +102,9 @@ into view; no WebSocket frame.
 | `PUT /v1/small-daily/{date}/finish` | anyone |
 
 A guest names their session in `X-Session-Id` and proves it with
-`X-Session-Secret`, both required. The code travels in bodies, and neither it nor a
+`X-Session-Secret`, both required. A browser may send both identities at once.
+*(Amended 2027-01-02: the cookie wins when it is valid — see the amendment below.)*
+The code travels in bodies, and neither it nor a
 session id in an address of the API. Ids of groups and members are random, not
 UUID v7 (ADR-0003 §6), since a v7 says when it was made.
 
@@ -185,3 +188,11 @@ Assets: who is in a group, the days and times of its members, their names.
 - **Passing the role of creator to the eldest member.** Nobody asked them.
 - **A longer history.** The trial needs none, and a calendar of the others' days is
   what a reproach is made of.
+
+## Amendment 2027-01-02 — a valid cookie wins over a guest's headers
+
+A browser may send both identities at once: a session cookie, attached on its own,
+and a guest's `X-Session-Id`/`X-Session-Secret`, if the frontend still holds them
+from before sign-in. The cookie wins when it is valid, and the guest's headers
+count only without a valid one, so that somebody who has signed in acts as their
+account, not as the guest they used to be.
