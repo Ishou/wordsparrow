@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useRouteContext } from '@tanstack/react-router';
-import { DownloadSimple, EnvelopeSimple, Info, Question, SignOut, SkipForward, SpeakerHigh, Star, User } from '@phosphor-icons/react';
+import { DownloadSimple, EnvelopeSimple, Flag, Info, Question, SignOut, SkipForward, SpeakerHigh, Star, User } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import { Skeleton } from '@/design-system';
 import type { ThemePreference, ThemeStore } from '@/application/session/ThemeStore';
@@ -15,6 +15,7 @@ import { SkyPage } from '@/ui/page/SkyPage';
 import { HomeFooterLinks } from '@/ui/home/HomeFooterLinks';
 import { useAuth } from '@/ui/components/auth';
 import { useSubscriber } from '@/ui/components/billing';
+import { useCapabilityGate } from '@/ui/v2/useCapabilityGate';
 import { AmbienceTiles } from './AmbienceTiles';
 import { DISPLAY_SETTINGS, DisplayRow } from './DisplayRow';
 import { KeysTiles } from './KeysTiles';
@@ -60,6 +61,7 @@ export function PlayerScreen() {
     await refresh({ sessionChanged: true });
   });
   const tablet = useTablet();
+  const moderates = useCapabilityGate('admin:signalements') === 'allowed';
   const loading = state.status === 'loading';
   const subscriber = loading ? undefined : subscribed;
   const name = state.status === 'authed' ? state.whoami.displayName : loading ? state.lastName : null;
@@ -96,6 +98,7 @@ export function PlayerScreen() {
             <ul className={settingsCard}>
               {name ? <SettingsRow icon={User} tone="rose" to="/compte" label={t('player.account')} sub={t('player.account.sub')} /> : null}
               <SettingsRow icon={Star} tone="or" to="/abonnement" label={t('player.subscription')} sub={subscriber === undefined && name !== null ? <Skeleton tone="onCard" width={130} height={11} radius={6} className={waiting} /> : <span className={cx(waited && appears)}>{subscriber ? t('player.subscription.manage') : t('player.subscription.offer')}</span>} />
+              {moderates ? <SettingsRow icon={Flag} tone="rose" to="/signalements" label={t('player.reports')} /> : null}
               {name ? <SettingsRow icon={SignOut} tone="sable" onClick={() => void signOut(false)} label={t('common.logout')} chevron={false} /> : null}
             </ul>
             <nav aria-labelledby="player-texts">

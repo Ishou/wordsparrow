@@ -102,6 +102,21 @@ describe('v2 réglages screen', () => {
     expect(screen.getByRole('link', { name: 'Retour' }).getAttribute('href')).toBe('/');
   });
 
+  it.each([
+    [['hint', 'admin:signalements'], '/signalements'],
+    [['hint'], undefined],
+  ])('leads to the reports only with the right to settle them: %j', async (capabilities, href) => {
+    renderReglages(stubAuth({ whoami: vi.fn().mockResolvedValue({ userId: USER_ID, displayName: 'Lapin 472', role: 'player', capabilities }) }));
+    await screen.findByRole('link', { name: /^Compte/ });
+    expect(screen.queryByRole('link', { name: 'Signalements' })?.getAttribute('href')).toBe(href);
+  });
+
+  it('shows no reports while the visitor is unknown', async () => {
+    renderReglages(stubAuth({ whoami: () => new Promise(() => {}) }));
+    await screen.findByRole('status', { name: 'Chargement du compte' });
+    expect(screen.queryByRole('link', { name: 'Signalements' })).toBeNull();
+  });
+
   it('offers nothing to press or read in the place kept for an unknown visitor', async () => {
     renderReglages(stubAuth({ whoami: () => new Promise(() => {}) }));
     const place = await screen.findByRole('status', { name: 'Chargement du compte' });

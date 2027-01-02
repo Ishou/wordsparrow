@@ -651,6 +651,7 @@ export const fr = {
   'player.subscription': 'Abonnement',
   'player.subscription.manage': 'Reçus et résiliation',
   'player.subscription.offer': 'Toutes les grilles, sans limite',
+  'player.reports': 'Signalements',
   'player.texts': 'Aide et informations',
   'player.help.sub': 'Règles et raccourcis',
   'player.about.sub': 'Le projet, l’IA, les remerciements',
