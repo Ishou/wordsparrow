@@ -17,6 +17,7 @@ import com.bliss.game.domain.GroupName
 import com.bliss.game.domain.GroupPlayer
 import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.UserId
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
@@ -110,7 +111,7 @@ abstract class FriendGroupRepositoryContract {
         runBlocking<Unit> {
             val anne = account()
 
-            val done = List(14) { async { runCatching { stored(anne) } } }.awaitAll()
+            val done = List(14) { async(Dispatchers.Default) { runCatching { stored(anne) } } }.awaitAll()
 
             assertThat(done.count { it.isSuccess }).isEqualTo(10)
             assertThat(done.mapNotNull { it.exceptionOrNull()?.javaClass }.toSet()).isEqualTo(setOf(TooManyGroupsException::class.java))
@@ -122,9 +123,9 @@ abstract class FriendGroupRepositoryContract {
         runBlocking<Unit> {
             val group = stored()
 
-            List(30) { guest() }
-                .map { guest -> async { repo.mutate(group.id) { if (it.isFull) it else it.joinedBy(guest, Pseudonym("Ami"), start) } } }
-                .awaitAll()
+            suspend fun join(guest: GroupPlayer) =
+                repo.mutate(group.id) { if (it.isFull) it else it.joinedBy(guest, Pseudonym("Ami"), start) }
+            List(30) { guest() }.map { async(Dispatchers.Default) { join(it) } }.awaitAll()
 
             assertThat(group.read()?.members?.size).isEqualTo(20)
         }
