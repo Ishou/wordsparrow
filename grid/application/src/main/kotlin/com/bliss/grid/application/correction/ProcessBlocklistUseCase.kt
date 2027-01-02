@@ -10,10 +10,11 @@ class ProcessBlocklistUseCase(
     private val store: CorrectionWorkStore,
     private val backfill: BlocklistBackfillPort,
     private val regeneration: DailyRegenerationPort,
+    private val smallRegeneration: DailyRegenerationPort,
 ) : BlocklistJobProcessor {
     private val regenerated = linkedSetOf<LocalDate>()
 
-    /** Dailies regenerated across every scrub on this instance; the edge cache must be purged for these (ADR-0089 §5). */
+    /** Large dailies regenerated across every scrub on this instance; the edge cache must be purged for these (ADR-0089 §5). */
     val regeneratedDates: List<LocalDate> get() = regenerated.toList()
 
     override fun scrub(job: CorrectionBackfillJob) {
@@ -33,18 +34,19 @@ class ProcessBlocklistUseCase(
             val work = backfill.remainingWork(word)
             if (work.isEmpty) break
             var scrubbed = 0
-            for (date in work.dailyDates) {
+            val dailies = work.dailyDates.map { it to regeneration } + work.smallDailyDates.map { it to smallRegeneration }
+            for ((date, port) in dailies) {
                 try {
-                    if (regeneration.regenerate(date)) {
+                    if (port.regenerate(date)) {
                         scrubbed++
-                        regenerated.add(date)
+                        if (port === regeneration) regenerated.add(date)
                     } else {
                         lastError = "daily regeneration failed for $date"
-                        log.warn("event=blocklist_daily_failed date={}", date)
+                        log.warn("event=blocklist_daily_failed date={} small={}", date, port === smallRegeneration)
                     }
                 } catch (e: Exception) {
                     lastError = e.message ?: e.toString()
-                    log.warn("event=blocklist_daily_failed date={} error=\"{}\"", date, lastError)
+                    log.warn("event=blocklist_daily_failed date={} small={} error=\"{}\"", date, port === smallRegeneration, lastError)
                 }
             }
             for (soloId in work.soloIds) {

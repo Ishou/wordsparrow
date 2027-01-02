@@ -7,6 +7,7 @@ import assertk.assertions.isNull
 import com.bliss.grid.application.correction.BackfillStatus
 import com.bliss.grid.application.correction.DailyRegenerationPort
 import com.bliss.grid.application.correction.ProcessBlocklistUseCase
+import com.bliss.grid.application.puzzle.PuzzleRepository
 import com.bliss.grid.application.puzzle.StoredPuzzle
 import com.bliss.grid.domain.correction.ClueCorrection
 import com.bliss.grid.domain.model.Column
@@ -38,6 +39,7 @@ class ProcessBlocklistUseCaseIntegrationTest {
     private lateinit var pg: PostgreSQLContainer<*>
     private lateinit var dataSource: HikariDataSource
     private lateinit var puzzles: PostgresPuzzleRepository
+    private lateinit var smallDailies: PuzzleRepository
     private lateinit var store: PostgresCorrectionRepository
     private lateinit var backfill: PostgresBlocklistBackfill
 
@@ -50,6 +52,12 @@ class ProcessBlocklistUseCaseIntegrationTest {
     private val regeneration =
         DailyRegenerationPort { date ->
             puzzles.insertDaily(UUID.randomUUID(), date, storedOf(Word("PROPRE", "def"), instantAt(regenClock.getAndIncrement())))
+            true
+        }
+
+    private val smallRegeneration =
+        DailyRegenerationPort { date ->
+            smallDailies.insertDaily(UUID.randomUUID(), date, storedOf(Word("PROPRE", "def"), instantAt(regenClock.getAndIncrement())))
             true
         }
 
@@ -72,6 +80,7 @@ class ProcessBlocklistUseCaseIntegrationTest {
             .load()
             .migrate()
         puzzles = PostgresPuzzleRepository(dataSource)
+        smallDailies = puzzles.smallDailies()
         store = PostgresCorrectionRepository(dataSource)
         backfill = PostgresBlocklistBackfill(dataSource)
     }
@@ -101,7 +110,7 @@ class ProcessBlocklistUseCaseIntegrationTest {
         puzzles.insertDaily(unrelatedDailyId, dateB, storedOf(Word("PARIS", "Capitale"), instantAt(1)))
 
         val correctionId = store.record(ClueCorrection(ClueCorrection.Kind.BLOCKLIST_WORD, wordText = "GROSMOT"), maintainer)
-        ProcessBlocklistUseCase(store, backfill, regeneration).scrub(store.backfillJobs().single())
+        ProcessBlocklistUseCase(store, backfill, regeneration, smallRegeneration).scrub(store.backfillJobs().single())
 
         val current = puzzles.getCurrentForDate(dateA)!!
         assertThat(current.puzzleId).isNotEqualTo(originalDailyId)
@@ -120,13 +129,38 @@ class ProcessBlocklistUseCaseIntegrationTest {
     }
 
     @Test
+    fun `scrub regenerates the small daily alone and keeps its former row`() {
+        val smallId = UUID.randomUUID()
+        val largeId = UUID.randomUUID()
+        smallDailies.insertDaily(smallId, dateA, storedOf(Word("GROSMOT", "def"), instantAt(1)))
+        puzzles.insertDaily(largeId, dateA, storedOf(Word("PARIS", "Capitale"), instantAt(1)))
+        store.record(ClueCorrection(ClueCorrection.Kind.BLOCKLIST_WORD, wordText = "GROSMOT"), maintainer)
+
+        ProcessBlocklistUseCase(store, backfill, regeneration, smallRegeneration).scrub(store.backfillJobs().single())
+
+        val current = smallDailies.getCurrentForDate(dateA)!!
+        assertThat(
+            current.puzzle.grid.placements
+                .map { it.word.text },
+        ).isEqualTo(listOf("PROPRE"))
+        assertThat(puzzles.get(smallId)?.grid?.width).isEqualTo(12)
+        assertThat(puzzles.getCurrentForDate(dateA)!!.puzzleId).isEqualTo(largeId)
+        assertThat(backfill.remainingWork("GROSMOT").total).isEqualTo(0)
+    }
+
+    @Test
     fun `a second blocklist over the already-scrubbed corpus matches nothing`() {
         puzzles.insertDaily(UUID.randomUUID(), dateA, storedOf(Word("GROSMOT", "def"), instantAt(1)))
         store.record(ClueCorrection(ClueCorrection.Kind.BLOCKLIST_WORD, wordText = "GROSMOT"), maintainer)
-        ProcessBlocklistUseCase(store, backfill, regeneration).scrub(store.backfillJobs().single())
+        ProcessBlocklistUseCase(store, backfill, regeneration, smallRegeneration).scrub(store.backfillJobs().single())
 
         val secondId = store.record(ClueCorrection(ClueCorrection.Kind.BLOCKLIST_WORD, wordText = "GROSMOT"), maintainer)
-        ProcessBlocklistUseCase(store, backfill, regeneration).scrub(store.backfillJobs().single { it.correctionId == secondId })
+        ProcessBlocklistUseCase(store, backfill, regeneration, smallRegeneration).scrub(
+            store.backfillJobs().single {
+                it.correctionId ==
+                    secondId
+            },
+        )
 
         val progress = store.progress(secondId)!!
         assertThat(progress.gridsMatched).isEqualTo(0)

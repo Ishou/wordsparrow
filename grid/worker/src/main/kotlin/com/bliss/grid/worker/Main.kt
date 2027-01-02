@@ -1,5 +1,7 @@
 package com.bliss.grid.worker
 
+import com.bliss.grid.application.correction.BlocklistBackfillPort
+import com.bliss.grid.application.correction.CorrectionWorkStore
 import com.bliss.grid.application.correction.ExportCorrectionsUseCase
 import com.bliss.grid.application.correction.ProcessBlocklistUseCase
 import com.bliss.grid.application.correction.ProcessCorrectionsUseCase
@@ -17,6 +19,7 @@ import com.bliss.grid.application.puzzle.asGridGenerationPort
 import com.bliss.grid.application.puzzle.dailyPuzzleConstraints
 import com.bliss.grid.application.puzzle.distilledDailyBaseConstraints
 import com.bliss.grid.domain.correction.ClueCorrection
+import com.bliss.grid.domain.generation.WordRepository
 import com.bliss.grid.infrastructure.layouts.ResourceLayoutLibrary
 import com.bliss.grid.infrastructure.persistence.BlissDatabase
 import com.bliss.grid.infrastructure.persistence.CorrectionAwareWordRepository
@@ -24,6 +27,7 @@ import com.bliss.grid.infrastructure.persistence.CsvClueOverrideAppender
 import com.bliss.grid.infrastructure.persistence.CsvCorrectionSeedSource
 import com.bliss.grid.infrastructure.persistence.CsvGridClueSink
 import com.bliss.grid.infrastructure.persistence.CsvWordRepository
+import com.bliss.grid.infrastructure.persistence.DailyPuzzleStore
 import com.bliss.grid.infrastructure.persistence.PostgresBlocklistBackfill
 import com.bliss.grid.infrastructure.persistence.PostgresCorrectionRepository
 import com.bliss.grid.infrastructure.persistence.PostgresGridBackfill
@@ -200,12 +204,15 @@ private fun runProcessCorrections(): Int {
         val dataSource = database.dataSource() ?: error("DATABASE_URL produced a null DataSource")
         val store = PostgresCorrectionRepository(dataSource)
         val backfill = PostgresGridBackfill(dataSource)
-        val puzzleRepository = PostgresPuzzleRepository(dataSource)
+        val words = correctedCorpus(store::active)
         val blocklist =
-            ProcessBlocklistUseCase(
+            blocklistScrub(
                 store = store,
                 backfill = PostgresBlocklistBackfill(dataSource),
-                regeneration = singleDateRegenerator(puzzleRepository, store::active).asDailyRegenerationPort(),
+                dailies = PostgresPuzzleRepository(dataSource),
+                // Distilled like the nightly run, so a replaced daily keeps the daily size (ADR-0118).
+                largePort = productionGridGenerationPort(distill = true, words = words),
+                smallPort = smallGridGenerationPort(words),
             )
         val corrections = ProcessCorrectionsUseCase(store, backfill, blocklist)
         corrections.run()
@@ -225,16 +232,30 @@ internal fun purgeRegeneratedDailies(
     edgePurgeHook.afterGenerationRun(regeneratedDates)
 }
 
+/** Each daily that holds a blocked word is made again on its own side (ADR-0110 §2, ADR-0139). */
+internal fun blocklistScrub(
+    store: CorrectionWorkStore,
+    backfill: BlocklistBackfillPort,
+    dailies: DailyPuzzleStore,
+    largePort: GridGenerationPort,
+    smallPort: GridGenerationPort,
+): ProcessBlocklistUseCase =
+    ProcessBlocklistUseCase(
+        store = store,
+        backfill = backfill,
+        regeneration = singleDateRegenerator(dailies, largePort).asDailyRegenerationPort(),
+        smallRegeneration = smallDailies(dailies, smallPort, windowDays = 1).asDailyRegenerationPort(),
+    )
+
 // windowDays=1 so execute(date, force=true) regenerates exactly that date against the corrected corpus (ADR-0110 §2).
 private fun singleDateRegenerator(
     puzzleRepository: PuzzleRepository,
-    corrections: () -> List<ClueCorrection>,
+    gridGenerationPort: GridGenerationPort,
 ): EnsureUpcomingDailiesUseCase {
     val (minGap, maxGap) = recurrenceGapsFromEnv()
     return EnsureUpcomingDailiesUseCase(
         puzzleRepository = puzzleRepository,
-        // Distilled like the nightly run, so a replaced daily keeps the daily size (ADR-0118).
-        gridGenerationPort = productionGridGenerationPort(distill = true, corrections = corrections),
+        gridGenerationPort = gridGenerationPort,
         dailyPuzzleSelector = DailyPuzzleSelector(),
         recurrenceMinGapDays = minGap,
         recurrenceMaxGapDays = maxGap,
@@ -244,7 +265,7 @@ private fun singleDateRegenerator(
 }
 
 // Date-window recurrence bounds (ADR-0031 amendment); env overrides let production tune without a redeploy of the constants.
-private fun recurrenceGapsFromEnv(): Pair<Int, Int> {
+internal fun recurrenceGapsFromEnv(): Pair<Int, Int> {
     val min =
         System.getenv("GRID_DAILY_CLUE_MIN_GAP_DAYS")?.toIntOrNull()
             ?: EnsureUpcomingDailiesUseCase.DEFAULT_RECURRENCE_MIN_GAP_DAYS
@@ -309,7 +330,7 @@ private fun runDailies(
         val distill = System.getenv("GRID_DAILY_DISTILL")?.toBooleanStrictOrNull() == true
         executeAndExit(
             puzzleRepository,
-            productionGridGenerationPort(distill = distill, corrections = PostgresCorrectionRepository(dataSource)::active),
+            productionGridGenerationPort(distill = distill, words = correctedCorpus(PostgresCorrectionRepository(dataSource)::active)),
             today = LocalDate.now(ZoneOffset.UTC).plusDays(startOffset.toLong()),
             force = force,
             windowDays = windowDays,
@@ -320,17 +341,20 @@ private fun runDailies(
     }
 }
 
+// One copy for both dailies: the corpus is most of the memory of a run.
+private fun correctedCorpus(corrections: () -> List<ClueCorrection>): WordRepository =
+    CorrectionAwareWordRepository(CsvWordRepository.frenchCorpus(), corrections = corrections)
+
 // distill is scoped to the daily-window callers; --process-corrections passes false (ADR-0117).
 private fun productionGridGenerationPort(
     distill: Boolean,
-    corrections: () -> List<ClueCorrection>,
+    words: WordRepository,
 ): GridGenerationPort {
-    val wordRepository = CorrectionAwareWordRepository(CsvWordRepository.frenchCorpus(), corrections = corrections)
     // Per-call overrides from EnsureUpcomingDailiesUseCase replace the constructor maxAttempts at runtime.
     // Distilled dailies are 15x12 off a bare base (ADR-0118); the dense path keeps the 22x15 ADR-0095 constraints.
     val generatePuzzle =
         GeneratePuzzleUseCase(
-            wordRepository = wordRepository,
+            wordRepository = words,
             defaults = if (distill) distilledDailyBaseConstraints() else dailyPuzzleConstraints(),
             layoutLibrary = ResourceLayoutLibrary(),
         )

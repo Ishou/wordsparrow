@@ -33,8 +33,8 @@ class PostgresCorrectionPreviewQuery(
         // Mirrors the backfill MATCH_PREDICATE: a placement whose chosen clue text equals oldClueText, optionally narrowed by folded wordText.
         private const val PREVIEW_SQL =
             "SELECT " +
-                "count(*) FILTER (WHERE p.puzzle_date IS NOT NULL) AS dailies, " +
-                "count(*) FILTER (WHERE p.puzzle_date IS NULL) AS solo " +
+                "count(*) FILTER (WHERE p.puzzle_date IS NOT NULL OR p.small_daily_date IS NOT NULL) AS dailies, " +
+                "count(*) FILTER (WHERE p.puzzle_date IS NULL AND p.small_daily_date IS NULL) AS solo " +
                 "FROM puzzles p WHERE EXISTS (" +
                 "SELECT 1 FROM jsonb_array_elements(p.payload->'placements') AS pl " +
                 "WHERE (pl->'clues'->((pl->>'chosenClueIndex')::int)->>'text') = ? " +

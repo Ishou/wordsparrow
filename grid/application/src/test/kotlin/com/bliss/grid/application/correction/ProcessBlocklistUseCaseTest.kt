@@ -23,7 +23,7 @@ class ProcessBlocklistUseCaseTest {
         patched: Int = 0,
     ): FakeWorkStore.State {
         val store = FakeWorkStore().apply { seed(correctionId, blocklist(), status = status, matched = matched, patched = patched) }
-        val useCase = ProcessBlocklistUseCase(store, backfill, backfill.regeneration())
+        val useCase = ProcessBlocklistUseCase(store, backfill, backfill.regeneration(), backfill.smallRegeneration())
         useCase.scrub(store.backfillJobs().single())
         return store.states.getValue(correctionId)
     }
@@ -51,7 +51,7 @@ class ProcessBlocklistUseCaseTest {
                 failingDates = setOf(dateB),
             )
         val store = FakeWorkStore().apply { seed(correctionId, blocklist()) }
-        val useCase = ProcessBlocklistUseCase(store, backfill, backfill.regeneration())
+        val useCase = ProcessBlocklistUseCase(store, backfill, backfill.regeneration(), backfill.smallRegeneration())
 
         useCase.scrub(store.backfillJobs().single())
 
@@ -60,10 +60,23 @@ class ProcessBlocklistUseCaseTest {
     }
 
     @Test
+    fun `small dailies are regenerated on their own side, never purged nor mistaken for the large one of the date`() {
+        val backfill = FakeBlocklistBackfill(mutableListOf(dateA), mutableListOf(), smallDates = mutableListOf(dateA, dateB))
+        val store = FakeWorkStore().apply { seed(correctionId, blocklist()) }
+        val useCase = ProcessBlocklistUseCase(store, backfill, backfill.regeneration(), backfill.smallRegeneration())
+
+        useCase.scrub(store.backfillJobs().single())
+
+        assertThat(store.states.getValue(correctionId).status).isEqualTo(BackfillStatus.DONE)
+        assertThat(store.states.getValue(correctionId).gridsPatched).isEqualTo(3)
+        assertThat(useCase.regeneratedDates).containsExactly(dateA)
+    }
+
+    @Test
     fun `regenerated dates are empty when nothing was regenerated`() {
         val backfill = FakeBlocklistBackfill(mutableListOf(), mutableListOf(UUID.randomUUID()))
         val store = FakeWorkStore().apply { seed(correctionId, blocklist()) }
-        val useCase = ProcessBlocklistUseCase(store, backfill, backfill.regeneration())
+        val useCase = ProcessBlocklistUseCase(store, backfill, backfill.regeneration(), backfill.smallRegeneration())
 
         useCase.scrub(store.backfillJobs().single())
 
@@ -77,7 +90,7 @@ class ProcessBlocklistUseCaseTest {
 
         // Re-seed pending and re-run against the now-drained backfill: a regenerated daily and a deleted solo are gone.
         val store = FakeWorkStore().apply { seed(correctionId, blocklist()) }
-        ProcessBlocklistUseCase(store, backfill, backfill.regeneration()).scrub(store.backfillJobs().single())
+        ProcessBlocklistUseCase(store, backfill, backfill.regeneration(), backfill.smallRegeneration()).scrub(store.backfillJobs().single())
 
         val state = store.states.getValue(correctionId)
         assertThat(state.status).isEqualTo(BackfillStatus.DONE)
@@ -136,8 +149,9 @@ class ProcessBlocklistUseCaseTest {
         private val soloIds: MutableList<UUID>,
         private val failingDates: Set<LocalDate> = emptySet(),
         private val failingSolos: Set<UUID> = emptySet(),
+        private val smallDates: MutableList<LocalDate> = mutableListOf(),
     ) : BlocklistBackfillPort {
-        override fun remainingWork(word: String): BlocklistWork = BlocklistWork(dailyDates.toList(), soloIds.toList())
+        override fun remainingWork(word: String): BlocklistWork = BlocklistWork(dailyDates.toList(), soloIds.toList(), smallDates.toList())
 
         override fun deleteSolo(puzzleId: UUID): Boolean {
             if (puzzleId in failingSolos) error("solo delete boom")
@@ -150,5 +164,7 @@ class ProcessBlocklistUseCaseTest {
                 if (date in failingDates) return@DailyRegenerationPort false
                 dailyDates.remove(date)
             }
+
+        fun smallRegeneration(): DailyRegenerationPort = DailyRegenerationPort { date -> smallDates.remove(date) }
     }
 }
