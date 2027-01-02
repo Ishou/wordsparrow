@@ -15,6 +15,8 @@ import com.bliss.grid.api.dto.ProblemDetails
 import com.bliss.grid.api.dto.WordClueItemDto
 import com.bliss.grid.api.dto.WordCluesResultDto
 import com.bliss.grid.application.correction.BlocklistPreviewQuery
+import com.bliss.grid.application.correction.ClueWord
+import com.bliss.grid.application.correction.CorrectClueInGridUseCase
 import com.bliss.grid.application.correction.CorrectionPreviewQuery
 import com.bliss.grid.application.correction.CorrectionProgress
 import com.bliss.grid.application.correction.CorrectionRepository
@@ -40,6 +42,9 @@ private const val INVALID_CORRECTION_TYPE = "https://bliss.example/errors/invali
 private const val INVALID_CORRECTION_ID_TYPE = "https://bliss.example/errors/invalid-correction-id"
 private const val LAST_CLUE_FORBIDDEN_TYPE = "https://bliss.example/errors/last-clue-forbidden"
 private const val CORRECTION_NOT_FOUND_TYPE = "https://bliss.example/errors/correction-not-found"
+private const val CLUE_NOT_ON_PUZZLE_TYPE = "https://bliss.example/errors/clue-not-on-puzzle"
+private const val CLUE_ON_SEVERAL_WORDS_TYPE = "https://bliss.example/errors/clue-on-several-words"
+private const val CLUE_ALREADY_CORRECTED_TYPE = "https://bliss.example/errors/clue-already-corrected"
 private const val INVALID_BLOCKLIST_TYPE = "https://bliss.example/errors/invalid-blocklist"
 private const val WORD_NOT_FOUND_TYPE = "https://bliss.example/errors/word-not-found"
 
@@ -55,6 +60,7 @@ private val correctionJson =
 fun Route.corrections(
     recordCorrection: RecordCorrectionUseCase,
     correctionRepository: CorrectionRepository,
+    correctInGrid: CorrectClueInGridUseCase,
 ) {
     post("/v1/corrections") {
         if (!call.requireCapability(ADMIN_SIGNALEMENTS_CAPABILITY)) return@post
@@ -81,7 +87,24 @@ fun Route.corrections(
                     "La correction est invalide.",
                 )
 
-        when (val result = recordCorrection.execute(correction, createdBy)) {
+        val puzzleId = request.puzzleId?.takeIf { correction.kind == ClueCorrection.Kind.REPLACE && correction.wordText == null }
+        val result =
+            if (puzzleId == null) {
+                recordCorrection.execute(correction, createdBy)
+            } else {
+                val inGrid =
+                    correctInGrid.record(
+                        UUID.fromString(puzzleId),
+                        request.oldClueText,
+                        requireNotNull(request.newClueText),
+                        createdBy,
+                    )
+                when (inGrid) {
+                    is CorrectClueInGridUseCase.Result.Done -> inGrid.value
+                    is CorrectClueInGridUseCase.Result.Refused -> return@post call.respondClueWordUnknown(inGrid.reason)
+                }
+            }
+        when (result) {
             is RecordCorrectionUseCase.Result.Recorded ->
                 call.respondText(
                     text =
@@ -239,10 +262,13 @@ fun Route.blocklistCorrections(
     }
 }
 
+private fun String?.isNullOrUuid(): Boolean = this == null || runCatching { UUID.fromString(this) }.isSuccess
+
 private fun CorrectionRequestDto.toClueCorrection(): ClueCorrection? {
     val kind = ClueCorrection.Kind.fromWire(kind) ?: return null
     if (oldClueText.isBlank() || oldClueText.length > MAX_CLUE_TEXT) return null
     if (wordText != null && (wordText.isBlank() || wordText.length > MAX_WORD_TEXT)) return null
+    if (!puzzleId.isNullOrUuid()) return null
     val newText =
         when (kind) {
             ClueCorrection.Kind.REPLACE -> {
@@ -270,7 +296,10 @@ private fun CorrectionProgress.toDto(): CorrectionProgressDto =
     )
 
 /** `GET /v1/corrections/preview` — read-only impact of a clue correction (ADR-0108), gated by `admin:signalements`. */
-fun Route.correctionPreview(preview: CorrectionPreviewQuery) {
+fun Route.correctionPreview(
+    preview: CorrectionPreviewQuery,
+    correctInGrid: CorrectClueInGridUseCase,
+) {
     get("/v1/corrections/preview") {
         if (!call.requireCapability(ADMIN_SIGNALEMENTS_CAPABILITY)) return@get
 
@@ -293,7 +322,25 @@ fun Route.correctionPreview(preview: CorrectionPreviewQuery) {
             )
         }
 
-        val result = preview.preview(oldClueText, wordText)
+        val puzzleId = call.request.queryParameters["puzzleId"]
+        if (!puzzleId.isNullOrUuid()) {
+            return@get call.respondCorrectionProblem(
+                HttpStatusCode.BadRequest,
+                INVALID_CORRECTION_TYPE,
+                "Invalid correction",
+                "Le parametre puzzleId est invalide.",
+            )
+        }
+
+        val result =
+            if (wordText != null || puzzleId == null) {
+                preview.preview(oldClueText, wordText)
+            } else {
+                when (val inGrid = correctInGrid.preview(UUID.fromString(puzzleId), oldClueText)) {
+                    is CorrectClueInGridUseCase.Result.Done -> inGrid.value
+                    is CorrectClueInGridUseCase.Result.Refused -> return@get call.respondClueWordUnknown(inGrid.reason)
+                }
+            }
         call.respondText(
             text =
                 correctionJson.encodeToString(
@@ -307,7 +354,7 @@ fun Route.correctionPreview(preview: CorrectionPreviewQuery) {
 }
 
 /** `POST /v1/corrections/reverse` — reverse a report's correction (ADR-0116), gated by `admin:signalements`. */
-fun Route.correctionReverse(reverse: (oldClueText: String, wordText: String?, reversedBy: UUID) -> ClueCorrection.Kind?) {
+fun Route.correctionReverse(reverse: (oldClueText: String, wordText: String?, reversedBy: UUID, puzzleId: UUID?) -> ClueCorrection.Kind?) {
     post("/v1/corrections/reverse") {
         if (!call.requireCapability(ADMIN_SIGNALEMENTS_CAPABILITY)) return@post
         val reversedBy = call.attributes.getOrNull(UserIdKey) ?: return@post
@@ -343,7 +390,17 @@ fun Route.correctionReverse(reverse: (oldClueText: String, wordText: String?, re
             )
         }
 
-        val reversedKind = reverse(oldClueText, wordText, reversedBy)
+        val puzzleId = request.puzzleId
+        if (!puzzleId.isNullOrUuid()) {
+            return@post call.respondCorrectionProblem(
+                HttpStatusCode.BadRequest,
+                INVALID_CORRECTION_TYPE,
+                "Invalid correction",
+                "Le parametre puzzleId est invalide.",
+            )
+        }
+
+        val reversedKind = reverse(oldClueText, wordText, reversedBy, puzzleId?.let(UUID::fromString))
         call.respondText(
             text =
                 correctionJson.encodeToString(
@@ -355,6 +412,31 @@ fun Route.correctionReverse(reverse: (oldClueText: String, wordText: String?, re
         )
     }
 }
+
+private suspend fun ApplicationCall.respondClueWordUnknown(reason: ClueWord.Unknown) =
+    when (reason) {
+        ClueWord.NotOnPuzzle ->
+            respondCorrectionProblem(
+                HttpStatusCode.NotFound,
+                CLUE_NOT_ON_PUZZLE_TYPE,
+                "Clue not on puzzle",
+                "Cette definition n'est pas dans cette grille.",
+            )
+        ClueWord.OnSeveralWords ->
+            respondCorrectionProblem(
+                HttpStatusCode.Conflict,
+                CLUE_ON_SEVERAL_WORDS_TYPE,
+                "Clue on several words",
+                "Deux mots de cette grille ont cette definition.",
+            )
+        ClueWord.AlreadyCorrected ->
+            respondCorrectionProblem(
+                HttpStatusCode.Conflict,
+                CLUE_ALREADY_CORRECTED_TYPE,
+                "Clue already corrected",
+                "Cette definition a deja ete corrigee dans cette grille.",
+            )
+    }
 
 private suspend fun ApplicationCall.respondCorrectionProblem(
     status: HttpStatusCode,

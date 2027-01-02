@@ -19,6 +19,7 @@ import com.bliss.grid.api.routes.words
 import com.bliss.grid.application.analytics.AnalyticsEventSink
 import com.bliss.grid.application.auth.CookieVerifier
 import com.bliss.grid.application.correction.BlocklistPreviewQuery
+import com.bliss.grid.application.correction.CorrectClueInGridUseCase
 import com.bliss.grid.application.correction.CorrectionPreviewQuery
 import com.bliss.grid.application.correction.CorrectionRepository
 import com.bliss.grid.application.correction.FindClueWordUseCase
@@ -376,6 +377,7 @@ fun Application.module() {
     val validateWord = ValidateWordUseCase(puzzleRepository)
     val resolveWord = ResolveWordUseCase(puzzleRepository)
     val findClueWord = FindClueWordUseCase(puzzleRepository) { correctionRepository.active() }
+    val correctInGrid = CorrectClueInGridUseCase(findClueWord, recordCorrection, correctionPreviewQuery)
     val reverseCorrection = ReverseCorrectionUseCase(correctionRepository, findClueWord)
     val verifyGrid = VerifyGridUseCase(findPuzzle, verifyUsageRepository, clock = clock)
     val puzzleIds = Generators.timeBasedEpochGenerator()
@@ -432,11 +434,11 @@ fun Application.module() {
         )
         deleteSession(deleteSession)
         words(sampleWords, verifySampleWord)
-        corrections(recordCorrection, correctionRepository)
+        corrections(recordCorrection, correctionRepository, correctInGrid)
         wordClues(listWordClues)
         blocklistCorrections(recordCorrection, blocklistPreviewQuery)
-        correctionPreview(correctionPreviewQuery)
-        correctionReverse { old, word, by -> reverseCorrection.execute(old, word, by) }
+        correctionPreview(correctionPreviewQuery, correctInGrid)
+        correctionReverse(reverseCorrection::execute)
     }
 }
 

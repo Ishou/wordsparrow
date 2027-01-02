@@ -45,7 +45,7 @@ class CorrectionReverseRouteTest {
             install(SessionMiddleware) {
                 verify = { cookie -> if (cookie == maintainerCookie) WhoAmI(userId, "Mainteneuse", capabilities) else null }
             }
-            routing { correctionReverse { _, _, _ -> result } }
+            routing { correctionReverse { _, _, _, _ -> result } }
         }
     }
 

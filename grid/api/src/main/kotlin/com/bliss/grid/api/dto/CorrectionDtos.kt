@@ -21,6 +21,7 @@ data class CorrectionRequestDto(
     val kind: String,
     val oldClueText: String,
     val wordText: String? = null,
+    val puzzleId: String? = null,
     val newClueText: String? = null,
 )
 
@@ -57,6 +58,7 @@ data class CorrectionPreviewDto(
 data class CorrectionReverseRequestDto(
     val oldClueText: String,
     val wordText: String? = null,
+    val puzzleId: String? = null,
 )
 
 /** `200` body for `POST /v1/corrections/reverse` — the CorrectionKind reversed, or null when none matched (ADR-0116). */
