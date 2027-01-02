@@ -828,7 +828,11 @@ Then purge the edge for those days with the manual command below.
 pause the corrections job (ADR-0139 §7). Resume it once a release that knows it is live:
 
 ```sh
+# Before the rollback:
 kubectl -n wordsparrow patch cronjob wordsparrow-api-process-corrections -p '{"spec":{"suspend":true}}'
+
+# Once a release that knows the small daily is live again:
+kubectl -n wordsparrow patch cronjob wordsparrow-api-process-corrections -p '{"spec":{"suspend":false}}'
 ```
 
 **From a terminal**, materialize the one-off Job from the chart — never commit
