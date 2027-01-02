@@ -18,6 +18,8 @@
 | Lobby membership row (`lobby_players`) | Postgres | Lifetime of the parent lobby (`ON DELETE CASCADE`) | Inherits lobby retention |
 | Cell entry row (`lobby_cell_entries`) | Postgres | Lifetime of the parent lobby; `written_by_session_id` is NULLed on RGPD erasure (letter retained for puzzle coherence, attribution dropped) | Inherits lobby retention; ADR-0055 three-rule cascade for erasure |
 | Grid of a player in a race between friends: letters, name, seat, session, account if any, rank and time of finish, or that they gave up (`race_grids`) | Postgres | Until the next race starts, the host goes back to the waiting room or the player leaves before finishing; otherwise as long as the parent lobby. No cleanup removes a finished lobby that an account owns or has a seat in: its last race stays until one of these events, or the deletion of the account for its own row | game-api, with each of these events (ADR-0133); deleted with the account or on erasure, and at sign-out from a session without a secret; `ON DELETE CASCADE` for the rest |
+| Group of friends: name and code to join it; how many small daily grids its members have finished together, the last day one of them did, and the days in a row up to it, with the run a missing day interrupted; nothing there says which member (`friend_groups`) | Postgres (CNPG, `game-api` schema) | While it has a member | game-api, as its last member goes (ADR-0140 §7) |
+| Member of a group: name, account or session, date of joining and of the last visit, whether they are its creator (`friend_group_members`); for a guest, the hash of the secret of their session too (`session_secrets`) | Postgres | Until they leave, are removed, delete their account or erase their session; otherwise **12 months** after the last visit, which is the last day they opened a group | game-api, with each of these events; every 5 minutes for the 12 months (ADR-0140 §7) |
 | Id of a deleted account, refused by the games meanwhile (`refused_accounts`) | Postgres (CNPG, `game-api` schema) | **1 hour** after the deletion | game-api, every 5 minutes (ADR-0049, 2026-12-30 amendment) |
 | Messages between our servers about an account: deletion, new name, subscription (`WORDSPARROW_USER_EVENTS`) | NATS JetStream | **7 days**; **30 days** for a message that could not be handled | `max_age` of the two streams (ADR-0049) |
 | Checkout consent and email address of a subscriber (`billing_checkout_consents`) | Postgres (CNPG, billing) | **10 years**, even after the account is deleted, as invoicing evidence and for nothing else | **None yet**: no job deletes these rows (ADR-0082, 2026-12-29 amendment) |
@@ -83,6 +85,9 @@ The API also erases a guest session on request:
    The `race_grids` rows of the session are deleted, in lobbies left too. In
    those lobbies its letters and the words it found lose their attribution as
    well, and a lobby without an owner no longer names it as last host.
+
+   The session leaves its groups of friends, and its finished days go with it. A
+   group where nobody is left is deleted (ADR-0140).
 
 3. Matomo visits are intentionally NOT deleted — they are already
    non-attributable by design. The daily-rotated salted hash means visits
