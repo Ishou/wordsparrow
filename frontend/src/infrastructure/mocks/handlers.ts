@@ -41,6 +41,7 @@ import type { components } from '@/infrastructure/api/grid/types';
 import puzzleFixtureJson from './fixtures/puzzle.json';
 
 import { authoredHandlers } from './handlers/authored';
+import { moderationHandlers } from './handlers/moderation';
 import { gameHandlers, gameWsHandler } from './handlers/game';
 import { surveyApiHandlers } from './handlers/survey';
 
@@ -134,6 +135,7 @@ function verifyCooldownSecondsFor(puzzleId: string): number | null {
  */
 const gridHandlers = [
   ...authoredHandlers,
+  ...moderationHandlers(),
   // GET /v1/words/sample — bare SampleWord[] (ADR-0073), clamps count/minLen/maxLen like the server.
   http.get('*/v1/words/sample', ({ request }) => {
     const url = new URL(request.url);

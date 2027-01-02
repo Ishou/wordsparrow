@@ -35,3 +35,4 @@ export type { ApiErrorCode } from './errors';
 export { apiErrorCode } from './errors';
 export { authoredMakings, AuthoredPuzzleError } from './puzzle';
 export type { AuthoredDrafts, AuthoredMaking, AuthoredMakings, MakingState, AuthoredPuzzleErrorKind, AuthoredPuzzles, AuthoredPuzzleSummary, Draft, GridReportReason } from './puzzle';
+export type { GridModeration, ModeratedGrid, RemovedGrid, ReportedGrid } from './puzzle';

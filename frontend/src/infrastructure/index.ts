@@ -17,6 +17,7 @@ export {
 } from './api/grid/correctionClient';
 export { createDedupedPuzzleRepository } from './api/grid/DedupedPuzzleRepository';
 export { createHttpAuthoredPuzzles } from './api/grid/HttpAuthoredPuzzles';
+export { createHttpGridModeration } from './api/grid/HttpGridModeration';
 export { createStaticPaperGrids } from './api/grid/StaticPaperGrids';
 export { createHttpDailySolutions } from './api/grid/HttpDailySolutions';
 export { createHttpCustomPuzzles } from './api/grid/HttpCustomPuzzles';
