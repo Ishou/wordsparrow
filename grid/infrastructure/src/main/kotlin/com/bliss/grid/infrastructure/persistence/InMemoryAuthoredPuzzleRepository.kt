@@ -5,11 +5,13 @@ import com.bliss.grid.application.puzzle.AuthoredPuzzleRepository
 import com.bliss.grid.application.puzzle.AuthoredPuzzleState
 import com.bliss.grid.application.puzzle.AuthoredPuzzleSummary
 import com.bliss.grid.application.puzzle.PagePosition
+import com.bliss.grid.application.puzzle.RemovedPuzzle
 import com.bliss.grid.domain.authoring.AuthoredGridName
 import java.sql.Connection
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 
 /** In-memory [AuthoredPuzzleRepository] for local dev and route tests. */
 class InMemoryAuthoredPuzzleRepository : AuthoredPuzzleRepository {
@@ -17,9 +19,16 @@ class InMemoryAuthoredPuzzleRepository : AuthoredPuzzleRepository {
         val ownerId: UUID,
         val createdAt: Instant,
         val puzzle: AuthoredPuzzle?,
+        val removed: RemovedPuzzle? = null,
     )
 
     private val rows = ConcurrentHashMap<UUID, Row>()
+    private val textGone = CopyOnWriteArrayList<(UUID) -> Unit>()
+
+    /** Runs [listener] once a grid is erased or removed, as its reports go with its text. */
+    fun onTextGone(listener: (UUID) -> Unit) {
+        textGone += listener
+    }
 
     override fun create(
         conn: Connection,
@@ -80,10 +89,38 @@ class InMemoryAuthoredPuzzleRepository : AuthoredPuzzleRepository {
         ownerId: UUID,
     ): Boolean = eraseIf(puzzleId) { it.ownerId == ownerId }
 
-    override fun remove(
+    override fun eraseAny(
         puzzleId: UUID,
         now: Instant,
     ): Boolean = eraseIf(puzzleId) { true }
+
+    override fun remove(
+        puzzleId: UUID,
+        now: Instant,
+    ): Boolean {
+        val after =
+            rows.computeIfPresent(puzzleId) { _, row ->
+                row.puzzle?.let { row.copy(puzzle = null, removed = RemovedPuzzle(it, now)) } ?: row
+            }
+        textGone.forEach { it(puzzleId) }
+        return after?.removed?.takeIf { now < it.keptUntil } != null
+    }
+
+    override fun restore(
+        puzzleId: UUID,
+        now: Instant,
+    ): Boolean {
+        val after =
+            rows.computeIfPresent(puzzleId) { _, row ->
+                row.removed?.takeIf { now < it.keptUntil }?.let { row.copy(puzzle = it.puzzle, removed = null) } ?: row
+            }
+        return after?.puzzle != null
+    }
+
+    override fun findRemoved(
+        puzzleId: UUID,
+        now: Instant,
+    ): RemovedPuzzle? = rows[puzzleId]?.removed?.takeIf { now < it.keptUntil }
 
     // The time of erasure is not kept here: nothing reads it back.
     private fun eraseIf(
@@ -92,9 +129,10 @@ class InMemoryAuthoredPuzzleRepository : AuthoredPuzzleRepository {
     ): Boolean {
         var erased = false
         rows.computeIfPresent(puzzleId) { _, row ->
-            erased = row.puzzle != null && allowed(row)
-            if (erased) row.copy(puzzle = null) else row
+            erased = (row.puzzle != null || row.removed != null) && allowed(row)
+            if (erased) row.copy(puzzle = null, removed = null) else row
         }
+        if (erased) textGone.forEach { it(puzzleId) }
         return erased
     }
 

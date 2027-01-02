@@ -123,6 +123,20 @@ class PostgresAuthoredPuzzleRepositoryTest : AuthoredPuzzleRepositoryContract() 
     }
 
     @Test
+    fun `no text of a removed grid stays in the table that players' routes read`() {
+        val id = createNamed().puzzleId
+
+        repository.remove(id, DAY)
+
+        val left = "SELECT num_nonnulls(author_name, name, entries, payload) FROM authored_puzzles WHERE puzzle_id = '$id'"
+        assertThat(
+            onConnection { conn ->
+                conn.createStatement().use { stmt -> stmt.executeQuery(left).use { it.next() && it.getInt(1) == 0 } }
+            },
+        ).isTrue()
+    }
+
+    @Test
     fun `blocklisting a word never finds nor deletes an author's grid`() {
         val puzzle = create()
         val backfill = PostgresBlocklistBackfill(dataSource)

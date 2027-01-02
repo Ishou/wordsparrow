@@ -5,6 +5,7 @@ import com.bliss.grid.domain.authoring.AuthoredGridName
 import com.bliss.grid.domain.model.Grid
 import com.bliss.grid.domain.model.WordPlacement
 import java.sql.Connection
+import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
@@ -40,18 +41,36 @@ interface AuthoredPuzzleRepository {
         name: AuthoredGridName?,
     ): Boolean
 
-    /** The author erases: every text of the grid goes, its id and [now], the time of erasure, stay; false when it is not a grid of [ownerId]. */
+    /** The author erases: every text of the grid goes, removed before or not, its id and [now] stay; false when it is not a grid of [ownerId]. */
     fun erase(
         puzzleId: UUID,
         now: Instant,
         ownerId: UUID,
     ): Boolean
 
-    /** The maintainer removes, whoever the owner is; otherwise the same as [erase]. */
+    /** The maintainer erases, whoever the owner is; otherwise the same as [erase]. */
+    fun eraseAny(
+        puzzleId: UUID,
+        now: Instant,
+    ): Boolean
+
+    /** [find] then answers as if the grid was erased, and its reports go; its text stays [KEPT_AFTER_REMOVAL]; false when it has none left. */
     fun remove(
         puzzleId: UUID,
         now: Instant,
     ): Boolean
+
+    /** Undoes [remove]; true as well when the grid was not removed, false when its text is gone or its time is over. */
+    fun restore(
+        puzzleId: UUID,
+        now: Instant,
+    ): Boolean
+
+    /** `null` unless the grid was removed less than [KEPT_AFTER_REMOVAL] before [now]. */
+    fun findRemoved(
+        puzzleId: UUID,
+        now: Instant,
+    ): RemovedPuzzle?
 
     /** Account deletion (ADR-0132 §6): nothing is left, not even the ids; returns how many rows went. */
     fun deleteByOwner(ownerId: UUID): Int
@@ -100,6 +119,16 @@ data class AuthoredPuzzle(
             val own = entries.map { AuthorEntry.lettersOf(it.word) to it.clue }.toSet()
             return grid.placements.filter { (it.word.text to it.chosenClue.text) in own }
         }
+}
+
+/** How long a removal can be undone (ADR-0132 §4). */
+val KEPT_AFTER_REMOVAL: Duration = Duration.ofDays(30)
+
+data class RemovedPuzzle(
+    val puzzle: AuthoredPuzzle,
+    val removedAt: Instant,
+) {
+    val keptUntil: Instant get() = removedAt + KEPT_AFTER_REMOVAL
 }
 
 data class AuthoredPuzzleSummary(
