@@ -2693,9 +2693,9 @@ export interface operations {
                     /**
                      * @example {
                      *       "type": "https://bliss.example/errors/no-daily-puzzle",
-                     *       "title": "Aucune petite grille disponible",
+                     *       "title": "Aucune mini disponible",
                      *       "status": 404,
-                     *       "detail": "Aucune petite grille du jour n'est disponible pour cette date."
+                     *       "detail": "Aucune mini du jour n'est disponible pour cette date."
                      *     }
                      */
                     "application/problem+json": components["schemas"]["Problem"];

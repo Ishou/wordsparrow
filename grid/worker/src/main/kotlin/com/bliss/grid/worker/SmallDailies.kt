@@ -13,7 +13,7 @@ import com.bliss.grid.infrastructure.persistence.DailyPuzzleStore
 import org.slf4j.LoggerFactory
 import java.time.LocalDate
 
-internal const val SMALL_DAILY_TITLE: String = "Petite grille du jour"
+internal const val SMALL_DAILY_TITLE: String = "La mini du jour"
 
 /** Three days fewer than the large daily, so that the large grids around each date are already known (ADR-0139). */
 internal const val SMALL_DAILY_WINDOW_DAYS: Int =

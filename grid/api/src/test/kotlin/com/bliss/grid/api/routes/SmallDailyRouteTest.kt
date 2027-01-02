@@ -84,7 +84,7 @@ class SmallDailyRouteTest {
             val body = ask().json()
 
             assertThat(body.getValue("id").jsonPrimitive.content).isEqualTo(todayId.toString())
-            assertThat(body.getValue("title").jsonPrimitive.content).isEqualTo("Petite grille du jour")
+            assertThat(body.getValue("title").jsonPrimitive.content).isEqualTo("La mini du jour")
             assertThat(body.getValue("difficulty").jsonPrimitive.content).isEqualTo("facile")
             assertThat(body["gridNumber"]).isNull()
         }
@@ -178,7 +178,7 @@ class SmallDailyRouteTest {
                     .json()
                     .getValue("title")
                     .jsonPrimitive.content,
-            ).isEqualTo("Aucune petite grille disponible")
+            ).isEqualTo("Aucune mini disponible")
             assertThat(
                 client
                     .get("$SMALL_DAILY_SOLUTION_PATH?date=2026-05-15")
@@ -214,6 +214,6 @@ class SmallDailyRouteTest {
     ): StoredPuzzle {
         val word = Word(text = text, definition = clue)
         val placement = WordPlacement(word, Position(Row(0), Column(0)), Direction.RIGHT, word.clues.first())
-        return StoredPuzzle(Grid.fromPlacements(6, 8, listOf(placement)), "Petite grille du jour", "fr", 3, Instant.EPOCH)
+        return StoredPuzzle(Grid.fromPlacements(6, 8, listOf(placement)), "La mini du jour", "fr", 3, Instant.EPOCH)
     }
 }

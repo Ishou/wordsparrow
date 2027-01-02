@@ -49,9 +49,9 @@ fun Route.smallDaily(
             call.response.header(HttpHeaders.CacheControl, "no-store")
             call.respondProblem(
                 status = HttpStatusCode.NotFound,
-                title = "Aucune petite grille disponible",
+                title = "Aucune mini disponible",
                 type = NO_DAILY_PUZZLE_TYPE,
-                detail = "Aucune petite grille du jour n'est disponible pour cette date.",
+                detail = "Aucune mini du jour n'est disponible pour cette date.",
             )
             return@get
         }
