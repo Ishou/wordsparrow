@@ -16,10 +16,7 @@ export type {
   WordClue,
 } from './types';
 
-export { LastClueForbidden, SurveyDecisionFailed, SurveyUndoFailed } from './errors';
+export { LastClueForbidden, SurveyUndoFailed } from './errors';
 
-export type { ApplyCorrectionDeps, ApplyCorrectionInput, ReopenSignalementInput } from './applyCorrection';
-export { applyCorrection, markSignalementHandled, previewCorrection, reopenSignalement } from './applyCorrection';
-
-export type { ApplyBlocklistDeps, ApplyBlocklistInput } from './applyBlocklist';
-export { applyBlocklist, previewBlocklist } from './applyBlocklist';
+export type { ReopenSignalementDeps, ReopenSignalementInput } from './reopenSignalement';
+export { reopenSignalement } from './reopenSignalement';

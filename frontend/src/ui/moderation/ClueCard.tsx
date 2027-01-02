@@ -3,11 +3,11 @@ import { css, cx } from 'styled-system/css';
 import type { CorrectionClient } from '@/application/correction';
 import type { SignalementDecision, SurveyClient } from '@/application/survey';
 import { t, type MessageKey } from '@/ui/i18n';
-import { useCorrectionProgress } from '@/ui/components/signalements/useCorrectionProgress';
 import { relativeTimeFr } from '@/ui/lib/relativeTimeFr';
 import { deep, quiet, textButton } from '@/ui/page/pageStyles';
 import { ClueSheet, type Done } from './ClueSheet';
 import { REASON, type ReportedClue } from './reportsModel';
+import { useCorrectionProgress } from './useCorrectionProgress';
 import { card, clue, foot, footRow, harmful, headLine, muted, settled, small, why, word } from './reportStyles';
 
 const unseen = css({ srOnly: true });
