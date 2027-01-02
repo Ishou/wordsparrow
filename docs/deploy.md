@@ -804,6 +804,9 @@ days). It runs the nightly job's own image and settings, oldest day first. Each
 replaced grid gets a new id (ADR-0081), so a day that players had started or finished
 shows as not played.
 
+This replaces large dailies only. A small daily (ADR-0139) is not replaced by hand: the
+nightly job makes it, and the corrections job makes it again when it holds a blocked word.
+
 A run of 60 days takes a few minutes. Keep it clear of the nightly jobs (02:00 to
 05:00 UTC). Start one run at a time and wait for it to end: a third run cancels the
 one that is queued. If a run fails, its summary lists the days that were not replaced:
@@ -820,6 +823,17 @@ UPDATE puzzles SET puzzle_date = NULL
 ```
 
 Then purge the edge for those days with the manual command below.
+
+**Before a rollback of the grid worker** to a release that does not know the small daily,
+pause the corrections job (ADR-0139 §7). Resume it once a release that knows it is live:
+
+```sh
+# Before the rollback:
+kubectl -n wordsparrow patch cronjob wordsparrow-api-process-corrections -p '{"spec":{"suspend":true}}'
+
+# Once a release that knows the small daily is live again:
+kubectl -n wordsparrow patch cronjob wordsparrow-api-process-corrections -p '{"spec":{"suspend":false}}'
+```
 
 **From a terminal**, materialize the one-off Job from the chart — never commit
 `regenerateDailies.enabled: true`:

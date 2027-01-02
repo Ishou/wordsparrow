@@ -648,6 +648,8 @@ ADR-0139  grid/application/src/main/kotlin/com/bliss/grid/application/puzzle/Gen
 ADR-0139  grid/application/src/main/kotlin/com/bliss/grid/application/puzzle/PuzzleConstraints.kt  Small daily: 6x8, no hard, rare or obscure word
 ADR-0139  grid/domain/src/main/kotlin/com/bliss/grid/domain/generation/GridGenerator.kt  `withoutHardWords` holds on every attempt, the last one included
 ADR-0139  grid/infrastructure/src/main/resources/layouts/6x8.txt  Listed, not mined: no clue cells that touch, no letter between two of them, at most three words of two letters
+ADR-0139  grid/api/deploy/chart/templates/cronjob-process-corrections.yaml  Paused before any rollback to a worker that does not know the small daily, once small dailies are stored
+ADR-0139  grid/worker/src/main/kotlin/com/bliss/grid/worker/Main.kt  `--regenerate-dailies` is for the large daily only
 ADR-0139  grid/worker/src/main/kotlin/com/bliss/grid/worker/Main.kt  The nightly job makes the large dailies, then the small ones four days ahead; neither stops the other; no edge purge for the small one
 ADR-0139  grid/api/src/main/kotlin/com/bliss/grid/api/routes/SmallDailyRoute.kt  Small daily: the date is checked before any grid is read; `public, no-cache`, never `s-maxage`
 ADR-0139  infra/observability/alerts/files/small-dailies-stale.json  Reads `ensure_small_dailies_summary`; the two dailies never share a summary event
