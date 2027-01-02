@@ -3,6 +3,7 @@ import { Dialog } from '@ark-ui/react/dialog';
 import { Portal } from '@ark-ui/react/portal';
 import { css, cx } from 'styled-system/css';
 import { pastWords } from './pageStyles';
+import { useKeyboardRoom } from './useKeyboardRoom';
 import { useSheetDrag } from './useSheetDrag';
 
 const scrim = css({
@@ -10,14 +11,14 @@ const scrim = css({
   animation: 'wsFade token(durations.passage) token(easings.arrive)',
   '&[data-state="closed"]': { transition: 'none', animation: 'wsFadeOut token(durations.passage) token(easings.part) forwards' },
 });
-const positioner = css({ position: 'fixed', inset: 0, zIndex: 1001, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', lg: { alignItems: 'center', padding: '24px' } });
+const positioner = css({ position: 'fixed', inset: 0, bottom: 'var(--keyboard, 0px)', transition: 'bottom {durations.passage} {easings.arrive}', zIndex: 1001, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', lg: { alignItems: 'center', padding: '24px' } });
 const sheet = css({
   position: 'relative', display: 'flex', flexDirection: 'column', width: '100%', maxWidth: '520px', maxHeight: 'calc(100% - env(safe-area-inset-top))', borderRadius: 'token(radii.wsSheet) token(radii.wsSheet) 0 0', bg: 'ws.surface', color: 'ws.text', boxShadow: 'wsSheet', fontFamily: 'wsUi', outline: 'none',
   transform: 'translateY(var(--pull, 0px))', transition: 'transform {durations.passage} {easings.arrive}',
   animation: 'wsSheetUp token(durations.passage) token(easings.arrive)',
   '&[data-state="closed"]': { transition: 'none', animation: 'wsSheetDown token(durations.passage) token(easings.part) forwards' },
-  // Keeps the page hidden under a sheet pulled upwards.
-  _after: { content: '""', position: 'absolute', top: '100%', insetInline: 0, height: '40px', bg: 'inherit' },
+  // Keeps the page hidden under a sheet pulled upwards, or while the keyboard leaves.
+  _after: { content: '""', position: 'absolute', top: '100%', insetInline: 0, height: 'calc(40px + var(--keyboard, 0px))', bg: 'inherit' },
   lg: {
     maxWidth: '440px', maxHeight: '100%', borderRadius: 'wsPanel', boxShadow: 'wsPanel', overflow: 'hidden', _after: { display: 'none' },
     animation: 'wsFade token(durations.passage) token(easings.arrive)',
@@ -71,7 +72,7 @@ export function Sheet({ open, onClose, role = 'dialog', finalFocusEl, onClosed, 
         <Dialog.Backdrop ref={drag.scrim} className={scrim} data-testid={backdropTestId} />
         <Dialog.Positioner className={positioner}>
           <Dialog.Content ref={drag.sheet} className={sheet} data-testid={testId} onKeyDownCapture={ignoreHeldEnter} onClickCapture={ignoreSecondTap}>
-            <Words open={open} head={drag.head} {...words} />
+            <Words open={open} head={drag.head} sheet={drag.sheet} {...words} />
           </Dialog.Content>
         </Dialog.Positioner>
       </Portal>
@@ -79,10 +80,11 @@ export function Sheet({ open, onClose, role = 'dialog', finalFocusEl, onClosed, 
   );
 }
 
-type WordsProps = Pick<SheetProps, 'open' | 'title' | 'description' | 'children'> & { readonly head: ReturnType<typeof useSheetDrag>['head'] };
+type WordsProps = Pick<SheetProps, 'open' | 'title' | 'description' | 'children'> & Pick<ReturnType<typeof useSheetDrag>, 'head' | 'sheet'>;
 
 /** Keeps its last words while the sheet goes away: the screen behind has often forgotten them already. */
-const Words = memo(function Words({ head: gesture, title, description, children }: WordsProps) {
+const Words = memo(function Words({ head: gesture, sheet: self, title, description, children }: WordsProps) {
+  useKeyboardRoom(self);
   return (
     <>
       <div className={head} {...gesture}>
