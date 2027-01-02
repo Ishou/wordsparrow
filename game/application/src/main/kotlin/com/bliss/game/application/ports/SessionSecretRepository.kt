@@ -15,6 +15,6 @@ interface SessionSecretRepository {
 
     suspend fun forget(sessionId: SessionId)
 
-    /** Forgets every session remembered before [cutoff] that holds neither a seat nor a race grid; returns how many. */
+    /** Forgets every session remembered before [cutoff] that holds no seat, no race grid and no place in a group; returns how many. */
     suspend fun forgetUnseated(cutoff: Instant): Int
 }

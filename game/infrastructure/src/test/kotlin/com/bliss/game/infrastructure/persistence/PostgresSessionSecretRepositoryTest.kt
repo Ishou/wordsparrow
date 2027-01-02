@@ -68,10 +68,17 @@ class PostgresSessionSecretRepositoryTest {
         }
 
     @Test
-    fun `an old session without a seat or a race grid is forgotten, the others are not`() =
+    fun `an old session without a seat, a race grid or a group is forgotten, the others are not`() =
         runBlocking {
-            val (seated, gone, recent, racer) = listOf("a", "b", "c", "d").map { SessionId("0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6$it") }
-            for (session in listOf(seated, gone, recent, racer)) repo.remember(session, "hash")
+            val (seated, gone, recent, racer, friend) =
+                listOf(
+                    "a",
+                    "b",
+                    "c",
+                    "d",
+                    "e",
+                ).map { SessionId("0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6$it") }
+            for (session in listOf(seated, gone, recent, racer, friend)) repo.remember(session, "hash")
             dataSource.connection.use { conn ->
                 conn.createStatement().use {
                     it.executeUpdate(
@@ -82,6 +89,9 @@ class PostgresSessionSecretRepositoryTest {
                         VALUES ('7gQ2xK9p', '${seated.value}', 'Ana', now());
                         INSERT INTO race_grids (lobby_id, puzzle_id, session_id, pseudonym, seat, joined_at, letters)
                         VALUES ('7gQ2xK9p', '${seated.value}', '${racer.value}', 'Bob', 1, now(), '[]');
+                        INSERT INTO friend_groups (id, code, name) VALUES ('${seated.value}', 'K7MPQ2XRTH', 'Amis');
+                        INSERT INTO friend_group_members (id, group_id, session_id, pseudonym, joined_at, seen_on, is_creator)
+                        VALUES ('${friend.value}', '${seated.value}', '${friend.value}', 'Léa', now(), now(), false);
                         UPDATE session_secrets SET created_at = now() - interval '40 days' WHERE session_id <> '${recent.value}';
                         """.trimIndent(),
                     )
@@ -91,6 +101,6 @@ class PostgresSessionSecretRepositoryTest {
             assertThat(repo.forgetUnseated(Instant.now().minus(Duration.ofDays(30)))).isEqualTo(1)
 
             assertThat(repo.find(gone)).isNull()
-            assertThat(listOf(seated, recent, racer).map { repo.find(it) }).isEqualTo(List(3) { "hash" })
+            assertThat(listOf(seated, recent, racer, friend).map { repo.find(it) }).isEqualTo(List(4) { "hash" })
         }
 }
