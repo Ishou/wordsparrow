@@ -132,3 +132,14 @@ other grid correction route. Anonymous/non-maintainer callers get 403 on both.
 No new PII. The survey revert does not repopulate `reporter_id` (RGPD,
 ADR-0103). The grid reverse only records/deactivates corrections through the
 existing audited `clue_corrections` path — no new destructive primitive.
+
+## Amendment (2027-01-02): a decision and its undo act on one group
+
+- **Decide.** A decision settles every pending report with the same clue,
+  grid and reason as the report it names, up to that report, and erases their
+  notes in the same write (ADR-0103). A report sent after it was not on the
+  maintainer's screen: it stays in the queue, with its note.
+- **Undo.** Reopening any report of a decision reopens all the reports settled
+  by it, and none settled by another. They are recognised by the `triaged_at`
+  they share, so no column is added. Reports settled one by one before this
+  amendment reopen one by one.
