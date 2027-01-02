@@ -115,7 +115,8 @@ describe('the card of a reported clue', () => {
     const { correctionClient } = open([report({ surface: 'solo' })], { decideSignalement }, { backfillStatus: 'failed' });
     await correct('Il miaule');
     expect(await screen.findByText('Corrigée, mais pas classé')).toBeInTheDocument();
-    press('Réessayer');
+    // The sheet still hides the card from assistive technology until it has closed.
+    fireEvent.click(await screen.findByRole('button', { name: 'Réessayer' }));
     expect(await screen.findByText('Corrigée, mais des grilles ne sont pas à jour')).toBeInTheDocument();
     await waitFor(() => expect(decideSignalement).toHaveBeenCalledTimes(2));
     expect(correctionClient.submitCorrection).toHaveBeenCalledOnce();
