@@ -116,9 +116,8 @@ class FriendGroupUseCases(
         day: LocalDate,
         time: FinishTime?,
     ): GroupOutcome<Int> {
-        val open = days()
-        if (day !in open) return GroupOutcome.Refused(GroupError.DAY_CLOSED)
-        return GroupOutcome.Done(everyGroupOf(player) { group, _ -> group.finishedBy(player, day, time).seenBy(player, open.first()) })
+        if (day !in days()) return GroupOutcome.Refused(GroupError.DAY_CLOSED)
+        return GroupOutcome.Done(everyGroupOf(player) { group, _ -> group.finishedBy(player, day, time) })
     }
 
     suspend fun signIn(

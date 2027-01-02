@@ -8,6 +8,7 @@ import assertk.assertions.isNotEqualTo
 import assertk.assertions.isNotNull
 import assertk.assertions.isNull
 import com.bliss.game.api.module
+import io.ktor.client.request.header
 import io.ktor.client.request.headers
 import io.ktor.client.request.options
 import io.ktor.client.request.post
@@ -74,6 +75,21 @@ class CorsTest {
 
             assertThat(response.headers[HttpHeaders.AccessControlAllowOrigin])
                 .isEqualTo("https://www.wordsparrow.io")
+        }
+
+    @Test
+    fun `preflight allows every method of the contract`() =
+        testApplication {
+            application { module() }
+
+            for (method in listOf("POST", "PUT", "PATCH", "DELETE")) {
+                val response =
+                    client.options("/v1/groups") {
+                        header(HttpHeaders.Origin, "https://wordsparrow.io")
+                        header(HttpHeaders.AccessControlRequestMethod, method)
+                    }
+                assertThat(response.status).isEqualTo(HttpStatusCode.OK)
+            }
         }
 
     @Test

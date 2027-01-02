@@ -237,7 +237,7 @@ class FriendGroupUseCasesTest {
             ).isEqualTo(today.plusDays(5))
             assertThat(stored(group.id)?.memberOf(bob)?.seenOn).isEqualTo(today)
             groups.finish(bob, today.plusDays(4), null)
-            assertThat(stored(group.id)?.memberOf(bob)?.seenOn).isEqualTo(today.plusDays(5))
+            assertThat(stored(group.id)?.memberOf(bob)?.seenOn).isEqualTo(today.plusDays(4))
         }
 
     @Test
