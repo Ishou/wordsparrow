@@ -1,10 +1,13 @@
 package com.bliss.grid.infrastructure.persistence
 
+import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.hasSize
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNotNull
 import assertk.assertions.isNull
+import assertk.assertions.messageContains
+import com.bliss.grid.application.puzzle.DailySize
 import com.bliss.grid.application.puzzle.StoredPuzzle
 import com.bliss.grid.domain.model.Column
 import com.bliss.grid.domain.model.Direction
@@ -197,6 +200,37 @@ class PostgresPuzzleRepositoryTest {
     fun `on-demand rows carry a null puzzle_date and are absent from date resolution`() {
         repo.getOrCompute(UUID.randomUUID()) { storedAt("2026-05-09T00:00:00Z", sampleGrid()) }
         assertThat(repo.getCurrentForDate(LocalDate.parse("2026-05-09"))).isNull()
+    }
+
+    @Test
+    fun `the two dailies of a date do not see each other, and both are read by id`() {
+        val date = LocalDate.parse("2026-05-09")
+        val small = repo.smallDailies()
+        val largeId = UUID.randomUUID()
+        val smallId = UUID.randomUUID()
+        repo.insertDaily(largeId, date, storedAt("2026-05-09T00:00:00Z", sampleGrid()))
+        assertThat(repo.dailySize to small.dailySize).isEqualTo(DailySize.LARGE to DailySize.SMALL)
+        assertThat(small.getCurrentForDate(date)).isNull()
+
+        small.insertDaily(UUID.randomUUID(), date, storedAt("2026-05-09T05:00:00Z", sampleGrid()))
+        small.insertDaily(smallId, date, storedAt("2026-05-09T06:00:00Z", wideGrid()))
+
+        assertThat(repo.getCurrentForDate(date)!!.puzzleId).isEqualTo(largeId)
+        assertThat(small.getCurrentForDate(date)!!.puzzleId).isEqualTo(smallId)
+        assertThat(repo.findCurrentSummariesByDates(listOf(date)).map { it.puzzleId to it.puzzleDate }).isEqualTo(listOf(largeId to date))
+        assertThat(small.findCurrentSummariesByDates(listOf(date)).map { it.puzzleId to it.puzzleDate }).isEqualTo(listOf(smallId to date))
+        assertThat(repo.get(smallId)).isNotNull()
+    }
+
+    @Test
+    fun `a row cannot be the daily of both sizes`() {
+        repo.insertDaily(UUID.randomUUID(), LocalDate.parse("2026-05-09"), storedAt("2026-05-09T00:00:00Z", sampleGrid()))
+
+        assertFailure {
+            dataSource.connection.use { conn ->
+                conn.createStatement().use { it.executeUpdate("UPDATE puzzles SET small_daily_date = puzzle_date") }
+            }
+        }.messageContains("puzzles_one_daily_date")
     }
 
     private fun storedAt(
