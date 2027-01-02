@@ -42,7 +42,7 @@ test('the page answers while the bird flies', async ({ page }) => {
   // Held in the air: on a slow machine it would land before the page can be pressed.
   await page.addInitScript(() => addEventListener('animationstart', ({ target, animationName }) => { if (animationName === 'wsBirdIn') (target as Element).getAnimations().forEach((flight) => flight.pause()); }, true));
   await page.goto('/');
-  await page.waitForFunction(() => document.documentElement.dataset.arrival !== undefined && Object.keys(document.querySelector('#root > *') ?? {}).some((key) => key.startsWith('__reactFiber$')));
+  await page.waitForFunction(() => document.documentElement.dataset.arrival !== undefined && Object.keys(document.querySelector('#root > :not([data-prerendered])') ?? {}).some((key) => key.startsWith('__reactFiber$')));
   await page.getByRole('main').getByRole('link', { name: /jouer|commencer/i }).first().click({ noWaitAfter: true });
   await expect(page).toHaveURL(/\/play/);
 });
