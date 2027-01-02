@@ -1,6 +1,7 @@
 package com.bliss.grid.application.puzzle
 
 import com.bliss.grid.domain.authoring.AuthorEntry
+import com.bliss.grid.domain.authoring.AuthoredGridName
 import com.bliss.grid.domain.model.Grid
 import com.bliss.grid.domain.model.WordPlacement
 import java.sql.Connection
@@ -31,6 +32,13 @@ interface AuthoredPuzzleRepository {
         ownerId: UUID,
         since: Instant,
     ): Int
+
+    /** Names, renames or, with `null`, unnames; false when it is not a grid of [ownerId] that still has its text. */
+    fun rename(
+        puzzleId: UUID,
+        ownerId: UUID,
+        name: AuthoredGridName?,
+    ): Boolean
 
     /** The author erases: every text of the grid goes, its id and [now], the time of erasure, stay; false when it is not a grid of [ownerId]. */
     fun erase(
@@ -79,6 +87,8 @@ data class AuthoredPuzzle(
     val entries: List<AuthoredEntry>,
     val grid: Grid,
     val createdAt: Instant,
+    /** Given once the grid is stored, never by [AuthoredPuzzleRepository.create]. */
+    val name: String? = null,
 ) {
     /** What the read, validate and verify paths expect; no hints, because a hint would hand out answers. */
     val stored: StoredPuzzle
@@ -99,4 +109,5 @@ data class AuthoredPuzzleSummary(
     val totalLetterCells: Int,
     val entries: List<AuthoredEntry>,
     val createdAt: Instant,
+    val name: String? = null,
 )

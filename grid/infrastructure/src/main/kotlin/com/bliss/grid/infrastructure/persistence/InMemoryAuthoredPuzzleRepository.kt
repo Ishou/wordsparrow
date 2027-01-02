@@ -5,6 +5,7 @@ import com.bliss.grid.application.puzzle.AuthoredPuzzleRepository
 import com.bliss.grid.application.puzzle.AuthoredPuzzleState
 import com.bliss.grid.application.puzzle.AuthoredPuzzleSummary
 import com.bliss.grid.application.puzzle.PagePosition
+import com.bliss.grid.domain.authoring.AuthoredGridName
 import java.sql.Connection
 import java.time.Instant
 import java.util.UUID
@@ -51,6 +52,7 @@ class InMemoryAuthoredPuzzleRepository : AuthoredPuzzleRepository {
                     totalLetterCells = it.stored.totalLetterCells,
                     entries = it.entries,
                     createdAt = it.createdAt,
+                    name = it.name,
                 )
             }
 
@@ -59,6 +61,18 @@ class InMemoryAuthoredPuzzleRepository : AuthoredPuzzleRepository {
         ownerId: UUID,
         since: Instant,
     ): Int = rows.values.count { it.ownerId == ownerId && it.createdAt >= since }
+
+    override fun rename(
+        puzzleId: UUID,
+        ownerId: UUID,
+        name: AuthoredGridName?,
+    ): Boolean {
+        val row =
+            rows.computeIfPresent(puzzleId) { _, row ->
+                row.takeIf { it.ownerId != ownerId } ?: row.copy(puzzle = row.puzzle?.copy(name = name?.value))
+            }
+        return row?.ownerId == ownerId && row.puzzle != null
+    }
 
     override fun erase(
         puzzleId: UUID,
