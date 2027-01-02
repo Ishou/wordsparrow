@@ -143,3 +143,10 @@ existing audited `clue_corrections` path — no new destructive primitive.
   by it, and none settled by another. They are recognised by the `triaged_at`
   they share, so no column is added. Reports settled one by one before this
   amendment reopen one by one.
+
+## Amendment (2027-01-02): the grid of the report can stand for its word
+
+`POST /v1/corrections/reverse` accepts the report's `puzzleId`, read only when
+`wordText` is absent, and limits the lookup to the word that has or had this
+clue in that grid (ADR-0108, amendment 2027-01-02). Another word with the same
+clue keeps its correction.
