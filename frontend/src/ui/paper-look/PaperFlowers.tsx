@@ -1,16 +1,15 @@
 import { BLOSSOM, castAt, SHADOWS } from '@/design-system';
 
-const PETAL = 'M0 0C-4.6-2-7-5.6-5.4-8.8C-4.2-10.9-1.6-10.8 0-9.3C1.6-10.8 4.2-10.9 5.4-8.8C7-5.6 4.6-2 0 0z';
-const FOLD = 'M0 0C4.6-2 7-5.6 5.4-8.8C4.2-10.9 1.6-10.8 0-9.3z';
-const BUD = 'M0 4C-6 1-5-8 0-12C5-8 6 1 0 4z';
-const CUP = 'M-5 0C-5 7 5 7 5 0L0 3.4z';
+const FOLD = 'M0 0C1.5-1.4 4.2-3.7 4.2-7C4.2-9.7 2.9-11.2 1.3-11.2L0-9.6z';
+const BUD = 'M0 4C-5.4 2-4.6-7 0-12.5C4.6-7 5.4 2 0 4z';
+const CUP = 'M-4.2 1C-4 7 4 7 4.2 1L0 3.6z';
 const WOOD_EDGE = 'var(--colors-ws-scene-bark-edge)';
 
 /** The shapes the flowers below are made of, once per drawing. */
 export function PaperFlowerDefs({ prefix }: { readonly prefix: string }) {
   return (
     <defs>
-      <path id={`${prefix}petals`} d={BLOSSOM.petals} />
+      <path id={`${prefix}petals`} d={BLOSSOM.outline} />
       <path id={`${prefix}folds`} d={BLOSSOM.folds} />
       <g id={`${prefix}heart`}>
         <path d={BLOSSOM.heart} fill="#FFC233" />
@@ -18,19 +17,19 @@ export function PaperFlowerDefs({ prefix }: { readonly prefix: string }) {
       </g>
       <g id={`${prefix}bud`}>
         <path d={BUD} fill="#EA5C84" />
-        <path d="M0 4C6 1 5-8 0-12z" fill="#D93F6C" />
+        <path d="M0 4C5.4 2 4.6-7 0-12.5z" fill="#D93F6C" />
         <path d={CUP} style={{ fill: WOOD_EDGE }} />
       </g>
       <g id={`${prefix}swollen`}>
         <path d={BUD} fill="#EA5C84" />
-        <path d="M0-12C2.8-9.8 4.2-7 4.1-3.4L0.6-6.6L-1.6-3L-4.1-3.8C-4.2-7-2.8-9.8 0-12z" style={{ fill: 'var(--paper-petal)' }} />
-        <path d="M0 4C6 1 5-8 0-12L0.6-6.6z" fill="#D93F6C" opacity="0.55" />
+        <path d="M0-12.5C2.5-9.8 3.9-7 4.1-3.4L0.6-6.6L-1.6-3L-4.1-3.8C-3.9-7-2.5-9.8 0-12.5z" style={{ fill: 'var(--paper-petal)' }} />
+        <path d="M0 4C5.4 2 4.6-7 0-12.5L0.6-6.6z" fill="#D93F6C" opacity="0.55" />
         <path d={CUP} style={{ fill: WOOD_EDGE }} />
       </g>
       <g id={`${prefix}half`}>
-        <path d={PETAL} transform="translate(0 4) scale(0.95 1.5)" style={{ fill: 'var(--paper-rose-fold)' }} />
-        <path d={PETAL} transform="translate(0 4) rotate(-27) scale(0.85 1.3)" style={{ fill: 'var(--paper-petal)' }} />
-        <path d={PETAL} transform="translate(0 4) rotate(27) scale(0.85 1.3)" style={{ fill: 'var(--paper-petal-fold)' }} />
+        <path d={BLOSSOM.petal} transform="translate(0 4) scale(0.95 1.5)" style={{ fill: 'var(--paper-rose-fold)' }} />
+        <path d={BLOSSOM.petal} transform="translate(0 4) rotate(-27) scale(0.85 1.3)" style={{ fill: 'var(--paper-petal)' }} />
+        <path d={BLOSSOM.petal} transform="translate(0 4) rotate(27) scale(0.85 1.3)" style={{ fill: 'var(--paper-petal-fold)' }} />
         <path d={CUP} style={{ fill: WOOD_EDGE }} />
       </g>
     </defs>
@@ -72,8 +71,8 @@ export function PaperPetal({ x, y, r, angle = 0 }: Omit<PaperFlowerProps, 'prefi
   const transform = place(x, y, angle, r);
   return (
     <>
-      <g style={SHADOWS}><g style={castAt(0.35)}><path d={PETAL} transform={transform} /></g></g>
-      <path d={PETAL} transform={transform} fill="#FFC4D0" />
+      <g style={SHADOWS}><g style={castAt(0.35)}><path d={BLOSSOM.petal} transform={transform} /></g></g>
+      <path d={BLOSSOM.petal} transform={transform} fill="#FFC4D0" />
       <path d={FOLD} transform={transform} fill="#F7A6B9" />
     </>
   );

@@ -637,6 +637,7 @@ ADR-0137  grid/infrastructure/src/main/resources/layouts/15x12.txt  Prefer new l
 ADR-0137  grid/infrastructure/src/main/kotlin/com/bliss/grid/infrastructure/persistence/CsvWordRepository.kt  Private never-daily-lemmas.txt and hard-lemmas.txt match the lemma of the row, not the surface
 ADR-0138  frontend/src/design-system/look/paperRoles.ts   Every colour of the site, by role, for the four ambiences and the stronger contrast; a new role enters a list of `tests/paper-contrast.test.ts`; the seats keep their hues, in brighter tones, and stay 3:1 with their ring
 ADR-0138  frontend/src/ui/paper-look/**                  Cut paper (amends ADR-0129): one garden from one spot, one light, thickness by distance, one pattern per matter; the bird is the cell and is never framed; no use changes
+ADR-0138  frontend/src/design-system/look/blossom.ts      §4: the one cherry flower of the site; whoever draws one, whole, flat or cut out, takes its shapes here
 ADR-0138  frontend/src/ui/page/popUp.ts                   §9 bis: the picture of a finished grid is a part of it, the same each time; an unfinished race shows an empty board
 ADR-0138  frontend/src/ui/components/grid/foundClues.ts   §9: a clue cell whose words are all found becomes a flower, unless a letter was revealed; alone or together
 ADR-0138  frontend/src/design-system/components/Lockup/name*.ts   §8: the name as a drawing, in arrow feathers, small and large; plain letters for the stronger contrast, forced colours and print; never typed in a font

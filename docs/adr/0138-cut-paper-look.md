@@ -47,6 +47,12 @@ The branch still keeps the trace of the grids played: its flowers are the days o
 for each day played, a bud for the others, as the row of the week says. A flower stands whole, alone or by
 two. The line of the branch does the work, not the number of flowers.
 
+Amendment (2027-01-02): every flower of the site is the same cherry flower: five petals apart, each with a notch
+at its tip, small folds around five stamens and a small heart. The former one, five petals over five others, could
+be any flower. Its shapes are in one place, `design-system/look/blossom.ts`: `BLOSSOM.outline` is the whole flower in
+one line, for a flat one, a hole or a stamp, and `BLOSSOM.petal` one petal. Found clues, the branch, the
+week, the calendar, the flower of two words and the wait of « Vérifier » all take them there. A bud is oval and slimmer.
+
 ### 5. Sun and moon tell the hour
 
 One square tells the hour by its height, its colour and its shape, so that the four are told apart without

@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react';
 import { css, cx } from 'styled-system/css';
-import { cellEdge, cellFace, cellRing, castsNothing, letterInk, onCellFace } from '@/design-system';
+import { BLOSSOM, cellEdge, cellFace, cellRing, castsNothing, letterInk, onCellFace } from '@/design-system';
 import { ms, play, playAndRemove, type Frame } from '@/ui/lib/motion';
 import { posKey } from './playLayout';
 import type { Clue, GridNavigation } from './useGridNavigation';
@@ -24,7 +24,7 @@ const ghost = css({ display: 'flex', alignItems: 'center', justifyContent: 'cent
 
 // Over the cells and under the letters, which stay readable; as wide as the cells next to it.
 const bloom = css({ position: 'absolute', width: '96px', height: '96px', marginLeft: '-48px', marginTop: '-48px', zIndex: 1, pointerEvents: 'none', '& svg': { display: 'block' } });
-const FLOWER = `<svg viewBox="-20 -20 40 40">${[0, 72, 144, 216, 288].map((a) => `<circle cy="-9.4" r="9.6" fill="#EFA3BA" transform="rotate(${a})"/>`).join('')}<circle r="4.6" fill="#F2CF6E"/></svg>`;
+const FLOWER = `<svg viewBox="-12 -12 24 24"><path d="${BLOSSOM.outline}" fill="#EFA3BA"/><path d="${BLOSSOM.heart}" fill="#F2CF6E"/></svg>`;
 
 const has = ({ cells }: Clue, key: string) => cells.some(({ position: { row, col } }) => posKey(row, col) === key);
 

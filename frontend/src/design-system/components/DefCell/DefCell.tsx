@@ -115,7 +115,7 @@ function Blossom({ byAuthor, angle, ref }: { readonly byAuthor: boolean; readonl
   return (
     <svg ref={ref} viewBox="-12.5 -12.5 25 25" aria-hidden="true" data-blossom="" className={blossom}>
       <g transform={`rotate(${angle})`}>
-        <path className={byAuthor ? authorPetals : petals} d={BLOSSOM.petals} />
+        <path className={byAuthor ? authorPetals : petals} d={BLOSSOM.outline} />
         <path className={byAuthor ? authorFolds : folds} d={BLOSSOM.folds} />
         <path fill="#FFC233" d={BLOSSOM.heart} />
         <path stroke="#8E1D45" strokeWidth="0.8" strokeLinecap="round" d={BLOSSOM.stamens} />
