@@ -1,0 +1,49 @@
+import type { ReportReason, ReportSurface, SignalementSummary } from '@/application/survey';
+import { t, type MessageKey } from '@/ui/i18n';
+
+export const REASON = {
+  mot_offensant: 'reports.reason.offensiveWord', definition_offensante: 'reports.reason.offensiveClue', erreur_sens: 'reports.reason.meaning', erreur_grammaire: 'reports.reason.grammar', definition_revele: 'reports.reason.givesAway',
+  ambigu: 'reports.reason.ambiguous', trop_facile: 'reports.reason.tooEasy', trop_difficile: 'reports.reason.tooHard', autre: 'reports.reason.other',
+} as const satisfies Record<ReportReason, MessageKey>;
+const SURFACE = { daily: 'reports.where.daily', solo: 'reports.where.solo', multiplayer: 'reports.where.multiplayer', mini_game: 'reports.where.miniGame' } as const satisfies Record<ReportSurface, MessageKey>;
+const HARM: ReadonlySet<ReportReason> = new Set(['mot_offensant', 'definition_offensante']);
+
+/** Everything reported about one clue of one word: one decision settles it all. */
+export interface ReportedClue {
+  readonly key: string;
+  readonly word?: string;
+  readonly clue: string;
+  readonly reportIds: readonly string[];
+  readonly count: number;
+  readonly reasons: ReadonlyArray<{ readonly reason: ReportReason; readonly count: number }>;
+  readonly notes: readonly string[];
+  readonly where: string | null;
+  /** The grid to open, when it is one of the day. */
+  readonly puzzleId?: string;
+  readonly latestAt: string;
+  readonly mine: boolean;
+  readonly harm: boolean;
+}
+
+const keyOf = ({ wordText, clueText }: { readonly wordText: string | null; readonly clueText: string }) => JSON.stringify([wordText, clueText]);
+
+function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const item of items) groups.set(key(item), [...(groups.get(key(item)) ?? []), item]);
+  return groups;
+}
+
+export function byClue(items: readonly SignalementSummary[]): ReportedClue[] {
+  const newestFirst = [...items].sort((a, b) => b.latestAt.localeCompare(a.latestAt));
+  const clues = [...groupBy(newestFirst, keyOf)].map(([key, group]): ReportedClue => {
+    const latest = group[0]!;
+    const reasons = [...groupBy(group, ({ reason }) => reason).values()].map((same) => ({ reason: same[0]!.reason, count: same.reduce((sum, { count }) => sum + count, 0) }));
+    return {
+      key, word: latest.wordText ?? undefined, clue: latest.clueText, reportIds: group.map(({ reportId }) => reportId), count: reasons.reduce((sum, { count }) => sum + count, 0),
+      reasons: reasons.sort((a, b) => b.count - a.count), notes: group.flatMap(({ latestNote }) => latestNote ?? []),
+      where: latest.surface && t(SURFACE[latest.surface]), puzzleId: latest.surface === 'daily' ? latest.puzzleId ?? undefined : undefined,
+      latestAt: latest.latestAt, mine: group.some(({ mine }) => mine), harm: group.some(({ reason }) => HARM.has(reason)),
+    };
+  });
+  return clues.sort((a, b) => Number(b.harm) - Number(a.harm));
+}
