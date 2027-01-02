@@ -66,6 +66,73 @@ describe('the page of a grid a player made', () => {
   });
 });
 
+describe('the name of a grid a player made', () => {
+  const field = () => screen.findByRole('textbox', { name: 'Le nom de ta grille' });
+  const named = { ...puzzle, authored: { authorName: 'Camille', name: 'Pour Léa' } };
+  async function write(text: string) {
+    const input = await field();
+    fireEvent.change(input, { target: { value: text } });
+    fireEvent.submit(input.closest('form')!);
+  }
+
+  it('shows as the server keeps it, and leaves the focus where it was given', async () => {
+    const rename = vi.fn(async () => 'Pour Léa');
+    await open('/mes-grilles/mine', { rename });
+    const give = await button('Donner un nom');
+    act(() => give.focus());
+    fireEvent.click(give);
+    await write(' Pour  Léa ');
+    expect(await screen.findByRole('heading', { name: 'Pour Léa' })).toBeInTheDocument();
+    expect(rename).toHaveBeenCalledExactlyOnceWith('mine', ' Pour  Léa ');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Changer le nom' })).toHaveFocus());
+  });
+
+  it('goes away when it is emptied', async () => {
+    await open('/mes-grilles/mine', { open: async () => named, rename: async () => undefined });
+    expect(await screen.findByRole('heading', { name: 'Pour Léa' })).toBeInTheDocument();
+    fireEvent.click(await button('Changer le nom'));
+    expect(await field()).toHaveValue('Pour Léa');
+    await write('');
+    expect(await screen.findByRole('heading', { name: 'Ta grille est prête' })).toBeInTheDocument();
+  });
+
+  it('asks nothing when it has not changed', async () => {
+    const rename = vi.fn();
+    await open('/mes-grilles/mine', { open: async () => named, rename });
+    fireEvent.click(await button('Changer le nom'));
+    await write('Pour Léa ');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(rename).not.toHaveBeenCalled();
+  });
+
+  it('is not sent when it is too long', async () => {
+    const rename = vi.fn();
+    await open('/mes-grilles/mine', { rename });
+    fireEvent.click(await button('Donner un nom'));
+    await write('🎂'.repeat(41));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Un nom fait au plus 40 caractères.');
+    expect(await field()).toHaveAccessibleDescription('Un nom fait au plus 40 caractères.');
+    expect(rename).not.toHaveBeenCalled();
+  });
+
+  it.each([['failed', 'Le nom n’a pas pu être enregistré. Réessaie.'], ['gone', 'Elle a peut-être été supprimée.']] as const)('stays in its field when it is not kept: %s', async (kind, said) => {
+    await open('/mes-grilles/mine', { rename: refuse(kind) });
+    fireEvent.click(await button('Donner un nom'));
+    await write('Pour Léa');
+    expect(await screen.findByRole('alert')).toHaveTextContent(said);
+    expect(await field()).toHaveValue('Pour Léa');
+    expect(screen.queryByRole('heading', { name: 'Pour Léa' })).toBeNull();
+  });
+
+  it('asks a player whose session is over to sign in first', async () => {
+    const whoami = vi.fn().mockResolvedValue(null);
+    await open('/mes-grilles/mine', {}, whoami);
+    fireEvent.click(await button('Donner un nom'));
+    expect(await screen.findByRole('dialog', { name: 'Reconnecte-toi' })).toBeInTheDocument();
+  });
+});
+
 describe('the author’s letters in the drawing of their grid', () => {
   const twice: Puzzle = { ...puzzle, height: 2, cells: [...puzzle.cells, ...puzzle.cells.map((cell) => ({ ...cell, position: { ...cell.position, row: 1 } }))] };
 

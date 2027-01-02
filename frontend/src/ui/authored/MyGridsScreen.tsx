@@ -69,12 +69,12 @@ export function MyGridsScreen({ authoredPuzzles, authoredMakings, authClient }: 
                 </div>
               </li>
             ) : null}
-            {rows.map(({ id, entries, width, height, createdAt }) => (
+            {rows.map(({ id, name: given, entries, width, height, createdAt }) => (
               <li key={id}>
                 <Link to="/mes-grilles/$puzzleId" params={{ puzzleId: id }} className={cx(card, focusable, raised)}>
                   <Thumb pct={100} />
                   <span className={words}>
-                    <span className={name}>{wordsOf(entries)}</span>
+                    <span className={name}>{given ?? wordsOf(entries)}</span>
                     <span className={detail}>{relativeTimeFr(createdAt)}, {width} × {height}</span>
                   </span>
                   <CaretRight className={caret} size={16} weight="bold" aria-hidden="true" />

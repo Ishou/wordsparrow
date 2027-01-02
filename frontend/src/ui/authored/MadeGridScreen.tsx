@@ -16,6 +16,7 @@ import { button, errorText, onSky, primary, textButton } from '@/ui/page/pageSty
 import { ResultLayout, ResultLine } from '@/ui/page/ResultLayout';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { SignInSheet } from '@/ui/v2/SignInSheet';
+import { NameSheet } from './NameSheet';
 import { ownLetters } from './ownLetters';
 import { RemoveSheet } from './RemoveSheet';
 import { ReplaceSheet } from './ReplaceSheet';
@@ -45,6 +46,8 @@ export function MadeGridScreen({ puzzle, entries, authoredPuzzles, authoredDraft
   const { show } = useToast();
   const canShare = useCanNativeShare();
   const letters = useMemo(() => ownLetters(puzzle, entries), [puzzle, entries]);
+  const [name, setName] = useState(puzzle.authored?.name);
+  const [naming, setNaming] = useState(false);
   const [inTheWay, setInTheWay] = useState(0);
   const [copied, setCopied] = useState(false);
   const [removing, setRemoving] = useState<'asked' | 'busy' | 'failed' | null>(null);
@@ -98,7 +101,8 @@ export function MadeGridScreen({ puzzle, entries, authoredPuzzles, authoredDraft
   return (
     <SkyPage backTo="/mes-grilles" wide>
       <ResultLayout
-        title={t('authored.made.title')}
+        title={name ?? t('authored.made.title')}
+        holds={name === undefined ? undefined : t('authored.made.title')}
         facts={<ResultLine>{t('authored.made.words', { count: entries.length })}, {puzzle.width} × {puzzle.height}</ResultLine>}
         picture={<GridPicture puzzle={puzzle} letters={letters} />}
         prominent
@@ -110,11 +114,13 @@ export function MadeGridScreen({ puzzle, entries, authoredPuzzles, authoredDraft
         <p role="status" className={under}>{t(copied ? 'authored.made.copied' : 'authored.made.open')}</p>
         <Link to="/pour-toi/$puzzleId" params={{ puzzleId: puzzle.id }} search={{ jouer: true }} className={cx(button, onSky)}>{t('authored.made.play')}</Link>
         <div className={links}>
+          <button type="button" className={cx(textButton, focusable)} onClick={() => { if (whose() !== undefined) setNaming(true); }}>{t(name === undefined ? 'authored.name.give' : 'authored.name.change')}</button>
           <button type="button" className={cx(textButton, focusable)} onClick={redo}>{t('authored.made.redo')}</button>
           <button type="button" className={cx(textButton, focusable)} onClick={() => setRemoving('asked')}>{t('authored.made.remove')}</button>
         </div>
       </ResultLayout>
       <SignInSheet open={signingIn} authClient={authClient} onClose={() => setSigningIn(false)} title={t('authored.signIn.title')} description={t('authored.signIn.text')} />
+      <NameSheet open={naming} name={name} save={async (typed) => setName(await authoredPuzzles?.rename(puzzle.id, typed))} onClose={() => setNaming(false)} />
       <ReplaceSheet count={inTheWay} onClose={() => setInTheWay(0)} onReplace={replace} onKeep={() => void navigate({ to: '/creer' })} />
       <RemoveSheet open={removing !== null} busy={removing === 'busy'} failure={removing === 'failed' ? <p className={errorText} role="alert">{t('authored.remove.error')}</p> : null} onClose={() => setRemoving(null)} onConfirm={remove} />
     </SkyPage>

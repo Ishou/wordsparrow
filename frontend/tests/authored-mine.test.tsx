@@ -20,6 +20,12 @@ describe('the list of the grids a player made', () => {
     expect(await screen.findByRole('link', { name: /Ré/ })).toBeInTheDocument();
   });
 
+  it('calls a grid by its name, and by its words without one', async () => {
+    await open('/mes-grilles', { list: async () => [{ ...summary, id: 'named', name: 'Pour Léa' }, summary] });
+    expect(await screen.findByRole('link', { name: /^Pour Léa/ })).not.toHaveTextContent('Ré');
+    expect(screen.getByRole('link', { name: /^Ré/ })).toBeInTheDocument();
+  });
+
   it('asks again when the list did not answer', async () => {
     await open('/mes-grilles', { list: vi.fn().mockImplementationOnce(refuse('failed')).mockResolvedValue([summary]) });
     fireEvent.click(await button('Réessayer'));

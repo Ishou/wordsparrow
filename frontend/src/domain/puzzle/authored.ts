@@ -4,7 +4,10 @@ export interface AuthoredEntry {
   readonly clue: string;
 }
 
-export const AUTHORED = { minEntries: 3, maxEntries: 12, minLetters: 2, maxLetters: 15, maxWord: 30, maxClue: 30 } as const;
+export const AUTHORED = { minEntries: 3, maxEntries: 12, minLetters: 2, maxLetters: 15, maxWord: 30, maxClue: 30, maxName: 40 } as const;
+
+/** How many more code points the name of a grid can take, counted as the server does once it has tidied the spaces. */
+export const nameLeft = (name: string): number => AUTHORED.maxName - [...name.normalize('NFC').replace(/[\s\p{Z}]+/gu, ' ').trim()].length;
 
 const APOSTROPHE = /['’‘ʼ`´]/;
 const BREAKS = /[\s\p{Z}]+/gu;

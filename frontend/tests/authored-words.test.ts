@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AUTHORED, entryProblem, gridFill, typeClue, typeWord, wordInCells } from '@/domain';
+import { AUTHORED, entryProblem, gridFill, nameLeft, typeClue, typeWord, wordInCells } from '@/domain';
 
 describe('a word in cells', () => {
   it.each([
@@ -65,4 +65,10 @@ describe('the size a grid should need', () => {
     expect(gridFill(words(70)).tight).toBe(true);
   });
   it('grows for one long word', () => expect(gridFill(['anniversaires']).size).toBe('large'));
+});
+
+describe('the room left in the name of a grid', () => {
+  it.each([['', 40], ['  Léa  ', 37], ['Le\u0301a', 37], ['🎂'.repeat(40), 0], ['a '.repeat(21), -1]])('%j leaves %i', (name, left) => {
+    expect(nameLeft(name)).toBe(left);
+  });
 });

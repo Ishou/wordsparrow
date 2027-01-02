@@ -7,6 +7,7 @@ export interface AuthoredPuzzleSummary {
   /** As their author typed them. */
   readonly entries: readonly AuthoredEntry[];
   readonly createdAt: string;
+  readonly name?: string;
 }
 
 export type AuthoredPuzzleErrorKind = 'subscription-required' | 'signed-out' | 'already-generating' | 'busy' | 'enough-for-today' | 'do-not-fit' | 'refused' | 'gone' | 'lost' | 'failed';
@@ -33,6 +34,8 @@ export interface AuthoredPuzzles {
   list(): Promise<readonly AuthoredPuzzleSummary[]>;
   /** The newest page only. */
   latest(): Promise<readonly AuthoredPuzzleSummary[]>;
+  /** Gives back the name as the server keeps it; nothing when the grid is left without one. */
+  rename(id: string, name: string): Promise<string | undefined>;
   remove(id: string): Promise<void>;
   open(id: string): Promise<Puzzle>;
   report(id: string, reason: GridReportReason): Promise<void>;

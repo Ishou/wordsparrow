@@ -76,6 +76,34 @@ describe('asking for a player-made grid', () => {
   });
 });
 
+describe('the name of a grid', () => {
+  it('is the one the server keeps', async () => {
+    let sent: unknown;
+    server.use(http.put(`${URL}/:id/name`, async ({ request }) => { sent = await request.json(); return HttpResponse.json({ name: 'Pour Léa' }); }));
+    await expect(puzzles.rename(AUTHORED_EXAMPLE, ' Pour  Léa')).resolves.toBe('Pour Léa');
+    expect(sent).toEqual({ name: ' Pour  Léa' });
+  });
+
+  it('is gone when the server keeps none', async () => {
+    server.use(http.put(`${URL}/:id/name`, () => HttpResponse.json({})));
+    await expect(puzzles.rename(AUTHORED_EXAMPLE, ' ')).resolves.toBeUndefined();
+  });
+
+  it('comes with the grid and in the list', async () => {
+    server.use(
+      http.get(URL, () => HttpResponse.json({ items: [{ ...item('a'), name: 'Pour Léa' }], nextCursor: null })),
+      http.get('http://grid.test/v1/puzzles/:id', () => HttpResponse.json({ ...made, authored: { authorName: 'Camille', name: 'Pour Léa' } })),
+    );
+    expect((await puzzles.open(AUTHORED_EXAMPLE)).authored).toEqual({ authorName: 'Camille', name: 'Pour Léa' });
+    expect((await puzzles.list())[0]!.name).toBe('Pour Léa');
+  });
+
+  it.each([[404, 'gone'], [401, 'signed-out'], [500, 'failed']])('a %i says why it was not kept', async (status, kind) => {
+    server.use(http.put(`${URL}/:id/name`, () => new HttpResponse(null, { status })));
+    await expect(puzzles.rename(AUTHORED_EXAMPLE, 'Léa')).rejects.toMatchObject({ kind });
+  });
+});
+
 describe('an error without a body', () => {
   it.each([401, 500, 502])('a %i is not taken for a grid erased or reported', async (status) => {
     const empty = () => new HttpResponse(null, { status });
