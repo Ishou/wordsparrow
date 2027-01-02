@@ -547,7 +547,7 @@ share images, the brand is the name alone. The logo with its bird stays where
 there is no scenery: app icon, browser tab, header of the other pages.
 
 `pnpm og:images` draws the share images and the app icons, the latter from
-`og/icons/`. The browser tab has its own drawing, `public/favicon-v2.svg`, on a grid of 16.
+`og/icons/`. The browser tab has its own drawing, `public/favicon-v3.svg`, on a grid of 16.
 
 A new icon takes a new file name (`-v3`): browsers keep an icon by its address. Chrome on Android compares
 the pictures instead: it keeps the installed icon when the new one differs by 11 % or more
