@@ -2,6 +2,7 @@ package com.bliss.game.infrastructure
 
 import assertk.assertThat
 import assertk.assertions.containsExactly
+import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNotEqualTo
 import assertk.assertions.isNull
@@ -9,8 +10,10 @@ import com.bliss.game.application.ports.Clock
 import com.bliss.game.application.usecases.FriendGroupUseCases
 import com.bliss.game.application.usecases.GroupError
 import com.bliss.game.application.usecases.GroupOutcome
+import com.bliss.game.domain.FinishTime
 import com.bliss.game.domain.FriendGroup
 import com.bliss.game.domain.GroupCode
+import com.bliss.game.domain.GroupFinish
 import com.bliss.game.domain.GroupId
 import com.bliss.game.domain.GroupName
 import com.bliss.game.domain.GroupPlayer
@@ -159,6 +162,32 @@ class FriendGroupUseCasesTest {
         }
 
     @Test
+    fun `a grid begun before midnight still counts for its day, and no other day does`() =
+        runTest {
+            val both = listOf(created(), created())
+            now = now.plusSeconds(20)
+
+            assertThat(groups.finish(anne, today, FinishTime(300))).isEqualTo(GroupOutcome.Done(2))
+            both.forEach {
+                assertThat(stored(it.id)!!.finishers(today, anne)).containsExactly(GroupFinish(it.idOf(anne), FinishTime(300)))
+            }
+            assertThat(groups.days()).containsExactly(today.plusDays(1), today)
+            assertThat(groups.finish(anne, today.minusDays(1), null)).isEqualTo(refused(GroupError.DAY_CLOSED))
+            assertThat(groups.finish(anne, today.plusDays(2), null)).isEqualTo(refused(GroupError.DAY_CLOSED))
+        }
+
+    @Test
+    fun `a player without a group leaves no trace, and appears after joining and saying it again`() =
+        runTest {
+            val group = created()
+            assertThat(groups.finish(bob, today, null)).isEqualTo(GroupOutcome.Done(0))
+
+            assertThat(group.welcome(bob).finishers(today, bob)).isEmpty()
+            groups.finish(bob, today, null)
+            assertThat(stored(group.id)!!.finishers(today, anne)).containsExactly(GroupFinish(stored(group.id)!!.idOf(bob), null))
+        }
+
+    @Test
     fun `reading counts as a visit`() =
         runTest {
             created()
@@ -171,5 +200,36 @@ class FriendGroupUseCasesTest {
                     .memberOf(anne)
                     ?.seenOn,
             ).isEqualTo(today.plusDays(5))
+        }
+
+    @Test
+    fun `finishing counts as a visit`() =
+        runTest {
+            val group = created().welcome(bob)
+            now = now.plus(Duration.ofDays(5))
+
+            assertThat(
+                groups
+                    .list(anne)
+                    .single()
+                    .memberOf(anne)
+                    ?.seenOn,
+            ).isEqualTo(today.plusDays(5))
+            assertThat(stored(group.id)?.memberOf(bob)?.seenOn).isEqualTo(today)
+            groups.finish(bob, today.plusDays(4), null)
+            assertThat(stored(group.id)?.memberOf(bob)?.seenOn).isEqualTo(today.plusDays(5))
+        }
+
+    @Test
+    fun `signing in, a new name and a deletion reach every group`() =
+        runTest {
+            val ids = listOf(created(), created(chloe)).onEach { it.welcome(bob) }.map { it.id }
+
+            assertThat(groups.signIn(bob, chloe, Pseudonym("Chloé"))).isEqualTo(2)
+            assertThat(ids.map { stored(it)?.memberOf(bob) }).containsExactly(null, null)
+            assertThat(groups.renameAccount(chloe.userId, Pseudonym("Chloë"))).isEqualTo(2)
+            assertThat(groups.list(chloe).map { it.memberOf(chloe)?.pseudonym }.toSet()).isEqualTo(setOf(Pseudonym("Chloë")))
+            assertThat(groups.erase(chloe)).isEqualTo(2)
+            assertThat(ids.map { stored(it)?.members?.size }).containsExactly(1, null)
         }
 }
