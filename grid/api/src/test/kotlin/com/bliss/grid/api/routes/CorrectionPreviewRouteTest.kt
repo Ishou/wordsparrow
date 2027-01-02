@@ -5,8 +5,13 @@ import assertk.assertions.contains
 import assertk.assertions.isEqualTo
 import com.bliss.grid.api.auth.SessionMiddleware
 import com.bliss.grid.application.auth.WhoAmI
+import com.bliss.grid.application.correction.CorrectClueInGridUseCase
 import com.bliss.grid.application.correction.CorrectionPreview
+import com.bliss.grid.application.correction.FindClueWordUseCase
+import com.bliss.grid.application.correction.RecordCorrectionUseCase
 import com.bliss.grid.infrastructure.persistence.InMemoryCorrectionPreviewQuery
+import com.bliss.grid.infrastructure.persistence.InMemoryCorrectionRepository
+import com.bliss.grid.infrastructure.persistence.InMemoryWordRepository
 import io.ktor.client.request.cookie
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
@@ -42,7 +47,10 @@ class CorrectionPreviewRouteTest {
             install(SessionMiddleware) {
                 verify = { cookie -> if (cookie == maintainerCookie) WhoAmI(userId, "Mainteneuse", capabilities) else null }
             }
-            routing { correctionPreview(InMemoryCorrectionPreviewQuery(previews)) }
+            val query = InMemoryCorrectionPreviewQuery(previews)
+            val record = RecordCorrectionUseCase(InMemoryCorrectionRepository(), InMemoryWordRepository(emptyList()))
+            val noGrid = CorrectClueInGridUseCase(FindClueWordUseCase({ null }) { emptyList() }, record, query)
+            routing { correctionPreview(query, noGrid) }
         }
     }
 

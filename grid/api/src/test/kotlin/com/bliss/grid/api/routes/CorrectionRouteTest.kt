@@ -6,7 +6,10 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.startsWith
 import com.bliss.grid.api.auth.SessionMiddleware
 import com.bliss.grid.application.auth.WhoAmI
+import com.bliss.grid.application.correction.CorrectClueInGridUseCase
+import com.bliss.grid.application.correction.FindClueWordUseCase
 import com.bliss.grid.application.correction.RecordCorrectionUseCase
+import com.bliss.grid.infrastructure.persistence.InMemoryCorrectionPreviewQuery
 import com.bliss.grid.infrastructure.persistence.InMemoryCorrectionRepository
 import com.bliss.grid.infrastructure.persistence.InMemoryWordRepository
 import io.ktor.client.request.cookie
@@ -60,7 +63,8 @@ class CorrectionRouteTest {
             }
             val correctionRepo = InMemoryCorrectionRepository()
             val record = RecordCorrectionUseCase(correctionRepo, words)
-            routing { corrections(record, correctionRepo) }
+            val noGrid = CorrectClueInGridUseCase(FindClueWordUseCase({ null }) { emptyList() }, record, InMemoryCorrectionPreviewQuery())
+            routing { corrections(record, correctionRepo, noGrid) }
         }
     }
 
