@@ -35,6 +35,14 @@ export function ConfidentialiteScreen() {
         </ul>
       </TextSection>
 
+      <TextSection heading={t('v2.confidentialite.groupes.heading')}>
+        <p>{t('v2.confidentialite.groupes.p1')}</p>
+        <p>{t('v2.confidentialite.groupes.p2')}</p>
+        <p>{t('v2.confidentialite.groupes.p3')}</p>
+        <p>{t('v2.confidentialite.groupes.p4')}</p>
+        <p>{t('v2.confidentialite.groupes.p5')}</p>
+      </TextSection>
+
       <TextSection heading={t('v2.confidentialite.email.heading')}>
         <p>{t('v2.confidentialite.email.p1')}</p>
         <p>{t('v2.confidentialite.email.p2')}</p>

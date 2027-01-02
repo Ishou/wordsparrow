@@ -43,3 +43,13 @@ describe('ConfidentialiteScreen — signalements RGPD section', () => {
     await expectAxeClean(container);
   });
 });
+
+describe('the groups of friends in the privacy page', () => {
+  it('says what is kept, who sees it, what the group keeps, until when, and how a guest leaves', async () => {
+    renderScreen();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Les groupes d’amis' })).toBeTruthy();
+    for (const said of [/date de ton arrivée et celle de ta dernière visite/, /Ils ne voient jamais tes lettres/, /jours d’affilée où au moins l’un d’eux a joué/, /au plus tard 12 mois après ta dernière visite/, /quitte tes groupes avant de vider les données du site/]) {
+      expect(screen.getByText(said)).toBeTruthy();
+    }
+  });
+});
