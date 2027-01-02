@@ -56,6 +56,7 @@ data class FriendGroup(
     val code: GroupCode,
     val name: GroupName,
     val members: List<GroupMember>,
+    val memory: GroupMemory = GroupMemory(),
 ) {
     init {
         require(members.isNotEmpty()) { "a group has a member" }
@@ -93,12 +94,16 @@ data class FriendGroup(
         day: LocalDate,
     ): FriendGroup = change(player) { it.copy(seenOn = maxOf(it.seenOn, day)) }
 
-    /** The first time of a day stays. Finishing counts as being seen that day (ADR-0140 retention). */
+    /** The first time of a day stays, and the group counts it once. Finishing counts as being seen that day (ADR-0140 retention). */
     fun finishedBy(
         player: GroupPlayer,
         day: LocalDate,
         time: FinishTime?,
-    ): FriendGroup = change(player) { it.copy(seenOn = maxOf(it.seenOn, day), finishes = mapOf(day to time) + it.finishes) }
+    ): FriendGroup {
+        val me = memberOf(player) ?: return this
+        val told = change(player) { it.copy(seenOn = maxOf(it.seenOn, day), finishes = mapOf(day to time) + it.finishes) }
+        return if (day in me.finishes) told else told.copy(memory = memory.finishedOn(day))
+    }
 
     fun signedIn(
         guest: GroupPlayer.Guest,
