@@ -10,6 +10,7 @@ import com.bliss.game.domain.GroupCode
 import com.bliss.game.domain.GroupId
 import com.bliss.game.domain.GroupMember
 import com.bliss.game.domain.GroupMemberId
+import com.bliss.game.domain.GroupMemory
 import com.bliss.game.domain.GroupName
 import com.bliss.game.domain.GroupPlayer
 import com.bliss.game.domain.Pseudonym
@@ -35,10 +36,10 @@ class PostgresFriendGroupRepository(
     override suspend fun create(group: FriendGroup) =
         transaction { conn ->
             admit(conn, emptyList(), group.members)
-            conn.run("INSERT INTO friend_groups (id, code, name) VALUES (?, ?, ?)") {
-                setObject(1, group.id.value)
-                setString(2, group.code.value)
-                setString(3, group.name.value)
+            conn.run(
+                "INSERT INTO friend_groups (code, name, minis_finished, last_day, run, run_before_gap, id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            ) {
+                setGroup(group)
             }
             group.members.forEach { insert(conn, group.id, it) }
         }
@@ -92,15 +93,25 @@ class PostgresFriendGroupRepository(
         next: FriendGroup,
     ) {
         admit(conn, before.members, next.members)
-        conn.run("UPDATE friend_groups SET code = ?, name = ? WHERE id = ?") {
-            setString(1, next.code.value)
-            setString(2, next.name.value)
-            setObject(3, next.id.value)
+        conn.run(
+            "UPDATE friend_groups SET code = ?, name = ?, minis_finished = ?, last_day = ?, run = ?, run_before_gap = ? WHERE id = ?",
+        ) {
+            setGroup(next)
         }
         // A member that changed is written again with their days, which go with the former line.
         val former = (before.members - next.members.toSet()).map { it.id.value }
         conn.run("DELETE FROM friend_group_members WHERE id = ANY(?)") { setArray(1, conn.createArrayOf("uuid", former.toTypedArray())) }
         (next.members - before.members.toSet()).forEach { insert(conn, next.id, it) }
+    }
+
+    private fun PreparedStatement.setGroup(group: FriendGroup) {
+        setString(1, group.code.value)
+        setString(2, group.name.value)
+        setInt(3, group.memory.minisFinished)
+        setObject(4, group.memory.lastDay, Types.DATE)
+        setInt(5, group.memory.run)
+        setInt(6, group.memory.runBeforeGap)
+        setObject(7, group.id.value)
     }
 
     private fun admit(
@@ -159,9 +170,14 @@ class PostgresFriendGroupRepository(
         which: String,
         bind: PreparedStatement.() -> Unit,
     ): List<FriendGroup> =
-        query("SELECT id, code, name FROM friend_groups $which", bind) {
-            Triple(GroupId(uuid("id")), GroupCode(getString("code")), GroupName.stored(getString("name")))
-        }.mapNotNull { (id, code, name) -> members(id).takeIf { it.isNotEmpty() }?.let { FriendGroup(id, code, name, it) } }
+        query("SELECT * FROM friend_groups $which", bind) {
+            val id = GroupId(uuid("id"))
+            val code = GroupCode(getString("code"))
+            val name = GroupName.stored(getString("name"))
+            val lastDay = getObject("last_day", LocalDate::class.java)
+            val memory = GroupMemory(getInt("minis_finished"), lastDay, getInt("run"), getInt("run_before_gap"))
+            id to { members: List<GroupMember> -> FriendGroup(id, code, name, members, memory) }
+        }.mapNotNull { (id, group) -> members(id).takeIf { it.isNotEmpty() }?.let(group) }
 
     private fun Connection.members(id: GroupId): List<GroupMember> {
         val ofGroup: PreparedStatement.() -> Unit = { setObject(1, id.value) }

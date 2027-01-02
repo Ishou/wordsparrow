@@ -188,6 +188,26 @@ class FriendGroupUseCasesTest {
         }
 
     @Test
+    fun `the group remembers, whoever leaves and whatever the cleanup forgets`() =
+        runTest {
+            val group = created().welcome(bob)
+            groups.finish(bob, today, null)
+            now = now.plus(Duration.ofDays(2))
+            groups.finish(anne, today.plusDays(2), null)
+            groups.finish(bob, today.plusDays(1), null)
+            groups.finish(chloe, today.plusDays(2), null)
+            val joined = group.welcome(chloe).id
+            groups.finish(chloe, today.plusDays(2), null)
+            groups.erase(bob)
+            groups.sweep()
+
+            val memory = stored(joined)!!.memory
+            assertThat(memory.minisFinished to memory.daysInARow(groups.days().first())).isEqualTo(4 to 3)
+            now = now.plus(Duration.ofDays(2))
+            assertThat(memory.daysInARow(groups.days().first())).isEqualTo(0)
+        }
+
+    @Test
     fun `reading counts as a visit`() =
         runTest {
             created()

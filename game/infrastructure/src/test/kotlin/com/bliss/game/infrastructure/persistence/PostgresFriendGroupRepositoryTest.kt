@@ -7,6 +7,8 @@ import assertk.assertions.isInstanceOf
 import assertk.assertions.isNull
 import com.bliss.game.application.ports.AccountDeletedException
 import com.bliss.game.application.ports.GuestForgottenException
+import com.bliss.game.domain.GroupCode
+import com.bliss.game.domain.GroupMemory
 import com.bliss.game.domain.GroupPlayer
 import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.SessionId
@@ -25,6 +27,7 @@ import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.utility.DockerImageName
 import java.sql.Connection
 import java.sql.SQLException
+import java.util.UUID
 import javax.sql.DataSource
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -115,6 +118,16 @@ class PostgresFriendGroupRepositoryTest : FriendGroupRepositoryContract() {
 
             sql("DELETE FROM friend_group_members WHERE group_id = '${group.id.value}'")
             assertThat(repo.findByCode(group.code)).isNull()
+        }
+
+    @Test
+    fun `a group written before the memory existed has an empty one`() =
+        runBlocking<Unit> {
+            val group = stored()
+            sql("INSERT INTO friend_groups (id, code, name) VALUES ('${UUID(0, 1)}', 'K7MPQ2XRTH', 'Nous')")
+            sql("UPDATE friend_group_members SET group_id = '${UUID(0, 1)}' WHERE group_id = '${group.id.value}'")
+
+            assertThat(repo.findByCode(GroupCode("K7MPQ2XRTH"))?.memory).isEqualTo(GroupMemory())
         }
 
     private fun sql(statement: String) = dataSource.connection.use { it.createStatement().execute(statement) }

@@ -13,6 +13,7 @@ import com.bliss.game.domain.FinishTime
 import com.bliss.game.domain.FriendGroup
 import com.bliss.game.domain.GroupCode
 import com.bliss.game.domain.GroupId
+import com.bliss.game.domain.GroupMemory
 import com.bliss.game.domain.GroupName
 import com.bliss.game.domain.GroupPlayer
 import com.bliss.game.domain.Pseudonym
@@ -59,7 +60,7 @@ abstract class FriendGroupRepositoryContract {
                         .joinedBy(bob, Pseudonym("Bob"), start.plusSeconds(5))
                         .finishedBy(bob, today, null)
                         .finishedBy(anne, today, FinishTime(321))
-                        .finishedBy(anne, today.minusDays(1), FinishTime(9))
+                        .finishedBy(anne, today.plusDays(2), FinishTime(9))
                 }
 
             assertThat(full!!.members.size).isEqualTo(2)
@@ -128,6 +129,23 @@ abstract class FriendGroupRepositoryContract {
             List(30) { guest() }.map { async(Dispatchers.Default) { join(it) } }.awaitAll()
 
             assertThat(group.read()?.members?.size).isEqualTo(20)
+        }
+
+    @Test
+    fun `however many finish at once, each member counts once`() =
+        runBlocking<Unit> {
+            val group = stored()
+            val guests = List(12) { guest() }
+            repo.mutate(group.id) { guests.fold(it) { so, guest -> so.joinedBy(guest, Pseudonym("Ami"), start) } }
+
+            (guests + guests)
+                .map {
+                    async(
+                        Dispatchers.Default,
+                    ) { repo.mutate(group.id) { so -> so.finishedBy(it, today, null) } }
+                }.awaitAll()
+
+            assertThat(group.read()?.memory).isEqualTo(GroupMemory(minisFinished = 12, lastDay = today, run = 1))
         }
 
     @Test
