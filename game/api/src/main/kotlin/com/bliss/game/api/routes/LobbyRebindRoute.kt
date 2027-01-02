@@ -78,7 +78,7 @@ fun Route.lobbyRebind(
         try {
             groups.signIn(GroupPlayer.Guest(anonSessionId), GroupPlayer.Account(account.userId), account.displayName)
         } catch (_: AccountDeletedException) {
-            return@post call.respond(HttpStatusCode.Unauthorized)
+            // The rebind above already committed and broadcast; the deletion event's own groups.erase(...) reconciles this race.
         }
         call.respond(HttpStatusCode.NoContent)
     }
