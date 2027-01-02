@@ -12,10 +12,10 @@ import { Route as RootRoute } from './__root';
 export type SignalementsOnglet = 'a-traiter' | 'historique';
 
 function SignalementsPage({ onglet }: { readonly onglet: SignalementsOnglet }) {
-  const { surveyClient, correctionClient } = RootRoute.useRouteContext();
+  const { surveyClient, correctionClient, gridModeration } = RootRoute.useRouteContext();
   if (!surveyClient) return <NotFoundScreen />;
   const Screen = onglet === 'a-traiter' ? ReportsScreen : HandledScreen;
-  return <Screen surveyClient={surveyClient} correctionClient={correctionClient} />;
+  return <Screen surveyClient={surveyClient} correctionClient={correctionClient} gridModeration={gridModeration} />;
 }
 
 // Render-only gate; the grid/survey servers enforce admin:signalements. Nothing signalement-specific renders until `allowed`: `loading` shows a neutral loader and `denied` renders the standard 404, so the route's existence never leaks.

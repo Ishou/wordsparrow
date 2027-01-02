@@ -504,6 +504,7 @@ ADR-0132  grid/api/deploy/chart/**                   Nightly job: the text of a 
 ADR-0132  grid/infrastructure/**/events/UserEventSubscribers.kt  Amendment 2026-12-29: account erasure runs twice, on the event and again once it is two minutes old; five deliveries at most, retries backing off
 ADR-0132  grid/application/**/puzzle/EraseUserDataUseCase.kt  Hints are erased first: that waits for the player's lock, so a creation already storing its grid is erased too
 ADR-0132  grid/application/**/puzzle/GenerationSlots.kt  One generation at a time per account on each server, not across replicas; 20 stored player-made grids per day, counted in the database, holds across them
+ADR-0132  frontend/src/ui/moderation/Grid*            The maintainer's cards and sheet for the grids of players: read, remove, put back for 30 days, erase; a removed grid shows until when it is kept
 ADR-0132  frontend/src/**                          The author's screen keeps its draft in the browser; the grid's page names its author, offers the report, and is not indexed
 ADR-0133  game/api/asyncapi.yaml                  Races: one private grid per player; a new server frame says whether it is private in a race (§2)
 ADR-0133  game/api/openapi.yaml                   Races: the REST snapshot has no letters (§2); `stillToFinish` keeps a won race among the games to finish (§6)

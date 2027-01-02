@@ -35,6 +35,7 @@ import {
   createHttpLobbyClient,
   createHttpPuzzleRepository,
   createHttpAuthoredPuzzles,
+  createHttpGridModeration,
   createHttpCustomPuzzles,
   createHttpDailySolutions,
   createStaticPaperGrids,
@@ -338,7 +339,7 @@ enableMocks()
     const places = readPlacesConfigFromEnv();
     const audience = countDaysPlayed(tracker, { store: localStorageDaysPlayed, today: localDay, allowed: () => matomo !== null && audienceAllowed() });
     const analytics = countPlace(audience, arrivalPlace, createPlaceSender(places, audienceAllowed));
-    const baseContext = { gridPlaces: sessionStorageGridPlace, authoredPuzzles, authoredDrafts: localStorageAuthored, authoredMakings: authoredMakings({ puzzles: authoredPuzzles, drafts: localStorageAuthored, analytics }), authClient, getPseudonym, surveyClient, correctionClient, surveyAnonStore: surveyAnonRatedStore, analytics, audienceChoice, winSharePlace: places ? SHARED_WIN : undefined, progressSyncService, homeMemory: localStorageHome, billingClient, themeStore, soundStore, skipFilledStore, reducedMotionStore: localStorageReducedMotion, displayStore: localStorageDisplay, vibration: createVibration(), soundPlayer };
+    const baseContext = { gridPlaces: sessionStorageGridPlace, authoredPuzzles, authoredDrafts: localStorageAuthored, authoredMakings: authoredMakings({ puzzles: authoredPuzzles, drafts: localStorageAuthored, analytics }), authClient, getPseudonym, surveyClient, correctionClient, gridModeration: createHttpGridModeration({ baseUrl: gridApiBaseUrl }), surveyAnonStore: surveyAnonRatedStore, analytics, audienceChoice, winSharePlace: places ? SHARED_WIN : undefined, progressSyncService, homeMemory: localStorageHome, billingClient, themeStore, soundStore, skipFilledStore, reducedMotionStore: localStorageReducedMotion, displayStore: localStorageDisplay, vibration: createVibration(), soundPlayer };
     const gameApiBaseUrl = import.meta.env.VITE_GAME_API_BASE_URL;
     const lobbyClient = createHttpLobbyClient({
       baseUrl: gameApiBaseUrl,

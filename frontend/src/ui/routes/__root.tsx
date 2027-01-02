@@ -1,6 +1,6 @@
 import { HeadContent, Outlet, createRootRouteWithContext } from '@tanstack/react-router';
 import { css } from 'styled-system/css';
-import type { AuthoredDrafts, AuthoredMakings, AuthoredPuzzles, CustomPuzzles, DailySolutions, PaperGrids, PuzzleRepository, PuzzleSolver, WordsRepository } from '@/application';
+import type { AuthoredDrafts, AuthoredMakings, AuthoredPuzzles, GridModeration, CustomPuzzles, DailySolutions, PaperGrids, PuzzleRepository, PuzzleSolver, WordsRepository } from '@/application';
 import type { AnalyticsPort, AudienceChoice } from '@/application/analytics';
 import type { AuthClient } from '@/application/auth';
 import type { BillingClient } from '@/application/billing';
@@ -99,6 +99,7 @@ export interface AppRouterContext {
   readonly surveyClient?: SurveyClient;
   // Grid corrections adapter (ADR-0108). Optional; the /signalements queue hides "Corriger" when undefined.
   readonly correctionClient?: CorrectionClient;
+  readonly gridModeration?: GridModeration;
   // Anon-rated dedup store (ADR-0056). Optional for Vitest fixtures.
   readonly surveyAnonStore?: SurveyAnonStore;
   // Analytics port (ADR-0025). Optional; defaults to a no-op in tests.
