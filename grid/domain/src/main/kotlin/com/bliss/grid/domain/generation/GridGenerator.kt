@@ -352,6 +352,7 @@ class GridGenerator(
                 maxPlurals = if (everyWord) Int.MAX_VALUE else constraints.maxPlurals,
                 pluralsLast = constraints.pluralsLast,
                 hardWordsApart = constraints.hardWordsApart && !everyWord,
+                withoutHardWords = constraints.withoutHardWords,
             )?.let { LibraryResult(it, rulesLifted = everyWord) }
         }
     }
@@ -370,6 +371,7 @@ class GridGenerator(
         maxPlurals: Int = Int.MAX_VALUE,
         pluralsLast: Boolean = false,
         hardWordsApart: Boolean = false,
+        withoutHardWords: Boolean = false,
     ): Grid? {
         val lex = lexicon()
         val w = cells.width
@@ -383,6 +385,7 @@ class GridGenerator(
             attempt++
             val build = SlotRegistry.build(cells, lex, minLen) ?: return null
             if (!longConjugations) build.slots.forEach { it.domain = lex.maskWithoutLongConjugations(it.length) }
+            if (withoutHardWords) build.slots.forEach { lex.dropHardWords(it.length, it.domain) }
             if (hardWordsApart) build.slots.filter { it.hasTrappedLetter(w, h) }.forEach { lex.dropHardWords(it.length, it.domain) }
             val csp =
                 BitmaskCsp(
