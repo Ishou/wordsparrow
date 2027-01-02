@@ -253,6 +253,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/puzzles/authored/{puzzleId}/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Name, rename or unname a grid the caller made.
+         * @description Changes the name only, never the grid. Needs a session but not
+         *     `grilles:generate`. A grid of someone else, or one without its text any
+         *     more, is the same 404 as an unknown id.
+         */
+        put: operations["nameAuthoredPuzzle"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/puzzles/{puzzleId}/report": {
         parameters: {
             query?: never;
@@ -1043,6 +1065,7 @@ export interface components {
              * @example Camille
              */
             authorName: string;
+            name?: components["schemas"]["AuthoredPuzzleName"];
             /**
              * @description The clues of the author's own words; the site added the others. Each
              *     id is that of one entry of `clues` in the same response. Ids change
@@ -1053,6 +1076,24 @@ export interface components {
              *     ]
              */
             authorClueIds?: components["schemas"]["ClueId"][];
+        };
+        /**
+         * @description The name its author gave to the grid (ADR-0132), absent when it has none.
+         *     Plain text written by a player.
+         * @example Les 60 ans de Maman
+         */
+        AuthoredPuzzleName: string;
+        NameAuthoredPuzzleRequest: {
+            /**
+             * @description At most 40 code points once tidied: composed accents, single spaces,
+             *     no character that is invisible or changes the writing direction.
+             *     Empty after that, it takes the name away.
+             * @example Les 60 ans de Maman
+             */
+            name: string;
+        };
+        AuthoredPuzzleNameResponse: {
+            name?: components["schemas"]["AuthoredPuzzleName"];
         };
         /**
          * @description A word and its clue. The word holds 2 to 15 letters once accents are
@@ -1120,6 +1161,7 @@ export interface components {
         /** @description Fields needed to show the author one of their grids in a list. */
         AuthoredPuzzleSummary: {
             id: components["schemas"]["PuzzleId"];
+            name?: components["schemas"]["AuthoredPuzzleName"];
             /** @example 12 */
             width: number;
             /** @example 12 */
@@ -1184,6 +1226,7 @@ export interface components {
             id: components["schemas"]["PuzzleId"];
             /** @example Camille */
             authorName: string;
+            name?: components["schemas"]["AuthoredPuzzleName"];
             /** @description The author's words and clues; the site chose the others. */
             entries: components["schemas"]["AuthorEntryInput"][];
             /**
@@ -2823,6 +2866,74 @@ export interface operations {
             };
             /**
              * @description No grid with this id that still has its text. RFC 7807;
+             *     `type` is `https://bliss.example/errors/puzzle-not-found`.
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    nameAuthoredPuzzle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID v7 identifier of the puzzle. */
+                puzzleId: components["parameters"]["PuzzleId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NameAuthoredPuzzleRequest"];
+            };
+        };
+        responses: {
+            /** @description The name as stored, which can differ from the one sent. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthoredPuzzleNameResponse"];
+                };
+            };
+            /**
+             * @description Request is malformed. RFC 7807. Variants:
+             *     - Path parameter `puzzleId` is not a valid UUID
+             *       (`type` = `https://bliss.example/errors/invalid-puzzle-id`).
+             *     - Request body missing or unparseable
+             *       (`type` = `https://bliss.example/errors/invalid-request-body`).
+             *     - Name too long
+             *       (`type` = `https://bliss.example/errors/authored-name-too-long`).
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description No valid `__Secure-ws_session` cookie. RFC 7807;
+             *     `type` is `https://bliss.example/errors/auth-required`.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description No grid of the caller with this id that still has its text. RFC 7807;
              *     `type` is `https://bliss.example/errors/puzzle-not-found`.
              */
             404: {

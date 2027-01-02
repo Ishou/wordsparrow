@@ -717,6 +717,62 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
 
+  /v1/puzzles/authored/{puzzleId}/name:
+    put:
+      operationId: nameAuthoredPuzzle
+      summary: Name, rename or unname a grid the caller made.
+      description: |
+        Changes the name only, never the grid. Needs a session but not
+        `grilles:generate`. A grid of someone else, or one without its text any
+        more, is the same 404 as an unknown id.
+      tags: [puzzles]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/PuzzleId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NameAuthoredPuzzleRequest'
+      responses:
+        '200':
+          description: The name as stored, which can differ from the one sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthoredPuzzleNameResponse'
+        '400':
+          description: |
+            Request is malformed. RFC 7807. Variants:
+            - Path parameter `puzzleId` is not a valid UUID
+              (`type` = `https://bliss.example/errors/invalid-puzzle-id`).
+            - Request body missing or unparseable
+              (`type` = `https://bliss.example/errors/invalid-request-body`).
+            - Name too long
+              (`type` = `https://bliss.example/errors/authored-name-too-long`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: |
+            No valid `__Secure-ws_session` cookie. RFC 7807;
+            `type` is `https://bliss.example/errors/auth-required`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: |
+            No grid of the caller with this id that still has its text. RFC 7807;
+            `type` is `https://bliss.example/errors/puzzle-not-found`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
   /v1/puzzles/{puzzleId}/report:
     post:
       operationId: reportPuzzle
@@ -2300,6 +2356,8 @@ components:
           type: string
           description: The author's display name when the grid was created.
           example: Camille
+        name:
+          $ref: '#/components/schemas/AuthoredPuzzleName'
         authorClueIds:
           type: array
           description: |
@@ -2310,6 +2368,33 @@ components:
           items:
             $ref: '#/components/schemas/ClueId'
           example: [0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6c]
+
+    AuthoredPuzzleName:
+      type: string
+      minLength: 1
+      maxLength: 40
+      description: |
+        The name its author gave to the grid (ADR-0132), absent when it has none.
+        Plain text written by a player.
+      example: Les 60 ans de Maman
+
+    NameAuthoredPuzzleRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: |
+            At most 40 code points once tidied: composed accents, single spaces,
+            no character that is invisible or changes the writing direction.
+            Empty after that, it takes the name away.
+          example: Les 60 ans de Maman
+
+    AuthoredPuzzleNameResponse:
+      type: object
+      properties:
+        name:
+          $ref: '#/components/schemas/AuthoredPuzzleName'
 
     AuthorEntryInput:
       type: object
@@ -2448,6 +2533,8 @@ components:
       properties:
         id:
           $ref: '#/components/schemas/PuzzleId'
+        name:
+          $ref: '#/components/schemas/AuthoredPuzzleName'
         width:
           type: integer
           example: 12
@@ -2547,6 +2634,8 @@ components:
         authorName:
           type: string
           example: Camille
+        name:
+          $ref: '#/components/schemas/AuthoredPuzzleName'
         entries:
           type: array
           description: The author's words and clues; the site chose the others.
