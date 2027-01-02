@@ -13,6 +13,7 @@ import com.bliss.grid.application.auth.WhoAmI
 import com.bliss.grid.application.puzzle.AuthoredEntry
 import com.bliss.grid.application.puzzle.AuthoredPuzzle
 import com.bliss.grid.application.puzzle.AuthoredPuzzleState
+import com.bliss.grid.application.puzzle.KEPT_AFTER_REMOVAL
 import com.bliss.grid.domain.authoring.AuthoredGridName
 import com.bliss.grid.domain.model.Grid
 import com.bliss.grid.infrastructure.persistence.InMemoryAuthoredPuzzleRepository
@@ -185,16 +186,68 @@ class ModerationRouteTest {
         }
 
     @Test
-    fun `removing a grid erases its text and closes its reports`() =
+    fun `a removed grid is closed with its reports, and the maintainer still lists and reads it`() =
         serve {
             report()
 
-            assertThat(call(HttpMethod.Delete, "/moderation/puzzles/$id").first).isEqualTo(HttpStatusCode.NoContent)
+            // Twice, because a second removal changes nothing.
+            repeat(2) { assertThat(call(HttpMethod.Delete, "/moderation/puzzles/$id").first).isEqualTo(HttpStatusCode.NoContent) }
+
             assertThat(authored.find(id)).isEqualTo(AuthoredPuzzleState.Erased)
+            assertThat(report()).isEqualTo(HttpStatusCode.NoContent to "")
             assertThat(reports.listOpen(10)).isEmpty()
-            assertThat(call(HttpMethod.Get, "/moderation/puzzles/$id").first).isEqualTo(HttpStatusCode.NotFound)
-            assertThat(call(HttpMethod.Delete, "/moderation/puzzles/$id").first).isEqualTo(HttpStatusCode.NotFound)
+            assertThat(call(HttpMethod.Get, "/moderation/removed-puzzles").second).isEqualTo(
+                """{"items":[{"id":"$id","authorName":"Camille","removedAt":"2026-12-30T10:00:00Z",""" +
+                    """"keptUntil":"2027-01-29T10:00:00Z","createdAt":"2026-12-30T09:59:00Z"}],"nextCursor":null}""",
+            )
+            assertThat(call(HttpMethod.Get, "/moderation/removed-puzzles?limit=0").first).isEqualTo(HttpStatusCode.BadRequest)
+            val read = call(HttpMethod.Get, "/moderation/puzzles/$id").second
+            assertThat(read).contains(""""entries":[{"word":"Or","clue":"métal"}]""")
+            assertThat(read).contains(""""keptUntil":"2027-01-29T10:00:00Z"}""")
         }
+
+    @Test
+    fun `a grid put back is open again, without its old reports`() =
+        serve {
+            report()
+            call(HttpMethod.Delete, "/moderation/puzzles/$id")
+
+            // Twice, because a grid that is not removed has nothing to undo.
+            repeat(2) { assertThat(call(HttpMethod.Post, "/moderation/puzzles/$id/restore").first).isEqualTo(HttpStatusCode.NoContent) }
+
+            assertThat(authored.find(id) is AuthoredPuzzleState.Live).isEqualTo(true)
+            assertThat(reports.listOpen(10)).isEmpty()
+            assertThat(call(HttpMethod.Get, "/moderation/removed-puzzles").second).isEqualTo("""{"items":[],"nextCursor":null}""")
+            assertThat(call(HttpMethod.Get, "/moderation/puzzles/$id").second).doesNotContain("keptUntil")
+        }
+
+    @Test
+    fun `an erased grid, removed before or not, can no longer be read, removed or put back`() {
+        for (removedBefore in listOf(true, false)) {
+            store()
+            serve {
+                report()
+                if (removedBefore) call(HttpMethod.Delete, "/moderation/puzzles/$id")
+
+                assertThat(call(HttpMethod.Delete, "/moderation/puzzles/$id/text").first).isEqualTo(HttpStatusCode.NoContent)
+
+                assertThat(reports.listOpen(10)).isEmpty()
+                for ((method, path) in ROUTES.filter { (_, path) -> "ID" in path && !path.endsWith("/reports") }) {
+                    assertThat(call(method, "/moderation$path".replace("ID", "$id")).first).isEqualTo(HttpStatusCode.NotFound)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `after 30 days a removed grid is not found, even before its text is deleted`() {
+        authored.remove(id, NOW.minus(KEPT_AFTER_REMOVAL))
+        serve {
+            assertThat(call(HttpMethod.Get, "/moderation/puzzles/$id").first).isEqualTo(HttpStatusCode.NotFound)
+            assertThat(call(HttpMethod.Post, "/moderation/puzzles/$id/restore").first).isEqualTo(HttpStatusCode.NotFound)
+            assertThat(call(HttpMethod.Get, "/moderation/removed-puzzles").second).isEqualTo("""{"items":[],"nextCursor":null}""")
+        }
+    }
 
     @Test
     fun `dismissing the reports leaves the grid`() =
@@ -212,7 +265,7 @@ class ModerationRouteTest {
             serve(who) {
                 report()
                 for ((method, path) in ROUTES) {
-                    assertThat(call(method, "/moderation/puzzles$path".replace("ID", "$id")).first).isEqualTo(HttpStatusCode.Forbidden)
+                    assertThat(call(method, "/moderation$path".replace("ID", "$id")).first).isEqualTo(HttpStatusCode.Forbidden)
                 }
             }
         }
@@ -223,10 +276,13 @@ class ModerationRouteTest {
         val NOW: Instant = Instant.parse("2026-12-30T10:00:00Z")
         val ROUTES =
             listOf(
-                HttpMethod.Get to "",
-                HttpMethod.Get to "/ID",
-                HttpMethod.Delete to "/ID",
-                HttpMethod.Delete to "/ID/reports",
+                HttpMethod.Get to "/puzzles",
+                HttpMethod.Get to "/removed-puzzles",
+                HttpMethod.Get to "/puzzles/ID",
+                HttpMethod.Delete to "/puzzles/ID",
+                HttpMethod.Post to "/puzzles/ID/restore",
+                HttpMethod.Delete to "/puzzles/ID/text",
+                HttpMethod.Delete to "/puzzles/ID/reports",
             )
     }
 }

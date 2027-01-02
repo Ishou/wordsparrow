@@ -54,4 +54,21 @@ data class ModeratedPuzzleDto(
     val entries: List<AuthorEntryDto>,
     val createdAt: String,
     val name: String? = null,
+    val keptUntil: String? = null,
+)
+
+@Serializable
+data class RemovedPuzzleDto(
+    val id: String,
+    val authorName: String,
+    val removedAt: String,
+    val keptUntil: String,
+    val createdAt: String,
+    val name: String? = null,
+)
+
+@Serializable
+data class ListRemovedPuzzlesResponseDto(
+    val items: List<RemovedPuzzleDto>,
+    val nextCursor: JsonElement,
 )
