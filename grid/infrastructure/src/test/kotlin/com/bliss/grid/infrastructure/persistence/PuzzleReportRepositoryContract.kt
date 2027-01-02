@@ -52,11 +52,13 @@ abstract class PuzzleReportRepositoryContract {
     }
 
     @Test
-    fun `a report on an unknown or erased grid leaves nothing`() {
-        val erased = create().also { authored.remove(it, DAY) }
+    fun `a report on an unknown, erased or removed grid leaves nothing`() {
+        val erased = create().also { authored.eraseAny(it, DAY) }
+        val removed = create().also { authored.remove(it, DAY) }
 
         assertThat(report(UUID.randomUUID())).isFalse()
         assertThat(report(erased)).isFalse()
+        assertThat(report(removed)).isFalse()
         assertThat(reports.listOpen(10)).isEmpty()
     }
 
@@ -69,6 +71,17 @@ abstract class PuzzleReportRepositoryContract {
         report(create())
         authored.deleteByOwner(owner)
         assertThat(reports.listOpen(10)).isEmpty()
+    }
+
+    @Test
+    fun `a restored grid starts without reports, and can be reported again`() {
+        val id = create().also { report(it) }
+        authored.remove(id, DAY)
+        authored.restore(id, DAY)
+        assertThat(reports.listOpen(10)).isEmpty()
+
+        assertThat(report(id)).isTrue()
+        assertThat(reports.listOpen(10).single().puzzleId).isEqualTo(id)
     }
 
     @Test

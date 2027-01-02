@@ -5,7 +5,9 @@ import com.bliss.grid.application.puzzle.AuthoredPuzzle
 import com.bliss.grid.application.puzzle.AuthoredPuzzleRepository
 import com.bliss.grid.application.puzzle.AuthoredPuzzleState
 import com.bliss.grid.application.puzzle.AuthoredPuzzleSummary
+import com.bliss.grid.application.puzzle.KEPT_AFTER_REMOVAL
 import com.bliss.grid.application.puzzle.PagePosition
+import com.bliss.grid.application.puzzle.RemovedPuzzle
 import com.bliss.grid.domain.authoring.AuthoredGridName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -19,7 +21,7 @@ import java.time.Instant
 import java.util.UUID
 import javax.sql.DataSource
 
-/** Postgres-backed [AuthoredPuzzleRepository]; erasing nulls the text columns and keeps the row as a tombstone. */
+/** Postgres-backed [AuthoredPuzzleRepository]; erasing or removing nulls the text columns and keeps the row as a tombstone. */
 class PostgresAuthoredPuzzleRepository(
     private val dataSource: DataSource,
 ) : AuthoredPuzzleRepository {
@@ -99,48 +101,102 @@ class PostgresAuthoredPuzzleRepository(
         puzzleId: UUID,
         now: Instant,
         ownerId: UUID,
-    ): Boolean =
-        eraseWithReports("$REMOVE_SQL AND owner_id = ?", puzzleId) {
-            it.setTimestamp(1, Timestamp.from(now))
-            it.setObject(2, puzzleId)
-            it.setObject(3, ownerId)
-        }
+    ): Boolean = onLockedGrid(puzzleId) { conn, grid -> grid.ownerId == ownerId && conn.eraseText(grid, now) }
+
+    override fun eraseAny(
+        puzzleId: UUID,
+        now: Instant,
+    ): Boolean = onLockedGrid(puzzleId) { conn, grid -> conn.eraseText(grid, now) }
 
     override fun remove(
         puzzleId: UUID,
         now: Instant,
     ): Boolean =
-        eraseWithReports(REMOVE_SQL, puzzleId) {
-            it.setTimestamp(1, Timestamp.from(now))
-            it.setObject(2, puzzleId)
-        }
+        onLockedGrid(puzzleId) { conn, grid ->
+            if (grid.live) {
+                conn.update(KEEP_SQL, Timestamp.from(now), puzzleId)
+                conn.eraseLive(puzzleId, now)
+            }
+            grid.live
+        } ||
+            findRemoved(puzzleId, now) != null
+
+    override fun restore(
+        puzzleId: UUID,
+        now: Instant,
+    ): Boolean = onLockedGrid(puzzleId) { conn, grid -> grid.live || conn.update(RESTORE_SQL, puzzleId, keptSince(now)) > 0 }
+
+    override fun findRemoved(
+        puzzleId: UUID,
+        now: Instant,
+    ): RemovedPuzzle? =
+        query(
+            FIND_REMOVED_SQL,
+            {
+                it.setObject(1, puzzleId)
+                it.setTimestamp(2, keptSince(now))
+            },
+        ) { rs -> RemovedPuzzle(rs.toPuzzle(rs.getString("payload")), rs.getTimestamp("removed_at").toInstant()) }.firstOrNull()
 
     override fun deleteByOwner(ownerId: UUID): Int = update(DELETE_SQL) { it.setObject(1, ownerId) }
 
-    // The reports go second: a report that held the grid's row is then committed, so this statement sees it.
-    private fun eraseWithReports(
-        sql: String,
+    private class LockedGrid(
+        val puzzleId: UUID,
+        val ownerId: UUID,
+        val live: Boolean,
+    )
+
+    /** Every change to where a text lies takes the grid's row first, so that two of them never cross; false when there is no such grid. */
+    private fun onLockedGrid(
         puzzleId: UUID,
-        bind: (PreparedStatement) -> Unit,
+        change: (Connection, LockedGrid) -> Boolean,
     ): Boolean =
         dataSource.connection.use { conn ->
             conn.autoCommit = false
             try {
-                val erased = conn.prepareStatement(sql).use { it.apply(bind).executeUpdate() > 0 }
-                if (erased) {
-                    conn.prepareStatement(DELETE_REPORTS_SQL).use {
-                        it.setObject(1, puzzleId)
-                        it.executeUpdate()
-                    }
-                }
+                val changed = conn.lock(puzzleId)?.let { change(conn, it) } ?: false
                 conn.commit()
-                erased
+                changed
             } catch (e: SQLException) {
                 conn.rollback()
                 throw e
             } finally {
                 conn.autoCommit = true
             }
+        }
+
+    private fun Connection.lock(puzzleId: UUID): LockedGrid? =
+        prepareStatement(LOCK_SQL).use { stmt ->
+            stmt.setObject(1, puzzleId)
+            stmt.executeQuery().use { rs ->
+                if (rs.next()) LockedGrid(puzzleId, rs.getObject("owner_id", UUID::class.java), rs.getBoolean("live")) else null
+            }
+        }
+
+    private fun Connection.eraseText(
+        grid: LockedGrid,
+        now: Instant,
+    ): Boolean {
+        if (grid.live) eraseLive(grid.puzzleId, now)
+        return update(DELETE_REMOVED_SQL, grid.puzzleId) > 0 || grid.live
+    }
+
+    // A report holds the grid's row while it is written, so none can be missed here.
+    private fun Connection.eraseLive(
+        puzzleId: UUID,
+        now: Instant,
+    ) {
+        update(ERASE_SQL, Timestamp.from(now), puzzleId)
+        update(DELETE_REPORTS_SQL, puzzleId)
+    }
+
+    private fun Connection.update(
+        sql: String,
+        vararg values: Any,
+    ): Int =
+        prepareStatement(sql).use { stmt ->
+            values.forEachIndexed { index, value -> stmt.setObject(index + 1, value) }
+            stmt.executeUpdate()
         }
 
     private fun <T> query(
@@ -168,18 +224,19 @@ class PostgresAuthoredPuzzleRepository(
 
     private fun ResultSet.toState(): AuthoredPuzzleState {
         val payload = getString("payload") ?: return AuthoredPuzzleState.Erased
-        return AuthoredPuzzleState.Live(
-            AuthoredPuzzle(
-                puzzleId = getObject("puzzle_id", UUID::class.java),
-                ownerId = getObject("owner_id", UUID::class.java),
-                authorName = getString("author_name"),
-                entries = entries(),
-                grid = stored { PAYLOAD_JSON.decodeFromString(PuzzlePayload.serializer(), payload).toGrid() },
-                createdAt = getTimestamp("created_at").toInstant(),
-                name = getString("name"),
-            ),
-        )
+        return AuthoredPuzzleState.Live(toPuzzle(payload))
     }
+
+    private fun ResultSet.toPuzzle(payload: String) =
+        AuthoredPuzzle(
+            puzzleId = getObject("puzzle_id", UUID::class.java),
+            ownerId = getObject("owner_id", UUID::class.java),
+            authorName = getString("author_name"),
+            entries = entries(),
+            grid = stored { PAYLOAD_JSON.decodeFromString(PuzzlePayload.serializer(), payload).toGrid() },
+            createdAt = getTimestamp("created_at").toInstant(),
+            name = getString("name"),
+        )
 
     private fun ResultSet.entries(): List<AuthoredEntry> =
         stored { Json.decodeFromString(ENTRIES, getString("entries")) }.map { AuthoredEntry(it.word, it.clue) }
@@ -197,6 +254,8 @@ class PostgresAuthoredPuzzleRepository(
         val word: String,
         val clue: String,
     )
+
+    private fun keptSince(now: Instant): Timestamp = Timestamp.from(now - KEPT_AFTER_REMOVAL)
 
     private companion object {
         val ENTRIES = ListSerializer(SerializedEntry.serializer())
@@ -220,9 +279,25 @@ class PostgresAuthoredPuzzleRepository(
 
         const val RENAME_SQL = "UPDATE authored_puzzles SET name = ? WHERE puzzle_id = ? AND owner_id = ? AND erased_at IS NULL"
 
-        const val REMOVE_SQL =
-            "UPDATE authored_puzzles SET author_name = NULL, name = NULL, entries = NULL, payload = NULL, erased_at = ? " +
-                "WHERE puzzle_id = ? AND erased_at IS NULL"
+        const val LOCK_SQL = "SELECT owner_id, erased_at IS NULL AS live FROM authored_puzzles WHERE puzzle_id = ? FOR UPDATE"
+
+        const val ERASE_SQL =
+            "UPDATE authored_puzzles SET author_name = NULL, name = NULL, entries = NULL, payload = NULL, erased_at = ? WHERE puzzle_id = ?"
+
+        const val KEEP_SQL =
+            "INSERT INTO removed_authored_puzzles (puzzle_id, author_name, name, entries, payload, removed_at) " +
+                "SELECT puzzle_id, author_name, name, entries, payload, ? FROM authored_puzzles WHERE puzzle_id = ?"
+
+        const val RESTORE_SQL =
+            "WITH kept AS (DELETE FROM removed_authored_puzzles WHERE puzzle_id = ? AND removed_at > ? RETURNING *) " +
+                "UPDATE authored_puzzles p SET author_name = kept.author_name, name = kept.name, entries = kept.entries, " +
+                "payload = kept.payload, erased_at = NULL FROM kept WHERE p.puzzle_id = kept.puzzle_id"
+
+        const val FIND_REMOVED_SQL =
+            "SELECT p.puzzle_id, p.owner_id, r.author_name, r.name, r.entries, r.payload, p.created_at, r.removed_at " +
+                "FROM removed_authored_puzzles r JOIN authored_puzzles p USING (puzzle_id) WHERE p.puzzle_id = ? AND r.removed_at > ?"
+
+        const val DELETE_REMOVED_SQL = "DELETE FROM removed_authored_puzzles WHERE puzzle_id = ?"
 
         const val DELETE_REPORTS_SQL = "DELETE FROM authored_puzzle_reports WHERE puzzle_id = ?"
 
