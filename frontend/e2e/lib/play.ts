@@ -8,7 +8,7 @@ export const PHONE = { viewport, deviceScaleFactor, isMobile, hasTouch };
 
 /** The page React drew is there. The built site shows a prerendered one first, which drops clicks and keys, then leaves. */
 export async function drawn(page: Page): Promise<void> {
-  await page.waitForFunction(() => Object.keys(document.querySelector('#root > *') ?? {}).some((key) => key.startsWith('__reactFiber$')));
+  await page.waitForFunction(() => Object.keys(document.querySelector('#root > :not([data-prerendered])') ?? {}).some((key) => key.startsWith('__reactFiber$')));
 }
 
 export async function settled(page: Page): Promise<void> {

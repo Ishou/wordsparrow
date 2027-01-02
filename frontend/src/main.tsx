@@ -420,6 +420,7 @@ enableMocks()
       });
       const repeatEarlyPress = takeEarlyPress(container);
       joinArrival();
+      const before = [...container.childNodes];
       // At once: a press between the two would reach neither the old page nor the new one.
       flushSync(() => root.render(
         <StrictMode>
@@ -431,7 +432,7 @@ enableMocks()
             progressSyncService={progressSyncService}
             signInMemory={localStorageSignIn}
           >
-            <App router={router} onReady={repeatEarlyPress} />
+            <App router={router} onReady={repeatEarlyPress} before={before} />
           </AuthProvider>
         </StrictMode>,
       ));
