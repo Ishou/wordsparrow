@@ -1272,11 +1272,12 @@ export interface components {
             /** @description Opaque cursor of the next page; `null` on the last one. */
             nextCursor: string | null;
         };
-        /** @description A grid with open reports, without its text. */
+        /** @description A grid with open reports, without its words and clues. */
         ReportedPuzzle: {
             id: components["schemas"]["PuzzleId"];
             /** @example Camille */
             authorName: string;
+            name?: components["schemas"]["AuthoredPuzzleName"];
             reports: components["schemas"]["PuzzleReportCount"][];
             /**
              * Format: date-time
