@@ -273,6 +273,8 @@ private fun CorrectionRequestDto.toClueCorrection(): ClueCorrection? {
         when (kind) {
             ClueCorrection.Kind.REPLACE -> {
                 if (newClueText.isNullOrBlank() || newClueText.length > MAX_CLUE_TEXT) return null
+                // Many words share a clue, so a replace always names the one it is for (ADR-0108).
+                if (wordText == null && puzzleId == null) return null
                 newClueText
             }
             // A forbid is word-scoped (ADR-0108): wordText names the word so the last-clue guard runs.
@@ -323,12 +325,12 @@ fun Route.correctionPreview(
         }
 
         val puzzleId = call.request.queryParameters["puzzleId"]
-        if (!puzzleId.isNullOrUuid()) {
+        if (!puzzleId.isNullOrUuid() || (wordText == null && puzzleId == null)) {
             return@get call.respondCorrectionProblem(
                 HttpStatusCode.BadRequest,
                 INVALID_CORRECTION_TYPE,
                 "Invalid correction",
-                "Le parametre puzzleId est invalide.",
+                "Il faut un parametre wordText ou puzzleId valide.",
             )
         }
 

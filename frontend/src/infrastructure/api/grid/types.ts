@@ -2056,8 +2056,7 @@ export interface components {
          * @description Override a word's clue text. The matched clue's text is replaced by
          *     `newClueText` for future generation and in every stored grid. Send
          *     `wordText`, or `puzzleId` when the word is not known: another word with
-         *     the same clue keeps it. Sending neither still targets every word with
-         *     this clue; it is deprecated and will become a 400.
+         *     the same clue keeps it. Sending neither is a 400.
          */
         ReplaceCorrection: {
             /**
@@ -4163,8 +4162,9 @@ export interface operations {
             /**
              * @description The request body is malformed — for example an empty or over-length
              *     `oldClueText`/`newClueText`, a missing `newClueText` on a `replace`,
-             *     a missing `wordText` on a `forbid_clue`, a `puzzleId` that is not a
-             *     UUID, or an unknown `kind`. RFC 7807; `type` is
+             *     neither `wordText` nor `puzzleId` on a `replace`, a missing `wordText`
+             *     on a `forbid_clue`, a `puzzleId` that is not a UUID, or an unknown
+             *     `kind`. RFC 7807; `type` is
              *     `https://bliss.example/errors/invalid-correction`,
              *     `title` is `Invalid correction`.
              */
@@ -4419,7 +4419,8 @@ export interface operations {
             };
             /**
              * @description The `oldClueText` query parameter is missing, empty, or over-length,
-             *     or `puzzleId` is not a UUID. RFC 7807; `type` is
+             *     `puzzleId` is not a UUID, or there is neither `wordText` nor
+             *     `puzzleId`. RFC 7807; `type` is
              *     `https://bliss.example/errors/invalid-correction`, `title` is
              *     `Invalid correction`.
              */
