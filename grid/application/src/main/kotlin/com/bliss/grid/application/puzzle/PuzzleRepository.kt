@@ -21,6 +21,9 @@ import java.util.UUID
  * Helm chart env (deployment-time concern, not app code).
  */
 interface PuzzleRepository : PuzzleReader {
+    /** The daily that the methods by date read and write; the methods by id serve every grid (ADR-0139). */
+    val dailySize: DailySize get() = DailySize.LARGE
+
     /** Snapshot for the supplied id, or `null` if no GET has populated it yet. */
     override fun get(puzzleId: UUID): StoredPuzzle?
 

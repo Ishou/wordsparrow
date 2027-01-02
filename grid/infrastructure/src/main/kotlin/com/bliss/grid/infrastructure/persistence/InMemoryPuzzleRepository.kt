@@ -1,5 +1,6 @@
 package com.bliss.grid.infrastructure.persistence
 
+import com.bliss.grid.application.puzzle.DailySize
 import com.bliss.grid.application.puzzle.PuzzleRepository
 import com.bliss.grid.application.puzzle.StoredDailyPuzzle
 import com.bliss.grid.application.puzzle.StoredPuzzle
@@ -18,11 +19,19 @@ import java.util.concurrent.ConcurrentHashMap
  * fresh grid from the new GET (acceptable trade-off; production runs
  * Postgres for persistence).
  */
-class InMemoryPuzzleRepository : PuzzleRepository {
-    private val store = ConcurrentHashMap<UUID, StoredPuzzle>()
+class InMemoryPuzzleRepository private constructor(
+    private val store: ConcurrentHashMap<UUID, StoredPuzzle>,
+    override val dailySize: DailySize,
+) : DailyPuzzleStore {
+    constructor() : this(ConcurrentHashMap(), DailySize.LARGE)
 
     // Insertion order is the in-memory stand-in for created_at; the last id wins (ADR-0081).
     private val dailyByDate = ConcurrentHashMap<LocalDate, MutableList<UUID>>()
+
+    private val small by lazy { InMemoryPuzzleRepository(store, DailySize.SMALL) }
+
+    /** Every id is found from both, a date only from its own (ADR-0139). */
+    override fun smallDailies(): PuzzleRepository = small
 
     override fun get(puzzleId: UUID): StoredPuzzle? = store[puzzleId]
 

@@ -1,5 +1,6 @@
 package com.bliss.grid.infrastructure.persistence
 
+import com.bliss.grid.application.puzzle.DailySize
 import com.bliss.grid.application.puzzle.PuzzleRepository
 import com.bliss.grid.application.puzzle.StoredDailyPuzzle
 import com.bliss.grid.application.puzzle.StoredPuzzle
@@ -24,14 +25,41 @@ import javax.sql.DataSource
  * Puzzle JSON shape lives in [PuzzlePayload]; this class wraps it with the
  * row-level metadata (title, language, hints_allowed, created_at).
  */
-class PostgresPuzzleRepository(
+class PostgresPuzzleRepository private constructor(
     private val dataSource: DataSource,
-    private val json: Json =
-        Json {
-            ignoreUnknownKeys = false
-            encodeDefaults = true
-        },
-) : PuzzleRepository {
+    private val json: Json,
+    override val dailySize: DailySize,
+) : DailyPuzzleStore {
+    constructor(
+        dataSource: DataSource,
+        json: Json =
+            Json {
+                ignoreUnknownKeys = false
+                encodeDefaults = true
+            },
+    ) : this(dataSource, json, DailySize.LARGE)
+
+    override fun smallDailies(): PuzzleRepository = PostgresPuzzleRepository(dataSource, json, DailySize.SMALL)
+
+    private val dateColumn = dailySize.dateColumn
+
+    private val insertDailySql =
+        "INSERT INTO puzzles " +
+            "(puzzle_id, width, height, language, title, payload, hints_allowed, created_at, " +
+            "total_letter_cells, $dateColumn) " +
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+
+    private val selectCurrentForDateSql =
+        "SELECT puzzle_id, width, height, language, title, payload, hints_allowed, created_at " +
+            "FROM puzzles WHERE $dateColumn = ? ORDER BY created_at DESC LIMIT 1"
+
+    // DISTINCT ON keeps the newest row per date (ADR-0081: regeneration appends, latest wins).
+    private val currentSummariesSql =
+        "SELECT DISTINCT ON ($dateColumn) puzzle_id, $dateColumn, total_letter_cells " +
+            "FROM puzzles " +
+            "WHERE $dateColumn = ANY(?) AND total_letter_cells IS NOT NULL " +
+            "ORDER BY $dateColumn, created_at DESC"
+
     override fun get(puzzleId: UUID): StoredPuzzle? =
         dataSource.connection.use { conn ->
             conn.prepareStatement(SELECT_SQL).use { stmt ->
@@ -75,7 +103,7 @@ class PostgresPuzzleRepository(
 
     override fun getCurrentForDate(date: LocalDate): StoredDailyPuzzle? =
         dataSource.connection.use { conn ->
-            conn.prepareStatement(SELECT_CURRENT_FOR_DATE_SQL).use { stmt ->
+            conn.prepareStatement(selectCurrentForDateSql).use { stmt ->
                 stmt.setObject(1, date)
                 stmt.executeQuery().use { rs ->
                     if (rs.next()) {
@@ -96,7 +124,7 @@ class PostgresPuzzleRepository(
         stored: StoredPuzzle,
     ) {
         dataSource.connection.use { conn ->
-            conn.prepareStatement(INSERT_DAILY_SQL).use { stmt ->
+            conn.prepareStatement(insertDailySql).use { stmt ->
                 stmt.setObject(1, puzzleId)
                 stmt.setInt(2, stored.grid.width)
                 stmt.setInt(3, stored.grid.height)
@@ -116,7 +144,7 @@ class PostgresPuzzleRepository(
         if (dates.isEmpty()) return emptyList()
         return dataSource.connection.use { conn ->
             val arr = conn.createArrayOf("date", dates.map { Date.valueOf(it) }.toTypedArray())
-            conn.prepareStatement(CURRENT_SUMMARIES_SQL).use { stmt ->
+            conn.prepareStatement(currentSummariesSql).use { stmt ->
                 stmt.setArray(1, arr)
                 stmt.executeQuery().use { rs ->
                     buildList {
@@ -125,7 +153,7 @@ class PostgresPuzzleRepository(
                                 StoredSummary(
                                     puzzleId = rs.getObject("puzzle_id", UUID::class.java),
                                     totalLetterCells = rs.getInt("total_letter_cells"),
-                                    puzzleDate = rs.getObject("puzzle_date", LocalDate::class.java),
+                                    puzzleDate = rs.getObject(dateColumn, LocalDate::class.java),
                                 ),
                             )
                         }
@@ -186,26 +214,9 @@ class PostgresPuzzleRepository(
                 "total_letter_cells) " +
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (puzzle_id) DO NOTHING"
 
-        private const val INSERT_DAILY_SQL =
-            "INSERT INTO puzzles " +
-                "(puzzle_id, width, height, language, title, payload, hints_allowed, created_at, " +
-                "total_letter_cells, puzzle_date) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-
-        private const val SELECT_CURRENT_FOR_DATE_SQL =
-            "SELECT puzzle_id, width, height, language, title, payload, hints_allowed, created_at " +
-                "FROM puzzles WHERE puzzle_date = ? ORDER BY created_at DESC LIMIT 1"
-
         private const val SUMMARIES_SQL =
             "SELECT puzzle_id, total_letter_cells " +
                 "FROM puzzles " +
                 "WHERE puzzle_id = ANY(?) AND total_letter_cells IS NOT NULL"
-
-        // DISTINCT ON keeps the newest row per date (ADR-0081: regeneration appends, latest wins).
-        private const val CURRENT_SUMMARIES_SQL =
-            "SELECT DISTINCT ON (puzzle_date) puzzle_id, puzzle_date, total_letter_cells " +
-                "FROM puzzles " +
-                "WHERE puzzle_date = ANY(?) AND total_letter_cells IS NOT NULL " +
-                "ORDER BY puzzle_date, created_at DESC"
     }
 }
