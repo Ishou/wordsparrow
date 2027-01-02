@@ -297,16 +297,25 @@ open class InMemorySignalementRepository : SignalementRepository {
         triagedBy: UserId,
         triagedAt: Instant,
     ) {
-        reports.withIndex().firstOrNull { it.value.id == id }?.let { (idx, r) ->
-            reports[idx] = r.copy(status = status, triagedBy = triagedBy, triagedAt = triagedAt, note = null)
+        val decided = findById(id) ?: return
+        reports.replaceAll {
+            if (!it.sameGroup(decided) || it.createdAt > decided.createdAt || it.status != ReportStatus.PENDING) {
+                it
+            } else {
+                it.copy(status = status, triagedBy = triagedBy, triagedAt = triagedAt, note = null)
+            }
         }
     }
 
     override suspend fun revertToPending(id: ReportId) {
-        reports.withIndex().firstOrNull { it.value.id == id }?.let { (idx, r) ->
-            reports[idx] = r.copy(status = ReportStatus.PENDING, triagedBy = null, triagedAt = null)
+        val reopened = findById(id) ?: return
+        reports.replaceAll {
+            if (it.sameGroup(reopened)) it.copy(status = ReportStatus.PENDING, triagedBy = null, triagedAt = null) else it
         }
     }
+
+    private fun PlayerReport.sameGroup(other: PlayerReport) =
+        clueText == other.clueText && reason == other.reason && puzzleId == other.puzzleId && triagedAt == other.triagedAt
 
     override suspend fun anonymiseForUser(userId: UserId) {
         val targets = reports.withIndex().filter { it.value.reporterId == userId }

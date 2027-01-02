@@ -1,6 +1,8 @@
 package com.bliss.survey.application.usecases
 
 import assertk.assertThat
+import assertk.assertions.containsExactly
+import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
 import com.bliss.survey.domain.model.PlayerReport
@@ -71,5 +73,86 @@ class DecideSignalementUseCaseTest {
 
             assertThat(result).isInstanceOf(DecideSignalementResult.NotFound::class)
             assertThat(reports.reports.single().status).isEqualTo(ReportStatus.PENDING)
+        }
+
+    private fun peer(
+        n: Int,
+        reason: ReportReason = ReportReason.ERREUR_SENS,
+        puzzleId: UUID? = null,
+        clueText: String = "Animal qui miaule",
+    ) = PlayerReport(
+        id = ReportId(UUID(0, n.toLong())),
+        wordText = "CHAT",
+        clueText = clueText,
+        reason = reason,
+        note = "note $n",
+        puzzleId = puzzleId,
+        surface = ReportSurface.SOLO,
+        reporterId = null,
+        status = ReportStatus.PENDING,
+        createdAt = Instant.parse("2026-07-11T09:00:00Z").plusSeconds(n.toLong()),
+    )
+
+    private suspend fun queue(reports: InMemorySignalementRepository) = ListSignalementsUseCase(reports).execute(maintainer)
+
+    @Test
+    fun `a decision settles the whole group the queue showed and erases its notes`() =
+        runTest {
+            val reports = InMemorySignalementRepository()
+            reports.reports += listOf(peer(1), peer(2), peer(3))
+            val group = queue(reports).single()
+            assertThat(group.count).isEqualTo(3)
+
+            DecideSignalementUseCase(reports).decide(group.reportId, SignalementDecision.ACTION, maintainer, now)
+
+            assertThat(queue(reports)).isEmpty()
+            assertThat(reports.reports.map { it.status }.distinct()).containsExactly(ReportStatus.ACTIONED)
+            assertThat(reports.reports.map { it.note }.distinct()).containsExactly(null)
+        }
+
+    @Test
+    fun `a decision leaves the other groups pending`() =
+        runTest {
+            val reports = InMemorySignalementRepository()
+            val others =
+                listOf(
+                    peer(1, reason = ReportReason.AMBIGU),
+                    peer(2, puzzleId = UUID(1, 1)),
+                    peer(3, clueText = "Il ronronne"),
+                )
+            reports.reports += others + peer(4)
+
+            DecideSignalementUseCase(reports).decide(peer(4).id, SignalementDecision.DISMISS, maintainer, now)
+
+            assertThat(reports.listPending()).isEqualTo(others)
+        }
+
+    @Test
+    fun `deciding an already-decided report does not re-settle the stale group`() =
+        runTest {
+            val reports = InMemorySignalementRepository()
+            reports.reports += listOf(peer(1), peer(2), peer(3))
+            val group = queue(reports).single()
+            DecideSignalementUseCase(reports).decide(group.reportId, SignalementDecision.ACTION, maintainer, now)
+            val settled = reports.reports.toList()
+            val later = now.plusSeconds(3600)
+            val otherMaintainer = UserId(UUID.fromString("88888888-8888-7888-8888-888888888888"))
+
+            DecideSignalementUseCase(reports).decide(group.reportId, SignalementDecision.DISMISS, otherMaintainer, later)
+
+            assertThat(reports.reports.toList()).isEqualTo(settled)
+        }
+
+    @Test
+    fun `a report that came after the queue was read stays pending with its note`() =
+        runTest {
+            val reports = InMemorySignalementRepository()
+            reports.reports += listOf(peer(1), peer(2))
+            val seen = queue(reports).single().reportId
+            reports.reports += peer(3)
+
+            DecideSignalementUseCase(reports).decide(seen, SignalementDecision.DISMISS, maintainer, now)
+
+            assertThat(reports.listPending()).containsExactly(peer(3))
         }
 }

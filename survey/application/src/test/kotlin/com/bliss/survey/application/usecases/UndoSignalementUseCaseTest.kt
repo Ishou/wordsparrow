@@ -57,4 +57,25 @@ class UndoSignalementUseCaseTest {
 
             assertThat(result).isInstanceOf(UndoSignalementResult.NotFound::class)
         }
+
+    @Test
+    fun `reopens every report settled by the same decision, and none settled by another`() =
+        runTest {
+            val reports = InMemorySignalementRepository()
+            val earlier = handled("44444444-4444-7444-8444-444444444444").copy(triagedAt = Instant.parse("2026-07-10T09:00:00Z"))
+            val pending =
+                listOf(
+                    "11111111-1111-7111-8111-111111111111",
+                    "22222222-2222-7222-8222-222222222222",
+                    "33333333-3333-7333-8333-333333333333",
+                ).map { handled(it).copy(status = ReportStatus.PENDING, triagedAt = null, triagedBy = null) }
+            reports.reports += pending + earlier
+            val decidedAt = Instant.parse("2026-07-11T10:00:00Z")
+            DecideSignalementUseCase(reports).decide(pending.last().id, SignalementDecision.ACTION, triager, decidedAt)
+
+            UndoSignalementUseCase(reports).execute(pending.first().id)
+
+            assertThat(reports.listPending()).isEqualTo(pending)
+            assertThat(reports.findById(earlier.id)).isEqualTo(earlier)
+        }
 }

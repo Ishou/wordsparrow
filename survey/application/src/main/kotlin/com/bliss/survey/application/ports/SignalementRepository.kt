@@ -25,7 +25,7 @@ interface SignalementRepository {
 
     suspend fun findById(id: ReportId): PlayerReport?
 
-    /** Records the decision and erases the note, in one write (ADR-0103). */
+    /** Settles the group [id] stands for in the queue, up to [id] itself, and erases its notes, in one write (ADR-0116). */
     suspend fun updateStatus(
         id: ReportId,
         status: ReportStatus,
@@ -33,7 +33,7 @@ interface SignalementRepository {
         triagedAt: Instant,
     )
 
-    /** Reopen a triaged report: back to PENDING with triagedAt/triagedBy cleared (ADR-0116). */
+    /** Reopens every report settled by the same decision as [id], with triagedAt/triagedBy cleared (ADR-0116). */
     suspend fun revertToPending(id: ReportId)
 
     suspend fun anonymiseForUser(userId: UserId)
