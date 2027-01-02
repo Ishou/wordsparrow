@@ -299,7 +299,7 @@ open class InMemorySignalementRepository : SignalementRepository {
     ) {
         val decided = findById(id) ?: return
         reports.replaceAll {
-            if (!it.sameGroup(decided) || it.createdAt > decided.createdAt) {
+            if (!it.sameGroup(decided) || it.createdAt > decided.createdAt || it.status != ReportStatus.PENDING) {
                 it
             } else {
                 it.copy(status = status, triagedBy = triagedBy, triagedAt = triagedAt, note = null)

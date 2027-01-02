@@ -292,6 +292,32 @@ class PgSignalementRepositoryTest {
         }
 
     @Test
+    fun `updateStatus on an already-triaged report does not re-settle its stale group`() =
+        runTest {
+            val puzzle = UUID.randomUUID()
+
+            fun seen(second: Long) = report(puzzleId = puzzle, createdAt = now.plusSeconds(second))
+            val group = listOf(seen(1), seen(2))
+            group.forEach { reports.insert(it) }
+            val firstTriager = UserId(UUID.randomUUID())
+            val firstDecisionAt = now.plusSeconds(60)
+            reports.updateStatus(group.last().id, ReportStatus.ACTIONED, firstTriager, firstDecisionAt)
+            val settled =
+                group.map {
+                    it.copy(
+                        status = ReportStatus.ACTIONED,
+                        triagedAt = firstDecisionAt,
+                        triagedBy = firstTriager,
+                        note = null,
+                    )
+                }
+
+            reports.updateStatus(group.last().id, ReportStatus.DISMISSED, UserId(UUID.randomUUID()), now.plusSeconds(120))
+
+            assertThat(group.map { reports.findById(it.id) }).isEqualTo(settled)
+        }
+
+    @Test
     fun `anonymiseForUser nulls the reporter id`() =
         runTest {
             val userId = UserId(UUID.randomUUID())

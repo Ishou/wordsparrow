@@ -128,6 +128,22 @@ class DecideSignalementUseCaseTest {
         }
 
     @Test
+    fun `deciding an already-decided report does not re-settle the stale group`() =
+        runTest {
+            val reports = InMemorySignalementRepository()
+            reports.reports += listOf(peer(1), peer(2), peer(3))
+            val group = queue(reports).single()
+            DecideSignalementUseCase(reports).decide(group.reportId, SignalementDecision.ACTION, maintainer, now)
+            val settled = reports.reports.toList()
+            val later = now.plusSeconds(3600)
+            val otherMaintainer = UserId(UUID.fromString("88888888-8888-7888-8888-888888888888"))
+
+            DecideSignalementUseCase(reports).decide(group.reportId, SignalementDecision.DISMISS, otherMaintainer, later)
+
+            assertThat(reports.reports.toList()).isEqualTo(settled)
+        }
+
+    @Test
     fun `a report that came after the queue was read stays pending with its note`() =
         runTest {
             val reports = InMemorySignalementRepository()

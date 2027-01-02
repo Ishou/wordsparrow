@@ -213,7 +213,7 @@ class PgSignalementRepository(
 
         const val UPDATE_STATUS_SQL =
             "UPDATE player_reports r SET status = ?, triaged_by = ?, triaged_at = ?, note = NULL " +
-                "$SAME_GROUP_SQL AND r.created_at <= d.created_at"
+                "$SAME_GROUP_SQL AND r.created_at <= d.created_at AND r.status = 'pending'"
 
         const val REVERT_TO_PENDING_SQL =
             "UPDATE player_reports r SET status = 'pending', triaged_by = NULL, triaged_at = NULL $SAME_GROUP_SQL"
