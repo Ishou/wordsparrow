@@ -25,7 +25,7 @@ interface SignalementRepository {
 
     suspend fun findById(id: ReportId): PlayerReport?
 
-    /** Settles the group [id] stands for in the queue, up to [id] itself, and erases its notes, in one write (ADR-0115). */
+    /** Settles the group [id] stands for in the queue, up to [id] itself, and erases its notes, in one write (ADR-0116). */
     suspend fun updateStatus(
         id: ReportId,
         status: ReportStatus,
