@@ -71,6 +71,7 @@ class PostgresSessionSecretRepository(
              WHERE s.created_at < ?
                AND NOT EXISTS (SELECT 1 FROM lobby_players p WHERE p.session_id = s.session_id)
                AND NOT EXISTS (SELECT 1 FROM race_grids g WHERE g.session_id = s.session_id)
+               AND NOT EXISTS (SELECT 1 FROM friend_group_members m WHERE m.session_id = s.session_id)
             """
     }
 }
