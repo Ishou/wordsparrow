@@ -8,6 +8,7 @@ import com.bliss.grid.application.puzzle.AuthoredPuzzleSummary
 import com.bliss.grid.application.puzzle.KEPT_AFTER_REMOVAL
 import com.bliss.grid.application.puzzle.PagePosition
 import com.bliss.grid.application.puzzle.RemovedPuzzle
+import com.bliss.grid.application.puzzle.RemovedPuzzleSummary
 import com.bliss.grid.domain.authoring.AuthoredGridName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -137,6 +138,30 @@ class PostgresAuthoredPuzzleRepository(
                 it.setTimestamp(2, keptSince(now))
             },
         ) { rs -> RemovedPuzzle(rs.toPuzzle(rs.getString("payload")), rs.getTimestamp("removed_at").toInstant()) }.firstOrNull()
+
+    override fun listRemoved(
+        now: Instant,
+        limit: Int,
+        after: PagePosition?,
+    ): List<RemovedPuzzleSummary> =
+        query(
+            LIST_REMOVED_SQL,
+            {
+                it.setTimestamp(1, keptSince(now))
+                it.setTimestamp(2, after?.let { position -> Timestamp.from(position.at) })
+                it.setTimestamp(3, after?.let { position -> Timestamp.from(position.at) })
+                it.setObject(4, after?.id)
+                it.setInt(5, limit)
+            },
+        ) { rs ->
+            RemovedPuzzleSummary(
+                puzzleId = rs.getObject("puzzle_id", UUID::class.java),
+                authorName = rs.getString("author_name"),
+                createdAt = rs.getTimestamp("created_at").toInstant(),
+                removedAt = rs.getTimestamp("removed_at").toInstant(),
+                name = rs.getString("name"),
+            )
+        }
 
     override fun deleteByOwner(ownerId: UUID): Int = update(DELETE_SQL) { it.setObject(1, ownerId) }
 
@@ -296,6 +321,12 @@ class PostgresAuthoredPuzzleRepository(
         const val FIND_REMOVED_SQL =
             "SELECT p.puzzle_id, p.owner_id, r.author_name, r.name, r.entries, r.payload, p.created_at, r.removed_at " +
                 "FROM removed_authored_puzzles r JOIN authored_puzzles p USING (puzzle_id) WHERE p.puzzle_id = ? AND r.removed_at > ?"
+
+        const val LIST_REMOVED_SQL =
+            "SELECT p.puzzle_id, r.author_name, r.name, p.created_at, r.removed_at " +
+                "FROM removed_authored_puzzles r JOIN authored_puzzles p USING (puzzle_id) WHERE r.removed_at > ? " +
+                "AND (?::timestamptz IS NULL OR (r.removed_at, r.puzzle_id) < (?, ?::uuid)) " +
+                "ORDER BY r.removed_at DESC, r.puzzle_id DESC LIMIT ?"
 
         const val DELETE_REMOVED_SQL = "DELETE FROM removed_authored_puzzles WHERE puzzle_id = ?"
 

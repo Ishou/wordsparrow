@@ -245,6 +245,37 @@ class AuthoredPuzzleRouteTest {
     }
 
     @Test
+    fun `no route open to players, to its author or to a service serves a removed grid`() {
+        authored.remove(id, Instant.parse("2026-12-30T10:00:00Z"))
+        play(who = author.copy(capabilities = setOf("hint"))) {
+            val cells = """{"cells":[$CELLS]}"""
+            val answers =
+                listOf(
+                    client.get("/v1/puzzles/$id") { header("X-Service-Token", SERVICE_TOKEN) },
+                    postJson("validate", """{"filledCells":[$CELLS]}"""),
+                    postJson("verify", cells),
+                    postJson("hints", """{"row":0,"column":1,"direction":"across"}"""),
+                    postJson("check-word", cells),
+                    postJson("validate-word", cells),
+                    postJson("resolve-word", """{"clueText":"métal"}"""),
+                    client.get("/v1/puzzles/custom/$id/solution") { cookie("__Secure-ws_session", "c") },
+                )
+
+            assertThat(answers.map { it.status }).isEqualTo(listOf(HttpStatusCode.Gone) + List(7) { HttpStatusCode.NotFound })
+            assertThat(answers.map { it.bodyAsText() }.filter { "métal" in it || "OR" in it }).isEmpty()
+            assertThat(list().bodyAsText()).isEqualTo("""{"items":[],"nextCursor":null}""")
+        }
+    }
+
+    @Test
+    fun `the author erases a removed grid for good`() {
+        val now = Instant.parse("2026-12-30T10:00:00Z")
+        authored.remove(id, now)
+        play(who = author) { assertThat(erase().status).isEqualTo(HttpStatusCode.NoContent) }
+        assertThat(authored.restore(id, now)).isEqualTo(false)
+    }
+
+    @Test
     fun `the author lists and erases their grids without a subscription`() =
         play(who = author) {
             assertThat(list().bodyAsText()).contains(""""entries":[{"word":"Or","clue":"métal"}]""")

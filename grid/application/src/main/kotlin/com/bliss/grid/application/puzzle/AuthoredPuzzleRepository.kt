@@ -72,6 +72,13 @@ interface AuthoredPuzzleRepository {
         now: Instant,
     ): RemovedPuzzle?
 
+    /** The latest removed first, those that can still be restored; [after] is the last row of the page before. */
+    fun listRemoved(
+        now: Instant,
+        limit: Int,
+        after: PagePosition? = null,
+    ): List<RemovedPuzzleSummary>
+
     /** Account deletion (ADR-0132 §6): nothing is left, not even the ids; returns how many rows went. */
     fun deleteByOwner(ownerId: UUID): Int
 }
@@ -127,6 +134,16 @@ val KEPT_AFTER_REMOVAL: Duration = Duration.ofDays(30)
 data class RemovedPuzzle(
     val puzzle: AuthoredPuzzle,
     val removedAt: Instant,
+) {
+    val keptUntil: Instant get() = removedAt + KEPT_AFTER_REMOVAL
+}
+
+data class RemovedPuzzleSummary(
+    val puzzleId: UUID,
+    val authorName: String,
+    val createdAt: Instant,
+    val removedAt: Instant,
+    val name: String? = null,
 ) {
     val keptUntil: Instant get() = removedAt + KEPT_AFTER_REMOVAL
 }

@@ -13,6 +13,7 @@ import com.bliss.grid.application.puzzle.AuthoredPuzzleState
 import com.bliss.grid.application.puzzle.KEPT_AFTER_REMOVAL
 import com.bliss.grid.application.puzzle.PagePosition
 import com.bliss.grid.application.puzzle.RemovedPuzzle
+import com.bliss.grid.application.puzzle.RemovedPuzzleSummary
 import com.bliss.grid.domain.authoring.AuthoredGridName
 import com.bliss.grid.domain.model.Column
 import com.bliss.grid.domain.model.Direction
@@ -206,6 +207,7 @@ abstract class AuthoredPuzzleRepositoryContract {
         val over = DAY + KEPT_AFTER_REMOVAL
 
         assertThat(repository.findRemoved(id, over)).isNull()
+        assertThat(repository.listRemoved(over, limit = 10)).isEmpty()
         assertThat(repository.restore(id, over)).isFalse()
         assertThat(repository.remove(id, over)).isFalse()
         assertThat(repository.find(id)).isEqualTo(AuthoredPuzzleState.Erased)
@@ -237,6 +239,27 @@ abstract class AuthoredPuzzleRepositoryContract {
             assertThat(repository.restore(id, DAY)).isFalse()
             assertThat(repository.findRemoved(id, DAY)).isNull()
         }
+    }
+
+    @Test
+    fun `removed grids are listed page by page, the latest removed first`() {
+        create()
+        val sameInstant = List(5) { create().puzzleId.also { repository.remove(it, DAY) } }
+        val latest = createNamed().puzzleId.also { repository.remove(it, DAY.plusSeconds(1)) }
+
+        val seen = mutableListOf<RemovedPuzzleSummary>()
+        do {
+            val page =
+                repository.listRemoved(
+                    LAST_MOMENT,
+                    limit = 2,
+                    after = seen.lastOrNull()?.let { PagePosition(it.removedAt, it.puzzleId) },
+                )
+            seen += page
+        } while (page.isNotEmpty())
+
+        assertThat(seen.map { it.puzzleId }).isEqualTo(listOf(latest) + sameInstant.sortedByDescending { it.toString() })
+        assertThat(seen.first()).isEqualTo(RemovedPuzzleSummary(latest, "Camille", DAY, DAY.plusSeconds(1), "Léa"))
     }
 
     @Test

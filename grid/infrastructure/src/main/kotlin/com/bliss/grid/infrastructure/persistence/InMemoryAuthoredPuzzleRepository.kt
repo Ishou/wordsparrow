@@ -6,6 +6,7 @@ import com.bliss.grid.application.puzzle.AuthoredPuzzleState
 import com.bliss.grid.application.puzzle.AuthoredPuzzleSummary
 import com.bliss.grid.application.puzzle.PagePosition
 import com.bliss.grid.application.puzzle.RemovedPuzzle
+import com.bliss.grid.application.puzzle.RemovedPuzzleSummary
 import com.bliss.grid.domain.authoring.AuthoredGridName
 import java.sql.Connection
 import java.time.Instant
@@ -121,6 +122,19 @@ class InMemoryAuthoredPuzzleRepository : AuthoredPuzzleRepository {
         puzzleId: UUID,
         now: Instant,
     ): RemovedPuzzle? = rows[puzzleId]?.removed?.takeIf { now < it.keptUntil }
+
+    override fun listRemoved(
+        now: Instant,
+        limit: Int,
+        after: PagePosition?,
+    ): List<RemovedPuzzleSummary> =
+        rows.values
+            .mapNotNull { it.removed }
+            .filter { now < it.keptUntil }
+            .map { RemovedPuzzleSummary(it.puzzle.puzzleId, it.puzzle.authorName, it.puzzle.createdAt, it.removedAt, it.puzzle.name) }
+            .sortedByDescending { PagePosition(it.removedAt, it.puzzleId) }
+            .filter { after == null || PagePosition(it.removedAt, it.puzzleId) < after }
+            .take(limit)
 
     // The time of erasure is not kept here: nothing reads it back.
     private fun eraseIf(
