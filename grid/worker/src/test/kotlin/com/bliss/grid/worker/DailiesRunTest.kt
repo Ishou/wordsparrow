@@ -47,7 +47,7 @@ class DailiesRunTest {
         assertThat(work("--ensure-dailies")).isEqualTo(0)
 
         assertThat(shown(dailies)).isEqualTo(List(7) { "$it Grille du jour GRAND" })
-        assertThat(shown(small)).isEqualTo(List(4) { "$it Petite grille du jour PETIT" })
+        assertThat(shown(small)).isEqualTo(List(4) { "$it La mini du jour PETIT" })
     }
 
     @Test
@@ -83,7 +83,7 @@ class DailiesRunTest {
     @Test
     fun `a size that fails or throws does not stop the other, and the job fails`() {
         assertThat(work("--ensure-dailies", large = { _, _, _, _, _ -> error("database gone") })).isEqualTo(1)
-        assertThat(shown(small)).isEqualTo(List(4) { "$it Petite grille du jour PETIT" })
+        assertThat(shown(small)).isEqualTo(List(4) { "$it La mini du jour PETIT" })
 
         assertThat(
             makeDailies(dailiesRun(arrayOf("--ensure-dailies"))!!, InMemoryPuzzleRepository(), largePort, noGrid, today, distill = true),

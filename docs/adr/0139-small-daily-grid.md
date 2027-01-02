@@ -2,6 +2,7 @@
 
 ## Status
 Accepted. Builds on ADR-0042, ADR-0081, ADR-0089, ADR-0110, ADR-0117, ADR-0135 and ADR-0137.
+Amended 2027-01-02: §2, the name players read is « la mini ».
 
 ## Context
 A group of friends needs one short grid a day, the same for everybody, that each member
@@ -45,7 +46,8 @@ next night makes them. A corrections run stops at a blocked word, which stays pe
 
 - **A future date is a 404**, decided on the server's date before any grid is read. Members
   of a group start the same grid on the same day.
-- **Title** « Petite grille du jour ». **No `gridNumber`**: the date names it. Two counts side
+- **Title** « La mini du jour » (amended 2027-01-02, before the first grid was made). Players read « la mini »
+  everywhere, never « la petite »; the code keeps `small-daily`. **No `gridNumber`**: the date names it. Two counts side
   by side would be confused, and a number can be added later, since it follows from the date.
 - **Difficulty** is `facile`.
 - **`/v1/puzzles/daily/list` stays large only.** Released clients draw one grid per date.

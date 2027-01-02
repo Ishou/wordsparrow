@@ -41,7 +41,7 @@ class BlocklistScrubTest {
         scrub.scrub(job)
 
         assertThat(shown(dailies)).containsExactly("Grille du jour GRAND", "before INTACT")
-        assertThat(shown(small)).containsExactly("Petite grille du jour PETIT", "Petite grille du jour PETIT")
+        assertThat(shown(small)).containsExactly("La mini du jour PETIT", "La mini du jour PETIT")
         assertThat(scrub.regeneratedDates).isEqualTo(listOf(day))
     }
 
