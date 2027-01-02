@@ -1204,6 +1204,18 @@ export interface components {
             members: components["schemas"]["GroupMember"][];
             /** @description Today, then yesterday, in UTC like the daily grids. */
             days: components["schemas"]["GroupDay"][];
+            /**
+             * @description Small daily grids finished by the members since the group exists, those
+             *     who have left included. Never goes down.
+             * @example 128
+             */
+            minisFinished: number;
+            /**
+             * @description Days in a row on which at least one member finished the small grid, up to
+             *     today or yesterday in UTC; 0 otherwise. Never says who.
+             * @example 12
+             */
+            daysInARow: number;
         };
         GroupMember: {
             memberId: components["schemas"]["GroupMemberId"];

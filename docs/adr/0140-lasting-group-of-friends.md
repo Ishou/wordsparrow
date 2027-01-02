@@ -3,7 +3,7 @@
 ## Status
 
 Accepted (amended 2027-01-02: a valid cookie wins over a guest's headers when a
-browser sends both)
+browser sends both; a count and a flame that belong to the group)
 
 ## Context
 
@@ -158,6 +158,8 @@ Assets: who is in a group, the days and times of its members, their names.
 | Learning times before finishing | The server sends the times of a day only once the reader's own finish is recorded for it, as their browser declares it (§4) |
 | Learning letters | None is received, stored or sent |
 | Recording for another day, or much later | Today and yesterday only, on the server's clock; the first time stays |
+| Counting a finish twice | One finish for a member and a day, counted in the same write that records it, alone on the group |
+| Telling from the count or the flame who finished, or who did not | Both belong to the group. Nothing stored with them, and no answer, ties them to a member |
 | Flooding | 20 members in a group, and no creating or joining beyond 10 groups, checked when they are written; creating takes an account |
 | Script or hidden text in a name | The name of a group and the one a guest gives are bounded and tidied by the server; every name is rendered as text |
 | Names or codes in a log | Logs carry ids and counts only |
@@ -186,8 +188,9 @@ Assets: who is in a group, the days and times of its members, their names.
 - **One finish per player, in a table of its own.** One more erasure and one more
   cleanup to keep right; with the membership, both come for free.
 - **Passing the role of creator to the eldest member.** Nobody asked them.
-- **A longer history.** The trial needs none, and a calendar of the others' days is
-  what a reproach is made of.
+- **A longer history.** A calendar of the others' days is what a reproach is made
+  of. *(Amended 2027-01-02: the group keeps a count and a flame, and no past day — see
+  the amendment below.)*
 
 ## Amendment 2027-01-02 — a valid cookie wins over a guest's headers
 
@@ -196,3 +199,33 @@ and a guest's `X-Session-Id`/`X-Session-Secret`, if the frontend still holds the
 from before sign-in. The cookie wins when it is valid, and the guest's headers
 count only without a valid one, so that somebody who has signed in acts as their
 account, not as the guest they used to be.
+
+## Amendment 2027-01-02 — a memory that belongs to the group
+
+A group may look back on what it has done, and never on what one of its members has.
+It remembers two things.
+
+- **The count** of all the small grids its members have finished since it exists. It
+  only goes up: a member who leaves, is removed or deletes the account takes nothing
+  from it.
+- **The flame**: the number of days in a row on which **at least one** member finished
+  the grid of that day. It is alive while the last such day is today or yesterday
+  (UTC). Otherwise it is 0, and the site says nothing of a loss, nor of who kept it or
+  did not.
+
+**What counts.** A finish counts once for a member and a day, as it is first recorded.
+Saying it again, or from another device of the same account, adds nothing; neither does
+a sign-in that merges two places. Somebody who joins and says today's finish again
+counts for that group too. Each of a player's groups has its own count and flame.
+
+**Yesterday's grid** finished after midnight counts for yesterday, even when somebody
+has already finished today's: two days ago, then today, then yesterday is an unbroken
+run.
+
+**What is kept**, on the line of the group: the count, the last day on which somebody
+finished, the length of the run that ends there, and the length of the one that stopped
+two days before it, which yesterday's grid can still join to it. No list of past days,
+no name, no member. It goes with the group (§7).
+
+**The contract.** `minisFinished` and `daysInARow` in every group of `GET /v1/groups`,
+always present; 0 for a flame that is out. Neither comes with a date or a member.
