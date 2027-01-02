@@ -38,6 +38,16 @@ describe('the link to a grid made for a friend', () => {
     expect(screen.queryByRole('heading', { name: 'Signée Camille' })).toBeNull();
   });
 
+  it('shows the name of the grid, and always who made it', async () => {
+    const context = { authoredPuzzles: { open: async () => ({ ...grid('a', 'Camille'), authored: { authorName: 'Camille', name: 'Pour Léa' } }) }, soloEntriesStore: createInMemorySoloEntriesStore() } as unknown as AppRouterContext;
+    window.history.replaceState({}, '', '/pour-toi/a');
+    const router = createAppRouter({ context });
+    render(<AuthProvider authClient={{ whoami: vi.fn().mockResolvedValue(null) } as never} getPseudonym={() => 'Lapin 1'}><ToastProvider><RouterProvider router={router} /></ToastProvider></AuthProvider>);
+    expect(await screen.findByRole('heading', { name: 'Pour Léa' })).toBeInTheDocument();
+    expect(screen.getByText('Camille t’a fait une grille')).toBeInTheDocument();
+    expect(document.title).not.toContain('Pour Léa');
+  });
+
   it('remembers a grid once it is played, without its author, and forgets it once it is gone', async () => {
     let kept: Partial<KeptHome> = {};
     let gone = false;

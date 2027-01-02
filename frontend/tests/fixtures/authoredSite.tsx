@@ -25,10 +25,10 @@ export const refuse = (kind: AuthoredPuzzleErrorKind) => () => Promise.reject(ne
 export const PLAYER = { userId: 'player-1', displayName: 'Camille', capabilities: [] };
 
 /** The whole site at one address, for a player who made that grid. */
-export async function open(path: string, api: Partial<AuthoredPuzzles> = {}, whoami: () => Promise<unknown> = async () => PLAYER, lastName: string | null = null) {
+export async function open(path: string, api: Partial<AuthoredPuzzles> = {}, whoami: () => Promise<unknown> = async () => PLAYER, lastName: string | null = null, analytics = NOOP_ANALYTICS) {
   const authoredPuzzles = { open: async () => puzzle, list: async () => [summary], latest: async () => [summary], remove: async () => {}, ...api };
   const authoredMakings = makingsOf({ puzzles: authoredPuzzles as AuthoredPuzzles, drafts: localStorageAuthored, analytics: NOOP_ANALYTICS });
-  const context = { authoredPuzzles, authoredDrafts: localStorageAuthored, authoredMakings, soloEntriesStore: createInMemorySoloEntriesStore() } as unknown as AppRouterContext;
+  const context = { authoredPuzzles, authoredDrafts: localStorageAuthored, authoredMakings, analytics, soloEntriesStore: createInMemorySoloEntriesStore() } as unknown as AppRouterContext;
   window.history.replaceState({}, '', path);
   const router = createAppRouter({ context });
   render(<AuthProvider authClient={{ whoami } as never} getPseudonym={() => 'Lapin 1'} signInMemory={{ load: () => lastName, remember: () => {} } as never}><ToastProvider><RouterProvider router={router} /></ToastProvider></AuthProvider>);

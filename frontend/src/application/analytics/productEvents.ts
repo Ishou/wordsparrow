@@ -61,8 +61,9 @@ export function trackAuthoredCreated(analytics: AnalyticsPort, grid: Size): void
   emit(analytics, 'authored_created:v1', { gridSize: `${grid.width}x${grid.height}` });
 }
 
-export function trackAuthoredSent(analytics: AnalyticsPort): void {
+export function trackAuthoredSent(analytics: AnalyticsPort, named: boolean): void {
   emit(analytics, 'authored_sent:v1', {});
+  emit(analytics, 'authored_sent:v2', { named: named ? 'yes' : 'no' });
 }
 
 export function trackAuthoredOpened(analytics: AnalyticsPort): void {

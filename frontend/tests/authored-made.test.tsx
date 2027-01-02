@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { NOOP_ANALYTICS } from '@/application/analytics';
 import type { Puzzle } from '@/domain';
 import { ownLetters } from '@/ui/authored/ownLetters';
 import { entries, open, puzzle, refuse, summary } from './fixtures/authoredSite';
@@ -86,6 +87,14 @@ describe('the name of a grid a player made', () => {
     expect(rename).toHaveBeenCalledExactlyOnceWith('mine', ' Pour  Léa ');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(screen.getByRole('button', { name: 'Changer le nom' })).toHaveFocus());
+  });
+
+  it.each([['yes', named], ['no', puzzle]])('is only counted as there or not when the link is sent: %s', async (there, grid) => {
+    vi.stubGlobal('navigator', Object.create(navigator, { clipboard: { value: { writeText: async () => {} } } }));
+    const trackEvent = vi.fn();
+    await open('/mes-grilles/mine', { open: async () => grid }, undefined, null, { ...NOOP_ANALYTICS, trackEvent });
+    fireEvent.click(await button('Copier le lien'));
+    await waitFor(() => expect(trackEvent.mock.calls.map(([, action, name]) => [action, name])).toEqual([['authored_sent:v1', ''], ['authored_sent:v2', `named=${there}`]]));
   });
 
   it('goes away when it is emptied', async () => {

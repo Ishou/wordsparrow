@@ -1,6 +1,7 @@
 // The text twice as large, as a phone or a browser can set it alone (WCAG 1.4.4).
 import { expect, test, type Page } from '@playwright/test';
 
+import made from '../src/infrastructure/mocks/fixtures/authored.json' with { type: 'json' };
 import { EXAMPLE, openAs } from './lib/authored';
 import { answerWith, GUEST, signedIn } from './lib/api';
 import { settled } from './lib/play';
@@ -61,6 +62,24 @@ for (const width of [320, 390]) {
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(width);
     }
+  });
+
+  test(`the long name of a grid stays whole, ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const name = 'Anticonstitutionnellement et vôtre, Léa!';
+    const cells = made.cells.map((cell, i) => (cell.kind === 'definition' ? { ...cell, clueId: `clue-${i}` } : cell));
+    await answerWith(page, [...GUEST, { path: `/v1/puzzles/${EXAMPLE}`, body: { ...made, id: EXAMPLE, title: 'Grille', language: 'fr', hintsAllowed: 0, hintsRemaining: 0, cells, authored: { authorName: 'Camille', authorClueIds: [], name } } }]);
+    await page.goto(`/pour-toi/${EXAMPLE}`);
+    const title = page.getByRole('heading', { name });
+    await expect(title).toBeVisible();
+    await settled(page);
+    await twice(page);
+    const author = page.getByText('Camille t’a fait une grille');
+    const [words, signature, picture] = [(await title.boundingBox())!, (await author.boundingBox())!, await page.locator('[data-after]').evaluate((after) => after.previousElementSibling!.getBoundingClientRect().top)];
+    expect(words.x).toBeGreaterThanOrEqual(0);
+    expect(await title.evaluate((h1) => h1.scrollWidth - h1.clientWidth)).toBeLessThanOrEqual(0);
+    expect(words.y + words.height).toBeLessThanOrEqual(signature.y);
+    expect(signature.y + signature.height).toBeLessThanOrEqual(picture);
   });
 }
 

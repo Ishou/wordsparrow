@@ -74,7 +74,8 @@ player objects (ADR-0131 §3). Add none.
 | `frontend:solution_viewed:v1` | Letters of the solution are given on a past daily, a custom grid or a paper grid, once per visit for each part (ADR-0135, ADR-0128, ADR-0136) | `gridSize`, `part` (`"letter"` \| `"word"` \| `"grid"`) |
 | `frontend:day_played:v1` | First `grid_started` of a day in this browser | `days` (`1` \| `2` \| `3` \| `4+`): days with a start out of the last fourteen, this one included |
 | `frontend:authored_created:v1` | A subscriber's grid from their own words is made | `gridSize` |
-| `frontend:authored_sent:v1` | Its author copied or shared the link | (no properties) |
+| `frontend:authored_sent:v1` | Its author copied or shared the link; sent beside `v2` for one release cycle, then dropped | (no properties) |
+| `frontend:authored_sent:v2` | The same; never the name itself. A name given after the link was sent is not counted | `named` (`"yes"` \| `"no"`): whether the grid had a name then |
 | `frontend:authored_opened:v1` | The page of the link shows who made the grid; not when a player comes back to letters already written | (no properties) |
 | `frontend:player_removed:v1` | The host confirms that a player leaves the game (ADR-0029). Nothing about who was removed | `where` (`"waiting_room"` \| `"group"` \| `"race"`) |
 | `frontend:offer_viewed:v1` | The subscription offer is shown to a non-subscriber | `visitor` (`"guest"` \| `"signed_in"`) |
