@@ -62,3 +62,17 @@ fun distilledDailyBaseConstraints(): GridConstraints =
         minWordLength = PUZZLE_MIN_WORD_LENGTH,
         themeLimits = DAILY_THEME_LIMITS,
     )
+
+// The small daily: a few minutes on a phone, without a hard word (ADR-0139).
+const val SMALL_DAILY_WIDTH: Int = 6
+const val SMALL_DAILY_HEIGHT: Int = 8
+
+fun smallDailyConstraints(): GridConstraints =
+    GridConstraints(
+        width = SMALL_DAILY_WIDTH,
+        height = SMALL_DAILY_HEIGHT,
+        minWordLength = PUZZLE_MIN_WORD_LENGTH,
+        // A surface the corpus does not call hard may still have a rare sense among its clues.
+        themeLimits = DAILY_THEME_LIMITS + (Themes.RARE to 0),
+        withoutHardWords = true,
+    )

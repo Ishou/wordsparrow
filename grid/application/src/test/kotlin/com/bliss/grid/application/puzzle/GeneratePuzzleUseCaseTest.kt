@@ -9,6 +9,7 @@ import assertk.assertions.isNotNull
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import com.bliss.grid.domain.generation.ClueCooldownPolicy
+import com.bliss.grid.domain.generation.ClueId
 import com.bliss.grid.domain.generation.GridConstraints
 import com.bliss.grid.domain.generation.GridLayout
 import com.bliss.grid.domain.generation.WordRepository
@@ -18,6 +19,7 @@ import com.bliss.grid.domain.model.LetterCell
 import com.bliss.grid.domain.model.Position
 import com.bliss.grid.domain.model.Row
 import com.bliss.grid.domain.model.Word
+import com.bliss.grid.domain.model.WordClue
 import org.junit.jupiter.api.Test
 import kotlin.random.Random
 
@@ -304,6 +306,30 @@ class GeneratePuzzleUseCaseTest {
         assertThat(libraryUseCase(broken).executeDistilled(random = Random(1))).isNotNull()
     }
 
+    private fun smallUseCase(
+        vararg words: String,
+        hard: Set<String> = emptySet(),
+    ) = GeneratePuzzleUseCase(
+        wordRepository = ClueRepository(words.toList(), hard),
+        defaults = GridConstraints(width = 2, height = 2, withoutHardWords = true),
+        layoutLibrary = { _, _ -> listOf(GridLayout(listOf("#.", ".."))) },
+    )
+
+    @Test
+    fun `executeFromLibrary repeats the clue shown longest ago rather than leave the day empty`() {
+        val shown = listOf("AX", "BX").flatMap { listOf(ClueId(it, "old $it") to 9L, ClueId(it, "new $it") to 2L) }.toMap()
+        val tired = ClueCooldownPolicy.fromSet(shown.keys, shown)
+        val grid = smallUseCase("AX", "BX").executeFromLibrary(cooldownPolicy = tired, random = Random(1))!!
+        assertThat(grid.placements.map { it.chosenClue.text }.toSet()).isEqualTo(setOf("old AX", "old BX"))
+    }
+
+    @Test
+    fun `executeFromLibrary never falls back on a hard word, nor on a layout of its own`() {
+        assertThat(smallUseCase("AX", "BX", hard = setOf("BX")).executeFromLibrary(random = Random(1))).isNull()
+        val broken = GridLayout(listOf("#####", "#####", "#####", "#####", "####."))
+        assertThat(libraryUseCase(broken).executeFromLibrary(random = Random(1))).isNull()
+    }
+
     @Test
     fun `asDistilledGridGenerationPort routes generation through the distilled path`() {
         val useCase =
@@ -322,6 +348,25 @@ class GeneratePuzzleUseCaseTest {
             )
         assertThat(grid).isNotNull()
     }
+}
+
+/** Two clues for each word. */
+private class ClueRepository(
+    words: List<String>,
+    private val hard: Set<String>,
+) : WordRepository {
+    private val words = words.map { Word(it, listOf(WordClue("old $it"), WordClue("new $it"))) }
+
+    override fun findByLength(length: Int): List<Word> = words.filter { it.text.length == length }
+
+    override fun findByLengthAndPattern(
+        length: Int,
+        pattern: Map<Int, Char>,
+    ): List<Word> = findByLength(length).filter { word -> pattern.all { (i, letter) -> word.text[i] == letter } }
+
+    override fun containsLemma(text: String): Boolean = words.any { it.text == text }
+
+    override fun hardWords(): Set<String> = hard
 }
 
 private object EmptyWordRepository : WordRepository {

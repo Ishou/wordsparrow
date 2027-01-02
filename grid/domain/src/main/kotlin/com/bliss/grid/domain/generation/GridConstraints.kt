@@ -53,6 +53,8 @@ data class GridConstraints(
     val anchorCount: Int = 0,
     /** Target length of carved anchor runs. */
     val anchorLength: Int = 13,
+    /** Keeps hard words out of a library fill altogether, its last attempt included (ADR-0139). */
+    val withoutHardWords: Boolean = false,
 ) {
     /** [themeLimits] plus the size-dependent playful cap, unless one was set explicitly. */
     val effectiveThemeLimits: Map<String, Int>

@@ -161,6 +161,19 @@ class GeneratePuzzleUseCase(
         return result?.grid
     }
 
+    /** Library layouts only, so that no fallback brings a hard word back; a clue seen lately comes before a day without a grid (ADR-0139). */
+    fun executeFromLibrary(
+        cooldownPolicy: ClueCooldownPolicy = ClueCooldownPolicy.Inert,
+        random: Random = Random(clock.nanoTime()),
+        recentLayouts: Set<GridLayout> = emptySet(),
+    ): Grid? {
+        fromLibrary(defaults.width, defaults.height, cooldownPolicy, random, recentLayouts)?.let { return it }
+        val rankedOnly = ClueCooldownPolicy.fromSet(emptySet(), cooldownPolicy.daysSinceShown)
+        return fromLibrary(defaults.width, defaults.height, rankedOnly, random, recentLayouts)?.also {
+            log.warn("event=library_cooldown_fallback width={} height={}", defaults.width, defaults.height)
+        }
+    }
+
     /**
      * Run the retry loop and return the full [AttemptOutcome] — attempts count,
      * per-attempt wall time, per-attempt metrics, total time.

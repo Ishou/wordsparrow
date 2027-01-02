@@ -2,7 +2,9 @@ package com.bliss.grid.application.puzzle
 
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import assertk.assertions.isNull
+import assertk.assertions.isTrue
 import com.bliss.grid.domain.generation.DEFAULT_THEME_LIMITS
 import com.bliss.grid.domain.generation.Themes
 import org.junit.jupiter.api.Test
@@ -23,6 +25,16 @@ class PuzzleConstraintsTest {
         assertThat(distilledDailyBaseConstraints().themeLimits[Themes.OBSCURE]).isEqualTo(0)
         assertThat(dailyPuzzleConstraints().themeLimits).isEqualTo(DEFAULT_THEME_LIMITS + (Themes.OBSCURE to 0))
         assertThat(defaultPuzzleConstraints().themeLimits[Themes.OBSCURE]).isNull()
+    }
+
+    @Test
+    fun `the small daily is 6x8 and takes no hard, rare or obscure word`() {
+        val small = smallDailyConstraints()
+        assertThat(small.width to small.height).isEqualTo(6 to 8)
+        assertThat(small.withoutHardWords).isTrue()
+        assertThat(small.themeLimits[Themes.RARE]).isEqualTo(0)
+        assertThat(small.themeLimits[Themes.OBSCURE]).isEqualTo(0)
+        assertThat(distilledDailyBaseConstraints().withoutHardWords).isFalse()
     }
 
     @Test
