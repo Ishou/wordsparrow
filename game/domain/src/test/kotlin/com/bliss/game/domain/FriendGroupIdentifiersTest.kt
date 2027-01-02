@@ -69,6 +69,11 @@ class FriendGroupIdentifiersTest {
     }
 
     @Test
+    fun `a pseudonym padded with invisible characters is bound by its tidied length, not its raw one`() {
+        assertThat(Pseudonym.tidied("A" + "\u200B".repeat(40))).isEqualTo(Pseudonym("A"))
+    }
+
+    @Test
     fun `a stored name is read back as it is`() {
         assertThat(GroupName.stored(" Les  cousins ").value).isEqualTo(" Les  cousins ")
     }

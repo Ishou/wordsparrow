@@ -70,8 +70,11 @@ value class GroupName private constructor(
     }
 }
 
+// Far past any name, tidying the text would only cost time.
+private const val PSEUDONYM_MAX_RAW_LENGTH: Int = 1_000
+
 /** The name a guest gives to a group, where it stays long after the guest has closed the page. */
 fun Pseudonym.Companion.tidied(raw: String): Pseudonym {
-    require(raw.length <= Pseudonym.MAX_LENGTH) { "Pseudonym is too long" }
+    require(raw.length <= PSEUDONYM_MAX_RAW_LENGTH) { "Pseudonym is too long" }
     return Pseudonym(VisibleText.tidy(raw))
 }
