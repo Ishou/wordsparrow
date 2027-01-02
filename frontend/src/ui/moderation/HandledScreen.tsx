@@ -8,10 +8,11 @@ import { button, danger, errorText, quiet } from '@/ui/page/pageStyles';
 import { Sheet } from '@/ui/page/Sheet';
 import { SkyPage } from '@/ui/page/SkyPage';
 import { inCard, Settled } from './ClueCard';
+import { GridCard } from './GridCard';
 import { Nothing, ReportList, useLoaded } from './ReportList';
 import { handledByClue, REASON, type HandledClue } from './reportsModel';
 import type { ReportsScreenProps } from './ReportsScreen';
-import { card, clue, foot, footRow, headLine, muted, sections, small, why, word } from './reportStyles';
+import { afterGrids, card, clue, foot, footRow, headLine, muted, sections, small, why, word } from './reportStyles';
 
 function HandledCard({ handled, surveyClient, correctionClient }: { readonly handled: HandledClue; readonly surveyClient: SurveyClient; readonly correctionClient?: CorrectionClient }) {
   const self = useRef<HTMLElement>(null);
@@ -58,13 +59,15 @@ function HandledCard({ handled, surveyClient, correctionClient }: { readonly han
 }
 
 /** What was decided, and the way back. */
-export function HandledScreen({ surveyClient, correctionClient }: ReportsScreenProps) {
+export function HandledScreen({ surveyClient, correctionClient, gridModeration }: ReportsScreenProps) {
+  const grids = useLoaded(async () => (await gridModeration?.removed()) ?? []);
   const clues = useLoaded(() => surveyClient.listHandledSignalements().then(handledByClue));
   return (
     <SkyPage title={t('reports.history')} backTo="/signalements" wide>
       <div className={sections}>
-        {clues.items.length === 0 ? <Nothing>{t('reports.history.none')}</Nothing> : null}
-        <ReportList name={t('reports.clues')} loaded={clues} keyOf={({ key }) => key}>{(handled) => <HandledCard handled={handled} surveyClient={surveyClient} correctionClient={correctionClient} />}</ReportList>
+        {clues.items.length === 0 && grids.items.length === 0 ? <Nothing>{t('reports.history.none')}</Nothing> : null}
+        <ReportList name={t('reports.grids.removed')} loaded={grids} keyOf={({ id }) => id}>{(grid) => <GridCard grid={grid} moderation={gridModeration!} />}</ReportList>
+        <div className={afterGrids} hidden={grids.items === 'loading'}><ReportList name={t('reports.clues')} loaded={clues} keyOf={({ key }) => key}>{(handled) => <HandledCard handled={handled} surveyClient={surveyClient} correctionClient={correctionClient} />}</ReportList></div>
       </div>
     </SkyPage>
   );

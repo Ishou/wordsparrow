@@ -9,6 +9,7 @@ import { button, danger, errorText, field, fieldLabel, primary, quiet, textButto
 import { PlainField } from '@/ui/page/PlainField';
 import { Sheet } from '@/ui/page/Sheet';
 import { apart, dangerWords, footRow, muted } from './reportStyles';
+import { useStepFocus } from './useStepFocus';
 
 const writing = css({ height: 'auto', minHeight: '78px', paddingBlock: '12px', resize: 'none', lineHeight: '25px' });
 const impact = css({ minHeight: '20px' });
@@ -46,6 +47,7 @@ export function ClueSheet({ clue, owner, gridToOpen, correctionClient, open, onC
   const [failure, setFailure] = useState<string | null>(null);
   const atEnd = useRef(false);
   useBackDismiss(open, onClose);
+  useStepFocus(asks);
   useEffect(() => {
     if (!open) return;
     atEnd.current = false;
