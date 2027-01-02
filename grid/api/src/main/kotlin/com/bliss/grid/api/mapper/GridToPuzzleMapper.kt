@@ -88,7 +88,7 @@ class GridToPuzzleMapper {
             custom = custom,
             authored =
                 authored?.let {
-                    AuthoredPuzzleInfoDto(it.authorName, it.authorPlacements.map(clueIdByPlacement::getValue))
+                    AuthoredPuzzleInfoDto(it.authorName, it.authorPlacements.map(clueIdByPlacement::getValue), it.name)
                 },
         )
     }

@@ -52,4 +52,5 @@ data class ModeratedPuzzleDto(
     val authorName: String,
     val entries: List<AuthorEntryDto>,
     val createdAt: String,
+    val name: String? = null,
 )

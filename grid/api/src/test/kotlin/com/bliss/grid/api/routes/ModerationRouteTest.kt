@@ -13,6 +13,7 @@ import com.bliss.grid.application.auth.WhoAmI
 import com.bliss.grid.application.puzzle.AuthoredEntry
 import com.bliss.grid.application.puzzle.AuthoredPuzzle
 import com.bliss.grid.application.puzzle.AuthoredPuzzleState
+import com.bliss.grid.domain.authoring.AuthoredGridName
 import com.bliss.grid.domain.model.Grid
 import com.bliss.grid.infrastructure.persistence.InMemoryAuthoredPuzzleRepository
 import com.bliss.grid.infrastructure.persistence.InMemoryHintWriteCoordinator
@@ -47,12 +48,13 @@ class ModerationRouteTest {
     private val authored = InMemoryAuthoredPuzzleRepository()
     private val reports = InMemoryPuzzleReportRepository(authored)
     private val id = UUID.randomUUID()
+    private val author = UUID.randomUUID()
 
     @BeforeEach
     fun store() =
         runBlocking {
             val grid = Grid.fromPlacements(3, 3, emptyList())
-            val puzzle = AuthoredPuzzle(id, UUID.randomUUID(), "Camille", listOf(AuthoredEntry("Or", "métal")), grid, NOW.minusSeconds(60))
+            val puzzle = AuthoredPuzzle(id, author, "Camille", listOf(AuthoredEntry("Or", "métal")), grid, NOW.minusSeconds(60))
             InMemoryHintWriteCoordinator().withUserLock(puzzle.ownerId) { authored.create(it, puzzle) }
         }
 
@@ -174,6 +176,10 @@ class ModerationRouteTest {
                     """"lastReportedAt":"2026-12-30T10:00:00Z","createdAt":"2026-12-30T09:59:00Z"}],"nextCursor":null}""",
             )
             assertThat(call(HttpMethod.Get, "/moderation/puzzles/$id").second).contains(""""entries":[{"word":"Or","clue":"métal"}]""")
+
+            val name = (AuthoredGridName.parse("Pour Léa") as AuthoredGridName.Parsed.Accepted).name
+            authored.rename(id, author, name)
+            assertThat(call(HttpMethod.Get, "/moderation/puzzles/$id").second).contains(""""name":"Pour Léa"""")
             assertThat(call(HttpMethod.Get, "/moderation/puzzles?limit=0").first).isEqualTo(HttpStatusCode.BadRequest)
         }
 

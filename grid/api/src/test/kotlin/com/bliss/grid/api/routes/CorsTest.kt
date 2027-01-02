@@ -195,6 +195,24 @@ class CorsTest {
         }
 
     @Test
+    fun `preflight allows PUT for the name of a player's grid`() =
+        testApplication {
+            application { module() }
+
+            val response =
+                client.options("/v1/puzzles/authored/$validId/name") {
+                    headers {
+                        append(HttpHeaders.Origin, "https://wordsparrow.io")
+                        append(HttpHeaders.AccessControlRequestMethod, "PUT")
+                        append(HttpHeaders.AccessControlRequestHeaders, "content-type")
+                    }
+                }
+
+            assertThat(response.status).isEqualTo(HttpStatusCode.OK)
+            assertThat(response.headers[HttpHeaders.AccessControlAllowMethods]!!).contains("PUT")
+        }
+
+    @Test
     fun `actual POST from prod origin echoes Allow-Origin (hints, non-simple Content-Type)`() =
         testApplication {
             application { module() }

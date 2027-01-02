@@ -66,6 +66,7 @@ data class PuzzleResponse(
 data class AuthoredPuzzleInfoDto(
     val authorName: String,
     val authorClueIds: List<String>,
+    val name: String? = null,
 )
 
 /**
