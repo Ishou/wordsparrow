@@ -5,8 +5,12 @@ import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
 import com.bliss.game.application.ports.AccountDeletedException
+import com.bliss.game.application.ports.Clock
 import com.bliss.game.application.ports.LobbyRepository
+import com.bliss.game.application.usecases.FriendGroupUseCases
 import com.bliss.game.domain.GridConfig
+import com.bliss.game.domain.GroupName
+import com.bliss.game.domain.GroupPlayer
 import com.bliss.game.domain.Lobby
 import com.bliss.game.domain.LobbyCode
 import com.bliss.game.domain.LobbyId
@@ -15,6 +19,7 @@ import com.bliss.game.domain.Player
 import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.UserId
+import com.bliss.game.infrastructure.InMemoryFriendGroupRepository
 import com.bliss.game.infrastructure.InMemoryLobbyRepository
 import com.bliss.game.infrastructure.InMemoryLobbyWriteCoordinator
 import kotlinx.coroutines.test.runTest
@@ -47,11 +52,59 @@ class DeleteAccountTest {
                     }
                 }
 
-            assertThat(lobbies.deleteAccount(account, InMemoryLobbyWriteCoordinator(), now)).isEqualTo(setOf(seated.id))
+            assertThat(lobbies.deleteAccount(account, InMemoryLobbyWriteCoordinator(), groups(), now)).isEqualTo(setOf(seated.id))
 
             val left = store.findById(seated.id)!!.players.values
             assertThat(left.map { it.userId to it.pseudonym.value }.toSet()).isEqualTo(setOf(null to "Joueur supprimé", null to "Bob"))
         }
+
+    @Test
+    fun `the account leaves its groups too`() =
+        runTest {
+            val groups = groups()
+            val alice = GroupPlayer.Account(account)
+            groups.create(alice, seat.pseudonym, GroupName.of("Nous"))
+
+            InMemoryLobbyRepository().deleteAccount(account, InMemoryLobbyWriteCoordinator(), groups, now)
+
+            assertThat(groups.list(alice)).isEqualTo(emptyList())
+        }
+
+    @Test
+    fun `a renamed account takes its new name in lobbies and groups`() =
+        runTest {
+            val groups = groups()
+            val alice = GroupPlayer.Account(account)
+            val name = Pseudonym("Alicia")
+            groups.create(alice, seat.pseudonym, GroupName.of("Nous"))
+            val store = InMemoryLobbyRepository()
+            val seated = lobby(seat).also { store.save(it) }
+
+            assertThat(store.renameAccount(account, name, InMemoryLobbyWriteCoordinator(), groups)).isEqualTo(setOf(seated.id))
+
+            assertThat(
+                store
+                    .findById(seated.id)
+                    ?.players
+                    ?.values
+                    ?.map { it.pseudonym },
+            ).isEqualTo(listOf(name))
+            assertThat(
+                groups
+                    .list(alice)
+                    .single()
+                    .members
+                    .map { it.pseudonym },
+            ).isEqualTo(listOf(name))
+        }
+
+    private fun groups() =
+        FriendGroupUseCases(
+            InMemoryFriendGroupRepository(),
+            object : Clock {
+                override fun now() = now
+            },
+        )
 
     private fun lobby(vararg players: Player) =
         Lobby(

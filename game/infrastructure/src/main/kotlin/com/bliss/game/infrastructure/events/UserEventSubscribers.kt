@@ -5,6 +5,8 @@ import com.bliss.game.application.ports.Clock
 import com.bliss.game.application.ports.LobbyRepository
 import com.bliss.game.application.ports.LobbyRosterBroadcaster
 import com.bliss.game.application.ports.WebSocketRevocationBroadcaster
+import com.bliss.game.application.usecases.FriendGroupUseCases
+import com.bliss.game.domain.GroupPlayer
 import com.bliss.game.domain.LobbyId
 import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.UserId
@@ -33,6 +35,7 @@ class UserEventSubscribers(
     private val lobbies: LobbyRepository,
     private val rosterBroadcaster: LobbyRosterBroadcaster,
     private val coordinator: LobbyWriteCoordinator,
+    private val groups: FriendGroupUseCases,
     private val clock: Clock,
     private val wsRevocation: WebSocketRevocationBroadcaster? = null,
     private val json: Json = Json { ignoreUnknownKeys = true },
@@ -59,7 +62,7 @@ class UserEventSubscribers(
             subscribe(SUBJECT_DELETED, DURABLE_DELETED) { msg ->
                 val event = json.decodeFromString(UserDeletedPayload.serializer(), String(msg.data, Charsets.UTF_8))
                 val userId = UserId(event.userId)
-                val touched = lobbies.deleteAccount(userId, coordinator, clock.now())
+                val touched = lobbies.deleteAccount(userId, coordinator, groups, clock.now())
                 touched.forEach { rosterBroadcaster.notifyRosterChanged(it) }
                 // DB commits first under the advisory lock; WS close runs after for idempotent cleanup.
                 wsRevocation?.disconnectAllForUser(userId)
@@ -69,11 +72,7 @@ class UserEventSubscribers(
             subscribe(SUBJECT_RENAMED, DURABLE_RENAMED) { msg ->
                 val event = json.decodeFromString(UserRenamedPayload.serializer(), String(msg.data, Charsets.UTF_8))
                 val userId = UserId(event.userId)
-                val newPseudonym = Pseudonym.of(event.newDisplayName)
-                val touched =
-                    coordinator.withUserLock(userId) { conn ->
-                        lobbies.refreshUserPseudonym(conn, userId, newPseudonym)
-                    }
+                val touched = lobbies.renameAccount(userId, Pseudonym.of(event.newDisplayName), coordinator, groups)
                 touched.forEach { rosterBroadcaster.notifyRosterChanged(it) }
                 log.info("user.renamed processed: userId={} touched={} lobbies", event.userId, touched.size)
             }
@@ -138,12 +137,25 @@ class UserEventSubscribers(
     }
 }
 
-/** Refused first, so that no seat is given to the account while the ones it has are given up; returns the lobbies changed. */
+/** Refused first, so that the account is given no seat and no group while it loses those it has; returns the lobbies changed. */
 internal suspend fun LobbyRepository.deleteAccount(
     userId: UserId,
     coordinator: LobbyWriteCoordinator,
+    groups: FriendGroupUseCases,
     now: Instant,
 ): Set<LobbyId> {
     refuseAccount(userId, now)
+    groups.erase(GroupPlayer.Account(userId))
     return coordinator.withUserLock(userId) { anonymizeUserSeats(it, userId, UserEventSubscribers.REPLACEMENT_PSEUDONYM, now) }
+}
+
+/** Returns the lobbies changed. */
+internal suspend fun LobbyRepository.renameAccount(
+    userId: UserId,
+    pseudonym: Pseudonym,
+    coordinator: LobbyWriteCoordinator,
+    groups: FriendGroupUseCases,
+): Set<LobbyId> {
+    groups.renameAccount(userId, pseudonym)
+    return coordinator.withUserLock(userId) { refreshUserPseudonym(it, userId, pseudonym) }
 }

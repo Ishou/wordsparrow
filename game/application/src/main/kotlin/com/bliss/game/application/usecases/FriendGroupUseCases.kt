@@ -13,6 +13,7 @@ import com.bliss.game.domain.GroupName
 import com.bliss.game.domain.GroupPlayer
 import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.UserId
+import org.slf4j.LoggerFactory
 import java.time.LocalDate
 import java.time.ZoneOffset
 
@@ -40,6 +41,8 @@ class FriendGroupUseCases(
     private val repo: FriendGroupRepository,
     private val clock: Clock,
 ) {
+    private val log = LoggerFactory.getLogger(FriendGroupUseCases::class.java)
+
     /** Today and the day before, as the daily grids count them. */
     fun days(): List<LocalDate> = LocalDate.ofInstant(clock.now(), ZoneOffset.UTC).let { listOf(it, it.minusDays(1)) }
 
@@ -135,6 +138,14 @@ class FriendGroupUseCases(
     /** For a deleted account or an erased guest; their groups end with them when nobody else is there. */
     suspend fun erase(player: GroupPlayer): Int = everyGroupOf(player) { group, me -> group.without(me.id) }
 
+    /** Forgets what ADR-0140 §7 no longer keeps. */
+    suspend fun sweep() {
+        val forgotten = repo.forgetFinishes(days().last())
+        val cutoff = days().first().minusMonths(UNSEEN_MONTHS)
+        val unseen = repo.findUnseen(cutoff).onEach { id -> repo.mutate(id) { it.withoutUnseenSince(cutoff) } }.size
+        if (forgotten + unseen > 0) log.info("friend_group.gc.forgotten days={} groupsWithUnseenMembers={}", forgotten, unseen)
+    }
+
     private suspend fun everyGroupOf(
         player: GroupPlayer,
         edit: (FriendGroup, GroupMember) -> FriendGroup?,
@@ -190,4 +201,8 @@ class FriendGroupUseCases(
         } catch (_: TooManyGroupsException) {
             GroupOutcome.Refused(GroupError.TOO_MANY)
         }
+
+    private companion object {
+        const val UNSEEN_MONTHS = 12L
+    }
 }

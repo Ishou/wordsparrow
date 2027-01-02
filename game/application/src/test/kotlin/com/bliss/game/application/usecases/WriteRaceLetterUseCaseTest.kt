@@ -330,7 +330,7 @@ class WriteRaceLetterUseCaseTest {
             val guest = alice.copy(userId = null)
             racing(waiting.copy(ownerUserId = null, players = listOf(guest, bob).associateBy { it.playerId }))
             finish(bob)
-            val collector = LobbyGarbageCollector(repo, PurgeRecorder(), clock)
+            val collector = LobbyGarbageCollector(repo, PurgeRecorder(), clock, {})
 
             clock.advance(Duration.ofDays(6))
             write(guest, pPos, 'X')

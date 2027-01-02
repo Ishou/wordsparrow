@@ -14,6 +14,7 @@ import com.bliss.game.application.ports.SessionSecretRepository
 import com.bliss.game.application.usecases.ClaimLobbyOwnershipUseCase
 import com.bliss.game.application.usecases.CreateLobbyUseCase
 import com.bliss.game.application.usecases.EraseSessionUseCase
+import com.bliss.game.application.usecases.FriendGroupUseCases
 import com.bliss.game.application.usecases.JoinLobbyUseCase
 import com.bliss.game.application.usecases.LeaveAsGuestUseCase
 import com.bliss.game.application.usecases.LeaveLobbyUseCase
@@ -34,6 +35,7 @@ import com.bliss.game.application.usecases.StartGameUseCase
 import com.bliss.game.application.usecases.UpdateCellUseCase
 import com.bliss.game.infrastructure.HttpPuzzleProvider
 import com.bliss.game.infrastructure.HttpWordValidator
+import com.bliss.game.infrastructure.InMemoryFriendGroupRepository
 import com.bliss.game.infrastructure.InMemoryLobbyRepository
 import com.bliss.game.infrastructure.InMemoryLobbyWriteCoordinator
 import com.bliss.game.infrastructure.InMemorySessionSecretRepository
@@ -45,6 +47,7 @@ import com.bliss.game.infrastructure.events.NatsConnectionFactory
 import com.bliss.game.infrastructure.events.UserDeletedListener
 import com.bliss.game.infrastructure.events.UserEventSubscribers
 import com.bliss.game.infrastructure.persistence.BlissDatabase
+import com.bliss.game.infrastructure.persistence.PostgresFriendGroupRepository
 import com.bliss.game.infrastructure.persistence.PostgresLobbyRepository
 import com.bliss.game.infrastructure.persistence.PostgresLobbyWriteCoordinator
 import com.bliss.game.infrastructure.persistence.PostgresSessionSecretRepository
@@ -232,6 +235,11 @@ fun Application.module() {
     val sessionSecretRepository: SessionSecretRepository =
         if (pgDataSource != null) PostgresSessionSecretRepository(pgDataSource) else inMemorySecrets
     val sessionSecrets = SessionSecrets(sessionSecretRepository)
+    val friendGroups =
+        FriendGroupUseCases(
+            if (pgDataSource != null) PostgresFriendGroupRepository(pgDataSource) else InMemoryFriendGroupRepository(),
+            SystemClock,
+        )
     moduleLog.info(
         "game-api LobbyRepository backend: {}",
         if (pgDataSource != null) "postgres" else "in-memory",
@@ -288,6 +296,7 @@ fun Application.module() {
                 lobbyRepository,
                 rosterBroadcaster,
                 lobbyWriteCoordinator,
+                friendGroups,
                 SystemClock,
                 wsRevocationBroadcaster,
             )
@@ -345,6 +354,7 @@ fun Application.module() {
             repo = lobbyRepository,
             secrets = sessionSecretRepository,
             clock = SystemClock,
+            sweepGroups = friendGroups::sweep,
             waitingTtl = Duration.ofHours(24),
             completedTtl = Duration.ofDays(7),
             sweepInterval = Duration.ofMinutes(5),
@@ -381,10 +391,11 @@ fun Application.module() {
             EraseSessionUseCase(lobbyRepository),
             cookieVerifier,
             sessionSecrets,
+            friendGroups,
             liveRaces.rooms,
         )
         users(cookieVerifier, ListLobbiesForUser(lobbyRepository, lobbyRepository))
-        lobbyRebind(cookieVerifier, lobbyRepository, lobbyWriteCoordinator, sessionSecrets, liveRaces.rooms)
+        lobbyRebind(cookieVerifier, lobbyRepository, lobbyWriteCoordinator, sessionSecrets, friendGroups, liveRaces.rooms)
         lobbyWebSocketRoute(
             sessionManager,
             useCases,

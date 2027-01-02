@@ -145,6 +145,26 @@ abstract class FriendGroupRepositoryContract {
         }
 
     @Test
+    fun `it finds who has not come and forgets old days`() =
+        runBlocking<Unit> {
+            val anne = account()
+            val group = stored(anne)
+            val days = listOf(today, today.minusDays(1), today.minusDays(2))
+            repo.mutate(group.id) { days.fold(it) { so, day -> so.finishedBy(anne, day, null) } }
+
+            assertThat(group.id in repo.findUnseen(today)).isEqualTo(false)
+            assertThat(group.id in repo.findUnseen(today.plusDays(1))).isEqualTo(true)
+            assertThat(repo.forgetFinishes(today.minusDays(1))).isEqualTo(1)
+            assertThat(
+                group
+                    .read()
+                    ?.memberOf(anne)
+                    ?.finishes
+                    ?.keys,
+            ).isEqualTo(days.take(2).toSet())
+        }
+
+    @Test
     fun `an edit that fails changes nothing`() =
         runBlocking<Unit> {
             val group = stored()

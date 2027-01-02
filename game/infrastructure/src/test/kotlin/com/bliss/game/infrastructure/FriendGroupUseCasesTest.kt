@@ -221,6 +221,31 @@ class FriendGroupUseCasesTest {
         }
 
     @Test
+    fun `the sweep keeps today, yesterday and whoever came within twelve months`() =
+        runTest {
+            val group = created().welcome(bob)
+            groups.finish(anne, today, null)
+            now = now.plus(Duration.ofDays(1))
+            groups.finish(anne, today.plusDays(1), null)
+            groups.sweep()
+            assertThat(stored(group.id)?.memberOf(anne)?.finishes?.size).isEqualTo(2)
+
+            now = now.plus(Duration.ofDays(1))
+            groups.sweep()
+            assertThat(stored(group.id)?.memberOf(anne)?.finishes).isEqualTo(mapOf(today.plusDays(1) to null))
+
+            now = Instant.parse("2028-01-02T12:00:00Z")
+            groups.sweep()
+            assertThat(stored(group.id)?.members?.size).isEqualTo(2)
+            now = now.plus(Duration.ofDays(1))
+            groups.sweep()
+            assertThat(stored(group.id)?.members?.map { it.player }).isEqualTo(listOf(anne))
+            now = now.plus(Duration.ofDays(1))
+            groups.sweep()
+            assertThat(stored(group.id)).isNull()
+        }
+
+    @Test
     fun `signing in, a new name and a deletion reach every group`() =
         runTest {
             val ids = listOf(created(), created(chloe)).onEach { it.welcome(bob) }.map { it.id }

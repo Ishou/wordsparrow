@@ -4,6 +4,7 @@ import com.bliss.game.domain.FriendGroup
 import com.bliss.game.domain.GroupCode
 import com.bliss.game.domain.GroupId
 import com.bliss.game.domain.GroupPlayer
+import java.time.LocalDate
 
 /** Throws [AccountDeletedException] when a write gives a line to a deleted account, and [GuestForgottenException] to a guest without a remembered secret. */
 interface FriendGroupRepository {
@@ -20,6 +21,12 @@ interface FriendGroupRepository {
         id: GroupId,
         edit: (FriendGroup) -> FriendGroup?,
     ): FriendGroup?
+
+    /** Groups with a member last seen before [cutoff]. */
+    suspend fun findUnseen(cutoff: LocalDate): List<GroupId>
+
+    /** Forgets the days finished before [day]; returns how many. */
+    suspend fun forgetFinishes(day: LocalDate): Int
 }
 
 class TooManyGroupsException : RuntimeException("the player is in too many groups")
