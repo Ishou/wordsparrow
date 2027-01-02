@@ -4,18 +4,26 @@ import assertk.assertThat
 import assertk.assertions.contains
 import assertk.assertions.isEqualTo
 import assertk.assertions.startsWith
+import com.bliss.game.api.SystemClock
 import com.bliss.game.api.auth.CookieNames
 import com.bliss.game.api.dto.ProblemDetails
 import com.bliss.game.api.testRaces
 import com.bliss.game.application.auth.CookieVerifier
 import com.bliss.game.application.auth.WhoAmI
+import com.bliss.game.application.lobby.LobbyWriteCoordinator
 import com.bliss.game.application.ports.Clock
+import com.bliss.game.application.ports.FriendGroupRepository
 import com.bliss.game.application.usecases.CreateLobbyUseCase
+import com.bliss.game.application.usecases.FriendGroupUseCases
+import com.bliss.game.application.usecases.GroupOutcome
 import com.bliss.game.application.usecases.SessionSecrets
+import com.bliss.game.domain.GroupName
+import com.bliss.game.domain.GroupPlayer
 import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.SessionId
 import com.bliss.game.domain.SessionSecret
 import com.bliss.game.domain.UserId
+import com.bliss.game.infrastructure.InMemoryFriendGroupRepository
 import com.bliss.game.infrastructure.InMemoryLobbyRepository
 import com.bliss.game.infrastructure.InMemoryLobbyWriteCoordinator
 import com.bliss.game.infrastructure.InMemorySessionSecretRepository
@@ -34,6 +42,7 @@ import io.ktor.server.response.respondText
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Test
 import java.time.Instant
@@ -91,6 +100,49 @@ class LobbyRebindRouteTest {
 
             assertThat(rebind("b".repeat(64))).isEqualTo(HttpStatusCode.Forbidden)
             assertThat(rebind("a".repeat(64))).isEqualTo(HttpStatusCode.NoContent)
+        }
+
+    @Test
+    fun `rebind moves the guest's place in a group to the account`() =
+        testApplication {
+            val groups = FriendGroupUseCases(InMemoryFriendGroupRepository(), SystemClock)
+            val friend = GroupPlayer.Account(UserId("22222222-2222-2222-2222-222222222222"))
+            val group = (groups.create(friend, Pseudonym("Anne"), GroupName.of("Nous")) as GroupOutcome.Done).value
+            groups.join(GroupPlayer.Guest(SessionId(anonSessionId)), Pseudonym("Anon"), group.code)
+            setupApp(AlwaysValidVerifier(whoAmI), groups = groups)
+
+            client.post("/v1/lobbies/players/rebind") {
+                header(HttpHeaders.Cookie, "${CookieNames.SESSION}=valid-token")
+                contentType(ContentType.Application.Json)
+                setBody("""{"anonSessionId":"$anonSessionId"}""")
+            }
+
+            val members = groups.list(friend).single().members
+            assertThat(members.last().player).isEqualTo(GroupPlayer.Account(whoAmI.userId))
+            assertThat(members.last().pseudonym).isEqualTo(whoAmI.displayName)
+        }
+
+    @Test
+    fun `rebind never holds two connections at once`() =
+        testApplication {
+            val coordinator = InMemoryLobbyWriteCoordinator()
+            val store = InMemoryFriendGroupRepository()
+            val pooled =
+                object : FriendGroupRepository by store {
+                    // The lock stands for the only connection of a pool, and the timeout for the wait for another one.
+                    override suspend fun findByPlayer(player: GroupPlayer) =
+                        withTimeout(500) { coordinator.withUserLock(whoAmI.userId) { store.findByPlayer(player) } }
+                }
+            setupApp(AlwaysValidVerifier(whoAmI), groups = FriendGroupUseCases(pooled, SystemClock), coordinator = coordinator)
+
+            val response =
+                client.post("/v1/lobbies/players/rebind") {
+                    header(HttpHeaders.Cookie, "${CookieNames.SESSION}=valid-token")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"anonSessionId":"$anonSessionId"}""")
+                }
+
+            assertThat(response.status).isEqualTo(HttpStatusCode.NoContent)
         }
 
     @Test
@@ -228,6 +280,8 @@ class LobbyRebindRouteTest {
         verifier: CookieVerifier,
         repo: InMemoryLobbyRepository = InMemoryLobbyRepository(),
         secrets: SessionSecrets = SessionSecrets(InMemorySessionSecretRepository()),
+        groups: FriendGroupUseCases = FriendGroupUseCases(InMemoryFriendGroupRepository(), SystemClock),
+        coordinator: LobbyWriteCoordinator = InMemoryLobbyWriteCoordinator(),
     ) {
         application {
             install(ServerContentNegotiation) { json(JSON) }
@@ -251,7 +305,7 @@ class LobbyRebindRouteTest {
                 }
             }
             routing {
-                lobbyRebind(verifier, repo, InMemoryLobbyWriteCoordinator(), secrets, testRaces(repo).rooms)
+                lobbyRebind(verifier, repo, coordinator, secrets, groups, testRaces(repo).rooms)
             }
         }
     }

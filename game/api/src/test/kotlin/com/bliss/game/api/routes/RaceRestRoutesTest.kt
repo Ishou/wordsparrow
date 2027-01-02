@@ -27,6 +27,7 @@ import com.bliss.game.application.auth.WhoAmI
 import com.bliss.game.application.usecases.ClaimLobbyOwnershipUseCase
 import com.bliss.game.application.usecases.CreateLobbyUseCase
 import com.bliss.game.application.usecases.EraseSessionUseCase
+import com.bliss.game.application.usecases.FriendGroupUseCases
 import com.bliss.game.application.usecases.LeaveAsGuestUseCase
 import com.bliss.game.application.usecases.LeaveLobbyUseCase
 import com.bliss.game.application.usecases.LeaveMembershipUseCase
@@ -37,6 +38,7 @@ import com.bliss.game.domain.Player
 import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.Race
 import com.bliss.game.domain.accountDeleted
+import com.bliss.game.infrastructure.InMemoryFriendGroupRepository
 import com.bliss.game.infrastructure.InMemoryLobbyRepository
 import com.bliss.game.infrastructure.InMemoryLobbyWriteCoordinator
 import com.bliss.game.infrastructure.InMemorySessionSecretRepository
@@ -97,6 +99,7 @@ class RaceRestRoutesTest {
         val repo = fixture.repo
         val coordinator = InMemoryLobbyWriteCoordinator()
         val secrets = SessionSecrets(InMemorySessionSecretRepository())
+        val groups = FriendGroupUseCases(InMemoryFriendGroupRepository(), SystemClock)
         application {
             install(ContentNegotiation) { json(REST_JSON) }
             routing {
@@ -118,9 +121,10 @@ class RaceRestRoutesTest {
                     EraseSessionUseCase(repo),
                     cookies,
                     secrets,
+                    groups,
                     fixture.rooms,
                 )
-                lobbyRebind(cookies, repo, coordinator, secrets, fixture.rooms)
+                lobbyRebind(cookies, repo, coordinator, secrets, groups, fixture.rooms)
             }
         }
         repo.save(RaceSamples.waiting(*players))

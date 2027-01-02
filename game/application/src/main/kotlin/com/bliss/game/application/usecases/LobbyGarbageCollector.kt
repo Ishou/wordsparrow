@@ -42,12 +42,13 @@ import java.time.Instant
  *                  ownership (ADR-0055 amendment 2026-07-09, ADR-0066).
  *
  * Also forgets the secrets of guest sessions left without a seat, after [secretTtl] (default 30d),
- * and the deleted accounts it still refuses, after [refusalTtl] (default 1h).
+ * the deleted accounts it still refuses, after [refusalTtl] (default 1h), and what [sweepGroups] does (ADR-0140).
  */
 class LobbyGarbageCollector(
     private val repo: LobbyRepository,
     private val secrets: SessionSecretRepository,
     private val clock: Clock,
+    private val sweepGroups: suspend () -> Unit,
     val waitingTtl: Duration = Duration.ofHours(24),
     val completedTtl: Duration = Duration.ofDays(7),
     val ownerlessTtl: Duration = Duration.ofDays(7),
@@ -83,6 +84,7 @@ class LobbyGarbageCollector(
         val forgotten = alone("secrets") { secrets.forgetUnseated(now.minus(secretTtl)) } ?: 0
         if (forgotten > 0) log.info("session_secret.gc.forgotten count={} secretTtlDays={}", forgotten, secretTtl.toDays())
         alone("refused_accounts") { repo.forgetRefusedAccounts(now.minus(refusalTtl)) }
+        alone("friend_groups") { sweepGroups() }
         return evicted
     }
 

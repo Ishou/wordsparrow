@@ -17,13 +17,18 @@ import com.bliss.game.api.testRaces
 import com.bliss.game.application.auth.CookieVerifier
 import com.bliss.game.application.auth.WhoAmI
 import com.bliss.game.application.ports.Clock
+import com.bliss.game.application.ports.SessionSecretRepository
 import com.bliss.game.application.usecases.EraseSessionUseCase
+import com.bliss.game.application.usecases.FriendGroupUseCases
+import com.bliss.game.application.usecases.GroupOutcome
 import com.bliss.game.application.usecases.LeaveAsGuestUseCase
 import com.bliss.game.application.usecases.ListLobbiesForSession
 import com.bliss.game.application.usecases.SessionSecrets
 import com.bliss.game.domain.GamePuzzle
 import com.bliss.game.domain.GameSession
 import com.bliss.game.domain.GridConfig
+import com.bliss.game.domain.GroupName
+import com.bliss.game.domain.GroupPlayer
 import com.bliss.game.domain.Lobby
 import com.bliss.game.domain.LobbyCode
 import com.bliss.game.domain.LobbyId
@@ -32,7 +37,9 @@ import com.bliss.game.domain.LobbyTitle
 import com.bliss.game.domain.Player
 import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.SessionId
+import com.bliss.game.domain.SessionSecret
 import com.bliss.game.domain.UserId
+import com.bliss.game.infrastructure.InMemoryFriendGroupRepository
 import com.bliss.game.infrastructure.InMemoryLobbyRepository
 import com.bliss.game.infrastructure.InMemorySessionSecretRepository
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
@@ -118,6 +125,33 @@ class SessionsRouteTest {
             val summaries = JSON.decodeFromString<List<LobbySummaryDto>>(body)
             assertThat(summaries).hasSize(0)
             assertThat(body).contains("[]")
+        }
+
+    @Test
+    fun `erasing a session takes it out of its groups`() =
+        testApplication {
+            val groups = FriendGroupUseCases(InMemoryFriendGroupRepository(), clock)
+            val guest = GroupPlayer.Guest(SessionId(sessionId))
+            val store = InMemorySessionSecretRepository()
+            val asDatabase =
+                object : SessionSecretRepository by store {
+                    override suspend fun forget(sessionId: SessionId) {
+                        check(groups.list(guest).isEmpty()) { "a group still relies on this secret" }
+                        store.forget(sessionId)
+                    }
+                }
+            val group = (groups.create(GroupPlayer.Account(account), Pseudonym("Anne"), GroupName.of("Nous")) as GroupOutcome.Done).value
+            groups.join(guest, Pseudonym("Bob"), group.code)
+            val secrets = SessionSecrets(asDatabase).also { it.acceptsAndRemembers(guest.sessionId, SessionSecret("a".repeat(64))) }
+            setupApp(InMemoryLobbyRepository(), secrets = secrets, groups = groups)
+
+            val response = client.delete("/v1/sessions/$sessionId") { header("X-Session-Secret", "a".repeat(64)) }
+
+            assertThat(response.status).isEqualTo(HttpStatusCode.OK)
+
+            assertThat(groups.list(guest)).isEqualTo(emptyList())
+            assertThat(store.knows(guest.sessionId)).isEqualTo(false)
+            assertThat(groups.list(GroupPlayer.Account(account)).single().members).hasSize(1)
         }
 
     @Test
@@ -442,6 +476,7 @@ class SessionsRouteTest {
         repo: InMemoryLobbyRepository,
         cookies: CookieVerifier = verifier,
         secrets: SessionSecrets = SessionSecrets(InMemorySessionSecretRepository()),
+        groups: FriendGroupUseCases = FriendGroupUseCases(InMemoryFriendGroupRepository(), clock),
     ) {
         application {
             install(ServerContentNegotiation) { json(JSON) }
@@ -455,6 +490,7 @@ class SessionsRouteTest {
                     EraseSessionUseCase(repo),
                     cookies,
                     secrets,
+                    groups,
                     testRaces(repo).rooms,
                 )
             }

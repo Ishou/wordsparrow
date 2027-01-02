@@ -8,6 +8,7 @@ import com.bliss.game.domain.GroupId
 import com.bliss.game.domain.GroupPlayer
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.time.LocalDate
 
 /** For a server without a database; it never hears of a deleted account. */
 class InMemoryFriendGroupRepository : FriendGroupRepository {
@@ -38,6 +39,18 @@ class InMemoryFriendGroupRepository : FriendGroupRepository {
                 groups[id] = next
             }
             next
+        }
+
+    override suspend fun findUnseen(cutoff: LocalDate): List<GroupId> =
+        lock.withLock { groups.values.filter { group -> group.members.any { it.seenOn < cutoff } }.map { it.id } }
+
+    override suspend fun forgetFinishes(day: LocalDate): Int =
+        lock.withLock {
+            val old = groups.values.sumOf { group -> group.members.sumOf { member -> member.finishes.keys.count { it < day } } }
+            groups.replaceAll { _, group ->
+                group.copy(members = group.members.map { member -> member.copy(finishes = member.finishes.filterKeys { it >= day }) })
+            }
+            old
         }
 
     private fun of(player: GroupPlayer) = groups.values.filter { it.memberOf(player) != null }.sortedBy { it.memberOf(player)?.joinedAt }

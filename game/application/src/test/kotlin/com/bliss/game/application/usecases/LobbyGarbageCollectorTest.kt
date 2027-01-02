@@ -64,6 +64,19 @@ class LobbyGarbageCollectorTest {
         }
 
     @Test
+    fun `the groups of friends are swept too, and their failure stops nothing`() =
+        runTest {
+            val h = harness()
+            var swept = 0
+            val sweepGroups: suspend () -> Unit = { if (++swept == 1) error("no") }
+            val gc = LobbyGarbageCollector(h.repo, h.secrets, h.clock, sweepGroups)
+
+            repeat(2) { gc.sweepOnce() }
+
+            assertThat(swept).isEqualTo(2)
+        }
+
+    @Test
     fun `sweepOnce evicts a WAITING lobby older than the waiting TTL`() =
         runTest {
             val h = harness()
@@ -290,6 +303,7 @@ class LobbyGarbageCollectorTest {
                     repo = racingRepo,
                     secrets = h.secrets,
                     clock = h.clock,
+                    sweepGroups = {},
                     waitingTtl = waitingTtl,
                     completedTtl = completedTtl,
                     sweepInterval = sweepInterval,
@@ -415,7 +429,7 @@ class LobbyGarbageCollectorTest {
                     null
                 } as Logger
 
-            assertThat(LobbyGarbageCollector(failing, h.secrets, h.clock, log = log).sweepOnce()).isEqualTo(2)
+            assertThat(LobbyGarbageCollector(failing, h.secrets, h.clock, {}, log = log).sweepOnce()).isEqualTo(2)
 
             val error = "IllegalStateException"
             assertThat(warnings).isEqualTo(listOf(listOf("COMPLETED", null, error), listOf("IN_PROGRESS", lobbies[1].id.value, error)))
@@ -500,6 +514,7 @@ internal class GcHarness(
             repo = repo,
             secrets = secrets,
             clock = clock,
+            sweepGroups = {},
             waitingTtl = waitingTtl,
             completedTtl = completedTtl,
             ownerlessTtl = ownerlessTtl,

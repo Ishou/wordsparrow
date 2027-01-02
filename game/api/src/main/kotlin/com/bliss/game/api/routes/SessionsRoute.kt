@@ -21,9 +21,11 @@ import com.bliss.game.api.dto.ServerToClientFrame
 import com.bliss.game.api.mapper.toDto
 import com.bliss.game.application.auth.CookieVerifier
 import com.bliss.game.application.usecases.EraseSessionUseCase
+import com.bliss.game.application.usecases.FriendGroupUseCases
 import com.bliss.game.application.usecases.LeaveAsGuestUseCase
 import com.bliss.game.application.usecases.ListLobbiesForSession
 import com.bliss.game.application.usecases.SessionSecrets
+import com.bliss.game.domain.GroupPlayer
 import com.bliss.game.domain.LobbyId
 import com.bliss.game.domain.RaceEvent
 import com.bliss.game.domain.SessionId
@@ -47,6 +49,7 @@ fun Route.sessions(
     erase: EraseSessionUseCase,
     verifier: CookieVerifier,
     secrets: SessionSecrets,
+    groups: FriendGroupUseCases,
     rooms: LobbyRooms,
 ) {
     route("/v1/sessions") {
@@ -108,6 +111,7 @@ fun Route.sessions(
             if (!secrets.accepts(sessionId, call.sessionSecret())) return@delete call.respondSessionSecretMismatch()
             val userId = verifier.verifyFresh(call.request.cookies[CookieNames.SESSION])?.userId
             val result = rooms.erasing(sessionId, userId) { erase(sessionId, userId) }
+            groups.erase(GroupPlayer.Guest(sessionId))
             secrets.forget(sessionId)
             call.respond(
                 DeleteSessionResponseDto(

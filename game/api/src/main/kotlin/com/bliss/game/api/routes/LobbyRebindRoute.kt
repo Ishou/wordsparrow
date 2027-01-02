@@ -6,7 +6,9 @@ import com.bliss.game.application.auth.CookieVerifier
 import com.bliss.game.application.lobby.LobbyWriteCoordinator
 import com.bliss.game.application.ports.AccountDeletedException
 import com.bliss.game.application.ports.LobbyRepository
+import com.bliss.game.application.usecases.FriendGroupUseCases
 import com.bliss.game.application.usecases.SessionSecrets
+import com.bliss.game.domain.GroupPlayer
 import com.bliss.game.domain.Pseudonym
 import com.bliss.game.domain.SessionId
 import io.ktor.http.HttpStatusCode
@@ -32,6 +34,7 @@ fun Route.lobbyRebind(
     lobbies: LobbyRepository,
     coordinator: LobbyWriteCoordinator,
     secrets: SessionSecrets,
+    groups: FriendGroupUseCases,
     rooms: LobbyRooms,
 ) {
     post("/v1/lobbies/players/rebind") {
@@ -43,31 +46,39 @@ fun Route.lobbyRebind(
         val req = call.receive<RebindRequest>()
         val anonSessionId = SessionId(req.anonSessionId)
         if (!secrets.accepts(anonSessionId, call.sessionSecret())) return@post call.respondSessionSecretMismatch()
-        val touched =
+        val rebound =
             try {
                 coordinator.withUserLock(cached.userId) { conn ->
                     val fresh = verifier.verifyFresh(rawCookie)
                     if (fresh == null || fresh.userId != cached.userId) {
                         null
                     } else {
-                        lobbies.rebindAnonSeats(
-                            conn = conn,
-                            anonSessionId = anonSessionId,
-                            userId = fresh.userId,
-                            newPseudonym = fresh.displayName,
-                        )
+                        fresh to
+                            lobbies.rebindAnonSeats(
+                                conn = conn,
+                                anonSessionId = anonSessionId,
+                                userId = fresh.userId,
+                                newPseudonym = fresh.displayName,
+                            )
                     }
                 }
             } catch (_: AccountDeletedException) {
                 null
             }
-        if (touched == null) {
+        if (rebound == null) {
             return@post call.respond(HttpStatusCode.Unauthorized)
         }
+        val (account, touched) = rebound
         touched.forEach {
             // Compares the connections with the seats: a tab opened as a guest comes back under the account.
             rooms.snapshot(it)
             rooms.changed(it)
+        }
+        // Once the lock has given its connection back: a second one taken under it empties the pool when many pages load.
+        try {
+            groups.signIn(GroupPlayer.Guest(anonSessionId), GroupPlayer.Account(account.userId), account.displayName)
+        } catch (_: AccountDeletedException) {
+            return@post call.respond(HttpStatusCode.Unauthorized)
         }
         call.respond(HttpStatusCode.NoContent)
     }

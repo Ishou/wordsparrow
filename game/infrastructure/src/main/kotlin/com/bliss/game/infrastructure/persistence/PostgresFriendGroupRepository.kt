@@ -70,6 +70,22 @@ class PostgresFriendGroupRepository(
             next
         }
 
+    override suspend fun findUnseen(cutoff: LocalDate): List<GroupId> =
+        transaction { conn ->
+            conn.query(
+                "SELECT DISTINCT group_id FROM friend_group_members WHERE seen_on < ?",
+                { setObject(1, cutoff) },
+            ) { GroupId(uuid("group_id")) }
+        }
+
+    override suspend fun forgetFinishes(day: LocalDate): Int =
+        transaction { conn ->
+            conn.prepareStatement("DELETE FROM friend_group_finishes WHERE day < ?").use {
+                it.setObject(1, day)
+                it.executeUpdate()
+            }
+        }
+
     private fun replace(
         conn: Connection,
         before: FriendGroup,
