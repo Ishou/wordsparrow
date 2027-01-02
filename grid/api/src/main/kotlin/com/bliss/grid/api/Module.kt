@@ -14,6 +14,7 @@ import com.bliss.grid.api.routes.health
 import com.bliss.grid.api.routes.puzzleModeration
 import com.bliss.grid.api.routes.puzzles
 import com.bliss.grid.api.routes.respondProblem
+import com.bliss.grid.api.routes.smallDaily
 import com.bliss.grid.api.routes.wordClues
 import com.bliss.grid.api.routes.words
 import com.bliss.grid.application.analytics.AnalyticsEventSink
@@ -43,7 +44,6 @@ import com.bliss.grid.application.puzzle.ListDailyPuzzlesUseCase
 import com.bliss.grid.application.puzzle.LoadOrGeneratePuzzleUseCase
 import com.bliss.grid.application.puzzle.PUZZLE_BEST_OF_N
 import com.bliss.grid.application.puzzle.PuzzleReportRepository
-import com.bliss.grid.application.puzzle.PuzzleRepository
 import com.bliss.grid.application.puzzle.ReadCustomSolutionUseCase
 import com.bliss.grid.application.puzzle.ReadDailySolutionUseCase
 import com.bliss.grid.application.puzzle.ResolveWordUseCase
@@ -66,6 +66,7 @@ import com.bliss.grid.infrastructure.events.UserEventSubscribers
 import com.bliss.grid.infrastructure.layouts.ResourceLayoutLibrary
 import com.bliss.grid.infrastructure.persistence.CorrectionAwareWordRepository
 import com.bliss.grid.infrastructure.persistence.CsvWordRepository
+import com.bliss.grid.infrastructure.persistence.DailyPuzzleStore
 import com.bliss.grid.infrastructure.persistence.InMemoryAuthoredPuzzleRepository
 import com.bliss.grid.infrastructure.persistence.InMemoryBlocklistPreviewQuery
 import com.bliss.grid.infrastructure.persistence.InMemoryClueCooldownRepository
@@ -256,7 +257,7 @@ fun Application.module() {
     // dev / route tests run without a DB and use the in-memory pair so the
     // wire path stays exercisable without spinning up Testcontainers.
     val puzzleDataSource = Database.dataSource()
-    val puzzleRepository: PuzzleRepository
+    val puzzleRepository: DailyPuzzleStore
     val customPuzzleRepository: CustomPuzzleRepository
     val hintUsageRepository: HintUsageRepository
     val hintWriteCoordinator: HintWriteCoordinator
@@ -423,6 +424,13 @@ fun Application.module() {
             findPuzzle = findPuzzle,
         )
         dailySolution(ReadDailySolutionUseCase(puzzleRepository, clock))
+        smallDaily(
+            puzzleRepository.smallDailies(),
+            hintUsageRepository = hintUsageRepository,
+            verifyUsageRepository = verifyUsageRepository,
+            cookieVerifier = cookieVerifier,
+            clock = clock,
+        )
         authoredPuzzles(createAuthoredPuzzle, authoredPuzzleRepository, cookieVerifier, clock)
         puzzleModeration(authoredPuzzleRepository, puzzleReportRepository, clock = clock)
         customPuzzles(

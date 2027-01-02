@@ -84,7 +84,7 @@ internal const val PUZZLE_NOT_FOUND_TYPE: String =
     "https://bliss.example/errors/puzzle-not-found"
 private const val PUZZLE_REMOVED_TYPE: String =
     "https://bliss.example/errors/puzzle-removed"
-private const val NO_DAILY_PUZZLE_TYPE: String =
+internal const val NO_DAILY_PUZZLE_TYPE: String =
     "https://bliss.example/errors/no-daily-puzzle"
 internal const val PUZZLE_GENERATION_FAILED_TYPE: String =
     "https://bliss.example/errors/puzzle-generation-failed"
@@ -830,7 +830,7 @@ private fun serviceTokenMatches(
     )
 }
 
-private suspend fun hintBudgetFor(
+internal suspend fun hintBudgetFor(
     cookieVerifier: CookieVerifier,
     hintUsageRepository: HintUsageRepository,
     rawCookie: String?,
@@ -852,7 +852,7 @@ private suspend fun hintBudgetFor(
 }
 
 // Server-authoritative verify cooldown for the puzzle GET (ADR-0099): null when anonymous or no cooldown is active, else the remaining seconds so the client renders the countdown on load.
-private suspend fun verifyCooldownFor(
+internal suspend fun verifyCooldownFor(
     cookieVerifier: CookieVerifier,
     verifyUsageRepository: VerifyUsageRepository,
     rawCookie: String?,
