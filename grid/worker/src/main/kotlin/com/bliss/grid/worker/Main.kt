@@ -46,6 +46,7 @@ private val log = LoggerFactory.getLogger("com.bliss.grid.worker.Main")
 
 fun main(args: Array<String>) {
     MDC.put("run_id", UUID.randomUUID().toString())
+    val dailies = dailiesRun(args)
     val exit =
         when {
             args.contains("--help") || args.contains("-h") -> {
@@ -57,13 +58,7 @@ fun main(args: Array<String>) {
                 printUsage()
                 1
             }
-            args.contains("--regenerate-dailies") ->
-                runDailies(
-                    force = true,
-                    startOffset = intArg(args, "--start-offset", 0),
-                    windowDays = intArg(args, "--window-days", EnsureUpcomingDailiesUseCase.DEFAULT_WINDOW_DAYS),
-                )
-            args.contains("--ensure-dailies") -> runDailies(force = false)
+            dailies != null -> runDailies(dailies)
             args.contains("--process-corrections") -> runProcessCorrections()
             args.contains("--export-corrections") -> runExportCorrections()
             args.contains(MINE_LAYOUTS_FLAG) -> runLayoutTool(args, refine = false)
@@ -311,12 +306,7 @@ internal fun stringArg(
     return if (idx >= 0 && idx + 1 < args.size) args[idx + 1] else null
 }
 
-// force appends a fresh daily even when a row exists (ADR-0081); startOffset backdates the window, windowDays widens it.
-private fun runDailies(
-    force: Boolean,
-    startOffset: Int = 0,
-    windowDays: Int = EnsureUpcomingDailiesUseCase.DEFAULT_WINDOW_DAYS,
-): Int {
+private fun runDailies(run: DailiesRun): Int {
     val database =
         BlissDatabase(
             poolName = "grid-worker-hikari",
@@ -326,14 +316,14 @@ private fun runDailies(
     database.start()
     return try {
         val dataSource = database.dataSource() ?: error("DATABASE_URL produced a null DataSource")
-        val puzzleRepository: PuzzleRepository = PostgresPuzzleRepository(dataSource)
+        val words = correctedCorpus(PostgresCorrectionRepository(dataSource)::active)
         val distill = System.getenv("GRID_DAILY_DISTILL")?.toBooleanStrictOrNull() == true
-        executeAndExit(
-            puzzleRepository,
-            productionGridGenerationPort(distill = distill, words = correctedCorpus(PostgresCorrectionRepository(dataSource)::active)),
-            today = LocalDate.now(ZoneOffset.UTC).plusDays(startOffset.toLong()),
-            force = force,
-            windowDays = windowDays,
+        makeDailies(
+            run,
+            dailies = PostgresPuzzleRepository(dataSource),
+            largePort = productionGridGenerationPort(distill = distill, words = words),
+            smallPort = smallGridGenerationPort(words),
+            today = LocalDate.now(ZoneOffset.UTC),
             distill = distill,
         )
     } finally {
