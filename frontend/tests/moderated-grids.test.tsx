@@ -6,8 +6,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { GridModeration } from '@/application';
 import type { SurveyClient } from '@/application/survey';
 import { createHttpGridModeration } from '@/infrastructure';
-import { moderationHandlers, REMOVED_EXAMPLE } from '@/infrastructure/mocks/handlers/moderation';
+import { moderationHandlers, REMOVED_EXAMPLE, REPORTED_EXAMPLE } from '@/infrastructure/mocks/handlers/moderation';
 import { expectAxeClean } from '@/test/a11y';
+import { Toast, ToastProvider } from '@/ui/components/primitives';
 import { HandledScreen } from '@/ui/moderation/HandledScreen';
 import { ReportsScreen } from '@/ui/moderation/ReportsScreen';
 
@@ -25,7 +26,7 @@ afterAll(() => server.close());
 const clue = { reportId: 'r1', wordText: 'CHAT', clueText: 'Animal qui miaule', reason: 'erreur_sens', surface: 'daily', puzzleId: 'p1', count: 1, latestNote: null, latestAt: '2026-07-11T10:00:00Z', mine: false };
 function open(Screen: typeof ReportsScreen, clues: unknown[] = []) {
   const surveyClient = { listSignalements: vi.fn().mockResolvedValue(clues), listHandledSignalements: vi.fn().mockResolvedValue([]) } as unknown as SurveyClient;
-  const root = createRootRoute({ component: () => <Screen surveyClient={surveyClient} gridModeration={gridModeration} /> });
+  const root = createRootRoute({ component: () => <ToastProvider><Screen surveyClient={surveyClient} gridModeration={gridModeration} /><Toast /></ToastProvider> });
   return render(<RouterProvider router={createRouter({ routeTree: root, history: createMemoryHistory() })} />);
 }
 const press = async (name: string) => fireEvent.click(await screen.findByRole('button', { name }));
@@ -106,5 +107,38 @@ describe('the removed grids, in the history', () => {
     await press('Effacer');
     expect(await screen.findByText('Effacée')).toBeInTheDocument();
     await expect(gridModeration.read(REMOVED_EXAMPLE)).rejects.toMatchObject({ kind: 'gone' });
+  });
+});
+
+describe('a grid read by its link', () => {
+  const type = (value: string) => fireEvent.change(screen.getByRole('textbox', { name: 'Lien de la grille' }), { target: { value } });
+
+  it('finds the grid in what was pasted, removes it, says so and gives the focus back', async () => {
+    await gridModeration.dismiss(REPORTED_EXAMPLE);
+    open(ReportsScreen);
+    await press('Lire une grille par son lien');
+    await sheet('Lire une grille');
+    expect(screen.getByRole('button', { name: 'Lire' })).toBeDisabled();
+    type(`Regarde https://wordsparrow.io/play?grille=${REPORTED_EXAMPLE.toUpperCase()} !`);
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+
+    const reading = await sheet('Les perles du bureau');
+    expect(await reading.findByText('Sa spécialité')).toBeInTheDocument();
+    expect(reading.queryByRole('button', { name: 'Classer' })).toBeNull();
+    await press('Retirer');
+    expect(await screen.findByText('Les perles du bureau : retirée')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Lire une grille par son lien' })).toHaveFocus());
+    expect(await gridModeration.removed()).toHaveLength(2);
+  });
+
+  it('says when no grid is at this link, until the link changes', async () => {
+    open(ReportsScreen);
+    await press('Lire une grille par son lien');
+    await sheet('Lire une grille');
+    type('0190e3a4-7a2c-7c9e-8f13-0000000000ff');
+    await press('Lire');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Aucune grille à ce lien.');
+    type('0190e3a4-7a2c-7c9e-8f13-0000000000f');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

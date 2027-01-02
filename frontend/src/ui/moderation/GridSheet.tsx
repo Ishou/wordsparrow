@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { cx } from 'styled-system/css';
 import { AuthoredPuzzleError, type GridModeration, type ModeratedGrid } from '@/application';
 import { Skeleton } from '@/design-system';
-import { t } from '@/ui/i18n';
+import { t, type MessageKey } from '@/ui/i18n';
 import { useBackDismiss } from '@/ui/lib/useBackDismiss';
 import { button, danger, errorText, primary, quiet, textButton } from '@/ui/page/pageStyles';
 import { Sheet } from '@/ui/page/Sheet';
@@ -12,7 +12,8 @@ import { useStepFocus } from './useStepFocus';
 export const dayFr = (iso: string) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' }).format(new Date(iso));
 export const gridName = ({ name, authorName }: Pick<ModeratedGrid, 'name' | 'authorName'>) => name ?? t('reports.grid.unnamed', { author: authorName });
 
-export type GridDone = 'filed' | 'removed' | 'restored' | 'erased';
+export const GRID_DONE = { filed: 'reports.grid.filed', removed: 'reports.grid.removed', restored: 'reports.grid.restored', erased: 'reports.grid.erased' } as const satisfies Record<string, MessageKey>;
+export type GridDone = keyof typeof GRID_DONE;
 
 const failureOf = (error: unknown) => t(error instanceof AuthoredPuzzleError && error.kind === 'gone' ? 'reports.grid.gone' : 'reports.failed');
 
