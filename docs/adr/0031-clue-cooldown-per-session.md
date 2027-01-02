@@ -479,3 +479,59 @@ Production corpus, 15×12, three chains of 80 consecutive dailies, same seeds. T
 The daily generation now reads the stored grids of 90 days on either side, to show the clues
 of a word in turn (ADR-0123, amendment of the same day). `maxGapDays` still bounds the refusal
 and is no longer the read radius. The target share of playful clues cited above is dropped.
+
+## Amendment (2027-01-02): the crossings settle a clue that several words share
+
+### Context
+A clue that goes to several words is wanted: it makes the difficulty, and the crossings tell
+which word it is. Where no crossing tells them apart, the player can only guess. Such a pair
+was met in a grid: the two words differed by their first letter, which no other word crossed.
+
+Within a length, 3.9 % of the corpus's (word, clue) pairs share their clue with another word.
+
+### Decision
+- **A clue is refused for a word in a slot when another word fits it there as well**: same
+  length, a clue with the same `readingKey`, and the same letter at every crossed position.
+  The word keeps its other clues; with none left, it goes elsewhere.
+- **The layout decides, not the fill.** A position is crossed when another slot runs through
+  it, whatever letter it ends up with.
+- **The same answer is no doubt**, accents folded. Neither is a word whose hyphens fall
+  elsewhere: the grid draws them (ADR-0096).
+- **The rule has no exception in the generator**, not even on the last library attempt, which
+  lifts the other word rules (ADR-0137). In a player's own grid (ADR-0132) it binds only the
+  words the generator adds: the author's words and clues stand.
+- The words sharing a clue are indexed once per `Lexicon`, so a correction (ADR-0108) that
+  rewords or drops a clue counts from the next index.
+
+It sits here rather than in ADR-0123: that one ranks the clues a word may show, this one and
+the two rules above say which it may not.
+
+### Consequences
+Production corpus, same seeds before and after. "Open" is a slot whose clue another word fits:
+
+| Size | Grids | Open slots, before → after | Grids with one, before → after | Pairs refused at least once | Failed fills | Median CPU time |
+|---|---|---|---|---|---|---|
+| 6×8 on demand | 200 | 3 → 0 of 2,984 | 1.5 % → 0 | 22 | 0 → 0 | 2 ms → 2 ms |
+| 6×8, chain of dailies | 200 | 1 → 0 of 2,972 | 0.5 % → 0 | 22 | 0 → 0 | 3 ms → 2 ms |
+| 11×11 | 30 | 0 → 0 of 992 | 0 → 0 | 57 | 0 → 0 | 0.25 s → 0.26 s |
+| 15×12 on demand | 30 | 0 → 0 of 1,552 | 0 → 0 | 57 | 0 → 0 | 0.51 s → 0.50 s |
+| 15×12, chain of dailies | 200 | 5 → 0 of 10,680 | 2.5 % → 0 | 70 | 0 → 0 | 0.45 s → 0.48 s |
+| 22×15 | 30 | 4 → 0 of 3,035 | 10 % → 0 | 58 | 0 → 0 | 0.63 s → 0.56 s |
+| 28×20, library | 30 | 1 → 0 of 4,368 | 1 of 24 → 0 | 71 | 6 → 6 | 2.1 s → 2.8 s |
+| 28×20, dense | 30 | 5 → 0 of 5,196 | 4 of 27 → 0 | 100 | 3 → 0 | 0.71 s → 0.64 s |
+
+A chain runs under the clue cooldown, after 20 days of warm-up. The machine was shared and
+busy: times and the 28×20 failures, which depend on a deadline, only show an order of size.
+
+- Few clues are open at any time: no size fails more often, and no cost shows in the times
+  except perhaps at 28×20, to be measured again on a quiet machine.
+- `readingKey` drops plurals, so a clue in the singular and the same one in the plural raise
+  a doubt although their number tells them apart. It costs a clue, never a wrong one.
+
+Not covered:
+- **A word whose clue is worded differently.** The generator compares wording, not meaning:
+  two synonyms under two synonymous clues are left to the daily reading.
+- **A word absent from the corpus** that the player may think of.
+- **Two open words that cross at the very letter that tells them apart**, each with its
+  sister fitting the other's. Each counts as crossed there.
+- **Grids already stored**, and a correction written into one: neither is checked.

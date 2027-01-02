@@ -44,6 +44,9 @@ internal class Slot(
     /** Sum of all per-position crossing counts. Used for degree tie-break in MRV. */
     val degree: Int get() = crossings.sumOf { it.size }
 
+    /** Positions whose letter another word gives too. */
+    val crossedPositions: List<Int> get() = crossings.indices.filter { crossings[it].isNotEmpty() }
+
     /** True when this slot has been bound to a word by the search. */
     val isAssigned: Boolean get() = assigned != null
 

@@ -41,13 +41,17 @@ internal class WordAcceptor(
      *  - it is not one plural too many;
      *  - at least one of its clues has theme within the live cap, is
      *    not on cooldown, is not already in the grid and asks for a genre
-     *    of answer the grid does not have yet.
+     *    of answer the grid does not have yet;
+     *  - that clue is [settled] by the crossings of the slot.
      */
-    fun accepts(word: Word): Boolean {
+    fun accepts(
+        word: Word,
+        settled: (WordClue) -> Boolean = { true },
+    ): Boolean {
         if (word.text in usedWords) return false
         if (lemmasOf(word).any { it in usedLemmas }) return false
         if (plurals >= maxPlurals && word.isPlural()) return false
-        return hasUsableClue(word)
+        return word.clues.any { isUsable(word, it) && settled(it) }
     }
 
     fun isLatePlural(word: Word): Boolean = pluralsLast && word.isPlural()
@@ -55,15 +59,16 @@ internal class WordAcceptor(
     fun isRecentAnswer(word: Word): Boolean = cooldownPolicy.isRecentAnswer(word.text)
 
     /**
-     * Pick a usable clue for [word] (theme-fitting, not on cooldown, not in the grid): the one shown
+     * Pick a usable clue for [word] (theme-fitting, not on cooldown, not in the grid, [settled]): the one shown
      * longest ago among playful and non-themed clues, other themes only for want of these (ADR-0123).
      * Returns null if no usable clue exists (caller skips the word).
      */
     fun pickClue(
         word: Word,
         random: Random,
+        settled: (WordClue) -> Boolean = { true },
     ): WordClue? {
-        val usable = word.clues.filter { isUsable(word, it) }
+        val usable = word.clues.filter { isUsable(word, it) && settled(it) }
         if (usable.isEmpty()) return null
         val open = usable.filter { it.theme == null || it.theme == Themes.PLAYFUL }.ifEmpty { usable }
         val pool = cooldownPolicy.daysSinceShown?.let { longestUnseen(word, open, it) } ?: open
@@ -121,8 +126,6 @@ internal class WordAcceptor(
 
     // The surface's own lemma plus every other lemma the corpus records for it (dropped by the loader merge).
     private fun lemmasOf(word: Word): Set<String> = surfaceLemmas.lemmasOf(word.text) + word.lemma
-
-    private fun hasUsableClue(word: Word): Boolean = word.clues.any { isUsable(word, it) }
 
     private fun isUsable(
         word: Word,

@@ -1,6 +1,7 @@
 package com.bliss.grid.domain.generation
 
 import com.bliss.grid.domain.model.Word
+import com.bliss.grid.domain.model.WordClue
 import kotlin.random.Random
 
 /**
@@ -46,6 +47,9 @@ internal class Lexicon(
 
     /** [allMask] without the hard words of the corpus. */
     private val easyMask: Array<LongArray>
+
+    /** Per length, the words sharing a clue, by what that clue reads like; the corpus revision rebuilds it with the rest. */
+    private val wordsByReading: List<Map<String, List<Word>>> by lazy { words.map(::sharedReadings) }
 
     /** Per-length word count. */
     private val countByLen: IntArray
@@ -107,6 +111,24 @@ internal class Lexicon(
                 ?: (maxLen downTo 2).firstOrNull { countByLen[it] >= 1 }
                 ?: 2
     }
+
+    private fun sharedReadings(words: List<Word>): Map<String, List<Word>> {
+        val byReading = HashMap<String, MutableSet<Word>>()
+        for (word in words) {
+            for (clue in word.clues) byReading.getOrPut(clue.readingKey) { LinkedHashSet() } += word
+        }
+        return byReading.filter { (reading, sharing) -> reading.isNotEmpty() && sharing.size > 1 }.mapValues { it.value.toList() }
+    }
+
+    /** True iff the letters at [crossed] rule out every other word [clue] goes to. A hyphen shows in the grid, so it rules out too (ADR-0031). */
+    fun isSettled(
+        word: Word,
+        clue: WordClue,
+        crossed: List<Int>,
+    ): Boolean =
+        wordsByReading[word.text.length][clue.readingKey].orEmpty().none { other ->
+            other.text != word.text && other.separators == word.separators && crossed.all { other.text[it] == word.text[it] }
+        }
 
     private fun maskWithout(excluded: (Word) -> Boolean): Array<LongArray> =
         Array(maxLength + 1) { l ->
