@@ -18,9 +18,15 @@ import java.time.format.DateTimeParseException
 
 private const val SOLUTION_NOT_AVAILABLE_TYPE: String = "https://bliss.example/errors/solution-not-available"
 
-/** `GET /v1/puzzles/daily/solution`: the letters of a past daily, the same for everyone (ADR-0135). */
-fun Route.dailySolution(readDailySolution: ReadDailySolutionUseCase) {
-    get("/v1/puzzles/daily/solution") {
+internal const val DAILY_SOLUTION_PATH: String = "/v1/puzzles/daily/solution"
+internal const val SMALL_DAILY_SOLUTION_PATH: String = "/v1/puzzles/small-daily/solution"
+
+/** The letters of a past daily, the same for everyone (ADR-0135), at the [path] of its size (ADR-0139). */
+fun Route.dailySolution(
+    readDailySolution: ReadDailySolutionUseCase,
+    path: String = DAILY_SOLUTION_PATH,
+) {
+    get(path) {
         val date = parseDate(call.parameters["date"])
         if (date == null) {
             call.response.header(HttpHeaders.CacheControl, "no-store")
@@ -65,7 +71,7 @@ internal fun lettersOf(grid: Grid): List<RevealedCellDto> =
             (cell as? LetterCell)?.let { RevealedCellDto(position.row.value, position.column.value, it.letter.toString()) }
         }.sortedWith(compareBy({ it.row }, { it.column }))
 
-private fun parseDate(raw: String?): LocalDate? =
+internal fun parseDate(raw: String?): LocalDate? =
     try {
         raw?.let(LocalDate::parse)
     } catch (_: DateTimeParseException) {
