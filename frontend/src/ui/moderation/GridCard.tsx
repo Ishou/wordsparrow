@@ -5,11 +5,10 @@ import { t, type MessageKey } from '@/ui/i18n';
 import { relativeTimeFr } from '@/ui/lib/relativeTimeFr';
 import { deep, quiet } from '@/ui/page/pageStyles';
 import { inCard, Settled } from './ClueCard';
-import { dayFr, gridName, GridSheet, type GridDone } from './GridSheet';
+import { dayFr, GRID_DONE, gridName, GridSheet, type GridDone } from './GridSheet';
 import { card, foot, footRow, harmful, headLine, muted, small, why, word } from './reportStyles';
 
 const REASON = { insult: 'reports.grid.insult', private_person: 'reports.grid.privatePerson', sexual_or_violent: 'reports.grid.sexualOrViolent', other: 'reports.reason.other' } as const satisfies Record<GridReportReason, MessageKey>;
-const DONE = { filed: 'reports.grid.filed', removed: 'reports.grid.removed', restored: 'reports.grid.restored', erased: 'reports.grid.erased' } as const satisfies Record<GridDone, MessageKey>;
 const unbroken = css({ whiteSpace: 'nowrap' });
 
 /** A grid of a player: reported and to be judged, or removed and to be put back. */
@@ -31,7 +30,7 @@ export function GridCard({ grid, moderation }: { readonly grid: ReportedGrid | R
       {reports.length > 0 ? <p className={cx(why, harmful)}>{reports.map((report) => (reports.length > 1 && report.count > 1 ? `${t(REASON[report.reason])} (${report.count})` : t(REASON[report.reason]))).join(', ')}</p> : null}
       <p className={muted}>{[grid.name ? t('reports.grid.by', { author: grid.authorName }) : null, 'keptUntil' in grid ? t('reports.grid.kept', { day: dayFr(grid.keptUntil) }) : relativeTimeFr(grid.lastReportedAt)].filter(Boolean).join(', ')}</p>
       <div className={foot}>
-        {done ? <Settled key={done} action={done === 'removed' ? { label: t(stuck ? 'reports.retry' : 'reports.grid.putBack'), onClick: () => void putBack() } : undefined}>{t(stuck ? 'reports.grid.stuck' : DONE[done])}</Settled> : (
+        {done ? <Settled key={done} action={done === 'removed' ? { label: t(stuck ? 'reports.retry' : 'reports.grid.putBack'), onClick: () => void putBack() } : undefined}>{t(stuck ? 'reports.grid.stuck' : GRID_DONE[done])}</Settled> : (
           <div className={footRow}><button type="button" className={cx(small, reports.length > 0 ? deep : quiet)} onClick={() => setOpen(true)} aria-label={t('reports.grid.read.what', { what: name })}>{t('reports.grid.read')}</button></div>
         )}
       </div>
