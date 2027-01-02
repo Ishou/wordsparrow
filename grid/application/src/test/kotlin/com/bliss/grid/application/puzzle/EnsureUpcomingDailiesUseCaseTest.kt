@@ -367,6 +367,28 @@ class EnsureUpcomingDailiesUseCaseTest {
             .isEqualTo(setOf(2, 3).map { GridLayout.of(gridWithClueCellCount(it)) }.toSet())
     }
 
+    @Test
+    fun `a clue of the other daily is left out on its own day and three days before or after`() {
+        val other = TrackingPuzzleRepository()
+        val near = listOf(-3L, 0L, 3L).associateWith { ClueId("NARFE", "other daily at $it") }
+        val far = listOf(-4L, 4L).associateWith { ClueId("BLIRE", "other daily at $it") }
+        (near + far).forEach { (offset, clue) -> other.seedDaily(today.plusDays(offset), storedFromPairs(clue)) }
+        val port = RecordingPort(grids = { successfulGrid() })
+
+        EnsureUpcomingDailiesUseCase(
+            puzzleRepository = TrackingPuzzleRepository(),
+            gridGenerationPort = port,
+            dailyPuzzleSelector = selector,
+            windowDays = 1,
+            companionDailies = other,
+        ).execute(today)
+
+        val policy = port.calls.single().cooldownPolicy
+        assertThat(near.values.filterNot(policy::isOnCooldown)).isEmpty()
+        assertThat(far.values.filter(policy::isOnCooldown)).isEmpty()
+        assertThat(policy.daysSinceShown).isEqualTo(emptyMap())
+    }
+
     private fun pairsOf(grid: Grid): List<ClueId> = grid.placements.map { ClueId(it.word.text, it.chosenClue.text) }
 
     private fun storedFromPairs(vararg pairs: ClueId): StoredPuzzle =
