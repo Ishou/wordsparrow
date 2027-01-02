@@ -1965,7 +1965,7 @@ components:
       description: |
         A group as one member sees it. It says who has finished, and nothing about
         who has not (ADR-0140 §5).
-      required: [groupId, name, code, yourMemberId, members, days]
+      required: [groupId, name, code, yourMemberId, members, days, minisFinished, daysInARow]
       properties:
         groupId:
           $ref: '#/components/schemas/GroupId'
@@ -1990,6 +1990,20 @@ components:
           description: Today, then yesterday, in UTC like the daily grids.
           items:
             $ref: '#/components/schemas/GroupDay'
+        minisFinished:
+          type: integer
+          minimum: 0
+          description: |
+            Small daily grids finished by the members since the group exists, those
+            who have left included. Never goes down.
+          example: 128
+        daysInARow:
+          type: integer
+          minimum: 0
+          description: |
+            Days in a row on which at least one member finished the small grid, up to
+            today or yesterday in UTC; 0 otherwise. Never says who.
+          example: 12
 
     GroupMember:
       type: object
