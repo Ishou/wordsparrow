@@ -550,7 +550,8 @@ ADR-0111  survey/api/openapi.yaml                   SignalementRequest.wordText 
 ADR-0111  survey/**/usecases/SubmitSignalementUseCase*  Resolve the word via grid at submit + persist on the report; accept + backfill when grid is unreachable
 ADR-0111  survey/infrastructure/**/grid/GridWordResolver*  survey→grid resolve-word client (X-Service-Token), mirrors IdentityClient; surface-dispatched (puzzle now, mini-game corpus branch stubbed)
 ADR-0111  survey/infrastructure/src/main/resources/db/migration/*  word_text now holds the resolved answer (repurposed from the player letters); puzzleId stays nullable
-ADR-0111  frontend/src/**/signalements/**          Display the server-resolved word (reliable); stop sending player letters
+ADR-0111  frontend/src/application/signalement/reportClue.ts  The client never holds the word; report guard keys on clue+puzzle, not letters
+ADR-0111  frontend/src/ui/moderation/ClueCard.tsx          Display the server-resolved word (reliable) from reportsModel's group
 ADR-0112  terraform/k8s/providers/hetzner/floating-ip.tf          Per-worker egress FIPs: worker[0] reuses the ingress FIP; each worker[i>0] gets hcloud_floating_ip.worker_egress[i-1] assigned to that server (assignment is what stops the ADR-0106 §1 black hole). All must be on the Brevo allowlist
 ADR-0112  terraform/k8s/providers/hetzner/server.tf              worker_floating_ips local: every worker aliases exactly one FIP (holder=ingress, others=own egress FIP). Amends ADR-0106 §2 (non-holders no longer floating_ip="")
 ADR-0112  terraform/k8s/providers/hetzner/cloud-init/worker.yaml.tftpl  Split gating: netplan FIP alias on `floating_ip != ""` (all workers); :6443 DNAT + floating-ip-config.service + bliss.io/fip-holder label on `fip_holder` (worker[0] only). Non-holder FIPs are egress-only
