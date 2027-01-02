@@ -870,7 +870,7 @@ paths:
       summary: Read the words and clues of a grid made by a player.
       description: |
         Maintainer-only (`admin:signalements`). Serves any such grid, reported or
-        not.
+        not, and a removed one for 30 days; `keptUntil` is then present.
       tags: [moderation]
       security:
         - sessionCookie: []
@@ -911,8 +911,10 @@ paths:
       operationId: removeAuthoredPuzzle
       summary: Remove a grid made by a player.
       description: |
-        Maintainer-only (`admin:signalements`). Erases the text of the grid at
-        once and closes its reports; its link then answers 410.
+        Maintainer-only (`admin:signalements`). The link of the grid answers 410
+        at once and its reports are deleted. The maintainer can put it back for
+        30 days; its text is then erased. Removing it again answers 204 and does
+        not move that date.
       tags: [moderation]
       security:
         - sessionCookie: []
@@ -965,6 +967,139 @@ paths:
           description: |
             Path parameter `puzzleId` is not a valid UUID. RFC 7807;
             `type` is `https://bliss.example/errors/invalid-puzzle-id`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: |
+            The caller lacks the `admin:signalements` capability. RFC 7807;
+            `type` is `https://bliss.example/errors/capability-required`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /v1/moderation/puzzles/{puzzleId}/restore:
+    post:
+      operationId: restoreAuthoredPuzzle
+      summary: Put a removed grid back.
+      description: |
+        Maintainer-only (`admin:signalements`). The link of the grid works again and
+        its author sees it again. Its reports do not come back. Answers 204 when the
+        grid was not removed.
+      tags: [moderation]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/PuzzleId'
+      responses:
+        '204':
+          description: The link of the grid works.
+        '400':
+          description: |
+            Path parameter `puzzleId` is not a valid UUID. RFC 7807;
+            `type` is `https://bliss.example/errors/invalid-puzzle-id`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: |
+            The caller lacks the `admin:signalements` capability. RFC 7807;
+            `type` is `https://bliss.example/errors/capability-required`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: |
+            No grid with this id, or its text is erased. RFC 7807;
+            `type` is `https://bliss.example/errors/puzzle-not-found`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /v1/moderation/puzzles/{puzzleId}/text:
+    delete:
+      operationId: eraseAuthoredPuzzle
+      summary: Erase a grid made by a player.
+      description: |
+        Maintainer-only (`admin:signalements`). Erases the text of the grid at once,
+        removed before or not, and deletes its reports. This cannot be undone; its
+        link answers 410.
+      tags: [moderation]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/PuzzleId'
+      responses:
+        '204':
+          description: Grid erased.
+        '400':
+          description: |
+            Path parameter `puzzleId` is not a valid UUID. RFC 7807;
+            `type` is `https://bliss.example/errors/invalid-puzzle-id`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: |
+            The caller lacks the `admin:signalements` capability. RFC 7807;
+            `type` is `https://bliss.example/errors/capability-required`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: |
+            No grid with this id that still has its text. RFC 7807;
+            `type` is `https://bliss.example/errors/puzzle-not-found`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /v1/moderation/removed-puzzles:
+    get:
+      operationId: listRemovedPuzzles
+      summary: List the removed grids that can still be put back.
+      description: |
+        Maintainer-only (`admin:signalements`). One page of the grids removed in
+        the last 30 days, the latest removed first (ADR-0132 §4). Pass
+        `nextCursor` back as `cursor` for the next page.
+      tags: [moderation]
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: query
+          name: cursor
+          required: false
+          description: Opaque `nextCursor` of an earlier response.
+          schema:
+            type: string
+        - in: query
+          name: limit
+          required: false
+          description: The most grids to return.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 100
+      responses:
+        '200':
+          description: List resolved; empty when there is none.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListRemovedPuzzlesResponse'
+        '400':
+          description: |
+            `cursor` or `limit` is malformed. RFC 7807; `type` is
+            `https://bliss.example/errors/invalid-query-parameter`.
           content:
             application/problem+json:
               schema:
@@ -2624,6 +2759,52 @@ components:
           format: date-time
           example: '2026-12-29T19:30:00Z'
 
+    ListRemovedPuzzlesResponse:
+      type: object
+      description: One page of removed grids, the latest removed first.
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/RemovedPuzzle'
+        nextCursor:
+          type: string
+          nullable: true
+          description: Opaque cursor of the next page; `null` on the last one.
+
+    RemovedPuzzle:
+      type: object
+      description: A removed grid, without its words and clues.
+      required: [id, authorName, removedAt, keptUntil, createdAt]
+      properties:
+        id:
+          $ref: '#/components/schemas/PuzzleId'
+        authorName:
+          type: string
+          example: Camille
+        name:
+          $ref: '#/components/schemas/AuthoredPuzzleName'
+        removedAt:
+          type: string
+          format: date-time
+          example: '2026-12-30T09:00:00Z'
+        keptUntil:
+          $ref: '#/components/schemas/KeptUntil'
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-29T19:30:00Z'
+
+    KeptUntil:
+      type: string
+      format: date-time
+      description: |
+        When a removed grid stops being readable and can no longer be put back,
+        30 days after its removal.
+      example: '2027-01-29T09:00:00Z'
+
     ModeratedPuzzle:
       type: object
       description: What the maintainer reads to judge a grid.
@@ -2645,6 +2826,8 @@ components:
           type: string
           format: date-time
           example: '2026-12-29T19:30:00Z'
+        keptUntil:
+          $ref: '#/components/schemas/KeptUntil'
 
     DailySolution:
       type: object
