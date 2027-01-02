@@ -1,0 +1,148 @@
+package com.bliss.game.application.usecases
+
+import com.bliss.game.application.ports.Clock
+import com.bliss.game.application.ports.FriendGroupRepository
+import com.bliss.game.application.ports.TooManyGroupsException
+import com.bliss.game.domain.FriendGroup
+import com.bliss.game.domain.GroupCode
+import com.bliss.game.domain.GroupId
+import com.bliss.game.domain.GroupMember
+import com.bliss.game.domain.GroupMemberId
+import com.bliss.game.domain.GroupName
+import com.bliss.game.domain.GroupPlayer
+import com.bliss.game.domain.Pseudonym
+import java.time.LocalDate
+import java.time.ZoneOffset
+
+enum class GroupError {
+    /** Also the answer to somebody who is not a member. */
+    NOT_FOUND,
+    NOT_CREATOR,
+    FULL,
+    TOO_MANY,
+}
+
+sealed interface GroupOutcome<out T> {
+    data class Done<T>(
+        val value: T,
+    ) : GroupOutcome<T>
+
+    data class Refused(
+        val error: GroupError,
+    ) : GroupOutcome<Nothing>
+}
+
+/** What a player does in their groups (ADR-0140). The caller has proved who [GroupPlayer] is. */
+class FriendGroupUseCases(
+    private val repo: FriendGroupRepository,
+    private val clock: Clock,
+) {
+    /** Today and the day before, as the daily grids count them. */
+    fun days(): List<LocalDate> = LocalDate.ofInstant(clock.now(), ZoneOffset.UTC).let { listOf(it, it.minusDays(1)) }
+
+    suspend fun list(player: GroupPlayer): List<FriendGroup> {
+        val today = days().first()
+        return repo.findByPlayer(player).mapNotNull { group ->
+            if (group.memberOf(player)?.seenOn == today) group else repo.mutate(group.id) { it.seenBy(player, today) }
+        }
+    }
+
+    suspend fun create(
+        creator: GroupPlayer.Account,
+        pseudonym: Pseudonym,
+        name: GroupName,
+    ): GroupOutcome<FriendGroup> =
+        withinLimit {
+            val group = FriendGroup.create(name, creator, pseudonym, clock.now())
+            repo.create(group)
+            GroupOutcome.Done(group)
+        }
+
+    suspend fun invitation(code: GroupCode): FriendGroup? = repo.findByCode(code)
+
+    suspend fun join(
+        player: GroupPlayer,
+        pseudonym: Pseudonym,
+        code: GroupCode,
+    ): GroupOutcome<FriendGroup?> {
+        val id = repo.findByCode(code)?.id ?: return GroupOutcome.Refused(GroupError.NOT_FOUND)
+        return withinLimit {
+            change(id) { group ->
+                when {
+                    group.code != code -> Edit.Refuse(GroupError.NOT_FOUND)
+                    group.isFull && group.memberOf(player) == null -> Edit.Refuse(GroupError.FULL)
+                    else -> Edit.Keep(group.joinedBy(player, pseudonym, clock.now()))
+                }
+            }
+        }
+    }
+
+    suspend fun rename(
+        player: GroupPlayer,
+        id: GroupId,
+        name: GroupName,
+    ): GroupOutcome<FriendGroup?> = change(id) { group -> group.asCreator(player) { Edit.Keep(group.copy(name = name)) } }
+
+    suspend fun changeCode(
+        player: GroupPlayer,
+        id: GroupId,
+    ): GroupOutcome<FriendGroup?> = change(id) { group -> group.asCreator(player) { Edit.Keep(group.withNewCode()) } }
+
+    /** Null once the group has ended. Removing somebody else changes the code, even when they have left already. */
+    suspend fun remove(
+        player: GroupPlayer,
+        id: GroupId,
+        memberId: GroupMemberId,
+    ): GroupOutcome<FriendGroup?> =
+        change(id) { group ->
+            group.asMember(player) { me ->
+                when {
+                    me.id == memberId -> Edit.Keep(group.without(memberId))
+                    me.isCreator -> Edit.Keep(group.removedByCreator(memberId))
+                    else -> Edit.Refuse(GroupError.NOT_CREATOR)
+                }
+            }
+        }
+
+    private sealed interface Edit {
+        data class Keep(
+            val group: FriendGroup?,
+        ) : Edit
+
+        data class Refuse(
+            val error: GroupError,
+        ) : Edit
+    }
+
+    private suspend fun change(
+        id: GroupId,
+        edit: (FriendGroup) -> Edit,
+    ): GroupOutcome<FriendGroup?> {
+        var error: GroupError? = GroupError.NOT_FOUND
+        val stored =
+            repo.mutate(id) { group ->
+                when (val result = edit(group)) {
+                    is Edit.Keep -> result.group.also { error = null }
+                    is Edit.Refuse -> group.also { error = result.error }
+                }
+            }
+        return error?.let { GroupOutcome.Refused(it) } ?: GroupOutcome.Done(stored)
+    }
+
+    private fun FriendGroup.asMember(
+        player: GroupPlayer,
+        edit: (GroupMember) -> Edit,
+    ): Edit = memberOf(player)?.let(edit) ?: Edit.Refuse(GroupError.NOT_FOUND)
+
+    private fun FriendGroup.asCreator(
+        player: GroupPlayer,
+        edit: () -> Edit,
+    ): Edit = asMember(player) { if (it.isCreator) edit() else Edit.Refuse(GroupError.NOT_CREATOR) }
+
+    private suspend fun <T> withinLimit(write: suspend () -> GroupOutcome<T>): GroupOutcome<T> =
+        try {
+            write()
+        } catch (_: TooManyGroupsException) {
+            GroupOutcome.Refused(GroupError.TOO_MANY)
+        }
+}
