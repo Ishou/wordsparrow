@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { css } from 'styled-system/css';
+import { BLOSSOM } from '@/design-system';
 import { play } from '@/ui/lib/motion';
 
 // A flower gains its petals while « Vérifier » rests.
@@ -77,7 +78,7 @@ export function AssistCooldown({
   const waited = Math.min(1, Math.max(0, 1 - (secondsRemaining ?? 0) / intervalSeconds));
   // The last petal opens before the wait ends, or nobody would see the whole flower.
   const petals = Math.min(PETALS.length, Math.floor(waited * (PETALS.length + 1)));
-  const lastPetal = useRef<SVGCircleElement>(null);
+  const lastPetal = useRef<SVGPathElement>(null);
   const shown = useRef(petals);
   useEffect(() => {
     if (petals > shown.current) play(lastPetal.current, 'grow', [{ transform: 'scale(0)' }, { transform: 'none' }], { duration: 'eclosion', easing: 'rebond' });
@@ -90,14 +91,14 @@ export function AssistCooldown({
     <span className={containerStyles} data-testid="assist-cooldown">
       {available ? null : (
         <>
-          <svg className={flower} viewBox="-20 -20 40 40" aria-hidden="true">
+          <svg className={flower} viewBox="-12 -12 24 24" aria-hidden="true">
             {PETALS.map((angle, i) => (
               <g key={angle} transform={`rotate(${angle})`}>
-                <circle className={bare} cy="-9.4" r="8.6" />
-                {i < petals ? <circle ref={i === petals - 1 ? lastPetal : undefined} data-petal="" className={grown} cy="-9.4" r="9" /> : null}
+                <path className={bare} d={BLOSSOM.petal} />
+                {i < petals ? <path ref={i === petals - 1 ? lastPetal : undefined} data-petal="" className={grown} d={BLOSSOM.petal} /> : null}
               </g>
             ))}
-            <circle className={heart} r="4.6" />
+            <path className={heart} d={BLOSSOM.heart} />
           </svg>
           <span>{what ? <span className={srOnlyStyles}>{what} </span> : null}{label}</span>
         </>

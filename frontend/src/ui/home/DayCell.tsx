@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { LockSimple } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
+import { BLOSSOM } from '@/design-system';
 import { t } from '@/ui/i18n';
 import type { WeekDay } from './homeModel';
 import { focusable } from './homeStyles';
@@ -22,7 +23,8 @@ const roundedOff = css({ padding: '5px 3px', borderRadius: '6px', lg: { paddingB
 const onDisc = cx(roundedOff, css({ '--plate': 'var(--day-disc, token(colors.ws.surface))', lg: { '--plate': 'color-mix(in srgb, token(colors.ws.line) 50%, token(colors.ws.surface))' } }));
 const onRing = cx(roundedOff, css({ '--plate': 'token(colors.ws.surface)' }));
 const onBud = css({ '--plate': 'token(colors.ws.actionSoft)' });
-const onFlower = cx(roundedOff, css({ '--plate': 'token(colors.ws.action)', color: 'ws.onAction' }));
+// Lower than the others, or its corners would fill the gaps between the petals.
+const onFlower = css({ padding: '0 3px', borderRadius: '6px', '--plate': 'token(colors.ws.action)', color: 'ws.onAction' });
 const PLATES = { solved: onFlower, helped: onBud, started: onRing, none: onDisc } as const;
 const lockedDisc = css({ position: 'absolute', inset: '3px', borderRadius: '50%', bg: 'color-mix(in srgb, token(colors.ws.marker) 45%, token(colors.ws.cell))', _dark: { bg: 'ws.surface' } });
 const lockedNum = css({ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1px', lineHeight: '1', color: 'ws.onMarker', _dark: { color: 'ws.marker' } });
@@ -30,9 +32,8 @@ const lockedNum = css({ position: 'relative', display: 'flex', flexDirection: 'c
 /** A flower of five petals, whose size and colour are its place's. */
 export function Petals({ className }: { readonly className?: string }) {
   return (
-    <svg className={className} viewBox="-21 -21 42 42" preserveAspectRatio="none" aria-hidden="true">
-      {[0, 72, 144, 216, 288].map((a) => <circle key={a} cy="-9.4" r="9.6" transform={`rotate(${a})`} />)}
-      <circle r="11" />
+    <svg className={className} viewBox="-11.6 -11.9 23.2 23.2" preserveAspectRatio="none" aria-hidden="true">
+      <path d={BLOSSOM.outline} />
     </svg>
   );
 }
