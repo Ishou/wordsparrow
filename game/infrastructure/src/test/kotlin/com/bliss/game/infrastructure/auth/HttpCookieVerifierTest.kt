@@ -92,6 +92,22 @@ class HttpCookieVerifierTest {
         }
 
     @Test
+    fun `asked afresh, no answer is told apart from a closed session`() =
+        runTest {
+            var status = HttpStatusCode.OK
+            val verifier = HttpCookieVerifier(client(AtomicInteger()) { _ -> { respond(okBody, status, jsonHeaders) } }, baseUrl)
+            assertThat(verifier.verifyFreshOrThrow("cookie-value")?.userId).isEqualTo(UserId(sampleUserId))
+
+            status = HttpStatusCode.BadGateway
+            assertThat(runCatching { verifier.verifyFreshOrThrow("cookie-value") }.exceptionOrNull())
+                .isNotNull()
+                .isInstanceOf(IdentityUnavailableException::class)
+            status = HttpStatusCode.Unauthorized
+            assertThat(verifier.verifyFreshOrThrow("cookie-value")).isNull()
+            assertThat(verifier.verifyFreshOrThrow(null)).isNull()
+        }
+
+    @Test
     fun `an account forgotten is asked about again, and no other`() =
         runTest {
             val calls = AtomicInteger()
