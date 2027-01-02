@@ -100,6 +100,18 @@ class PostgresCorrectionPreviewQueryTest {
         assertThat(result.affectedSolo).isEqualTo(0)
     }
 
+    @Test
+    fun `a small daily counts as a daily`() {
+        puzzles
+            .smallDailies()
+            .insertDaily(UUID.randomUUID(), LocalDate.parse("2026-07-12"), storedOf(Word("CHAT", "Animal qui miaule")))
+
+        val result = preview.preview("Animal qui miaule", null)
+
+        assertThat(result.affectedDailies).isEqualTo(1)
+        assertThat(result.affectedSolo).isEqualTo(0)
+    }
+
     private fun storedOf(word: Word): StoredPuzzle {
         val placement =
             WordPlacement(

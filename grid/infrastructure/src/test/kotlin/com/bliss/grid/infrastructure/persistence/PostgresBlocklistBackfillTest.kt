@@ -117,6 +117,21 @@ class PostgresBlocklistBackfillTest {
         assertThat(puzzles.get(dailyId)).isNotNull()
     }
 
+    @Test
+    fun `a small daily is listed by its date and never deleted`() {
+        val small = puzzles.smallDailies()
+        val smallId = UUID.randomUUID()
+        small.insertDaily(smallId, dateB, storedOf(Word("GROSMOT", "def"), instantAt(1)))
+
+        val work = backfill.remainingWork("GROSMOT")
+
+        assertThat(work.smallDailyDates).containsExactly(dateB)
+        assertThat(work.dailyDates).isEmpty()
+        assertThat(work.soloIds).isEmpty()
+        assertThat(backfill.deleteSolo(smallId)).isFalse()
+        assertThat(small.get(smallId)).isNotNull()
+    }
+
     private fun instantAt(seconds: Long): Instant = Instant.parse("2026-05-13T00:00:00Z").plusSeconds(seconds)
 
     private fun storedOf(

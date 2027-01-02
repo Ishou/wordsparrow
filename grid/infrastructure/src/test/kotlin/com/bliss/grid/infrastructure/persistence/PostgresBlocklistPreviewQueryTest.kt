@@ -91,6 +91,18 @@ class PostgresBlocklistPreviewQueryTest {
         assertThat(result.affectedSolo).isEqualTo(0)
     }
 
+    @Test
+    fun `a small daily counts as a daily`() {
+        puzzles
+            .smallDailies()
+            .insertDaily(UUID.randomUUID(), LocalDate.parse("2026-07-12"), storedOf(Word("GROSMOT", "Une definition")))
+
+        val result = preview.preview("GROSMOT")
+
+        assertThat(result.affectedDailies).isEqualTo(1)
+        assertThat(result.affectedSolo).isEqualTo(0)
+    }
+
     private fun storedOf(word: Word): StoredPuzzle {
         val placement =
             WordPlacement(
