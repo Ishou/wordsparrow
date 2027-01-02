@@ -266,8 +266,10 @@ internal class BitmaskCsp(
     ): Boolean {
         val slot = slots[sid]
         val word = lexicon.wordAt(slot.length, wi)
-        if (!acceptor.accepts(word)) return false
-        val clue = acceptor.pickClue(word, random) ?: return false
+        val crossed = slot.crossedPositions
+        val settled = { clue: WordClue -> lexicon.isSettled(word, clue, crossed) }
+        if (!acceptor.accepts(word, settled)) return false
+        val clue = acceptor.pickClue(word, random, settled) ?: return false
 
         // Trail entries — must come before the mutation.
         trail += TrailEntry.Dom(sid, slot.domain)

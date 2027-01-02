@@ -59,6 +59,8 @@ ADR-0030  infra/observability/values.yaml                   oauth2Proxy.image.ta
 ADR-0031  grid/domain/src/**/generation/ClueCooldown*       Clue cooldown ports/policy: per-session seq TTL; the daily bucket is retired for a calendar window (2026-07-19 amendment)
 ADR-0031  grid/domain/src/**/generation/WordAcceptor.kt     One clue per grid, no fallback, compared by WordClue.readingKey (2026-12-26 amendment)
 ADR-0031  grid/domain/src/**/generation/WordAcceptor.kt     At most one answer per clue genre in a grid, whatever the wording or the size (2026-12-29 amendment)
+ADR-0031  grid/domain/src/**/generation/Lexicon.kt          A clue several words share is refused in a slot whose crossings do not tell them apart (2027-01-02 amendment)
+ADR-0031  grid/domain/src/**/generation/WordAcceptor.kt     Takes that refusal from the slot, per clue (2027-01-02 amendment)
 ADR-0031  grid/infrastructure/**/CsvWordRepository.kt      Genres come from the private words/clue-genres.csv, applied to the main corpus and every overlay
 ADR-0031  grid/domain/src/**/generation/BitmaskCsp.kt       Recently seen answers are tried last, never refused (2026-12-26 amendment)
 ADR-0031  grid/application/src/**/puzzle/DailyClueRecurrence.kt  Daily clue recurrence: forbid stored-neighbor pairs within a random 14..20-day window (2026-07-19 amendment, widened on 2026-12-29)

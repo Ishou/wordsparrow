@@ -45,6 +45,19 @@ class AuthorGridFillerTest {
     }
 
     @Test
+    fun `an author's clue stands even where the crossings leave another word open`() {
+        val sisters =
+            words.map { it.word }.flatMap { word ->
+                word.text.indices.map { Word(word.text.replaceRange(it, it + 1, "Z"), word.clues) }
+            }
+        val grid = checkNotNull(fill(Lexicon(ListWordRepository(sixLetterWords + yWords + sisters))))
+        for (word in words) {
+            val placed = grid.placements.filter { it.chosenClue.text == word.entry.clue }
+            assertThat(placed.map { it.word.text }).isEqualTo(listOf(word.word.text))
+        }
+    }
+
+    @Test
     fun `no other slot takes an author's word or clue`() {
         // Short words come back often: over these seeds, nearly one grid in four would repeat one of them.
         val (shorter, short) = listOf(2, 3).map { length -> sixLetterWords.filter { it.text.length == length }.take(3) }

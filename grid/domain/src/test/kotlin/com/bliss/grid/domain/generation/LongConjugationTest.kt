@@ -68,7 +68,13 @@ class LongConjugationTest {
         GridGenerator(
             ListWordRepository(
                 DENSE_SYNTHETIC_WORDS.mapIndexed { i, word ->
-                    if (word.text.length >= 6 && i % every == 0) Word(word.text, "clue", lemma = "AUTRE", pos = "verbe") else word
+                    if (word.text.length >= 6 &&
+                        i % every == 0
+                    ) {
+                        Word(word.text, "clue of ${word.text}", lemma = "AUTRE", pos = "verbe")
+                    } else {
+                        word
+                    }
                 },
             ),
         )
