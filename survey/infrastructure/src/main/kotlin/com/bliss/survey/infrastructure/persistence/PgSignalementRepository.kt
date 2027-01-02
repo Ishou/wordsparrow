@@ -200,11 +200,23 @@ class PgSignalementRepository(
 
         const val FIND_BY_ID_SQL = "SELECT * FROM player_reports WHERE report_id = ?"
 
+        // One decision writes one triaged_at; pending rows have none, and a row newer than the one decided was never shown.
+        const val SAME_GROUP_SQL =
+            """
+            FROM player_reports d
+            WHERE d.report_id = ?
+              AND r.clue_text = d.clue_text
+              AND r.reason = d.reason
+              AND r.puzzle_id IS NOT DISTINCT FROM d.puzzle_id
+              AND r.triaged_at IS NOT DISTINCT FROM d.triaged_at
+            """
+
         const val UPDATE_STATUS_SQL =
-            "UPDATE player_reports SET status = ?, triaged_by = ?, triaged_at = ?, note = NULL WHERE report_id = ?"
+            "UPDATE player_reports r SET status = ?, triaged_by = ?, triaged_at = ?, note = NULL " +
+                "$SAME_GROUP_SQL AND r.created_at <= d.created_at"
 
         const val REVERT_TO_PENDING_SQL =
-            "UPDATE player_reports SET status = 'pending', triaged_by = NULL, triaged_at = NULL WHERE report_id = ?"
+            "UPDATE player_reports r SET status = 'pending', triaged_by = NULL, triaged_at = NULL $SAME_GROUP_SQL"
 
         const val ANONYMISE_SQL = "UPDATE player_reports SET reporter_id = NULL WHERE reporter_id = ?"
 

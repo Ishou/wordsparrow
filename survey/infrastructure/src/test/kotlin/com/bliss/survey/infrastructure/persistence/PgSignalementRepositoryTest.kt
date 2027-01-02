@@ -259,6 +259,39 @@ class PgSignalementRepositoryTest {
         }
 
     @Test
+    fun `a decision settles the group seen with its report, and reopening any of them brings that group back`() =
+        runTest {
+            for (puzzle in listOf(UUID.randomUUID(), null)) {
+                fun seen(second: Long) = report(puzzleId = puzzle, createdAt = now.plusSeconds(second))
+                val group = listOf(seen(1), seen(2), seen(3))
+                val apart =
+                    listOf(
+                        seen(4),
+                        seen(1).copy(reason = ReportReason.AMBIGU),
+                        seen(1).copy(clueText = "Il ronronne"),
+                        report(createdAt = now),
+                    )
+                val settledBefore = seen(0).copy(status = ReportStatus.DISMISSED, triagedAt = now, note = null)
+                (group + apart + settledBefore).forEach { reports.insert(it) }
+                val decidedAt = now.plusSeconds(60)
+                val triager = UserId(UUID.randomUUID())
+
+                reports.updateStatus(group.last().id, ReportStatus.ACTIONED, triager, decidedAt)
+
+                val settled = group.map { it.copy(status = ReportStatus.ACTIONED, triagedAt = decidedAt, triagedBy = triager, note = null) }
+                assertThat(group.map { reports.findById(it.id) }).isEqualTo(settled)
+                assertThat(apart.map { reports.findById(it.id) }).isEqualTo(apart)
+                assertThat(reports.findById(settledBefore.id)).isEqualTo(settledBefore)
+
+                reports.revertToPending(group.first().id)
+
+                assertThat(group.map { reports.findById(it.id) }).isEqualTo(group.map { it.copy(note = null) })
+                assertThat(apart.map { reports.findById(it.id) }).isEqualTo(apart)
+                assertThat(reports.findById(settledBefore.id)).isEqualTo(settledBefore)
+            }
+        }
+
+    @Test
     fun `anonymiseForUser nulls the reporter id`() =
         runTest {
             val userId = UserId(UUID.randomUUID())
