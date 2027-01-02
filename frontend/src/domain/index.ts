@@ -14,5 +14,5 @@ export type {
   VerticalArrow,
 } from './puzzle';
 export { normalizeAnswerLetter } from './puzzle';
-export { AUTHORED, entryProblem, gridFill, typeClue, typeWord, wordInCells } from './puzzle';
+export { AUTHORED, entryProblem, gridFill, nameLeft, typeClue, typeWord, wordInCells } from './puzzle';
 export type { AuthoredEntry, ClueRefusal, EntryProblem, GridFill, WordInCells, WordRefusal } from './puzzle';

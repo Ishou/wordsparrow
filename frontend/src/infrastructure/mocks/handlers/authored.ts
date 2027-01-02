@@ -19,7 +19,7 @@ const grid = (id: string): Puzzle => {
   const authorClueIds = cells.flatMap((cell) => ('clueId' in cell && CAMILLES.includes(cell.text!) ? [cell.clueId] : []));
   return {
     id, title: 'Grille', language: 'fr', width: fixture.width, height: fixture.height, hintsAllowed: 0, hintsRemaining: 0, secondsUntilNextHint: null, secondsUntilNextVerify: null,
-    cells, createdAt: YESTERDAY, authored: { authorName: 'Camille', authorClueIds },
+    cells, createdAt: YESTERDAY, authored: { authorName: 'Camille', authorClueIds, name: mine.get(id)?.name },
   } as unknown as Puzzle;
 };
 
@@ -38,6 +38,13 @@ export const authoredHandlers = [
     return HttpResponse.json(grid(id), { status: 201 });
   }),
   http.get('*/v1/puzzles/authored', () => HttpResponse.json({ items: [...mine.values()].reverse(), nextCursor: null })),
+  http.put('*/v1/puzzles/authored/:puzzleId/name', async ({ params, request }) => {
+    const grid = mine.get(String(params.puzzleId));
+    if (!grid) return problem(404, 'puzzle-not-found');
+    const name = ((await request.json()) as { name: string }).name.trim() || undefined;
+    mine.set(grid.id, { ...grid, name });
+    return HttpResponse.json({ name });
+  }),
   http.delete('*/v1/puzzles/authored/:puzzleId', ({ params }) => {
     mine.delete(String(params.puzzleId));
     removed.add(String(params.puzzleId));

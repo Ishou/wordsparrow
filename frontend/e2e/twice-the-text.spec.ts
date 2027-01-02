@@ -1,6 +1,7 @@
 // The text twice as large, as a phone or a browser can set it alone (WCAG 1.4.4).
 import { expect, test, type Page } from '@playwright/test';
 
+import { EXAMPLE, openAs } from './lib/authored';
 import { answerWith, GUEST, signedIn } from './lib/api';
 import { settled } from './lib/play';
 
@@ -43,6 +44,22 @@ for (const width of [320, 390]) {
     for (const [i, name] of names.entries()) {
       expect(name.right).toBeLessThanOrEqual(width);
       for (const other of names.slice(i + 1)) if (other.top === name.top) expect(name.right).toBeLessThanOrEqual(other.left);
+    }
+  });
+}
+
+for (const width of [320, 390]) {
+  test(`the name of a grid is written and kept on the screen, ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await openAs(page, signedIn({ capabilities: ['grilles:all', 'grilles:generate'] }), `/mes-grilles/${EXAMPLE}`);
+    await page.getByRole('button', { name: 'Donner un nom' }).click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet.getByRole('textbox')).toBeFocused();
+    await twice(page);
+    for (const it of [sheet.getByRole('textbox'), ...(await sheet.getByRole('button').all())]) {
+      const box = (await it.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
     }
   });
 }

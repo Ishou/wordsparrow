@@ -64,6 +64,11 @@ export function createHttpAuthoredPuzzles(
       } while (cursor);
       return grids;
     },
+    async rename(puzzleId, name) {
+      const { data, error, response } = await client.PUT('/v1/puzzles/authored/{puzzleId}/name', { credentials: 'include', params: { path: { puzzleId } }, body: { name } });
+      if (error || !data) throw refusal(response.status, error);
+      return data.name;
+    },
     async remove(puzzleId) {
       const { error, response } = await client.DELETE('/v1/puzzles/authored/{puzzleId}', { credentials: 'include', params: { path: { puzzleId } } });
       if (!response.ok) throw refusal(response.status, error);

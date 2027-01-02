@@ -110,6 +110,38 @@ test.describe('the author', () => {
     await expect(page.getByText('Elle a peut-être été supprimée.')).toBeVisible();
   });
 
+  for (const width of [320, 390, 768, 1280]) for (const theme of ['apresMidi', 'nuit']) {
+    test(`names a grid with the keyboard alone, and nothing moves, ${width} px, ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.addInitScript((value) => localStorage.setItem('wordsparrow.theme', value), theme);
+      await openAs(page, SUBSCRIBER, `/mes-grilles/${EXAMPLE}`);
+      const give = page.getByRole('button', { name: 'Donner un nom' });
+      await checked(page, 'made grid without a name', give);
+      const places = () => Promise.all([page.locator('[data-after]'), page.getByRole('link', { name: 'Jouer ma grille' })].map((it) => it.evaluate((el) => (el.hasAttribute('data-after') ? el.previousElementSibling! : el).getBoundingClientRect().top - el.closest('main')!.querySelector('[data-after]')!.parentElement!.getBoundingClientRect().top)));
+      await give.focus();
+      const before = await places();
+      await page.keyboard.press('Enter');
+      const field = page.getByRole('textbox', { name: 'Le nom de ta grille' });
+      await expect(field).toBeFocused();
+      await checked(page, 'name of a grid', field);
+      await page.keyboard.type('a'.repeat(41));
+      await page.keyboard.press('Enter');
+      await checked(page, 'name too long', page.getByRole('alert'));
+      await page.keyboard.press('ControlOrMeta+a');
+      await page.keyboard.type('Les 60 ans de Maman');
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('heading', { name: 'Les 60 ans de Maman' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Changer le nom' })).toBeFocused();
+      await checked(page, 'made grid with a name', page.getByRole('heading', { name: 'Les 60 ans de Maman' }));
+      expect(await places()).toEqual(before);
+      await page.keyboard.press('Enter');
+      await field.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await page.getByRole('button', { name: 'Retour' }).or(page.getByRole('link', { name: 'Retour' })).first().click();
+      await checked(page, 'list with a name', page.getByRole('link', { name: /^Les 60 ans de Maman/ }));
+    });
+  }
+
   test('is the only one to see that page', async ({ page }) => {
     await openAs(page, [...GUEST, { path: '/v1/puzzles/authored', status: 401 }], `/mes-grilles/${EXAMPLE}`);
     await expect(page).toHaveURL(`/pour-toi/${EXAMPLE}`);

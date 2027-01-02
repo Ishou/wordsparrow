@@ -17,6 +17,7 @@ export {
   AUTHORED,
   entryProblem,
   gridFill,
+  nameLeft,
   typeClue,
   typeWord,
   wordInCells,
