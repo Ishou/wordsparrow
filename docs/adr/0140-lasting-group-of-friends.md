@@ -60,8 +60,8 @@ grid and eight seats, and its snapshot carries letters (ADR-0133 §2).
 ### 4. A finished small grid
 
 - The browser says it: `PUT /v1/small-daily/{date}/finish`, with the time shown
-  at the end. `game` does not ask `grid` and receives no letter. Friends trust each
-  other's word, as in a race (ADR-0133).
+  at the end. `game` does not ask `grid` and receives no letter: `grid` is
+  stateless and has no identity of its own to validate a finish against.
 - The date is that of the grid, not of the moment: a grid begun before midnight
   counts for its own day. The server takes today and yesterday, on its own UTC
   clock, which is when the daily changes (ADR-0135 §2).
