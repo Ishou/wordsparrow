@@ -376,7 +376,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the caller's groups.
+         * List the caller's groups, with who has finished the small grid.
          * @description Complete: a group is not read anywhere else. Ordered by the time the
          *     caller joined. Empty array when there is none, never 404. Signing in may
          *     bring a caller above the 10 groups that close creating and joining.
@@ -493,6 +493,28 @@ export interface paths {
          *     leave ends the group.
          */
         delete: operations["removeGroupMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/small-daily/{date}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Tell the caller's groups that the small daily grid is finished.
+         * @description Once for all the caller's groups, and again after joining one. Repeating it
+         *     changes nothing: the first time stays. Without a group, nothing is stored
+         *     and the answer is the same. No letter is asked for.
+         */
+        put: operations["recordSmallDailyFinish"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1160,7 +1182,18 @@ export interface components {
             /** @description Name of a guest, for whom it is required. Ignored for an account. */
             pseudonym?: components["schemas"]["Pseudonym"];
         };
-        /** @description A group as one member sees it. */
+        SmallDailyFinish: {
+            /**
+             * @description Time shown to the player at the end. Left out for a grid finished with
+             *     help, and when the site shows none.
+             * @example 312
+             */
+            seconds?: number;
+        };
+        /**
+         * @description A group as one member sees it. It says who has finished, and nothing about
+         *     who has not (ADR-0140 §5).
+         */
         Group: {
             groupId: components["schemas"]["GroupId"];
             /** @example Les cousins */
@@ -1169,12 +1202,32 @@ export interface components {
             yourMemberId: components["schemas"]["GroupMemberId"];
             /** @description In the order they joined. */
             members: components["schemas"]["GroupMember"][];
+            /** @description Today, then yesterday, in UTC like the daily grids. */
+            days: components["schemas"]["GroupDay"][];
         };
         GroupMember: {
             memberId: components["schemas"]["GroupMemberId"];
             pseudonym: components["schemas"]["Pseudonym"];
             /** @description True for one member at most. */
             creator: boolean;
+        };
+        GroupDay: {
+            /**
+             * Format: date
+             * @example 2027-01-02
+             */
+            date: string;
+            /** @description In the order they joined the group, never by time. */
+            finished: components["schemas"]["GroupFinish"][];
+        };
+        GroupFinish: {
+            memberId: components["schemas"]["GroupMemberId"];
+            /**
+             * @description Left out until the caller has finished the grid of that day, and when
+             *     that member has no time.
+             * @example 312
+             */
+            seconds?: number;
         };
         /**
          * @description RFC 7807 error envelope (ADR-0003 §6). Additional members per
@@ -2217,6 +2270,51 @@ export interface operations {
                 };
             };
             404: components["responses"]["GroupNotFound"];
+            503: components["responses"]["IdentityUnavailable"];
+        };
+    };
+    recordSmallDailyFinish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Date of the grid, which may be the day before the finish.
+                 * @example 2027-01-02
+                 */
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SmallDailyFinish"];
+            };
+        };
+        responses: {
+            /** @description Recorded in every group of the caller. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /**
+             * @description Malformed request, or a date that is neither today nor yesterday in
+             *     UTC. RFC 7807; `type` is
+             *     `https://bliss.example/errors/small-daily-closed` for the date,
+             *     `https://bliss.example/errors/invalid-group-request` otherwise.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["GroupCallerUnknown"];
+            403: components["responses"]["SessionSecretMismatch"];
             503: components["responses"]["IdentityUnavailable"];
         };
     };

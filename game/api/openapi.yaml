@@ -702,7 +702,7 @@ paths:
   /v1/groups:
     get:
       operationId: listGroups
-      summary: List the caller's groups.
+      summary: List the caller's groups, with who has finished the small grid.
       description: |
         Complete: a group is not read anywhere else. Ordered by the time the
         caller joined. Empty array when there is none, never 404. Signing in may
@@ -895,6 +895,51 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
         '404': { $ref: '#/components/responses/GroupNotFound' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+
+  /v1/small-daily/{date}/finish:
+    put:
+      operationId: recordSmallDailyFinish
+      summary: Tell the caller's groups that the small daily grid is finished.
+      description: |
+        Once for all the caller's groups, and again after joining one. Repeating it
+        changes nothing: the first time stays. Without a group, nothing is stored
+        and the answer is the same. No letter is asked for.
+      tags: [groups]
+      security:
+        - sessionCookie: []
+        - guestSession: []
+          guestSecret: []
+      parameters:
+        - name: date
+          in: path
+          required: true
+          description: Date of the grid, which may be the day before the finish.
+          schema:
+            type: string
+            format: date
+          example: '2027-01-02'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SmallDailyFinish'
+      responses:
+        '204':
+          description: Recorded in every group of the caller.
+        '400':
+          description: |
+            Malformed request, or a date that is neither today nor yesterday in
+            UTC. RFC 7807; `type` is
+            `https://bliss.example/errors/small-daily-closed` for the date,
+            `https://bliss.example/errors/invalid-group-request` otherwise.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401': { $ref: '#/components/responses/GroupCallerUnknown' }
+        '403': { $ref: '#/components/responses/SessionSecretMismatch' }
         '503': { $ref: '#/components/responses/IdentityUnavailable' }
 
 components:
@@ -1903,10 +1948,24 @@ components:
           $ref: '#/components/schemas/Pseudonym'
           description: Name of a guest, for whom it is required. Ignored for an account.
 
+    SmallDailyFinish:
+      type: object
+      properties:
+        seconds:
+          type: integer
+          minimum: 1
+          maximum: 359999
+          description: |
+            Time shown to the player at the end. Left out for a grid finished with
+            help, and when the site shows none.
+          example: 312
+
     Group:
       type: object
-      description: A group as one member sees it.
-      required: [groupId, name, code, yourMemberId, members]
+      description: |
+        A group as one member sees it. It says who has finished, and nothing about
+        who has not (ADR-0140 §5).
+      required: [groupId, name, code, yourMemberId, members, days]
       properties:
         groupId:
           $ref: '#/components/schemas/GroupId'
@@ -1924,6 +1983,13 @@ components:
           description: In the order they joined.
           items:
             $ref: '#/components/schemas/GroupMember'
+        days:
+          type: array
+          minItems: 2
+          maxItems: 2
+          description: Today, then yesterday, in UTC like the daily grids.
+          items:
+            $ref: '#/components/schemas/GroupDay'
 
     GroupMember:
       type: object
@@ -1936,6 +2002,35 @@ components:
         creator:
           type: boolean
           description: True for one member at most.
+
+    GroupDay:
+      type: object
+      required: [date, finished]
+      properties:
+        date:
+          type: string
+          format: date
+          example: '2027-01-02'
+        finished:
+          type: array
+          maxItems: 20
+          description: In the order they joined the group, never by time.
+          items:
+            $ref: '#/components/schemas/GroupFinish'
+
+    GroupFinish:
+      type: object
+      required: [memberId]
+      properties:
+        memberId:
+          $ref: '#/components/schemas/GroupMemberId'
+        seconds:
+          type: integer
+          minimum: 1
+          description: |
+            Left out until the caller has finished the grid of that day, and when
+            that member has no time.
+          example: 312
 
     Problem:
       type: object
