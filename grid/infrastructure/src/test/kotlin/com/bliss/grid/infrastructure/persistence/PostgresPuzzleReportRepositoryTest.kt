@@ -101,13 +101,14 @@ class PostgresPuzzleReportRepositoryTest : PuzzleReportRepositoryContract() {
         }
 
     @Test
-    fun `erasing a grid, by its author or by the maintainer, deletes its reports`() {
-        val ids = List(3) { create().also { reports.report(it, PuzzleReportReason.INSULT, NOW) } }
+    fun `erasing or removing a grid deletes its reports`() {
+        val ids = List(4) { create().also { reports.report(it, PuzzleReportReason.INSULT, NOW) } }
 
         authored.erase(ids[0], NOW, owner)
-        authored.remove(ids[1], NOW)
+        authored.eraseAny(ids[1], NOW)
+        authored.remove(ids[2], NOW)
 
-        assertThat(gridsWithReports()).isEqualTo(listOf(ids[2]))
+        assertThat(gridsWithReports()).isEqualTo(listOf(ids[3]))
     }
 
     @Test
@@ -132,6 +133,16 @@ class PostgresPuzzleReportRepositoryTest : PuzzleReportRepositoryContract() {
         assertThat(duringTransactionOf(report) { authored.erase(id, NOW, owner) }).isEqualTo(true)
 
         assertThat(gridsWithReports()).isEqualTo(emptyList())
+    }
+
+    @Test
+    fun `a grid whose account is being deleted cannot be put back`() {
+        val id = create().also { authored.remove(it, NOW) }
+
+        val restored = duringTransactionOf("DELETE FROM authored_puzzles WHERE owner_id = '$owner'") { authored.restore(id, NOW) }
+
+        assertThat(restored).isEqualTo(false)
+        assertThat(authored.find(id)).isEqualTo(null)
     }
 
     @AfterAll

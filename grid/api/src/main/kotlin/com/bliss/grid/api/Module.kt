@@ -271,15 +271,10 @@ fun Application.module() {
         hintUsageRepository = PostgresHintUsageRepository(puzzleDataSource)
         hintWriteCoordinator = PostgresHintWriteCoordinator(puzzleDataSource)
     }
-    val authoredPuzzleRepository: AuthoredPuzzleRepository =
+    val (authoredPuzzleRepository: AuthoredPuzzleRepository, puzzleReportRepository: PuzzleReportRepository) =
         when (puzzleDataSource) {
-            null -> InMemoryAuthoredPuzzleRepository()
-            else -> PostgresAuthoredPuzzleRepository(puzzleDataSource)
-        }
-    val puzzleReportRepository: PuzzleReportRepository =
-        when (puzzleDataSource) {
-            null -> InMemoryPuzzleReportRepository(authoredPuzzleRepository)
-            else -> PostgresPuzzleReportRepository(puzzleDataSource)
+            null -> InMemoryAuthoredPuzzleRepository().let { it to InMemoryPuzzleReportRepository(it) }
+            else -> PostgresAuthoredPuzzleRepository(puzzleDataSource) to PostgresPuzzleReportRepository(puzzleDataSource)
         }
     val verifyUsageRepository: VerifyUsageRepository =
         when (puzzleDataSource) {

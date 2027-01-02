@@ -87,7 +87,7 @@ fun Route.puzzleModeration(
     delete("/v1/moderation/puzzles/{puzzleId}") {
         if (!call.requireCapability(ADMIN_SIGNALEMENTS_CAPABILITY)) return@delete
         val puzzleId = call.puzzleIdOrProblem() ?: return@delete
-        val removed = withContext(Dispatchers.IO) { authoredPuzzles.remove(puzzleId, clock.instant()) }
+        val removed = withContext(Dispatchers.IO) { authoredPuzzles.eraseAny(puzzleId, clock.instant()) }
         if (!removed) return@delete call.respondPuzzleNotFound()
         log.info("event=authored_puzzle_removed puzzle_id={}", puzzleId)
         call.respond(HttpStatusCode.NoContent)

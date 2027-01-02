@@ -1,7 +1,6 @@
 package com.bliss.grid.infrastructure.persistence
 
 import com.bliss.grid.application.puzzle.AuthoredPuzzle
-import com.bliss.grid.application.puzzle.AuthoredPuzzleRepository
 import com.bliss.grid.application.puzzle.AuthoredPuzzleState
 import com.bliss.grid.application.puzzle.PagePosition
 import com.bliss.grid.application.puzzle.PuzzleReportReason
@@ -12,7 +11,7 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 class InMemoryPuzzleReportRepository(
-    private val authoredPuzzles: AuthoredPuzzleRepository,
+    private val authoredPuzzles: InMemoryAuthoredPuzzleRepository,
 ) : PuzzleReportRepository {
     private class Open(
         val lastReportedAt: Instant,
@@ -20,6 +19,10 @@ class InMemoryPuzzleReportRepository(
     )
 
     private val open = ConcurrentHashMap<UUID, Open>()
+
+    init {
+        authoredPuzzles.onTextGone(::dismiss)
+    }
 
     override fun report(
         puzzleId: UUID,

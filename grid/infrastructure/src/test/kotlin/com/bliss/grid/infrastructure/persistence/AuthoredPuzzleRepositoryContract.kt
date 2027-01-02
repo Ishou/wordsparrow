@@ -10,7 +10,9 @@ import com.bliss.grid.application.puzzle.AuthoredEntry
 import com.bliss.grid.application.puzzle.AuthoredPuzzle
 import com.bliss.grid.application.puzzle.AuthoredPuzzleRepository
 import com.bliss.grid.application.puzzle.AuthoredPuzzleState
+import com.bliss.grid.application.puzzle.KEPT_AFTER_REMOVAL
 import com.bliss.grid.application.puzzle.PagePosition
+import com.bliss.grid.application.puzzle.RemovedPuzzle
 import com.bliss.grid.domain.authoring.AuthoredGridName
 import com.bliss.grid.domain.model.Column
 import com.bliss.grid.domain.model.Direction
@@ -21,6 +23,7 @@ import com.bliss.grid.domain.model.Word
 import com.bliss.grid.domain.model.WordPlacement
 import org.junit.jupiter.api.Test
 import java.sql.Connection
+import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
@@ -43,6 +46,12 @@ abstract class AuthoredPuzzleRepositoryContract {
         val puzzle = AuthoredPuzzle(UUID.randomUUID(), ownerId, "Camille", listOf(AuthoredEntry("Or", "métal")), grid, createdAt)
         onConnection { repository.create(it, puzzle) }
         return puzzle
+    }
+
+    protected fun createNamed(): AuthoredPuzzle {
+        val puzzle = create()
+        repository.rename(puzzle.puzzleId, owner, name("Léa"))
+        return puzzle.copy(name = "Léa")
     }
 
     protected fun assertUntouched(puzzle: AuthoredPuzzle) {
@@ -140,12 +149,94 @@ abstract class AuthoredPuzzleRepositoryContract {
     }
 
     @Test
-    fun `only the owner erases, and the maintainer removes any`() {
+    fun `only the owner erases, and the maintainer erases any`() {
         val puzzle = create()
 
         assertThat(repository.erase(puzzle.puzzleId, DAY, UUID.randomUUID())).isFalse()
         assertUntouched(puzzle)
+        assertThat(repository.eraseAny(puzzle.puzzleId, DAY)).isTrue()
+        assertThat(repository.find(puzzle.puzzleId)).isEqualTo(AuthoredPuzzleState.Erased)
+        assertThat(repository.eraseAny(puzzle.puzzleId, DAY)).isFalse()
+    }
+
+    @Test
+    fun `a removed grid looks erased to its players and its author, and the maintainer reads it whole`() {
+        val puzzle = createNamed()
+
         assertThat(repository.remove(puzzle.puzzleId, DAY)).isTrue()
+
+        assertThat(repository.find(puzzle.puzzleId)).isEqualTo(AuthoredPuzzleState.Erased)
+        assertThat(repository.listByOwner(owner, limit = 10)).isEmpty()
+        assertThat(onConnection { repository.countCreatedSince(it, owner, DAY) }).isEqualTo(1)
+        val removed = repository.findRemoved(puzzle.puzzleId, DAY)!!
+        assertThat(removed.puzzle.grid.placements).isEqualTo(puzzle.grid.placements)
+        assertThat(removed.copy(puzzle = removed.puzzle.copy(grid = puzzle.grid))).isEqualTo(RemovedPuzzle(puzzle, DAY))
+        assertThat(removed.keptUntil).isEqualTo(Instant.parse("2027-01-28T15:30:00Z"))
+    }
+
+    @Test
+    fun `a restored grid is back as it was, and can be removed again for the whole time`() {
+        val puzzle = createNamed()
+        repository.remove(puzzle.puzzleId, DAY)
+
+        assertThat(repository.restore(puzzle.puzzleId, LAST_MOMENT)).isTrue()
+
+        assertUntouched(puzzle)
+        assertThat(repository.findRemoved(puzzle.puzzleId, LAST_MOMENT)).isNull()
+        assertThat(repository.restore(puzzle.puzzleId, LAST_MOMENT)).isTrue()
+        assertUntouched(puzzle)
+        repository.remove(puzzle.puzzleId, LAST_MOMENT)
+        assertThat(repository.findRemoved(puzzle.puzzleId, LAST_MOMENT)!!.removedAt).isEqualTo(LAST_MOMENT)
+    }
+
+    @Test
+    fun `removing twice keeps the first date`() {
+        val id = create().puzzleId
+        repository.remove(id, DAY)
+
+        assertThat(repository.remove(id, LAST_MOMENT)).isTrue()
+
+        assertThat(repository.findRemoved(id, LAST_MOMENT)!!.removedAt).isEqualTo(DAY)
+    }
+
+    @Test
+    fun `once its time is over a removed grid counts as erased, though its text can still be erased`() {
+        val id = create().puzzleId
+        repository.remove(id, DAY)
+        val over = DAY + KEPT_AFTER_REMOVAL
+
+        assertThat(repository.findRemoved(id, over)).isNull()
+        assertThat(repository.restore(id, over)).isFalse()
+        assertThat(repository.remove(id, over)).isFalse()
+        assertThat(repository.find(id)).isEqualTo(AuthoredPuzzleState.Erased)
+        assertThat(repository.eraseAny(id, over)).isTrue()
+    }
+
+    @Test
+    fun `a removed grid is erased for good by its author or the maintainer, and by no one else`() {
+        val ids = List(2) { create().puzzleId.also { repository.remove(it, DAY) } }
+
+        assertThat(repository.erase(ids[0], DAY, UUID.randomUUID())).isFalse()
+        assertThat(repository.erase(ids[0], DAY, owner)).isTrue()
+        assertThat(repository.eraseAny(ids[1], DAY)).isTrue()
+
+        ids.forEach {
+            assertThat(repository.findRemoved(it, DAY)).isNull()
+            assertThat(repository.restore(it, DAY)).isFalse()
+            assertThat(repository.remove(it, DAY)).isFalse()
+            assertThat(repository.erase(it, DAY, owner)).isFalse()
+        }
+    }
+
+    @Test
+    fun `an unknown or erased grid can be neither removed nor restored`() {
+        val erased = create().puzzleId.also { repository.erase(it, DAY, owner) }
+
+        for (id in listOf(UUID.randomUUID(), erased)) {
+            assertThat(repository.remove(id, DAY)).isFalse()
+            assertThat(repository.restore(id, DAY)).isFalse()
+            assertThat(repository.findRemoved(id, DAY)).isNull()
+        }
     }
 
     @Test
@@ -157,19 +248,23 @@ abstract class AuthoredPuzzleRepositoryContract {
     }
 
     @Test
-    fun `account deletion leaves nothing, erased grids included`() {
+    fun `account deletion leaves nothing, erased and removed grids included`() {
         val live = create().puzzleId
         val erased = create().puzzleId.also { repository.erase(it, DAY, owner) }
+        val removed = create().puzzleId.also { repository.remove(it, DAY) }
         val other = create(ownerId = UUID.randomUUID())
 
-        assertThat(repository.deleteByOwner(owner)).isEqualTo(2)
+        assertThat(repository.deleteByOwner(owner)).isEqualTo(3)
 
         assertThat(repository.find(live)).isNull()
         assertThat(repository.find(erased)).isNull()
+        assertThat(repository.find(removed)).isNull()
+        assertThat(repository.findRemoved(removed, DAY)).isNull()
         assertUntouched(other)
     }
 
     protected companion object {
         val DAY: Instant = Instant.parse("2026-12-29T15:30:00Z")
+        val LAST_MOMENT: Instant = DAY + KEPT_AFTER_REMOVAL - Duration.ofSeconds(1)
     }
 }
