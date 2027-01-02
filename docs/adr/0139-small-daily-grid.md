@@ -49,8 +49,9 @@ cases that take a `PuzzleRepository` serve both dailies without knowing which on
 - Free and without an account, like the large one. Everything keyed by `puzzleId` works as is.
 
 ### 3. No copy at the edge
-Without a cookie the answer is `public, no-cache` with the `ETag` of the large daily, which
-changes with the grid and with its clues. With one it is `private, no-store`. Nothing is
+Without a cookie the answer is `public, no-cache` with an `ETag` of its own, computed the
+same way as the large daily's (`dailyEtagOf`: id plus clue-content hash), which changes with
+the grid and with its clues. With one it is `private, no-store`. Nothing is
 kept at the edge, so nothing has to be purged when a grid is replaced or a clue corrected.
 The cost is a request to the server for each visit, answered by one indexed read.
 
