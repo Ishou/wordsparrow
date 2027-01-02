@@ -11,6 +11,7 @@ import com.bliss.game.api.testRaces
 import com.bliss.game.application.auth.CookieVerifier
 import com.bliss.game.application.auth.WhoAmI
 import com.bliss.game.application.lobby.LobbyWriteCoordinator
+import com.bliss.game.application.ports.AccountDeletedException
 import com.bliss.game.application.ports.Clock
 import com.bliss.game.application.ports.FriendGroupRepository
 import com.bliss.game.application.usecases.CreateLobbyUseCase
@@ -134,6 +135,25 @@ class LobbyRebindRouteTest {
                         withTimeout(500) { coordinator.withUserLock(whoAmI.userId) { store.findByPlayer(player) } }
                 }
             setupApp(AlwaysValidVerifier(whoAmI), groups = FriendGroupUseCases(pooled, SystemClock), coordinator = coordinator)
+
+            val response =
+                client.post("/v1/lobbies/players/rebind") {
+                    header(HttpHeaders.Cookie, "${CookieNames.SESSION}=valid-token")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"anonSessionId":"$anonSessionId"}""")
+                }
+
+            assertThat(response.status).isEqualTo(HttpStatusCode.NoContent)
+        }
+
+    @Test
+    fun `rebind succeeds when the account is deleted once its seats have moved`() =
+        testApplication {
+            val refusing =
+                object : FriendGroupRepository by InMemoryFriendGroupRepository() {
+                    override suspend fun findByPlayer(player: GroupPlayer) = throw AccountDeletedException()
+                }
+            setupApp(AlwaysValidVerifier(whoAmI), groups = FriendGroupUseCases(refusing, SystemClock))
 
             val response =
                 client.post("/v1/lobbies/players/rebind") {
