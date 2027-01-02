@@ -3,6 +3,7 @@ package com.bliss.game.application.usecases
 import com.bliss.game.application.ports.Clock
 import com.bliss.game.application.ports.FriendGroupRepository
 import com.bliss.game.application.ports.TooManyGroupsException
+import com.bliss.game.domain.FinishTime
 import com.bliss.game.domain.FriendGroup
 import com.bliss.game.domain.GroupCode
 import com.bliss.game.domain.GroupId
@@ -11,6 +12,7 @@ import com.bliss.game.domain.GroupMemberId
 import com.bliss.game.domain.GroupName
 import com.bliss.game.domain.GroupPlayer
 import com.bliss.game.domain.Pseudonym
+import com.bliss.game.domain.UserId
 import java.time.LocalDate
 import java.time.ZoneOffset
 
@@ -20,6 +22,7 @@ enum class GroupError {
     NOT_CREATOR,
     FULL,
     TOO_MANY,
+    DAY_CLOSED,
 }
 
 sealed interface GroupOutcome<out T> {
@@ -103,6 +106,48 @@ class FriendGroupUseCases(
                 }
             }
         }
+
+    /** How many groups were told: none for a player without a group, who leaves no trace. */
+    suspend fun finish(
+        player: GroupPlayer,
+        day: LocalDate,
+        time: FinishTime?,
+    ): GroupOutcome<Int> {
+        val open = days()
+        if (day !in open) return GroupOutcome.Refused(GroupError.DAY_CLOSED)
+        return GroupOutcome.Done(everyGroupOf(player) { group, _ -> group.finishedBy(player, day, time).seenBy(player, open.first()) })
+    }
+
+    suspend fun signIn(
+        guest: GroupPlayer.Guest,
+        account: GroupPlayer.Account,
+        pseudonym: Pseudonym,
+    ): Int = everyGroupOf(guest) { group, _ -> group.signedIn(guest, account, pseudonym) }
+
+    suspend fun renameAccount(
+        userId: UserId,
+        pseudonym: Pseudonym,
+    ): Int =
+        GroupPlayer.Account(userId).let { account ->
+            everyGroupOf(account) { group, _ -> group.joinedBy(account, pseudonym, clock.now()) }
+        }
+
+    /** For a deleted account or an erased guest; their groups end with them when nobody else is there. */
+    suspend fun erase(player: GroupPlayer): Int = everyGroupOf(player) { group, me -> group.without(me.id) }
+
+    private suspend fun everyGroupOf(
+        player: GroupPlayer,
+        edit: (FriendGroup, GroupMember) -> FriendGroup?,
+    ): Int {
+        val found = repo.findByPlayer(player)
+        for ((id) in found) {
+            repo.mutate(id) { group ->
+                val me = group.memberOf(player)
+                if (me == null) group else edit(group, me)
+            }
+        }
+        return found.size
+    }
 
     private sealed interface Edit {
         data class Keep(
