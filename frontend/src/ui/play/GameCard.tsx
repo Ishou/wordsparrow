@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Flag, Question, SpeakerHigh, SpeakerSlash } from '@phosphor-icons/react';
+import { Flag, PencilSimple, Question, SpeakerHigh, SpeakerSlash } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import type { DisplayStore } from '@/application/session/DisplayStore';
 import type { SoundStore } from '@/application/session/SoundStore';
@@ -36,13 +36,14 @@ export interface GameCardProps {
   readonly soundStore?: SoundStore;
   readonly displayStore?: DisplayStore;
   readonly onReport?: () => void;
+  readonly onCorrect?: () => void;
   readonly zoom: ReactNode;
   readonly actions?: readonly GameAction[];
   readonly children?: ReactNode;
 }
 
 /** On a computer, everything about the game that is not the grid nor the clue. */
-export function GameCard({ title, progress, time, soundStore, displayStore, onReport, zoom, actions, children }: GameCardProps) {
+export function GameCard({ title, progress, time, soundStore, displayStore, onReport, onCorrect, zoom, actions, children }: GameCardProps) {
   return (
     <div className={card}>
       <div className={head}>
@@ -60,6 +61,7 @@ export function GameCard({ title, progress, time, soundStore, displayStore, onRe
       <div className={tools}>
         {soundStore ? <SoundTool store={soundStore} /> : null}
         {onReport ? <button type="button" className={cx(tool, focusable)} onClick={onReport}><Flag size={18} weight="bold" aria-hidden="true" />{t('signalement.trigger')}</button> : null}
+        {onCorrect ? <button type="button" className={cx(tool, focusable)} onClick={onCorrect}><PencilSimple size={18} weight="bold" aria-hidden="true" />{t('reports.correct')}</button> : null}
         <Link to="/aide" className={cx(tool, focusable)}><Question size={18} weight="bold" aria-hidden="true" />{t('play.card.help')}</Link>
         {zoom}
       </div>

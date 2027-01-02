@@ -14,6 +14,8 @@ export interface OrderedClue {
   readonly cells: Position[];
 }
 
+export const clueKey = ({ row, col }: Position, arrow: string) => `${row}:${col}:${arrow}`;
+
 function posKey(row: number, col: number): string {
   return `${row},${col}`;
 }
@@ -44,7 +46,7 @@ export function orderClues(puzzle: Puzzle): OrderedClue[] {
       }
       if (cells.length === 0) continue;
       list.push({
-        key: `${cell.position.row}:${cell.position.col}:${a}`,
+        key: clueKey(cell.position, a),
         startRow: cell.position.row + startDr,
         startCol: cell.position.col + startDc,
         across,

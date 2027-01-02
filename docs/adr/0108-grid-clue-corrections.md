@@ -252,3 +252,26 @@ already, and how many grids have that clue for that word; never the word.
 **Consequences.** One read of the stored grid per preview and per correction. A
 correction sent from a grid now also reaches the corpus export, which needs the
 word. Grids made by a player are not in the corpus and answer 404.
+
+## Amendment (2027-01-02): correcting a clue from the grid
+
+**Context.** The maintainer meets most faulty clues while playing. Correcting
+one meant reporting it, then opening the page of reports.
+
+**Decision.**
+
+- In a grid of the day or a free grid, whoever has `admin:signalements` can open
+  the sheet of corrections on the clue in hand. It uses the existing routes,
+  which check the right; the grid only shows the way in.
+- The new words show at once, for them alone. The grid that is played, its
+  letters, its cursor and its view are not touched; the §4 backfill carries the
+  words to everyone.
+- **The sheet names the word only once its letters are confirmed** or the
+  solution is shown. Before that, it offers to change the words of the clue and
+  nothing that would name the word. The grid stands for the word, so the
+  correction and the number of grids it touches are those of this word alone.
+- **Two words of the grid with the same clue**: only the one in hand changes on
+  screen, and it can be corrected once it is found.
+- Not in shared games, which keep their own copy of the grid (ADR-0018): the
+  words would change for one player and not for the others. Not in grids made by
+  a player, whose words are theirs (ADR-0132).

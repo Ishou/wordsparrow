@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Popover } from '@ark-ui/react/popover';
 import { Portal } from '@ark-ui/react/portal';
-import { DotsThree, Flag, Question, SpeakerHigh, UserPlus } from '@phosphor-icons/react';
+import { DotsThree, Flag, PencilSimple, Question, SpeakerHigh, UserPlus } from '@phosphor-icons/react';
 import { css, cx } from 'styled-system/css';
 import type { DisplayStore } from '@/application/session/DisplayStore';
 import type { SoundStore } from '@/application/session/SoundStore';
@@ -35,13 +35,14 @@ export interface GameMenuProps {
   readonly onInvite?: () => void;
   readonly onReport?: () => void;
   readonly reportsGrid?: boolean;
+  readonly onCorrect?: () => void;
   readonly actions?: readonly GameAction[];
   /** On a computer the card shows all the rest: only this is left. */
   readonly onCard?: boolean;
 }
 
 /** What a player reaches for now and then; closing it gives the grid its cursor back. */
-export function GameMenu({ soundStore, displayStore, onInvite, onReport, reportsGrid = false, actions = [], onCard = false }: GameMenuProps) {
+export function GameMenu({ soundStore, displayStore, onInvite, onReport, reportsGrid = false, onCorrect, actions = [], onCard = false }: GameMenuProps) {
   const [open, setOpen] = useState(false);
   const lastCell = useLastCell();
   const tablet = useTablet();
@@ -80,6 +81,7 @@ export function GameMenu({ soundStore, displayStore, onInvite, onReport, reports
               {displayStore ? DISPLAY_SETTINGS.map((setting) => <li key={setting}><DisplayRow store={displayStore} setting={setting} /></li>) : null}
               {displayStore && tablet ? <li><KeysTiles store={displayStore} /></li> : null}
               {onReport ? <SettingsRow icon={Flag} tone="rose" label={t('signalement.trigger')} sub={t(reportsGrid ? 'play.menu.report.grid' : 'play.menu.report.sub')} onClick={closeThen(onReport)} chevron={false} /> : null}
+              {onCorrect ? <SettingsRow icon={PencilSimple} tone="rose" label={t('reports.correct')} sub={t('play.menu.report.sub')} onClick={closeThen(onCorrect)} chevron={false} /> : null}
               {actions.filter((a) => !a.withInvite).map(line)}
             </ul>
           </Popover.Content>
