@@ -61,6 +61,7 @@ describe('v2 legal screens', () => {
       'Qui s’en occupe',
       'Ce que l’on garde',
       'Les parties à plusieurs',
+      'Les groupes d’amis',
       'Ton adresse e-mail',
       'Abonnement et paiement',
       'Les grilles que tu crées',

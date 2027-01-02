@@ -24,12 +24,15 @@ adressée à cette adresse.
 | Donnée | Pourquoi | Combien de temps |
 |---|---|---|
 | Identifiant de session (UUID v7) dans `localStorage` | Identifier votre session, tenir votre place dans les parties à plusieurs | Jusqu'à effacement |
-| Clé de session aléatoire dans `localStorage` ; le serveur n'en garde qu'une empreinte (SHA-256) | Vérifier qu'une demande faite au nom de votre session vient bien de votre navigateur (parties à plusieurs) | Clé : jusqu'à effacement. Empreinte : jusqu'à effacement, ou 30 jours au plus après votre dernière partie |
+| Clé de session aléatoire dans `localStorage` ; le serveur n'en garde qu'une empreinte (SHA-256) | Vérifier qu'une demande faite au nom de votre session vient bien de votre navigateur (parties à plusieurs, groupes d'amis) | Clé : jusqu'à effacement. Empreinte : jusqu'à effacement, ou 30 jours au plus après votre dernière partie, et tant que vous êtes dans un groupe |
 | Pseudonyme | Affichage en multijoueur | Jusqu'à effacement |
 | Vérifications demandées par grille | Limiter leur nombre | 90 jours après la dernière demande |
 | Lettres saisies et cases validées par grille, indexées par identifiant de session, dans `localStorage` | Reprendre une grille en cours et afficher votre progression dans « Anciennes grilles » | Jusqu'à effacement |
 | Mémoire courte des libellés déjà affichés (mot et libellé proposé) | Éviter de reproposer le même libellé pour le même mot d'une grille à la suivante | Jusqu'à effacement |
 | Parties à plusieurs (joueurs, pseudonymes, lettres saisies, mots trouvés ; dans une course, avancée, rang et temps), stockées côté serveur | Synchroniser la grille en temps réel et reprendre après rechargement | Sans activité : 24 heures avant le début ; 30 jours en cours, 7 jours sans propriétaire ; 7 jours une fois finie, ou tant qu'un compte y a sa place |
+| Groupe d'amis : son nom, et pour chaque membre son pseudonyme, son compte ou l'identifiant de son navigateur, la date de son arrivée et celle de sa dernière visite, qui n'est jamais montrée | Montrer aux membres qui a fini la mini du jour ; effacer les membres partis depuis longtemps | Jusqu'à ce que le membre quitte le groupe, en soit retiré ou supprime son compte, et au plus tard 12 mois après sa dernière visite. Le groupe disparaît avec son dernier membre |
+| Mini du jour finie par un membre d'un groupe : le jour et, sans aide, le temps, montré à ceux qui ont fini la même. Jamais les lettres ni l'heure | Montrer aux membres qui l'a finie | Jusqu'à la fin du lendemain (heure UTC) |
+| Mémoire du groupe : nombre total de minis finies, nombre de jours d'affilée où au moins un membre en a fini une, dernier de ces jours, durée de la série d'avant quand un seul jour manque entre les deux, sans dire qui | Montrer ce que le groupe a fait ensemble | Tant que le groupe existe |
 | Lettres saisies par grille, si vous êtes connecté | Retrouver vos grilles sur un autre appareil | Tant que le compte existe |
 | Grille faite avec vos propres mots : mots, définitions, pseudonyme au moment de la création, et le nom que vous lui donnez, s'il y en a un | Fabriquer la grille et la montrer à ceux qui ont son lien. Ces textes ne servent pas à d'autres grilles et ne sont lus que si la grille est signalée ou fait l'objet d'une plainte | Jusqu'à ce que vous la supprimiez : les textes sont effacés tout de suite. Si nous la retirons, plus personne ne l'ouvre, et ses textes sont gardés 30 jours au cas où ce serait une erreur, puis effacés. Une ligne sans texte (identifiants, taille, dates) reste tant que le compte existe. Les lettres déjà posées par ceux qui ont joué restent dans leur progression |
 | Signalements d'une telle grille : la raison choisie, leur nombre et la date du dernier, jamais qui signale | Retirer une grille offensante ou qui vise quelqu'un | Jusqu'à ce que nous les classions, ou jusqu'à l'effacement de la grille |
@@ -116,7 +119,8 @@ part, sans identifiant ni stockage, et le raisonnement est public dans
 l'ADR-0131. L'interrupteur « Mesure d'audience » le coupe aussi.
 
 **Exécution du contrat** (RGPD article 6.1.b) : le compte joueur, la progression,
-les parties à plusieurs, les grilles que vous créez et l'abonnement.
+les parties à plusieurs, les groupes d'amis, les grilles que vous créez et
+l'abonnement.
 
 **Obligation légale** (RGPD article 6.1.c) : la facturation et les messages que
 la loi impose pendant un abonnement.
@@ -143,7 +147,8 @@ Vous disposez des droits prévus par le RGPD :
   est effacée ; une partie qui était à vous
   reste sans propriétaire jusqu'à ce qu'un des joueurs la reprenne. Sans compte,
   videz les données du site dans votre navigateur ; vos parties s'effacent dans
-  les délais du tableau. Les visites Matomo, anonymes, ne sont pas supprimées
+  les délais du tableau. Quittez d'abord vos groupes : ensuite, nous ne pouvons
+  plus savoir quelle place était la vôtre. Les visites Matomo, anonymes, ne sont pas supprimées
   avant leurs 13 mois.
 - **Droit d'opposition** : l'interrupteur « Mesure d'audience » de la page
   `/confidentialite` coupe la mesure sur cet appareil et efface les jours
@@ -238,12 +243,15 @@ WordSparrow is published by ISHO IT, the data controller, contact: `contact@word
 | Data | Purpose | Retention |
 |---|---|---|
 | Session id (UUID v7) in `localStorage` | Identify your session, hold your seat in games together | Until erased |
-| Random session key in `localStorage`; the server only keeps a fingerprint of it (SHA-256) | Check that a request made for your session comes from your browser (multiplayer games) | Key: until erased. Fingerprint: until erased, or at most 30 days after your last game |
+| Random session key in `localStorage`; the server only keeps a fingerprint of it (SHA-256) | Check that a request made for your session comes from your browser (multiplayer games, groups of friends) | Key: until erased. Fingerprint: until erased, or at most 30 days after your last game, and while you are in a group |
 | Pseudonym | Multiplayer display | Until erased |
 | Checks asked per puzzle | Limit their number | 90 days from the last request |
 | Letters entered and validated cells per puzzle, keyed by session id, in `localStorage` | Resume an in-progress puzzle and show progress on "Past puzzles" | Until erased |
 | Short-term memory of clue labels already shown (word and clue text) | Avoid repeating the same clue for the same word across consecutive grids | Until erased |
 | Games together (players, names, letters, words found; in a race, progress, rank and time), stored server-side | Real-time grid sync and resume after reload | Without activity: 24 hours before the start; 30 days under way, 7 days without an owner; 7 days once finished, or for as long as an account has a seat in it |
+| Group of friends: its name and, for each member, their display name, their account or browser id, the date they joined and the date of their last visit, which is never shown | Show members who has finished the mini of the day; forget members long gone | Until the member leaves, is removed or deletes their account, and at most 12 months after their last visit. The group goes with its last member |
+| Mini of the day finished by a member of a group: the day and, without help, the time, shown to those who finished the same one. Never the letters nor the hour | Show members who finished it | Until the end of the next day (UTC) |
+| Memory of the group: how many minis were finished, how many days in a row at least one member finished one, the last of these days, how long the run before was when a single day is missing between the two, without saying who | Show what the group did together | For as long as the group exists |
 | Letters written per puzzle, if you are signed in | Find your grids on another device | For as long as the account exists |
 | Grid made from your own words: words, clues, your display name at that time, and the name you give it, if any | Build the grid and show it to those who have its link. These texts are not used in other grids, and are read only if the grid is reported or complained about | Until you delete it: the texts are erased at once. If we remove it, nobody can open it any more, and its texts are kept for 30 days in case it was a mistake, then erased. A line without any text (ids, size, dates) stays for as long as the account exists. Letters already written by those who played stay in their own progress |
 | Reports on such a grid: the reason chosen, how many and the date of the last one, never who reported | Remove a grid that is offensive or targets someone | Until we dismiss them, or until the grid is erased |
@@ -320,7 +328,7 @@ without identifier or storage, and the reasoning is public in ADR-0131. The
 "Mesure d'audience" switch stops it too.
 
 **Performance of the contract** (GDPR Article 6.1.b): the player account, the
-progress, the games together, the grids you make and the subscription.
+progress, the games together, the groups of friends, the grids you make and the subscription.
 
 **Legal obligation** (GDPR Article 6.1.c): invoicing, and the messages required
 by law during a subscription.
@@ -345,7 +353,8 @@ GDPR rights:
   where nobody else plays is deleted. The others go on: your letters stay, without
   your name; in a race, your grid is deleted; a game you owned stays without an owner until one of the players
   takes it over. Without an account, clear the site's data in your browser; your
-  games end with the periods of the table. Matomo visits, anonymous, are not
+  games end with the periods of the table. Leave your groups first: afterwards we can
+  no longer tell which place was yours. Matomo visits, anonymous, are not
   deleted before their 13 months.
 - **Opt-out**: the "Mesure d'audience" switch on the `/confidentialite` page
   stops the measurement on this device and erases the days kept for it, with
