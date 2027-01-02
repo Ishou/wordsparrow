@@ -11,6 +11,7 @@ import com.bliss.grid.application.puzzle.AuthoredPuzzle
 import com.bliss.grid.application.puzzle.AuthoredPuzzleRepository
 import com.bliss.grid.application.puzzle.AuthoredPuzzleState
 import com.bliss.grid.application.puzzle.PagePosition
+import com.bliss.grid.domain.authoring.AuthoredGridName
 import com.bliss.grid.domain.model.Column
 import com.bliss.grid.domain.model.Direction
 import com.bliss.grid.domain.model.Grid
@@ -30,6 +31,8 @@ abstract class AuthoredPuzzleRepositoryContract {
     protected abstract fun <T> onConnection(block: (Connection) -> T): T
 
     private val owner = UUID.randomUUID()
+
+    private fun name(text: String): AuthoredGridName? = (AuthoredGridName.parse(text) as AuthoredGridName.Parsed.Accepted).name
 
     protected fun create(
         ownerId: UUID = owner,
@@ -108,6 +111,32 @@ abstract class AuthoredPuzzleRepositoryContract {
         assertThat(repository.listByOwner(owner, limit = 10)).isEmpty()
         assertThat(onConnection { repository.countCreatedSince(it, owner, DAY) }).isEqualTo(1)
         assertThat(repository.erase(id, DAY, owner)).isFalse()
+    }
+
+    @Test
+    fun `a grid is named, renamed and unnamed without anything else changing`() {
+        val puzzle = create()
+        assertThat(repository.listByOwner(owner, limit = 1).single().name).isNull()
+
+        for (name in listOf(name("Les 60 ans de Maman"), name("Pour ❤️ Léa"), null)) {
+            assertThat(repository.rename(puzzle.puzzleId, owner, name)).isTrue()
+            assertUntouched(puzzle.copy(name = name?.value))
+            assertThat(repository.listByOwner(owner, limit = 1).single().name).isEqualTo(name?.value)
+        }
+    }
+
+    @Test
+    fun `only the owner names a grid, and only while it has its text`() {
+        val puzzle = create()
+        val erased = create().puzzleId
+        val removed = create().puzzleId
+        for (id in listOf(erased, removed)) assertThat(repository.rename(id, owner, name("Léa"))).isTrue()
+        assertThat(repository.erase(erased, DAY, owner)).isTrue()
+        assertThat(repository.remove(removed, DAY)).isTrue()
+
+        assertThat(repository.rename(puzzle.puzzleId, UUID.randomUUID(), name("Léa"))).isFalse()
+        for (id in listOf(erased, removed, UUID.randomUUID())) assertThat(repository.rename(id, owner, name("Léa"))).isFalse()
+        assertUntouched(puzzle)
     }
 
     @Test

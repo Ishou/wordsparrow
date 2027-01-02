@@ -6,6 +6,7 @@ import com.bliss.grid.application.puzzle.AuthoredPuzzleRepository
 import com.bliss.grid.application.puzzle.AuthoredPuzzleState
 import com.bliss.grid.application.puzzle.AuthoredPuzzleSummary
 import com.bliss.grid.application.puzzle.PagePosition
+import com.bliss.grid.domain.authoring.AuthoredGridName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -65,6 +66,7 @@ class PostgresAuthoredPuzzleRepository(
                 totalLetterCells = rs.getInt("total_letter_cells"),
                 entries = rs.entries(),
                 createdAt = rs.getTimestamp("created_at").toInstant(),
+                name = rs.getString("name"),
             )
         }
 
@@ -81,6 +83,17 @@ class PostgresAuthoredPuzzleRepository(
                 rs.getInt(1)
             }
         }
+
+    override fun rename(
+        puzzleId: UUID,
+        ownerId: UUID,
+        name: AuthoredGridName?,
+    ): Boolean =
+        update(RENAME_SQL) {
+            it.setString(1, name?.value)
+            it.setObject(2, puzzleId)
+            it.setObject(3, ownerId)
+        } > 0
 
     override fun erase(
         puzzleId: UUID,
@@ -163,6 +176,7 @@ class PostgresAuthoredPuzzleRepository(
                 entries = entries(),
                 grid = stored { PAYLOAD_JSON.decodeFromString(PuzzlePayload.serializer(), payload).toGrid() },
                 createdAt = getTimestamp("created_at").toInstant(),
+                name = getString("name"),
             ),
         )
     }
@@ -194,18 +208,20 @@ class PostgresAuthoredPuzzleRepository(
                 "VALUES (?, ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?, ?)"
 
         const val FIND_SQL =
-            "SELECT puzzle_id, owner_id, author_name, entries, payload, created_at FROM authored_puzzles WHERE puzzle_id = ?"
+            "SELECT puzzle_id, owner_id, author_name, entries, payload, created_at, name FROM authored_puzzles WHERE puzzle_id = ?"
 
         const val LIST_SQL =
-            "SELECT puzzle_id, width, height, total_letter_cells, entries, created_at FROM authored_puzzles " +
+            "SELECT puzzle_id, width, height, total_letter_cells, entries, created_at, name FROM authored_puzzles " +
                 "WHERE owner_id = ? AND erased_at IS NULL " +
                 "AND (?::timestamptz IS NULL OR (created_at, puzzle_id) < (?, ?::uuid)) " +
                 "ORDER BY created_at DESC, puzzle_id DESC LIMIT ?"
 
         const val COUNT_SQL = "SELECT count(*) FROM authored_puzzles WHERE owner_id = ? AND created_at >= ?"
 
+        const val RENAME_SQL = "UPDATE authored_puzzles SET name = ? WHERE puzzle_id = ? AND owner_id = ? AND erased_at IS NULL"
+
         const val REMOVE_SQL =
-            "UPDATE authored_puzzles SET author_name = NULL, entries = NULL, payload = NULL, erased_at = ? " +
+            "UPDATE authored_puzzles SET author_name = NULL, name = NULL, entries = NULL, payload = NULL, erased_at = ? " +
                 "WHERE puzzle_id = ? AND erased_at IS NULL"
 
         const val DELETE_REPORTS_SQL = "DELETE FROM authored_puzzle_reports WHERE puzzle_id = ?"
