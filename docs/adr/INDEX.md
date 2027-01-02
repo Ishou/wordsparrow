@@ -640,6 +640,18 @@ ADR-0138  frontend/src/ui/page/popUp.ts                   §9 bis: the picture o
 ADR-0138  frontend/src/ui/components/grid/foundClues.ts   §9: a clue cell whose words are all found becomes a flower, unless a letter was revealed; alone or together
 ADR-0138  frontend/src/design-system/components/Lockup/name*.ts   §8: the name as a drawing, in arrow feathers, small and large; plain letters for the stronger contrast, forced colours and print; never typed in a font
 ADR-0138  scripts/fonts/title_font.py               §8: cuts Rowdies 400 and 700, and prints the size of the stand-in written in `fonts.css`; run it again with a new version of the font
+ADR-0139  grid/api/openapi.yaml  Small daily: addresses of its own, a future date is a 404, no `gridNumber`; `/v1/puzzles/daily*` stays the large one
+ADR-0139  grid/api/src/main/resources/db/migration/*small_daily*  `small_daily_date` beside `puzzle_date`, never both on a row; expand only
+ADR-0139  grid/infrastructure/src/main/kotlin/com/bliss/grid/infrastructure/persistence/**  A solo grid has neither `puzzle_date` nor `small_daily_date`; a small daily is made again after a blocked word, never deleted
+ADR-0139  grid/application/src/main/kotlin/com/bliss/grid/application/puzzle/EnsureUpcomingDailiesUseCase.kt  Small daily: no clue in common with the large one three days before and after, and the small one gives way
+ADR-0139  grid/application/src/main/kotlin/com/bliss/grid/application/puzzle/GeneratePuzzleUseCase.kt  Small daily: library layouts only; a repeated clue before no grid, never a hard word
+ADR-0139  grid/application/src/main/kotlin/com/bliss/grid/application/puzzle/PuzzleConstraints.kt  Small daily: 6x8, no hard, rare or obscure word
+ADR-0139  grid/domain/src/main/kotlin/com/bliss/grid/domain/generation/GridGenerator.kt  `withoutHardWords` holds on every attempt, the last one included
+ADR-0139  grid/infrastructure/src/main/resources/layouts/6x8.txt  Listed, not mined: no clue cells that touch, no letter between two of them, at most three words of two letters
+ADR-0139  grid/worker/src/main/kotlin/com/bliss/grid/worker/Main.kt  The nightly job makes the large dailies, then the small ones four days ahead; neither stops the other; no edge purge for the small one
+ADR-0139  grid/api/src/main/kotlin/com/bliss/grid/api/routes/SmallDailyRoute.kt  Small daily: the date is checked before any grid is read; `public, no-cache`, never `s-maxage`
+ADR-0139  infra/observability/alerts/files/small-dailies-stale.json  Reads `ensure_small_dailies_summary`; the two dailies never share a summary event
+ADR-0139  frontend/src/infrastructure/pwa/swCache.ts  The small daily asked without a date needs the day in its cache key, like the large one
 ```
 
 ## Adding entries
