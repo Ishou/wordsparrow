@@ -30,7 +30,11 @@ its list, its solution and its pages cannot meet a small grid, even from a versi
 server that does not know the column.
 
 `PostgresPuzzleRepository` reads one column or the other, chosen when it is built. The use
-cases that take a `PuzzleRepository` serve both dailies without knowing which one they have.
+cases that take a `PuzzleRepository` serve both dailies, and a repository says which daily it holds: the
+small path refuses one that holds the large.
+
+**A job that starts before the column exists** still makes the large dailies. The small ones fail, and the
+next night makes them. A corrections run stops at a blocked word, which stays pending for the next run.
 
 ### 2. Addresses of its own
 
@@ -91,9 +95,14 @@ and would hide a broken word list.
 ### 7. Corrections and blocked words
 - **A corrected clue** is patched in a small daily as in any grid. The job matches the payload, not the date.
 - **A blocked word** has the small daily of that date made again, like a large one. The deletion of solo grids
-  spares them. This comes before the first small daily is stored.
+  spares them.
 - The counts shown before an action add small dailies to the dailies.
-- `--regenerate-dailies --small` replaces small dailies. Without `--small` nothing changes.
+- **There is no replacement by hand.** `--regenerate-dailies` is for the large daily only. Blocked words and the
+  nightly job cover the needs of a trial.
+
+**Operating rule.** A corrections job that does not know the small daily takes it for a solo grid, and deletes
+it when it holds a blocked word. So the job that knows it is released before the one that makes small dailies.
+Once small dailies are stored, the corrections job is paused before any rollback past that release.
 
 ### 8. Thirty-three layouts
 The miner (ADR-0117) keeps the airiest layout, and at this size that is nearly always the same
@@ -141,5 +150,5 @@ rule. What they miss is corrected there, in one line.
 - Harder: whatever selects `puzzle_date IS NULL` has to think of the small daily.
 - Different: two dailies a day, and two alerts on the nightly job.
 - All the layouts share their top row and left column. The variety is in the inner clue cells and in the words.
-- Order of delivery: contract, layouts, generator, column, storage, blocked words, job, routes, alert, then
-  site. Each step is invisible to players until the site asks for the small daily.
+- Order of delivery: contract, layouts, generator, column, storage and blocked words, then, in a later release,
+  job and routes, then alert, then site. Each step is invisible to players until the site asks for the small daily.
