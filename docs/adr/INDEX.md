@@ -536,6 +536,7 @@ ADR-0108  grid/api/openapi.yaml                     Amendment 2026-07-13: GET /v
 ADR-0108  grid/api/**/routes/CorrectionRoute*       listWordClues route: reads the word's Word.clues by folded surface, admin:signalements-gated; 404 word-not-found
 ADR-0108  frontend/src/**/signalements/CorrectionForm* Corriger "replace" gains a "choose from other definitions" story: fetch the word's other clues, pick one as newClueText; graceful empty state when the word has no alternate clue
 ADR-0108  grid/api/**/routes/CorrectionRoute*       GET /v1/corrections/preview: read-only dry-run counts (affectedDailies/affectedSolo) for a clue correction before it's applied; admin:signalements-gated
+ADR-0108  frontend/src/ui/moderation/*                    The sheet that corrects, deletes or blocks; the word is optional, and without it nothing on screen or on the wire names it
 ADR-0109  infra/platform/templates/fip-egress-snat-daemonset.yaml  Self-healing DaemonSet asserting a POSTROUTING SNAT to the FIP for pod egress (extends ADR-0035's declarative-config preference where no declarative surface exists). Was holder-pinned + single hardcoded FIP; ADR-0112 made it per-node self-discovering (runs everywhere, SNATs to each node's own aliased FIP)
 ADR-0109  infra/platform/values.yaml                                fipEgressSnat.* defaults (disabled, image tag/digest); floatingIp removed by ADR-0112 (discovered per-node)
 ADR-0109  infra/platform/values-prod.yaml                           fipEgressSnat.enabled for prod; floatingIp removed by ADR-0112
