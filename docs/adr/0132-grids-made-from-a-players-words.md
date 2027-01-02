@@ -99,6 +99,26 @@ reported grids are listed, so there is no way to browse the others.
 **Amendment 2027-01-02.** The maintainer reads the name with the words and clues.
 A name that breaks the rules removes the whole grid.
 
+**Amendment 2027-01-02.** A removal can be undone for 30 days. Its effect on
+everyone else is immediate and unchanged: the link answers 410, and no route
+open to players serves the text or keeps a report on the grid. Only the
+maintainer, with `admin:signalements`, can then:
+
+- list the removed grids, each with the date its text goes;
+- read one;
+- put it back: its link works again;
+- erase it at once, as they can any grid, for a serious case or when the person
+  concerned asks.
+
+After 30 days the grid counts as erased: it can be neither read nor put back,
+even if the nightly job that deletes the text has not run yet. Removing a grid
+again does not move that date. The author deleting a removed grid erases it at
+once.
+
+Removing still deletes the reports. The reason is lost with them; this is
+accepted, as the maintainer has judged and can read the text again. A grid that
+is put back starts without reports, and a new one raises the alert again.
+
 ### 5. Corpus maintenance leaves these grids alone
 
 Blocklist and clue corrections, their previews and the listing of clues skip
@@ -106,6 +126,11 @@ them. Authors' words and clues never reach the corpus, a training set or a log.
 
 **Amendment 2026-12-29.** They are stored in a table of their own, so no
 maintenance query on `puzzles` can meet them; only the read by id joins the two.
+
+**Amendment 2027-01-02.** The text of a removed grid moves to a second table and
+its first row is blanked as for an erasure. What reads the first table, a server
+of the previous version included, therefore cannot serve it. Grids removed
+before this change were erased and stay so.
 
 ### 6. Erasure
 
@@ -121,6 +146,10 @@ deliveries, further apart each time.
 **Amendment 2027-01-02.** The name of a grid is part of its text: it is erased with
 it, never kept on an erased grid, and never reaches the corpus or a log. The
 audience measure learns whether a grid that is sent has a name, never the name.
+
+**Amendment 2027-01-02.** Deleting the account erases its removed grids at once
+too. A nightly job deletes the texts removed more than 30 days ago. It can run
+again without harm, and logs how many went, never which words.
 
 ## Threat model
 
@@ -169,6 +198,21 @@ in multiplayer.
 author chose. This is accepted, because it is the purpose: no letter is given,
 only the place of the clues.
 
+**Amendment 2027-01-02.** Removal keeps a text that someone may have complained
+about. What bounds it:
+
+| Attack or mistake | Control |
+|---|---|
+| Open a removed grid from its link, or through any other player route | The text is no longer in the table these routes read |
+| Read or put back a removed grid without the right | `admin:signalements` checked by the server on each route, else 403 |
+| Keep a complaint's text for ever | 30 days from the removal, then refused and deleted; erased at once on request |
+| Bring back a grid its author or their account deleted | Erasure covers the removed text too |
+| Learn from the answer that a grid was removed rather than deleted | The same 410 for both |
+
+**Accepted.** For 30 days the maintainer can read a text that nobody else can.
+An erased text stays in the database backups until they expire, as
+`docs/privacy/retention-schedule.md` says.
+
 ## Alternatives considered
 
 - **Best effort: build the grid and list the words left out.** Cheaper, but the
@@ -179,6 +223,10 @@ only the place of the clues.
   one run out of 21.
 - **Reusing `custom_puzzles`.** Its grids belong to one player and allow word
   confirmation; these are played by others.
+- **A flag on the stored grid.** Every read would have to check it, and a server
+  of the previous version, which does not know it, would serve the grid again.
+- **Keeping removed grids without a limit.** It would serve nobody, least of all
+  the person a grid is about.
 - **Drafts on the server.** They would store private text nobody has shared yet.
 
 ## Consequences

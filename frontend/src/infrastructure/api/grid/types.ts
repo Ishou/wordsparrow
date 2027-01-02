@@ -329,15 +329,17 @@ export interface paths {
         /**
          * Read the words and clues of a grid made by a player.
          * @description Maintainer-only (`admin:signalements`). Serves any such grid, reported or
-         *     not.
+         *     not, and a removed one for 30 days; `keptUntil` is then present.
          */
         get: operations["readAuthoredPuzzle"];
         put?: never;
         post?: never;
         /**
          * Remove a grid made by a player.
-         * @description Maintainer-only (`admin:signalements`). Erases the text of the grid at
-         *     once and closes its reports; its link then answers 410.
+         * @description Maintainer-only (`admin:signalements`). The link of the grid answers 410
+         *     at once and its reports are deleted. The maintainer can put it back for
+         *     30 days; its text is then erased. Removing it again answers 204 and does
+         *     not move that date.
          */
         delete: operations["removeAuthoredPuzzle"];
         options?: never;
@@ -361,6 +363,72 @@ export interface paths {
          *     opens a new line. Answers 204 when nothing was open.
          */
         delete: operations["dismissPuzzleReports"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/moderation/puzzles/{puzzleId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a removed grid back.
+         * @description Maintainer-only (`admin:signalements`). The link of the grid works again and
+         *     its author sees it again. Its reports do not come back. Answers 204 when the
+         *     grid was not removed.
+         */
+        post: operations["restoreAuthoredPuzzle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/moderation/puzzles/{puzzleId}/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Erase a grid made by a player.
+         * @description Maintainer-only (`admin:signalements`). Erases the text of the grid at once,
+         *     removed before or not, and deletes its reports. This cannot be undone; its
+         *     link answers 410.
+         */
+        delete: operations["eraseAuthoredPuzzle"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/moderation/removed-puzzles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the removed grids that can still be put back.
+         * @description Maintainer-only (`admin:signalements`). One page of the grids removed in
+         *     the last 30 days, the latest removed first (ADR-0132 §4). Pass
+         *     `nextCursor` back as `cursor` for the next page.
+         */
+        get: operations["listRemovedPuzzles"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1221,6 +1289,37 @@ export interface components {
              */
             createdAt: string;
         };
+        /** @description One page of removed grids, the latest removed first. */
+        ListRemovedPuzzlesResponse: {
+            items: components["schemas"]["RemovedPuzzle"][];
+            /** @description Opaque cursor of the next page; `null` on the last one. */
+            nextCursor: string | null;
+        };
+        /** @description A removed grid, without its words and clues. */
+        RemovedPuzzle: {
+            id: components["schemas"]["PuzzleId"];
+            /** @example Camille */
+            authorName: string;
+            name?: components["schemas"]["AuthoredPuzzleName"];
+            /**
+             * Format: date-time
+             * @example 2026-12-30T09:00:00Z
+             */
+            removedAt: string;
+            keptUntil: components["schemas"]["KeptUntil"];
+            /**
+             * Format: date-time
+             * @example 2026-12-29T19:30:00Z
+             */
+            createdAt: string;
+        };
+        /**
+         * Format: date-time
+         * @description When a removed grid stops being readable and can no longer be put back,
+         *     30 days after its removal.
+         * @example 2027-01-29T09:00:00Z
+         */
+        KeptUntil: string;
         /** @description What the maintainer reads to judge a grid. */
         ModeratedPuzzle: {
             id: components["schemas"]["PuzzleId"];
@@ -1234,6 +1333,7 @@ export interface components {
              * @example 2026-12-29T19:30:00Z
              */
             createdAt: string;
+            keptUntil?: components["schemas"]["KeptUntil"];
         };
         /**
          * @description The letters of a past daily (ADR-0135). Clues are not repeated: they
@@ -3185,6 +3285,169 @@ export interface operations {
             /**
              * @description Path parameter `puzzleId` is not a valid UUID. RFC 7807;
              *     `type` is `https://bliss.example/errors/invalid-puzzle-id`.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description The caller lacks the `admin:signalements` capability. RFC 7807;
+             *     `type` is `https://bliss.example/errors/capability-required`.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    restoreAuthoredPuzzle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID v7 identifier of the puzzle. */
+                puzzleId: components["parameters"]["PuzzleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link of the grid works. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /**
+             * @description Path parameter `puzzleId` is not a valid UUID. RFC 7807;
+             *     `type` is `https://bliss.example/errors/invalid-puzzle-id`.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description The caller lacks the `admin:signalements` capability. RFC 7807;
+             *     `type` is `https://bliss.example/errors/capability-required`.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description No grid with this id, or its text is erased. RFC 7807;
+             *     `type` is `https://bliss.example/errors/puzzle-not-found`.
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    eraseAuthoredPuzzle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID v7 identifier of the puzzle. */
+                puzzleId: components["parameters"]["PuzzleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Grid erased. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /**
+             * @description Path parameter `puzzleId` is not a valid UUID. RFC 7807;
+             *     `type` is `https://bliss.example/errors/invalid-puzzle-id`.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description The caller lacks the `admin:signalements` capability. RFC 7807;
+             *     `type` is `https://bliss.example/errors/capability-required`.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description No grid with this id that still has its text. RFC 7807;
+             *     `type` is `https://bliss.example/errors/puzzle-not-found`.
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listRemovedPuzzles: {
+        parameters: {
+            query?: {
+                /** @description Opaque `nextCursor` of an earlier response. */
+                cursor?: string;
+                /** @description The most grids to return. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List resolved; empty when there is none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListRemovedPuzzlesResponse"];
+                };
+            };
+            /**
+             * @description `cursor` or `limit` is malformed. RFC 7807; `type` is
+             *     `https://bliss.example/errors/invalid-query-parameter`.
              */
             400: {
                 headers: {
