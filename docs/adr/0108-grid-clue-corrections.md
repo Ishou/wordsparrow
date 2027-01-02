@@ -213,3 +213,42 @@ matching is a lookup by clue text, so the cost follows the corpus size, not the
 number of corrections. After a correction, the next on-demand grid pays one
 index rebuild. Grids already stored are untouched: the §4 backfill still owns
 them.
+
+## Amendment (2027-01-02): a correction holds for one word
+
+**Context.** Many words share a clue ("Grande quantité", "Note de musique"). A
+`replace` without `wordText` matched the text alone, so fixing the clue of one
+word changed it for the others. The caller often has no word to send: the
+maintainer has not found it yet, or the report could not name it.
+
+**Decision.**
+
+- **The grid can stand for the word.** `POST /v1/corrections` (`replace`),
+  `GET /v1/corrections/preview` and `POST /v1/corrections/reverse` accept a
+  `puzzleId`, read only when `wordText` is absent. The server finds the word of
+  that grid that has `oldClueText` and stores it as the `word_text` of the
+  correction. The backfill, the overlay, the export and the ADR-0116 reverse
+  then work as for any correction of one word: no column is added.
+- **The word is never given back**, in a response, an error or a log: the caller
+  may still be playing the grid.
+- **The clue is read through the corrections** (`ClueCorrections`), since a grid
+  may wait for its backfill while the screen already shows the new words. A clue
+  matches when its current text is `oldClueText`.
+- **No guess.** No such grid or clue: 404 `clue-not-on-puzzle`. Two words of the
+  grid with this clue: 409 `clue-on-several-words`. A clue corrected since the
+  screen was loaded: 409 `clue-already-corrected`. Nothing is written.
+- **The reverse looks at what the clue was.** A report keeps the text it was
+  sent with, so the word is the one that has or had `oldClueText` in the grid.
+  When it cannot be told, nothing is reversed.
+- **Neither word nor grid is deprecated** for `replace`. It will be refused with
+  a 400 once the deployed site always sends one of the two. Seeded corrections
+  always carry their word and do not go through the API.
+
+**Threat model.** Same gate: `admin:signalements`, checked before the grid is
+read. The caller learns whether a clue is in a grid, which the grid shows
+already, and how many grids have that clue for that word; never the word.
+`puzzleId` is parsed as a UUID and bound as a parameter.
+
+**Consequences.** One read of the stored grid per preview and per correction. A
+correction sent from a grid now also reaches the corpus export, which needs the
+word. Grids made by a player are not in the corpus and answer 404.

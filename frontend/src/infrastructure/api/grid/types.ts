@@ -807,8 +807,10 @@ export interface paths {
          *
          *     The correction is keyed on the clue text, not an id — a clue-report
          *     carries the raw `oldClueText`, matched to the corpus and to stored grids
-         *     by text-join (ADR-0108, ADR-0103). `replace` overrides the clue text and
-         *     may narrow to one word with an optional `wordText`; `forbid_clue` is
+         *     by text-join (ADR-0108, ADR-0103). `replace` overrides the clue text of
+         *     one word, named by `wordText` or, when the caller does not know it, by
+         *     the grid that shows the clue (`puzzleId`). The server then looks the
+         *     word up and never returns it, in a response or an error. `forbid_clue` is
          *     word-scoped and requires `wordText`, dropping that clue for the named
          *     word, valid only while the word keeps ≥1 usable clue. The
          *     `blocklist_word` operation is served by the dedicated
@@ -929,9 +931,10 @@ export interface paths {
          *     (deny-by-default 403), the same gate as `POST /v1/corrections`. A
          *     read-only dry run: counts the already-generated grids whose chosen clue
          *     for a placement equals `oldClueText` (optionally narrowed to `wordText`,
-         *     folded), split into `affectedDailies` and `affectedSolo`. Shown as an
-         *     impact preview in the Corriger sheet before a correction is applied. No
-         *     state changes.
+         *     folded, or to the word that has this clue in the grid `puzzleId`), split
+         *     into `affectedDailies` and `affectedSolo`. Shown as an impact preview in
+         *     the Corriger sheet before a correction is applied. No state changes, and
+         *     the word found from `puzzleId` is never returned.
          */
         get: operations["correctionPreview"];
         put?: never;
@@ -960,8 +963,10 @@ export interface paths {
          *     `forbid` / `blocklist` deactivate the overlay entry so the clue / word
          *     is available again (no grid regeneration). The lookup is kind-split
          *     because a `blocklist_word` correction carries no `oldClueText`: replace
-         *     / forbid match `oldClueText`, blocklist matches `wordText`. When no
-         *     active correction matches, nothing is reversed (`reversedKind: null`).
+         *     / forbid match `oldClueText`, blocklist matches `wordText`. Without the
+         *     word, `puzzleId` limits the lookup to the word that has or had this clue
+         *     in that grid. When no active correction matches, or the clue cannot be
+         *     tied to one word of the grid, nothing is reversed (`reversedKind: null`).
          */
         post: operations["reverseCorrection"];
         delete?: never;
@@ -2037,8 +2042,8 @@ export interface components {
         BackfillStatus: "pending" | "running" | "done" | "failed";
         /**
          * @description A maintainer clue correction (ADR-0108), discriminated by `kind`.
-         *     `replace` carries the `newClueText` to override the word's clue and may
-         *     optionally narrow to one word with `wordText`; `forbid_clue` drops the
+         *     `replace` carries the `newClueText` to override the word's clue, and names
+         *     the word with `wordText` or with `puzzleId`; `forbid_clue` drops the
          *     matched clue and requires `wordText` (it is word-scoped). Both identify
          *     the clue to fix by `oldClueText` (text-join identity).
          *     The `blocklist_word` operation is implemented via the dedicated
@@ -2048,7 +2053,10 @@ export interface components {
         CorrectionRequest: components["schemas"]["ReplaceCorrection"] | components["schemas"]["ForbidClueCorrection"];
         /**
          * @description Override a word's clue text. The matched clue's text is replaced by
-         *     `newClueText` for future generation and in every stored grid.
+         *     `newClueText` for future generation and in every stored grid. Send
+         *     `wordText`, or `puzzleId` when the word is not known: another word with
+         *     the same clue keeps it. Sending neither still targets every word with
+         *     this clue; it is deprecated and will become a 400.
          */
         ReplaceCorrection: {
             /**
@@ -2058,6 +2066,8 @@ export interface components {
             kind: "replace";
             oldClueText: components["schemas"]["ClueText"];
             wordText?: components["schemas"]["WordText"];
+            /** @description The grid that shows the clue. Ignored when `wordText` is present. */
+            puzzleId?: components["schemas"]["PuzzleId"];
             newClueText: components["schemas"]["ClueText"];
         };
         /**
@@ -2149,11 +2159,14 @@ export interface components {
          * @description Identifies the correction to reverse for a reopened report (ADR-0116).
          *     `oldClueText` is the report's clue (a correction's `old_clue_text`), used
          *     to match a replace/forbid; `wordText` matches a blocklist (whose
-         *     `old_clue_text` is null) and narrows replace/forbid.
+         *     `old_clue_text` is null) and narrows replace/forbid. `puzzleId`, the grid
+         *     of the report, narrows to one word when the report does not have it.
          */
         CorrectionReverseRequest: {
             oldClueText: components["schemas"]["ClueText"];
             wordText?: components["schemas"]["WordText"];
+            /** @description The grid of the report. Ignored when `wordText` is present. */
+            puzzleId?: components["schemas"]["PuzzleId"];
         };
         /**
          * @description Outcome of reversing a report's correction (ADR-0116). `replace` records
@@ -4149,8 +4162,8 @@ export interface operations {
             /**
              * @description The request body is malformed — for example an empty or over-length
              *     `oldClueText`/`newClueText`, a missing `newClueText` on a `replace`,
-             *     a missing `wordText` on a `forbid_clue`, or an unknown `kind`. RFC
-             *     7807; `type` is
+             *     a missing `wordText` on a `forbid_clue`, a `puzzleId` that is not a
+             *     UUID, or an unknown `kind`. RFC 7807; `type` is
              *     `https://bliss.example/errors/invalid-correction`,
              *     `title` is `Invalid correction`.
              */
@@ -4177,11 +4190,29 @@ export interface operations {
                 };
             };
             /**
-             * @description The requested `forbid_clue` would remove the word's only remaining
-             *     clue, leaving it unplaceable — rejected (ADR-0108). The maintainer
-             *     is told to Replace the text or Blocklist the word instead. RFC 7807;
-             *     `type` is `https://bliss.example/errors/last-clue-forbidden`,
-             *     `title` is `Last clue forbidden`.
+             * @description `puzzleId` names the target, but there is no such grid or no word of
+             *     it has this clue. Nothing is written. RFC 7807; `type` is
+             *     `https://bliss.example/errors/clue-not-on-puzzle`.
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description Nothing is written. RFC 7807; `type` is one of:
+             *     - `https://bliss.example/errors/last-clue-forbidden` — the
+             *       `forbid_clue` would remove the word's only remaining clue, leaving
+             *       it unplaceable (ADR-0108). The maintainer is told to Replace the
+             *       text or Blocklist the word instead.
+             *     - `https://bliss.example/errors/clue-on-several-words` — `puzzleId`
+             *       names the target, and two words of this grid have this clue.
+             *     - `https://bliss.example/errors/clue-already-corrected` — `puzzleId`
+             *       names the target, and the clue of this word has been corrected
+             *       since: `oldClueText` is no longer its current text.
              */
             409: {
                 headers: {
@@ -4364,6 +4395,11 @@ export interface operations {
                 oldClueText: string;
                 /** @description Optional answer word to narrow the match, folded server-side. */
                 wordText?: string;
+                /**
+                 * @description The grid that shows the clue, when the word is not known. Ignored
+                 *     when `wordText` is present.
+                 */
+                puzzleId?: components["schemas"]["PuzzleId"];
             };
             header?: never;
             path?: never;
@@ -4381,9 +4417,10 @@ export interface operations {
                 };
             };
             /**
-             * @description The `oldClueText` query parameter is missing, empty, or over-length.
-             *     RFC 7807; `type` is `https://bliss.example/errors/invalid-correction`,
-             *     `title` is `Invalid correction`.
+             * @description The `oldClueText` query parameter is missing, empty, or over-length,
+             *     or `puzzleId` is not a UUID. RFC 7807; `type` is
+             *     `https://bliss.example/errors/invalid-correction`, `title` is
+             *     `Invalid correction`.
              */
             400: {
                 headers: {
@@ -4398,6 +4435,34 @@ export interface operations {
              *     `type` is `https://bliss.example/errors/capability-required`.
              */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `puzzleId` names the target, but there is no such grid or no word of
+             *     it has this clue. RFC 7807; `type` is
+             *     `https://bliss.example/errors/clue-not-on-puzzle`.
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `puzzleId` names the target, and the clue cannot be tied to one word
+             *     as it stands. RFC 7807; `type` is
+             *     `https://bliss.example/errors/clue-on-several-words` or
+             *     `https://bliss.example/errors/clue-already-corrected`, as in
+             *     `POST /v1/corrections`.
+             */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4430,7 +4495,8 @@ export interface operations {
                 };
             };
             /**
-             * @description `oldClueText` is missing, empty, or over-length. RFC 7807; `type` is
+             * @description `oldClueText` is missing, empty, or over-length, or `puzzleId` is not
+             *     a UUID. RFC 7807; `type` is
              *     `https://bliss.example/errors/invalid-correction`.
              */
             400: {
