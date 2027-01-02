@@ -1,6 +1,7 @@
 package com.bliss.game.api
 
 import com.bliss.game.api.dto.ProblemDetails
+import com.bliss.game.api.routes.groups
 import com.bliss.game.api.routes.health
 import com.bliss.game.api.routes.lobbies
 import com.bliss.game.api.routes.lobbyRebind
@@ -394,6 +395,7 @@ fun Application.module() {
             friendGroups,
             liveRaces.rooms,
         )
+        groups(friendGroups, cookieVerifier, sessionSecrets)
         users(cookieVerifier, ListLobbiesForUser(lobbyRepository, lobbyRepository))
         lobbyRebind(cookieVerifier, lobbyRepository, lobbyWriteCoordinator, sessionSecrets, friendGroups, liveRaces.rooms)
         lobbyWebSocketRoute(
