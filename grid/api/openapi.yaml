@@ -2737,7 +2737,7 @@ components:
 
     ReportedPuzzle:
       type: object
-      description: A grid with open reports, without its text.
+      description: A grid with open reports, without its words and clues.
       required: [id, authorName, reports, lastReportedAt, createdAt]
       properties:
         id:
@@ -2745,6 +2745,8 @@ components:
         authorName:
           type: string
           example: Camille
+        name:
+          $ref: '#/components/schemas/AuthoredPuzzleName'
         reports:
           type: array
           minItems: 1
