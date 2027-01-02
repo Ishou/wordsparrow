@@ -48,7 +48,7 @@ class InMemoryPuzzleReportRepository(
     ): List<ReportedPuzzle> =
         open
             .mapNotNull { (id, reports) ->
-                live(id)?.let { ReportedPuzzle(id, it.authorName, it.createdAt, reports.lastReportedAt, reports.counts) }
+                live(id)?.let { ReportedPuzzle(id, it.authorName, it.createdAt, reports.lastReportedAt, reports.counts, it.name) }
             }.sortedByDescending { PagePosition(it.lastReportedAt, it.puzzleId) }
             .filter { after == null || PagePosition(it.lastReportedAt, it.puzzleId) < after }
             .take(limit)

@@ -29,4 +29,5 @@ data class ReportedPuzzle(
     val createdAt: Instant,
     val lastReportedAt: Instant,
     val counts: Map<PuzzleReportReason, Int>,
+    val name: String? = null,
 )
