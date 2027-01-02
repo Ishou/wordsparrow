@@ -361,6 +361,148 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
 
+  /v1/puzzles/small-daily:
+    get:
+      operationId: getSmallDailyPuzzle
+      summary: Fetch the small daily puzzle for a given date.
+      description: |
+        Returns the 6x8 puzzle of the day (ADR-0139), a second daily beside
+        `getDailyPuzzle`, which it does not replace. It is the same for
+        everyone, needs no session and holds no hard word.
+
+        The date resolves to the current grid of that day, as in
+        `getDailyPuzzle` (ADR-0081), and calls keyed by the returned `id` work
+        as for any puzzle. `gridNumber` is absent: the date names the grid.
+      tags: [puzzles]
+      parameters:
+        - in: query
+          name: date
+          required: false
+          description: |
+            ISO-8601 calendar date (`YYYY-MM-DD`) in UTC, today or earlier.
+            When omitted the server uses today's UTC date.
+          schema:
+            type: string
+            format: date
+            example: '2027-02-09'
+      responses:
+        '200':
+          description: Small daily puzzle resolved for the requested date.
+          headers:
+            Cache-Control:
+              description: |
+                `public, no-cache` without a session cookie, `private, no-store`
+                with one.
+              schema:
+                type: string
+              example: public, no-cache
+            ETag:
+              description: |
+                Sent without a session cookie. Changes with the grid and with
+                its clues.
+              schema:
+                type: string
+              example: '"0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6c-1f0c9a7be2d45368"'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Puzzle'
+        '304':
+          description: The grid named by `If-None-Match` is still the current one.
+        '400':
+          description: |
+            The `date` query parameter is not a valid ISO-8601 calendar date.
+            RFC 7807; `type` is
+            `https://bliss.example/errors/invalid-puzzle-date`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: |
+            No small daily to read: the date is after today's UTC date, or it
+            has no grid. The body is the same in both cases. Sent with
+            `Cache-Control: no-store`. RFC 7807; `type` is
+            `https://bliss.example/errors/no-daily-puzzle`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: 'https://bliss.example/errors/no-daily-puzzle'
+                title: Aucune petite grille disponible
+                status: 404
+                detail: Aucune petite grille du jour n'est disponible pour cette date.
+
+  /v1/puzzles/small-daily/solution:
+    get:
+      operationId: getSmallDailySolution
+      summary: Fetch the solution of a past small daily puzzle.
+      description: |
+        Returns the letters of a small daily whose UTC day is over, under the
+        rules of `getDailySolution` (ADR-0135, ADR-0139): no session, the same
+        answer for everyone, and a refusal from the date alone for today and
+        any later date.
+      tags: [puzzles]
+      parameters:
+        - in: query
+          name: date
+          required: true
+          description: ISO-8601 calendar date (`YYYY-MM-DD`) in UTC, before today.
+          schema:
+            type: string
+            format: date
+            example: '2027-02-09'
+      responses:
+        '200':
+          description: Solution of the small daily for the requested date.
+          headers:
+            Cache-Control:
+              description: Kept by any cache, but checked again on every use.
+              schema:
+                type: string
+              example: public, no-cache
+            ETag:
+              description: The `puzzleId`; the letters never change under one id.
+              schema:
+                type: string
+              example: '"0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6c"'
+            X-Robots-Tag:
+              description: Keeps the answer out of search engines.
+              schema:
+                type: string
+              example: noindex
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DailySolution'
+        '304':
+          description: The solution named by `If-None-Match` is still the current one.
+        '400':
+          description: |
+            The `date` query parameter is missing or not a valid ISO-8601
+            calendar date. Sent with `Cache-Control: no-store`. RFC 7807;
+            `type` is `https://bliss.example/errors/invalid-puzzle-date`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: |
+            No solution to read: the date is today or later, or it has no small
+            daily. The body is the same in every case. Sent with
+            `Cache-Control: no-store`. RFC 7807; `type` is
+            `https://bliss.example/errors/solution-not-available`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: 'https://bliss.example/errors/solution-not-available'
+                title: Solution indisponible
+                status: 404
+                detail: La solution d'une grille du jour se lit à partir du lendemain.
+
   /v1/puzzles/custom:
     post:
       operationId: createCustomPuzzle
