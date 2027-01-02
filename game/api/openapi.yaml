@@ -47,7 +47,7 @@ tags:
     description: |
       Lasting groups of friends (ADR-0140). The caller is an account, through
       `sessionCookie`, or a guest, through `X-Session-Id` and
-      `X-Session-Secret`, both required.
+      `X-Session-Secret`, both required. The cookie wins when it is valid (§6).
   - name: lobbies
     description: Pre-game lobby create and read.
   - name: sessions

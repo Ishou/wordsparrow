@@ -101,7 +101,9 @@ into view; no WebSocket frame.
 | `PUT /v1/small-daily/{date}/finish` | anyone |
 
 A guest names their session in `X-Session-Id` and proves it with
-`X-Session-Secret`, both required. The code travels in bodies, and neither it nor a
+`X-Session-Secret`, both required. A browser may send both identities at once: the
+cookie wins when it is valid, and the guest's headers count only without a valid one,
+so that somebody who has signed in acts as their account. The code travels in bodies, and neither it nor a
 session id in an address of the API. Ids of groups and members are random, not
 UUID v7 (ADR-0003 §6), since a v7 says when it was made.
 
