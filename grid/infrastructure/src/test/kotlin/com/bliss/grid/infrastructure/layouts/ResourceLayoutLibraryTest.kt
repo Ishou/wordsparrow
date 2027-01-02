@@ -15,7 +15,7 @@ class ResourceLayoutLibraryTest {
     private val library = ResourceLayoutLibrary()
 
     @ParameterizedTest
-    @CsvSource("11,11", "15,12", "22,15", "28,20")
+    @CsvSource("6,8", "11,11", "15,12", "22,15", "28,20")
     fun `ships enough distinct airy layouts for each library size`(
         width: Int,
         height: Int,
@@ -31,7 +31,7 @@ class ResourceLayoutLibraryTest {
     }
 
     @ParameterizedTest
-    @CsvSource("11,11", "15,12", "22,15", "28,20")
+    @CsvSource("6,8", "11,11", "15,12", "22,15", "28,20")
     fun `every letter cell touches another one, so it belongs to a word`(
         width: Int,
         height: Int,
@@ -59,6 +59,19 @@ class ResourceLayoutLibraryTest {
         val daily = layouts.filter { it.hasFewTrappedLetters }
         assertThat(daily.size).isLessThan(layouts.size)
         assertThat(daily.size).isGreaterThanOrEqualTo(30)
+    }
+
+    @Test
+    fun `a small daily has no clue cells that touch, even by a corner, and no letter between two of them`() {
+        library.layouts(6, 8).forEach { layout ->
+            val isClue = { r: Int, c: Int -> layout.rows.getOrNull(r)?.getOrNull(c) == GridLayout.BLACK }
+            val touching =
+                (0 until 8).flatMap { r -> (0 until 6).map { c -> r to c } }.filter { (r, c) ->
+                    isClue(r, c) && listOf(0 to 1, 1 to -1, 1 to 0, 1 to 1).any { (dr, dc) -> isClue(r + dr, c + dc) }
+                }
+            assertThat(touching).isEmpty()
+            assertThat(layout.trappedLetters).isEqualTo(0)
+        }
     }
 
     @Test
