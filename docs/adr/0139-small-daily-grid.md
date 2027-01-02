@@ -2,7 +2,7 @@
 
 ## Status
 Accepted. Builds on ADR-0042, ADR-0081, ADR-0089, ADR-0110, ADR-0117, ADR-0135 and ADR-0137.
-Amended 2027-01-02: §1, the name players read is « la mini ».
+Amended 2027-01-02: §2, the name players read is « la mini ».
 
 ## Context
 A group of friends needs one short grid a day, the same for everybody, that each member
