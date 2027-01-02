@@ -78,8 +78,11 @@ data class FriendGroup(
             else -> change(player) { it.copy(pseudonym = pseudonym) }
         }
 
-    /** Null once nobody is left. */
+    /** Self-leave: null once nobody is left. */
     fun without(memberId: GroupMemberId): FriendGroup? = keeping { it.id != memberId }
+
+    /** The creator's removal also rotates the code, in the same write (ADR-0140 §2). */
+    fun removedByCreator(memberId: GroupMemberId): FriendGroup? = without(memberId)?.withNewCode()
 
     fun withoutUnseenSince(cutoff: LocalDate): FriendGroup? = keeping { it.seenOn >= cutoff }
 

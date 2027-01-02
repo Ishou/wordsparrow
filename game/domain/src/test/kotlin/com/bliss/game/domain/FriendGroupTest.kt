@@ -98,6 +98,19 @@ class FriendGroupTest {
     }
 
     @Test
+    fun `the creator's removal also rotates the code, unlike a self-leave`() {
+        val withBob = group.with(bob, "Bob")
+
+        val removed = withBob.removedByCreator(withBob.idOf(bob))!!
+        assertThat(removed.names()).containsExactly("Anne")
+        assertThat(removed.code).isNotEqualTo(withBob.code)
+
+        val left = withBob.without(withBob.idOf(bob))!!
+        assertThat(left.names()).containsExactly("Anne")
+        assertThat(left.code).isEqualTo(withBob.code)
+    }
+
+    @Test
     fun `times show only to somebody who has finished the same day`() {
         val played =
             group
