@@ -51,8 +51,8 @@ that carries them merges.
   ordered newest-triaged-first (`triagedAt` descending).
 - Flat list, not grouped: unlike the pending queue's clue+reason grouping
   (which exists because a decision acts on the whole group), a historique
-  item is a single already-decided report — there is no group action to
-  fan out to.
+  item is a single already-decided report. Reopening one acts on its whole
+  decision (ADR-0116, amendment 2027-01-02).
 - Capped server-side at the 200 most-recently-triaged reports; no
   pagination in v1. This is an advisory/audit convenience, not a working
   queue — a maintainer checking "what did I just decide" needs a recent

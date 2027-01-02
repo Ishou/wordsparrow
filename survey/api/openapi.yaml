@@ -376,6 +376,8 @@ paths:
         `action` marks it handled by the maintainer. Free-text correctif
         composition from a report is a follow-up (needs report→survey_item
         resolution), so `action` records handling, not a composed correctif.
+        The decision settles the whole group the report stands for in the
+        queue, up to that report, and erases its notes (ADR-0116).
       tags: [signalements]
       security:
         - sessionCookie: []
@@ -403,7 +405,8 @@ paths:
       description: |
         Contribuer-gated. Reverts a dismissed or actioned report back to
         `pending` and clears its triage (triagedAt/triagedBy), so it reappears
-        in the À traiter queue (ADR-0116). Idempotent — reopening an
+        in the À traiter queue, with every report settled by the same
+        decision (ADR-0116). Idempotent — reopening an
         already-pending report is a no-op. Reversing the correction the report
         may have triggered is a separate grid call (`POST /v1/corrections/reverse`).
       tags: [signalements]
@@ -428,8 +431,8 @@ paths:
       description: |
         Contribuer-gated. Reports already triaged (dismissed or actioned),
         most-recently-triaged first, capped server-side at the 200 most
-        recent. Flat list, not grouped — a decision acts on a single report
-        (ADR-0115).
+        recent. Flat list, not grouped: reports settled by one decision share
+        their `triagedAt` (ADR-0115, ADR-0116).
       tags: [signalements]
       security:
         - sessionCookie: []
