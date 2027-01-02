@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 
 const src = join(import.meta.dirname, '../src');
-// Pages of the moderators, and buttons that hold an arrow or an icon alone: no words to read.
-const NO_WORDS = ['ui/components/signalements/', 'ui/play/ClueCard.tsx', 'ui/components/primitives/IconButton.tsx'];
+// Buttons that hold an arrow or an icon alone: no words to read.
+const NO_WORDS = ['ui/play/ClueCard.tsx', 'ui/components/primitives/IconButton.tsx'];
 const FADED = /(?:_disabled: \{|(?:aria-|data-)?disabled[^{;]*\{)[^}]*opacity/g;
 
 it('fades nothing that has words to read while it cannot be pressed: the looks of `notReady.ts` stand in', () => {
