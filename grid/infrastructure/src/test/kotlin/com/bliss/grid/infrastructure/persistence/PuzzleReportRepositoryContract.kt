@@ -12,6 +12,7 @@ import com.bliss.grid.application.puzzle.PagePosition
 import com.bliss.grid.application.puzzle.PuzzleReportReason
 import com.bliss.grid.application.puzzle.PuzzleReportRepository
 import com.bliss.grid.application.puzzle.ReportedPuzzle
+import com.bliss.grid.domain.authoring.AuthoredGridName
 import com.bliss.grid.domain.model.Grid
 import org.junit.jupiter.api.Test
 import java.sql.Connection
@@ -49,6 +50,14 @@ abstract class PuzzleReportRepositoryContract {
 
         val counts = mapOf(PuzzleReportReason.INSULT to 2, PuzzleReportReason.OTHER to 1)
         assertThat(reports.listOpen(10)).isEqualTo(listOf(ReportedPuzzle(id, "Camille", DAY, DAY.plusSeconds(60), counts)))
+    }
+
+    @Test
+    fun `a reported grid carries the name its author gave it`() {
+        val id = create().also { report(it) }
+        authored.rename(id, owner, (AuthoredGridName.parse("Pour Léa") as AuthoredGridName.Parsed.Accepted).name)
+
+        assertThat(reports.listOpen(10).single().name).isEqualTo("Pour Léa")
     }
 
     @Test

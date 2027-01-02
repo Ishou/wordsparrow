@@ -179,6 +179,7 @@ class ModerationRouteTest {
 
             val name = (AuthoredGridName.parse("Pour Léa") as AuthoredGridName.Parsed.Accepted).name
             authored.rename(id, author, name)
+            assertThat(call(HttpMethod.Get, "/moderation/puzzles").second).contains(""""name":"Pour Léa"""")
             assertThat(call(HttpMethod.Get, "/moderation/puzzles/$id").second).contains(""""name":"Pour Léa"""")
             assertThat(call(HttpMethod.Get, "/moderation/puzzles?limit=0").first).isEqualTo(HttpStatusCode.BadRequest)
         }

@@ -113,4 +113,5 @@ private fun ReportedPuzzle.toDto() =
         reports = counts.toSortedMap().map { (reason, count) -> PuzzleReportCountDto(PuzzleReportReasonDto.valueOf(reason.name), count) },
         lastReportedAt = DateTimeFormatter.ISO_INSTANT.format(lastReportedAt),
         createdAt = DateTimeFormatter.ISO_INSTANT.format(createdAt),
+        name = name,
     )

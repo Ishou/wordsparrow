@@ -38,6 +38,7 @@ data class ReportedPuzzleDto(
     val reports: List<PuzzleReportCountDto>,
     val lastReportedAt: String,
     val createdAt: String,
+    val name: String? = null,
 )
 
 @Serializable

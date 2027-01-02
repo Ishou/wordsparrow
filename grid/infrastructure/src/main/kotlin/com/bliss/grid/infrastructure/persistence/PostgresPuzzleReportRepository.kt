@@ -59,6 +59,7 @@ class PostgresPuzzleReportRepository(
             createdAt = getTimestamp("created_at").toInstant(),
             lastReportedAt = getTimestamp("last_reported_at").toInstant(),
             counts = reasons.zip(counts).toMap(),
+            name = getString("name"),
         )
     }
 
@@ -73,7 +74,7 @@ class PostgresPuzzleReportRepository(
 
         const val LIST_SQL =
             "SELECT * FROM (" +
-                "SELECT p.puzzle_id, p.author_name, p.created_at, max(r.last_reported_at) AS last_reported_at, " +
+                "SELECT p.puzzle_id, p.author_name, p.name, p.created_at, max(r.last_reported_at) AS last_reported_at, " +
                 "array_agg(r.reason ORDER BY r.reason) AS reasons, array_agg(r.report_count ORDER BY r.reason) AS counts " +
                 "FROM authored_puzzle_reports r JOIN authored_puzzles p USING (puzzle_id) " +
                 "WHERE p.erased_at IS NULL GROUP BY p.puzzle_id) reported " +
