@@ -111,7 +111,7 @@ export function PlayLayout({ title, progress, time, onBack, onInvite, actions, s
     <AppShell
       variant="overlay"
       topBar={
-        <PlayHeader title={title} progress={progress} time={time} messages={messages} assist={assist} players={players} onResults={onResults} onBack={onBack} onInvite={onInvite} soundStore={soundStore} displayStore={displayStore} onReport={onReport} reportsGrid={onReportGrid !== undefined} actions={actions} />
+        <PlayHeader title={title} progress={progress} time={time} messages={messages} assist={assist} players={players} onResults={onResults} onBack={onBack} onInvite={onInvite} soundStore={soundStore} displayStore={displayStore} onReport={onReport} reportsGrid={onReportGrid !== undefined} onCorrect={clue?.onCorrect} actions={actions} />
       }
     >
       {over}
@@ -123,7 +123,7 @@ export function PlayLayout({ title, progress, time, onBack, onInvite, actions, s
           <div className={column}>
             {besideClue ? <div className={clueRow}>{card}{zoomToggle}</div> : card}
             {isDesktop ? (
-              <GameCard title={title} progress={progress} time={time} soundStore={soundStore} displayStore={displayStore} onReport={onReport} zoom={zoomToggle} actions={actions}>
+              <GameCard title={title} progress={progress} time={time} soundStore={soundStore} displayStore={displayStore} onReport={onReport} onCorrect={clue?.onCorrect} zoom={zoomToggle} actions={actions}>
                 {players}
                 {assist}
                 {onResults ? <button type="button" className={cx(button, quiet)} onClick={onResults}><Trophy size={20} weight="fill" aria-hidden="true" />{t('v2.multiplayer.race.seeResult')}</button> : null}

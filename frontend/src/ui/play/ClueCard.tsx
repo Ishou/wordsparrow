@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { css, cx } from 'styled-system/css';
 import type { OrderedClue } from '@/ui/components/grid/orderClues';
 import { hyphenLook } from '@/ui/components/grid/SeparatorOverlay';
-import { focusable, veil } from '@/ui/home/homeStyles';
+import { focusable, lineVeil, veil } from '@/ui/home/homeStyles';
 import { t } from '@/ui/i18n';
 import { useLargeText } from '@/ui/lib/display';
 import { play } from '@/ui/lib/motion';
@@ -56,6 +56,8 @@ const confirmed = cx(tileLine, css({ '--tile-line': 'token(colors.ws.cellSolvedE
 const ofSolution = cx(tileLine, css({ '--tile-line': 'token(colors.ws.cellGivenEdge)', bg: 'ws.cellGiven', color: 'ws.cellInk' }));
 const found = cx(tileLine, css({ '--tile-line': 'color-mix(in srgb, var(--player-color) 34%, token(colors.ws.onSeat))', bg: 'var(--player-color)', color: 'ws.onSeat', '&&[data-current]': { outlineColor: 'ws.seatRing' } }));
 
+// It takes the look of the words it holds, so that they stand where every player reads them.
+const correctable = css({ flex: 1, minWidth: 0, margin: 0, padding: 0, border: 0, bg: 'transparent', color: 'inherit', font: 'inherit', letterSpacing: 'inherit', textAlign: 'inherit', overflowWrap: 'inherit', cursor: 'pointer', textDecoration: 'underline dotted 1.5px', textUnderlineOffset: '3px' });
 const unseen = css({ srOnly: true });
 // Astride the top edge, where the card and the grid have nothing: it comes and goes without moving either.
 const onEdge = css({ position: 'absolute', top: '-12px', left: '50%', transform: 'translateX(-50%)', maxWidth: 'calc(100% - 40px)', margin: 0, padding: '0 10px', borderRadius: 'wsTagLarge', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '13px', fontWeight: 'black', lineHeight: '20px' });
@@ -96,12 +98,14 @@ export interface ClueCardProps {
   readonly onLetter: (index: number) => void;
   readonly onPrev?: () => void;
   readonly onNext?: () => void;
+  /** For the maintainer: the words of the clue open what corrects them. */
+  readonly onCorrect?: () => void;
   /** The word is full and another one is not: « Suivante » leads there, and takes the colour of what comes next. */
   readonly goesOn?: boolean;
 }
 
 /** The clue being answered, and the way to the ones around it. */
-export function ClueCard({ clue, letters, locked, given = [], seats, foundBy, author, current, onLetter, onPrev, onNext, goesOn = false }: ClueCardProps) {
+export function ClueCard({ clue, letters, locked, given = [], seats, foundBy, author, current, onLetter, onPrev, onNext, onCorrect, goesOn = false }: ClueCardProps) {
   const isDesktop = useIsDesktop();
   const textRef = useRef<HTMLParagraphElement>(null);
   const tilesRef = useRef<HTMLDivElement>(null);
@@ -143,13 +147,14 @@ export function ClueCard({ clue, letters, locked, given = [], seats, foundBy, au
       })}
     </div>
   );
+  const said = onCorrect ? <button type="button" className={cx(lineVeil, focusable, correctable)} onMouseDown={(event) => event.preventDefault()} onClick={onCorrect} aria-label={t('play.correct.clue', { clue: clue.text })}>{clue.text}</button> : clue.text;
   const chosenBy = author ? <p className={cx(onEdge, ofAuthor, isDesktop ? onEdgeLeft : underGrid)}>{t('play.clue.byAuthor', { author })}</p> : null;
   if (!isDesktop) {
     return (
       <div className={cx(sizes, card)} role="group" aria-label={t('play.clue')}>
         {previous}
         <div className={words}>
-          <p ref={textRef} className={cx(text, long && (clue.text.length > LONGEST ? longestText : longText))}>{clue.text}</p>
+          <p ref={textRef} className={cx(text, long && (clue.text.length > LONGEST ? longestText : longText))}>{said}</p>
           {chosenBy}
           <p className={unseen}>{facts}</p>
           {word}
@@ -162,7 +167,7 @@ export function ClueCard({ clue, letters, locked, given = [], seats, foundBy, au
   return (
     <div className={cx(sizes, card, wideCard)} role="group" aria-label={t('play.clue')}>
       <p className={detail}><Arrow size={14} weight="bold" aria-hidden="true" />{facts}</p>
-      <p ref={textRef} className={cx(wideText, long && longWideText)}>{clue.text}</p>
+      <p ref={textRef} className={cx(wideText, long && longWideText)}>{said}</p>
       {chosenBy}
       {word}
       <div className={steps}>{previous}{next}</div>

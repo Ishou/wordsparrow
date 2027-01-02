@@ -6,6 +6,7 @@ import type { Position, Puzzle } from '@/domain';
 import type { CustomPuzzles, DailySolutions, PaperGrid, PuzzleRepository, PuzzleSolver } from '@/application';
 import type { AuthClient } from '@/application/auth';
 import type { AnalyticsPort } from '@/application/analytics';
+import type { CorrectionClient } from '@/application/correction';
 import type { ReportSurface, SurveyClient } from '@/application/survey';
 import type { GridPlaceStore } from '@/application/session/GridPlaceStore';
 import type { SoloEntriesStore } from '@/application/solo/SoloEntriesStore';
@@ -30,6 +31,7 @@ import { useAssistGate, useOptionalAuth } from '@/ui/components/auth';
 import { isoUtcDate } from '@/ui/v2/dailyCalendarModel';
 import { useTodayIso } from '@/ui/v2/useTodayIso';
 import { SignInSheet } from '@/ui/v2/SignInSheet';
+import { CorrectClue, useClueCorrection } from '@/ui/moderation/CorrectClue';
 import { WinScreen } from './WinScreen';
 import { cellsToReveal } from './cellsToReveal';
 import { RevealButton } from './RevealButton';
@@ -87,6 +89,7 @@ export interface PlayScreenProps {
   readonly vibration?: Vibration;
   readonly surveyClient?: SurveyClient;
   readonly reportSurface?: ReportSurface;
+  readonly correctionClient?: CorrectionClient;
   readonly analytics?: AnalyticsPort;
   readonly progressSyncService?: ProgressSyncService;
   readonly authClient?: AuthClient;
@@ -94,7 +97,7 @@ export interface PlayScreenProps {
   readonly onReportGrid?: () => void;
 }
 
-export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, gridPlaces, puzzleRepository, customPuzzles, dailySolutions, paper, soundPlayer, soundStore, displayStore, skipFilledStore, vibration, surveyClient, reportSurface = 'daily', analytics, progressSyncService, authClient, onReportGrid }: PlayScreenProps) {
+export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, gridPlaces, puzzleRepository, customPuzzles, dailySolutions, paper, soundPlayer, soundStore, displayStore, skipFilledStore, vibration, surveyClient, reportSurface = 'daily', correctionClient, analytics, progressSyncService, authClient, onReportGrid }: PlayScreenProps) {
   const [winDismissed, setWinDismissed] = useState(false);
   const goBack = useGoBack();
   // Read once: midnight must not rename an open grid.
@@ -333,7 +336,9 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, gridP
   useGridSounds({ validatedCount: validatedPositions.size, won, userActedRef, soundPlayer, suppressWordCueRef });
 
   // Clues ordered across-then-down; drives the clue card.
-  const orderedClues = useMemo(() => orderClues(puzzle), [puzzle]);
+  // Only what is read changes: the grid that is played, its letters and its cursor stay on `puzzle`.
+  const correction = useClueCorrection(puzzle, correctionClient);
+  const orderedClues = useMemo(() => orderClues(correction.worded), [correction.worded]);
 
   const clueCells = useMemo(() => foundClues(orderedClues, validatedPositions, revealed), [orderedClues, validatedPositions, revealed]);
 
@@ -379,6 +384,10 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, gridP
       ? t('play.reveal.said.word', { letters: word.map(({ row, col }) => letters.cells.find((c) => c.row === row && c.column === col)?.letter).join(', ') })
       : t('play.reveal.said.letter', { place: t('grid.sr.letter', { letter: first!.letter, place: word.findIndex(({ row, col }) => row === first!.row && col === first!.column) + 1, length: word.length }) }));
   };
+  const clueInHand = shown ? reading.clue : displayClue;
+  const lettersInHand = clueInHand?.cells.map(({ row, col }) => (shown ? reading.letterAt.get(posKey(row, col)) : validatedPositions.has(posKey(row, col)) ? nav.getEntryAt(row, col) : undefined));
+  const wordInHand = lettersInHand?.every(Boolean) ? lettersInHand.join('') : undefined;
+  const onCorrect = correction.client && (() => correction.setOpen(true));
   const givenCount = shown ? reading.given.size : null;
   useEffect(() => {
     if (givenCount !== null) announce(givenCount === 0 ? t('play.solution.shown.none') : t('play.solution.shown', { count: givenCount }));
@@ -488,8 +497,9 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, gridP
       actions={offersSolution && givesLetters ? [{ icon: Lightbulb, label: t('play.reveal.other'), onClick: openSolution }] : undefined}
       clue={shown ? reading.clue && {
         ...clueCard(reading.clue, { ...reading.nav, isCellValidated: nav.isCellValidated }, () => reading.nav.cycleClue(-1), () => reading.nav.cycleClue(1)),
+        onCorrect,
         given: reading.clue.cells.map(({ row, col }) => reading.given.has(posKey(row, col))),
-      } : displayClue && { ...clueCard(displayClue, nav, () => stepClue(-1), () => stepClue(1)), goesOn, given: displayClue.cells.map(({ row, col }) => revealed.has(posKey(row, col))), author: displayClue.byAuthor ? puzzle.authored?.authorName : undefined }}
+      } : displayClue && { ...clueCard(displayClue, nav, () => stepClue(-1), () => stepClue(1)), goesOn, onCorrect, given: displayClue.cells.map(({ row, col }) => revealed.has(posKey(row, col))), author: displayClue.byAuthor ? puzzle.authored?.authorName : undefined }}
       assist={assist}
       zoom={boardView.single ? undefined : { whole: boardView.whole, onToggle: () => (shown ? solutionBoardRef : boardRef).current?.toggleZoom() }}
       messages={
@@ -516,7 +526,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, gridP
           <div ref={ownLayerRef} inert={shown !== null} style={shown ? HIDDEN : undefined}>
             <PuzzleBoard
               ref={boardRef}
-              puzzle={puzzle}
+              puzzle={correction.worded}
               nav={nav}
               validatedPositions={validatedPositions}
               vibration={vibration}
@@ -537,7 +547,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, gridP
             <div ref={solutionLayerRef}>
               <PuzzleBoard
                 ref={solutionBoardRef}
-                puzzle={puzzle}
+                puzzle={correction.worded}
                 nav={reading.nav}
                 validatedPositions={validatedPositions}
                 givenPositions={reading.given}
@@ -555,6 +565,7 @@ export function PlayScreen({ puzzle, date, puzzleSolver, soloEntriesStore, gridP
       }
       over={
         <>
+          {clueInHand ? <CorrectClue correction={correction} puzzleId={puzzle.id} clue={clueInHand} word={wordInHand} say={say} /> : null}
           {won && !winDismissed ? (
             <WinScreen
               puzzle={puzzle}

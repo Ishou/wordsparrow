@@ -28,7 +28,7 @@ function PlayLoadError() {
 
 function PlayRouteComponent() {
   const puzzle = Route.useLoaderData() as Puzzle | null;
-  const { puzzleRepository, puzzleSolver, customPuzzles, dailySolutions, soloEntriesStore, gridPlaces, soundPlayer, soundStore, displayStore, skipFilledStore, vibration, surveyClient, analytics, progressSyncService, authClient, homeMemory } = Route.useRouteContext();
+  const { puzzleRepository, puzzleSolver, customPuzzles, dailySolutions, soloEntriesStore, gridPlaces, soundPlayer, soundStore, displayStore, skipFilledStore, vibration, surveyClient, correctionClient, analytics, progressSyncService, authClient, homeMemory } = Route.useRouteContext();
   const { date, grille } = Route.useSearch();
   useEffect(() => {
     if (puzzle && homeMemory) rememberOpened(homeMemory, puzzle, date);
@@ -38,7 +38,7 @@ function PlayRouteComponent() {
   }, [puzzle, date, grille]);
   if (!puzzle) return <PlayUnavailable />;
   // Keyed: moving straight to another grid must not carry over the timer, entries or win state.
-  return <PlayScreen key={puzzle.id} puzzle={puzzle} date={date} puzzleRepository={puzzleRepository} puzzleSolver={puzzleSolver} customPuzzles={customPuzzles} dailySolutions={dailySolutions} soloEntriesStore={soloEntriesStore} gridPlaces={gridPlaces} soundPlayer={soundPlayer} soundStore={soundStore} displayStore={displayStore} skipFilledStore={skipFilledStore} vibration={vibration} surveyClient={surveyClient} reportSurface={puzzle.custom ? 'solo' : 'daily'} analytics={analytics} progressSyncService={progressSyncService} authClient={authClient} />;
+  return <PlayScreen key={puzzle.id} puzzle={puzzle} date={date} puzzleRepository={puzzleRepository} puzzleSolver={puzzleSolver} customPuzzles={customPuzzles} dailySolutions={dailySolutions} soloEntriesStore={soloEntriesStore} gridPlaces={gridPlaces} soundPlayer={soundPlayer} soundStore={soundStore} displayStore={displayStore} skipFilledStore={skipFilledStore} vibration={vibration} surveyClient={surveyClient} correctionClient={correctionClient} reportSurface={puzzle.custom ? 'solo' : 'daily'} analytics={analytics} progressSyncService={progressSyncService} authClient={authClient} />;
 }
 
 const PLAY_TITLE = INDEXABLE_ROUTES.find((x) => x.path === '/play')!.title;
