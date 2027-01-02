@@ -331,6 +331,23 @@ class GeneratePuzzleUseCaseTest {
     }
 
     @Test
+    fun `asLibraryGridGenerationPort passes the clues and the layouts to leave out`() {
+        val recent = GridLayout(listOf("#.#.#", ".....", "#.#..", ".....", "#...."))
+        val other = GridLayout(listOf("#.#.#", ".....", "#....", ".....", "#...."))
+        val port = libraryUseCase(recent, other).asLibraryGridGenerationPort()
+        val shapes =
+            (0L until 10L).map { GridLayout.of(port.generate(it, ClueCooldownPolicy.Inert, 1, 1_000L, recentLayouts = setOf(recent))!!) }
+        assertThat(shapes.toSet()).isEqualTo(setOf(other))
+
+        val shownNow = listOf("AX", "BX").map { ClueId(it, "old $it") }.toSet()
+        val grid =
+            smallUseCase("AX", "BX")
+                .asLibraryGridGenerationPort()
+                .generate(1L, ClueCooldownPolicy.fromSet(shownNow), 1, 1_000L, recentLayouts = emptySet())!!
+        assertThat(grid.placements.map { it.chosenClue.text }.toSet()).isEqualTo(setOf("new AX", "new BX"))
+    }
+
+    @Test
     fun `asDistilledGridGenerationPort routes generation through the distilled path`() {
         val useCase =
             GeneratePuzzleUseCase(

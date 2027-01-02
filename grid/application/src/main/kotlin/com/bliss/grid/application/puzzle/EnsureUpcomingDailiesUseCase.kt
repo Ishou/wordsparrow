@@ -29,6 +29,9 @@ class EnsureUpcomingDailiesUseCase(
     private val innerAttempts: Int = DEFAULT_INNER_ATTEMPTS,
     private val perAttemptTimeoutMs: Long = DEFAULT_PER_ATTEMPT_TIMEOUT_MS,
     private val bestOfN: Int = DEFAULT_BEST_OF_N,
+    /** The other daily of each date, whose clues stay away from this one for [companionGapDays] days on both sides (ADR-0139). */
+    private val companionDailies: PuzzleRepository? = null,
+    private val companionGapDays: Int = DEFAULT_COMPANION_GAP_DAYS,
 ) {
     private val log = LoggerFactory.getLogger(EnsureUpcomingDailiesUseCase::class.java)
 
@@ -128,10 +131,7 @@ class EnsureUpcomingDailiesUseCase(
         date: LocalDate,
         neighborGrids: Map<LocalDate, Grid>,
     ): ClueCooldownPolicy {
-        val neighbors =
-            neighborGrids.mapValues { (_, grid) ->
-                grid.placements.mapTo(HashSet()) { ClueId(it.word.text, it.chosenClue.text) }
-            }
+        val neighbors = neighborGrids.mapValues { (_, grid) -> cluesOf(grid) }
         val forbidden =
             DailyClueRecurrence.forbiddenPairs(
                 targetDate = date,
@@ -139,8 +139,17 @@ class EnsureUpcomingDailiesUseCase(
                 minGapDays = recurrenceMinGapDays,
                 maxGapDays = recurrenceMaxGapDays,
             )
-        return ClueCooldownPolicy.fromSet(forbidden, DailyClueRecurrence.daysSinceShown(date, neighbors))
+        return ClueCooldownPolicy.fromSet(forbidden + companionClues(date), DailyClueRecurrence.daysSinceShown(date, neighbors))
     }
+
+    private fun companionClues(date: LocalDate): Set<ClueId> {
+        val companions = companionDailies ?: return emptySet()
+        return (-companionGapDays..companionGapDays).flatMapTo(HashSet()) { offset ->
+            companions.getCurrentForDate(date.plusDays(offset.toLong()))?.let { cluesOf(it.puzzle.grid) }.orEmpty()
+        }
+    }
+
+    private fun cluesOf(grid: Grid): Set<ClueId> = grid.placements.mapTo(HashSet()) { ClueId(it.word.text, it.chosenClue.text) }
 
     // A shape comes back no sooner than a clue may (ADR-0137).
     private fun recentLayouts(
@@ -225,6 +234,9 @@ class EnsureUpcomingDailiesUseCase(
         /** Radius of stored grids consulted, so that a word shows its clues in turn (ADR-0123). */
         const val CLUE_MEMORY_DAYS: Int = 90
 
+        /** Days on each side of a date that the two dailies share no clue (ADR-0139). */
+        const val DEFAULT_COMPANION_GAP_DAYS: Int = 3
+
         /** 1 preserves single-shot; the daily worker overrides to 8 (ADR-0095). */
         const val DEFAULT_BEST_OF_N: Int = 1
 
@@ -261,4 +273,10 @@ fun GeneratePuzzleUseCase.asGridGenerationPort(): GridGenerationPort =
 fun GeneratePuzzleUseCase.asDistilledGridGenerationPort(): GridGenerationPort =
     GridGenerationPort { randomSeed, cooldownPolicy, _, _, recentLayouts ->
         executeDistilled(cooldownPolicy = cooldownPolicy, random = Random(randomSeed), recentLayouts = recentLayouts)
+    }
+
+// The small daily (ADR-0139): like the distilled port, it manages its own attempts.
+fun GeneratePuzzleUseCase.asLibraryGridGenerationPort(): GridGenerationPort =
+    GridGenerationPort { randomSeed, cooldownPolicy, _, _, recentLayouts ->
+        executeFromLibrary(cooldownPolicy = cooldownPolicy, random = Random(randomSeed), recentLayouts = recentLayouts)
     }
