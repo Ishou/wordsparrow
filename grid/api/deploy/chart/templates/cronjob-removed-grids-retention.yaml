@@ -1,0 +1,78 @@
+{{- if .Values.retention.removedGrids.enabled -}}
+{{/* Erases the texts of player-made grids removed 30 days ago (ADR-0132 §6), the delay grid-api enforces; mirrors cronjob-verify-usage-retention.yaml. */}}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "wordsparrow-api.fullname" . }}-removed-grids-retention
+  labels: {{- include "wordsparrow-api.labels" . | nindent 4 }}
+    app.kubernetes.io/component: retention
+spec:
+  schedule: {{ .Values.retention.removedGrids.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        metadata:
+          labels: {{- include "wordsparrow-api.selectorLabels" . | nindent 12 }}
+            app.kubernetes.io/component: retention
+        spec:
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+          containers:
+            - name: psql
+              image: {{ include "wordsparrow-api.retentionImage" . | quote }}
+              imagePullPolicy: IfNotPresent
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: [ALL]}
+              env:
+                - name: PGHOST
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ include "wordsparrow-api.pgClusterName" . }}-app
+                      key: host
+                - name: PGPORT
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ include "wordsparrow-api.pgClusterName" . }}-app
+                      key: port
+                - name: PGUSER
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ include "wordsparrow-api.pgClusterName" . }}-app
+                      key: username
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ include "wordsparrow-api.pgClusterName" . }}-app
+                      key: password
+                - name: PGDATABASE
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ include "wordsparrow-api.pgClusterName" . }}-app
+                      key: dbname
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -eu
+                  echo "[removed-grids] erasing the texts of grids removed at least 30 days ago"
+                  psql -v ON_ERROR_STOP=1 -X -A -t <<SQL
+                    DELETE FROM removed_authored_puzzles
+                     WHERE removed_at <= now() - INTERVAL '30 days';
+                  SQL
+                  echo "[removed-grids] done"
+              resources:
+                requests: {cpu: 50m, memory: 64Mi}
+                limits: {cpu: 200m, memory: 128Mi}
+              volumeMounts:
+                - {name: tmp, mountPath: /tmp}
+          volumes:
+            - {name: tmp, emptyDir: {}}
+{{- end }}

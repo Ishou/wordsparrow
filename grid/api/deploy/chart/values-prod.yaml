@@ -67,6 +67,8 @@ retention:
       requireDigest: true
       # Same postgres:16-alpine digest as hintUsage above — identical image, bump together.
       digest: "sha256:4e6e670bb069649261c9c18031f0aded7bb249a5b6664ddec29c013a89310d50"
+  removedGrids:
+    enabled: true
 # ADR-0089 §5: purge the Cloudflare edge after every daily generation run.
 edgePurge:
   enabled: true

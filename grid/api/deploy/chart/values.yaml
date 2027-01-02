@@ -160,6 +160,11 @@ retention:
       tag: "16-alpine"
       digest: ""
       requireDigest: false
+  removedGrids:
+    # Off by default — local-dev keeps everything. Prod enables (ADR-0132 §6); uses the hintUsage image.
+    enabled: false
+    # Cron expression. Daily 04:00 UTC, staggered after the verify-retention sweep.
+    schedule: "0 4 * * *"
 # Daily puzzle pre-generation CronJob (ADR-0042). Runs the :grid:worker
 # `--ensure-dailies` CLI; `templates/cronjob-ensure-dailies.yaml` owns
 # the rendering. Off by default so local-dev installs don't try to pull
