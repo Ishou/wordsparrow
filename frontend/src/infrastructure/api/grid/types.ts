@@ -136,6 +136,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/puzzles/small-daily": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fetch the small daily puzzle for a given date.
+         * @description Returns the 6x8 puzzle of the day (ADR-0139), a second daily beside
+         *     `getDailyPuzzle`, which it does not replace. It is the same for
+         *     everyone, needs no session and holds no hard word.
+         *
+         *     The date resolves to the current grid of that day, as in
+         *     `getDailyPuzzle` (ADR-0081), and calls keyed by the returned `id` work
+         *     as for any puzzle. `gridNumber` is absent: the date names the grid.
+         */
+        get: operations["getSmallDailyPuzzle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/puzzles/small-daily/solution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fetch the solution of a past small daily puzzle.
+         * @description Returns the letters of a small daily whose UTC day is over, under the
+         *     rules of `getDailySolution` (ADR-0135, ADR-0139): no session, the same
+         *     answer for everyone, and a refusal from the date alone for today and
+         *     any later date.
+         */
+        get: operations["getSmallDailySolution"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/puzzles/custom": {
         parameters: {
             query?: never;
@@ -2569,6 +2618,166 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getSmallDailyPuzzle: {
+        parameters: {
+            query?: {
+                /**
+                 * @description ISO-8601 calendar date (`YYYY-MM-DD`) in UTC, today or earlier.
+                 *     When omitted the server uses today's UTC date.
+                 */
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Small daily puzzle resolved for the requested date. */
+            200: {
+                headers: {
+                    /**
+                     * @description `public, no-cache` without a session cookie, `private, no-store`
+                     *     with one.
+                     * @example public, no-cache
+                     */
+                    "Cache-Control"?: string;
+                    /**
+                     * @description Sent without a session cookie. Changes with the grid and with
+                     *     its clues.
+                     * @example "0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6c-1f0c9a7be2d45368"
+                     */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Puzzle"];
+                };
+            };
+            /** @description The grid named by `If-None-Match` is still the current one. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /**
+             * @description The `date` query parameter is not a valid ISO-8601 calendar date.
+             *     RFC 7807; `type` is
+             *     `https://bliss.example/errors/invalid-puzzle-date`.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description No small daily to read: the date is after today's UTC date, or it
+             *     has no grid. The body is the same in both cases. Sent with
+             *     `Cache-Control: no-store`. RFC 7807; `type` is
+             *     `https://bliss.example/errors/no-daily-puzzle`.
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://bliss.example/errors/no-daily-puzzle",
+                     *       "title": "Aucune petite grille disponible",
+                     *       "status": 404,
+                     *       "detail": "Aucune petite grille du jour n'est disponible pour cette date."
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getSmallDailySolution: {
+        parameters: {
+            query: {
+                /** @description ISO-8601 calendar date (`YYYY-MM-DD`) in UTC, before today. */
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Solution of the small daily for the requested date. */
+            200: {
+                headers: {
+                    /**
+                     * @description Kept by any cache, but checked again on every use.
+                     * @example public, no-cache
+                     */
+                    "Cache-Control"?: string;
+                    /**
+                     * @description The `puzzleId`; the letters never change under one id.
+                     * @example "0190e3a4-7a2c-7c9e-8f1a-9b2d3e4f5a6c"
+                     */
+                    ETag?: string;
+                    /**
+                     * @description Keeps the answer out of search engines.
+                     * @example noindex
+                     */
+                    "X-Robots-Tag"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailySolution"];
+                };
+            };
+            /** @description The solution named by `If-None-Match` is still the current one. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /**
+             * @description The `date` query parameter is missing or not a valid ISO-8601
+             *     calendar date. Sent with `Cache-Control: no-store`. RFC 7807;
+             *     `type` is `https://bliss.example/errors/invalid-puzzle-date`.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description No solution to read: the date is today or later, or it has no small
+             *     daily. The body is the same in every case. Sent with
+             *     `Cache-Control: no-store`. RFC 7807; `type` is
+             *     `https://bliss.example/errors/solution-not-available`.
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://bliss.example/errors/solution-not-available",
+                     *       "title": "Solution indisponible",
+                     *       "status": 404,
+                     *       "detail": "La solution d'une grille du jour se lit à partir du lendemain."
+                     *     }
+                     */
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
