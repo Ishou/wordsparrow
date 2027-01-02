@@ -18,7 +18,7 @@ describe('reports gathered by clue', () => {
       report({ reportId: 'r3', puzzleId: 'p3', count: 2 }),
     ]);
     expect(others).toEqual([]);
-    expect(clue).toMatchObject({ reportIds: ['r2', 'r1', 'r3'], count: 7, reasons: [{ reason: 'erreur_sens', count: 4 }, { reason: 'ambigu', count: 3 }], notes: ['ou TIGRE', 'contre-sens'], where: 'Grille libre', puzzleId: undefined, mine: true });
+    expect(clue).toMatchObject({ reportIds: ['r2', 'r1', 'r3'], count: 7, reasons: [{ reason: 'erreur_sens', count: 4 }, { reason: 'ambigu', count: 3 }], notes: ['ou TIGRE', 'contre-sens'], where: 'Grille libre', owner: { wordText: 'CHAT' }, gridToOpen: undefined, mine: true });
   });
 
   it('keeps apart two words that share a clue, and puts what hurts first, then the latest', () => {
@@ -26,6 +26,30 @@ describe('reports gathered by clue', () => {
       report(), report({ reportId: 'r2', wordText: 'LYNX', latestAt: '2026-07-12T10:00:00Z' }), report({ reportId: 'r3', wordText: 'INJURE', reason: 'mot_offensant', latestAt: '2026-07-01T10:00:00Z' }),
     ]);
     expect(clues.map(({ word }) => word)).toEqual(['INJURE', 'LYNX', 'CHAT']);
+  });
+});
+
+describe('a reported clue whose word is unknown', () => {
+  const unknown = (over: Partial<SignalementSummary> = {}) => report({ wordText: null, ...over });
+
+  it('makes one card for each grid, since each may hold another word', () => {
+    const clues = byClue([unknown(), unknown({ reportId: 'r2', reason: 'ambigu' }), unknown({ reportId: 'r3', puzzleId: 'p2', surface: 'solo' })]);
+    expect(clues.map(({ owner, reportIds }) => [owner, reportIds])).toEqual([[{ puzzleId: 'p1' }, ['r1', 'r2']], [{ puzzleId: 'p2' }, ['r3']]]);
+  });
+
+  it('is corrected in its grid', async () => {
+    const { correctionClient } = open([unknown({ surface: 'solo' })]);
+    press('Corriger Animal qui miaule');
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Définition' }), { target: { value: 'Il miaule' } });
+    press('Enregistrer');
+    await waitFor(() => expect(correctionClient.submitCorrection).toHaveBeenCalledWith({ kind: 'replace', oldClueText: 'Animal qui miaule', newClueText: 'Il miaule', puzzleId: 'p1' }));
+    expect(correctionClient.previewCorrection).toHaveBeenCalledWith('Animal qui miaule', { puzzleId: 'p1' });
+  });
+
+  it('can only be filed when its grid is unknown too', () => {
+    open([unknown({ puzzleId: null, surface: 'mini_game' })]);
+    expect(screen.queryByRole('button', { name: /^Corriger/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Classer Animal qui miaule' })).toBeEnabled();
   });
 });
 
