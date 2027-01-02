@@ -140,10 +140,10 @@ class FriendGroupUseCases(
 
     /** Forgets what ADR-0140 §7 no longer keeps. */
     suspend fun sweep() {
-        val days = repo.forgetFinishes(days().last())
+        val forgotten = repo.forgetFinishes(days().last())
         val cutoff = days().first().minusMonths(UNSEEN_MONTHS)
-        val groups = repo.findUnseen(cutoff).onEach { id -> repo.mutate(id) { it.withoutUnseenSince(cutoff) } }.size
-        if (days + groups > 0) log.info("friend_group.gc.forgotten days={} groupsWithUnseenMembers={}", days, groups)
+        val unseen = repo.findUnseen(cutoff).onEach { id -> repo.mutate(id) { it.withoutUnseenSince(cutoff) } }.size
+        if (forgotten + unseen > 0) log.info("friend_group.gc.forgotten days={} groupsWithUnseenMembers={}", forgotten, unseen)
     }
 
     private suspend fun everyGroupOf(

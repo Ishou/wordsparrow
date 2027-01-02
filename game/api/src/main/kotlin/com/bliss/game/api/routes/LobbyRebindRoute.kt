@@ -78,7 +78,7 @@ fun Route.lobbyRebind(
         try {
             groups.signIn(GroupPlayer.Guest(anonSessionId), GroupPlayer.Account(account.userId), account.displayName)
         } catch (_: AccountDeletedException) {
-            // The rebind above already committed and broadcast; the deletion event's own groups.erase(...) reconciles this race.
+            // The seats have moved all the same, and a deleted account takes no place in a group.
         }
         call.respond(HttpStatusCode.NoContent)
     }
