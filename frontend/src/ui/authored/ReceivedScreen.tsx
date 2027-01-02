@@ -20,9 +20,11 @@ const tall = css({ display: 'flex', alignItems: 'center' });
 export function ReceivedScreen({ puzzle, authoredPuzzles, analytics = NOOP_ANALYTICS, onPlay }: { readonly puzzle: Puzzle; readonly authoredPuzzles?: AuthoredPuzzles; readonly analytics?: AnalyticsPort; readonly onPlay: () => void }) {
   const [reporting, setReporting] = useState(false);
   useEffect(() => trackAuthoredOpened(analytics), [analytics]);
+  const name = puzzle.authored?.name;
+  const signed = t('authored.received.title', { author: puzzle.authored?.authorName ?? '' });
   return (
     <SkyPage backTo="/" wide>
-      <ResultLayout title={t('authored.received.title', { author: puzzle.authored?.authorName ?? '' })} facts={<ResultLine>{puzzle.width} × {puzzle.height}</ResultLine>} picture={<GridPicture puzzle={puzzle} />} prominent>
+      <ResultLayout title={name ?? signed} holds={name === undefined ? undefined : t('authored.received.waiting')} facts={<ResultLine>{name === undefined ? `${puzzle.width} × ${puzzle.height}` : signed}</ResultLine>} picture={<GridPicture puzzle={puzzle} />} prominent>
         <button type="button" className={cx(button, primary)} onClick={onPlay}>{t('authored.received.play')}</button>
         <div className={quietRow}>
           <Link to="/aide" className={cx(textButton, focusable, tall)}>{t('home.howTo')}</Link>

@@ -5,16 +5,16 @@ import made from '../src/infrastructure/mocks/fixtures/authored.json' with { typ
 import { GUEST } from './lib/api';
 import { checked, EXAMPLE, openAs } from './lib/authored';
 import { runAxe } from './lib/axeRun';
-import { choose } from './lib/display';
+import { atNight, choose } from './lib/display';
 import { boxOf, clueCard, gridView, PHONE, settled } from './lib/play';
 
 const REMOVED = '0190e3a4-7a2c-7c9e-8f13-00000000dead';
 
 const AUTHORS = ['La fêtée', 'Avec 8 bougies'];
-const signed = (authorName: string) => {
+const signed = (authorName: string, name?: string) => {
   const cells = made.cells.map((cell, i) => (cell.kind === 'definition' ? { ...cell, clueId: `clue-${i}` } : cell));
   const authorClueIds = cells.flatMap((cell) => ('clueId' in cell && AUTHORS.includes(cell.text!) ? [cell.clueId] : []));
-  return { ...made, id: EXAMPLE, title: 'Grille', language: 'fr', hintsAllowed: 0, hintsRemaining: 0, cells, authored: { authorName, authorClueIds } };
+  return { ...made, id: EXAMPLE, title: 'Grille', language: 'fr', hintsAllowed: 0, hintsRemaining: 0, cells, authored: { authorName, authorClueIds, name } };
 };
 
 test.describe('the player who gets the link', () => {
@@ -58,6 +58,22 @@ test.describe('the player who gets the link', () => {
       await expect(page).toHaveURL(/\/aide$/);
       await page.getByRole('button', { name: 'Retour' }).or(page.getByRole('link', { name: 'Retour' })).click();
       await expect(page.getByRole('heading', { name: 'Camille t’a fait une grille' })).toBeVisible();
+    });
+  }
+
+  for (const width of [320, 390, 768, 1280]) for (const name of ['Léa', 'Les 60 ans de Maman', 'Une grille pour les dix ans de Capucine']) {
+    test(`reads « ${name} » where the page waited, at ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      if (width === 390) await atNight(page);
+      await openAs(page, [...GUEST, { path: `/v1/puzzles/${EXAMPLE}`, body: signed('Camille', name), lateMs: 2000 }], `/pour-toi/${EXAMPLE}`);
+      const picture = () => page.locator('[data-after]').evaluate((after) => after.previousElementSibling!.getBoundingClientRect().top);
+      await expect(page.getByRole('heading', { name: 'Quelqu’un t’a fait une grille' })).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const waiting = await picture();
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+      await checked(page, `received grid with a name, ${width} px`, page.getByText('Camille t’a fait une grille'));
+      expect(await picture()).toBe(waiting);
+      expect(await page.title()).not.toContain(name);
     });
   }
 

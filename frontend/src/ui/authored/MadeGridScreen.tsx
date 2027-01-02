@@ -56,7 +56,7 @@ export function MadeGridScreen({ puzzle, entries, authoredPuzzles, authoredDraft
     shareOrCopyInviteUrl(`${window.location.origin}/pour-toi/${puzzle.id}`, t('authored.made.shareText'))
       .then((result) => {
         setCopied(result === 'copied');
-        if (result !== 'dismissed') trackAuthoredSent(analytics);
+        if (result !== 'dismissed') trackAuthoredSent(analytics, name !== undefined);
       })
       .catch(() => {
         setCopied(false);
